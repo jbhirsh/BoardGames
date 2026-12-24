@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import CampaignSheetPad from '../components/CampaignSheetPad';
+import { CollectionFixture } from './helpers/GamesFixture';
 import { freshCampaign, recordFloor, type Campaign } from '../utils/campaignSheet';
 
 const ask = vi.hoisted(() => vi.fn());
@@ -11,9 +12,11 @@ const GAME = 'dungeon-crawler-carl-unstoppable';
 const KEY = `gameroom:score:${GAME}`;
 const mount = () =>
   render(
-    <MemoryRouter>
-      <CampaignSheetPad game={GAME} />
-    </MemoryRouter>,
+    <CollectionFixture>
+      <MemoryRouter>
+        <CampaignSheetPad game={GAME} />
+      </MemoryRouter>
+    </CollectionFixture>,
   );
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const put = (saved: unknown) => localStorage.setItem(KEY, JSON.stringify(saved));
@@ -44,11 +47,15 @@ describe('the campaign sheet', () => {
 
   it('keeps Scoring Rules and Win or lose as two closed cards', () => {
     mount();
-    expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
+    // A line with an ending is in Win or lose, every other in Scoring Rules.
+    const rules = screen.getByRole('region', { name: 'Scoring rules' });
+    expect(rules).not.toHaveTextContent('All players successfully go down the stairs.');
+    expect(rules).toHaveTextContent('Each floor has its own method for going down the stairs');
     const win = screen.getByRole('region', { name: 'Win or lose' });
     fireEvent.click(within(win).getByRole('button', { name: 'Win or lose' }));
-    expect(within(win).getByText('You win if every player goes down the stairs')).toBeVisible();
-    expect(within(win).getByRole('link', { name: 'Rulebook, p.2' })).toBeInTheDocument();
+    expect(within(win).getByText('All players successfully go down the stairs.')).toBeVisible();
+    expect(within(win).getAllByRole('link', { name: 'Rulebook, p.2' })).toHaveLength(2);
+    expect(win).not.toHaveTextContent('Each floor has its own method');
   });
 
   it('names the party and sets the difficulty and the crawlers in one sheet, and keeps them', () => {

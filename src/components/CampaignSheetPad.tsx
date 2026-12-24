@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CAMPAIGN_GAMES, CLASSES, CRAWLERS, DIFFICULTIES, FLOORS, RACES } from '../data/campaignSheet';
+import { CLASSES, CRAWLERS, DIFFICULTIES, FLOORS, RACES } from '../data/campaignSheet';
 import type { CampaignGameId } from '../data/scoreCalculators';
 import {
   campaignScore,
@@ -23,6 +23,7 @@ import { ClassSheet, CrawlerSheet, RaceSheet } from './CampaignCrawlerSheets';
 import { Chip, Row, StatIcon } from './CampaignParts';
 import { useConfirm } from './ConfirmSheet';
 import ScoringRules from './ScoringRules';
+import { useScoringLines } from '../hooks/useScoringLines';
 import SheetFrame from './SheetFrame';
 import { nameInputClass, noteClass, panelClass, quietButtonClass, wideNextClass } from './scorePadClasses';
 
@@ -62,7 +63,7 @@ function load(game: CampaignGameId): Campaign {
  */
 export default function CampaignSheetPad({ game }: { game: CampaignGameId }) {
   const { ask, dialog } = useConfirm();
-  const rules = CAMPAIGN_GAMES[game];
+  const lines = useScoringLines(game)(null);
   const [campaign, setCampaign] = useState(() => load(game));
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [benefitsWho, setBenefitsWho] = useState(0);
@@ -170,8 +171,8 @@ export default function CampaignSheetPad({ game }: { game: CampaignGameId }) {
         />
       </section>
 
-      <ScoringRules lines={rules.rules} slug={game} />
-      <ScoringRules title="Win or lose" lines={rules.outcomes} slug={game} />
+      <ScoringRules lines={lines.filter((l) => !l.outcome)} slug={game} />
+      <ScoringRules title="Win or lose" lines={lines.filter((l) => l.outcome)} slug={game} />
       <div className="mt-3 flex gap-3 max-sm:mt-6 max-sm:pb-[env(safe-area-inset-bottom,0px)]">
         <button type="button" className={`${quietButtonClass} flex-1`} onClick={newCampaign}>
           New campaign

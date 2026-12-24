@@ -483,15 +483,11 @@ describe('Ticket to Ride, the details', () => {
     const rule = (re: RegExp) => screen.getByText(re, { selector: 'li > span' }).textContent;
     const { unmount } = renderPage('/score/ticket-to-ride');
     showResults();
-    expect(rule(/^A tie on points/)).toBe(
-      'A tie on points goes to the player who completed more tickets, then to the holder of the Longest Continuous Path card',
-    );
+    expect(rule(/^If players tie for the most points/)).toContain('completed the most Destination Tickets');
     unmount();
     renderPage('/score/ticket-to-ride?map=europe');
     showResults();
-    expect(rule(/^A tie on points/)).toBe(
-      'A tie on points goes to the player who completed more tickets, then to the one who built fewer stations, then to the holder of the European Express card',
-    );
+    expect(rule(/^Still tied on completed Destination Tickets/)).toContain('fewest Stations');
   });
 
   it('opens on the map asked for, over the version saved', () => {
@@ -541,7 +537,9 @@ describe('Dominion', () => {
         'Player 1 and Player 2 tie on 2 VP, so they share 1st place, unless one of them had fewer turns.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText(/^A tie on points goes to the player who had fewer turns/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^A tie for most victory points is won by a tied player who had fewer turns/),
+    ).toBeInTheDocument();
   });
 
   it('clears the Kingdom with the scores on New game', () => {

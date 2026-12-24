@@ -1923,5 +1923,1824 @@
         ]
       }
     ]
+  },
+  "7-wonders|scoring": {
+    "rules": [
+      {
+        "id": "r1",
+        "text": "The third Age is over and its Conflict tokens have been handed out: the highest total of victory points wins.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "STRATEGIC ADVICES End of the Game The game ends at the end of the third Age, after the Conflict tokens have been handed out. Each player totals their civilization points and the player with the highest total is declared the winner."
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "text": "A tie on victory points goes to the tied player with the most coins in their treasury; a tie on coins is not broken further.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "In case of a tie, the player with the most coins in his or her treasury is the winner. A tie on coins is not broken further.Note : a booklet of scorecards is in the box to help you count the points for your first few games... or keep track of your more memorable games !"
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "text": "Victory points are counted only at the end of Age III.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 5,
+            "quote": "Victory points are counted only at the end of Age III."
+          }
+        ]
+      },
+      {
+        "id": "r22",
+        "text": "At the end of each Age, take a Victory token for each neighboring city with a lower shield total than yours: +1 point in Age I, +3 in Age II and +5 in Age III.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 5,
+            "quote": "If a player has a higher total than a neighboring city, that player takes a Victory token corresponding to the Age just played (Age I : +1, Age II : +3 or Age III : +5)"
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "text": "At the end of each Age, take a Defeat token (-1 victory point) for each neighboring city with a higher shield total than yours.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 5,
+            "quote": "If a player has a lower total than that of a neighboring city, that player takes a Defeat token (-1 victory point)"
+          }
+        ]
+      },
+      {
+        "id": "r5",
+        "text": "A tie in shields with a neighboring city gives no Conflict token.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 5,
+            "quote": "If a player has an equal total to that of a neighboring city, no token is taken."
+          }
+        ]
+      },
+      {
+        "id": "r6",
+        "text": "Military: at the end of the game, add up your Victory and Defeat tokens; the total can be negative.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "Military Conflicts Each player adds their Victory and Defeat tokens (this total can be negative !)."
+          }
+        ]
+      },
+      {
+        "id": "r7",
+        "text": "Treasury: at the end of the game, score 1 victory point for every 3 coins you have; leftover coins score nothing.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "Treasury Contents For every 3 coins in their possession at the end of the game, players score 1 victory point. Leftover coins score no points."
+          }
+        ]
+      },
+      {
+        "id": "r8",
+        "text": "Wonder: add the victory points from your Wonder.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "Wonders Each player then adds to their score the victory points from their wonder."
+          }
+        ]
+      },
+      {
+        "id": "r9",
+        "text": "On the A sides of the Wonder boards, the first stage is worth 3 victory points and the third stage is worth 7 victory points.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 8,
+            "quote": "Side [A] The A sides of the Wonders are organized according to the same principle : the first stage is worth 3 victory points. the third stage is worth 7 victory points."
+          }
+        ]
+      },
+      {
+        "id": "r10",
+        "text": "Civilian structures (blue): add the victory points shown on each one.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "Civilian Structures Each player adds the victory points of their Civilian structures. This amount is indicated on each Civilian structure."
+          }
+        ]
+      },
+      {
+        "id": "r23",
+        "text": "Science: for each of the three symbols, identical symbols score their number squared: 1 symbol scores 1 victory point, 2 score 4, 3 score 9 and 4 score 16.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "Sets of identical symbols For each of the 3 existing scientific symbols, the player wins the following points :"
+          },
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "only 1 symbol : 1 victory point 2 identical symbols : 4 victory points 3 identical symbols : 9 victory points 4 identical symbols : 16 victory points Note : the number of points gained is equal to the number of symbols squared."
+          }
+        ]
+      },
+      {
+        "id": "r11",
+        "text": "Science: with the Scientific Guild and the Wonder of Babylon, 5 identical symbols score 25 victory points and 6 identical symbols score 36.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "this maximum can be increased with the Scientific Guild and the Wonder of Babylon : 5 identical symbols earn 25 victory points and 6 identical symbols earn 36 victory points."
+          }
+        ]
+      },
+      {
+        "id": "r12",
+        "text": "Science: each group of 3 different symbols scores 7 victory points, on top of the points for identical symbols.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "Sets of 3 different symbols For each group of 3 different symbols, each player scores 7 victory points."
+          },
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "Be careful : the victory points earned by both methods are cumulative."
+          }
+        ]
+      },
+      {
+        "id": "r13",
+        "text": "Commercial structures (yellow): some from Age III score victory points at the end of the game, based on the cards and Wonder stages built by then.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "Commercial Structures Some commercial structures from Age III grant victory points."
+          },
+          {
+            "book": 1,
+            "page": 12,
+            "quote": "The victory points are counted at the end of the game, according to the cards and Wonder phases built at that point."
+          }
+        ]
+      },
+      {
+        "id": "r14",
+        "text": "Age III yellow cards score in your own city 1 point per Wonder stage or per brown card, as the card shows.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 12,
+            "quote": "At the end of the game, the card is worth 1 victory point per Wonder stage built in its home city (1, 2, 3 or 4 points). the card gives 1 coin per brown card present in a player’s city when it is played."
+          },
+          {
+            "book": 1,
+            "page": 12,
+            "quote": "At the end of the game, the card is worth 1 victory point for each brown card present in the player’s city. the card gives 2 coins for each gray card present in the player’s city when it comes into play."
+          }
+        ]
+      },
+      {
+        "id": "r15",
+        "text": "Age III yellow cards score in your own city 2 points per gray card or 1 point per yellow card, as the card shows.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 12,
+            "quote": "At the end of the game, the card is worth 2 victory points for each gray card present in the player’s city. the card gives 1 coin per yellow card in the player’s city, itself included, when it is played."
+          },
+          {
+            "book": 1,
+            "page": 12,
+            "quote": "At the end of the game, the card is worth 1 victory point for each yellow card present in a player’s city."
+          }
+        ]
+      },
+      {
+        "id": "r16",
+        "text": "Guilds (purple): each scores according to the cards or other elements in your city, your two neighboring cities, or both, as the Guild describes.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "Guilds Each Guild is worth a number of victory points depending on the configuration of the player’s city and/or that of the two neighboring cities (see description of the structures)."
+          }
+        ]
+      },
+      {
+        "id": "r17",
+        "text": "Spies, Magistrates and Workers Guilds: 1 point for each red, blue or brown card respectively in the neighboring cities.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 12,
+            "quote": "Spies Guild : 1 victory point for each red card present in both neighboring cities. Magistrates Guild : 1 victory point for each blue card present in the neighboring cities. Workers Guild : 1 victory point for each brown card present in the neighboring cities."
+          }
+        ]
+      },
+      {
+        "id": "r18",
+        "text": "Craftsmens Guild: 2 points per gray card in the neighboring cities. Traders and Philosophers Guilds: 1 point per yellow or green card respectively in the neighboring cities.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 12,
+            "quote": "Craftmans Guild : 2 victory points for each gray card present in the neighboring cities. Traders Guild : 1 victory point for each yellow card in the neighboring cities. Philosophers Guild : 1 victory point for each green card present in the neighboring cities."
+          }
+        ]
+      },
+      {
+        "id": "r19",
+        "text": "Builders Guild: 1 point per Wonder stage in your city and the neighboring cities. Shipowners Guild: 1 point per brown, gray and purple card in your city, itself included.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 12,
+            "quote": "Builders Guild : 1 victory point for each Wonder stage built in the neighboring cities AND in your own city. Shipowners Guild : 1 victory point for each brown, gray and purple card in your city. Clarification : the Shipowners Guild counts towards this total."
+          }
+        ]
+      },
+      {
+        "id": "r20",
+        "text": "Strategists Guild: 1 point per Defeat token in the neighboring cities.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 12,
+            "quote": "Strategists Guild : 1 victory point for each defeat token present in the neighboring cities."
+          }
+        ]
+      },
+      {
+        "id": "r21",
+        "text": "Scientists Guild: you gain an extra science symbol of your choice, chosen at the end of the game and not when the Guild is built.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 12,
+            "quote": "Scientists Guild : the player gains an extra scientific symbol of his or her choice. Clarification : the choice of the symbol is made at the end of the game and not when the Guild is built."
+          }
+        ]
+      }
+    ]
+  },
+  "7-wonders|7-wonders-duel|scoring": {
+    "rules": [
+      {
+        "id": "r1",
+        "text": "The Conflict pawn enters the space of your opponent's capital: you immediately win by military supremacy.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 12,
+            "quote": "Military Supremacy If the Conflict pawn enters the space of your opponent’s capital, you immediately win the game via military supremacy."
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "text": "A player gathers 6 different scientific symbols: that player immediately wins by scientific supremacy.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 12,
+            "quote": "Scientific Supremacy If you gather 6 different scientific symbols, you immediately win the game."
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "text": "The Law Progress token is worth a scientific symbol.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 14,
+            "quote": "Law This token is worth a scientific symbol."
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "text": "No player has won by supremacy before the end of Age III: the player with the most victory points wins a civilian victory.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 13,
+            "quote": "Civilian Victory If no player has won a victory through supremacy before the end of Age III, the player who has the most victory points wins the game."
+          }
+        ]
+      },
+      {
+        "id": "r5",
+        "text": "At the end, score military victory points for the Conflict pawn's position: 0, 2, 5 or 10.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 13,
+            "quote": "Your military victory points (0, 2, 5, or 10 depending on the position of the Conflict pawn)."
+          }
+        ]
+      },
+      {
+        "id": "r6",
+        "text": "Add the victory points from your blue Civilian Buildings to your final total.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 13,
+            "quote": "Victory points from your Buildings (blue, green, yellow, and purple cards)."
+          },
+          {
+            "book": 1,
+            "page": 5,
+            "quote": "Civilian Buildings (blue cards), these Buildings are worth victory points:"
+          }
+        ]
+      },
+      {
+        "id": "r7",
+        "text": "Add the victory points from your green Scientific Buildings to your final total.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 13,
+            "quote": "Victory points from your Buildings (blue, green, yellow, and purple cards)."
+          },
+          {
+            "book": 1,
+            "page": 5,
+            "quote": "Scientific Buildings (green cards), these Buildings allow you to score victory points and grant a scientific symbol:"
+          }
+        ]
+      },
+      {
+        "id": "r8",
+        "text": "Add the victory points from your yellow Commercial Buildings, which are sometimes worth points, to your final total.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 13,
+            "quote": "Victory points from your Buildings (blue, green, yellow, and purple cards)."
+          },
+          {
+            "book": 1,
+            "page": 5,
+            "quote": "Commercial Buildings (yellow cards), these Buildings are worth coins, produce resources, change the trading rules, and are sometimes worth victory points."
+          }
+        ]
+      },
+      {
+        "id": "r9",
+        "text": "Add the victory points from your purple Guild cards to your final total.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 13,
+            "quote": "Victory points from your Buildings (blue, green, yellow, and purple cards)."
+          },
+          {
+            "book": 1,
+            "page": 5,
+            "quote": "Guilds (purple cards), these Buildings allow you to score points based on specific criteria.Note: The Age III deck contains no Raw materials (brown cards) or Manufactured goods (grey cards), but it contains the Guild cards (purple cards)."
+          }
+        ]
+      },
+      {
+        "id": "r10",
+        "text": "The Builders Guild scores 2 victory points at the end for each Wonder in the city with the most Wonders.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 16,
+            "quote": "1 1 11 2 11 11 3 1 11 16 Guild cards Builders Guild At the end of the game, this card is worth 2 victory points for each Wonder constructed in the city which has the most wonders."
+          }
+        ]
+      },
+      {
+        "id": "r11",
+        "text": "The Moneylenders Guild scores 1 victory point at the end for each set of 3 coins in the richest city.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 16,
+            "quote": "Moneylenders Guild At the end of the game, this card is worth 1 victory point for each set of 3 coins in the richest city."
+          }
+        ]
+      },
+      {
+        "id": "r12",
+        "text": "The Scientists Guild scores 1 victory point at the end for each green card in the city with the most green cards.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 16,
+            "quote": "At the end of the game, this card is worth 1 victory point for each green card in the city which has the most green cards."
+          }
+        ]
+      },
+      {
+        "id": "r13",
+        "text": "The Shipowners Guild scores 1 victory point at the end for each brown and gray card in the city with the most of them; one city only must be chosen for both colors.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 16,
+            "quote": "At the end of the game, this card is worth 1 victory point for each brown and grey card in the city which has the most brown and grey cards. Clarification: the player is forced to choose one, and only one, city for both colors of cards."
+          }
+        ]
+      },
+      {
+        "id": "r14",
+        "text": "The Traders, Magistrates and Tacticians Guilds score 1 point at the end per yellow, blue or red card respectively, in the city with the most of that color.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 16,
+            "quote": "At the end of the game, this card is worth 1 victory point for each yellow card in the city which has the most yellow cards."
+          },
+          {
+            "book": 1,
+            "page": 16,
+            "quote": "At the end of the game, this card is worth 1 victory point for each blue card in the city which has the most blue cards."
+          },
+          {
+            "book": 1,
+            "page": 16,
+            "quote": "At the end of the game, this card is worth 1 victory point for each red card in the city which has the most red cards."
+          }
+        ]
+      },
+      {
+        "id": "r15",
+        "text": "For Guild points at the end, the city chosen can differ from the city chosen earlier for the Guild's coins.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 16,
+            "quote": "Clarifications: • For all guild cards which grant coins, the coins are taken from the bank, once and only once, at the moment in which the card is constructed. • At the end of the game, the city chosen for the victory point gain can be different from the one previously chosen for the coin gain."
+          }
+        ]
+      },
+      {
+        "id": "r16",
+        "text": "Add the victory points from your Wonders to your final total.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 13,
+            "quote": "Victory points from your Wonders."
+          }
+        ]
+      },
+      {
+        "id": "r17",
+        "text": "Add the victory points from your Progress tokens to your final total.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 13,
+            "quote": "Your victory points from Progress."
+          }
+        ]
+      },
+      {
+        "id": "r18",
+        "text": "The Agriculture Progress token is worth 4 victory points and the Philosophy Progress token is worth 7.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 14,
+            "quote": "Progress Token Agriculture Immediately take 6 coins from the Bank. The token is worth 4 victory points."
+          },
+          {
+            "book": 1,
+            "page": 14,
+            "quote": "Philosophy The token is worth 7 victory points."
+          }
+        ]
+      },
+      {
+        "id": "r19",
+        "text": "The Mathematics Progress token scores 3 victory points at the end for each Progress token you have, itself included.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 14,
+            "quote": "Mathematics At the end of the game, score 3 victory points for each Progress token in your possession (including itself)."
+          }
+        ]
+      },
+      {
+        "id": "r20",
+        "text": "At the end, each complete set of 3 coins in your city's treasury is worth 1 point.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 13,
+            "quote": "Your city’s treasury: each complete set of 3 coins is worth 1 point."
+          }
+        ]
+      },
+      {
+        "id": "r21",
+        "text": "If victory points are tied, the player with the most points from blue Civilian Buildings wins.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 13,
+            "quote": "In the case where both players are tied, the player who has the most victory points from their Civilian Buildings (blue cards) wins the game."
+          }
+        ]
+      },
+      {
+        "id": "r22",
+        "text": "If points from blue Civilian Buildings are also tied, both players share the victory.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 13,
+            "quote": "If this is also a tie, then both players share their victory.Note: a scorebook is present in the box to help you total your points, or keep a record of your memorable games!"
+          }
+        ]
+      }
+    ]
+  },
+  "dominion|scoring": {
+    "rules": [
+      {
+        "id": "r1",
+        "text": "The Province pile is empty at the end of a turn.",
+        "counts": null,
+        "outcome": "neither",
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "The game ends at the end of a turn, if either the Province pile is empty, or any three or more Supply piles are empty (any piles at all, including Kingdom cards, Curses, Copper, etc.)."
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "text": "Any **3** or more Supply piles are empty at the end of a turn.",
+        "counts": [2, 3, 4],
+        "outcome": "neither",
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "The game ends at the end of a turn, if either the Province pile is empty, or any three or more Supply piles are empty (any piles at all, including Kingdom cards, Curses, Copper, etc.)."
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "text": "Any **4** Supply piles are empty at the end of a turn.",
+        "counts": [5, 6],
+        "outcome": "neither",
+        "sources": [
+          {
+            "book": 1,
+            "page": 9,
+            "quote": "The game end condition for 5-6 players is: any four piles are empty, or the Province pile is empty."
+          },
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "The game ends at the end of a turn, if either the Province pile is empty, or any three or more Supply piles are empty (any piles at all, including Kingdom cards, Curses, Copper, etc.)."
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "text": "At game end, count the victory points on all your cards: hand, deck, discard pile, play area and even set aside cards.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "Take all of your cards - from your hand, deck, discard pile, play area, and even set aside cards - and sort them for putting them back in their piles."
+          }
+        ]
+      },
+      {
+        "id": "r5",
+        "text": "Victory cards are worth their victory points at the end of the game.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "Victory: These are generally not useful during the game, but are worth at the end indicated by a number next to a big symbol."
+          }
+        ]
+      },
+      {
+        "id": "r6",
+        "text": "Each Estate is worth 1 victory point.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 3,
+            "quote": "Action Copper ($0) - Treasure $1 Silver ($3) - Treasure $2 Gold ($6) - Treasure $3 Estate ($2) - Victory 1 VP Duchy ($5) - Victory 3 VP Province ($8) - Victory 6 VP Curse ($0) - Curse -1 VP"
+          }
+        ]
+      },
+      {
+        "id": "r7",
+        "text": "Each Duchy is worth 3 victory points.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 3,
+            "quote": "Action Copper ($0) - Treasure $1 Silver ($3) - Treasure $2 Gold ($6) - Treasure $3 Estate ($2) - Victory 1 VP Duchy ($5) - Victory 3 VP Province ($8) - Victory 6 VP Curse ($0) - Curse -1 VP"
+          }
+        ]
+      },
+      {
+        "id": "r8",
+        "text": "Each Province is worth 6 victory points.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 3,
+            "quote": "Action Copper ($0) - Treasure $1 Silver ($3) - Treasure $2 Gold ($6) - Treasure $3 Estate ($2) - Victory 1 VP Duchy ($5) - Victory 3 VP Province ($8) - Victory 6 VP Curse ($0) - Curse -1 VP"
+          }
+        ]
+      },
+      {
+        "id": "r13",
+        "text": "Each Gardens is worth 1 victory point per 10 cards you have at the end of the game, rounded down.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 12,
+            "quote": "Gardens ($4) - Victory Worth 1 VP per 10 cards you have (round down)."
+          }
+        ]
+      },
+      {
+        "id": "r9",
+        "text": "Each Curse is worth -1 victory point.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "Curse: These are bad cards worth -1 ."
+          },
+          {
+            "book": 1,
+            "page": 3,
+            "quote": "Action Copper ($0) - Treasure $1 Silver ($3) - Treasure $2 Gold ($6) - Treasure $3 Estate ($2) - Victory 1 VP Duchy ($5) - Victory 3 VP Province ($8) - Victory 6 VP Curse ($0) - Curse -1 VP"
+          }
+        ]
+      },
+      {
+        "id": "r10",
+        "text": "You have the most victory points at the end of the game.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 8,
+            "quote": "Victory points. The player with the most wins."
+          },
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "The player with the most wins."
+          }
+        ]
+      },
+      {
+        "id": "r11",
+        "text": "A tie for most victory points is won by a tied player who had fewer turns.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "If players tie for , a player who tied but had fewer turns wins."
+          }
+        ]
+      },
+      {
+        "id": "r12",
+        "text": "Tied players who had the same number of turns share the victory.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 6,
+            "quote": "If players tie and had the same number of turns, they rejoice in their shared victory."
+          }
+        ]
+      }
+    ]
+  },
+  "dominion|intrigue|scoring": {
+    "rules": [
+      {
+        "id": "r1",
+        "text": "At the end of a turn, the Province pile is empty.",
+        "counts": null,
+        "outcome": "neither",
+        "sources": [
+          {
+            "book": 2,
+            "page": 6,
+            "quote": "The game ends at the end of a turn, if either the Province pile is empty, or any three or more Supply piles are empty (any piles at all, including Kingdom cards, Curses, Copper, etc.)."
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "text": "At the end of a turn, any **3** or more Supply piles are empty, including Kingdom cards, Curses or Copper.",
+        "counts": [2, 3, 4],
+        "outcome": "neither",
+        "sources": [
+          {
+            "book": 2,
+            "page": 6,
+            "quote": "The game ends at the end of a turn, if either the Province pile is empty, or any three or more Supply piles are empty (any piles at all, including Kingdom cards, Curses, Copper, etc.)."
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "text": "Any **4** Supply piles are empty.",
+        "counts": [5, 6],
+        "outcome": "neither",
+        "sources": [
+          {
+            "book": 2,
+            "page": 9,
+            "quote": "The game end condition for 5-6 players is: any four piles are empty, or the Province pile is empty."
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "text": "At the end of the game, count the victory points on all your cards: hand, deck, discard pile, play area and even set aside cards.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 2,
+            "page": 6,
+            "quote": "Take all of your cards - from your hand, deck, discard pile, play area, and even set aside cards - and sort them for putting them back in their piles. Count up your ."
+          }
+        ]
+      },
+      {
+        "id": "r5",
+        "text": "You have the most victory points when the game ends.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 2,
+            "page": 6,
+            "quote": "The player with the most wins."
+          }
+        ]
+      },
+      {
+        "id": "r6",
+        "text": "A player tied for most victory points who had fewer turns wins the tie.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 2,
+            "page": 6,
+            "quote": "If players tie for , a player who tied but had fewer turns wins."
+          }
+        ]
+      },
+      {
+        "id": "r7",
+        "text": "Tied players who had the same number of turns share the victory.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 2,
+            "page": 6,
+            "quote": "If players tie and had the same number of turns, they rejoice in their shared victory."
+          }
+        ]
+      },
+      {
+        "id": "r8",
+        "text": "Each Estate is worth 1 victory point.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 2,
+            "page": 3,
+            "quote": "Action Copper ($0) - Treasure $1 Silver ($3) - Treasure $2 Gold ($6) - Treasure $3 Estate ($2) - Victory 1 VP Duchy ($5) - Victory 3 VP Province ($8) - Victory 6 VP Curse ($0) - Curse -1 VP"
+          }
+        ]
+      },
+      {
+        "id": "r9",
+        "text": "Each Duchy is worth 3 victory points.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 2,
+            "page": 3,
+            "quote": "Action Copper ($0) - Treasure $1 Silver ($3) - Treasure $2 Gold ($6) - Treasure $3 Estate ($2) - Victory 1 VP Duchy ($5) - Victory 3 VP Province ($8) - Victory 6 VP Curse ($0) - Curse -1 VP"
+          }
+        ]
+      },
+      {
+        "id": "r10",
+        "text": "Each Province is worth 6 victory points.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 2,
+            "page": 3,
+            "quote": "Action Copper ($0) - Treasure $1 Silver ($3) - Treasure $2 Gold ($6) - Treasure $3 Estate ($2) - Victory 1 VP Duchy ($5) - Victory 3 VP Province ($8) - Victory 6 VP Curse ($0) - Curse -1 VP"
+          }
+        ]
+      },
+      {
+        "id": "r11",
+        "text": "Each Curse is worth -1 victory point.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 2,
+            "page": 3,
+            "quote": "Action Copper ($0) - Treasure $1 Silver ($3) - Treasure $2 Gold ($6) - Treasure $3 Estate ($2) - Victory 1 VP Duchy ($5) - Victory 3 VP Province ($8) - Victory 6 VP Curse ($0) - Curse -1 VP"
+          }
+        ]
+      },
+      {
+        "id": "r12",
+        "text": "Each Duke is worth 1 victory point for every Duchy you have.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "When another player plays an Attack card, you may first reveal this from a hand of 5 or more cards, to draw 2 cards Duke ($5) - Victory Worth 1 VP per Duchy you have."
+          }
+        ]
+      },
+      {
+        "id": "r13",
+        "text": "Each Harem is worth 2 victory points at the end of the game.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 5,
+            "quote": "5 Harem: This can be played in your Buy phase like other Treasures, and is worth 2 at the end of the game."
+          }
+        ]
+      },
+      {
+        "id": "r14",
+        "text": "Each Mill is worth 1 victory point.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 5,
+            "quote": "Treasure card, +$1 Lurker ($2) - Action Masquerade ($3) - Action Mill ($4) - Action - Victory You may discard 2 cards, for +$2. 1 VP Mining Village ($4) - Action You may trash this for +$2."
+          }
+        ]
+      },
+      {
+        "id": "r15",
+        "text": "Each Nobles is worth 2 victory points.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 5,
+            "quote": "Minion ($5) - Action - Attack Choose one: +$2; or discard your hand, +4 Cards, and each other player with at least 5 cards in hand discards their Nobles ($6) - Action - Victory 2 VP Patrol ($5) - Action Pawn ($2) - Action Choose two: +1 Card; +1 Action; +1 Buy; +$1."
+          }
+        ]
+      }
+    ]
+  },
+  "dungeon-crawler-carl-unstoppable|scoring": {
+    "rules": [
+      {
+        "id": "r1",
+        "text": "All players successfully go down the stairs.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "You win the game if… all players successfully go down the stairs."
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "text": "Your health or your teammate's health is reduced to zero.",
+        "counts": null,
+        "outcome": "lose",
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "You lose the game if… your health or your teammate’s health is reduced to zero."
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "text": "The danger marker reaches the skull space on the danger track.",
+        "counts": null,
+        "outcome": "lose",
+        "sources": [
+          {
+            "book": 1,
+            "page": 17,
+            "quote": "If the danger marker reaches , you lose immediately!"
+          },
+          {
+            "book": 1,
+            "page": 17,
+            "quote": "1 : 1 : 1 : 1 : 1st Floor danger track, spaces in order: 0, 0, 1, 1, 1, 2, 2, 2, 3 down the left side, then 3, 3, 4, 4, 5, 5, 5 and a skull (lose) along the bottom; 17 spaces in all."
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "text": "You may go down the stairs while The Stairs card is in play, if there are no active boss threats and you have met all floor requirements.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 3,
+            "quote": "While this card is in play, if there are no active boss threats and you have met all floor requirements, you may go down the stairs."
+          }
+        ]
+      },
+      {
+        "id": "r5",
+        "text": "Each floor has its own method for going down the stairs, so check what a successful exit on the floor requires.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "Each floor is different and has its own method for going down the stairs. Pay attention to the specifics of the floor to see what a successful exit requires."
+          }
+        ]
+      },
+      {
+        "id": "r6",
+        "text": "Arcade Mode, 1st Floor: you cannot go down the stairs without defeating at least 1 neighborhood boss and borough boss per player.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 17,
+            "quote": "You cannot go down the stairs without defeating at least 1 neighborhood boss and borough boss per player."
+          }
+        ]
+      },
+      {
+        "id": "r7",
+        "text": "Arcade Mode: some floors have alternate win conditions or additional requirements for a successful crawl, so read the floor mat.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 23,
+            "quote": "In arcade mode, some floors have alternate win conditions or additional requirements for a successful crawl. Read the floor mat carefully!"
+          }
+        ]
+      },
+      {
+        "id": "r8",
+        "text": "Campaign: after a game, add the listed XP of each achievement you completed to the current floor score and your XP. Each achievement can be completed only once, even with 2 players.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 19,
+            "quote": "Each achievement can only be completed once (even with 2 players). Each achievement is worth the listed XP."
+          },
+          {
+            "book": 1,
+            "page": 19,
+            "quote": "Tally up the XP you earned for completed achievements. Record it in the “floor score” box for the current floor, then increase your “XP” box accordingly."
+          }
+        ]
+      },
+      {
+        "id": "r9",
+        "text": "Campaign: you earn the XP for completed achievements even if defeated.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 19,
+            "quote": "You earn the XP for completed achievements even if defeated."
+          }
+        ]
+      },
+      {
+        "id": "r10",
+        "text": "Campaign: if you complete the floor, add the XP for defeated bosses and completed quests to your floor score and XP, and gain the floor's completion reward.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 19,
+            "quote": "Recording Success or Defeat If you successfully completed the floor, congratulations! Tally up the XP you earned for defeated bosses and completed quests. Increase your floor score and your “XP” box accordingly. Gain the completion reward for the current floor."
+          }
+        ]
+      },
+      {
+        "id": "r11",
+        "text": "Campaign: if the floor defeats you, mark 1 defeat for that floor. A defeat does not affect your XP total.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 19,
+            "quote": "If you were defeated by the floor, better luck next time! Add 1 mark in the “defeats” box for the current floor. This will count against your final campaign score (-3), but it does not affect your XP total."
+          }
+        ]
+      },
+      {
+        "id": "r12",
+        "text": "Campaign: if the floor defeats you, you earn no XP for bosses or quests.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 19,
+            "quote": "You do not earn XP for bosses or quests when defeated by the floor."
+          }
+        ]
+      },
+      {
+        "id": "r13",
+        "text": "Campaign: you have completed every floor, which finishes the campaign.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 20,
+            "quote": "Finishing the Campaign Once you have completed every floor, you have finished the campaign!"
+          }
+        ]
+      },
+      {
+        "id": "r14",
+        "text": "Campaign final score: add up all your floor scores, then subtract 3 for each defeat.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 20,
+            "quote": "To calculate your final campaign score, add up all of your individual floor scores, then reduce that total by 3 for each defeat you suffered along the way."
+          }
+        ]
+      },
+      {
+        "id": "r15",
+        "text": "Campaign: spending XP on benefits does not change the XP recorded as a floor score.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 19,
+            "quote": "To purchase a benefit, subtract its cost from the total in the “XP” box, then rewrite your new total in that box. Do not alter the XP total recorded in the “floor score” box."
+          }
+        ]
+      },
+      {
+        "id": "r16",
+        "text": "Campaign final score: add XP for your difficulty: 1 for NORMAL, 5 for HARD, 10 for EXPERT or 20 for UNBEATABLE.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 20,
+            "quote": "Add in the following XP based on your chosen difficulty: 1 XP for NORMAL difficulty 5 XP for HARD difficulty 10 XP for EXPERT difficulty"
+          },
+          {
+            "book": 1,
+            "page": 20,
+            "quote": "20 XP for UNBEATABLE difficulty This core box contains the first 3 floors."
+          }
+        ]
+      },
+      {
+        "id": "r17",
+        "text": "Arcade Mode final score: score XP for your difficulty: 1 for NORMAL, 5 for HARD, 10 for EXPERT or 20 for UNBEATABLE.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 23,
+            "quote": "Difficulty Level – Score XP based on your chosen difficulty level: 1 XP for NORMAL difficulty 5 XP for HARD difficulty 10 XP for EXPERT difficulty"
+          },
+          {
+            "book": 1,
+            "page": 23,
+            "quote": "20 XP for UNBEATABLE difficulty"
+          }
+        ]
+      },
+      {
+        "id": "r18",
+        "text": "Arcade Mode final score: score 1 XP for each space left on the danger track.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 23,
+            "quote": "Time Left – Score 1 XP for each space left on the danger track."
+          }
+        ]
+      },
+      {
+        "id": "r19",
+        "text": "Arcade Mode final score: score XP for defeated bosses and completed quests, as in campaign mode.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 23,
+            "quote": "Bosses & Quests – Score XP for any bosses you defeated or quests you completed, just like you would in campaign mode."
+          }
+        ]
+      },
+      {
+        "id": "r20",
+        "text": "Arcade Mode final score: score XP for completed achievements of the current floor, as in campaign mode.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 23,
+            "quote": "Achievements – Score XP for any achievements you completed for the current floor, just like you would in campaign mode."
+          }
+        ]
+      },
+      {
+        "id": "r21",
+        "text": "Arcade Mode, Stranger Danger (once): 1 XP for ending with 6+ different stat symbols in your deck.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 23,
+            "quote": "You can also complete each of the following achievements once: (1 XP) Stranger Danger: End with 6+ different stat symbols in your deck."
+          }
+        ]
+      },
+      {
+        "id": "r22",
+        "text": "Arcade Mode, Dungeonpreneur (once): 1 XP for ending with upgrades worth 50+ total gold in your deck.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 23,
+            "quote": "You can also complete each of the following achievements once:"
+          },
+          {
+            "book": 1,
+            "page": 23,
+            "quote": "(1 XP) Dungeonpreneur: End with upgrades worth 50+ total gold in your deck."
+          }
+        ]
+      },
+      {
+        "id": "r23",
+        "text": "Arcade Mode, Not My First Rodeo (once): 2 XP for ending with no level-1 or level-2 cards in your deck.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 23,
+            "quote": "You can also complete each of the following achievements once:"
+          },
+          {
+            "book": 1,
+            "page": 23,
+            "quote": "(2 XP) Not My First Rodeo: End with no level-1 or level-2 cards in your deck."
+          }
+        ]
+      },
+      {
+        "id": "r24",
+        "text": "Arcade Mode, Lazarus (once): 2 XP for surviving an instance of 6+ damage from a threat.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 23,
+            "quote": "You can also complete each of the following achievements once:"
+          },
+          {
+            "book": 1,
+            "page": 23,
+            "quote": "(2 XP) Lazarus: Survive an instance of 6+ damage from a threat."
+          }
+        ]
+      },
+      {
+        "id": "r25",
+        "text": "Arcade Mode, Unstoppable (once): 3 XP if, after you go down the stairs, you level up twice more before the turn is over.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 23,
+            "quote": "You can also complete each of the following achievements once:"
+          },
+          {
+            "book": 1,
+            "page": 23,
+            "quote": "(3 XP) Unstoppable: After you go down the stairs, level up twice more before the turn is over."
+          }
+        ]
+      },
+      {
+        "id": "r26",
+        "text": "Arcade Mode: the extra level-ups for Unstoppable may go past level 6, and on UNBEATABLE difficulty they can still trigger a loss.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 23,
+            "quote": "(3 XP) Unstoppable: After you go down the stairs, level up twice more before the turn is over. You may go past level 6. On UNBEATABLE difficulty, these extra level-ups can still trigger a loss."
+          }
+        ]
+      },
+      {
+        "id": "r27",
+        "text": "Arcade Mode: if you wish to rate a victory, your total XP × 100 is your final score.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 23,
+            "quote": "23 If you wish to assess the quality of a victory achieved in arcade mode, use these rules to determine your final score."
+          },
+          {
+            "book": 1,
+            "page": 23,
+            "quote": "Your total XP × 100 = your final score!"
+          }
+        ]
+      }
+    ]
+  },
+  "ticket-to-ride|scoring": {
+    "rules": [
+      {
+        "id": "r1",
+        "text": "Score a route as soon as you claim it, by its length: 1 car is 1 point, 2 cars 2, 3 cars 4, 4 cars 7, 5 cars 10 and 6 cars 15.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "Route Scoring Table When a player claims a route, he records the points he receives by moving his Scoring Marker on the Scoring Track: Drawing Destination Ticket Cards A player can use his turn to draw more Destination Ticket cards."
+          },
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "Route scoring table: a route of 1 train car scores 1 point; 2 cars score 2 points; 3 cars score 4 points; 4 cars score 7 points; 5 cars score 10 points; 6 cars score 15 points."
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "text": "A player has only 0, 1 or 2 plastic trains left at the end of their turn; each player, that one included, gets one final turn, and then the game ends.",
+        "counts": null,
+        "outcome": "neither",
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "Game End When one player’s stock of colored plastic trains gets down to only 0,1 or 2 trains left at the end of his turn, each player, including that player, gets one final turn. The game then ends and players calculate their final scores."
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "text": "At the end of the game, add the points of each Destination Ticket whose two cities you connected with your routes.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "If a player successfully completes a series of routes that connect the two cities, they will add the amount of points indicated on the Destination Ticket to their point totals at the end of the game."
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "text": "At the end of the game, subtract the points of each Destination Ticket whose two cities you did not connect.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "If they do not successfully connect the two cities, they deduct the amount of points indicated."
+          },
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "Players should then reveal all their Destination Tickets and add (or subtract) the value of their Destination Tickets still in hand, based on whether they successfully (or not) connected those cities together."
+          }
+        ]
+      },
+      {
+        "id": "r5",
+        "text": "At the end of the game, the player with the Longest Continuous Path of routes gets the bonus card and adds 10 points.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "The player who has the Longest Continuous Path of routes receives this special bonus card and adds 10 points to his score."
+          }
+        ]
+      },
+      {
+        "id": "r6",
+        "text": "For path length, count only continuous lines of plastic trains of the same color.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "When evaluating and comparing path lengths, only take into account continuous lines of plastic trains of the same color."
+          }
+        ]
+      },
+      {
+        "id": "r7",
+        "text": "A continuous path may include loops and pass through the same city several times, but never uses the same plastic train twice.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "A continuous path may include loops, and pass through the same city several times, but a given plastic train may never be used twice in the same continuous path."
+          }
+        ]
+      },
+      {
+        "id": "r8",
+        "text": "All players tied for the longest path score the 10-point bonus.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "In the case of a tie for the longest path, all tied players score the 10 point bonus."
+          }
+        ]
+      },
+      {
+        "id": "r9",
+        "text": "The player with the most points wins the game.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "The player with the most points wins the game."
+          }
+        ]
+      },
+      {
+        "id": "r10",
+        "text": "If players tie for the most points, the tied player who completed the most Destination Tickets wins.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "If two or more players are tied for the most points, the player who has completed the most Destination Tickets wins."
+          }
+        ]
+      },
+      {
+        "id": "r11",
+        "text": "If players are still tied after comparing completed Destination Tickets, the player with the Longest Continuous Path card wins.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "In the unlikely event that they are still tied, the player with the Longest Continuous Path card wins."
+          }
+        ]
+      }
+    ]
+  },
+  "ticket-to-ride|europe|scoring": {
+    "rules": [
+      {
+        "id": "r1",
+        "text": "When you claim a route, immediately score the points for its length on the Route Scoring Table.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "When a player claims a route, he immediately scores the number of points indicated on the Route Scoring Table for the length of the route he just claimed."
+          }
+        ]
+      },
+      {
+        "id": "r2",
+        "text": "A route of 1 space scores 1 point, 2 spaces score 2 points and 3 spaces score 4 points.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "Route Length Points Scored Calculating final Score Final Score Destination ticket Bonus/Malus European Express bonus +4 Points /station keptCurrent Score Route Scoring Table, route length to points scored: 1 space scores 1 point, 2 spaces 2 points, 3 spaces 4 points."
+          }
+        ]
+      },
+      {
+        "id": "r3",
+        "text": "A route of 4 spaces scores 7 points, 6 spaces score 15 points and 8 spaces score 21 points.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "Route Scoring Table, route length to points scored: 4 spaces score 7 points, 6 spaces 15 points, 8 spaces 21 points."
+          }
+        ]
+      },
+      {
+        "id": "r4",
+        "text": "At the end of the game, add the value of each Destination Ticket you hold whose two cities you connected with a continuous path of your trains.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "If, by the end of the game, a player has created a continuous path of his color plastic trains between the two cities named on a Destination Ticket he holds, he scores the additional points indicated by the Point Value on the Ticket."
+          },
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "The value of successfully completed tickets is added to their total score."
+          }
+        ]
+      },
+      {
+        "id": "r5",
+        "text": "Each Station you played lets you use one, and only one, route of another player into that city to complete a Destination Ticket.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "Remember that each Station played allows its owner to use one (and only one) route belonging to another player into that City for the purpose of completing a Destination Ticket."
+          }
+        ]
+      },
+      {
+        "id": "r6",
+        "text": "At the end of the game, subtract the value of each of your Destination Tickets that you failed to complete.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "If he has failed to complete a continuous path between those cities, he deducts the Point Value on the Ticket from his total score."
+          },
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "The value for any incomplete Tickets is deducted from their total score."
+          }
+        ]
+      },
+      {
+        "id": "r7",
+        "text": "At the end of the game, score 4 points for each Train Station you have not used.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "For each Station a player has not used, four points are added to his score at the end of the game."
+          }
+        ]
+      },
+      {
+        "id": "r8",
+        "text": "At the end of the game, the player with the Longest Continuous Path scores the 10-point European Express bonus.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "Finally, give the 10 point bonus for the European Express to the player(s) who have the Longest Continuous Path on the board."
+          }
+        ]
+      },
+      {
+        "id": "r9",
+        "text": "Players tied for the Longest Continuous Path each receive the 10-point European Express bonus.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "If several players are tied for the longest path, they each receive the 10 point bonus from the European Express card."
+          }
+        ]
+      },
+      {
+        "id": "r10",
+        "text": "A path counts only trains of one color; it may loop and pass through a city several times, but no train is used twice in the same path.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "When evaluating and comparing path lengths, only take into account continuous lines of plastic trains of the same color. A continuous path may include loops, and pass through the same city several times, but a given plastic train may never be used twice in the same continuous path."
+          }
+        ]
+      },
+      {
+        "id": "r11",
+        "text": "Stations, and the opponents' routes they give access to, do not count toward the Longest Continuous Path.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "Stations, and the opponents’ routes they may provide access to, do not count for the purpose of computing paths and claiming the longest one."
+          }
+        ]
+      },
+      {
+        "id": "r12",
+        "text": "A player has 2 or fewer trains left at the end of their turn: each player, that one included, gets one final turn, then the game ends.",
+        "counts": null,
+        "outcome": "neither",
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "Game End When any one player’s stock of colored plastic trains gets down to two trains or less at the end of his turn, each player, including that player, gets one final turn. The game then ends and players calculate their final scores."
+          }
+        ]
+      },
+      {
+        "id": "r13",
+        "text": "Having the most points at the end of the game.",
+        "counts": null,
+        "outcome": "win",
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "The player with the most points wins the game."
+          }
+        ]
+      },
+      {
+        "id": "r14",
+        "text": "Tied on points: the tied player who completed the most Destination Tickets wins.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "If two or more players are tied with the most points, the player who has completed the most Destination Tickets is the winner."
+          }
+        ]
+      },
+      {
+        "id": "r15",
+        "text": "Still tied on completed Destination Tickets: the player who used the fewest Stations wins.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "If still tied, the player who used the least number of Stations is declared the winner."
+          }
+        ]
+      },
+      {
+        "id": "r16",
+        "text": "Still tied after Stations: the player with the European Express bonus card wins.",
+        "counts": null,
+        "outcome": null,
+        "sources": [
+          {
+            "book": 1,
+            "page": 4,
+            "quote": "In the unlikely event players are still tied, the player with the European Express bonus card wins."
+          }
+        ]
+      }
+    ]
   }
 }

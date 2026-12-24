@@ -1,9 +1,9 @@
 import { useParams } from 'react-router';
-import { cardBooks } from '../utils/rulebooks';
-import { cardsOf, isNote, isPlayable, ruleLinesOf, seatsOf, teamRulesOf } from '../data/gameCards';
+import { cardsOf, isNote, isPlayable, seatsOf, teamRulesOf } from '../data/gameCards';
 import { useAuth } from '../context/useAuth';
 import { useGames } from '../context/useGames';
 import { usePadPlayers } from '../hooks/usePadPlayers';
+import { useScoringLines } from '../hooks/useScoringLines';
 import { scorePadFor, type ScorePad } from '../data/scoreCalculators';
 import { CAMPAIGN_GAMES } from '../data/campaignSheet';
 import { findGame, opensScorePad } from '../utils/subPages';
@@ -53,10 +53,11 @@ const WAS_IN_CODE: ReadonlySet<string> = new Set([
  *   - Dungeon Crawler Carl keeps the party's campaign sheet from session to
  *     session (CampaignSheetPad).
  *
- * A pad in code works with no games query answer at all: only its header
- * waits for the game (its name and box art), grey while the answer is out,
- * and named from the pad itself if none comes. One from an approved card
- * needs the answer, which carries the cards.
+ * A pad in code works with no games query answer at all: its header waits
+ * for the game (its name and box art), grey while the answer is out, and
+ * named from the pad itself if none comes, and its Scoring Rules, an
+ * approved card's, show once the answer brings them. A pad from an approved
+ * card needs the answer for everything.
  *
  * For the owner, a collection game's pad saves its result to her play log
  * (#627): the page gives the frame the pad's game, which WinBanner's line
@@ -77,10 +78,8 @@ export default function ScoreCalculatorPage() {
   const seats = seatsOf(cards?.setup);
   // A team or category pad that replaced one written in code keeps its game under the card's own key, as it has since.
   const saveAs = WAS_IN_CODE.has(slug) ? `card:${slug}` : undefined;
-  const books = game && cardBooks(game, games.cards?.get(`${slug}.${part}`)?.scoring ? part : undefined);
   // The rules for the table's own count, which each pad knows (null: not known, so every rule shows).
-  const scoring = cards?.scoring;
-  const ruleLines = (players: number | null) => (scoring ? ruleLinesOf(scoring, players, books) : []);
+  const ruleLines = useScoringLines(slug, part);
   const { admin } = useAuth();
   const owned = games.collection.some((g) => g.slug === slug);
   const padGame = { gameId: slug, part: part ?? '', logs: admin && owned };

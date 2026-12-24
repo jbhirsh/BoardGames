@@ -7,7 +7,7 @@
  *
  * The box holds the first 3 floors (p. 20), so a campaign is 3 floors long.
  */
-import type { CampaignGameId, RuleLine } from './scoreCalculators';
+import type { CampaignGameId } from './scoreCalculators';
 
 /** Floors in the box: more are coming, and then this grows. */
 export const FLOORS = 3;
@@ -157,31 +157,6 @@ export const UPGRADE_BENEFITS: readonly { name: string; extra: number }[] = [
 /** The most an upgrade's gold cost can be asked as. */
 export const MAX_UPGRADE_GOLD = 9;
 
-export interface CampaignGameRules {
-  name: string;
-  /** How the game is won or lost, in its own card above the scoring. */
-  outcomes: readonly RuleLine[];
-  rules: readonly RuleLine[];
-}
-
-export const CAMPAIGN_GAMES: Record<CampaignGameId, CampaignGameRules> = {
-  'dungeon-crawler-carl-unstoppable': {
-    name: 'Dungeon Crawler Carl: Unstoppable',
-    outcomes: [
-      { text: 'You win if every player goes down the stairs', page: 2 },
-      { text: 'Going down needs 1 neighborhood boss and 1 borough boss defeated for each player', page: 17 },
-      { text: 'You lose if your health or your teammate’s reaches zero', page: 16 },
-      { text: 'You lose if the danger marker reaches the skull', page: 17 },
-    ],
-    rules: [
-      { text: 'A floor’s score is the XP of its achievements and, once cleared, its bosses and quests', page: 19 },
-      { text: 'Each defeat takes **3** off the campaign score, never off XP', page: 19 },
-      { text: 'Achievements count even after a defeat; boss and quest XP only on a clear', page: 19 },
-      { text: 'Buying a benefit lowers spendable XP, never a floor score', page: 19 },
-      {
-        text: 'When every floor is done, add **1** XP (Normal), **5** (Hard), **10** (Expert) or **20** (Unbeatable)',
-        page: 20,
-      },
-    ],
-  },
+export const CAMPAIGN_GAMES: Record<CampaignGameId, { name: string }> = {
+  'dungeon-crawler-carl-unstoppable': { name: 'Dungeon Crawler Carl: Unstoppable' },
 };

@@ -376,10 +376,10 @@ export default function ReviewCardsSheet({
   const blocked = (c: OwnerCard) =>
     c.kind === 'setup' && c.card !== null && lacksKingdom(gameId, partSlug, c.card as SetupCardJson);
   const drafts = cards.filter((c) => c.status === 'draft' && c.card !== null && !blocked(c));
-  // The pad written in code for this game or part, whose screen its approved cards don't change.
+  // The pad written in code for this game or part, which shows its Scoring Rules but scores by its own code.
   const codePad = scorePadFor(gameId, partSlug || undefined);
-  /** Whether the pad shows an approved `kind` card (the rules page shows Scoring Rules either way). */
-  const reaches = (kind: CardKind) => !codePad || (kind !== 'scoring' && kind !== 'calculator');
+  /** Whether the pad shows an approved `kind` card. */
+  const reaches = (kind: CardKind) => !codePad || kind !== 'calculator';
   const setupCard = byKind.get('setup')?.card as SetupCardJson | null | undefined;
   const setupCounts = setupCard?.counts ?? [];
   const seats = setupCard ? seatsOf(setupCard) : undefined;
@@ -478,7 +478,7 @@ export default function ReviewCardsSheet({
     const seen = kinds.filter(reaches);
     let said = `Discarded ${named(kinds)}.`;
     if (approve && seen.length > 0) said = `Saved. Visitors now see ${named(seen)}.`;
-    else if (approve) said = 'Saved. The pad keeps its own rules.';
+    else if (approve) said = 'Saved. The pad keeps its own scoring.';
     setStatus(done < kinds.length ? null : said);
     // A part just approved or discarded folds shut: it is done.
     if (done > 0) setOpen(null);
