@@ -39,10 +39,10 @@ const PREVIEW_MISSES: Record<Miss, (game: string) => string> = {
 export function missText(game: string, outcome: Miss): string {
   const advice =
     outcome === 'ambiguous'
-      ? 'Approving here would have to guess, so it is refused: choose which one you mean on the site, or correct the name below and look it up again.'
+      ? 'Approving here would have to guess, so it is refused. Choose which one you mean on the site, or correct the name below and look it up again.'
       : outcome === 'unavailable'
-        ? 'Approving tries again, and adds it without details if BoardGameGeek still has nothing; or look it up again below.'
-        : 'Approving adds it without details, to fill in with Edit on the site; or correct the name below and look it up again.';
+        ? 'Approving tries again, and adds it without details if BoardGameGeek still has nothing. Or look it up again below.'
+        : 'Approving adds it without details, to fill in with Edit on the site. Or correct the name below and look it up again.';
   return `${PREVIEW_MISSES[outcome](game)} ${advice}`;
 }
 
@@ -64,14 +64,14 @@ export function approvalDetails(
 // hears about it where they approved rather than from an empty card.
 const LOOKUP_NOTES: Record<Miss, string> = {
   ambiguous:
-    'BoardGameGeek has several games with that name, so it was not approved: sign in on the site and choose the one you mean.',
+    'BoardGameGeek has several games with that name, so it was not approved. Sign in on the site and choose the one you mean.',
   'no-match':
-    'BoardGameGeek had no match for it, so it has no players, time or description yet: sign in on the site to fill them in with Edit.',
+    'BoardGameGeek had no match for it, so it has no players, time or description yet. Sign in on the site to fill them in with Edit.',
   'no-token':
-    "It couldn't be looked up on BoardGameGeek because BGG_API_TOKEN isn't set, so it has no details yet: sign in on the site to fill them in with Edit.",
+    "It couldn't be looked up on BoardGameGeek because BGG_API_TOKEN isn't set, so it has no details yet. Sign in on the site to fill them in with Edit.",
   refused:
-    'BoardGameGeek refused the request (check BGG_API_TOKEN), so it has no details yet: sign in on the site to fill them in with Edit.',
-  unavailable: "BoardGameGeek didn't answer, so it has no details yet: sign in on the site to fill them in with Edit.",
+    'BoardGameGeek refused the request (check BGG_API_TOKEN), so it has no details yet. Sign in on the site to fill them in with Edit.',
+  unavailable: "BoardGameGeek didn't answer, so it has no details yet. Sign in on the site to fill them in with Edit.",
 };
 
 /** What an approval did: on the wishlist, credited to its suggester, and what it still lacks. */
@@ -83,7 +83,7 @@ export function approvedText(
 ): string {
   let note = '';
   if (lookup && lookup !== 'found') note = ` ${LOOKUP_NOTES[lookup]}`;
-  else if (details === null) note = ' It has no details yet: sign in on the site to fill them in with Edit.';
+  else if (details === null) note = ' It has no details yet. Sign in on the site to fill them in with Edit.';
   return `${game} is now on the wishlist, credited to ${name}.${note}`;
 }
 

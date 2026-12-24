@@ -111,12 +111,12 @@ describe('EmailedDecisionPage', () => {
     approve();
     expect(
       await screen.findByText(
-        'BoardGameGeek had no match for “Arkham Horry”. Approving adds it without details, to fill in with Edit on the site; or correct the name below and look it up again.',
+        'BoardGameGeek had no match for “Arkham Horry”. Approving adds it without details, to fill in with Edit on the site. Or correct the name below and look it up again.',
       ),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'Arkham Horry is now on the wishlist, credited to Robin. It has no details yet: sign in on the site to fill them in with Edit.',
+      'Arkham Horry is now on the wishlist, credited to Robin. It has no details yet. Sign in on the site to fill them in with Edit.',
     );
     expect(sent(spy, 'DecideByLink')[0].variables).toEqual({
       id: 'sug-aaaaaa',

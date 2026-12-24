@@ -34,7 +34,7 @@ describe('emailedLinks', () => {
 
   it('says why BoardGameGeek has nothing, and what approving does about it', () => {
     expect(missText('Arkham Horry', 'no-match')).toBe(
-      'BoardGameGeek had no match for “Arkham Horry”. Approving adds it without details, to fill in with Edit on the site; or correct the name below and look it up again.',
+      'BoardGameGeek had no match for “Arkham Horry”. Approving adds it without details, to fill in with Edit on the site. Or correct the name below and look it up again.',
     );
     expect(missText('Arkham Horry', 'no-token')).toMatch(
       /^“Arkham Horry” couldn't be looked up: BGG_API_TOKEN isn't set\. Approving adds it without details/,
@@ -43,7 +43,7 @@ describe('emailedLinks', () => {
       /^“Arkham Horry” couldn't be looked up: BoardGameGeek refused the request \(check BGG_API_TOKEN\)\. Approving adds/,
     );
     expect(missText('Arkham Horry', 'unavailable')).toBe(
-      "BoardGameGeek didn't answer for “Arkham Horry”. Approving tries again, and adds it without details if BoardGameGeek still has nothing; or look it up again below.",
+      "BoardGameGeek didn't answer for “Arkham Horry”. Approving tries again, and adds it without details if BoardGameGeek still has nothing. Or look it up again below.",
     );
   });
 
@@ -62,7 +62,7 @@ describe('emailedLinks', () => {
     expect(approvedText('Root', 'Alex', 'found', DETAILS)).toBe('Root is now on the wishlist, credited to Alex.');
     expect(approvedText('Root', 'Alex', undefined, undefined)).toBe('Root is now on the wishlist, credited to Alex.');
     expect(approvedText('Root', 'Alex', undefined, null)).toBe(
-      'Root is now on the wishlist, credited to Alex. It has no details yet: sign in on the site to fill them in with Edit.',
+      'Root is now on the wishlist, credited to Alex. It has no details yet. Sign in on the site to fill them in with Edit.',
     );
     expect(approvedText('Root', 'Alex', 'no-match', undefined)).toContain('BoardGameGeek had no match for it');
     expect(approvedText('Root', 'Alex', 'no-token', undefined)).toContain("BGG_API_TOKEN isn't set");
@@ -90,12 +90,12 @@ describe('emailedLinks', () => {
 
   it('refuses to guess between several games of one name', () => {
     expect(missText('Root', 'ambiguous')).toBe(
-      'BoardGameGeek has several games called “Root”. Approving here would have to guess, so it is refused: choose which one you mean on the site, or correct the name below and look it up again.',
+      'BoardGameGeek has several games called “Root”. Approving here would have to guess, so it is refused. Choose which one you mean on the site, or correct the name below and look it up again.',
     );
     expect(approvalDetails({ outcome: 'ambiguous' })).toBeUndefined();
     expect(approvalDetails({ outcome: 'ambiguous', details: DETAILS })).toBeUndefined();
     expect(approvedText('Root', 'Alex', 'ambiguous', undefined)).toBe(
-      'Root is now on the wishlist, credited to Alex. BoardGameGeek has several games with that name, so it was not approved: sign in on the site and choose the one you mean.',
+      'Root is now on the wishlist, credited to Alex. BoardGameGeek has several games with that name, so it was not approved. Sign in on the site and choose the one you mean.',
     );
   });
 });
