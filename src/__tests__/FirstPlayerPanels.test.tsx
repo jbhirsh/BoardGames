@@ -6,6 +6,7 @@ import PotatoPanel from '../components/firstPlayer/PotatoPanel';
 import FingersPanel from '../components/firstPlayer/FingersPanel';
 import { CollectionFixture } from './helpers/GamesFixture';
 import FirstPlayerPage from '../components/FirstPlayerPage';
+import type { GameCards } from '../data/gameCards';
 import Dropdown from '../components/Dropdown';
 import ScorePadFrame from '../components/ScorePadFrame';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
@@ -920,5 +921,91 @@ describe('the Who goes first page', () => {
     expect(columns('/first/card-deck?game=hearts')).toBe(2);
     expect(columns('/first/card-deck')).toBe(2);
     expect(columns('/first/taboo')).toBe(3);
+  });
+
+  const quoted = (book: number) => ({
+    startingTeam: { text: 'The first team starts.', sources: [{ book, page: 3, quote: 'starts' }] },
+    teamNames: ['Red', 'Blue'],
+  });
+  const cardsFor = (entries: [string, unknown][]) => new Map(entries) as unknown as Map<string, GameCards>;
+  const hogwarts = '/first/hogwarts-battle';
+
+  it.each([
+    ['the game’s second book', hogwarts, [['hogwarts-battle', { setup: quoted(2) }]], 'hogwarts-battle/game-2'],
+    ['the game’s first book', hogwarts, [['hogwarts-battle', { setup: quoted(1) }]], 'hogwarts-battle'],
+    [
+      'the tab’s own book, for a fact on the tab’s card',
+      `${hogwarts}?game=game-2`,
+      [['hogwarts-battle.game-2', { setup: quoted(1) }]],
+      'hogwarts-battle/game-2',
+    ],
+    [
+      'the game’s book, for a tab with no card',
+      `${hogwarts}?game=game-2`,
+      [['hogwarts-battle', { setup: quoted(1) }]],
+      'hogwarts-battle',
+    ],
+    [
+      'the game’s book, for a tab with no setup card',
+      `${hogwarts}?game=game-2`,
+      [
+        ['hogwarts-battle', { setup: quoted(1) }],
+        ['hogwarts-battle.game-2', {}],
+      ],
+      'hogwarts-battle',
+    ],
+    [
+      'the game’s book, for a tab whose card names no team',
+      `${hogwarts}?game=game-2`,
+      [
+        ['hogwarts-battle', { setup: quoted(1) }],
+        ['hogwarts-battle.game-2', { setup: {} }],
+      ],
+      'hogwarts-battle',
+    ],
+    [
+      'its own sheet, for a Card Deck game’s card',
+      '/first/card-deck?game=euchre',
+      [['card-deck.euchre', { setup: quoted(1) }]],
+      'card-deck/euchre',
+    ],
+  ])('opens the starting team’s page in %s', (_name, url, entries, book) => {
+    render(
+      <CollectionFixture cards={cardsFor(entries as [string, unknown][])}>
+        <MemoryRouter initialEntries={[url]}>
+          <Routes>
+            <Route path="/first/:slug" element={<FirstPlayerPage />} />
+          </Routes>
+        </MemoryRouter>
+      </CollectionFixture>,
+    );
+    expect(screen.getByRole('link', { name: /3/ })).toHaveAttribute('href', `/rules/${book}?page=3`);
+  });
+
+  it('shows no page chip for a book past the game’s list', () => {
+    render(
+      <CollectionFixture cards={cardsFor([['hogwarts-battle', { setup: quoted(9) }]])}>
+        <MemoryRouter initialEntries={[hogwarts]}>
+          <Routes>
+            <Route path="/first/:slug" element={<FirstPlayerPage />} />
+          </Routes>
+        </MemoryRouter>
+      </CollectionFixture>,
+    );
+    expect(screen.getByText('The first team starts.')).toBeInTheDocument();
+    expect(screen.queryByText('p.3')).not.toBeInTheDocument();
+  });
+
+  it('still shows a tab’s page when no cards came with the games', () => {
+    render(
+      <CollectionFixture cards={undefined}>
+        <MemoryRouter initialEntries={[`${hogwarts}?game=game-2`]}>
+          <Routes>
+            <Route path="/first/:slug" element={<FirstPlayerPage />} />
+          </Routes>
+        </MemoryRouter>
+      </CollectionFixture>,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Who goes first' })).toBeInTheDocument();
   });
 });

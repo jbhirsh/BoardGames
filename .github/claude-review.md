@@ -8,8 +8,8 @@ Router) for a personal board game collection. It has one Vercel Function in
 - The `FilterContext` reducer pattern.
 - The collection lives in the database and reaches the page only through the
   games query. Some of what the app knows about a game is still code, keyed by
-  slug (`src/data/`). Examples are the word checker, a few score pads, the
-  first-player rules and the timers.
+  slug (`src/data/`). Examples are the word checker and a few score pads.
+  Who starts, teams and timers come from each game's setup card.
 - Pure utilities: `src/utils/` and `src/context/filterReducer.ts` have no
   side effects. That is yours to check, as dependency-cruiser sees only what
   they import. A `Date.now()` or a `localStorage` read gets past it.
