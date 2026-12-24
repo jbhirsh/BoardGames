@@ -46,6 +46,9 @@ async function draftAndCheck(client: Anthropic, game: CardsGame): Promise<CardsR
       result.problems.push('its scoring rules have no rule that ends the game');
     if (game.setup)
       result.problems.push(...setupProblemsOf((drafted.cards.setup ?? null) as DraftedSetup | null, game.setup));
+    // A wrong game says what the code left out and why, so its log tells the cause.
+    if (result.problems.length > 0)
+      result.problems.push(...drafted.unsourced.map((d) => `left out of ${d.kind}: "${d.text}" (${d.reason})`));
   } catch (err) {
     result.error = errorMessage(err);
   }

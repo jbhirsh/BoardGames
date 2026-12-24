@@ -193,6 +193,7 @@ describe('main', () => {
             counters: e.counter ? [e.counter] : [],
           },
         },
+        unsourced: [{ kind: 'calculator', text: `${name} jar`, reason: 'its rate is half given' }],
       };
     };
     const quiet = () => {
@@ -204,18 +205,21 @@ describe('main', () => {
       draftedBy.fn.mockImplementation(async (name) => right(name));
       expect(await main([])).toBe(0);
       expect(log.mock.calls.map((c) => String(c[0])).join('\n')).toContain('6 of 6 games came out');
+      expect(log.mock.calls.map((c) => String(c[0])).join('\n')).not.toContain('left out');
     });
     it('fails for a game with no rule that ends the game, one that errors, and one that is wrong', async () => {
       const log = quiet();
       draftedBy.fn.mockImplementation(async (name) => {
-        if (name === 'Mud Stomp') return { cards: { ...right(name).cards, scoring: { rules: [{ outcome: null }] } } };
+        if (name === 'Mud Stomp')
+          return { ...right(name), cards: { ...right(name).cards, scoring: { rules: [{ outcome: null }] } } };
         if (name === 'Four Jars') throw new Error('boom');
-        if (name === 'Lantern Walk') return { cards: {} };
+        if (name === 'Lantern Walk') return { cards: {}, unsourced: [] };
         return right(name);
       });
       expect(await main([])).toBe(1);
       const out = log.mock.calls.map((c) => String(c[0])).join('\n');
       expect(out).toContain('its scoring rules have no rule that ends the game');
+      expect(out).toContain('left out of calculator: "Mud Stomp jar" (its rate is half given)');
       expect(out).toContain('boom');
       expect(out).toContain('no calculator was drafted');
       expect(out).toContain('no setup card was drafted');
