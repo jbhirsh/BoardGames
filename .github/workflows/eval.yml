@@ -24,6 +24,8 @@ concurrency:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  # jbhirsh/ci, checked out for its comment-only check: comments reach no model.
+  CI_TOOLS: ${{ github.workspace }}/.ci-tools
 
 permissions:
   contents: read
@@ -45,6 +47,27 @@ jobs:
         with:
           # Full history so PR runs can diff against the base branch.
           fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # If either step fails, comments count as changes and the eval grades as it did.
+      - name: Check out jbhirsh/ci's comment-only check
+        id: tools_checkout
+        if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+        continue-on-error: true
+        uses: actions/checkout@v7
+        with:
+          repository: jbhirsh/ci
+          path: .ci-tools
+          persist-credentials: false
+
+      - name: Install the TypeScript it reads with
+        if: steps.tools_checkout.outcome == 'success'
+        continue-on-error: true
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund --prefix .ci-tools
 
       # List only what changes what a model is asked or given, not plumbing. Rules text lives in
       # the preview database (#384): run the eval by hand after indexing.

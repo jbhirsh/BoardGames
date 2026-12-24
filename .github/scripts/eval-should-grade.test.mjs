@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { decide, evaluate, lastRun } from './eval-should-grade.mjs';
+import { commentsCheck, decide, evaluate, lastRun } from './eval-should-grade.mjs';
 
 const pr = (over) => ({ event: 'pull_request', action: 'synchronize', draft: false, ...over });
 const passedAt = (prChanges) => ({ passed: true, prChanges });
@@ -232,6 +232,46 @@ describe('evaluate', () => {
   const pushed = async (cwd, sha, after, passed = true) =>
     (await run(cwd, { ACTION: 'synchronize', AFTER: after }, { sha, passed })).grade;
 
+  // Stands in for jbhirsh/ci's check: the two versions match once `//` lines are dropped.
+  const commentsOnly = (cwd, from, to, file) => {
+    const code = (sha) => sh(cwd, 'show', `${sha}:${file}`).replace(/^\/\/.*\n?/gm, '');
+    try {
+      return code(from) === code(to);
+    } catch {
+      return false;
+    }
+  };
+  const withComments = (cwd, vars, last = null) =>
+    evaluate(
+      { GITHUB_EVENT_NAME: 'pull_request', DRAFT: 'false', BASE_REF: 'main', ...vars },
+      AI,
+      cwd,
+      async () => last,
+      commentsOnly,
+    );
+
+  it('skips a PR that changes only comments in AI files', async () => {
+    const { cwd, git, commit, lines } = repo();
+    git('checkout', '-q', '-b', 'pr');
+    const head = commit('comment', { 'api/ai.ts': `// why\n${lines}` });
+    expect((await withComments(cwd, { ACTION: 'ready_for_review', AFTER: head })).grade).toBe(false);
+    expect((await run(cwd, { ACTION: 'ready_for_review', AFTER: head })).grade).toBe(true);
+    const code = commit('code', { 'eval/run.ts': 'y\n' });
+    expect((await withComments(cwd, { ACTION: 'ready_for_review', AFTER: code })).grade).toBe(true);
+  });
+
+  it('does not regrade a push that changes only comments', async () => {
+    const { cwd, git, commit, lines } = repo();
+    git('checkout', '-q', '-b', 'pr');
+    const first = commit('code', { 'api/ai.ts': `${lines}m\n` });
+    const second = commit('comment', { 'api/ai.ts': `// why\n${lines}m\n` });
+    const push = { ACTION: 'synchronize', AFTER: second };
+    expect(await withComments(cwd, push, { sha: first, passed: true })).toMatchObject({ grade: false });
+    expect(await withComments(cwd, push, { sha: first, passed: false })).toMatchObject({ stale: true });
+    const third = commit('code', { 'api/ai.ts': `// why\n${lines}n\n` });
+    expect((await withComments(cwd, { ...push, AFTER: third }, { sha: second, passed: true })).grade).toBe(true);
+  });
+
   it('skips a PR that touches no AI code, opened or marked ready', async () => {
     const { cwd, git, commit } = repo();
     git('checkout', '-q', '-b', 'pr');
@@ -429,6 +469,16 @@ describe('a manual run’s evals input', () => {
         reason: 'a manual run that did not ask for the rules eval',
       });
     }
+  });
+});
+
+describe('commentsCheck', () => {
+  it('is null with no checkout, or one without the check', async () => {
+    expect(await commentsCheck(undefined)).toBeNull();
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await commentsCheck('/nonexistent')).toBeNull();
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('Counting comments as changes'));
+    log.mockRestore();
   });
 });
 
