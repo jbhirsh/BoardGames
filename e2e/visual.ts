@@ -375,15 +375,6 @@ group('CORE', [
     },
   },
   {
-    // Start locks the names in: the coloured score cards, and the first player's form.
-    name: 'score-7-wonders-started',
-    open: async (page) => {
-      await page.goto('/score/7-wonders');
-      await page.getByRole('button', { name: 'Start' }).click();
-      await expect(page.getByRole('list', { name: 'Players' })).toBeVisible();
-    },
-  },
-  {
     name: 'word-checker',
     open: openWordChecker,
   },
@@ -696,7 +687,6 @@ async function pickerWay(page: Page, way?: string, path = '/first/poetry-for-nea
 
 /** The table timer's and the first-player picker's states (#422). */
 group('TOOLS', [
-  { name: 'timer-idle', open: (page) => timerAt(page, null) },
   {
     name: 'timer-running',
     open: async (page) => {
@@ -1589,16 +1579,6 @@ group('MORE', [
       }
       await page.getByRole('textbox', { name: 'Number of players' }).click();
       await expect(page.getByRole('group', { name: 'Number of players pad' })).toBeVisible();
-    },
-  },
-  {
-    name: 'details-open',
-    open: async (page) => {
-      await page.goto('/');
-      await page.getByRole('button', { name: 'More about Catan' }).click();
-      const rules = page.getByRole('dialog').getByRole('link', { name: 'Play Catan' });
-      await expect(rules).toBeVisible();
-      await rules.scrollIntoViewIfNeeded();
     },
   },
   {

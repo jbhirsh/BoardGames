@@ -449,8 +449,9 @@ test('a wishlist family is one line to turn through, and its page chooses betwee
   await expect(page.getByRole('button', { name: 'Wingspan', exact: true })).toHaveAttribute('aria-current', 'true');
 });
 
-// The phone's wishlist with a line open (ci#317): the collection's open line is the visual run's
-// `details-open`, which axe scans in both themes, so only the state it never shoots is held here.
+// The phone's wishlist with a line open (ci#317): the collection's open line is in the generated
+// shots of the About pop-up, which axe scans in both themes (ci#400), so only the state they never
+// shoot is held here.
 for (const scheme of ['light', 'dark'] as const) {
   test(`the wishlist's bar and open line keep a readable contrast in the ${scheme} theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
