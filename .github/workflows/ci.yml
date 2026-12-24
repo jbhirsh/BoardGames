@@ -194,5 +194,5 @@ jobs:
         if: ${{ !cancelled() }}
         uses: jbhirsh/ci/job-summary@main
         with:
-          job: ci
+          job: Lint, Test, Build and Audit
           junit: reports/junit.xml
