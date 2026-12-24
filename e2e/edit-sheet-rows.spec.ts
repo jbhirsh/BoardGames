@@ -2,11 +2,8 @@ import type { Locator, Page } from '@playwright/test';
 import { test, expect, nextOperation, refusal, stubOperation } from './fixtures';
 import { LOST_CITIES_DRAFT, LOST_CITIES_REVIEW, movedAnswer } from './games';
 
-// The edit sheet's Descriptions and Rulebook rows (#456, #516), on Lost Cities
-// on the shelf with no write-up: Draft, then review, edit and publish or
-// discard; Find, then review, Approve or Turn down; each refusal in the API's
-// words. Nothing runs unless the owner taps it. The API is stubbed by
-// operation.
+// The edit sheet's Descriptions and Rulebook rows (#456, #516): draft, review, publish or
+// discard; find, approve or turn down. Nothing runs untapped. API stubbed by operation.
 
 const GAME = 'Lost Cities';
 const ID = 'lost-cities';
@@ -23,13 +20,13 @@ const PREVIEWED = {
   ],
 };
 
-/** The review's pages are drawn one at a time and the sheet grows with them, moving its buttons: wait for the last. */
+/** The review's pages draw one at a time, moving the sheet's buttons: wait for the last. */
 const allDrawn = (panel: Locator) => expect(panel).toContainText('1 / 3');
 
 const sheet = (page: Page) => page.getByRole('dialog', { name: `Edit ${GAME}` });
 const writeUp = (page: Page) => page.getByRole('dialog', { name: `Write-up: ${GAME}` });
 
-/** Signed in as the owner, the sheet open on Lost Cities, `draft` waiting (or none) and `run` the latest rulebook run. */
+/** Owner sheet open on Lost Cities, with `draft` waiting and `run` the latest rulebook run. */
 async function open(page: Page, { draft = null, run = null }: { draft?: unknown; run?: object | null } = {}) {
   await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
   await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));

@@ -4,15 +4,9 @@ import type { Game } from '../src/data/types';
 import { artFile, artPath, rulebookFile, rulebookPath } from './fixtures/files';
 
 /**
- * The games query's stubbed answer (Query.games): the collection and the
- * written wishlist (test-fixtures/game-room.fixture.json; the collection verbatim, as the API
- * answers it), one approved friend's suggestion, and made-up BoardGameGeek data for every game the site knows,
- * so the collection and the wishlist show difficulties and awards as they
- * would. None of it is BoardGameGeek's: a weight is worked out from the id,
- * and the honours are a few made up for the specs that open them. Each game
- * and rulebook names its file as the indexing run records it (#384), at the
- * stand-ins the preview server serves (fixtures/files.ts), with their real
- * sizes and hashes.
+ * The stubbed games query: the fixture's collection and wishlist, one approved suggestion and
+ * made-up BGG data. Files point to the preview's stand-ins (fixtures/files.ts) with real sizes
+ * and hashes.
  */
 
 /** One approved friend suggestion, as the games query answers it. */
@@ -26,11 +20,7 @@ export const SUGGESTION = {
 /** A made-up weight for a BGG id, 1.0 to 4.9, the same on every run. */
 const fixtureWeight = (bggId: number): number => 1 + ((bggId * 7) % 40) / 10;
 
-/**
- * Made-up honours, by BGG id: Ticket to Ride's two wins and a nomination,
- * Azul's win, and Blood on the Clocktower's nominations alone (a wishlist
- * entry's rosette pill).
- */
+/** Made-up honors by BGG id: Ticket to Ride's, Azul's, and Blood on the Clocktower's nominations (the rosette pill). */
 const HONOURS: Record<number, Array<{ name: string; year: number; result: string }>> = {
   240980: [
     { name: 'Fixture Award Best Party Game', year: 2022, result: 'Nominee' },
@@ -125,11 +115,8 @@ export const GAMES_ANSWER = {
 };
 
 /**
- * The games query's answer after the owner moved a wishlist entry (#375):
- * the entry is gone from the wishlist and in the collection's list, last,
- * as the API files it: no write-up, rulebook or game inside it, its short
- * line the description's first sentence, a group and, on its way, a due label.
- * Its art is the one it had on the wishlist, which its row keeps.
+ * The answer after moving a wishlist entry (#375): off the wishlist, last in the collection.
+ * No write-up or rulebook; short is the first sentence; art kept.
  */
 export function movedAnswer(
   id: string,
@@ -171,11 +158,7 @@ export function movedAnswer(
   };
 }
 
-/**
- * A drafted write-up for Lost Cities, as the API answers draftWriteUp and
- * writeUpDraft (#391): its second section with words the draft's check
- * found in none of its sources.
- */
+/** A Lost Cities draft (#391); its second section has words the check found in no source. */
 export const LOST_CITIES_DRAFT = [
   {
     heading: 'The Expeditions',
@@ -189,10 +172,7 @@ export const LOST_CITIES_DRAFT = [
   },
 ];
 
-/**
- * The tools Claude suggested for Lost Cities, as the API answers toolIdeas
- * (#391): one all of which the site could build, and one only part of.
- */
+/** Lost Cities' tool ideas (#391): one fully buildable by the site, one partly. */
 export const LOST_CITIES_IDEAS = [
   {
     id: 1,
@@ -256,7 +236,7 @@ export const LOST_CITIES_REVIEW = {
   ],
 };
 
-/** How many wishlist entries a list shows: a game and the versions and expansions that point to it (through `expands`) are one. */
+/** How many wishlist entries a list shows, grouping a game with its `expands` versions. */
 export function wishEntries(items: readonly { name: string; expands?: string | null }[]): number {
   const byName = new Map(items.map((i) => [i.name, i]));
   const root = (i: { name: string; expands?: string | null }): string => {

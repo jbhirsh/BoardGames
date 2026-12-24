@@ -3,12 +3,7 @@ import { GAMES_ANSWER } from './games';
 import { SCORE_PAD_CARDS } from '../test-fixtures/scorePadCards';
 import { SETUP_CARDS } from '../test-fixtures/setupCards';
 
-/**
- * A game's cards as the API stores them (#517, game_cards): the JSON each part
- * holds, as `GameCards` and `Games` answer them, for the specs of the edit
- * sheet's Setup and score row and of the pages drawn from the approved cards.
- * The quotes are made up, not any rulebook's.
- */
+/** A game's cards as stored and answered (#517), for edit sheet and card page specs; quotes are made up. */
 
 type Part = 'setup' | 'scoring' | 'calculator' | 'howto';
 
@@ -118,7 +113,7 @@ export const SCORING = {
   ],
 };
 
-/** The How to play card: a goal, three numbered steps, a line for four players only and a line the owner wrote. */
+/** A How to play card: goal, three steps, a four-player line and an owner's line. */
 export const HOWTO = {
   lines: [
     {
@@ -167,7 +162,7 @@ export const HOWTO = {
   ],
 };
 
-/** A How to play card whose turn has phases, and whose lines lay out steps, a table of labels and a table. */
+/** A How to play card with turn phases, and lines laying out steps and tables. */
 export const HOWTO_LAID_OUT = {
   lines: [
     {
@@ -348,11 +343,7 @@ export const allParts = (calculator: unknown, status: 'draft' | 'approved') => [
   owned('howto', HOWTO, status),
 ];
 
-/**
- * A shelf game none of the code knows, so only its approved cards draw its
- * setup, Scoring Rules and Score Calculator: Mysterium's entry and
- * rulebook under another id and name.
- */
+/** A shelf game unknown to code, drawn only from approved cards: Mysterium's entry and rulebook renamed. */
 export const QUEST = 'fixture-quest';
 const mysterium = GAMES_ANSWER.games.collection.find((g) => g.id === 'mysterium')!;
 
@@ -378,10 +369,9 @@ const SETUP_CUT = {
 };
 
 /**
- * The default Games answer's stored cards (ci#362): a game of each calculator kind (and the first with every kind of ending) with the
- * four parts, so the visual coverage crawl (which visits a route's first twelve pages) opens its Rule Helper, every tab and its Score
- * Calculator by itself, with no scenario. A new kind of card or calculator gets a game here
- * (the coverage check fails an answer that lacks one). The quotes are made up, as above.
+ * Stored cards (ci#362): each calculator kind and ending, so the coverage crawl (first twelve
+ * pages per route) reaches each. A new card or calculator kind needs a game here, or coverage
+ * fails. Quotes are made up.
  */
 const DEFAULT_CARDS: Array<[string, unknown, unknown]> = [
   ['azul', SHEET, SCORING_ENDS],

@@ -1,14 +1,9 @@
 import { test as base, expect, type Page, type Request, type Route } from '@playwright/test';
 
 /**
- * Shared setup for every spec: the page runs against deterministic stubs for
- * the API, and nothing it requests leaves the machine. The API is GraphQL at
- * /api/graphql (api/graphql.ts), so its stubs answer by operation name
- * (stubOperation), and sign-in is Better Auth at /api/auth/* (api/_auth.ts),
- * whose stubs answer by path (stubAuth): by default signed out. An operation
- * or sign-in route nothing stubs fails the test, as does any other /api
- * call. Specs import `test` and `expect` from here, not from
- * '@playwright/test'.
+ * Shared spec setup: deterministic stubs, nothing leaves the machine. GraphQL stubs answer by
+ * operation (stubOperation), auth by path (stubAuth, signed out). Unstubbed /api calls fail.
+ * Import `test`/`expect` from here.
  */
 
 /** The anonymous voter id the page finds in localStorage, so vote bodies are exact. */
@@ -40,7 +35,7 @@ export interface Operation {
   variables: Record<string, unknown>;
 }
 
-/** The GraphQL operation a request carries, a POST's body or a GET's query string (the games query), or null for anything else. */
+/** The GraphQL operation a request carries (POST body or GET query), or null. */
 export function operationOf(request: Request): Operation | null {
   const url = new URL(request.url());
   if (url.pathname !== '/api/graphql') return null;
@@ -95,11 +90,7 @@ async function answer(route: Route, out: unknown): Promise<void> {
   return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: out }) });
 }
 
-/**
- * Answers one GraphQL operation, by name, with `stub` (given its variables);
- * every other request passes on to the routes registered before it. A spec's
- * stubs go in after the fixture's, so Playwright tries them first.
- */
+/** Answers one operation by name with `stub`; others pass on. Spec stubs are tried first. */
 export async function stubOperation(
   page: Page,
   name: string,
@@ -114,10 +105,7 @@ export async function stubOperation(
   );
 }
 
-/**
- * Holds the games query's answer until the returned function is called, as
- * a first visit's slow network does; then the fixtures' stub answers it.
- */
+/** Holds the games query until the returned function is called, like a slow first visit. */
 export async function holdGames(page: Page): Promise<() => void> {
   let release!: () => void;
   const held = new Promise<void>((resolve) => (release = resolve));
@@ -137,12 +125,7 @@ export interface AuthRequest {
   body: unknown;
 }
 
-/**
- * Answers one of Better Auth's routes (`path` under /api/auth, e.g.
- * '/get-session') with `stub`'s JSON, or a whole Reply; every other request
- * passes on, as stubOperation's do. A stub that returns a Reply of status
- * 403 with a `code` is how Better Auth refuses.
- */
+/** Answers one Better Auth route with `stub`'s JSON or Reply; a 403 with a `code` refuses. */
 export async function stubAuth(page: Page, path: string, stub: (request: AuthRequest) => unknown): Promise<void> {
   await page.route(
     (url) => url.pathname === `/api/auth${path}`,
@@ -167,17 +150,13 @@ async function stubBackend(page: Page, baseURL: string, unexpected: string[]): P
   const origin = new URL(baseURL).origin;
   const isApi = (url: URL, path: string) => url.origin === origin && url.pathname === path;
 
-  // Playwright tries routes newest first, so this catch-all goes in first and
-  // every stub below takes precedence over it. Anything off this origin (a
-  // missed stub, the dictionary when a spec doesn't stub it) is aborted
-  // rather than reaching the network.
+  // Routes are tried newest first, so this catch-all goes first; anything off-origin is aborted.
   await page.route(
     (url) => url.origin !== origin,
     (route) => route.abort('blockedbyclient'),
   );
 
-  // An /api call none of the stubs below handles: answer it, but record it so
-  // the test fails instead of silently passing on a 404.
+  // Unstubbed /api calls are answered but recorded, so the test fails.
   await page.route(
     (url) => url.origin === origin && url.pathname.startsWith('/api/'),
     (route) => {
@@ -219,8 +198,7 @@ async function stubBackend(page: Page, baseURL: string, unexpected: string[]): P
   }));
 
   await stubOperation(page, 'AskRules', () => answerStream(CHAT_ANSWER));
-  // The owner's edit sheet asks whether a game with no write-up has a
-  // draft waiting (#391): none, unless a spec says otherwise.
+  // The edit sheet asks for a waiting draft (#391): none unless a spec says so.
   await stubOperation(page, 'WriteUpDraft', () => ({ writeUpDraft: null }));
   // And its drafted setup, Scoring Rules and Score Calculator (#517): none.
   await stubOperation(page, 'GameCards', () => ({ gameCards: [] }));
@@ -236,20 +214,14 @@ async function stubBackend(page: Page, baseURL: string, unexpected: string[]): P
 const NO_RUN = { available: true, state: 'NONE', url: null, jobs: [] };
 
 /**
- * WebKit's console lines for a load that failed (an aborted stub, a file
- * offline), which Playwright's WebKit reports as page errors, split at the
- * URL's colon ("Fetch API cannot load http" + "//…"): not uncaught errors,
- * which Chromium never reported them as. An uncaught error or rejection
- * still counts ("Unhandled Promise Rejection: …").
+ * WebKit reports failed loads as page errors, split at the URL's colon; they aren't uncaught
+ * errors. Real uncaught errors still count.
  */
 const WEBKIT_LOAD_FAILURE = /^(Fetch API cannot load http|Cannot load http|FetchEvent\.respondWith received an error)/;
 
 /**
- * Safari's scrollbars, on an iPhone and on a Mac's trackpad, lie over the
- * page and take no room from it; Linux's WebKit draws classic ones that take
- * 6px of every scrolling box, so a page there is narrower, and a bar fixed
- * to the bottom higher, than Safari shows it. This hides them, as Safari's
- * are while still, before the page's own styles load.
+ * Hides Linux WebKit's classic scrollbars, which take 6px; Safari's overlay ones don't, so the
+ * layout would differ.
  */
 function OVERLAY_SCROLLBARS() {
   const style = document.createElement('style');
@@ -304,10 +276,7 @@ export async function nextOperation(page: Page, name: string): Promise<Record<st
   return operationOf(request)?.variables ?? {};
 }
 
-/**
- * Opens the Rule Helper card if it is closed, then its Setup tab: the way to a game's setup card (#624).
- * `tap` is for the phone project, where a click would not be a touch.
- */
+/** Opens the Rule Helper's Setup tab (#624); `tap` for the phone project. */
 export async function openSetup(page: Page, tap = false): Promise<void> {
   const press = (button: ReturnType<Page['getByRole']>) => (tap ? button.tap() : button.click());
   const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
@@ -318,7 +287,7 @@ export async function openSetup(page: Page, tap = false): Promise<void> {
   await press(tab);
 }
 
-/** Opens the Rule Helper card if it is closed, then its Game end tab, where the Scoring Rules of a game with no pad are (#624). */
+/** Opens the Rule Helper's Game end tab, where padless games' Scoring Rules are (#624). */
 export async function openGameEnd(page: Page): Promise<void> {
   const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
   const tab = page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'Game end', exact: true });

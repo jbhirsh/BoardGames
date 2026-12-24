@@ -1,12 +1,7 @@
 import type { Page } from '@playwright/test';
 
-// Edition covers for the owner's box art picker (#408), which are BoardGameGeek
-// pictures in production and, here, drawn pictures served from the preview's
-// own origin (fixtures.ts aborts every request that leaves it). Unlike the
-// box art stand-ins (fixtures/files.ts: all square), these are tall, wide and
-// square, as covers are, so a spec or a screenshot can show a cover zoomed and
-// moved. Each is a drawn SVG with a band at its top and a ring round its edge,
-// so where the square falls on it shows.
+// Stand-in edition covers for the box art picker (#408), same-origin. Tall, wide and square like
+// real covers, each with a top band and edge ring so the crop shows.
 
 const SHAPES = {
   tall: { width: 300, height: 450, hue: 20 },

@@ -35,7 +35,7 @@ test('a rules page shows the rulebook and the assistant answers a question', asy
   const reader = page.getByRole('region', { name: `${GAME} rules` });
   await expect(reader.getByRole('group', { name: /^Page 1 of \d+$/ })).toBeVisible();
   await expect(reader.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();
-  // The file the reader draws is really served, as the store serves it.
+  // The reader's file is served, as the store does.
   const pdf = await request.get(`/rules/${SLUG}.pdf`);
   expect(pdf.status()).toBe(200);
   expect(pdf.headers()['content-type']).toBe('application/pdf');
@@ -207,8 +207,7 @@ test('on a phone saving a version opens its own book in the reader', async ({ pa
     page.getByRole('region', { name: 'Catan rules' }).getByRole('button', { name: 'Search the rulebook' }),
   ).toBeEnabled();
 
-  // The reader for the next version opens on the worker the last one used, and
-  // reads its own book: the barbarians are only in Cities & Knights.
+  // The next reader reuses the worker and reads its own book: barbarians are only in Cities & Knights.
   await page.getByRole('group', { name: 'Version' }).getByRole('button', { name: 'Cities & Knights' }).click();
   const next = page.getByRole('region', { name: /Cities & Knights rules/ });
   await next.getByRole('button', { name: 'Search the rulebook' }).click();
@@ -275,16 +274,13 @@ test("on a phone a citation of another tab's rulebook opens that tab at the page
 
   await expect(page).toHaveURL(/\/rules\/catan\?page=5$/);
   await expect(page.getByRole('region', { name: 'Catan rules' })).toBeVisible();
-  // The reader scrolls the cited page to the top, under its search bar, and
-  // puts focus on it, so a screen reader says where it went.
+  // The reader scrolls the cited page to the top and focuses it, so screen readers announce it.
   const cited = page.getByRole('region', { name: 'Catan rules' }).getByRole('group', { name: /^Page 5 of \d+$/ });
   await expect(cited).toBeFocused();
   await expect(cited).toBeInViewport();
   // Within a pixel: the scroll position is a whole number, and the layout above the reader has half-pixel heights.
   await expect.poll(() => offTarget(cited)).toBeLessThanOrEqual(1);
-  // The sheet stepped aside for the page; opening it again shows the conversation
-  // as it was, its links as they were on the tab it was asked on, and what the chat
-  // now reads for this tab.
+  // Reopened, the sheet shows the conversation as was, links to the tab asked on, and this tab's reading.
   await page.getByRole('button', { name: 'Ask AI' }).click();
   await expect(page.getByText('a 7 still moves the robber', { exact: false })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Cities & Knights p. 4', exact: true })).toHaveAttribute(
@@ -296,8 +292,7 @@ test("on a phone a citation of another tab's rulebook opens that tab at the page
 
 test('on a phone a jump lands on its page in a rulebook of mixed page sizes', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  // Cranium's pages run tall, short and wide: sized like the first until
-  // drawn, the pages above would move page 7 as the scroll passed them.
+  // Cranium's pages vary in height; sized like the first until drawn, page 7 would move mid-scroll.
   await stubOperation(page, 'AskRules', () => answerStream('Roll the die to move (p. 7).'));
   await page.goto('/rules/cranium');
   await expect(
@@ -345,8 +340,7 @@ test('on a desktop a citation opens its page in place and marks the passage it p
   const reader = page.getByRole('region', { name: 'Catan rules' });
   const cited = reader.getByRole('group', { name: /^Page 5 of \d+$/ });
   await expect(cited).toBeFocused();
-  // The answer's words are found on the page and marked, said for a screen
-  // reader, and brought on screen though the page is taller than the window.
+  // The answer's words are found, marked, announced and scrolled into view.
   await expect(reader.getByText(/^Base game, page 5\. Highlighted: If you roll a .7,. no…$/)).toBeAttached({
     timeout: 15_000,
   });
@@ -397,11 +391,9 @@ test('the cited mark covers the words it marks on the page image', async ({ page
   await page.getByRole('link', { name: 'p. 5, Base game', exact: true }).click();
   const cited = page.getByRole('region', { name: 'Catan rules' }).getByRole('group', { name: /^Page 5 of \d+$/ });
   await expect.poll(() => marked(cited), { timeout: 15_000 }).toContain('return them to the bank.');
-  // Where the PDF draws the first and last words, from `pdftotext -bbox` on
-  // e2e/fixtures/rules/catan.pdf p. 5, the real book's own page (594pt wide): "If" from 44.44pt, "bank."
-  // to 132.48pt. pdf.js lays its text out in a stand-in font, so a mark
-  // starting mid-line could miss its word by pixels; a sentence's marks
-  // start and end where the page's text items do.
+  // Where the PDF draws "If" (44.44pt) and "bank." (132.48pt) on catan.pdf p. 5 (594pt wide, from
+  // `pdftotext -bbox`). pdf.js uses a stand-in font, so mid-line marks could miss; sentence marks
+  // follow text items.
   const edges = await cited.evaluate((el) => {
     const page = el.getBoundingClientRect();
     const k = page.width / 594;
@@ -441,10 +433,8 @@ test("a game's setup card follows the player filter, ticks off, and a chip opens
   await expect(card.getByRole('checkbox', { checked: true })).toHaveCount(10);
 });
 
-// A game with every header button (Love Letter has a score pad) at the narrowest
-// desktop width: the buttons wrap under the title rather than squeeze it to
-// nothing (the title is cut short with an ellipsis, so a squeezed one is empty
-// and, to a test, hidden).
+// Love Letter has all header buttons. At the narrowest desktop width they wrap, or the title
+// squeezes to nothing (hidden to a test).
 test("a rules page's title keeps its room beside a full row of buttons", async ({ page }) => {
   for (const width of [1280, 900]) {
     await page.setViewportSize({ width, height: 900 });

@@ -3,20 +3,15 @@ import { prepare, settle, shoot } from '../visual';
 import type { Adapter } from './generate.ts';
 import type { Page } from '@playwright/test';
 
-/**
- * A page's links are only all there once its games have loaded: the page
- * header says so with `aria-busy`, so the crawl reads no link before it ends.
- */
+/** Links are complete only once games load (`aria-busy`), so wait before reading. */
 async function ready(page: Page): Promise<void> {
   await settle(page);
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 }
 
 /**
- * Holds `Date.now` still on the table timer's page, so a countdown the crawl
- * starts reads its full time however long the shot takes, not 1:00 on one run
- * and 0:59 on the next. Only there: "Pick for us" (RandomPicker) spins until
- * `Date.now` has moved on, and would never settle on a held date.
+ * Freezes `Date.now` on the timer page only, so countdowns shoot alike. Elsewhere "Pick for us"
+ * would never settle.
  */
 async function holdTimerClock(page: Page): Promise<void> {
   await page.addInitScript((held) => {
@@ -33,11 +28,8 @@ async function holdTimerClock(page: Page): Promise<void> {
 const saved = { 'gameroom:player-names': JSON.stringify(['Priya', 'Leo', 'Maya', 'Ben', 'Maximiliana Okonkwo-Reed']) };
 
 /**
- * Starts every load from a blank device. The crawl loads hundreds of states in one page, so what an
- * earlier one left in storage changed a later one: a timer's turn started minutes before opened on
- * "Time's up", whose flash blocks the page, so its shot failed on that run and not the next. The
- * `saved` keys stay (the crawl puts them in and takes them out itself), and so does the visitor
- * id the `api` fixture seeds.
+ * A blank device for every load: leftover state (a timer on "Time's up") made shots flaky.
+ * `saved` keys and the seeded visitor id stay.
  */
 async function blankStorage(page: Page): Promise<void> {
   await page.addInitScript((kept) => {
@@ -47,11 +39,8 @@ async function blankStorage(page: Page): Promise<void> {
 }
 
 /**
- * What the coverage check's generated shots (coverage.spec.ts) need from this
- * app: its own test (which stubs the API), the themes it shoots, its own
- * helpers to prepare, settle and shoot a page, and what a phone that has been
- * used keeps: the names it remembers (#626, src/client/playerNames.ts's key),
- * so the crawl also opens a name box's list of them.
+ * What coverage.spec.ts's generated shots need: this app's test, themes and helpers. Also a
+ * used phone's remembered names (#626), so name lists open.
  */
 export const adapter: Adapter<Page> & { test: typeof test } = {
   test,

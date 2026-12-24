@@ -1,9 +1,7 @@
 import { test, expect } from './fixtures';
 
-// Measured, not eyeballed: a game's Who goes first page fills the page's
-// column as the page before it does; each button's label and arrow sit as a
-// group in the middle of it, 12px apart; and its menu is as wide as the
-// button, with room between a row's text and its check.
+// Measured: Who goes first fills the column. Button label and arrow sit centered, 12px apart.
+// The menu matches the button's width.
 test('Who goes first fills the page and its buttons and menus are set as designed', async ({ page }) => {
   await page.setViewportSize({ width: 402, height: 874 });
   await page.goto('/first/taboo');

@@ -46,8 +46,7 @@ test("a deck's Hearts is scored hand by hand from its rules page, to the end", a
 test("Uno's Score Calculator opens its pad, and the first to 500 wins", async ({ page }) => {
   await page.goto('/');
   await page.getByPlaceholder('Search games...').fill('Uno');
-  // A phone lists a line a game, its Play in the line, and the pad is a button on the game's page. The step
-  // waits for the list to land on Uno, so a tap never meets a list still changing under it.
+  // A phone lists a line per game. Wait for Uno, so no tap meets a changing list.
   await expect(page.getByRole('button', { name: /^More about / })).toHaveCount(1);
   await page.getByRole('link', { name: 'Play Uno' }).click();
   await openGameEnd(page);

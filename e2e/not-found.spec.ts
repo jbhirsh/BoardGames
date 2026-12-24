@@ -29,15 +29,9 @@ test("rules for an unknown game wait for the games query's answer before saying 
   await expect(page.getByRole('link', { name: /^← The Game Room$/ })).toHaveCount(0);
 });
 
-// A deploy since the tab loaded: the code the tab's entry names for the
-// score page is gone (404), and a reload fetches an entry naming the code the
-// server has now. Each load of the page is counted, by its navigations: not
-// by fetches of the entry, which a page may fetch twice (its own load, then a
-// lazy page's code importing from it, which a busy WebKit sends again rather
-// than take from its cache). WebKit, Safari's engine, never asks again in the
-// same tab for a module that once failed, so the first entry is served naming
-// a chunk that is gone, as a deploy's old entry does, rather than the chunk
-// failing once.
+// After a deploy, the old entry's score chunk 404s and a reload gets the new one. Count loads
+// by navigations, not entry fetches. WebKit never retries a failed module, so the first
+// entry names a missing chunk.
 const ENTRY = /\/assets\/index-[^/]+\.js$/;
 const SCORE_CODE = /\/assets\/ScoreCalculatorPage-[^/]+\.js$/;
 const GONE = 'ScoreCalculatorPage-gone-';
@@ -53,8 +47,7 @@ function countLoads(page: Page) {
 
 test('a page whose code is gone since the tab loaded reloads once and opens', async ({ page }) => {
   const count = countLoads(page);
-  // The first fetch of the entry names the chunk that is gone; a later one,
-  // the page's own or the reload's, is the real one.
+  // Only the first entry fetch names the gone chunk.
   let rewritten = false;
   await page.route(ENTRY, async (route) => {
     if (rewritten) return route.fallback();

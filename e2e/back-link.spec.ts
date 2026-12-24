@@ -57,7 +57,7 @@ test('Back from a rules page returns to the filtered list where it was left', as
 });
 
 test("Back from the picked game's rules returns to the list where it was", async ({ page }) => {
-  // The pick is the first game: a random one could be a card game, whose Back goes to its deck, not the list.
+  // The first game: a random one could be a card game, whose Back goes to its deck.
   await page.addInitScript(() => {
     Math.random = () => 0;
   });
@@ -96,7 +96,7 @@ test('a press on Back that the page arrives during still goes back', async ({ pa
     await arrived;
     return route.fallback();
   });
-  // The pick is the first game: a random one could be a card game, whose Back goes to its deck, not the list.
+  // The first game: a random one could be a card game, whose Back goes to its deck.
   await page.addInitScript(() => {
     Math.random = () => 0;
   });
@@ -105,14 +105,12 @@ test('a press on Back that the page arrives during still goes back', async ({ pa
   await page.getByRole('dialog').getByRole('button', { name: 'View rules' }).click();
   await expect(page.getByRole('status')).toHaveText('Loading…');
 
-  // Pressed on the loading page's Back, let go once the page is in: one
-  // link throughout (PageFrame), so the click reaches it.
+  // Pressed on the loading page's Back, released once the page is in: PageFrame keeps one link.
   const back = (await page.getByRole('link', { name: /^← The Game Room$/ }).boundingBox())!;
   await page.mouse.move(back.x + back.width / 2, back.y + back.height / 2);
   await page.mouse.down();
   arrive();
-  // The wait is for the page's code to land and draw: a slow runner takes
-  // longer than the default 5 seconds, so the limit is wider (it only ends a hang).
+  // A slow runner can exceed 5 s; the wider limit only ends a hang.
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 });
   await page.mouse.up();
 

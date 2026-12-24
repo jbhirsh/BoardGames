@@ -13,11 +13,8 @@ const COLLECTION_ART = { catan: ART_URLS.catan };
 test.use({ serviceWorkers: 'allow' });
 
 /**
- * Run in the service worker before its own code: its fetch of the games
- * query gets the API's answer (`answer`, the fixtures' stub) whenever the
- * network carries the request, and fails as any fetch does offline. WebKit's
- * worker fetches skip Playwright's routes, where the fixtures' stub sits, so
- * the stub has to be in the worker itself.
+ * Runs in the service worker first: its games query fetch gets `answer` when online. WebKit
+ * worker fetches skip Playwright's routes, so the stub must live there.
  */
 function GAMES_FROM_API(answer: string) {
   const network = self.fetch.bind(self);
@@ -45,11 +42,8 @@ const workerWith = (context: BrowserContext, ...preludes: string[]) =>
 test.beforeEach(({ context }) => workerWith(context));
 
 /**
- * Waits until the service worker has installed and controls the page, and
- * has the games query's answer saved. A page's first ask goes past a worker
- * that doesn't control it yet, so the saved answer is the one the page asks
- * for again when the worker takes control: going offline before that leaves
- * the collection with no copy to come from.
+ * Waits for the worker to control the page with the games answer saved; going offline earlier
+ * leaves no copy.
  */
 async function controlled(page: Page) {
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
@@ -70,18 +64,13 @@ async function answerSaved(page: Page) {
 const UNSAVED = '/rules/bananagrams.pdf';
 
 /**
- * Takes the network away, and checks it's gone for the service worker too:
- * asked to save a rulebook it hasn't, as Save for offline asks
- * (src/sw/shell.ts's SAVE_MESSAGE), its own fetch must fail, or a test of
- * what works offline could pass on files fetched live. Asked by message,
- * so the failed fetch is the worker's alone, not a page error.
+ * Goes offline and checks the worker is too: saving a new rulebook must fail, else offline
+ * tests could pass live. Asked by message, so no page error.
  */
 async function goOffline(context: BrowserContext) {
   await context.setOffline(true);
   const [page] = context.pages();
-  // The switch reaches the worker's network a moment after setOffline returns:
-  // wait until a fetch of anything the worker doesn't answer fails, so the
-  // save below can't ride the old connection and store the file.
+  // The worker's network goes a moment after setOffline; wait for its fetches to fail.
   await expect
     .poll(() =>
       page.evaluate(() =>
@@ -125,19 +114,13 @@ async function saved(page: Page, pdf: string) {
   await expect.poll(() => inCache(page, pdf), { timeout: 15_000 }).toBe(true);
 }
 
-/**
- * Saves the rulebook on screen with its Save for offline button, as a
- * large one (3 MB or more) needs: opening it saves only a small one.
- */
+/** Saves the rulebook with Save for offline, needed for 3 MB or more. */
 async function saveForOffline(page: Page) {
   await page.getByRole('button', { name: 'Save for offline' }).click();
   await expect(savedStatus(page)).toBeVisible({ timeout: 15_000 });
 }
 
-/**
- * Waits until the rulebook reader's own files are saved, which the service
- * worker does once a rulebook is: the JPEG 2000 decoder stands for them.
- */
+/** Waits until the reader's files are saved (the JPEG 2000 decoder stands for them). */
 async function readerSaved(page: Page) {
   await expect
     .poll(() => page.evaluate(async () => (await caches.match('/pdfjs/wasm/openjpeg.wasm')) !== undefined), {
@@ -146,10 +129,7 @@ async function readerSaved(page: Page) {
     .toBe(true);
 }
 
-/**
- * Run in the service worker before its own code: its cache refuses a
- * rulebook with the quota error a full device gives.
- */
+/** Runs in the service worker first: its cache refuses rulebooks with a full device's quota error. */
 function FULL_FOR_RULEBOOKS() {
   const put = Cache.prototype.put;
   Cache.prototype.put = function (request, response) {
@@ -175,11 +155,8 @@ async function drawing(group: Locator): Promise<string> {
 }
 
 /**
- * Opens a rulebook while online after a first visit (at p. 1), saving it
- * with Save for offline if `tap` (a large one), then scrolls to page `n`
- * with no network, then online again: the page's drawing both ways. A page
- * whose images need a decoder the reader never fetched online would be
- * missing them offline.
+ * Opens a rulebook online (saving if `tap`), scrolls to page `n` offline, then online. An
+ * unfetched image decoder would leave images missing offline.
  */
 async function offlineAndOnline(
   page: Page,
@@ -241,8 +218,7 @@ test('after a first visit, the installed site lists the collection, checks words
   await expect(page.getByText('qi', { exact: true })).toBeVisible();
   await expect(page.getByText('Valid word', { exact: true })).toBeVisible();
 
-  // The score calculator, whose code (like every page's but the home
-  // page's) loads when it is opened, saved at install all the same.
+  // Every page's code but home's loads lazily, yet is saved at install.
   await page.goto('/score/7-wonders');
   await expect(page.getByRole('heading', { level: 1, name: 'Score Calculator', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Start' }).click();
@@ -250,8 +226,7 @@ test('after a first visit, the installed site lists the collection, checks words
   await page.getByRole('spinbutton', { name: /Civilian/ }).fill('10');
   await expect(page.getByText('15 VP', { exact: true })).toBeVisible();
 
-  // The table timer and who goes first (#422), their code saved at install
-  // too, and their sounds and clock needing no network.
+  // The timer and who goes first (#422): code saved at install, needing no network.
   await page.goto('/timer/poetry-for-neanderthals');
   await expect(page.getByRole('heading', { level: 1, name: 'Table Timer', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Start' }).click();
@@ -302,10 +277,8 @@ test("the wishlist's box art, seen once online, shows on its cards with no netwo
   await page.goto('/');
   await controlled(page);
   await page.goto('/?c=want&v=grid');
-  // The art in storage the cards near the screen drew (the rest loads
-  // lazily, and a friend's suggestion shows BoardGameGeek's, which the
-  // worker leaves alone), once the worker has saved it from the games
-  // answer: every picture the answer names, not just the ones drawn.
+  // Every picture the games answer names is saved, not just those drawn (suggestions show BGG art,
+  // which the worker ignores).
   const art = page.getByRole('img', { name: / box art$/ });
   const drawn = () =>
     art.evaluateAll((imgs) =>
@@ -330,9 +303,8 @@ test("the wishlist's box art, seen once online, shows on its cards with no netwo
   await page.reload();
   for (const { name } of seen) {
     const img = page.getByRole('img', { name, exact: true });
-    // The hero's covers load the same files, so a card far down the list
-    // can draw online from the memory cache without coming near the
-    // screen; offline it waits, lazily, until it does.
+    // Hero covers load the same files, so a card can draw from memory cache; offline it waits until
+    // scrolled to.
     await img.scrollIntoViewIfNeeded();
     await expect
       .poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth), { message: name })
@@ -351,8 +323,7 @@ test('a large rulebook saved with Save for offline draws offline, its JPEG 2000 
 });
 
 test('a saved rulebook draws offline a page with images never opened online', async ({ page, context }) => {
-  // Azul's only JPEG 2000 image is on p. 6, which opening the rulebook at
-  // p. 1 never draws: its decoder comes with the saved rulebook.
+  // Azul's only JPEG 2000 image is on p. 6, so its decoder comes with the saved rulebook.
   const { offline, online } = await offlineAndOnline(page, context, 'azul', 'Azul', 6);
   expect(offline).toBe(online);
 });
@@ -393,9 +364,7 @@ test("a large rulebook isn't saved by opening it, and offline says to tap Save f
   expect(await inCache(page, '/rules/ticket-to-ride.pdf')).toBe(false);
   const download = page.getByRole('link', { name: 'Download PDF' });
   const open = page.getByRole('link', { name: 'Open PDF' });
-  // The save control sits in the reader's toolbar, left of Download and
-  // Open (icons); on a phone it is named for its fewer words ("Save
-  // offline": a name holds the words it shows).
+  // The save button sits left of Download and Open; on a phone its name is the shorter "Save offline".
   const widths = [
     [1280, 'Save for offline'],
     [414, 'Save offline'],
@@ -408,8 +377,7 @@ test("a large rulebook isn't saved by opening it, and offline says to tap Save f
     await expect(item).toBeVisible();
     await expect(download).toBeVisible();
     await expect(open).toBeVisible();
-    // The toolbar reflows after the viewport change, so the three boxes are read until they agree on the end state
-    // (a single read caught Open and Download 18px apart mid-reflow at 375px).
+    // The toolbar reflows after the resize, so read the boxes until they settle (once 18px apart at 375px).
     await expect
       .poll(
         async () => {
@@ -461,8 +429,7 @@ test('a large rulebook saved with Save for offline reads offline, and says it is
 });
 
 test('a rulebook the device has no room for says so, with nothing to try again', async ({ page, context }) => {
-  // No room for a rulebook: the service worker's script, as this test
-  // fetches it, first makes its cache refuse one as a full device does.
+  // Make the worker's cache refuse a rulebook, as a full device does.
   await workerWith(context, `(${FULL_FOR_RULEBOOKS})();`);
   await page.goto('/');
   await controlled(page);
@@ -480,8 +447,7 @@ test('a rulebook opened once reads on a phone with no network', async ({ page, c
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/rules/azul');
   await controlled(page);
-  // The first open came before the worker was in charge; open it again so
-  // the worker sees it and saves the whole file.
+  // Open again, now the worker is in charge, so it saves the whole file.
   await page.reload();
   const reader = page.getByRole('region', { name: 'Azul rules' });
   await expect(reader.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();
@@ -503,8 +469,7 @@ test('offline on a rules page, the chat says the assistant needs a connection an
   await controlled(page);
   await saveTable(page, 'catan', 4);
   await page.goto('/rules/catan');
-  // The rulebook drawn and saved first, so it still works offline, as the
-  // chat says (one not saved couldn't draw the pages it hasn't fetched).
+  // Saved first, so it works offline, as the chat says.
   await expect(
     page.getByRole('region', { name: 'Catan rules' }).getByRole('button', { name: 'Search the rulebook' }),
   ).toBeEnabled();
@@ -591,8 +556,7 @@ test('the saved rulebook answers byte ranges the way the server does', async ({ 
 test('the API goes to the network, never the service worker', async ({ page }) => {
   await page.goto('/?c=want');
   await controlled(page);
-  // Once the worker is in charge, the app's code comes from it and the
-  // votes (stubbed by the fixtures, so offline can't show it) still don't.
+  // With the worker in charge, code comes from it and votes still don't.
   const [votes, code] = await Promise.all([
     page.waitForResponse((response) => operationOf(response.request())?.operationName === 'WishlistVotes'),
     page.waitForResponse((response) => /\/assets\/index-[^/]+\.js$/.test(response.url())),

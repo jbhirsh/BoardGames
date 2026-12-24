@@ -35,11 +35,8 @@ import {
   withCards,
 } from './cards';
 
-// A game's cards (#517): the edit sheet's Setup and score row in each of its
-// states, the review sheet's Approve and Discard, and a game with only
-// approved database cards showing its setup card, Scoring Rules and Score
-// Calculator, whatever type the card chose. The API is stubbed by operation;
-// nothing here is the paid Generate.
+// Game cards (#517): the edit sheet's Setup and score row and review's Approve and Discard.
+// Also a game drawn only from approved cards. API stubbed; no paid Generate.
 
 const GAME = 'Lost Cities';
 const ID = 'lost-cities';
@@ -52,7 +49,7 @@ const row = (page: Page) =>
     .getByRole('status')
     .filter({ hasText: /Not drafted|Draft ready|Approved|\d of 4 approved/ });
 
-/** Signed in as the owner with the edit sheet open on Lost Cities; `stored` is what GameCards answers, read live so a save shows. */
+/** Owner sheet on Lost Cities; `stored` is read live so saves show. */
 async function open(page: Page, stored: { cards: ReturnType<typeof owned>[] }) {
   await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
   await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
@@ -413,7 +410,7 @@ test('the live preview plays the calculator on sample players and never touches 
   expect(await page.evaluate(() => localStorage.getItem('gameroom:score:card:lost-cities'))).toBeNull();
 });
 
-// A game with no card written in code, and no score pad: the pages draw it from what the owner approved.
+// No card in code and no score pad: pages draw it from approved cards.
 
 test('a game with only approved cards shows its setup card and Scoring Rules, and a Score link to its scoreboard', async ({
   page,
@@ -530,7 +527,7 @@ test("the Rule Helper's How to play tab: its count is the Setup card's, a line f
   await page.goto(`/rules/${QUEST}`);
   await openRuleHelper(page);
   const helper = page.getByRole('group', { name: 'Rule Helper' });
-  // A Setup card that asks for a count opens the helper on Setup; How to play is the tab beside it.
+  // A Setup card asking for a count opens on Setup; How to play is the next tab.
   await helper.getByRole('button', { name: 'How to play' }).click();
   await expect(helper.getByRole('button', { name: 'How to play' })).toHaveAttribute('aria-pressed', 'true');
   const card = page.getByLabel('How to play', { exact: true });
@@ -644,7 +641,7 @@ test('a hearts scoreboard keeps Love Letter’s tokens, a held box moves between
   await expect(page.getByRole('textbox')).toHaveCount(3);
 });
 
-// A game inside a game keeps its own cards (#575): the card's pencil opens the cards of the page the card shows.
+// A game inside a game keeps its own cards (#575): the pencil opens the shown page's cards.
 test('the pencil on a deck’s card opens the cards of the game it shows, not the deck’s', async ({ page }) => {
   await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
   await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));

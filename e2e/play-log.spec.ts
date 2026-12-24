@@ -1,9 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect, stubOperation } from './fixtures';
 
-// The owner's play log (#627): a pad saving its result the moment its win
-// shows, Undo, and a play saved offline sent once the phone is back. On a
-// phone, as it's played at the table.
+// The play log (#627): a pad saves on win, Undo, offline plays sent later. On a phone.
 test.use({ viewport: { width: 402, height: 874 } });
 
 /** The owner's browser: it was signed in before (useAuth's flag), and the session still says so. */
