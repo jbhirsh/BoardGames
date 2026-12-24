@@ -1,14 +1,6 @@
-// The owner's Approve (#391, #503): puts the PDF the owner looked at into
-// Blob and the database, indexed, and stops. The write-up is the owner's own
-// tap on Draft, answered by the site itself. Only the PDF the review names is
-// published: its bytes (read back from where the preview left them) must be
-// a PDF of the size and hash the review recorded, so what was approved is
-// what was previewed.
-//
-// The store and the indexing are injected (api/_api.ts builds the real ones,
-// loaded on first use): the indexing reads the PDF's text, and a scan that
-// needs OCR can't be read in the function, so it is refused here with its
-// own line. Imports only what Node loads as it stands.
+// The owner's Approve (#391, #503): puts the previewed PDF into Blob and the database, indexed.
+// Its size and hash must match the review. Indexing is injected (it OCRs a scan). Imports only
+// what Node loads.
 
 import { and, eq } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
@@ -69,7 +61,7 @@ export async function publishRulebook(
 
   const path = siteKey(id);
   try {
-    // No rulebook row is named for this game (checked above), so a file already at the path is an orphan: the put refuses it, and the cleanup below clears it.
+    // No row names a file here (checked above), so one is an orphan: put refuses it, cleanup clears it.
     await deps.write(path, bytes, { contentType: 'application/pdf', maxAge: RULEBOOK_MAX_AGE, replace: false });
     await db
       .insert(rulebooks)

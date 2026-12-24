@@ -1,32 +1,6 @@
-// The API's Sentry setup and error path (api/_api.ts, and every
-// resolver through guarded() in api/_resolvers/errors.ts), and what it
-// sends (#354):
-//   - Every request is traced but Vercel's own health check, /_vercel/ping,
-//     which was about three in four server traces and is dropped before any
-//     span exists. A request from the probe or the smoke test (jbhirsh/ci's
-//     shared probe, smoke.yml) says so in `x-synthetic`, which tags it
-//     rather than dropping it.
-//   - Each phase of a request, each field that does work and each database
-//     query is a span of its own (api/_lib/timing.ts, api/_db/client.ts),
-//     and Claude's client is wrapped explicitly (instrumentClaude): Sentry's
-//     automatic patching can't reach a module imported before init, as
-//     every import is in ESM.
-//   - Nothing is CPU-profiled: Sentry stores profiles only on a
-//     pay-as-you-go budget, which the account doesn't have, so the profiler
-//     cost every cold start its load and kept nothing. The phases' spans
-//     time each step instead.
-//   - Console warnings and errors go to Sentry as logs, and errors as
-//     events, through scrub.ts (addresses, tokens, a failed query's
-//     values), and a failed query is reported by its SQL alone
-//     (withoutQueryValues).
-//   - DATA_COLLECTION keeps personal data out: no user, cookies, bodies or
-//     query strings (where an emailed link's token travels), only the
-//     headers listed (by exact name: scrubEvent, scrubSpan), GraphQL
-//     documents but not their variables, nothing the model was asked or
-//     answered, no database values and no local
-//     variables in stack frames.
-//
-// Nothing the build's scripts load imports this (CLAUDE.md).
+// The API's Sentry setup and error path (also resolvers' guarded()) (#354). Everything sent is
+// scrubbed (scrub.ts, DATA_COLLECTION). Nothing the build's scripts load imports this
+// (CLAUDE.md).
 
 import type { IncomingHttpHeaders } from 'node:http';
 import * as Sentry from '@sentry/node';
@@ -38,7 +12,10 @@ const REQUEST_HEADERS = ['accept', 'content-type', 'content-length', 'user-agent
 /** Response headers Sentry may record. */
 const RESPONSE_HEADERS = ['content-type', 'content-length', 'cache-control', 'server-timing'];
 
-/** What Sentry may collect, here and in the browser alike (src/instrument.ts). */
+/**
+ * What Sentry may collect, here and in src/instrument.ts. No user, cookies, bodies, query
+ * strings, variables, model text, database values or locals; headers by exact name.
+ */
 export const DATA_COLLECTION: Sentry.NodeOptions['dataCollection'] = {
   userInfo: false,
   cookies: false,
@@ -51,7 +28,7 @@ export const DATA_COLLECTION: Sentry.NodeOptions['dataCollection'] = {
   stackFrameVariables: false,
 };
 
-/** Vercel's health check, which reaches the function on every instance and isn't ours to trace. */
+/** Vercel's health check, about three in four server traces, so dropped before any span. */
 export const isPing = (urlPath: string): boolean => urlPath.split('?')[0] === '/_vercel/ping';
 
 /** A log with its message and every attribute through scrubValue, objects and lists included. */
@@ -64,11 +41,8 @@ export function scrubLog(log: Sentry.Log): Sentry.Log {
 }
 
 /**
- * An error event with every text that can quote what failed through
- * scrubText: each exception's message, the event's own, each breadcrumb's,
- * and its request's headers cut to the names listed. A failed query's
- * values are gone before this (reportError), but an error captured
- * anywhere else (a limiter's, BoardGameGeek's cause) comes here only.
+ * An error event scrubbed (messages, breadcrumbs, listed headers only). Errors not from
+ * reportError get their query values removed here alone.
  */
 function scrubEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent {
   for (const exception of event.exception?.values ?? []) {
@@ -102,10 +76,8 @@ function scrubSpan(span: StreamedSpan): StreamedSpan {
 type StreamedSpan = Parameters<NonNullable<Sentry.NodeOptions['beforeSendSpan']>>[0];
 
 /**
- * An error as it may be reported: a failed query (drizzle's
- * DrizzleQueryError, whose message lists the query's values: a note, a
- * session's token, an IP) becomes one saying its SQL alone, with the same
- * stack and cause. Its cause, the database's own error, is looked at too.
+ * A failed query (DrizzleQueryError lists values: note, token, IP) becomes its SQL alone, same
+ * stack and cause, cause checked too.
  */
 function withoutQueryValues(err: unknown): unknown {
   if (!(err instanceof Error)) return err;
@@ -124,12 +96,10 @@ function withoutQueryValues(err: unknown): unknown {
   return safe;
 }
 
-/**
- * Starts Sentry for this function. api/_api.ts calls it from its module
- * body, after its imports, so it runs once per instance before any request
- * reaches the handler. Tests pass a transport of their own.
- */
+/** Starts Sentry once per instance, from api/_api.ts's module body. Tests pass their own transport. */
 export function initSentry(options: Pick<Sentry.NodeOptions, 'transport'> = {}): void {
+  // No CPU profiling: the account can't store profiles, so it only cost cold starts. Claude's
+  // client is wrapped (instrumentClaude), as auto-patching misses ESM imports.
   Sentry.init({
     dsn: process.env.SENTRY_DSN,
     // Vercel's own: production, preview or development.
@@ -153,11 +123,7 @@ export function initSentry(options: Pick<Sentry.NodeOptions, 'transport'> = {}):
 // test's `smoke`. Anything else is someone's header, not ours to record.
 const SYNTHETIC = /^[a-z][a-z0-9-]{0,31}$/;
 
-/**
- * Marks the request as synthetic when its `x-synthetic` header names one:
- * a tag on its errors and an attribute on its spans and logs, so real
- * visits can be told from the probe's and the smoke test's.
- */
+/** Tags errors, spans and logs from a valid `x-synthetic`, to separate probe and smoke from real visits. */
 export function tagSynthetic(headers: IncomingHttpHeaders): void {
   const value = headers['x-synthetic'];
   if (typeof value !== 'string' || !SYNTHETIC.test(value)) return;
@@ -165,11 +131,7 @@ export function tagSynthetic(headers: IncomingHttpHeaders): void {
   Sentry.setAttribute('synthetic', value);
 }
 
-/**
- * Sends what the request left unsent: api/_api.ts awaits it once the
- * request's pending work is done, as a serverless instance may be frozen
- * as soon as the handler returns, taking buffered spans and logs with it.
- */
+/** Sends unsent data before the instance may freeze on return; api/_api.ts awaits it. */
 export async function flushSentry(): Promise<void> {
   await Sentry.flush(2000);
 }
@@ -177,11 +139,7 @@ export async function flushSentry(): Promise<void> {
 /** Claude's client, traced: each call a `gen_ai` span, with no text (DATA_COLLECTION's genAI). */
 export const instrumentClaude = <T extends object>(client: T): T => Sentry.instrumentAnthropicAiClient(client);
 
-/**
- * Reports an error and waits for it to be sent. The flush is awaited because
- * a serverless function may be frozen as soon as it answers, taking an
- * unsent event with it; this path is terminal and rare, so the wait is cheap.
- */
+/** Reports an error and awaits the flush, as a frozen function would lose it; rare and terminal. */
 export async function reportError(label: string, err: unknown): Promise<void> {
   const safe = withoutQueryValues(err);
   Sentry.captureException(safe);

@@ -1,23 +1,6 @@
-// The covers the owner may pick a game's box art from (#408): the English
-// editions BoardGameGeek lists for it. Its gallery of box fronts can't be
-// reached from a server (its list address answers 404 to CI and to a Vercel
-// function), but the XML API's `thing?id=…&versions=1`, with the token the
-// lookups already use, lists each edition with its picture, name, year and
-// `<link type="language">` lines.
-//
-// A cover is offered when its edition lists English and has a picture on
-// BoardGameGeek's image host (BGG_IMG_RE); two editions with one picture are
-// one cover. The game's own main image comes first, then the oldest edition
-// first, at most COVERS_MAX. The picker sends back only an `imageId`, and the
-// server asks this again and refuses one that isn't in the answer
-// (api/_resolvers/suggestions.ts), so the download address is always one the
-// answer itself listed (boxArt.ts's locateArt).
-//
-// Only the `<versions>` block is read (not parseThing's whole-item rules),
-// the answer is capped in bytes, and one request is made within the caller's
-// signal: no pause or retry but an immediate one for BoardGameGeek's 202
-// ("queued"). The parts are pure so tests read them; `fetchCovers` is the
-// one outside call.
+// Covers the owner may pick (#408): BGG's English editions, from `thing?versions=1` (its
+// gallery 404s from servers). The server re-asks and refuses an unlisted `imageId`, so download
+// addresses come from the answer. One request, retried at once only on 202.
 
 import { BGG_IMG_RE } from './bgg.js';
 import { decodeEntities } from './bggSite.js';
@@ -88,9 +71,8 @@ export function mainImageId(xml: string): number | null {
 }
 
 /**
- * The covers to offer from an answer: English editions with a picture,
- * repeats removed (the first edition with a picture keeps it), the main
- * image's first, then the oldest first (no year last), at most COVERS_MAX.
+ * Covers to offer: English editions with a picture, deduplicated, main image first, then oldest
+ * (no year last), at most COVERS_MAX.
  */
 export function selectCovers(xml: string): Cover[] {
   const main = mainImageId(xml);
@@ -129,10 +111,8 @@ async function readText(res: Response, max: number): Promise<string | null> {
 }
 
 /**
- * The covers BoardGameGeek lists for game `bggId`, within `signal`, saying
- * why when it offers none: `none` (a game with no English edition with a
- * picture), `no-token`, `refused` (401 or 403), or `unavailable` (an error
- * status, no answer in time, a 202 that stayed one, or an answer too large).
+ * BGG's covers for `bggId`, or why none: `none`, `no-token`, `refused` (401/403) or
+ * `unavailable`.
  */
 export async function fetchCovers(
   bggId: number,

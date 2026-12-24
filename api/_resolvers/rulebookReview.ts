@@ -1,22 +1,6 @@
-// The owner's review of the rulebook a fill-in run found (#391, #503): what
-// the search left in the game's row (the candidate's source and Claude's
-// judgements, and the PDF's address), and Approve and Turn down, which settle
-// it. The PDF waits in Blob until then; the owner's browser draws its first
-// pages, so the site never opens it before Approve.
-//
-// The review is read when the owner opens the game, never polled. A run with
-// no review (none found, a later run started) answers `waiting: false`.
-// Everything in it came from a model reading web pages, so its text fields
-// are parsed, kept plain (rulebookFind.ts) and shown as text; the PDF's
-// address is built here from the store's own and the row's path, never taken
-// from the review.
-//
-// Approve starts the run's publish part (the PDF goes in the site's store and
-// the database, indexed, and nothing more: the write-up is the owner's own
-// tap, #456); Turn down only closes the review, by forgetting the run it
-// came from. Each names the review being settled, read from the game's own
-// row. Both are refused when the review isn't there any more, so one tap
-// can't settle what the owner didn't see.
+// The owner's review of a found rulebook (#391, #503): Approve publishes, Turn down forgets the
+// run. Read on open, never polled. Model-derived text is shown as text; the PDF's address is built
+// here. Both name the review, refused if gone.
 
 import { eq } from 'drizzle-orm';
 import { fillInRuns } from '../_db/schema.js';

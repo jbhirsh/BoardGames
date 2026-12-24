@@ -1,19 +1,8 @@
-// Does a card line's quote back what the line says? (#517) The quote check proves the words are on the
-// rulebook's page; this one proves they are about the line. One Claude Sonnet request per Generate,
-// with no rulebook in it, only each line beside its own quote, asks which specific part of the line the
-// quote states (a number, a condition, an action). A quote that backs nothing specific (a real sentence
-// about another rule, a heading, filler) leaves its line out, and a part left with no line is left out.
+// Does a card line's quote back it (#517)? One Claude Sonnet request per Generate, with no
+// rulebook, asks what specific part each quote states. Unbacked lines and empty parts go.
 //
-//   - claimsOf() lists every cited line of the drafted parts, each with an id; keepBacked() leaves out
-//     the ids the answer names and renumbers what is left.
-//   - The pass fails open: an answer that can't be read, or an id it leaves out, keeps the line (the
-//     page check has already passed it), so a hiccup never costs the owner a draft.
-//   - A line citing several quotes is asked about each: a quote that backs nothing goes alone, and the
-//     line goes when none of its quotes backs it.
-//   - A calculator's sources (a scoreboard's, a team game's) are not asked about: it is cited for its
-//     figures, which cardDraft.ts holds to its quote, nor are a hands calculator's rules (JSON, not
-//     words). Its own parts (a category, a kind) are.
-// Imports only writeUp.ts of its siblings, and the types of cardBodies.ts.
+// Fails open: an unreadable answer or omitted id keeps the line, as the page check passed it.
+// Imports only writeUp.ts and cardBodies.ts types.
 
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
@@ -61,7 +50,10 @@ const spoken = (line: SetupLineCard) => line.text.map((p) => (typeof p === 'stri
 const claimsFor = (kind: DraftKind, line: string, text: string, sources: readonly Source[]): Claim[] =>
   sources.map((s, i) => ({ id: `${line}#${i}`, line, kind, text, quote: s.quote }));
 
-/** Every cited quote of the drafted parts' lines, each with an id. */
+/**
+ * Every cited quote of the drafted lines, each asked alone. Scoreboard, teams and hands
+ * calculator sources are held to figures instead (cardDraft.ts). Hands rules are JSON no quote echoes.
+ */
 export function claimsOf(cards: Drafted['cards']): Claim[] {
   const claims: Claim[] = [];
   for (const l of cards.setup?.lines ?? []) claims.push(...claimsFor('setup', `setup:${l.id}`, spoken(l), l.sources));
@@ -76,8 +68,6 @@ export function claimsOf(cards: Drafted['cards']): Claim[] {
       claims.push(...claimsFor('calculator', `calc:${c.id}`, `${c.label}: ${rate}`, c.sources));
     }
   } else if (calc?.type === 'teams') {
-    // The sources of a scoreboard, teams or hands calculator are held to its figures instead
-    // (cardDraft.ts), and a hands rule is JSON no quote's words can echo: neither is asked about.
     for (const k of calc.kinds)
       claims.push(...claimsFor('calculator', `calc:${k.id}`, `${k.label}: ${k.note}`, k.sources));
   }
@@ -85,8 +75,8 @@ export function claimsOf(cards: Drafted['cards']): Claim[] {
 }
 
 /**
- * The lines of `list` kept: a source whose claim is unbacked goes alone, and a line whose every
- * source goes leaves (a line with none, the owner's, stays). Numbered again from 1 with `prefix`.
+ * The kept lines of `list`: unbacked sources go alone, and a line losing all goes (owner's
+ * sourceless lines stay). Renumbered with `prefix`.
  */
 const kept = <T extends { id: string; sources: Source[] }>(
   list: readonly T[],
@@ -113,10 +103,8 @@ function calculatorKept(calc: CalculatorBody, unbacked: ReadonlySet<string>): Ca
 }
 
 /**
- * The parts without the quotes whose claim id is in `unbacked`, and without the lines left with
- * none. A part left with no line, a sheet with no
- * category, is gone
- * (and in `missing`); a team game left with no kind has the one plain kind again.
+ * The parts without `unbacked` quotes or sourceless lines. Empty parts go (listed in
+ * `missing`); a team game with no kind regains the plain one.
  */
 export function keepBacked(
   cards: Drafted['cards'],
@@ -214,9 +202,8 @@ const contentWords = (text: string): string[] =>
 const ECHO = 0.6;
 
 /**
- * Whether the line is mostly the quote's own words: a line that restates its quote backs itself,
- * whatever a quick answer of Claude's said (it has once left a verbatim line blank). A line with no
- * word of four letters has none to echo.
+ * Whether the line is mostly its quote's words, so backs itself whatever Claude said. It once
+ * left a verbatim line blank.
  */
 function echoes(claim: Claim): boolean {
   const words = contentWords(claim.text);
@@ -227,9 +214,8 @@ function echoes(claim: Claim): boolean {
 const answerShape = z.object({ items: z.array(z.object({ id: z.string(), backs: z.string() })) });
 
 /**
- * The ids the answer says back nothing, bar a line that echoes its quote; none for an answer that stopped
- * early or isn't the items asked about. Throws for text that is not JSON, which cardDraft.ts's
- * pass answers by keeping the draft.
+ * The ids saying nothing, bar echoing lines; none for an early stop or wrong items. Throws on
+ * non-JSON, and cardDraft.ts keeps the draft.
  */
 export function unbackedIn(reply: DraftReply, claims: readonly Claim[]): Set<string> {
   if (reply.stop !== 'end_turn') return new Set();

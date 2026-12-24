@@ -1,7 +1,5 @@
-// The Arrives date of a game on Coming Soon (#456): what the sheet's date
-// picker sends, held to a real day. It is stored as the ISO date in the due
-// label's column (no migration), and a label written earlier ("December 2")
-// still reads as it was written.
+// The Arrives date (#456): the picker's value held to a real day. It is stored as ISO in the
+// due label's column, with no migration. Older labels ("December 2") read as written.
 
 import { ApiError } from '../_resolvers/errors.js';
 
@@ -12,8 +10,8 @@ const isDate = (v: string) => {
   const m = ISO_DATE.exec(v);
   if (!m) return false;
   const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  // The year catches a month outside 1 to 12 (it rolls into another year) and a year before 100 (Date.UTC reads it as 19xx); the
-  // day catches a day the month lacks (it rolls into the next month, whose date differs), so the month needs no check of its own.
+  // Checking year catches months outside 1-12 and years below 100 (read as 19xx); checking day
+  // catches days the month lacks.
   return d.getUTCFullYear() === Number(m[1]) && d.getUTCDate() === Number(m[3]);
 };
 

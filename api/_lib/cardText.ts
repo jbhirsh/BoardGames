@@ -1,15 +1,12 @@
-// The text rules of a game's drafted cards (#517): plain text with no markup,
-// link, address or @name, as a write-up's text is held to (writeUp.ts's
-// textProblem, which is on the write-up eval's path, so a card's copy of it
-// lives here and a property test keeps the two agreeing). Imports nothing, as
-// the scripts load it under plain Node.
+// Text rules for drafted cards (#517): no markup, links, addresses or @names. A copy of
+// writeUp.ts's textProblem, which is on the eval's path; a property test keeps them agreeing.
+// Imports nothing for plain Node.
 
 // jscpd:ignore-start: writeUp.ts's own, written again on purpose (it is on an eval path); cardText.property.test.ts holds the two equal.
 // As collectionRules.ts's `plain`: rendered as text, so markup would show as written.
 const MARKUP_RE = /<\/?[a-z][^>]*>|&[a-z]+;/i;
 
-// What a card never holds, as a rulebook's text could plant it: a link (a
-// URL, www., a bare domain or a Markdown link), an e-mail address or an @name.
+// What a card never holds, since rulebook text could plant it.
 const LINK_RES = [
   /[a-z][a-z0-9+.-]*:\/\//i,
   /\bwww\./i,

@@ -1,15 +1,8 @@
-// How a Claude API call fails, for the chat and the eval alike (a moment's
-// trouble worth one more try, or a spend cap that is spent), read off the
-// error the Anthropic SDK throws without importing the SDK: it is a lazy
-// chunk (vite.config.ts's LAZY_PACKAGES) that a start must not load, so the
-// SDK's error classes are matched by the name, status and type each carries.
+// How a Claude call fails (transient or spend cap), read off the SDK's error without importing
+// it (LAZY_PACKAGES, vite.config.ts).
 //
-// Every client is built with the SDK's own retries off (CLAUDE_MAX_RETRIES):
-// they back off with a pause, which the shared rules' fixed-wait ban rules
-// out. A call that fails for a moment on Anthropic's side (an overloaded
-// 529, any other 5xx, a connection that failed) gets one immediate retry, with
-// no pause, through onceMore; anything else, a timeout included, fails as it
-// is.
+// SDK retries are off (CLAUDE_MAX_RETRIES): they pause, which the fixed-wait ban forbids.
+// Transient failures get one immediate retry (onceMore).
 
 /** The SDK's `maxRetries` for every client: its retries pause between attempts. */
 export const CLAUDE_MAX_RETRIES = 0;
@@ -25,12 +18,8 @@ interface ErrorShape {
 const shape = (err: unknown): ErrorShape => (typeof err === 'object' && err !== null ? (err as ErrorShape) : {});
 
 /**
- * A failure on Anthropic's side that one more try may get past: a 5xx (529
- * is overloaded) but a 501, which another try would only repeat, an
- * overloaded or api error sent inside a stream, or a connection that
- * failed before the response. A timeout is not one: the budget it ends is
- * spent. A connection that drops mid-stream reaches here as a bare SDK
- * error with neither, and isn't retried: the answer may have started.
+ * A failure one more try may pass: 5xx but 501, stream overloaded or api errors, or failed
+ * connection. Not timeouts, nor mid-stream drops (the answer may have started).
  */
 export function isTransient(err: unknown): boolean {
   const { name, status, type } = shape(err);
@@ -39,10 +28,7 @@ export function isTransient(err: unknown): boolean {
   return type === 'overloaded_error' || type === 'api_error';
 }
 
-// The error codes (`error.details.error_code`, the SDK's `errorCode`) that
-// say money has run out rather than that the request was wrong: the
-// organization's monthly cap for its usage tier, its contract's, or the
-// linked organization's spend limit or credit.
+// Error codes (`errorCode`) meaning money ran out, not a bad request.
 const SPENT_CODES = new Set([
   'enforced_spend_limit_reached',
   'contract_spend_limit_reached',
@@ -50,11 +36,8 @@ const SPENT_CODES = new Set([
 ]);
 
 /**
- * Whether the API refused because a spend cap or the credit is spent (a
- * `billing_error`, or one of SPENT_CODES), matched on the error's type and
- * code, never its message. The chat answers it as its own daily cap, not as
- * a fault. A Console spend limit that comes back as a plain 400 with no code
- * can't be told from a bad request, so it stays a 500, reported.
+ * Whether a spend cap or credit is spent, by type and code, never message. The chat treats it
+ * as its daily cap. A codeless Console limit 400 stays a reported 500.
  */
 export function isSpentLimit(err: unknown): boolean {
   const { type, errorCode } = shape(err);

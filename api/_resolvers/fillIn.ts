@@ -1,36 +1,9 @@
-// The owner's Find, Approve and Suggest more in the edit sheet (#391, #456,
-// #503): Mutation.startFillIn starts the fill-in for a game on the wishlist,
-// Coming Soon or the shelf, and Query.fillInRun says where the game's latest
-// run stands. Both are the owner's alone, sent as JSON, like every write-up
-// operation.
+// The owner's Find, Approve and Suggest more (#391, #456, #503): startFillIn and fillInRun.
+// The run works here after the answer (`defer`), state in `fill_in_runs`, read on open, never
+// polled. `running` past RUN_MS is dead.
 //
-// The run is the site's own: it does its work in this function after the
-// answer (`defer`, Vercel's waitUntil, within the function's maxDuration) and
-// keeps where it stands in `fill_in_runs` (one row, the game's latest): its
-// status, each job's result line, and the review a search left. The owner's
-// query reads that row when the game is opened, never polled. A run still
-// `running` after RUN_MS is taken as dead (the function was cut off).
-//
-// One run per game at a time, by one conditional write and no transaction:
-//   1. a game with a run that is still going answers that run, starting
-//      nothing (a second tap, or another tab);
-//   2. otherwise the game's row is claimed (inserted, or updated only if it
-//      is still the row that was read), so of two taps only one wins the
-//      claim and starts the work; the other re-reads and answers the
-//      winner's run.
-// A finished run writes its result only to the claim it was started under
-// (`startedAt`): a game removed meanwhile loses its row, and the PDF a
-// search saved is deleted instead of kept.
-//
-// A deployment without the key and the store (a preview, api/_api.ts) is not
-// an error: the query answers `available: false` and the start NOT_AVAILABLE
-// (503), both worded for the box. Refusals, each with its own `extensions.code`:
-//   - NOT_AVAILABLE (503): this deployment can't run it;
-//   - NOT_LISTED (409): the game was taken off the list;
-//   - GAME_MOVED (409): it moved, or was removed, as the run started;
-//   - FORBIDDEN (403, context.ts's requireAdmin): not the owner, or not JSON.
-// Whatever the work throws is reported to Sentry and ends the run as failed,
-// with a line that says no more than that it failed.
+// One run per game, by a conditional claim; a second tap answers the winner's. A run writes only
+// to its `startedAt` claim, else (game removed) deletes its PDF.
 
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
@@ -102,7 +75,7 @@ type Row = typeof fillInRuns.$inferSelect;
 /** What a run that never wrote its end says. */
 const CUT_OFF = 'The run stopped before it finished: try again';
 
-/** The jobs a row holds, read back as a result of the box's own shape (a row we wrote, still checked as stored data). */
+/** The row's jobs in the box's shape, checked as stored data. */
 function jobsOf(text: string | null): FillInAnswer['jobs'] {
   if (text === null) return [];
   try {
@@ -199,7 +172,7 @@ async function claim(
 export const startFillIn = (deps: FillInDeps, id: unknown, toolsOnly = false): Promise<FillInAnswer> =>
   start(deps, id, toolsOnly ? { toolsOnly } : {});
 
-/** Deletes a PDF that waited for a decision, never throwing: a failure is reported, naming it, as nothing waits on it. */
+/** Deletes a waiting PDF, never throwing; a failure is reported by name. */
 async function dropPdf(work: FillInWork, path: string | null): Promise<void> {
   if (path === null) return;
   await work
@@ -209,11 +182,7 @@ async function dropPdf(work: FillInWork, path: string | null): Promise<void> {
     );
 }
 
-/**
- * Closes the game's review: forgets its latest run, if none is going, so
- * the review it left isn't read again, and deletes its PDF. Answers that no
- * run is left.
- */
+/** Forgets the latest run (if none is going) so its review isn't reread, deletes its PDF and answers no run. */
 export async function forget(deps: FillInDeps, id: string): Promise<FillInAnswer> {
   const { work } = deps;
   if (!work) throw new ApiError(503, ONLY_LIVE, { code: 'NOT_AVAILABLE' });
@@ -264,7 +233,7 @@ async function runWork(
   try {
     const db = await deps.db();
     const ended = result.jobs.some((j) => j.state === 'failed') ? 'failed' : 'succeeded';
-    // A publish settles the review either way: published, it is no use; refused, the box says why and asks for a new search.
+    // A publish settles the review: published, it's done; refused, the box asks for a new search.
     const settled = options.part === 'publish' && !options.toolsOnly;
     const mine = and(
       eq(fillInRuns.gameId, game.id),
@@ -293,11 +262,8 @@ async function runWork(
 }
 
 /**
- * Starts the part of the run `options` names for the game (the search by
- * default; the publish after Approve, which settles the review the game's
- * own row holds; or only Suggest more), under the same claim as the Find
- * button's: one run per game at a time. The review is read from the game's
- * own row, never taken from the caller.
+ * Starts the part `options` names (search, publish after Approve, or Suggest more) under the one-run
+ * claim. The review comes from the game's row, never the caller.
  */
 export async function start(deps: FillInDeps, id: unknown, options: RunOptions): Promise<FillInAnswer> {
   const { work } = deps;

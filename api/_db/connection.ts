@@ -1,13 +1,7 @@
-// Opening the database, shared by the API (client.ts) and the database
-// scripts (scripts/db.ts, db-migrate.ts): which database the environment
-// points at, opening it, and reading the environment it records
-// (environment.ts says why it has one).
+// Opening the database, for the API and scripts: Turso (TURSO_DATABASE_URL, TURSO_AUTH_TOKEN)
+// or local SQLite (DEV_DB_PATH). Also reads its recorded environment.
 //
-// The database is Turso's (TURSO_DATABASE_URL, with TURSO_AUTH_TOKEN), or a
-// local SQLite file for development (DEV_DB_PATH).
-//
-// Imports nothing of the app's own: the scripts load it with Node, which
-// doesn't resolve the API's `./x.js` imports to their `.ts` files.
+// Imports nothing of the app's own: Node scripts don't resolve `./x.js` to `.ts`.
 
 import { createClient, type Client } from '@libsql/client';
 import { sql } from 'drizzle-orm';

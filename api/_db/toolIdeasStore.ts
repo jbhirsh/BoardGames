@@ -1,7 +1,5 @@
-// A game's tool ideas' rows (#391), read and written the same way by the site
-// (api/_resolvers/toolIdeas.ts) and the fill-in run's tools job
-// (api/_lib/toolIdeasJob.ts). Imports its siblings with their `.ts` names, as
-// the script loads it under plain Node (api/tsconfig.json says why).
+// A game's tool ideas rows (#391), shared by site and tools job. Imports siblings by `.ts`
+// names.
 
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
@@ -31,10 +29,8 @@ export async function seenNames(db: LibSQLDatabase, gameId: string): Promise<str
 }
 
 /**
- * Saves `ideas` for the game, each only if the game is still on Coming Soon
- * or the shelf as its statement runs (it may have been removed while Claude
- * answered): one INSERT … SELECT each, in one batch. Answers how many were
- * saved.
+ * Saves `ideas`, each only if the game is still coming or on the shelf. It may be removed while
+ * Claude answers. Returns the count.
  */
 export async function saveIdeas(
   db: LibSQLDatabase,
@@ -67,7 +63,7 @@ export async function saveIdeas(
   return saved.reduce((total, rows) => total + rows.length, 0);
 }
 
-/** Hides one of the game's ideas for good (it stays, so a later request doesn't suggest it again); false when it has no such idea. */
+/** Hides one idea for good, so it isn't suggested again; false when there's none. */
 export async function dismissIdea(db: LibSQLDatabase, gameId: string, ideaId: number): Promise<boolean> {
   const hidden = await db
     .update(toolIdeas)

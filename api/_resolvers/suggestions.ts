@@ -1,55 +1,6 @@
-// Friends' game suggestions and the owner's wishlist, in the API's database
-// (#290's part 2b): Query.pendingSuggestions, previewGame, previewBggId, emailedSuggestion;
-// Mutation.suggestGame, decideSuggestion, addGame, editGame. The
-// resolvers (index.ts) check the owner's session and JSON where an
-// operation is the owner's, and call these.
-//
-// suggestGame validates a suggestion, spells it as BoardGameGeek does when
-// the two differ only in case, spacing or punctuation (one quick search,
-// which a slow or failed BGG never holds up), stores it as `pending`, then
-// emails the owner links to the approve and deny pages. A send that fails
-// (or passes its timeout) marks it `unsent`, so the suggester can retry; it
-// still shows in the owner's queue, and the owner can decide it there. With
-// no Resend configuration it answers 503 rather than store a suggestion the
-// owner would never see.
-//
-// The emailed links carry only the suggestion's id. Their pages read it
-// (emailedSuggestion) and change nothing, as mail link-scanners follow
-// every URL, and only for a signed-in owner: the owner's session is the one
-// thing that decides a suggestion, from the page's button or the site's
-// queue alike. Both look the game up (read-only; previewEmailed, previewGame)
-// and show what BoardGameGeek has.
-//
-// Several BoardGameGeek games can share a name (Container has three), so a
-// lookup by name that finds more than one is `ambiguous`, never the first of
-// them: a preview lists them for the owner to pick from, and an approval or
-// add with no picked details is refused (409 `AMBIGUOUS`, the suggestion left
-// waiting) rather than guess (#367). The owner can also move a game to another BGG entry (editGame's
-// `details.bgg`, an id or game link): its players, time, description, art
-// and year replace the stored ones, except what the same edit changed, and
-// its weight and honours are stored with it.
-//
-// A decision is one conditional UPDATE … WHERE status IN ('pending',
-// 'unsent') … RETURNING, in a transaction with what an approval writes, so
-// a double-pressed button, or the email's page and the site at once,
-// decides it once and the other answers 409 with what it became. An
-// approval (or an owner's add) puts a `games` row on the wishlist, filed
-// under the section BoardGameGeek's players, weight, categories and
-// mechanics give it (section.ts), and keeps what BGG says about it in
-// `bgg_info`. The lookup runs first, outside the transaction: a miss, an
-// outage or no token still approves, with the details empty. With no
-// BGG_API_TOKEN, BGG isn't called at all, and that or BGG refusing the token
-// goes to Sentry as an error, so a missing token can't pass for "no match".
-// The owner hears it too: the previews, the add and the approval answer
-// with the lookup's outcome, which the pages put into words.
-//
-// Every game on the wishlist can be edited (editGame), whether it was
-// written into the site, suggested or added; removing one, from here, Coming
-// Soon or the collection, deletes it (removal.ts), and its suggestion becomes
-// `removed`. Duplicates are checked against every game but those an earlier
-// Remove left as `removed` rows, by name with case, spacing and punctuation
-// ignored. Every function takes { db, mailer, baseUrl, lookup,
-// spelling, item } so tests pass fakes, and refuses with an ApiError.
+// Friends' suggestions and the wishlist (#290). A suggestion is stored `pending` and the owner
+// emailed; a failed send marks it `unsent` to retry. Emailed pages only read (scanners follow
+// links); only the owner's session decides.
 
 import { parseArrives } from '../_lib/arrives.js';
 import { inferGroup, inferSectionFromEdit } from '../_lib/section.js';
@@ -113,34 +64,19 @@ export interface SuggestionsDeps {
   db: () => Promise<LibSQLDatabase>;
   /** Fills in a game's details on approval, or says why not; null skips it. */
   lookup?: ((name: string, similar?: boolean) => Promise<LookupResult>) | null;
-  /** One game's details by BGG id (an edit moving a game to another entry, or a pasted id's preview); null skips it. */
+  /** Details by BGG id (moving entries or previewing a pasted id); null skips it. */
   lookupById?: ((bggId: number, rpg?: boolean) => Promise<LookupResult>) | null;
   /** The items of a role-playing line (a pasted `/rpg/` link) to pick from; null skips it. */
   lookupFamily?: ((familyId: number) => Promise<LookupResult>) | null;
   /** BGG's spelling of a typed name, or null for none or any failure (bggSpelling, which never throws); null skips it. */
   spelling?: ((name: string) => Promise<string | null>) | null;
-  /**
-   * BGG's summary and honours by id, for an add with previewed details, or
-   * null for any failure (fetchBggItem, which never throws); null skips it.
-   */
+  /** BGG's summary and honors by id for previewed adds, null on any failure; null skips it. */
   item?: ((bggId: number) => Promise<BggItem | null>) | null;
-  /**
-   * Fetches a game's box art into the Blob store when a move needs it
-   * (moves.ts, api/_lib/boxArt.ts); null where no store is configured, which
-   * refuses such a move.
-   */
+  /** Fetches a moved game's box art; null without a store, refusing such a move. */
   art?: ArtDeps | null;
-  /**
-   * The covers BoardGameGeek lists for a game's editions (editions.ts), within
-   * `signal`, for the box art picker and for checking a pick against them;
-   * null skips it, and a pick is then refused.
-   */
+  /** BGG's edition covers within `signal`, for the picker and checking picks; null refuses picks. */
   covers?: ((bggId: number, signal: AbortSignal) => Promise<CoversResult>) | null;
-  /**
-   * Deletes a removed game's files from the Blob store (removal.ts); null
-   * where no store is configured, or on a deployment other than production
-   * (api/_api.ts), which leaves them.
-   */
+  /** Deletes a removed game's files; null without a store or outside production. */
   files?: FileStoreDeps | null;
   /** null when email isn't configured: suggestions are then refused, never lost silently. */
   mailer: Mailer | null;
@@ -208,7 +144,7 @@ function mergeDetails(base: Details, raw: unknown): { ok: true; details: Details
   if (min === null || max === null || min > max)
     return { ok: false, error: `players must be whole numbers from 1 to ${PLAYERS_MAX}, min at most max` };
   if (mins === null) return { ok: false, error: `minutes must be a whole number from 0 to ${MINS_MAX}` };
-  // Left out, the short end stays (kept at or under the long one), and a single time follows the long end.
+  // A missing short end stays (at or under the long); a single time follows the long end.
   const from = int(d.from, 0, MINS_MAX, base.from === base.mins ? mins : Math.min(base.from, mins));
   if (from === null || from > mins) return { ok: false, error: 'the shortest time can be at most the longest' };
   let desc = base.desc;
@@ -242,11 +178,8 @@ const IMG_MAX = 500;
 const EMPTY: Details = { min: 1, max: PLAYERS_MAX, mins: 0, from: 0, desc: '', kw: [] };
 
 /**
- * Details the owner previewed, sent back with an add or an approval so the
- * game isn't looked up twice. Only the owner can send them, so where they
- * came from is trusted, but they're held to an edit's rules, and the fields
- * an edit can't set (BGG id, year, box art, the inferred section) to their
- * own shapes.
+ * Previewed details sent back with add or approval, so no second lookup. Owner-sent, so trusted
+ * for source but held to edit rules.
  */
 function previewedDetails(raw: unknown): { ok: true; details: Details } | { ok: false; error: string } {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: 'details must be an object' };
@@ -282,8 +215,7 @@ function previewedDetails(raw: unknown): { ok: true; details: Details } | { ok: 
   };
 }
 
-// A role-playing game keeps no BGG id: BGG numbers those apart from board
-// games, so the id could be read as another game's (a link, its art, a refresh).
+// RPGs keep no BGG id: numbered apart, it could read as another game's.
 const fromLookup = (d: GameDetails): Details => ({
   ...(d.rpg ? {} : { bggId: d.bggId }),
   ...(d.year === undefined ? {} : { year: d.year }),
@@ -297,7 +229,7 @@ const fromLookup = (d: GameDetails): Details => ({
   section: d.section,
 });
 
-/** The short end of a playing time label ("30–45 min" is 30, "1–2 hrs" is 60), or the long end when it names one number. */
+/** The short end of a time label ("1–2 hrs" is 60), or the long end if only one. */
 function minutesFrom(dur: string | null, mins: number): number {
   const m = /^(\d+(?:\.\d+)?)\s*[–-]\s*\d+(?:\.\d+)?\s*(min|hrs?)/.exec(dur ?? '');
   return m ? Math.round(Number(m[1]) * (m[2] === 'min' ? 1 : 60)) : mins;
@@ -411,10 +343,7 @@ export const PLACES = {
   removed: 'taken off the list',
 } as const;
 
-/**
- * A game by id, for an owner's edit, removal or move: one of `allowed`
- * statuses, or a 404 / 409 saying where it is instead.
- */
+/** A game by id in an `allowed` status, else a 404 or 409 saying where it is. */
 export async function loadGame(
   db: LibSQLDatabase,
   id: unknown,
@@ -424,18 +353,14 @@ export async function loadGame(
   const [found] = await db.select().from(games).where(eq(games.id, id));
   if (!found) throw new ApiError(404, 'game not found');
   if (!allowed.includes(found.status)) {
-    // The wishlist's own calls keep saying so; a call that takes several places says where the
-    // game is now, taken off the list included.
+    // Wishlist calls keep saying so; multi-place calls say where the game is now.
     const where = allowed.length === 1 && allowed[0] === 'wanted' ? 'not on the wishlist' : PLACES[found.status];
     throw new ApiError(409, `${found.name} is ${where}`);
   }
   return found;
 }
 
-/**
- * The game, other than `exceptId`, already listing this name: any not taken
- * off the list, the collection's (on the shelf or on its way) included.
- */
+/** A game other than `exceptId` already listing this name, not counting removed ones. */
 async function listedAs(db: LibSQLDatabase, game: string, exceptId?: string): Promise<GameRowType | undefined> {
   const listed = await db.select().from(games).where(ne(games.status, 'removed'));
   return listed.find((g) => g.id !== exceptId && normalize(g.name) === normalize(game));
@@ -448,11 +373,8 @@ function alreadyListed(dup: GameRowType, where: 'list' | 'wishlist'): ApiError {
 }
 
 /**
- * Run the BoardGameGeek lookup; never throws. A missing or refused token is
- * the owner's to fix and would otherwise read as "no match" on every game,
- * so it goes to Sentry as an error naming BGG_API_TOKEN (never its value).
- * A failure with an exception behind it (network, timeout, a throwing
- * lookup) is captured too; a plain miss is not an error.
+ * Runs the BGG lookup, never throwing. A bad token would read as "no match", so it's a Sentry
+ * error naming BGG_API_TOKEN; exceptions too; misses aren't.
  */
 async function lookUp(deps: SuggestionsDeps, game: string, similar = false): Promise<LookupResult | null> {
   const { lookup } = deps;
@@ -501,12 +423,7 @@ async function itemFor(deps: SuggestionsDeps, bggId: number | undefined): Promis
   return deps.item(bggId);
 }
 
-/**
- * What a new game is saved with: the previewed details (`given`, null for
- * none), or, with none given, what a lookup of `game` finds now, with how
- * it went. Previewed details bring their own section and weight; their
- * summary and honours are asked of BGG's site by id.
- */
+/** A new game's saved details: `given` previewed ones (summary and honors by id), else a fresh lookup of `game`. */
 async function detailsFor(
   deps: SuggestionsDeps,
   game: string,
@@ -523,8 +440,7 @@ async function detailsFor(
     return { details: given, weight: given?.weight, bggName: item?.name, item };
   }
   const result = await lookUp(deps, game);
-  // Never a guess between games that share the name: the suggestion stays
-  // as it is until the owner picks one (the sheet previews, then sends it).
+  // Never guess between games sharing a name (#367): it waits until the owner picks.
   if (result?.outcome === 'ambiguous') {
     throw new ApiError(409, `BoardGameGeek has several games called ${game}: look it up and choose the one you mean`, {
       code: 'AMBIGUOUS',
@@ -546,8 +462,7 @@ function saveInfo(
   const bggId = saved.details?.bggId;
   if (bggId === undefined) return null;
   const info = infoFrom(bggId, saved.bggName ?? name, saved.weight, saved.item, at);
-  // Only BGG's own name replaces a stored one: the typed name stands in
-  // for a new row, never over the spelling BGG already gave this id.
+  // Only BGG's name replaces a stored one, never the typed one over it.
   const update: Partial<typeof bggInfo.$inferInsert> = saved.bggName ? { name: saved.bggName } : {};
   if (saved.item) Object.assign(update, { summary: info.summary, honours: info.honours, fetchedAt: info.fetchedAt });
   if (info.weight != null) update.weight = info.weight;
@@ -566,11 +481,7 @@ export interface CoversAnswer {
   covers: Cover[];
 }
 
-/**
- * The covers the owner may pick `bggId`'s box art from (editions.ts); never
- * throws for BoardGameGeek's side: a missing or refused token goes to Sentry
- * as the lookups do, and any failure answers `unavailable`.
- */
+/** The pickable covers; never throws for BGG's side: token problems go to Sentry, failures answer `unavailable`. */
 export async function boxArtCovers(deps: SuggestionsDeps, bggId: number): Promise<CoversAnswer> {
   if (!Number.isSafeInteger(bggId) || bggId <= 0) throw new ApiError(400, 'bggId must be a positive whole number');
   const result = await coversOf(deps, bggId, AbortSignal.timeout(COVERS_MS));
@@ -612,11 +523,8 @@ function pickOf(raw: unknown): BoxArtPick | null {
 }
 
 /**
- * A pick being made: the owner's cover found among the game's editions,
- * downloaded, cut as framed and put in the store, all within one deadline
- * (boxArt.ts's ART_BUDGET_MS) that began when the operation did. Its path and
- * hash are the art columns the row is written with; a failed pick never
- * falls back to BoardGameGeek's main image.
+ * A pick: the edition cover, downloaded, cut and stored within ART_BUDGET_MS from the
+ * operation's start. A failed pick never falls back to the main image.
  */
 interface PickedArt {
   artPath: string;
@@ -634,11 +542,8 @@ function artDeadline(deps: SuggestionsDeps, pick: BoxArtPick | null, name: strin
 }
 
 /**
- * Makes `pick`'s art for game `gameId` of BoardGameGeek entry `bggId` (see
- * PickedArt), or refuses: a 400 for a cover that isn't one of the entry's,
- * a 502 for a failure of BoardGameGeek's or the store's side or for running
- * past the deadline. Nothing is written to the store until the cover is
- * known to be the game's own.
+ * Makes `pick`'s art, or refuses: 400 for a cover not the entry's, 502 for BGG, store or
+ * deadline failures. Nothing is stored until ownership is known.
  */
 async function pickArt(
   deps: SuggestionsDeps,
@@ -673,12 +578,8 @@ async function pickArt(
 }
 
 /**
- * A game added with no cover picked gets its BoardGameGeek entry's main
- * picture, cut as a move cuts it, so every game is added with art. When
- * BoardGameGeek or the store doesn't answer, or the deadline (which began
- * with the operation, as a pick's does) passes, the add is refused with a
- * 502 to try again, as a failed pick is, and nothing is stored. Null only
- * where nothing can be fetched: no store, or a game with no entry.
+ * Without a pick, a new game gets the entry's main picture. Failure or deadline refuses the add
+ * (502). Null only with no store or entry.
  */
 async function mainArt(
   deps: SuggestionsDeps,
@@ -706,10 +607,8 @@ async function mainArt(
 }
 
 /**
- * Deletes a pick's file when the write it was for didn't happen (a failed or
- * lost transaction), only where files are deleted at all (production, `files`)
- * and only if no game's row names the path: a double tap's other write, or a
- * game that already had this very cut, owns it. A failed delete is reported.
+ * Deletes a pick's file after a failed write, in production only, unless a game names the path
+ * (a double tap). Failures are reported.
  */
 async function dropUnusedArt(deps: SuggestionsDeps, db: LibSQLDatabase, path: string): Promise<void> {
   if (!deps.files) return;
@@ -724,11 +623,7 @@ async function dropUnusedArt(deps: SuggestionsDeps, db: LibSQLDatabase, path: st
   }
 }
 
-/**
- * Runs the write a pick's art is for: refused before it if the deadline has
- * passed, and the stored file dropped (dropUnusedArt) if it throws, as a
- * lost race does. Without a pick it is just `run`.
- */
+/** Runs the write for a pick's art: refused past the deadline; the file dropped if it throws. */
 async function writing<T>(
   deps: SuggestionsDeps,
   db: LibSQLDatabase,
@@ -757,10 +652,7 @@ function checkName(v: unknown): string | null {
   return NAME_RE.test(name) ? name : null;
 }
 
-/**
- * The note with its whitespace collapsed, or null when it is too long or
- * holds control characters; anything but a string reads as no note.
- */
+/** The note, whitespace collapsed; null if too long, has control characters or isn't a string. */
 function cleanNote(v: unknown): string | null {
   const note = typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '';
   return note.length > NOTE_MAX || /[\p{C}]/u.test(note) ? null : note;
@@ -769,10 +661,8 @@ function cleanNote(v: unknown): string | null {
 const mintId = (deps: SuggestionsDeps) => (deps.randomId ?? (() => `sug-${randomBytes(6).toString('hex')}`))();
 
 /**
- * The id a game gets when it joins the wishlist: its name as a readable slug (`spirit-island`),
- * numbered when a game or suggestion already has it. A name with no letter or digit falls back to
- * the suggestion's own id. Read-then-write like the duplicate check: the id is the primary key, so a
- * second game taking it in the same instant fails its insert rather than overwriting.
+ * A new game's id: its slug, numbered if taken, else `fallback`. A racing duplicate fails on the
+ * primary key, never overwrites.
  */
 async function mintGameId(db: LibSQLDatabase, game: string, fallback: string): Promise<string> {
   const slug = slugOfName(game);
@@ -792,10 +682,7 @@ function validateGame(v: unknown): { ok: true; game: string } | { ok: false; err
   return { ok: true, game };
 }
 
-/**
- * A suggestion's or an add's game, name and note, cleaned, in that order of
- * checking; a 400 naming the first that fails.
- */
+/** A suggestion or add's cleaned game, name and note; 400 naming the first that fails. */
 function entryOf(input: { game: unknown; name: unknown; note?: unknown }): {
   game: string;
   name: string;
@@ -829,11 +716,7 @@ export async function pendingList(deps: SuggestionsDeps): Promise<Suggestion[]> 
   return waiting.map(view);
 }
 
-/**
- * Every game on the wishlist: the written ones first, then those added on
- * the site, newest first, as the friends' suggestions always were; each
- * with the note of the suggestion it came from.
- */
+/** The wishlist: written entries first, then site-added newest first, with their suggestion's note. */
 export async function wishlist(deps: Pick<SuggestionsDeps, 'db'>): Promise<WishlistGame[]> {
   const db = await deps.db();
   const wanted = await db.select().from(games).where(eq(games.status, 'wanted'));
@@ -847,7 +730,7 @@ export async function wishlist(deps: Pick<SuggestionsDeps, 'db'>): Promise<Wishl
     .map((g) => ({ ...g, note: noteOf.get(g.id) ?? '' }));
 }
 
-/** The suggestion behind an emailed link, for the owner (the resolver checks): a bad id is a 400, a missing one a 404. */
+/** The suggestion behind an emailed link: 400 for a bad id, 404 if missing. */
 export async function openEmailed(deps: SuggestionsDeps, id: unknown): Promise<Suggestion> {
   if (typeof id !== 'string' || !SLUG_RE.test(id) || !isSuggestionId(id)) {
     throw new ApiError(400, 'This link is incomplete or mistyped. Open it again from the email.');
@@ -856,10 +739,8 @@ export async function openEmailed(deps: SuggestionsDeps, id: unknown): Promise<S
 }
 
 /**
- * What the approve and deny pages show before the owner decides: the lookup
- * for the friend's name, or for `game` when the owner corrects it. Still a
- * read that changes nothing, the correction included; null once the
- * suggestion is decided, or with no lookup configured.
+ * What approve and deny pages show: the lookup for the friend's name or a correction in `game`.
+ * Changes nothing; null once decided or without lookup.
  */
 export async function previewEmailed(
   deps: SuggestionsDeps,
@@ -883,11 +764,8 @@ export interface Decided {
 }
 
 /**
- * Approves or denies a waiting suggestion, as the owner (the resolver has
- * checked the session). One already decided, or decided meanwhile from the
- * other place, is a 409 naming its status (`extensions.status`). An
- * approval may rename the game (refused with a 409 onto one already listed)
- * and bring the details the owner saw; without them it's looked up here.
+ * Approves or denies a suggestion. Already decided is a 409 with `extensions.status`. Approval
+ * may rename (409 onto a listed name). One conditional UPDATE decides once.
  */
 export async function decideSuggestion(
   deps: SuggestionsDeps,
@@ -971,11 +849,7 @@ export async function previewGame(deps: SuggestionsDeps, game: unknown): Promise
   return result ?? { outcome: 'unavailable' };
 }
 
-/**
- * Looks a game up by the BGG id or game link the owner pasted, without
- * storing anything, for the edit form to show as a card before it saves. A
- * value that is neither is a 400.
- */
+/** Looks up a pasted BGG id or link without storing, for the edit form; else 400. */
 export async function previewBggId(deps: SuggestionsDeps, raw: unknown): Promise<LookupResult> {
   const ref = parseBggRef(raw);
   if (ref === null) throw new ApiError(400, BGG_ID_ERROR);
@@ -998,11 +872,7 @@ export interface AddInput {
   art?: unknown;
 }
 
-/**
- * The owner adding a game straight to the wishlist: stored approved, no
- * email. Details previewed on the form come with it (null when the owner
- * adds it without any); without them it is looked up as an approval is.
- */
+/** The owner adds to the wishlist, approved, no email; without previewed details it's looked up. */
 export async function addGame(deps: SuggestionsDeps, input: AddInput): Promise<Decided> {
   const db = await deps.db();
   const now = deps.now ?? (() => Date.now());
@@ -1086,8 +956,7 @@ export async function suggestGame(deps: SuggestionsDeps, input: SuggestInput): P
   if (pending) {
     throw new ApiError(409, `${pending.gameName} has already been suggested and is waiting for approval`);
   }
-  // Only the same person's unsent suggestion is theirs to send again; one
-  // someone else made whose email failed stays theirs, beside this one.
+  // Only this person's unsent suggestion can be resent; another's stays beside it.
   const queued = sameGame.find((s) => s.status === 'unsent' && s.name.toLowerCase() === name.toLowerCase());
 
   const game = await spelt(deps, typed);
@@ -1099,15 +968,8 @@ export async function suggestGame(deps: SuggestionsDeps, input: SuggestInput): P
       `${game}'s suggestion`,
     );
 
-  // Store first, then email, so the links in the owner's inbox always
-  // resolve. If delivery fails, mark it unsent so the suggester can retry
-  // instead of hitting the duplicate check for a request the owner never
-  // received; it stays in the owner's queue all the same. The same
-  // person's one whose email never went out is the same suggestion, sent
-  // again: it keeps its id, so the owner's queue holds it once. Taking it back and storing it again is
-  // one transaction, so a decision can't land between them; one the owner
-  // decided before it (the delete finds no unsent row) stands, and this is
-  // a new suggestion under a new id.
+  // Store before emailing so links always resolve; a failed send marks it unsent. Resending keeps
+  // the same id, in one transaction so no decision lands between; if already decided, it's new.
   const id = await db.transaction(async (tx) => {
     const taken = queued
       ? await tx
@@ -1125,9 +987,7 @@ export async function suggestGame(deps: SuggestionsDeps, input: SuggestInput): P
   try {
     await mailer.send(approvalMail(item, link('approve'), link('deny')));
   } catch (err) {
-    // The owner can decide it from the site's queue while the send is
-    // still trying; a decision stands, so only a pending record becomes
-    // unsent.
+    // The owner may decide while the send retries, so only a pending record becomes unsent.
     await db
       .update(suggestions)
       .set({ status: 'unsent' })
@@ -1159,10 +1019,8 @@ export interface Edited {
 const EDITABLE = ['wanted', 'arriving', 'owned'] as const;
 
 /**
- * The BGG entry an edit moves a game to, or null when it is the one the
- * game already has (BGG isn't asked then). An id that isn't a BGG game link
- * or number is a 400, one BGG doesn't have a 404, and BGG not answering a
- * 502, with nothing saved in any case.
+ * The BGG entry an edit moves to, or null if unchanged. Bad id 400, unknown 404, BGG silent 502;
+ * nothing saved.
  */
 async function moveTo(deps: SuggestionsDeps, game: GameRowType, raw: unknown) {
   const ref = parseBggRef(raw);
@@ -1191,11 +1049,8 @@ async function moveTo(deps: SuggestionsDeps, game: GameRowType, raw: unknown) {
 }
 
 /**
- * The owner editing how a game reads, whether it is on the wishlist, on
- * Coming Soon or in the collection (#456), and the note it came with. Players
- * and playing time are kept in step with their labels ("2–4", "30–45 min"),
- * and the heading a game files under follows from them and its keywords
- * (api/_lib/section.ts) whenever one of those changes: the owner picks none.
+ * The owner edits a game anywhere (#456). Labels stay in step with numbers, and the heading
+ * follows players, time and keywords (section.ts).
  */
 export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise<Edited> {
   const db = await deps.db();
@@ -1226,8 +1081,7 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
     };
     const d = ok(mergeDetails(base, input.details));
     const bgg = (input.details as { bgg?: unknown }).bgg;
-    // A pasted or picked BGG entry other than the stored one replaces what
-    // BGG supplies; what the owner changed in this same save stays theirs.
+    // A new BGG entry replaces BGG's data, except what this save changed.
     moved = bgg === undefined || bgg === null ? null : await moveTo(deps, game, bgg);
     const kept = (differs: boolean, mine: Details, theirs: Details | undefined) =>
       moved && theirs && !differs ? theirs : mine;
@@ -1282,9 +1136,8 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
     if (game.status !== 'arriving') throw new ApiError(400, `${game.name} isn't on its way, so it has no arrival date`);
     fields.arriving = parseArrives(input.arriving);
   }
-  // The owner's awards are the BGG id's, so two games sharing an id share them; a BGG match changed in this
-  // same save takes them to the new id (the old id's rows stay).
-  // A role-playing game moved to keeps no id, so the old board game's isn't the one in use.
+  // Awards belong to the BGG id (shared); a new match takes them to the new id. An RPG keeps no id,
+  // so the old board game's isn't used.
   const bggIdNow = moved ? (moved.details.bggId ?? null) : game.bggId;
   let awards: { bggId: number; list: OwnAward[] } | undefined;
   if (input.awards !== undefined) {
@@ -1294,8 +1147,7 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
   }
   let note: string | undefined;
   if (input.note !== undefined) {
-    // Unlike a new suggestion's, an edit's note must be text: null is a
-    // bad request, not a cleared note ("" clears it).
+    // An edit's note must be text: null is a bad request, "" clears.
     const cleaned = typeof input.note === 'string' ? cleanNote(input.note) : null;
     if (cleaned === null) throw new ApiError(400, NOTE_ERROR);
     const [from] = await db.select({ id: suggestions.id }).from(suggestions).where(eq(suggestions.gameId, game.id));

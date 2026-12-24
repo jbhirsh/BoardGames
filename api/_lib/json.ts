@@ -5,12 +5,8 @@
 export type Headers = Record<string, string | string[] | undefined>;
 
 /**
- * The second CSRF layer. The first is the session cookie's SameSite=Lax,
- * which keeps it off any cross-site POST. Behind that, a cross-site form
- * can only send urlencoded, multipart or text/plain bodies; JSON needs a
- * CORS preflight the API never answers. So every owner mutation must be
- * JSON, judged by the media type itself (parameters dropped), so a value
- * like "text/plain; x=application/json" doesn't pass.
+ * The second CSRF layer, behind SameSite=Lax. A cross-site form can't send JSON without a
+ * preflight the API never answers. So owner mutations must be JSON, by media type alone.
  */
 export function isJsonRequest(headers: Headers): boolean {
   const ct = headers['content-type'];

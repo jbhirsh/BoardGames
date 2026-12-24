@@ -1,19 +1,8 @@
-// How a box cover becomes the site's box art: a square webp, ART_SIZE a side
-// at ART_QUALITY, its metadata stripped. One cut for every picture, so the
-// collection's covers (scripts/fetch-box-art.ts, with its pinned crops) and a
-// game's moved off the wishlist (api/_lib/boxArt.ts, at the move) come out
-// the same. Either the largest square inside the cover, placed by `focus`
-// along its longer side, or (`fit`) the whole cover, trimmed of white margins
-// and centred on two bands of the colour along the edges it doesn't reach.
-// Or (`place`) exactly as the owner framed it in the picker: the cover scaled
-// by `zoom` and moved by `x` and `y` inside the square, trimmed of nothing, on
-// a border of the colour of the cover's own outer ring (placement()).
+// Box art: a square webp (ART_SIZE, ART_QUALITY, metadata stripped), one cut for script and
+// move. It takes the largest square placed by `focus`, the whole cover on edge-colored bands
+// (`fit`), or the owner's framing (`place`).
 //
-// The image library is sharp (libvips), handed in by the caller rather than
-// imported: the API loads it only on a move that needs it (api/_api.ts), as
-// it is a native library a cold start shouldn't pay for, and the script
-// imports it itself. This module imports nothing of the app's own, so the
-// script loads it with Node.
+// sharp is handed in: a native library cold starts shouldn't pay for. No app imports.
 
 import type Sharp from 'sharp';
 
@@ -55,17 +44,9 @@ const SQUARE_TOLERANCE = 0.03;
 const RING = 3;
 
 /**
- * Where a `width` x `height` cover sits in a `square` x `square` frame at
- * `place`, in the frame's pixels: the scaled cover's size and the position of
- * its top left corner (negative on an axis it overflows).
- *
- * The rule the picker's preview follows too (src/utils/boxArtPlacement.ts
- * writes it again; a test holds the two together): the fill scale is the
- * larger of square/width and square/height, the fit scale the smaller; the
- * scale runs from fit (zoom 0) to fill (0.5) to twice fill (1). On an axis
- * where the cover is larger than the square, x (or y) moves it, -(size -
- * square) of it at 1; on a smaller axis the cover is centred and x (or y)
- * is ignored. A cover within 3% of square never zooms past fill.
+ * Where a cover sits in the square at `place`. Zoom runs fit (0), fill (0.5), twice fill (1).
+ * x/y move only oversized axes; near-square covers never zoom past fill.
+ * src/utils/boxArtPlacement.ts repeats this.
  */
 // jscpd:ignore-start: written twice on purpose; `api` and `src` can't import each other, and a test holds the copies together.
 export function placement(
@@ -93,12 +74,7 @@ export interface CutCover {
   height: number;
 }
 
-/**
- * The square a cover is cut to, from a `width` x `height` picture: the
- * largest square inside it, placed along the longer side at `focus`. By
- * default the centre, or 0.2 on a tall cover so a title along the top
- * survives.
- */
+/** The largest square inside the picture at `focus` on its longer side: center, or 0.2 on tall ones for titles. */
 export function coverSquare(width: number, height: number, focus?: number): { x: number; y: number; side: number } {
   const side = Math.min(width, height);
   const at = focus ?? (height > width * 1.15 ? 0.2 : 0.5);
@@ -107,11 +83,7 @@ export function coverSquare(width: number, height: number, focus?: number): { x:
 
 type Raw = { data: Buffer; info: { width: number; height: number; channels: 1 | 2 | 3 | 4 } };
 
-/**
- * The mean colour of a strip of a picture's raw pixels, as sharp takes a
- * colour; read here, as sharp's stats() reads its input whole, not a part
- * extracted from it.
- */
+/** The mean color of a raw strip, computed here as sharp's stats() reads the whole input. */
 function meanColour(
   { data, info }: Raw,
   strip: { left: number; top: number; width: number; height: number },
@@ -127,10 +99,7 @@ function meanColour(
   return { r: r!, g: g!, b: b! };
 }
 
-/**
- * Cuts `bytes` (any picture sharp reads; the first frame of an animated one)
- * as `cut` says. Throws sharp's own error for bytes that aren't a picture.
- */
+/** Cuts `bytes` (an animation's first frame) as `cut` says; throws sharp's error for non-pictures. */
 export async function cutCover(bytes: Uint8Array, cut: CoverCut, sharp: typeof Sharp): Promise<CutCover> {
   // Turned upright and in sRGB once, then cut from the raw pixels.
   const { data, info } = await sharp(bytes, { pages: 1, limitInputPixels: MAX_PIXELS })
@@ -202,8 +171,7 @@ export async function cutCover(bytes: Uint8Array, cut: CoverCut, sharp: typeof S
       .toBuffer({ resolveWithObject: true })) as Raw;
     const { width: tw, height: th } = trimmed.info;
     const wide = tw >= th;
-    // Each band takes the mean colour of a 3 px strip just inside its edge,
-    // clear of a scan's outline or shadow.
+    // Bands take the mean of a 3 px strip just inside the edge, clear of scan outlines and shadows.
     const inset = Math.round((wide ? th : tw) * 0.02);
     const edges = wide
       ? [
@@ -249,13 +217,8 @@ const NEUTRAL = 40;
 const COLOURFUL = 60;
 
 /**
- * The colour of a box art's outer edge as `#rrggbb`: the most common colour
- * among its outer RING pixels (the border the cut gave it), not their mean,
- * which blends a purple box with its cream trim into a pink the art never
- * has. Pixels are bucketed to 4 levels a channel; the biggest bucket's average
- * is the answer; an edge with no hue (white, grey, black) gives way to the
- * picture's most common colourful one. Read from the stored picture, so one
- * reading serves every cut.
+ * The art's edge color: the most common in its outer RING pixels, not the mean (purple plus
+ * cream makes pink). A hueless edge yields the picture's commonest colorful one.
  */
 export async function edgeColour(bytes: Uint8Array, sharp: typeof Sharp): Promise<string> {
   const { data, info } = await sharp(bytes, { limitInputPixels: MAX_PIXELS })
@@ -300,7 +263,7 @@ export async function edgeColour(bytes: Uint8Array, sharp: typeof Sharp): Promis
       )
       .join('')}`;
   const top = biggest(edge);
-  // A white, grey or black edge has no hue to turn: take the picture's most common colourful one instead, when it has any to speak of.
+  // White, grey or black has no hue: use the commonest colorful color, if any.
   const neutral = spread(top.r / top.n, top.g / top.n, top.b / top.n) < NEUTRAL;
   return neutral && colourfulPixels >= (width * height) / 100 ? hex(biggest(colourful)) : hex(top);
 }

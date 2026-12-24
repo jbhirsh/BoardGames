@@ -1,8 +1,5 @@
-// What every resolver gets: the API's dependencies (the database, Resend, the
-// BoardGameGeek lookup, the rate limiters, Claude for the chat and the
-// write-ups, the owner check), and per request the caller's IP for rate
-// limits, whether the request is a JSON POST, whether its session is the
-// owner's, and a way to set a cookie or leave work running after the answer.
+// What resolvers get: the API's dependencies plus per request the caller's IP, JSON-POST flag,
+// owner flag, cookies and deferred work.
 
 import type { BlobBase } from '../_lib/blobFiles.js';
 import { isJsonRequest, type Headers } from '../_lib/json.js';
@@ -35,9 +32,9 @@ export interface ApiDeps {
   writeUp: WriteUpDeps;
   /** Generate's awards search: the database and Claude's web search. */
   awards: AwardsDeps;
-  /** A game's fill-in run, done in this function: the database, the store and Claude's search, none on a deployment that can't. */
+  /** A fill-in run's parts, none on a deployment that can't run it. */
   fillIn: Omit<FillInDeps, 'defer'>;
-  /** The public address of the Blob store the files are in (blobFiles.ts), or null where none is configured: the answer then names no files. */
+  /** The Blob store's public address, or null: then no files are named. */
   blobBase: BlobBase | null;
   /** Per-IP limits, each failing open: votes (reads and writes), new suggestions. */
   limiters: { votes: RateLimiter | null; suggest: RateLimiter | null };
@@ -95,9 +92,8 @@ export async function requireAdmin(ctx: ApiContext, mutation = true): Promise<vo
 }
 
 /**
- * A query that must be sent as a JSON POST, never a GET: the poll's reads,
- * whose ids would otherwise sit in a cacheable, logged URL. (Every POST is
- * already held to JSON by api/_api.ts's jsonOnly, and a mutation can't be a GET.)
+ * Requires a JSON POST: poll reads' ids mustn't sit in cacheable, logged URLs. (POSTs are
+ * already JSON, and mutations can't be GET.)
  */
 export function requireJson(ctx: ApiContext): void {
   if (!ctx.json) throw new ApiError(403, 'this must be sent as JSON');

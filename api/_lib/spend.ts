@@ -1,12 +1,6 @@
-// What a rules-chat answer costs, and how much the chat may spend (#339).
-// The app's own spend limit guards against bugs and abuse under the spend
-// cap set for the site in the Claude Console: it counts dollars, per UTC
-// month, with a daily ceiling of a quarter of the month's so a busy evening
-// has room and a runaway loop spends at most a quarter of the month in a
-// day. The counting is in rateLimit.ts (spendMeter); this file is pure.
-//
-// Amounts are whole micro-dollars (a millionth of a dollar), as integers,
-// so the `rate_limits` counter can add them.
+// What a rules-chat answer costs and may spend (#339), under the Console's cap. Limits are per
+// UTC month, a quarter daily, bounding runaway loops. Pure; rateLimit.ts counts. Whole
+// micro-dollars.
 
 /** The tokens one answer used, as the API's `usage` reports them. */
 export interface TokenUsage {
@@ -18,11 +12,9 @@ export interface TokenUsage {
 
 export const NO_USAGE: TokenUsage = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
 
-// Claude Sonnet 5.6's rates, in micro-dollars a token: $2 / $10 per million
-// input / output tokens, at any prompt length; a 5-minute cache write is
-// $2.50 and a cache read $0.10.
+// Claude Sonnet 5.6 rates, micro-dollars per token: $2 / $10 per million in/out; 5-minute
+// cache write $2.50, read $0.10. In tenths, so sums are exact.
 // https://platform.claude.com/docs/en/about-claude/pricing
-// Held in tenths of a micro-dollar, so the sum is exact.
 const RATE = { input: 20, cacheWrite: 25, cacheRead: 1, output: 100 };
 
 /** What an answer that used `usage` costs, in whole micro-dollars, rounded up. */
@@ -43,8 +35,8 @@ export interface SpendBudget {
 
 const DOLLAR = 1_000_000;
 
-// Production's $15 a month is set for now (the owner, until the Console's cap
-// is confirmed); previews share one database and one key, and get $1.
+// Production's $15 is for now, until the owner confirms the Console's cap; previews share a
+// database and key, getting $1.
 const PRODUCTION_MONTH = 15 * DOLLAR;
 const PREVIEW_MONTH = 1 * DOLLAR;
 

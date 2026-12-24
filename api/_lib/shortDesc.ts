@@ -1,8 +1,5 @@
-// The first sentence of a description: the one line a moved game's card
-// shows when BoardGameGeek has no summary for it (_resolvers/moves.ts). The
-// client's copy (src/utils/shortDesc.ts) does the same for the wishlist's
-// cards; the two trees can't import each other, so shortDesc.property.test.ts
-// holds them equal for any text.
+// A description's first sentence, a moved game's card line without a BGG summary (moves.ts).
+// The client's copy (src/utils/shortDesc.ts) is held equal by shortDesc.property.test.ts.
 
 /** The first sentence of `desc`, or all of it when it has no full stop. */
 export function shortDesc(desc: string): string {

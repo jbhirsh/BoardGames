@@ -1,13 +1,6 @@
-// Bounds on what one request may ask, checked before any resolver runs:
-// GraphQL lets a single POST repeat a field under many aliases (500
-// `games` would be 500 database reads, 500 `vote`s 500 turns of the
-// rate limiter) or nest and pad a document without end. So a document may
-// hold at most MAX_TOKENS tokens, MAX_ALIASES aliases and MAX_DEPTH levels
-// of selection; the client's largest operation (EmailedSuggestion) is
-// about 60 tokens, 0 aliases and 4 levels deep. A GET may carry only a
-// query: Yoga already refuses a mutation there, and this refuses a
-// subscription too, which would otherwise ask the model over a link. In
-// production the schema can't be introspected; codegen reads the SDL file.
+// Bounds checked before resolvers, since one POST could alias a field hundreds of times or nest
+// endlessly: MAX_TOKENS, MAX_ALIASES, MAX_DEPTH. GETs carry only queries, so no link asks
+// the model. No introspection in production.
 
 import {
   GraphQLError,
@@ -28,8 +21,7 @@ const MAX_TOKENS = 1000;
 const MAX_ALIASES = 15;
 const MAX_DEPTH = 6;
 
-// Validation errors: Yoga answers them as GraphQL-over-HTTP asks (a 400, or
-// 200 to a client that accepts only plain JSON), before anything runs.
+// Validation errors: Yoga answers per GraphQL-over-HTTP (400, or 200 for plain JSON) before anything runs.
 const refusal = (message: string, nodes?: ASTNode) =>
   new GraphQLError(message, { nodes, extensions: { code: 'BAD_REQUEST' } });
 

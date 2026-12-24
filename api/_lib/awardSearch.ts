@@ -1,15 +1,7 @@
-// The awards search (the owner's Generate in the edit sheet): one Claude
-// conversation, with its web search tool, looks for honours a game won or was
-// nominated for that BoardGameGeek doesn't list (hall-of-fame inductions, the
-// Origins Awards, UK Games Expo, national toy and games halls), then reports
-// them through one tool, each with the page that says so. Our code keeps only
-// what a model shouldn't decide: a plain name, a whole year, one of four
-// results, an https source, no repeat of an honour the game already shows
-// (`keepAwards`). Nothing is written here: the owner ticks what to add and
-// Save stores it.
+// Generate in the edit sheet: Claude searches the web for honors BGG lacks, with sources.
+// `keepAwards` validates; nothing is saved until the owner ticks and saves.
 //
-// Imports only what Node loads as it stands (types of the SDK, its siblings by
-// their `.ts` names), as rulebookSearch.ts does.
+// Imports only what plain Node loads, as rulebookSearch.ts does.
 
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
@@ -95,10 +87,8 @@ export const awardKey = (name: string, year: number | null): string =>
   `${name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')}|${year ?? ''}`;
 
 /**
- * What the model reported, kept: a plain name of 1 to 200 characters, a whole
- * year from 1900 to `thisYear`, a result of the four, an https source with no
- * credentials, and none the game already shows or an earlier one repeats; at
- * most CANDIDATES_MAX. Never throws.
+ * The reported honors worth keeping: valid name, year 1900 to `thisYear`, result, https source
+ * without credentials. No repeats, at most CANDIDATES_MAX. Never throws.
  */
 export function keepAwards(reported: unknown, known: readonly KnownAward[], thisYear: number): AwardCandidate[] {
   const shaped = reportShape.safeParse(reported);

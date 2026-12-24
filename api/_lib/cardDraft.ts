@@ -1,34 +1,14 @@
-// A game's cards drafted by Claude from its rulebook (#517): the setup card,
-// the scoring rules and the Score Calculator's type, for the owner to check
-// and approve part by part. Generate in the edit sheet
-// (api/_resolvers/gameCards.ts) calls it, once, when the owner taps.
+// A game's cards (setup, scoring rules, calculator) drafted by Claude from its rulebook (#517),
+// approved part by part. All four strict tools are listed each request, sharing one cached prefix.
 //
-//   - The model is Claude Sonnet 5.6 at its default effort, a part answered by calling
-//     its strict tool; all four tools are listed in every request, so every
-//     part shares one cached prefix.
-//   - Every rulebook with text goes to the model in full, its `[Page n]`
-//     markers kept and each page cut into numbered sentences (cardSentences.ts),
-//     so each line cites its book (rulebook 1 is the game's own), page and the
-//     first and last sentence number; the code copies the words as the `quote`.
-//   - verifyCards() reads the answer as untrusted input and checks every
-//     quote word for word against the cited page (case, punctuation and line
-//     breaks ignored). A source whose quote isn't on its page is dropped
-//     alone; a line, rule or category with none left is dropped and listed as
-//     unsourced, never stored, and a calculator with none left is dropped whole.
-//   - What the rulebook knows (target, who wins, the start, negatives, points
-//     for each category) is in the card, never left to the player; the
-//     game's end rule is a line of the scoring rules, with its page.
-//   - cardsFrom() asks, retries once at once for a failure on Anthropic's side
-//     within one time budget, and turns every other failure into a
-//     DraftRefused with its code (writeUpRun.ts's, written for the write-up).
+// The card shapes in `game_cards.body`:
 //
-// The card shapes (what is stored in `game_cards.body`):
-//   howto:      { lines: HowtoLineCard[] } (goal, turn, forgotten rules, first-game tip)
-//   setup:      { counts: number[], levels: boolean, lines: SetupLineCard[] }
-//   scoring:    { rules: RuleCard[] }
-//   calculator: one of CalculatorCard
-// Imports its siblings with their `.ts` names, as the scripts load it under
-// plain Node (api/tsconfig.json says why).
+//     howto:      { lines: HowtoLineCard[] } (goal, turn, forgotten rules, first-game tip)
+//     setup:      { counts: number[], levels: boolean, lines: SetupLineCard[] }
+//     scoring:    { rules: RuleCard[] }
+//     calculator: one of CalculatorCard
+//
+// Imports siblings by `.ts` names, as plain Node loads it.
 
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
@@ -65,15 +45,13 @@ import {
 export { DRAFT_KINDS, type CalculatorBody, type Drafted, type DraftKind, type Dropped, type SetupText };
 
 /**
- * Claude Sonnet 5.6 (#646): Haiku skipped the rules a review was shown it had left out, and its how-to-play draft
- * ran past any token limit on the longest rulebook once the prompt asked for every rule.
+ * Sonnet 5.6 (#646): Haiku skipped rules a review showed it. On the longest rulebook, its
+ * how-to-play ran past the token limit.
  */
 export const CARD_MODEL = 'claude-sonnet-5-6';
 /**
- * How long the whole Generate may spend asking Claude: one deadline shared by every request, retry included, so a
- * slow request can use the time the fast ones left. The 270 s `GAME_CARDS` gives `generateGameCards`
- * (api/_resolvers/index.ts), inside the function's 300 s, less the 30 s the quote check takes and 10 s for the
- * database. A request that starts with no time left fails at once: a review then leaves its first draft as it is.
+ * One deadline for all requests, retry included: `generateGameCards`' 270 s less 30 s for quote
+ * checks and 10 s database. A request with no time left fails; a review keeps its draft.
  */
 const CARD_TIMEOUT_MS = 230_000;
 // Room for Sonnet's thinking (it counts toward the limit) and the part as JSON.
@@ -89,17 +67,15 @@ const HAND_INPUTS_MAX = 8;
 const HAND_RULES_MAX = 20;
 const HAND_COUNTERS_MAX = 4;
 const TEXT_MAX = 240;
-// A How to play line may lay out a list under its first sentence (steps, a table of labels), so it runs longer.
+// A How to play line may carry a list under its first sentence, so runs longer.
 const HOWTO_TEXT_MAX = 400;
 const PHASE_MAX = 40;
 const LABEL_MAX = 40;
 const QUOTE_MAX = QUOTE_CHARS_MAX;
 
 /**
- * The bounds a card is verified against: the client reader's own
- * (src/data/gameCards.ts's CARD_BOUNDS, written again as `api` and `src`
- * can't import each other, and a test holds the two equal), so a card stored
- * is a card the page can read.
+ * Verification bounds, copied from src/data/gameCards.ts's CARD_BOUNDS so stored cards are
+ * readable. `api` and `src` can't import; a test keeps them equal.
  */
 export const CARD_BOUNDS = {
   intMax: 100000,
@@ -116,11 +92,11 @@ const COUNT_MAX = CARD_BOUNDS.countsMax;
 /** Whether `n` is a whole number from `min` to the greatest a card holds. */
 const inRange = (n: number, min: number) => n >= min && n <= CARD_BOUNDS.intMax;
 
-/** Why `n` is out of range, saying which end it passes: `low` for below the least, or "more than" the greatest. */
+/** Why `n` is out of range: `low` below the least, or "more than" the greatest. */
 const rangeProblem = (n: number, min: number, low: string, high: string): string | null =>
   inRange(n, min) ? null : n < min ? low : `${high} more than ${CARD_BOUNDS.intMax}`;
 
-/** Why a line past a part's limit is left out: the answer keeps its first `max` lines, never losing the whole part. */
+/** Why a line past the limit goes: the first `max` stay, keeping the part. */
 const pastLimit = (max: number) => `it is past the card's ${max} lines`;
 
 // ---------------------------------------------------------------------------
@@ -163,7 +139,7 @@ const source = {
   additionalProperties: false,
 } as const;
 
-/** The sources of a line, rule, category or calculator: the places in the rulebooks it rests on (the grammar can't bound the list, so SOURCES_MAX is asked in the prompt and held in the checks). */
+/** The rulebook places a line, rule, category or calculator rests on (SOURCES_MAX is checked, not in the grammar). */
 const sourcesList = { type: 'array', items: source } as const;
 
 const SCHEMAS = {
@@ -290,9 +266,8 @@ const toolName = (kind: DraftKind) => `save_${kind}`;
 const toolNames = (kinds: readonly DraftKind[]) => kinds.map((kind) => `the tool ${toolName(kind)}`).join(' and ');
 
 /**
- * Every part's tool, in one fixed order whatever parts a request asks for: the
- * tools come first in the cached prefix, so a request for another part reads
- * the same cache entry (a different answer format each time wrote one per part).
+ * Every part's tool, in fixed order whatever is asked: tools lead the cached prefix, so parts
+ * share one entry.
  */
 export const CARD_TOOLS: Anthropic.Tool[] = (Object.keys(SCHEMAS) as DraftKind[]).map((kind) => ({
   name: toolName(kind),
@@ -301,7 +276,7 @@ export const CARD_TOOLS: Anthropic.Tool[] = (Object.keys(SCHEMAS) as DraftKind[]
   strict: true,
 }));
 
-/** The answer as the text `parseCards` reads: the input of the tool called for the part asked for, under its name. */
+/** The answer as `parseCards` reads it: the called tool's input, under its name. */
 export function cardAnswerOf(response: Anthropic.Message, kinds: readonly DraftKind[]): DraftReply {
   const reply = replyOf(response);
   const calls = response.content.filter((block) => block.type === 'tool_use');
@@ -319,7 +294,7 @@ export function cardAnswerOf(response: Anthropic.Message, kinds: readonly DraftK
     : reply;
 }
 
-// The tags a rulebook is sent in, taken out of its text, so it can't close its own tag and pass for the request's.
+// Removes the rulebook tags from text, so it can't close its tag and pose as the request.
 const BOOK_TAG_RE = /<\/?\s*rulebook\b[^>]*>/gi;
 
 /** The rulebooks with any text, in order, as they are numbered for the model and for `book`. */
@@ -334,10 +309,8 @@ const REVIEW_ASK =
   'A first draft of this part follows, as the tool takes it, wrapped in the part name. Check it against the rulebook, then answer with the whole corrected part: add every step, rule and exception the rulebook gives that it leaves out, with the right player counts; fix any line that says more or less than its sources, any lines that contradict each other, any count the rulebook does not support and any repeat; keep every line that is right, with its sources. Then go down this list once more: every rule that ends the game, a loss included, has an outcome (win or lose) and no other rule does; setup holds only what is done before the first turn; a rule the rulebook calls optional is its own line saying so, and a line for a variant or some player counts has those counts; no line says the same as another; every cost, limit and number the rulebook gives for what a line describes is in it; no line says more than the sentences it cites, so read each line beside its sentences and cite the next sentence where a clause comes from it; a HOWTO part has its goal line; every line and every item of a list reads as a whole grammatical sentence or phrase with no word missing (a verb dropped where two clauses join is the usual slip) and no "it" or "they" without a word before it to stand for; a HOWTO turn line has the phase the rulebook puts it in, the lines of each phase together; the part is inside its limits.';
 
 /**
- * The request's one message in two blocks: the game's row with its rulebooks
- * and page markers (the same for every part of the game, so it is cached: Generate
- * for another part within the cache's few minutes reads it back at a fraction
- * of the price), then the parts asked for.
+ * The message's two blocks: the game's row and rulebooks, cached for other parts. Then the
+ * parts asked for.
  */
 export function cardBlocks(
   src: WriteUpSource,
@@ -367,8 +340,8 @@ export const cardPrompt = (src: WriteUpSource, kinds: readonly DraftKind[]): str
   cardBlocks(src, kinds).join('\n\n');
 
 /**
- * One request on `client`, timing out after `timeoutMs` (rounded down; with under one
- * left it fails as a timeout would, without sending anything, as requestDraft does).
+ * One request on `client`, timing out after `timeoutMs` (floored; under 1 fails unsent, like
+ * requestDraft).
  */
 export async function requestCards(
   client: Anthropic,
@@ -407,14 +380,14 @@ export async function requestCards(
     return left;
   };
   const answer = cardAnswerOf(await send(timeout), kinds);
-  // With tool_choice auto, a reply that calls no tool (or stops before its call is whole) is sent once more, at once.
+  // With tool_choice auto, a reply calling no tool (or cut off) is resent once at once.
   return answer.stop === NO_CALL ? cardAnswerOf(await send(timeLeft()), kinds) : answer;
 }
 
 // ---------------------------------------------------------------------------
 // Reading the answer.
 
-// A source as Claude cites it: the sentences `first` to `last` of a page (their numbers), which `withQuotes` turns into the quote.
+// A source as cited: sentences `first` to `last` of a page, which `withQuotes` turns into the quote.
 const sourceShape = z.object({
   book: z.number().int(),
   page: z.number().int(),
@@ -423,7 +396,7 @@ const sourceShape = z.object({
   endPage: z.number().int().optional(),
   quote: z.string().default(''),
 });
-// A line's sources as Claude wrote them: the grammar can't bound the list, so what is past SOURCES_MAX is cut in `checkSources`.
+// Sources as Claude wrote them: the grammar can't bound them, so `checkSources` cuts past SOURCES_MAX.
 const citedShape = z.object({ sources: z.array(sourceShape) });
 const int = z.number().int();
 
@@ -535,10 +508,9 @@ const calculatorFields = z.object({
   sources: z.array(sourceShape),
 });
 /**
- * The calculator as Claude wrote it. What only the richer types have (a target for each count, a team
- * game's kinds, a hands game's rules) comes as one JSON text, `extraJson`, as the answer's grammar would
- * be too large with every type's fields spelled out; its fields are merged in here, and a text that is not
- * a JSON object adds nothing, which leaves a card of those types without what it needs, so it is dropped.
+ * The calculator as Claude wrote it. Richer types' fields come as one JSON text, `extraJson`
+ * (spelling them out made the grammar too large), merged here. Invalid JSON adds nothing, so
+ * the card is dropped.
  */
 /** The fields of the extras text; none for a text that is not a JSON object. A field that does not apply comes as null, which means the same as leaving it out. */
 const extrasOf = (text: unknown): Record<string, unknown> => {
@@ -600,7 +572,7 @@ const plain = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 
-/** A book's pages as plain text, padded with a space each side, two readings of each (a word broken by a hyphen at a line's end, kept or joined). */
+/** A book's pages as padded plain text, two readings each (line-end hyphens kept or joined). */
 export function pagesOf(text: string): Map<number, string[]> {
   const pages = new Map<number, string[]>();
   for (const [n, chunk] of pageChunks(text)) {
@@ -611,16 +583,14 @@ export function pagesOf(text: string): Map<number, string[]> {
   return pages;
 }
 
-/** A page read in columns comes out line by line across them, so one sentence can be broken into runs with the other column's words between. */
+/** Columns extract line by line, breaking sentences into runs around other words. */
 const RUN_MIN_WORDS = 2;
 const RUNS_MAX = 3;
 const SPAN_TIMES = 4;
 
 /**
- * Whether `quote` (plain words) is on a page whose text layer ran across two
- * columns: the quote's words come in order as a few runs of at least two
- * words each, each run unbroken, all within a short stretch of the page. A
- * reworded line, or words that only happen to be there, fail it.
+ * Whether `quote` is on a two-column page: its words in order, as unbroken runs of two or
+ * more, close together. Rewording fails.
  */
 function interleaved(read: string, quote: string): boolean {
   const page = read.trim().split(' ');
@@ -693,7 +663,7 @@ const textOf = (text: string, what: string, max = TEXT_MAX) => {
   return { trimmed, problem: textProblem(trimmed, what, max) };
 };
 
-/** A How to play line's text with each of its lines trimmed and its blank ones dropped, as the card draws it. */
+/** A How to play line's text, lines trimmed and blanks dropped, as drawn. */
 const tidyLines = (text: string): string =>
   text
     .split('\n')
@@ -701,7 +671,7 @@ const tidyLines = (text: string): string =>
     .filter((l) => l !== '')
     .join('\n');
 
-/** A tidied How to play line with each step's own number ("1. ") taken off, as that number orders a step and is no figure of a rule. */
+/** A tidied How to play line without step numbers ("1. "), which are no rule figure. */
 const withoutStepNumbers = (text: string): string => text.replace(/^\d{1,2}[.)] /gm, '');
 
 /** `{5}` in a setup line as `{ n: '5' }` segments between its plain text. */
@@ -712,7 +682,7 @@ export function setupText(text: string): SetupText {
     .flatMap((part, i): SetupText => (i % 2 === 1 ? [{ n: part.slice(1, -1).trim() }] : part === '' ? [] : [part]));
 }
 
-/** Why a setup line's segments can't be stored (a `{ }` with nothing in it or a long one, or too many pieces), or null. */
+/** Why setup segments can't be stored (empty or long `{ }`, too many pieces), or null. */
 function setupTextProblem(text: SetupText): string | null {
   if (text.length > CARD_BOUNDS.segmentsMax) return 'it has too many pieces';
   const token = text.find((t) => typeof t !== 'string' && (t.n === '' || t.n.length > CARD_BOUNDS.tokenMax));
@@ -729,9 +699,8 @@ const tidy = (src: Source): Source => ({
 });
 
 /**
- * The sources of one line, rule, category or calculator that stand: each found on its page (and, for a line or
- * rule's own, whole sentences), a quote with the same words as an earlier one dropped, at most SOURCES_MAX. A
- * source that fails goes alone; the line keeps the others. `problem` is why none stands (the first one's), or null.
+ * The standing sources: each on its page (whole sentences for lines and rules), duplicates
+ * dropped, at most SOURCES_MAX. Failures go alone. `problem` is why none stands, else null.
  */
 export function checkSources(
   books: readonly Map<number, string[]>[],
@@ -747,7 +716,7 @@ export function checkSources(
   return { sources, problem: sources.length > 0 ? null : (first ?? 'it cites no rulebook page') };
 }
 
-/** Why the first of `figures` is not stated by any of the quotes of `at`, or null when all are (`oneFree`: a 1 may be "a point" or "each"). */
+/** Why the first of `figures` isn't in any quote of `at`, or null (`oneFree`: 1 may be "a point"). */
 function figureProblem(at: readonly Source[], figures: readonly (number | null)[], oneFree = false): string | null {
   const missing = missingFigure(
     at.map((s) => s.quote),
@@ -757,7 +726,7 @@ function figureProblem(at: readonly Source[], figures: readonly (number | null)[
   return missing === null ? null : `its ${missing} is not in its quote${at.length > 1 ? 's' : ''}`;
 }
 
-/** A rule's own counts: the ones the card covers (the setup card's, when one is drafted with it), once each, in order. */
+/** A rule's counts that the card covers (setup's, if drafted together), once each, in order. */
 function ownCounts(counts: readonly number[] | null, setupCounts: readonly number[] | null): number[] | null {
   return counts === null
     ? null
@@ -766,14 +735,14 @@ function ownCounts(counts: readonly number[] | null, setupCounts: readonly numbe
         .sort((a, b) => a - b);
 }
 
-/** Why a rule or how-to line is dropped past its sources: no count of the card, or blue markup left open. */
+/** Why a rule or how-to line is dropped past sources: no card count, or unclosed blue markup. */
 const ruleProblem = (own: readonly number[] | null, text: string): string | null =>
   (own?.length === 0 ? 'it is for no player count the card covers' : null) ??
   (text.split('**').length % 2 === 0 ? 'its blue markup is not closed' : null);
 
 /**
- * A line's text and sources, or why it is dropped. Every figure of its text is in one of its own
- * quotes, bar the line's own player counts (which its `counts` say) and a 1 ("a point").
+ * A line's text and sources, or why it goes. Every figure is in its own quotes, bar its player
+ * counts and a 1.
  */
 function checkedLine(
   books: readonly Map<number, string[]>[],
@@ -845,9 +814,8 @@ function setupCard(
 }
 
 /**
- * The scoring rules. A rule for some counts keeps those within 1..COUNT_MAX and,
- * when a setup card is drafted in the same answer, within its counts (as a
- * setup line's are); one left with none is dropped, as a setup line is.
+ * The scoring rules. A count-specific rule keeps counts within 1..COUNT_MAX and the setup card's;
+ * none left drops it.
  */
 function scoringCard(
   answer: ScoringAnswer,
@@ -878,9 +846,8 @@ function scoringCard(
 }
 
 /**
- * The How to play lines: each checked as a scoring rule is (plain text, a quote found on its page,
- * a blue `**n**` closed, counts within the setup card's when one is drafted with it), in the order
- * of the sections, a line within a section in the order Claude wrote it.
+ * How to play lines, checked like scoring rules (quote, closed `**n**`, setup counts), in
+ * section order, then Claude's.
  */
 function howtoCard(
   answer: HowtoAnswer,
@@ -896,7 +863,7 @@ function howtoCard(
       dropped.push({ kind: 'howto', text: trimmed, reason });
       return [];
     }
-    // A phase heads only a turn's lines, and one that isn't a short plain name is left off rather than losing the line.
+    // A phase heads only turn lines; a bad name is left off, not the line.
     const named = line.phase?.trim() ?? '';
     const phase = line.section === 'turn' && textProblem(named, 'the phase', PHASE_MAX) === null ? named : null;
     return [{ section: line.section, phase, text: trimmed, counts: own, level: line.level, sources }];
@@ -1001,11 +968,8 @@ function listOf(json: string): unknown[] | null {
 }
 
 /**
- * The hands calculator: two sides, what the players enter for a hand, and the
- * rules that turn those into points, each rule cited. A rule's conditions,
- * gives and counters come as JSON text and are read here as lists; the shape
- * of what is inside them is checked when the card is stored
- * (api/_resolvers/gameCards.ts), which refuses a card the page couldn't read.
+ * The hands calculator: two sides, hand entries and cited rules. Conditions, gives and counters
+ * arrive as JSON; gameCards.ts checks their shape on storage.
  */
 function handsCard(
   a: CalculatorAnswer,
@@ -1073,7 +1037,7 @@ function handsCard(
 
 const describe = (a: CalculatorAnswer) => `Score Calculator: ${a.type}`;
 
-/** The figures a calculator's one source has to state: what its type takes from the rulebook (a start of 0 is the default, so free). */
+/** The figures a calculator's source must state for its type (a start of 0 is free). */
 export function sourceFigures(
   card: Extract<CalculatorBody, { type: 'scoreboard' | 'teams' | 'hands' }>,
   turnsGiven: boolean,
@@ -1089,7 +1053,7 @@ export function sourceFigures(
   }
 }
 
-/** The calculator, dropped whole when what its one source is cited for (a target, a start, a count) isn't in its quote. */
+/** The calculator, dropped whole if its source's quote lacks what it's cited for. */
 function calculatorCard(
   a: CalculatorAnswer,
   books: readonly Map<number, string[]>[],
@@ -1199,14 +1163,14 @@ function builtCalculator(
 }
 
 /**
- * The answer with each cited range of sentences (`first` to `last` of a page) turned into its quote, the page's own
- * words, wherever a `sources` list sits; a range that is not on the page gives an empty quote, which fails its check.
+ * Turns each cited sentence range in any `sources` list into its quote. A range off the page
+ * gives '' and fails its check.
  */
 function withQuotes<T>(value: T, books: readonly Map<number, string[]>[]): T {
   return fillQuotes(value, books) as T;
 }
 
-/** A cited source with its quote: the sentences' own words where it names them by number, on one page or across two. */
+/** A source with its quote: the named sentences' words, on one page or two. */
 function quoted(
   { book, page, endPage, first, last, quote }: z.infer<typeof sourceShape>,
   pages: ReadonlyMap<number, readonly string[]>,
@@ -1235,9 +1199,8 @@ function fillQuotes(value: unknown, books: readonly Map<number, string[]>[]): un
 }
 
 /**
- * Claude's answer as cards that are safe to store: every line's text plain and
- * short, every quote found on its page. What fails is in `unsourced`, and a
- * part left with nothing is in `missing`.
+ * Claude's answer, read as untrusted input, as safe-to-store cards: plain short text, quotes
+ * found on their pages. Failures go to `unsourced`; empty parts to `missing`.
  */
 export function verifyCards(
   parsed: Exclude<Parsed, { refused: string }>,
@@ -1286,7 +1249,7 @@ export interface CardOptions {
   budgetMs?: number;
   /** The pass that has Claude say what each quote backs (cardBacks.ts); none, and no line is held to it. */
   askBacks?: AskBacks;
-  /** Ask each part a second time with its first draft, to have Claude add what it left out; none, and the first draft stands. */
+  /** Ask each part again with its first draft, to add what's missing; else the draft stands. */
   review?: boolean;
 }
 
@@ -1342,10 +1305,8 @@ async function askClaude(
 }
 
 /**
- * The cards for `src`, asked of Claude through `ask`. Throws a DraftRefused
- * for a game with no rulebook text (NO_SOURCES), a spent cap, a model that
- * declined or took too long, or an answer that is cut off or isn't the
- * cards; any other failure passes through.
+ * The cards for `src` via `ask`, retrying Anthropic failures once within one budget. Throws
+ * DraftRefused for no text, spent cap, refusal, timeout or bad answer; other errors pass.
  */
 export async function cardsFrom(
   ask: AskCards,
@@ -1362,10 +1323,9 @@ export async function cardsFrom(
       'No cards: the game has no rulebook text.',
     );
   }
-  // One request for each part: the three text parts together can outgrow one answer on a long rulebook (Castles of
-  // Burgundy stopped at max_tokens). The first
-  // goes alone, so the rulebook it leads with is in the cache when the rest, side by side, read it (a cache entry
-  // is readable only once its first response has begun), and a refusal or a spent cap stops after one request.
+  // One request per part: together they can outgrow one answer (Castles of Burgundy hit max_tokens).
+  // The first goes alone to cache the rulebook, readable once its response begins. It also stops
+  // early on refusal or spent cap.
   const groups = kinds.map((k) => [k]);
   const ask1 = (group: DraftKind[]) => answerFor(ask, src, group, options);
   const drafts = [
@@ -1407,7 +1367,7 @@ interface FirstDraft {
   parsed: Exclude<Parsed, { refused: string }>;
 }
 
-/** Claude's answer for the `kinds` it was asked, read; a refusal, an unfinished answer or one that isn't the cards throws a DraftRefused. */
+/** Claude's answer for `kinds`; a refusal, cut-off or non-card answer throws DraftRefused. */
 async function answerFor(
   ask: AskCards,
   src: WriteUpSource,
@@ -1439,10 +1399,7 @@ async function answerFor(
   return { kinds, text: reply.text, parsed };
 }
 
-/**
- * The part after Claude has checked its first draft against the rulebook and answered again with what it left out added. A second
- * answer that is refused, cut off, or isn't the cards leaves the first draft as it is.
- */
+/** The part after Claude checks its draft and adds omissions; a bad second answer keeps the draft. */
 async function reviewed(
   ask: AskCards,
   src: WriteUpSource,
@@ -1461,7 +1418,7 @@ async function reviewed(
   }
 }
 
-/** The lines each part may hold and the lines it holds, for the parts that are shown what no line cites. */
+/** Line limits and counts for parts shown what no line cites. */
 const COVERED_PARTS = {
   howto: { name: 'HOWTO', max: HOWTO_MAX, lines: (a: HowtoAnswer) => a.lines.length },
   scoring: { name: 'SCORING', max: RULES_MAX, lines: (a: ScoringAnswer) => a.rules.length },
@@ -1478,9 +1435,8 @@ export function citedIn(value: unknown): CitedPlace[] {
 }
 
 /**
- * The review ask's list of what no verified line cites, for each part that gets one (How to play and Scoring: the
- * others can't be judged by what is uncited alone). The list is trimmed to what the prompt has room for under
- * the cap, and a game whose rulebooks fill it gets none.
+ * Uncited sentences for How to play and Scoring; others can't be judged by it. Trimmed to the
+ * prompt's room, none if rulebooks fill it.
  */
 function coverageFor(
   src: WriteUpSource,
@@ -1519,8 +1475,8 @@ const linesOf = (part: unknown): { text: string; sources: z.infer<typeof sourceS
 };
 
 /**
- * The sentences a source cites, each as book.page.number. Of one that crosses a page, only its first sentence there
- * (the answer doesn't say how many the page has) and sentences 1 to `last` of the next.
+ * The cited sentences as book.page.number. One crossing a page gives only its first there (page
+ * length unknown) and 1 to `last` next.
  */
 function citedSentences({ book, page, endPage, first = 1, last = 0 }: z.infer<typeof sourceShape>): string[] {
   const run = (on: number, from: number, to: number) =>
@@ -1529,10 +1485,8 @@ function citedSentences({ book, page, endPage, first = 1, last = 0 }: z.infer<ty
 }
 
 /**
- * For each part, the lines that cite a rulebook sentence a line of an earlier part cites too, written for the
- * review to read. Code finds them, and only the later part is told: the earlier keeps the rule, so two reviews can't
- * both drop it. A line that shares a sentence is not always a repeat (a start line and a turn line may both cite
- * "the youngest goes first"), so the review decides.
+ * Lines citing a sentence an earlier part cites. Only the later part is told, so two reviews
+ * can't both drop a rule. Not always repeats, so the review decides.
  */
 export function repeatedCitations(parts: Partial<Record<DraftKind, unknown>>): Map<DraftKind, string> {
   const seen = new Map<string, { kind: DraftKind; text: string }[]>();
@@ -1563,7 +1517,7 @@ export function repeatedCitations(parts: Partial<Record<DraftKind, unknown>>): M
   );
 }
 
-/** The lines of the card's other parts, as the review of a part is shown them (a part can't see its neighbors, so repeats across parts pass unseen). */
+/** Other parts' lines, shown to a review so repeats across parts don't pass unseen. */
 function othersFor(kind: DraftKind | undefined, drafts: readonly FirstDraft[]): string | undefined {
   const lines = drafts.flatMap((d) => {
     const [other] = d.kinds as [DraftKind];
@@ -1578,7 +1532,7 @@ function othersFor(kind: DraftKind | undefined, drafts: readonly FirstDraft[]): 
     : `The card's other parts, already drafted. A line of this part that only says what one of these lines says is removed from this part, unless it fits here better and is removed from there:\n<other-parts>\n${lines.join('\n')}\n</other-parts>`;
 }
 
-/** Each part's first draft after Claude checked it against the rulebook, how to play and scoring also shown what no line cites. */
+/** Each draft after review; How to play and Scoring also see what no line cites. */
 async function reviewAll(
   ask: AskCards,
   src: WriteUpSource,
@@ -1600,8 +1554,8 @@ async function reviewAll(
   const bodies = (parts: readonly Exclude<Parsed, { refused: string }>[]) =>
     Object.assign({}, ...parts) as Partial<Record<DraftKind, unknown>>;
   const repeats = repeatedCitations(bodies(drafts.map((d) => d.parsed)));
-  // How to play goes last, shown the other parts as reviewed: reviews side by side can't know what another keeps, so
-  // two of them could each drop a repeated rule and leave it on neither card.
+  // How to play goes last, seeing the others reviewed. Side by side, two reviews could each
+  // drop a repeated rule from both cards.
   const lastIndex = drafts.findIndex((d) => d.kinds[0] === 'howto');
   const reviews = await Promise.all(
     drafts.map((d, i) =>

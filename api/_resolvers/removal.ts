@@ -1,44 +1,6 @@
-// The owner's Remove (Mutation.removeGame): a game taken off the wishlist,
-// Coming Soon or the collection, imported or moved on the site, is deleted
-// with everything that is its own, and nothing of it is left behind.
-//
-// In the database, one batch, which libSQL runs as one transaction: the
-// game's rulebooks and their text, its games inside it, its votes, its
-// write-up draft (`write_up_drafts`, #391), its tool ideas (`tool_ideas`),
-// its cards drafted from the rulebook (`game_cards`, #517), its logged plays
-// and their players (`plays`, `play_players`, #627),
-// its fill-in run's row (`fill_in_runs`) and its `games` row. A
-// suggestion it came from keeps its row, its game cleared and its status
-// `removed`, so an emailed approve or deny link still answers that the game
-// was taken off the list (the page reads only the suggestion). What
-// BoardGameGeek says about it (`bgg_info`) and the owner's awards for it
-// (`owner_awards`) are by BGG id, which other games share: they go only when
-// no game or game inside it still has the id and no other BGG row borrows
-// its honours (`honours_from`), the id the game's own row borrowed from
-// included. A game removed before this deleted anything is still a row with
-// status `removed`: such rows stay until the owner asks for a cleanup, and
-// nothing shows or counts them.
-//
-// It is conditional on the game being where it was read: every statement
-// before the game's own DELETE checks that the game is still there with that
-// status, and the BGG ones that nothing has the id, so a double tap, or a
-// game moved meanwhile, changes nothing and answers 409 with where the game
-// is now. A batch, not an interactive transaction: one round trip, holding
-// no lock while this function waits.
-//
-// Then, once that has committed, its files in the Blob store go: its box
-// art, every other picture under its id (wishlist art, replaced art), its
-// rulebooks' PDFs, each at the path its row named (blobFiles.ts), and the PDF
-// a search left waiting for the owner's decision (`fill_in_runs.pdf_path`). A
-// search still going when the game is removed writes its end under its claim
-// only, finds the row gone, and deletes its own PDF (fillIn.ts). A picture or
-// PDF no row names fails the next indexing run (scripts/index-files.ts), so
-// one left behind matters; but the game is gone by then, so a failed delete
-// still answers success, and is reported to Sentry naming the files, for the
-// owner to delete by hand (index-files' refusal says how). With no store
-// (`files` null: none configured, or a deployment other than production,
-// api/_api.ts), the files are left for production's database, which still
-// names them.
+// The owner's Remove deletes a game and all its own in one batch, then its Blob files. It is
+// conditional on where it was read (else 409). Suggestions stay `removed` for old links. Older
+// `removed` rows stay until the owner asks.
 
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
@@ -64,16 +26,13 @@ import { reportError } from '../_lib/sentry.js';
 import { ApiError } from './errors.js';
 import { loadGame, PLACES, type SuggestionsDeps } from './suggestions.js';
 
-/**
- * Whether nothing still uses a BGG id, by the `column` that holds it: no
- * game or game inside one has it, and no BGG row borrows its honours.
- */
+/** Whether no game or `honours_from` uses a BGG id in `column`; shared BGG data goes only then. */
 const unused = (column: AnySQLiteColumn): SQL =>
   sql`NOT EXISTS (SELECT 1 FROM ${games} WHERE ${games.bggId} = ${column})
     AND NOT EXISTS (SELECT 1 FROM ${subGames} WHERE ${subGames.bggId} = ${column})
     AND NOT EXISTS (SELECT 1 FROM ${bggInfo} AS lender WHERE lender.honours_from = ${column})`;
 
-/** The ids among `ids` that are set: SQLite's IN never matches a NULL, so this only narrows the type for `inArray`. */
+/** The set ids among `ids`: SQLite's IN never matches NULL, so this only narrows the type. */
 const present = (ids: (number | null)[]) => ids.filter((id): id is number => id !== null);
 
 /** The BGG ids a game's rows name: its own and its games inside it's, and those whose honours they borrow. */
@@ -81,14 +40,14 @@ async function bggIdsOf(db: LibSQLDatabase, game: { id: string; bggId: number | 
   const inside = await db.select({ bggId: subGames.bggId }).from(subGames).where(eq(subGames.gameId, game.id));
   const own = [...new Set(present([game.bggId, ...inside.map((s) => s.bggId)]))];
   const lenders = await db.select({ from: bggInfo.honoursFrom }).from(bggInfo).where(inArray(bggInfo.bggId, own));
-  // Own ids stay in: one an own row's honours came from (say, a game inside the game) is kept by that row
-  // until the first of these DELETEs, and is free only for the third.
+  // Own ids stay in: one an own row borrowed from is held until the first DELETE.
+  // It is free only for the third.
   return { own, lent: present(lenders.map((r) => r.from)) };
 }
 
 /**
- * The owner removing a game from the wishlist, Coming Soon or the
- * collection (see the header): its rows in one transaction, then its files.
+ * The owner removes a game: rows, then files. A failed file delete still succeeds, reported.
+ * Outside production files stay, as production's database names them.
  */
 export async function removeGame(deps: Pick<SuggestionsDeps, 'db' | 'files' | 'now'>, id: unknown): Promise<void> {
   const db = await deps.db();
@@ -173,7 +132,7 @@ async function deleteFiles(
   known: string[],
   subSlugs: string[],
 ) {
-  // What the game's id names in the store: its pictures, and a PDF a Find cut off before its row learned the path.
+  // What the id names in the store: pictures, and a PDF a cut-off Find never recorded.
   const listed = async (prefix: string, what: string) =>
     files.list(prefix).catch(async (err: unknown) => {
       await reportError(

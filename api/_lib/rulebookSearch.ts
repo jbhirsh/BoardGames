@@ -1,15 +1,8 @@
-// The rulebook search (#391, #503): one Claude conversation, with its web
-// search and web fetch tools, looks for a game's rulebook PDF, reads each
-// likely one itself and judges it (this game, its edition, English, the full
-// rules), then reports its pick and up to two runners-up through one tool. Our
-// code keeps only what a model shouldn't decide (rulebookFind.ts): https only,
-// no blocked host, the ranking (the publisher's own site first), plain text
-// fields. It runs in the site's function (api/_resolvers/fillIn.ts) and in the
-// find-rulebook eval; a game that already has a rulebook is not searched.
-// Nothing is written to any store here.
+// The rulebook search (#391, #503): one Claude conversation with web search picks a PDF and two
+// runners-up. rulebookFind.ts enforces https, blocked hosts, ranking and plain text. Games with
+// rulebooks aren't searched. Writes nothing.
 //
-// Imports only what Node loads as it stands (types of the SDK, its
-// siblings by their `.ts` names): the eval runs it under Node.
+// Imports only what Node loads: the eval runs it.
 
 import { eq } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
@@ -93,12 +86,8 @@ export async function findRulebook(deps: FindDeps, id: string): Promise<Found> {
 type Turn = { role: 'user' | 'assistant'; content: string | Anthropic.ContentBlockParam[] };
 
 /**
- * `messages` with a cache breakpoint on the last block of the last message, so
- * what a request sends is read back from cache (a tenth of the price) by the
- * next request that starts with the same text: the next turn of a growing
- * conversation, or the next try of the same request. The breakpoint
- * must sit after all the stable text, so it goes last; a string becomes a text
- * block to carry it. Returns copies and leaves `messages` alone.
+ * A copy of `messages` with a cache breakpoint on the last block, after all stable text. The
+ * next turn or retry reads it at a tenth of the price.
  */
 export function cacheLastBlock(messages: Turn[]): Turn[] {
   const last = messages.at(-1);
@@ -113,7 +102,7 @@ export function cacheLastBlock(messages: Turn[]): Turn[] {
   return [...messages.slice(0, -1), { ...last, content: blocks }];
 }
 
-/** The search's whole limit, short of the function's, so a slow one is written as a failure; it only ends a hang. */
+/** Short of the function's limit, so a slow search records a failure; only ends a hang. */
 const SEARCH_MS = 200_000;
 
 /** The real search: Claude with its web tools and the one report tool, as `client` is signed in. */

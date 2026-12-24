@@ -1,32 +1,16 @@
-// What the collection (test-fixtures/game-room.fixture.json's `collection`, #290's part 4) must
-// hold: the rules src/__tests__/gamesData.test.ts checked on the collection
-// while it was compiled in, which nothing else notices when they break (a
-// card whose players or time disagree with its filters). The committed seed
-// is held to them in CI (collectionRules.test.ts), and the one-off import
-// that put it in production (run by hand, not in the repo) held it to them
-// first. Its files (a rulebook's PDF and text, a game's box art) are in
-// Vercel Blob and the database, and are checked where they are read, by
-// the indexing run (scripts/index-files.ts, #384).
+// What the collection (the fixture's `collection`, #290) must hold: rules that nothing else
+// notices breaking. CI holds the seed to them (collectionRules.test.ts). Files are checked by
+// scripts/index-files.ts (#384).
 //
-// The seed is in the games query's answer shape (CollectionGame below),
-// so e2e stubs it as it is, and only the rows it was imported as differ. The
-// collection's group has no CHECK on its column (schema.ts says why), so
-// it is held to COLLECTION_GROUPS here.
-//
-// Imports nothing of the app's own: a script run with plain Node (as the
-// import was) doesn't resolve the API's `./x.js` imports to their `.ts`
-// files. So what it needs from the API (the keyword ids, the slug shape) is
-// passed in.
+// Imports nothing of the app's own: plain Node scripts don't resolve `./x.js` to `.ts`. So needed
+// values are passed in.
 
 import { z } from 'zod';
 
 /** A collection game's group, which the group sort and its headings read. */
 export const COLLECTION_GROUPS = ['social', 'word', 'party', 'strat', 'coop'] as const;
 
-/**
- * What a game inside another one is (schema.ts's SUB_GAME_KINDS, written
- * twice as neither file may import the other; a test keeps them equal).
- */
+/** What a game inside another is (written twice with schema.ts; a test keeps them equal). */
 export const SUB_GAME_KINDS = ['expansion', 'extension', 'version', 'card-game'] as const;
 
 /** What the rules need to know that the API holds: its keyword ids and its slug shape. */
@@ -102,9 +86,8 @@ const checker =
   };
 
 /**
- * A table states its players and time twice, as the card's words
- * (`players`, `dur`) and as the filters' numbers, and nothing else notices
- * when the two drift.
+ * A table states players and time twice, as card words (`players`, `dur`) and filter numbers,
+ * and nothing else notices drift.
  */
 function tableProblems(t: Table, label: string): string[] {
   const problems: string[] = [];
@@ -123,7 +106,7 @@ function tableProblems(t: Table, label: string): string[] {
     const inHours = /hrs?$/.test(t.dur);
     const nums = numbers(t.dur);
     say(Math.round(nums.at(-1)! * (inHours ? 60 : 1)) === t.minutes, `its time "${t.dur}" ends at its minutes`);
-    // Minutes stay for a short end under an hour and for a time that isn't a whole or half hour ("75 min").
+    // Minutes stay under an hour, and for times that aren't whole or half hours ("75 min").
     const staysInMinutes = nums[0] < 60 || t.minutes % 30 !== 0 || (nums.length > 1 && nums[0] % 30 !== 0);
     say(
       inHours ? nums[0] >= 1 : staysInMinutes,
@@ -143,10 +126,8 @@ const writeUpProblems = (sections: { heading: string }[], label: string) =>
   new Set(sections.map((s) => s.heading)).size === sections.length ? [] : [`${label}: names a section twice`];
 
 /**
- * What breaks the section rules in a write-up the owner publishes
- * (api/_resolvers/writeUps.ts): each heading and body non-blank plain text,
- * each heading once, as every game's `detail` is held to. Empty when it
- * keeps them.
+ * What breaks section rules in a published write-up (api/_resolvers/writeUps.ts): non-blank
+ * plain text, each heading once. Empty if fine.
  */
 export function writeUpRuleProblems(raw: unknown): string[] {
   const parsed = z.array(section).safeParse(raw);
@@ -165,12 +146,11 @@ function gameProblems(g: CollectionGame, known: Known): string[] {
   const problems = [...tableProblems(g, label), ...writeUpProblems(g.detail, label)];
   const say = checker(problems, label);
   say(known.slug.test(g.id), 'its id is lowercase letters, digits and dashes');
-  // A game on its way is listed under Coming Soon, apart, until it comes.
-  // The seed's games say when; a game the owner moves on the site (#375) may
-  // leave the date out, so only the seed is held to this, not the database.
+  // Coming Soon games say when. A game moved on the site (#375) may not, so only the seed is held
+  // to this.
   say((g.status === 'ARRIVING') === (g.arriving !== null), 'is ARRIVING exactly when it says when it arrives');
-  // The card shows the box's whole range, so a top count above the most
-  // must come from a game inside it (Catan is 3–4, 3–6 with its extension).
+  // The card shows the box's whole range. So a top above the most must come from a game
+  // inside (Catan 3–4, 3–6 with extension).
   const top = Math.max(g.maxPlayers, ...g.subgames.map((s) => s.maxPlayers));
   if (g.maxPlayers < 99) say(numbers(g.players).at(-1) === top, `its players "${g.players}" end at its most`);
   say(g.keywords.length > 0, 'has a keyword');
@@ -194,10 +174,8 @@ function gameProblems(g: CollectionGame, known: Known): string[] {
     // A further rulebook's tab has no default name to fall back on.
     if (r.slug !== null) say(r.label !== null, `rulebook ${r.key} names its tab`);
   }
-  // Only a game on its way may come without a rulebook yet, and then with
-  // none at all: further ones need its own first tab to hang off. (A game the
-  // owner moves on the site, #375, has none on the shelf too: its Rules
-  // button searches the web. Only the seed is held to this.)
+  // Only a coming game may lack rulebooks, and then all: further ones hang off its first tab.
+  // Moved games (#375) have none; only the seed is held to this.
   if (!g.rulebooks.some((r) => r.sub === null && r.slug === null)) {
     say(g.status === 'ARRIVING', 'is on the shelf without a rulebook');
     say(g.rulebooks.length === 0, 'has further rulebooks but none of its own');
@@ -208,8 +186,7 @@ function gameProblems(g: CollectionGame, known: Known): string[] {
     problems.push(...tableProblems(s, sub), ...writeUpProblems(s.detail, sub));
     const saySub = checker(problems, sub);
     saySub(numbers(s.players).at(-1) === s.maxPlayers, `its players "${s.players}" end at its most`);
-    // A deck's games and a version are played alone; an add-on is learned
-    // on top of its game, so it has no difficulty of its own.
+    // Decks' games and versions are played alone; add-ons are learned on top, so lack difficulty.
     if (s.kind !== 'card-game' && s.kind !== 'version')
       saySub(s.bggId === null, 'is an add-on, with no BoardGameGeek id');
   }
@@ -238,11 +215,7 @@ function acrossProblems(collection: CollectionGame[]): string[] {
   return problems;
 }
 
-/**
- * The seed's collection (`raw`, as read from test-fixtures/game-room.fixture.json), checked
- * against every rule above, or an error listing each rule it breaks, one
- * per line.
- */
+/** The seed's collection `raw`, checked against every rule above, or an error listing each break. */
 export function checkedCollection(raw: unknown, known: Known): CollectionGame[] {
   const parsed = z.array(game).safeParse(raw);
   if (!parsed.success) {

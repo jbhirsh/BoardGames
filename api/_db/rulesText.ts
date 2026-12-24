@@ -1,15 +1,8 @@
-// Reads a rulebook's text for the rules assistant from `rulebook_text`
-// (schema.ts, #384): the game's own and the further rulebooks the question
-// names, in one query, and which further rulebooks a game has, in another.
-// A question reads one to three rows, by primary key; the largest text is
-// 114 KB.
+// Reads rulebook text for the assistant from `rulebook_text` (#384), by primary key; the largest
+// is 114 KB.
 //
-// Plain SQL, as connection.ts's reads are: schema.ts's tables would need an
-// import Node can't resolve (the eval loads this with Node, which doesn't
-// resolve the API's `./x.js` imports to their `.ts` files), and the one
-// type it takes from the assistant is erased. It imports no Sentry: the
-// eval loads it, and the API's caller wraps each read in a span itself
-// (api/_api.ts).
+// Plain SQL, not schema.ts, which Node can't import (the eval loads this). No Sentry here: api/_api.ts
+// wraps each read in a span.
 
 import { sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';

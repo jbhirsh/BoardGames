@@ -1,15 +1,13 @@
-// The places a card line or calculator comes from (#594): a list of up to six rulebook sources, each a book, a
-// page and the page's own words. An older card names one place in the line itself (`book`, `page`, `quote`, all
-// null for a line the owner wrote) or in a calculator's `source` (an object, or null); `upgradeSources` reads
-// either as the list, so nothing is migrated and a card written before this one still reads. The browser's reader
-// has the same function (src/data/gameCards.ts), as `api` and `src` can't import each other: a test holds them equal.
+// A card line or calculator's sources (#594), up to six. Older cards name one: `book`, `page`,
+// `quote` (null for owner lines), or `source`. `upgradeSources` reads both, so no migration.
+// src/data/gameCards.ts mirrors it.
 
 /** The most sources one line or calculator cites. */
 export const SOURCES_MAX = 6;
 
 const plain = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** The card with each older single source turned into a `sources` list, all the way down; a new card comes back as it is. */
+/** The card with old single sources turned into `sources` lists, at every depth. */
 export function upgradeSources(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(upgradeSources);
   if (!plain(v)) return v;

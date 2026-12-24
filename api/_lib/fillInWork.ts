@@ -1,12 +1,6 @@
-// What a fill-in run does in the site's function (#391, #503), each part by
-// its deps, so it is tested with fakes: a search and its preview (find), the
-// publish after Approve, and the tools job (Suggest more). Each answers a
-// WorkResult: what each job came to (the line the box shows) and, for a
-// search, the review that waits for the owner and the PDF in Blob it is about.
-// A refusal is an outcome, not a throw; api/_resolvers/fillIn.ts catches the
-// rest.
-//
-// Imports only what Node loads as it stands (siblings by their `.ts` names).
+// A fill-in run's work (#391, #503), by deps for testing: find, publish after Approve, and
+// Suggest more. Each answers a WorkResult; refusals are outcomes, not throws.
+// Imports only what plain Node loads.
 
 import { contentHash } from './blobFiles.ts';
 import { oneLine } from './oneLine.ts';
@@ -24,7 +18,7 @@ export interface JobResult {
   summary: string;
 }
 
-/** What a run came to: its jobs, and for a search that found a rulebook, the review and where its PDF waits. */
+/** A run's jobs, and for a found rulebook, the review and PDF path. */
 export interface WorkResult {
   jobs: JobResult[];
   review?: Review;

@@ -1,15 +1,6 @@
-// The tools Claude suggested for a collection game (#391): Query.toolIdeas
-// lists the ones the owner hasn't dismissed, and Mutation.dismissToolIdea
-// hides one. Both are the owner's alone, sent as JSON, and only for a game on
-// Coming Soon or in the collection (as every write-up operation is). The ideas
-// are written by the fill-in run's tools job (api/_lib/toolIdeasJob.ts), never
-// by the site, and a game's Remove deletes them (removal.ts). The site never
-// writes to GitHub: the owner opens an idea as an issue by their own hand
-// (src/utils/toolIdeaIssue.ts).
-//
-// Refusals: NOT_IN_COLLECTION (409) and the unknown or invalid id of
-// writeUps.ts's collectionGame, and NO_SUCH_IDEA (404) for an idea the game
-// doesn't have; FORBIDDEN (403, context.ts's requireAdmin) for anyone else.
+// Claude's tool ideas (#391): list undismissed and dismiss one, owner only, JSON, for coming or
+// shelf games. Written only by the tools job; the site never writes to GitHub. Refusals:
+// NOT_IN_COLLECTION, NO_SUCH_IDEA, FORBIDDEN, or collectionGame's.
 
 import { dismissIdea, liveIdeas, type StoredIdea } from '../_db/toolIdeasStore.js';
 import { ApiError } from './errors.js';

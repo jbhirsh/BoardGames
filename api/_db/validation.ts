@@ -1,9 +1,5 @@
-// What a row may hold beyond its column's type, checked before it's written:
-// a schema per table built from its columns (drizzle-zod), so a column added
-// there is checked here without being listed twice, with the rules the
-// columns can't say (lengths, ranges, the keyword ids the site knows) added
-// on top. Each message is worded for whoever sees it: the owner, once the
-// API writes these rows (#290's part 2b).
+// What rows may hold beyond column types: drizzle-zod schemas, so new columns are checked, plus
+// lengths, ranges and keyword ids. Messages are worded for the owner (#290).
 
 import { createInsertSchema } from 'drizzle-zod';
 import { z } from 'zod';
@@ -87,8 +83,7 @@ export const gameRow = createInsertSchema(games, {
       .min(1, 'Say what the video searches for, or leave it out')
       .max(200, 'A video search can be at most 200 characters'),
   image: () => image.nullish(),
-  // Neither column has a CHECK (schema.ts says why), so they are held here:
-  // a path under art/ naming a game and a hash, and the hash on its own.
+  // No CHECK on either column (see schema.ts), so held here.
   artPath: () => z.string().regex(ART_PATH_RE, 'Box art is a file under art/ named by its game and hash').nullish(),
   artHash: () => z.string().regex(HASH_RE, 'A hash is 12 hex digits').nullish(),
   bggId,
@@ -192,7 +187,7 @@ export const playRow = createInsertSchema(plays, {
   createdAt: when,
 });
 
-/** One player of a logged play: a name as a pad takes it, a total or none, and whether they won. */
+/** One player of a play: a pad-style name, total or none, and whether they won. */
 export const playPlayerRow = createInsertSchema(playPlayers, {
   position: (s) =>
     s
@@ -244,10 +239,7 @@ export const rateLimitRow = createInsertSchema(rateLimits, {
   expiresAt: when,
 });
 
-/**
- * The row `schema` makes of `value`, or an error naming the row (`what`) and
- * every rule it breaks, one per line, for a log to show.
- */
+/** The row `schema` makes of `value`, or an error naming `what` and every rule broken. */
 export function checked<T>(schema: z.ZodType<T>, value: unknown, what: string): T {
   const result = schema.safeParse(value);
   if (result.success) return result.data;

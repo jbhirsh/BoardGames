@@ -1,7 +1,5 @@
-// The figures of a card line, held to the quote that backs it (#517). A rule that says "start at 1" or
-// "play to 30" must have its 1 or 30 in the line's own quote, or the quote backs a different rule (SETI's
-// start score had a quote that never mentioned the start). Imports nothing, as the scripts load it under
-// plain Node.
+// A card line's figures must be in its quote (#517), or the quote backs another rule. SETI's
+// start score never mentioned the start. Imports nothing: scripts load it under plain Node.
 
 const ONES = [
   'zero',
@@ -48,7 +46,7 @@ export function figuresOfText(text: string): number[] {
 /** The ones a tens word may be followed by ("twenty-five"). */
 const UNITS = new Map(ONES.slice(1, 10).map((w, i): [string, number] => [w, i + 1]));
 
-/** Every figure the text states: digits, number words, and a tens word with a ones word ("twenty-five") as one number too. */
+/** Every figure stated: digits, number words, and "twenty-five" as one too. */
 export function figuresIn(text: string): Set<number> {
   const found = new Set(figuresOfText(text));
   const words = Array.from(text.toLowerCase().matchAll(/[a-z]+/g), (m) => m[0]);
@@ -65,11 +63,8 @@ export function figuresIn(text: string): Set<number> {
 }
 
 /**
- * The first of `figures` that none of `quotes` states, or null when they state all (a line cites
- * several quotes, each backing a part of it, so a figure may sit in any one). Zero and none are free
- * ("scores nothing", a start the rulebook leaves out); so are `free` (a line's own player counts), and
- * with `oneFree` a 1, which "a point" or "each card" says without the figure. A figure is read by its
- * size, a loss of 2 being the quote's 2.
+ * The first of `figures` no quote states, or null. Zero is free, as are `free` counts and,
+ * with `oneFree`, 1 ("a point"). Compared by size (a loss of 2 is 2).
  */
 export function missingFigure(
   quotes: string | readonly string[],

@@ -1,20 +1,8 @@
-// Per-IP rate limiting, and the rules chat's daily budget, as counters in
-// the API's database (the `rate_limits` table, api/_db/schema.ts): one row
-// per key and fixed window, counted by one INSERT … ON CONFLICT DO UPDATE …
-// RETURNING per request. A fixed window lets up to twice a limit through
-// around its boundary (the daily cap's is midnight UTC); that's accepted, as
-// each limit only caps abuse or spend. Expired rows are swept on about one
-// request in 50, after the answer.
+// Per-IP rate limits and the chat's daily budget, counted in `rate_limits` by key and fixed
+// window. Twice the limit can pass at a boundary, accepted.
 //
-// FAIL-OPEN by default: when no database is configured (local dev, tests)
-// or a count throws, the request is allowed. A rate limiter must never
-// become a new way to take the whole API down; its only job is to cap
-// abuse, so when in doubt it yields to availability. The one exception opts
-// in with `failClosed`: the rules assistant's daily budget, where an
-// unbounded outage would mean unbounded spend on a paid model (#189). libSQL
-// has no request timeout of its own, so a limiter given `timeoutMs` races
-// the count against it, and a fail-closed limiter in a production deployment
-// with no database is built all the same, which throws, so the cap refuses.
+// Fail-open by default, so limits never take the API down. `failClosed` is the assistant's
+// budget, as an outage would mean unbounded spend (#189).
 
 import * as Sentry from '@sentry/node';
 import { and, eq, lt, or, sql } from 'drizzle-orm';
@@ -53,15 +41,8 @@ function headerValue(v: string | string[] | undefined): string | undefined {
 }
 
 /**
- * Best-effort client IP for rate-limit bucketing. Must use a value the caller
- * can't set, or the per-IP limit is trivially bypassed by rotating a fake IP.
- * Prefer x-real-ip (Vercel sets it to the single true client IP); for
- * x-forwarded-for take the LAST hop — the entry appended by Vercel's trusted
- * edge — not the client-most first entry (in a standard proxy chain that first
- * entry is caller-supplied). Vercel also overwrites x-forwarded-for at its edge
- * to block spoofing on non-Enterprise projects, so this is defense in depth.
- * Falls back to a shared 'unknown' bucket so IP-less requests are still
- * collectively bounded rather than exempt.
+ * Client IP for buckets, which callers mustn't control: x-real-ip, else x-forwarded-for's LAST
+ * hop (Vercel's edge). Without one, a shared 'unknown' bucket.
  */
 export function clientIp(req: MinimalReq): string {
   const realIp = headerValue(req.headers['x-real-ip'])?.trim();
@@ -78,20 +59,14 @@ export interface Refusal {
   code?: string;
 }
 
-/**
- * Writes the log line that counts a 429 (#356): its limiter's name and
- * nothing of the request, so Sentry's logs can be counted by limiter.
- */
+/** Logs a 429 (#356) with only the limiter's name, for Sentry counts. */
 export function countRefusal(limiter: string): void {
   Sentry.logger.info('rate limit refused', { limiter });
 }
 
 /**
- * Counts one request against `limiter` under `key` (the client IP, or a
- * fixed key for a shared budget). Returns null when it may proceed, or the
- * refusal: a 429, or, failing closed, a 503. A null limiter (env not
- * configured) allows the request; so does a thrown limit() call, unless
- * `failClosed` is set.
+ * Counts a request under `key`. Returns null to proceed, or a 429, or 503 failing closed. No
+ * limiter or a throw allows, unless `failClosed`.
  */
 export async function rateLimitRefusal(
   limiter: RateLimiter | null,
@@ -107,17 +82,8 @@ export async function rateLimitRefusal(
     }
     return null;
   } catch (err) {
-    // The database out of reach, or slower than the limiter's timeout.
-    // Fail-open callers don't punish legitimate traffic for a limiter fault,
-    // but surface it: a silent fail-open means limits quietly stop
-    // enforcing with no signal otherwise.
-    //
-    // Fire-and-forget on purpose: do NOT await a flush here. This path runs
-    // only while the database is unhealthy, which produces a stream of
-    // requests, not one; awaiting flush(2000) on each would slow all traffic
-    // for the whole outage, the opposite of fail-open's goal. The reused
-    // Fluid Compute container still delivers the event across later
-    // invocations, and Sentry aggregates the repeats.
+    // Database out of reach or slow: report it, or limits silently stop. Don't await a flush, which
+    // would slow every request for the outage. The reused container still delivers it.
     Sentry.captureException(err);
     if (options.failClosed) return { status: 503, error: 'Temporarily unavailable. Please try again later.' };
     return null;
@@ -195,12 +161,8 @@ export function counterLimiter(
 const cache = new Map<string, RateLimiter | null>();
 
 /**
- * Builds (and memoizes) a limiter on this deployment's database, or returns
- * null where no database is configured (local dev, tests), so callers fail
- * open; a `failClosed` one in production gets a limiter all the same, which
- * throws, so its caller refuses. `prefix` keeps different endpoints' counts
- * apart. `timeoutMs` bounds the wait, for a fail-closed caller that should
- * refuse quickly in an outage.
+ * A memoized limiter, or null without a database (fail open); in production `failClosed` gets
+ * one that throws. libSQL has no timeout, so `timeoutMs` bounds the wait.
  */
 export function getLimiter(
   prefix: string,
@@ -209,8 +171,7 @@ export function getLimiter(
   options: { timeoutMs?: number; failClosed?: boolean } = {},
   env: Record<string, string | undefined> = process.env,
 ): RateLimiter | null {
-  // Key the cache on the full budget, not just prefix, so reusing a prefix with
-  // a different budget can't silently hand back the first caller's limiter.
+  // Keyed on the full budget, so a reused prefix with another budget can't return the old limiter.
   const cacheKey = `${prefix}:${requests}:${windowSeconds}:${options.timeoutMs}:${options.failClosed}`;
   const cached = cache.get(cacheKey);
   if (cached !== undefined) return cached;
@@ -223,13 +184,9 @@ export function getLimiter(
 }
 
 /**
- * The rules chat's spend (#339), in micro-dollars, counted in `rate_limits`
- * beside the request counts: one row for the UTC month and one for the UTC
- * day, under `prefix`. `allowed` reads both before a question goes out;
- * `add` charges an answer's cost to both once its usage is known. Questions
- * in flight together can each pass the check, so a window can overshoot by
- * their cost; that's accepted, as with the counters above. Both throw when
- * the database can't answer (within `timeoutMs`), so the caller fails closed.
+ * The chat's spend (#339) in micro-dollars, per UTC month and day in `rate_limits`. Concurrent
+ * questions can overshoot, accepted. Both methods throw if the database can't answer in
+ * `timeoutMs`: fail closed.
  */
 export interface SpendMeter {
   allowed(): Promise<boolean>;
@@ -285,10 +242,8 @@ export function spendMeter(
 const meters = new Map<string, SpendMeter | null>();
 
 /**
- * The chat's spend meter on this deployment's database, or null where no
- * database is configured (local dev, tests), as getLimiter's: in a
- * production deployment with no database it is built all the same, so its
- * reads throw and the chat refuses.
+ * The spend meter, or null without a database. In production without one it is still built, so
+ * reads throw and chat refuses.
  */
 export function getSpendMeter(
   prefix: string,

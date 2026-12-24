@@ -1,16 +1,8 @@
-// The API's GraphQL server: the SDL (api/_schema.graphql) joined to these
-// resolvers on GraphQL Yoga, which api/_api.ts serves as the one Vercel
-// function. Each resolver checks what the old endpoint did, in the same
-// order (a per-IP limit first, then the input, then the owner's session),
-// and runs under guarded() with that endpoint's label and time limit.
+// The GraphQL server: api/_schema.graphql on Yoga. Resolvers check per-IP limit, input, then
+// owner session, under guarded().
 //
-// CSRF: every POST must be JSON, judged on the request as it arrived
-// (jsonOnly below; Vercel parses a form body into an object, which Yoga
-// would then read as JSON), Yoga's CSRF prevention refuses a GET without
-// its header, a GET carries only queries (limits.ts), CORS is off so no
-// preflight is ever answered, and Better Auth's session cookie is
-// SameSite=Lax (api/_auth.ts).
-// limits.ts also bounds a document's size, aliases and depth.
+// CSRF: POSTs must be JSON, judged as arrived, as Vercel parses forms into objects Yoga would
+// read as JSON. GETs carry only queries, CORS is off, cookies SameSite=Lax. limits.ts bounds documents.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -38,17 +30,15 @@ import { findAwards } from './awards.js';
 import { discardGameCard, gameCardsOf, generateGameCards, saveGameCard } from './gameCards.js';
 import { discardWriteUp, draftWriteUp, publishWriteUp, writeUpDraft } from './writeUps.js';
 
-// From the working directory, as the rules text is (rulesAssistant.ts), not
-// beside this module: the deployed function runs this from a bundle in
-// api/_bundle/, and vercel.json's includeFiles ships the file itself.
+// From the working directory, not beside this module, which runs from a bundle; vercel.json's
+// includeFiles ships it.
 const typeDefs = readFileSync(join(process.cwd(), 'api/_schema.graphql'), 'utf8');
 
 // The old endpoints' labels and time limits (their maxDuration).
 const VOTES = ['votes api error:', 10_000] as const;
 const SUGGESTIONS = ['suggestions api error:', 15_000] as const;
 const AUTH = ['auth api error:', 15_000] as const;
-// A write-up draft waits up to WRITE_UP_TIMEOUT_MS (90 s) for Claude, within
-// the 100 s below; the rest is the database's.
+// A draft waits up to WRITE_UP_TIMEOUT_MS (90 s) within the 100 s below; the rest is the database's.
 const POLLS = ['polls api error:', 15_000] as const;
 const WRITE_UP = ['write-up api error:', 100_000] as const;
 // A card draft shares one deadline across its Claude requests (cardDraft.ts's CARD_TIMEOUT_MS), within the
@@ -123,8 +113,7 @@ const Query = {
       return preview(await suggestions.previewBggId(ctx.deps.suggestions, args.id));
     }),
 
-  // A read, so it can come over GET, but only the owner's: the page shows
-  // nothing about a suggestion to anyone else.
+  // A read, so GET is fine, but owner only.
   emailedSuggestion: (_: unknown, args: { id: string }, ctx: ApiContext) =>
     guarded(...SUGGESTIONS, async (): Promise<EmailedParent> => {
       await requireAdmin(ctx, false);
@@ -144,8 +133,7 @@ const Query = {
       return polls.searchPollGames(ctx.deps.polls, args.query);
     }),
 
-  // The owner's alone and, like every write-up operation, sent as JSON:
-  // a draft is never served over GET, where a cache could keep it.
+  // Owner only and JSON: a draft is never served over GET, where a cache could keep it.
   writeUpDraft: (_: unknown, args: { id: string }, ctx: ApiContext) =>
     guarded(...WRITE_UP, async () => {
       await requireAdmin(ctx);
@@ -402,10 +390,8 @@ interface NodeServerContext {
 }
 
 /**
- * A POST whose body isn't JSON is refused before anything reads it.
- * api/_api.ts makes the same check on the Node request's own headers,
- * which on Vercel are what arrived: Vercel parses a form body into an
- * object, and Yoga's adapter then labels the request JSON.
+ * Refuses non-JSON POSTs first. api/_api.ts checks the raw headers too, as Vercel parses forms
+ * into objects Yoga labels JSON.
  */
 const jsonOnly: Plugin = {
   onRequest({ request, endResponse }) {
@@ -417,17 +403,15 @@ const jsonOnly: Plugin = {
 export const notJson = () => Response.json({ errors: [{ message: 'Requests must be sent as JSON' }] }, { status: 415 });
 
 /**
- * The API as a Yoga server, its dependencies built on first use (so a
- * missing environment variable fails a request, not the function's load).
- * In `production` the schema can't be introspected.
+ * The Yoga server, dependencies built on first use so a missing variable fails a request, not
+ * load. `production` blocks introspection.
  */
 export function createApi(getDeps: () => ApiDeps, { production = false }: { production?: boolean } = {}) {
   const cookies = new WeakMap<Request, string[]>();
   const setCookies: Plugin = {
     onResponse({ request, response }) {
       for (const value of cookies.get(request) ?? []) response.headers.append('Set-Cookie', value);
-      // A query over GET (the games query) is the service worker's to keep,
-      // never the CDN's or the browser's: the owner's edits show at once.
+      // A GET query (games) is the service worker's to keep, never the CDN's or browser's, so edits show at once.
       if (request.method === 'GET') response.headers.set('Cache-Control', 'no-store');
     },
   };

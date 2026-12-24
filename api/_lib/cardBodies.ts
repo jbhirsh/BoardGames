@@ -1,6 +1,5 @@
-// The shapes of a game's drafted cards as they are stored in `game_cards.body` (#517), with what a
-// draft comes to. Types and two constants only, so cardDraft.ts (which drafts them) and cardBacks.ts
-// (which holds their quotes to their lines) both read them without importing each other.
+// The shapes of drafted cards in `game_cards.body` (#517). Types and two constants, so
+// cardDraft.ts and cardBacks.ts read them without importing each other.
 
 /** The parts of a game's card, as `game_cards.kind` names them (a test holds the two equal). */
 export const DRAFT_KINDS = ['setup', 'scoring', 'calculator', 'howto'] as const;
@@ -30,7 +29,7 @@ export interface SetupLineCard extends Cited {
   counts: number[] | null;
   /** New players or Experienced; null for both. */
   level: 'new' | 'experienced' | null;
-  /** The line that names who starts (the rulebook says), which carries its page chip; no line has it when the rulebook doesn't say. */
+  /** The line naming who starts, with its page chip; none when the rulebook doesn't say. */
   starts: boolean;
 }
 
@@ -42,9 +41,8 @@ export interface SetupCardBody {
 }
 
 /**
- * A scoring rule; `text` marks a number in blue with `**n**` only in a rule
- * that is for some player counts (`counts`, null for every count), the number
- * the player picker changes. `outcome` says the rule is a way the game ends: the players win, lose, or it just ends (`end`, before it, was the one such line).
+ * A scoring rule; `**n**` blue numbers only in rules for some `counts` (null: all), as the
+ * picker changes them. `outcome`: a way the game ends (win, lose, `end`).
  */
 export interface RuleCard extends Cited {
   id: string;
@@ -58,7 +56,7 @@ export interface ScoringCardBody {
   rules: RuleCard[];
 }
 
-/** A category of a score sheet; `rate` (count × points) when every `count` of it scores `points`, else a number the player types. */
+/** A score sheet category; `rate` (count × points) when every `count` scores `points`, else typed. */
 export interface CategoryCard extends Cited {
   id: string;
   label: string;
@@ -86,7 +84,7 @@ export interface PointKindCard extends Cited {
   to: 'self' | 'other' | 'minus';
 }
 
-/** A hand rule or counter of a `hands` calculator, as the page reads it (its value and condition trees as Claude wrote them in JSON). */
+/** A `hands` calculator's rule or counter; value and condition trees are Claude's JSON. */
 export interface HandRuleCard extends Cited {
   id: string;
   for: 'hand' | 'seat' | 'side';
@@ -155,15 +153,15 @@ export type CalculatorBody =
 export const HOWTO_SECTIONS = ['goal', 'turn', 'forget', 'first'] as const;
 type HowtoSection = (typeof HOWTO_SECTIONS)[number];
 
-/** A line of the How to play card: plain text, `counts` null for every player count (a `**n**` number is blue only in a line for some counts). */
+/** A How to play line; `counts` null for all players (`**n**` blue only otherwise). */
 export interface HowtoLineCard extends Cited {
   id: string;
   section: HowtoSection;
   text: string;
   counts: number[] | null;
-  /** New players or Experienced, for a line the rulebook gives to one of those two ways of playing; null for both. */
+  /** New players or Experienced, for lines the rulebook gives one; null for both. */
   level: 'new' | 'experienced' | null;
-  /** The phase of a round a turn line is in, as the rulebook names it ("Upkeep"); null for a line in none or outside A turn. */
+  /** A turn line's round phase, as the rulebook names it; null otherwise. */
   phase: string | null;
 }
 

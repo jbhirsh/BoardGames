@@ -1,21 +1,8 @@
-// The tools job of a fill-in run (#391, #503), Suggest more in the ideas'
-// sheet: has Claude suggest the tools that would help at the table for a
-// collection game (a score pad, a setup checklist, a round tracker;
-// api/_lib/toolIdeas.ts says how) and saves them in `tool_ideas`, for the
-// owner to read in the game's write-up sheet. It reads the game and its
-// rulebooks' text from the database, and the titles of this repository's
-// issues that mention the game from GitHub's public API (no token: the
-// repository is public; it only ever reads, as the owner opens each idea as
-// an issue by their own hand). A game on Coming Soon or the shelf only.
+// The fill-in run's tools job (#391, #503): Claude suggests tools (toolIdeas.ts) for a coming
+// or shelf game, saved in `tool_ideas`. Reads public GitHub issues, read only. Refusals are
+// results. Given names go to Claude, so none repeats.
 //
-// Its result is one line ("Suggested: 2 tools", "No tools worth suggesting",
-// or why not: no rulebook or description, the spend cap, the model declined,
-// timed out). A refusal or nothing to suggest is a result, not a failure. A
-// game whose ideas were all suggested or dismissed before gets none
-// repeated: the names it already has go to Claude.
-//
-// Imports only what Node loads as it stands (no Sentry; its siblings by
-// their `.ts` names).
+// Imports only what Node loads.
 
 export interface Outcome {
   ok: boolean;
@@ -48,7 +35,7 @@ export const suggestedLine = (count: number) => `Suggested: ${plural(count, 'too
 /** What the job says when Claude found nothing worth a tool. */
 export const NOTHING_LINE = 'No tools worth suggesting';
 
-/** Suggests tools for the game and saves them, answering what came of it; a refusal is an outcome, not a throw. */
+/** Suggests and saves tools; a refusal is an outcome, not a throw. */
 export async function suggestTools(deps: ToolsDeps, id: string): Promise<Outcome> {
   const { db, ask, now = Date.now } = deps;
   const [game] = await db.select().from(games).where(eq(games.id, id));
@@ -97,9 +84,8 @@ function mentions(text: string, name: string): boolean {
 }
 
 /**
- * The repository's issues (never its pull requests) whose title or body names
- * the game, newest first, read from GitHub's public API. Throws when GitHub doesn't
- * answer as documented: the job would suggest what was already filed.
+ * The repo's issues (not PRs) naming the game, newest first. Throws on an unexpected answer, or
+ * the job would suggest what's filed.
  */
 export async function gameIssues(name: string, fetchFn: typeof fetch = fetch): Promise<IssueRef[]> {
   const found: IssueRef[] = [];

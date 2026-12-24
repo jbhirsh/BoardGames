@@ -1,38 +1,7 @@
-// The owner's play log (#627): the plays of her collection's games, each a
-// date and its players' names, totals and winners. A score pad saves its
-// result the moment the win shows, and she logs a play by hand from the log
-// page or a game's pop-up; she reads them on the log page.
-//
-// Every operation here is the owner's alone, the reads included, and sent as
-// JSON (index.ts calls requireAdmin first): the names are her friends', so
-// none of it goes in the games answer, which is the same for every caller and
-// kept by the service worker. The names travel only as GraphQL variables,
-// which Sentry doesn't collect, and no message here repeats one.
-//
-// Query.plays lists the plays, newest first, of one game or of all;
-// Mutation.logPlay saves a play once by its id, which the phone makes, so a
-// send repeated by a retry or the offline queue answers the play already
-// saved; editPlay replaces a play's date, part and players; deletePlay
-// deletes one, and answers true whether or not it was still there, so an Undo
-// sent twice is no error.
-//
-// Nothing remembers a deleted play, so a send of it that comes after its
-// delete saves it again: the page's queue drops a play's unsent save when its
-// Undo is tapped, rather than sending both.
-//
-// Refusals: INVALID_PLAY (400) for a play the rules below refuse; NO_GAME
-// (404) for a game the site doesn't have, or no longer has; NOT_IN_COLLECTION
-// (409) for one on the wishlist or Coming Soon; NO_PLAY (404) for an edit of a
-// play there isn't; FORBIDDEN (403, context.ts's requireAdmin) for anyone
-// else. A queued play whose game is gone (NO_GAME, NOT_IN_COLLECTION) can never
-// be saved, which is how the page knows to drop it.
-//
-// The rules, beyond each column's (validation.ts's playRow and
-// playPlayerRow): one to PLAY_PLAYERS_MAX players, at least one winner, a
-// date no later than tomorrow by the server's clock (the phone's own day can
-// be up to a day ahead of UTC), and a part that is the game's own (a game
-// inside the box, or a rulebook tab) or '' for the game itself. A removed
-// game's plays go with it (removal.ts).
+// The owner's play log (#627), owner only, reads included, JSON. Names are friends', so
+// none goes in the games answer or errors, only GraphQL variables. Deleted plays aren't
+// remembered, so the queue drops unsent saves on Undo. The page also drops a queued
+// play refused NO_GAME or NOT_IN_COLLECTION, as it can never save.
 
 import { desc, eq, inArray, type SQL } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
@@ -98,8 +67,7 @@ function rowsOf(play: PlayInput, createdAt: number, now: number) {
     playedOn: play.playedOn,
     createdAt,
   });
-  // The phone's day, which is at most a day ahead of the server's in any time zone: one that
-  // starts more than a day from now is after tomorrow everywhere.
+  // The phone's day is at most a day ahead of the server's in any zone.
   if (Date.parse(`${row.playedOn}T00:00:00Z`) > now + DAY_MS) throw refused('A play can’t be dated after today');
   const players = play.players.map((p, position) =>
     valid(playPlayerRow, {
@@ -133,11 +101,7 @@ async function checkPart(db: LibSQLDatabase, gameId: string, part: string): Prom
   if (part !== '' && !(await gameHasPart(db, gameId, part))) throw refused('The game has no such part');
 }
 
-/**
- * The plays `rows` are, each with its players in order. `which` is the filter
- * the rows were read by, so the players are read by the same one rather than
- * by a bound id for every play.
- */
+/** The plays of `rows` with players in order, read by the same filter `which`, not a bound id per play. */
 async function answers(
   db: LibSQLDatabase,
   rows: (typeof plays.$inferSelect)[],

@@ -1,36 +1,6 @@
-// A game's cards drafted from its rulebook (#517), for the game or for one of
-// its parts (#575: a sub-game such as Hearts, or a rulebook tab such as Cities
-// and Knights; `part` is '' for the game itself): Query.gameCards reads
-// them, Mutation.saveGameCard saves one part (a draft, or approved at once)
-// and Mutation.discardGameCard throws one away. Every one is the owner's
-// alone, sent as JSON, for a game on the wishlist, Coming Soon or the
-// shelf (writeUps.ts's writeUpGame). A card is one row for each part and kind in
-// `game_cards`, so the owner approves each part on its own; `body` is the
-// card as JSON text, whose shape is the part's (setup lines, scoring rules,
-// the calculator's type). Removing a game deletes its cards (removal.ts).
-//
-// A save is checked at this boundary (api/_lib/storedCard.ts): the body must
-// be the shape the part has, the shape the page reads, with plain text in
-// every line, and only that shape's fields are stored.
-//
-// Visitors see only approved cards (#575). The one refusal:
-// approving a Dominion setup card with no `kingdom` line, NEEDS_KINGDOM (409),
-// which would drop its Choose Kingdom cards button (src/data/kingdomLine.ts has
-// the page's copy of the check).
-//
-// Refusals: INVALID_CARD (400) for a kind no part has, a body that isn't
-// a JSON object within MAX_CARD_CHARS, or one that isn't its part's card; NOT_LISTED (409) and the unknown or
-// invalid id of writeUps.ts's writeUpGame; FORBIDDEN (403, context.ts's
-// requireAdmin) for anyone else.
-//
-// Mutation.generateGameCards has Claude draft the parts asked for from the
-// game's rulebook text (api/_lib/cardDraft.ts says how, and what each card
-// holds) and saves each as a `draft`. A part already approved is never
-// overwritten: it comes back untouched, in `kept`, and when every part asked
-// for is approved Claude isn't asked at all. Its refusals are writeUps.ts's
-// (NO_SOURCES when the game has no rulebook text, SPEND_LIMIT,
-// MODEL_REFUSED, DRAFT_UNUSABLE, MODEL_TIMEOUT), and INVALID_CARD (400) for a
-// kind no part has.
+// A game's cards from its rulebook (#517), game or part (#575; '' is the game): owner-only query,
+// save, discard and generate. One row per part and kind in `game_cards`. Visitors see only
+// approved cards (#575).
 
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
@@ -90,10 +60,7 @@ export async function gameHasPart(db: LibSQLDatabase, gameId: string, part: stri
   return tab !== undefined;
 }
 
-/**
- * The part the game has, or INVALID_CARD: '' (the game itself), one of its
- * sub-games' slugs or one of its rulebook tabs' slugs.
- */
+/** The game's part (itself, a sub-game or a tab), else INVALID_CARD. */
 async function partOf(db: LibSQLDatabase, gameId: string, part: unknown): Promise<string> {
   if (part === undefined || part === null || part === '') return '';
   const refused = new ApiError(400, 'The game has no such part.', { code: 'INVALID_CARD' });
@@ -146,6 +113,8 @@ export async function saveGameCard(
   const part = kindOf(kind);
   const checked = storedCard(part, bodyOf(text));
   if ('problem' in checked) throw new ApiError(400, `Not saved: ${checked.problem}.`, { code: 'INVALID_CARD' });
+  // A Dominion setup card without a `kingdom` line would drop Choose Kingdom cards
+  // (mirrored in src/data/kingdomLine.ts).
   if (approve && part === 'setup' && lacksKingdom(game.id, which, checked.card)) {
     throw new ApiError(409, 'Not approved: this card would drop the Choose Kingdom cards button.', {
       code: 'NEEDS_KINGDOM',
@@ -196,14 +165,14 @@ export interface GeneratedCards {
   unsourced: Dropped[];
 }
 
-/** The kinds asked for (every kind when none), each once, in the order the parts have; INVALID_CARD for one no part has. */
+/** The asked kinds (all if none), once each in part order; else INVALID_CARD. */
 function kindsOf(asked: readonly string[] | null | undefined): DraftKind[] {
   if (!asked) return [...CARD_KINDS];
   const wanted = new Set(asked.map(kindOf));
   return CARD_KINDS.filter((k) => wanted.has(k));
 }
 
-/** Whether the game's `kind` part is approved now (so a save that wrote nothing was refused for that, not for the game). */
+/** Whether the `kind` part is approved, to tell why a save wrote nothing. */
 async function isApproved(db: LibSQLDatabase, gameId: string, part: string, kind: string): Promise<boolean> {
   const [row] = await db
     .select({ status: gameCards.status })
@@ -227,8 +196,7 @@ async function draftedCards(deps: WriteUpDeps, game: Parameters<typeof sourceOf>
         askBacks: deps.draftBacks,
       },
     );
-    // A calculator is held to the shape the page reads (hands' rules are lists Claude wrote as text): one that
-    // isn't is left out, as a line whose quote isn't on its page is.
+    // Calculators are held to the page's shape (hands rules are text lists); a bad one is left out.
     const calculator = drafted.cards.calculator;
     if (calculator) {
       const checked = storedCard('calculator', calculator);
@@ -249,11 +217,7 @@ async function draftedCards(deps: WriteUpDeps, game: Parameters<typeof sourceOf>
   }
 }
 
-/**
- * Drafts the parts of the game's card that are asked for (all three when
- * `kinds` is null) from its rulebook and saves each as a draft, replacing an
- * earlier draft but never an approved part.
- */
+/** Drafts the asked parts (all if `kinds` is null) from the rulebook, replacing drafts but never approved parts. */
 export async function generateGameCards(
   deps: WriteUpDeps,
   id: unknown,
@@ -282,8 +246,7 @@ export async function generateGameCards(
     open.length === 0 ? { cards: {}, unsourced: [], missing: [] } : await draftedCards(deps, game, open, which);
   const updatedAt = (deps.now ?? Date.now)();
   for (const [kind, body] of Object.entries(cards)) {
-    // Saved only if the game is still listed as the statement runs (it may have been removed
-    // or moved while Claude drafted), as saveDraft does for a write-up.
+    // Saved only if the game is still listed as the statement runs (it may move while Claude drafts).
     const stored = await db
       .insert(gameCards)
       .select(

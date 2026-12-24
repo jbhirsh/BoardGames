@@ -1,31 +1,6 @@
-// The AI rules assistant (Subscription.askRules, streamed over server-sent
-// events). It reads the game's rules text plus the `parts` the rules page
-// names (every game in a deck, or just the add-on on screen, since an
-// expansion's rules on top of the base game's crowd out the answer), then
-// the names alone of the game's other rulebooks, so an answer can point to
-// the tab that covers a question (_lib/rulesAssistant.ts, which the eval
-// harness calls too), from the database's `rulebook_text` (#384). Sends that
-// and the recent history to Claude (#339) and streams the reply back one
-// text chunk per event. A game with no text is a 404; the database failing
-// is not, and is a 500.
-//
-// It validates the slug and each part (SLUG_RE, since they name rows),
-// the message's length, the history's length and total size, and caps
-// the model's output tokens and time. Per-IP rate limited, then capped at
-// CHAT_DAILY_LIMIT questions a day and at a spend budget in dollars (the
-// month's, with a daily ceiling: _lib/spend.ts) across every caller, both
-// checked last so per-IP refusals and bad requests don't spend them. It is
-// the only paid API, so those caps alone fail closed. The spend cap set for
-// the site in the Claude Console is the backstop; a spent cap or credit
-// answers as the daily cap does, so the chat says it's resting.
-//
-// Every refusal, and a Claude failure before the first chunk, comes before
-// the stream starts, so it answers with its status (400, 404, 429, 500,
-// 503) and one error event, as the old endpoint answered with a status and
-// JSON: askRules waits for the first chunk before handing the stream over.
-// A failure on Anthropic's side then gets one immediate retry, with no
-// pause (_lib/claude.ts); one once text is flowing ends the answer with a
-// note that it was cut off.
+// The rules assistant (askRules, SSE): the rules of the game and `parts`, since add-ons crowd
+// answers. Other rulebooks' names and history also go to Claude (#339). Caps: per-IP, daily
+// questions and dollars (spend.ts). The only paid API, so those fail closed.
 
 import * as Sentry from '@sentry/node';
 import { isSpentLimit, isTransient } from '../_lib/claude.js';
@@ -47,31 +22,23 @@ import { ApiError } from './errors.js';
 // fewer (RulesChat's HISTORY_SENT), and a test keeps it within this.
 export const MAX_HISTORY = 10;
 
-// Cap total history content, not just entry count, so a caller can't smuggle
-// megabytes of prompt through it. Sized to fit a legitimate conversation:
-// history is capped at MAX_HISTORY entries and each model reply is bounded by
-// the answer's length (~4 chars/token), so a real multi-turn chat stays well
-// under this while bulk-stuffing is still blocked. (A flat 4000 would reject
-// the message right after one full-length answer got echoed back as history.)
+// Caps total history, not just count, against smuggled prompts. Sized from answer length so real
+// chats fit; a flat 4000 would reject the turn after one full answer.
 const MAX_HISTORY_CONTENT = RULES_ANSWER_TOKENS * MAX_HISTORY * 4;
 
 // The most rulebooks a request can add: the Card Deck sends all twelve of its
 // games' sheets.
 const MAX_PARTS = 16;
 
-// Ends a reply that fails or runs out of tokens partway through: a clean end
-// would read as a finished answer. The client renders the reply as Markdown.
+// Marks a reply that fails partway, as a clean end would read as finished.
 const CUT_OFF_NOTE = '\n\n_(Answer cut off — please try again.)_';
 
 // Ends (or is) a reply the model declined to give, rendered as the cut-off
 // note is.
 const REFUSAL_NOTE = "\n\n_(The assistant can't answer that one — the rulebook below still can.)_";
 
-// Vercel ends the function at its maxDuration (60 s, vercel.json). The model
-// gets this much of it, shared by both attempts, so a hung stream ends in the
-// error path below (a 500, or the cut-off note) rather than the platform's
-// kill. The budget starts after the rate-limit checks, and the 15 s left over
-// covers them and Sentry's flush after.
+// Of Vercel's 60 s, the model gets this, shared by both attempts, so a hang ends in our error
+// path. The other 15 s cover rate limits and Sentry's flush.
 const MODEL_BUDGET_MS = 45_000;
 
 /** How many questions a day every caller shares; see api/_api.ts, which builds the limiter. */
@@ -139,13 +106,9 @@ const refuse = (refusal: { status: number; error: string; code?: string }) =>
   new ApiError(refusal.status, refusal.error, refusal.code ? { code: refusal.code } : {});
 
 /**
- * Checks a question and opens Claude's answer, resolving once its first
- * chunk is in (or the answer turns out empty) to the stream of text chunks.
- * Every refusal before that throws an ApiError; so does a Claude failure,
- * after one immediate retry when it failed for a moment. A spent Console cap
- * or credit is refused as the daily cap is. A failure once chunks are
- * flowing ends the stream with CUT_OFF_NOTE, and an answer that ran out of
- * tokens or was declined ends with its note.
+ * Resolves at the first chunk with the stream. Refusals and Claude failures (one immediate
+ * retry) throw ApiError first. Later failures end with CUT_OFF_NOTE. Token limits or declines
+ * add a note.
  */
 export async function askRules(
   deps: ChatDeps,
@@ -153,18 +116,15 @@ export async function askRules(
   input: AskRulesInput,
   defer?: (work: Promise<void>) => void,
 ): Promise<AsyncGenerator<string>> {
-  // The per-IP limit fails open like every other endpoint's: in an outage the
-  // daily check below refuses anyway, and while the database is merely slow, failing
-  // closed here too would only double the chance of a 503.
+  // The per-IP limit fails open: in an outage the daily check refuses. Failing closed too would
+  // double 503s when slow.
   const perIp = await rateLimitRefusal(deps.limiter, ip, { defer, name: 'chat-per-ip' });
   if (perIp) throw refuse(perIp);
 
   const { slug, message } = input;
   if (!SLUG_RE.test(slug)) throw new ApiError(400, 'slug is required');
 
-  // The rulebooks of games inside this one to read alongside it. Each picks
-  // a row, so it gets the same shape check as slug; a repeat would only
-  // resend the same rulebook to a paid model, so none are allowed.
+  // Sibling rulebooks to read too. Each picks a row, so is shape-checked; repeats would resend to a paid model.
   const sentParts = input.parts ?? undefined;
   if (sentParts !== undefined && !isRulebookList(sentParts)) {
     throw new ApiError(400, 'parts must be a list of rulebook names');
@@ -185,11 +145,8 @@ export async function askRules(
     throw new ApiError(500, 'Failed to load the rules');
   }
 
-  // The daily budgets are checked last, after the per-IP limit and every 400
-  // or 404, so they count only questions that will reach the model: one
-  // abuser's per-IP refusals, or malformed requests, can't burn everyone's
-  // budget. If the database can't answer, nothing would cap spend, so both
-  // fail closed.
+  // Daily budgets are checked last, so only questions reaching the model count, and abuse or bad
+  // requests can't burn them. Without the database both fail closed.
   const daily = await rateLimitRefusal(deps.dailyLimiter, 'global', {
     refusal: DAILY_LIMIT_REFUSAL,
     failClosed: true,
@@ -214,8 +171,7 @@ export async function askRules(
         timeoutMs: Math.max(0, deadline - Date.now()),
       });
       const chunks = response[Symbol.asyncIterator]();
-      // Nothing is on the wire until the first chunk: a failure before it
-      // can still be retried, or answered with a status.
+      // Nothing is on the wire until the first chunk, so a failure can still retry or set a status.
       for (;;) {
         const next = await chunks.next();
         if (next.done) {
@@ -243,9 +199,7 @@ export async function askRules(
 }
 
 /**
- * Refuses a question once the month's or the day's spend is reached, and
- * fails closed: a meter that can't answer refuses with a 503. No meter (no
- * database configured: local dev, tests) allows it.
+ * Refuses once month or day spend is reached; a failing meter gives 503. No meter (dev) allows.
  */
 async function checkSpend(spend: SpendMeter | null): Promise<void> {
   if (!spend) return;
@@ -264,11 +218,7 @@ async function checkSpend(spend: SpendMeter | null): Promise<void> {
   }
 }
 
-/**
- * One attempt's answer as far as it has come: the tokens it has used and why
- * it stopped. Charged to the spend budget once, whether the answer finished,
- * failed or its reader went away, as the input is billed either way.
- */
+/** An attempt's tokens and stop reason, charged once however it ends: input is billed either way. */
 class Answered {
   usage: TokenUsage = NO_USAGE;
   stop: string | undefined;
@@ -299,10 +249,7 @@ class Answered {
   charge(): void {
     if (this.charged || !this.spend) return;
     this.charged = true;
-    // An answer that never said why it stopped (its reader left, or it
-    // failed) may have written up to the cap already, which is billed, while
-    // its usage still holds message_start's count: charge the cap, failing
-    // closed, once its input is known.
+    // With no stop reason (reader left or failed), output may reach the cap unreported: charge the cap.
     const usage =
       this.stop === undefined && this.usage.input > 0
         ? { ...this.usage, output: Math.max(this.usage.output, RULES_ASSISTANT_MAX_TOKENS) }
@@ -315,7 +262,7 @@ class Answered {
   }
 }
 
-/** What an answer that stopped says after its text, by the stop reason: a note, or nothing for a finished one. */
+/** The note after a stopped answer, by stop reason, or null. */
 function noteFor(stop: string | undefined): string | null {
   if (stop === 'max_tokens') return CUT_OFF_NOTE;
   if (stop === 'refusal') return REFUSAL_NOTE;
@@ -328,11 +275,7 @@ async function* ending(stop: string | undefined): AsyncGenerator<string> {
   if (note) yield note.trimStart();
 }
 
-/**
- * The answer from its first chunk on, with a note after it when it ran out of
- * tokens or was declined; a failure partway ends it with the cut-off note.
- * Its spend is charged when it ends, however it ends.
- */
+/** The answer from its first chunk, with a note if cut short or declined. Spend is charged however it ends. */
 function answer(first: string, rest: AsyncIterator<AnswerChunk>, answered: Answered): AsyncGenerator<string> {
   const body = answerBody(first, rest, answered);
   const next = body.next.bind(body);
@@ -342,8 +285,7 @@ function answer(first: string, rest: AsyncIterator<AnswerChunk>, answered: Answe
     started = true;
     return next(...args);
   };
-  // A generator ended before its first next() never runs its finally, so the
-  // model's stream would stay open and its spend uncharged: do both here.
+  // A generator ended before its first next() skips finally, so close the model's stream and charge here.
   body.return = async (value: unknown) => {
     if (!started) {
       await rest.return?.();

@@ -1,14 +1,8 @@
-// What BoardGameGeek's own site answers by id, with no token, for what its
-// XML API lacks (bgg.ts uses it beside that API): `geekitems` has the
-// one-line summary BGG writes for each game (`short_description`) and its
-// honours (`links.boardgamehonor`), `dynamicinfo` the weight of a game
-// nobody looks up by name (the collection's). They're undocumented, so a
-// failure here never costs a lookup, and every function answers null or
-// undefined rather than throwing. Also BGG's text decoding, which the XML
-// API's answers need too.
+// BoardGameGeek's undocumented site API, tokenless, for what XML lacks: summaries, honors
+// (`geekitems`) and weight (`dynamicinfo`). Never throws; failures yield null. Also BGG text
+// decoding.
 //
-// Imports nothing of the app's own: the script bgg-refresh.ts loads it with
-// Node, which doesn't resolve the API's `./x.js` imports to their `.ts` files.
+// Imports nothing of the app's own: plain Node scripts load it.
 
 /** What a lookup fetches with: `fetch`, or a fake in tests. */
 export type FetchLike = (
@@ -16,8 +10,7 @@ export type FetchLike = (
   init?: { signal?: AbortSignal; headers?: Record<string, string> },
 ) => Promise<{ status: number; text(): Promise<string> }>;
 
-// BGG double-encodes the description (`&amp;mdash;` in the XML means the
-// text holds `&mdash;`), so decoding runs twice.
+// BGG double-encodes the description, so decode twice.
 export function decodeEntities(s: string): string {
   return decodeOnce(decodeOnce(s));
 }
@@ -133,18 +126,12 @@ function stripTags(s: string): string {
 }
 
 /**
- * BGG's whole description as plain text: entities decoded, markup and
- * control characters gone, whitespace collapsed. Only one longer than `max`
- * is shortened, to the whole sentences that fit (or, failing that, cut on a
- * word with an ellipsis).
+ * BGG's description as plain text, collapsed. Over `max`, cut to whole sentences, or else at a
+ * word with an ellipsis.
  */
 export function cleanText(raw: string, max: number): string {
-  // Control and format characters (a soft hyphen from &#173;, zero-width
-  // joiners) go, as an edit would refuse them; newlines and tabs are left
-  // for the whitespace collapse, so the words either side stay apart.
-  // A block tag (a line break, paragraph or list item) parts the words
-  // either side; an inline one (BGG italicises titles) goes without a trace,
-  // so "<i>Inkwell</i>," doesn't become "Inkwell ,".
+  // Control and format characters (soft hyphens, zero-width joiners) go, as edits refuse them.
+  // Block tags separate words; inline ones vanish (italic titles), avoiding "Inkwell ,".
   const text = stripTags(decodeEntities(raw).replace(/<\/?(?:br|p|div|li|ul|ol|h[1-6])\b[^>]*>/gi, ' '))
     .replace(/(?!\s)\p{C}/gu, '')
     .replace(/\s+/g, ' ')
@@ -161,11 +148,7 @@ export function cleanText(raw: string, max: number): string {
   return out || text.slice(0, max - 1).replace(/\s\S*$/, '') + '…';
 }
 
-/**
- * A weight as BGG writes it (a decimal string, and how many rated it),
- * rounded to two places, or null when nobody has rated it or it's out of
- * BGG's 1 to 5.
- */
+/** BGG's weight to two places, or null when unrated or outside 1 to 5. */
 export function weightOf(avg: unknown, votes: unknown): number | null {
   const weight = Number(avg);
   if (!(Number(votes) > 0) || !(weight >= 1 && weight <= 5)) return null;
@@ -173,9 +156,8 @@ export function weightOf(avg: unknown, votes: unknown): number | null {
 }
 
 /**
- * One of a game's honours as BGG lists it: the award, its year, and how the
- * game placed. A `result` of `Winner` is a win, whatever BGG's own word for
- * a single-tier award (which has none, so it reads as a win).
+ * An honor as BGG lists it: award, year and placing. `Winner` is a win; single-tier awards have
+ * no word and read as one.
  */
 export interface Honour {
   name: string;
@@ -198,12 +180,8 @@ const RESULTS = [
 ];
 
 /**
- * An honour's name as BGG writes it ("2017 Golden Geek Best Cooperative
- * Game Nominee") split into the award, the year and the result. A leading
- * year is the year; a known result word at the end is the result; `Nth
- * Place`, `d'Argent` (second) and `de Bronze` (third) are placings; an
- * honour with none of these is a single-tier award, which BGG lists only
- * for the games that won it, so it's a win. Never throws.
+ * Splits an honor's name into award, year and result (a leading year; a final result word,
+ * `Nth Place`, `d'Argent`, `de Bronze`). Without one it's a single-tier win. Never throws.
  */
 export function parseHonour(raw: string): Honour {
   let rest = raw.replace(/\s+/g, ' ').trim();
@@ -258,9 +236,8 @@ const record = (v: unknown): Record<string, unknown> | undefined =>
   v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
 
 /**
- * A game's summary and honours from BGG's `geekitems`, or null when it
- * didn't answer (an error, a timeout, or not the shape it has). The summary
- * is cleaned as a description is and capped at 300 characters.
+ * A game's summary (cleaned, at most 300 characters) and honors from `geekitems`, or null when
+ * it didn't answer properly.
  */
 export async function fetchBggItem(
   bggId: number,
@@ -286,11 +263,7 @@ export async function fetchBggItem(
   return { ...(name ? { name } : {}), ...(short ? { summary: short } : {}), honours };
 }
 
-/**
- * The ids of the items in a role-playing line (BGG's `/rpg/<id>` page, a
- * family), in the order BGG lists them, or null when it didn't answer or
- * knows no such line.
- */
+/** The item ids of an RPG family (`/rpg/<id>`) in BGG's order, or null. */
 export async function fetchRpgFamilyItems(
   familyId: number,
   fetchLike: FetchLike = fetch,
@@ -306,11 +279,7 @@ export async function fetchRpgFamilyItems(
   return (items as unknown[]).map((l) => Number(record(l)?.objectid)).filter((n) => Number.isInteger(n) && n > 0);
 }
 
-/**
- * A game's weight from BGG's `dynamicinfo`, for an id nobody looks up by
- * name (the collection's): a number, null when nobody has rated it, or
- * undefined when BGG didn't answer.
- */
+/** A game's `dynamicinfo` weight: a number, null when unrated, undefined when BGG didn't answer. */
 export async function fetchBggWeight(
   bggId: number,
   fetchLike: FetchLike = fetch,
@@ -337,11 +306,8 @@ export const normName = (s: string) =>
     .trim();
 
 /**
- * BGG's spelling of `typed`: the name of an exact-search hit that differs
- * from it only in case, spacing and punctuation ("Spirit Island" for
- * "spirit island"), or null when there's none, or no token, or BGG didn't
- * answer within `budgetMs`. One search, no thing lookup: a suggestion
- * waits on it, so it must be quick, and never fails because of it.
+ * BGG's spelling of `typed`: an exact hit differing only in case or punctuation, or null. One
+ * search, never failing: a suggestion waits on it.
  */
 export async function bggSpelling(
   typed: string,
