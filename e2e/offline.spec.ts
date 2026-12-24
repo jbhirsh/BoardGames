@@ -2,6 +2,7 @@ import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { test, expect, operationOf } from './fixtures';
 import { GAMES, GAMES_ANSWER, movedAnswer, wishEntries } from './games';
 import { saveTable } from './table';
+import { GAMES_WITH_CARDS } from './cards';
 
 /** Where each game's box art is served, by the game's id: every one the games answer names. */
 const ART_URLS = Object.fromEntries(
@@ -189,6 +190,8 @@ test('after a first visit, the installed site lists the collection, checks words
   page,
   context,
 }) => {
+  // The timer and who goes first read the setup cards.
+  await workerAnswering(context, GAMES_WITH_CARDS);
   await page.goto('/');
   await controlled(page);
   await answerSaved(page);
@@ -226,7 +229,7 @@ test('after a first visit, the installed site lists the collection, checks words
   await page.getByRole('spinbutton', { name: /Civilian/ }).fill('10');
   await expect(page.getByText('15 VP', { exact: true })).toBeVisible();
 
-  // The timer and who goes first (#422): code saved at install, needing no network.
+  // The timer and who goes first (#422): code saved at install, cards in the saved games answer.
   await page.goto('/timer/poetry-for-neanderthals');
   await expect(page.getByRole('heading', { level: 1, name: 'Table Timer', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Start' }).click();

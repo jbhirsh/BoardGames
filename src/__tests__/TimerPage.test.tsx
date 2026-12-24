@@ -1,14 +1,17 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import TimerPage from '../components/TimerPage';
 import FirstPlayerPage from '../components/FirstPlayerPage';
 import type { GamesData } from '../context/gamesContextValue';
 import { CollectionFixture } from './helpers/GamesFixture';
+import { readCards } from '../data/gameCards';
+import { SETUP_CARDS } from '../../test-fixtures/setupCards';
 
 // /timer/:slug and /first/:slug? (components/TimerPage.tsx, FirstPlayerPage.tsx).
 
-function renderPage(path: string, games: Partial<GamesData> | null = null) {
+/** The fixture's cards, and no collection to name the game unless `games` brings it. */
+function renderPage(path: string, games: Partial<GamesData> = { collection: [] }) {
   const routes = (
     <MemoryRouter initialEntries={[path]}>
       <Routes>
@@ -17,7 +20,7 @@ function renderPage(path: string, games: Partial<GamesData> | null = null) {
       </Routes>
     </MemoryRouter>
   );
-  return render(games ? <CollectionFixture {...games}>{routes}</CollectionFixture> : routes);
+  return render(<CollectionFixture {...games}>{routes}</CollectionFixture>);
 }
 
 beforeEach(() => localStorage.clear());
@@ -92,6 +95,38 @@ describe('TimerPage', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
+  it('reads a tab’s own length when the address names the tab', () => {
+    const tab = SETUP_CARDS.find((c) => c.gameId === 'taboo')!;
+    const cards = readCards([
+      { ...tab, gameId: 'card-deck.euchre', body: JSON.stringify({ ...JSON.parse(tab.body), turnSeconds: 30 }) },
+    ]);
+    renderPage('/timer/card-deck?game=euchre', { collection: [], cards });
+    expect(screen.getByRole('timer')).toHaveAccessibleName('0:30');
+  });
+
+  it('keeps such a tab’s saved teams apart from the game’s', () => {
+    const tab = SETUP_CARDS.find((c) => c.gameId === 'taboo')!;
+    const body = JSON.stringify({ ...JSON.parse(tab.body), turnSeconds: 30, teamTimer: false });
+    localStorage.setItem('timer:card-deck.euchre:teams', '4');
+    renderPage('/timer/card-deck?game=euchre', {
+      collection: [],
+      cards: readCards([{ ...tab, gameId: 'card-deck.euchre', body }]),
+    });
+    expect(screen.getByRole('button', { name: '4 teams. Change settings' })).toBeInTheDocument();
+  });
+
+  it('waits for the cards, and says so when they never come', () => {
+    const none = { collection: [], cards: new Map() };
+    const out = renderPage('/timer/cranium', { ...none, collectionStatus: 'loading' });
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+    expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
+    out.unmount();
+    const reload = vi.fn();
+    renderPage('/timer/cranium', { ...none, collectionStatus: 'failed', reload });
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(reload).toHaveBeenCalled();
+  });
+
   it('fills the screen below its header, never under 480px', () => {
     const inner = window.innerHeight;
     try {
@@ -155,6 +190,29 @@ describe('FirstPlayerPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Who goes first' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Spin' })).toBeInTheDocument();
     expect(screen.queryByText(/The rulebook says/)).not.toBeInTheDocument();
+  });
+
+  it.each(['loading', 'failed'] as const)('offers the picker while the games query is %s', (collectionStatus) => {
+    renderPage('/first/catan', { collection: [], cards: new Map(), collectionStatus });
+    expect(screen.getByRole('button', { name: 'Spin' })).toBeInTheDocument();
+  });
+
+  it('shows the owner’s own starting line with no page, and none without team names', () => {
+    const card = SETUP_CARDS.find((c) => c.gameId === 'poetry-for-neanderthals')!;
+    const facts = JSON.parse(card.body) as Record<string, unknown>;
+    const withFacts = (change: object) => ({
+      collection: [],
+      cards: readCards([{ ...card, body: JSON.stringify({ ...facts, ...change }) }]),
+    });
+    const own = renderPage(
+      '/first/poetry-for-neanderthals',
+      withFacts({ startingTeam: { text: 'Glad starts.', sources: [] } }),
+    );
+    expect(screen.getByText('Glad starts.')).toBeInTheDocument();
+    expect(screen.queryByText(/^p\./)).not.toBeInTheDocument();
+    own.unmount();
+    renderPage('/first/poetry-for-neanderthals', withFacts({ teamNames: undefined }));
+    expect(screen.queryByText(/goes first and picks/)).not.toBeInTheDocument();
   });
 
   it("opens a game's page with its rulebook's rule, under its name", () => {

@@ -425,7 +425,17 @@
           ]
         }
       ],
-      "nobodyStarts": true
+      "nobodyStarts": true,
+      "starter": {
+        "text": "The player with the highest-population city in hand goes first.",
+        "sources": [
+          {
+            "book": 1,
+            "page": 3,
+            "quote": "The player with the highest City population goes first."
+          }
+        ]
+      }
     }
   },
   {
@@ -620,7 +630,17 @@
           ]
         }
       ],
-      "nobodyStarts": true
+      "nobodyStarts": true,
+      "starter": {
+        "text": "The player who most recently hand-wrote a letter goes first.",
+        "sources": [
+          {
+            "book": 1,
+            "page": 3,
+            "quote": "The player who most recently hand-wrote a letter takes the first turn."
+          }
+        ]
+      }
     }
   },
   {
@@ -1390,7 +1410,17 @@
           ]
         }
       ],
-      "nobodyStarts": true
+      "nobodyStarts": true,
+      "starter": {
+        "text": "The most experienced traveler goes first.",
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "The player who is the most experienced traveler goes first."
+          }
+        ]
+      }
     }
   },
   {
@@ -1690,7 +1720,17 @@
           ]
         }
       ],
-      "nobodyStarts": true
+      "nobodyStarts": true,
+      "starter": {
+        "text": "The player who most recently visited Portugal goes first.",
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "The player who most recently visited Portugal takes the starting player marker"
+          }
+        ]
+      }
     }
   },
   {
@@ -1807,7 +1847,17 @@
             }
           ]
         }
-      ]
+      ],
+      "starter": {
+        "text": "The key card's lights show which team starts.",
+        "sources": [
+          {
+            "book": 1,
+            "page": 3,
+            "quote": "The four lights around the edge of the key card indicate which team starts."
+          }
+        ]
+      }
     }
   },
   {
@@ -3221,7 +3271,8 @@
           ]
         }
       ],
-      "nobodyStarts": true
+      "nobodyStarts": true,
+      "turnSeconds": 120
     }
   },
   {
@@ -3517,7 +3568,18 @@
           ]
         }
       ],
-      "nobodyStarts": true
+      "nobodyStarts": true,
+      "starter": {
+        "text": "The team whose player has the next birthday goes first.",
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "The team with the player whose birthday is coming up next goes first."
+          }
+        ]
+      },
+      "turnSeconds": 60
     }
   },
   {
@@ -3542,7 +3604,17 @@
           ]
         }
       ],
-      "nobodyStarts": true
+      "nobodyStarts": true,
+      "starter": {
+        "text": "Whoever has the most Instagram followers goes first.",
+        "sources": [
+          {
+            "book": 1,
+            "page": 2,
+            "quote": "Whoever has most Instagram followers goes first"
+          }
+        ]
+      }
     }
   },
   {
@@ -3581,7 +3653,17 @@
           ]
         }
       ],
-      "nobodyStarts": true
+      "nobodyStarts": true,
+      "starter": {
+        "text": "The person who most recently pooped is the first Card Czar.",
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "The person who most recently pooped begins as the Card Czar"
+          }
+        ]
+      }
     }
   },
   {
@@ -5575,7 +5657,10 @@
             }
           ]
         }
-      ]
+      ],
+      "teams": true,
+      "turnSeconds": 60,
+      "teamTimer": true
     }
   },
   {
@@ -5664,7 +5749,20 @@
             }
           ]
         }
-      ]
+      ],
+      "turnSeconds": 90,
+      "teamTimer": true,
+      "teamNames": ["Team Glad", "Team Mad"],
+      "startingTeam": {
+        "text": "Team Glad goes first and picks a player to be the first Poet.",
+        "sources": [
+          {
+            "book": 1,
+            "page": 1,
+            "quote": "Team Glad goes first and picks a player to be the first Neanderthal Poet."
+          }
+        ]
+      }
     }
   },
   {
@@ -5738,7 +5836,10 @@
           "starts": false,
           "sources": []
         }
-      ]
+      ],
+      "teams": true,
+      "turnSeconds": 60,
+      "teamTimer": true
     }
   },
   {
@@ -6262,7 +6363,8 @@
           ]
         }
       ],
-      "nobodyStarts": true
+      "nobodyStarts": true,
+      "teams": true
     }
   },
   {
@@ -6784,7 +6886,8 @@
           ]
         }
       ],
-      "nobodyStarts": true
+      "nobodyStarts": true,
+      "teams": true
     }
   },
   {

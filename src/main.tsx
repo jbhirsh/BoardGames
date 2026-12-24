@@ -66,7 +66,10 @@ const router = createBrowserRouter(
         </AuthProvider>
       ),
       timer: (
-        <PageFrame fallback={<RouteFallback title="Table Timer" />} opens={({ slug }) => opensTimer(slug)}>
+        <PageFrame
+          fallback={<RouteFallback title="Table Timer" />}
+          opens={({ slug }, games) => opensTimer(slug, games)}
+        >
           <TimerPage />
         </PageFrame>
       ),

@@ -55,6 +55,8 @@ const stand = vi.hoisted(() => (name: string) => {
 // main.tsx reads (mocks outlive vi.resetModules).
 vi.mock('../App', async () => {
   const { COMING_SOON, SHELF } = await import('./helpers/collection');
+  const { readCards } = await import('../data/gameCards');
+  const { SETUP_CARDS } = await import('../../test-fixtures/setupCards');
   function Layout() {
     const Games = state.games!;
     return (
@@ -63,6 +65,7 @@ vi.mock('../App', async () => {
           wishlist: [],
           bgg: new Map(),
           collection: SHELF,
+          cards: readCards(SETUP_CARDS),
           comingSoon: COMING_SOON,
           collectionStatus: 'loaded',
           loaded: true,

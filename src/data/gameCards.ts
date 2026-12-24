@@ -621,6 +621,35 @@ export function readCards(answered: readonly AnsweredCard[]): ReadonlyMap<string
   return cards;
 }
 
+/** What Pick a player and the table timer read from a setup card. */
+export type TableFacts = Pick<
+  SetupCardJson,
+  'starter' | 'teams' | 'teamTimer' | 'turnSeconds' | 'teamNames' | 'startingTeam'
+>;
+
+/** A tab's facts (#575): the game's, under whatever the tab's own card says. */
+export function tableFactsOf(
+  cards: ReadonlyMap<string, GameCards> | undefined,
+  slug: string,
+  part?: string,
+): TableFacts {
+  return { ...cards?.get(slug)?.setup, ...(part ? cards?.get(`${slug}.${part}`)?.setup : undefined) };
+}
+
+/**
+ * A tab's timer page, or none without a turn length. `?game=` names a tab whose own card sets
+ * one, so the timer reads that card.
+ */
+export function timerPathOf(
+  cards: ReadonlyMap<string, GameCards> | undefined,
+  slug: string,
+  part?: string,
+): string | undefined {
+  if (tableFactsOf(cards, slug, part).turnSeconds === undefined) return undefined;
+  const own = part && cards?.get(`${slug}.${part}`)?.setup?.turnSeconds !== undefined;
+  return own ? `/timer/${slug}?game=${part}` : `/timer/${slug}`;
+}
+
 /** A part's cards (#575): each kind from the part's card, else the game's. */
 export function cardsOf(
   cards: ReadonlyMap<string, GameCards> | undefined,
