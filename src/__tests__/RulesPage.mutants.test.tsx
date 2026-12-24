@@ -9,7 +9,6 @@ import { headerActionsClass } from '../components/sharedClasses';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF, COMING_SOON } from './helpers/collection';
 import type { Game } from '../data/types';
-import { TIMER_PRESETS } from '../data/timers';
 import { readCards } from '../data/gameCards';
 import { SETUP_CARDS } from '../../test-fixtures/setupCards';
 
@@ -314,24 +313,38 @@ describe('RulesPage, the header’s buttons', () => {
 
   it('sizes the buttons row to the controls a game draws, and switches to a grid past two', () => {
     const azul = SHELF.find((g) => g.slug === 'azul')!;
-    // No game draws three, so lend two a timer beside Rule Helper and others.
-    const lent = ['azul-plain', 'bananagrams'];
-    for (const slug of lent) TIMER_PRESETS[slug] = { seconds: 60, source: 'a test' };
-    try {
-      const counts: Record<string, number> = {};
-      for (const slug of ['azul-plain', 'azul-pick', 'bananagrams', 'catan', 'taboo']) {
-        const g: Game = SHELF.find((x) => x.slug === slug) ?? { ...azul, slug };
-        renderRules(`/rules/${slug}`, [g], undefined, howtoCard(slug));
-        const row = document.querySelector<HTMLElement>('[class*="*:justify-center"]')!;
-        counts[slug] = row.children.length;
-        expect(row.className, slug).toBe(headerActionsClass(row.children.length));
-        cleanup();
-      }
-      // Cases: picker, timer, helper; checker, timer, helper; picker, helper; helper; timer, helper.
-      expect(counts).toEqual({ 'azul-plain': 3, 'azul-pick': 2, bananagrams: 3, catan: 1, taboo: 2 });
-    } finally {
-      for (const slug of lent) delete TIMER_PRESETS[slug];
+    // No game draws three, so lend the word checker's a turn length, for a timer.
+    const lent = readCards(
+      SETUP_CARDS.map((c) =>
+        c.gameId === 'bananagrams' ? { ...c, body: JSON.stringify({ ...JSON.parse(c.body), turnSeconds: 60 }) } : c,
+      ),
+    );
+    const counts: Record<string, number> = {};
+    for (const slug of ['azul-pick', 'bananagrams', 'catan', 'taboo']) {
+      const g: Game = SHELF.find((x) => x.slug === slug) ?? { ...azul, slug };
+      const cards = slug === 'bananagrams' ? lent : howtoCard(slug);
+      renderRules(`/rules/${slug}`, [g], undefined, cards);
+      const row = document.querySelector<HTMLElement>('[class*="*:justify-center"]')!;
+      counts[slug] = row.children.length;
+      expect(row.className, slug).toBe(headerActionsClass(row.children.length));
+      cleanup();
     }
+    // Picker, checker and helper make three too, with only a How to play card.
+    const howtoOnly = readCards([
+      {
+        gameId: 'bananagrams',
+        kind: 'howto',
+        body: JSON.stringify({
+          lines: [{ id: 'a', section: 'turn', text: 'Draw.', counts: null, level: null, sources: [] }],
+        }),
+      },
+    ]);
+    renderRules('/rules/bananagrams', [SHELF.find((g) => g.slug === 'bananagrams')!], undefined, howtoOnly);
+    const row = document.querySelector<HTMLElement>('[class*="*:justify-center"]')!;
+    expect(row.children).toHaveLength(3);
+    expect(row.className).toBe(headerActionsClass(3));
+    // Cases: picker, helper; checker, timer, helper; helper; timer, helper.
+    expect(counts).toEqual({ 'azul-pick': 2, bananagrams: 3, catan: 1, taboo: 2 });
   });
 
   it('offers Pick a player in the header only to a game with neither a setup card nor a fixed first player', () => {
@@ -346,18 +359,11 @@ describe('RulesPage, the header’s buttons', () => {
     expect(screen.getByRole('button', { name: 'Rule Helper' })).toBeInTheDocument();
   });
 
-  it('lays out every control a plain or fixed-first-player game draws, Pick a player included', () => {
+  it('lays out every control a plain game draws, Pick a player included', () => {
     const azul = SHELF.find((g) => g.slug === 'azul')!;
-    for (const slug of ['azul-plain', 'seti']) {
-      const g: Game = { ...azul, slug };
-      renderRules(`/rules/${slug}`, [g]);
-      // A fixed-first-player game with no cards draws no control at all.
-      const control = screen.queryByRole('link', { name: /Pick a player/ });
-      const actions = control?.parentElement as HTMLElement | undefined;
-      expect(actions === undefined, slug).toBe(slug === 'seti');
-      if (actions) expect(actions.className, slug).toBe(headerActionsClass(actions.children.length));
-      cleanup();
-    }
+    renderRules('/rules/azul-plain', [{ ...azul, slug: 'azul-plain' }]);
+    const actions = screen.getByRole('link', { name: /Pick a player/ }).parentElement as HTMLElement;
+    expect(actions.className).toBe(headerActionsClass(actions.children.length));
   });
 
   it('gives the Setup button the focus a closing picker leaves, and takes nothing from a control that has it', () => {

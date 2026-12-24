@@ -29,6 +29,8 @@ import { difficultyOf } from '../utils/difficulty';
 import { countMatters } from '../data/setupLines';
 import {
   cardsOf,
+  tableFactsOf,
+  timerPathOf,
   howtoLinesOf,
   isNote,
   ruleCountsOf,
@@ -52,8 +54,6 @@ import { citationsIn, citedPage, linkCitations, mentionedRulebooks } from '../ut
 import { WORD_CHECKER_GAME } from '../data/wordChecker';
 import { ytURL } from '../utils/urls';
 import { ClockIcon, DiceIcon } from './TimerIcons';
-import { timerPreset } from '../data/timers';
-import { fixedFirstPlayer } from '../data/firstPlayerRules';
 import { shownKind } from '../utils/subgames';
 import RulesChatProvider, { AskAiPill, RulesChatPanel } from './RulesChat';
 import RulebookChanges from './RulebookChanges';
@@ -563,11 +563,12 @@ function RulesPageFor() {
   // A tab picked on another rulebook part may not exist on this one: the card then opens on its first.
   const helperTab: HelperTab =
     helperTabChoice && hasTab[helperTabChoice] ? helperTabChoice : setupHere ? 'setup' : howtoJson ? 'howto' : 'end';
+  // A starter the rules fix leaves nobody to pick.
+  const pickable = !tableFactsOf(games.cards, game.slug, part).starter;
+  const timerPath = timerPathOf(games.cards, game.slug, part);
   // Tutorial sits under How to play's choices, else under the tabs. Score is a button ending Game end.
   const headerButtonCount =
-    [!fixedFirstPlayer(game.slug) && !setupHere, timerPreset(game.slug), game.slug === WORD_CHECKER_GAME].filter(
-      Boolean,
-    ).length + (hasHelper ? 1 : 0);
+    [pickable && !setupHere, timerPath, game.slug === WORD_CHECKER_GAME].filter(Boolean).length + (hasHelper ? 1 : 0);
 
   return (
     <RulesChatProvider isOpen={chatOpen} toggle={toggleChat}>
@@ -644,7 +645,7 @@ function RulesPageFor() {
             Three or more: centered two columns, an odd assistant alone. */}
         <div className={`${headerActionsClass(headerButtonCount)}`}>
           {/* With a setup card, Pick a player is under its steps; only games without keep it here. */}
-          {!fixedFirstPlayer(game.slug) && !setupHere && (
+          {pickable && !setupHere && (
             <Link
               className={`${headerButtonClass} ${headerButtonLiveClass}`}
               to={`/first/${game.slug}${deckGame ? `?game=${deckGame.slug}` : ''}`}
@@ -653,10 +654,10 @@ function RulesPageFor() {
               <DiceIcon /> Pick a player
             </Link>
           )}
-          {timerPreset(game.slug) && (
+          {timerPath && (
             <Link
               className={`${headerButtonClass} ${headerButtonLiveClass}`}
-              to={`/timer/${game.slug}`}
+              to={timerPath}
               state={cameFromPage(pathname)}
             >
               <ClockIcon /> Start the timer

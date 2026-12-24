@@ -15,7 +15,15 @@ import { namesToRemember } from '../utils/playerNames';
 import Stepper from './Stepper';
 import { CheckIcon, PeopleIcon, PersonIcon } from './TimerIcons';
 import { menuRowClass } from './timerClasses';
-import type { FirstPlayerRule } from '../data/firstPlayerRules';
+
+/** Who the rules say starts, when that still leaves a player to pick. */
+export interface FirstPlayerRule {
+  rule: string;
+  /** The rulebook page; none for the owner's own words. */
+  page?: number;
+  /** The starting team: pick among its players, not teams. */
+  within?: string;
+}
 
 const WAY_NAMES: Record<Way, string> = {
   wheel: 'Wheel',
@@ -273,21 +281,22 @@ export default function FirstPlayerPicker({
         <div className="flex items-center rounded-xl border border-blue bg-surface pl-4">
           <b className="min-w-0 flex-1 py-3 text-[16px]">{rule.rule}</b>
           {/* The page chip of a setup line: blue, at the right, and it opens the rulebook there. */}
-          {rulebookHref ? (
-            <Link
-              to={rulebookHref}
-              className="flex h-11 w-20 shrink-0 items-center justify-end pr-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
-            >
-              <span className="sr-only">Rulebook,</span>{' '}
-              <span className="grid h-6 w-16 place-items-center rounded-control bg-blue-bg text-[12px] font-semibold text-blue">
+          {rule.page !== undefined &&
+            (rulebookHref ? (
+              <Link
+                to={rulebookHref}
+                className="flex h-11 w-20 shrink-0 items-center justify-end pr-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
+              >
+                <span className="sr-only">Rulebook,</span>{' '}
+                <span className="grid h-6 w-16 place-items-center rounded-control bg-blue-bg text-[12px] font-semibold text-blue">
+                  p.{rule.page}
+                </span>
+              </Link>
+            ) : (
+              <span className="mr-2 grid h-6 w-16 shrink-0 place-items-center rounded-control bg-blue-bg text-[12px] font-semibold text-blue">
                 p.{rule.page}
               </span>
-            </Link>
-          ) : (
-            <span className="mr-2 grid h-6 w-16 shrink-0 place-items-center rounded-control bg-blue-bg text-[12px] font-semibold text-blue">
-              p.{rule.page}
-            </span>
-          )}
+            ))}
         </div>
       )}
       {shownWay === 'wheel' && <WheelPanel key={key} {...props} />}

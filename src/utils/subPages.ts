@@ -1,7 +1,6 @@
 import { isNote, isPlayable, type GameCards } from '../data/gameCards';
 import type { CollectionAnswer, Game } from '../data/types';
 import { scorePadFor, scorePadLink } from '../data/scoreCalculators';
-import { timerPreset } from '../data/timers';
 import { rulebooks } from './rulebooks';
 
 /**
@@ -68,9 +67,15 @@ export function opensFirstPlayer(slug: string | undefined, games: CollectionAnsw
 }
 
 /**
- * /timer/:slug: a game whose rulebook states a turn length (data/timers.ts).
- * Decided from that data alone, so a timer opens with no games query answer.
+ * /timer/:slug: a game with a turn length on its setup card, or a tab's. Any slug opens until
+ * the collection loads, as the cards come with it.
  */
-export function opensTimer(slug: string | undefined): boolean {
-  return timerPreset(slug) !== undefined;
+export function opensTimer(
+  slug: string | undefined,
+  games: Pick<CollectionAnswer, 'collectionStatus'> & { cards?: ReadonlyMap<string, GameCards> },
+): boolean {
+  if (games.collectionStatus !== 'loaded') return true;
+  return [...(games.cards ?? [])].some(
+    ([key, card]) => (key === slug || key.startsWith(`${slug}.`)) && card.setup?.turnSeconds !== undefined,
+  );
 }

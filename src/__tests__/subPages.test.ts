@@ -4,7 +4,8 @@ import { COLLECTION, COMING_SOON, SHELF } from './helpers/collection';
 import type { CollectionAnswer } from '../data/types';
 import { SCORE_PAD_KEYS } from '../data/scoreCalculators';
 import { rulebooks } from '../utils/rulebooks';
-import { TIMER_PRESETS } from '../data/timers';
+import { readCards } from '../data/gameCards';
+import { SETUP_CARDS } from '../../test-fixtures/setupCards';
 import { findGame, opensFirstPlayer, opensRulesPage, opensScorePad, opensTimer } from '../utils/subPages';
 
 const LOADED: CollectionAnswer = { collection: SHELF, comingSoon: COMING_SOON, collectionStatus: 'loaded' };
@@ -60,16 +61,38 @@ describe('opensScorePad', () => {
 });
 
 describe('opensTimer', () => {
-  it('opens every game with a rulebook turn length', () => {
-    for (const slug of Object.keys(TIMER_PRESETS)) expect(opensTimer(slug), slug).toBe(true);
-  });
+  const games = { ...LOADED, cards: readCards(SETUP_CARDS) };
+
+  it.each(['poetry-for-neanderthals', 'taboo', 'cranium', 'mysterium', 'caroling-charades'])(
+    'opens %s, whose card has a turn length',
+    (slug) => {
+      expect(opensTimer(slug, games)).toBe(true);
+    },
+  );
 
   it.each([undefined, 'no-such-game', 'catan', 'codenames', '__proto__', 'constructor'])(
     'opens no timer for %j',
     (slug) => {
-      expect(opensTimer(slug)).toBe(false);
+      expect(opensTimer(slug, games)).toBe(false);
     },
   );
+
+  it('opens a game whose length is on a tab’s card only', () => {
+    const tab = SETUP_CARDS.find((c) => c.gameId === 'taboo')!;
+    const cards = readCards([{ ...tab, gameId: 'card-deck.euchre' }]);
+    expect(opensTimer('card-deck', { ...LOADED, cards })).toBe(true);
+    expect(opensTimer('card', { ...LOADED, cards })).toBe(false);
+  });
+
+  it('opens no timer without cards, or for a game with no setup card', () => {
+    expect(opensTimer('taboo', LOADED)).toBe(false);
+    const howto = readCards([{ gameId: 'taboo', kind: 'howto', body: JSON.stringify({ lines: [] }) }]);
+    expect(opensTimer('taboo', { ...LOADED, cards: howto })).toBe(false);
+  });
+
+  it.each(['loading', 'failed'] as const)('opens any address while the collection is %s', (status) => {
+    expect(opensTimer('catan', { collectionStatus: status })).toBe(true);
+  });
 });
 
 describe('opensFirstPlayer', () => {

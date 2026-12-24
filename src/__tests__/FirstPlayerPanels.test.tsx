@@ -4,6 +4,7 @@ import { MemoryRouter, Routes, Route } from 'react-router';
 import CardsPanel from '../components/firstPlayer/CardsPanel';
 import PotatoPanel from '../components/firstPlayer/PotatoPanel';
 import FingersPanel from '../components/firstPlayer/FingersPanel';
+import { CollectionFixture } from './helpers/GamesFixture';
 import FirstPlayerPage from '../components/FirstPlayerPage';
 import Dropdown from '../components/Dropdown';
 import ScorePadFrame from '../components/ScorePadFrame';
@@ -903,11 +904,13 @@ describe('the Who goes first page', () => {
   it("offers Team on a Card Deck game's page only for the games played in partnerships", () => {
     const columns = (url: string) => {
       const { container, unmount } = render(
-        <MemoryRouter initialEntries={[url]}>
-          <Routes>
-            <Route path="/first/:slug" element={<FirstPlayerPage />} />
-          </Routes>
-        </MemoryRouter>,
+        <CollectionFixture>
+          <MemoryRouter initialEntries={[url]}>
+            <Routes>
+              <Route path="/first/:slug" element={<FirstPlayerPage />} />
+            </Routes>
+          </MemoryRouter>
+        </CollectionFixture>,
       );
       const buttons = container.querySelector('.flex-wrap.items-center.gap-2')!.children.length;
       unmount();

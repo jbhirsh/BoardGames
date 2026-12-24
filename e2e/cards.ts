@@ -447,7 +447,8 @@ export const GAMES_WITH_CARDS = {
       ...DEFAULT_CARDS.flatMap(([gameId, calculator, scoring]) =>
         (
           [
-            ['setup', gameId === 'cranium' ? SETUP_CUT : SETUP],
+            // Cranium keeps its turn length, for the table timer's specs.
+            ['setup', gameId === 'cranium' ? { ...SETUP_CUT, turnSeconds: 60 } : SETUP],
             ['howto', HOWTO],
             ['scoring', scoring],
             ['calculator', calculator],

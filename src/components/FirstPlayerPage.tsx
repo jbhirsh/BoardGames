@@ -1,12 +1,11 @@
 import { useParams, useSearchParams } from 'react-router';
 import { useGames } from '../context/useGames';
-import { firstPlayerRule, teamPlay } from '../data/firstPlayerRules';
-import { timerPreset } from '../data/timers';
+import { tableFactsOf, timerPathOf, type TableFacts } from '../data/gameCards';
 import { useFillHeight } from '../hooks/useFillHeight';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { rulebookPath } from '../utils/rulebooks';
 import { findGame } from '../utils/subPages';
-import FirstPlayerPicker from './FirstPlayerPicker';
+import FirstPlayerPicker, { type FirstPlayerRule } from './FirstPlayerPicker';
 import PageHeader from './PageHeader';
 import ScorePadFrame from './ScorePadFrame';
 
@@ -40,13 +39,21 @@ function AnyGame() {
   );
 }
 
+/** The named starting team (Poetry's Glad), which leaves one of its players to pick. */
+function startingRule({ startingTeam, teamNames }: TableFacts): FirstPlayerRule | undefined {
+  if (!startingTeam || !teamNames) return undefined;
+  return { rule: startingTeam.text, page: startingTeam.sources[0]?.page, within: teamNames[0] };
+}
+
 function GamesFirstPlayer({ slug }: { slug: string }) {
   // A Card Deck game's own page links here with ?game=<its slug>, which decides whether Team is offered.
   const [search] = useSearchParams();
-  const part = search.get('game');
+  const part = search.get('game') ?? undefined;
   const games = useGames();
   const { ref, height } = useFillHeight();
   const game = findGame(games, slug);
+  const facts = tableFactsOf(games.cards, slug, part);
+  const rule = startingRule(facts);
   return (
     <ScorePadFrame
       name={game?.name ?? slug}
@@ -63,10 +70,10 @@ function GamesFirstPlayer({ slug }: { slug: string }) {
         aria-label="Who goes first"
       >
         <FirstPlayerPicker
-          rule={firstPlayerRule(slug)}
-          rulebookHref={rulebookPath(slug, undefined, firstPlayerRule(slug)?.page)}
-          teamPlay={teamPlay(slug, part ?? undefined)}
-          timerHref={timerPreset(slug) ? `/timer/${slug}` : undefined}
+          rule={rule}
+          rulebookHref={rulebookPath(slug, undefined, rule?.page)}
+          teamPlay={facts.teams === true}
+          timerHref={timerPathOf(games.cards, slug, part)}
         />
       </div>
     </ScorePadFrame>
