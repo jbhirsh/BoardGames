@@ -193,10 +193,10 @@ export const kindClasses: Readonly<Record<string, string>> = {
 };
 
 /**
- * A page of its own (a game's rules, a score pad, the word checker,
- * sign-in): one 960px column, whose side padding follows the gutter on a
- * phone but stops at 24px, as a 48px gutter would eat content width for
- * nothing in a column this narrow.
+ * A page of its own (a game's rules, a score pad, sign-in): one 960px
+ * column, whose side padding follows the gutter on a phone but stops at
+ * 24px, as a 48px gutter would eat content width for nothing in a column
+ * this narrow.
  */
 export const pageClass = 'rules-page mx-auto max-w-240 px-[min(var(--spacing-gutter),24px)] pt-8 pb-16';
 /** A page's header, under the Back link its frame draws (PageFrame): the title and what sits beside it. */
