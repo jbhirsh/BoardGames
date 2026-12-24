@@ -11,6 +11,7 @@ import {
   cardPrompt,
   type AskCards,
   CARD_TOOLS,
+  CHECK_TOOL,
   cardAnswerOf,
   cardsFrom,
   DRAFT_KINDS,
@@ -321,7 +322,7 @@ describe('the prompt and the request', () => {
     const [body, options] = create.mock.calls[0] as unknown as [Record<string, unknown>, unknown];
     expect(body).toMatchObject({
       model: 'claude-sonnet-5-6',
-      tools: CARD_TOOLS,
+      tools: [...CARD_TOOLS, CHECK_TOOL],
       tool_choice: { type: 'auto', disable_parallel_tool_use: true },
       messages: [
         {
@@ -354,6 +355,99 @@ describe('the prompt and the request', () => {
     const create = vi.fn().mockResolvedValue({ content: [call], stop_reason: 'tool_use' });
     await requestCards({ messages: { create } } as unknown as Anthropic, SRC, ['scoring'], { timeoutMs: 1000 });
     expect(create).toHaveBeenCalledTimes(1);
+  });
+  describe('the writing check, as a tool', () => {
+    it('takes a list of lines and nothing else', () => {
+      expect(CHECK_TOOL).toMatchObject({
+        strict: true,
+        input_schema: {
+          type: 'object',
+          properties: { lines: { type: 'array', items: { type: 'string' } } },
+          required: ['lines'],
+          additionalProperties: false,
+        },
+      });
+    });
+    const LONG = `Take ${'one more '.repeat(10)}card.`;
+    const save = {
+      content: [{ type: 'tool_use', id: 's', name: 'save_scoring', input: { rules: [] } }],
+      stop_reason: 'tool_use',
+    };
+    const check = (id: string, input: unknown) => ({
+      content: [
+        { type: 'thinking', thinking: '', signature: id },
+        { type: 'tool_use', id, name: 'check_writing', input },
+      ],
+      stop_reason: 'tool_use',
+    });
+    /** Claude answering with `replies` in turn, and what each request said to it. */
+    const talk = async (...replies: object[]) => {
+      const sent: Anthropic.MessageParam[][] = [];
+      const create = vi.fn(async (body: { messages: Anthropic.MessageParam[] }) => {
+        sent.push([...body.messages]);
+        return replies[sent.length - 1];
+      });
+      const got = await requestCards({ messages: { create } } as unknown as Anthropic, SRC, ['scoring'], {
+        timeoutMs: 1000,
+        draft: '{}',
+      });
+      return { got, sent };
+    };
+    const resultOf = (messages: Anthropic.MessageParam[]) =>
+      (messages.at(-1)!.content as Anthropic.ToolResultBlockParam[])[0]!;
+
+    it('says what is wrong with each long line, then takes the saved part', async () => {
+      const asked = check('c1', { lines: [LONG, 'Take a card.'] });
+      const { got, sent } = await talk(asked, save);
+      expect(got).toMatchObject({ text: '{"scoring":{"rules":[]}}', stop: 'end_turn' });
+      expect(sent).toHaveLength(2);
+      // Claude's own turn goes back as it came, its thinking too.
+      expect(sent[1]!.slice(0, 2)).toEqual([sent[0]![0], { role: 'assistant', content: asked.content }]);
+      expect(resultOf(sent[1]!)).toEqual({
+        type: 'tool_result',
+        tool_use_id: 'c1',
+        content: `- "${LONG}": 22 words, over 20: cut words first, then split it or use a list\n\nYou can check once more, or save the part.`,
+      });
+    });
+    it('answers two checks, and says the second is the last', async () => {
+      const short = check('c2', { lines: ['Take a card.'] });
+      const { got, sent } = await talk(check('c1', { lines: [LONG] }), short, save);
+      expect(got.stop).toBe('end_turn');
+      expect(resultOf(sent[2]!).content).toBe(
+        'Every sentence is inside the limits.\n\nThat was the last check: save the part now.',
+      );
+    });
+    it('takes the part from a turn that both checks and saves', async () => {
+      const both = { ...save, content: [...check('c1', { lines: [LONG] }).content, ...save.content] };
+      const { got, sent } = await talk(both);
+      expect(got).toMatchObject({ text: '{"scoring":{"rules":[]}}', stop: 'end_turn' });
+      expect(sent).toHaveLength(1);
+    });
+    it('asks once more, with no third answer, when Claude still checks', async () => {
+      const again = check('c', { lines: [LONG] });
+      const { got, sent } = await talk(again, again, again, again);
+      expect(sent.map((messages) => messages.length)).toEqual([1, 3, 5, 5]);
+      expect(got.stop).toBe('no_tool_call');
+    });
+    it('says how to call it when it was given no lines, and reads every line it was given', async () => {
+      const { sent } = await talk(check('c1', {}), check('c2', { lines: Array(200).fill(LONG) }), save);
+      expect(resultOf(sent[1]!).content).toMatch(/^Give the lines as a list of texts\./);
+      expect((resultOf(sent[2]!).content as string).match(/over 20/g)).toHaveLength(200);
+    });
+    it('gives a request after a check only the time left', async () => {
+      const now = vi.spyOn(Date, 'now');
+      try {
+        now.mockReturnValueOnce(1_000).mockReturnValueOnce(31_500);
+        const create = vi
+          .fn()
+          .mockResolvedValueOnce(check('c1', { lines: [] }))
+          .mockResolvedValueOnce(save);
+        await requestCards({ messages: { create } } as unknown as Anthropic, SRC, ['scoring'], { timeoutMs: 64_000 });
+        expect((create.mock.calls as unknown[][]).map((c) => c[1])).toEqual([{ timeout: 64_000 }, { timeout: 33_500 }]);
+      } finally {
+        now.mockRestore();
+      }
+    });
   });
   it('sends every part the same tools and system, so they share one cache entry', async () => {
     const create = vi.fn().mockResolvedValue({ content: [], stop_reason: 'refusal' });
@@ -639,7 +733,7 @@ describe('verifyCards: the scoring rules', () => {
     const { cards, unsourced } = verify({ scoring: { rules } }, ['scoring']);
     expect(unsourced.map((u) => [u.kind, u.reason])).toEqual([
       ['scoring', 'its quote is not on page 2 of rulebook 1'],
-      ['scoring', 'its blue markup is not closed'],
+      ['scoring', 'its bold or blue markup is not closed'],
     ]);
     expect((cards.scoring as { rules: { id: string }[] }).rules.map((r) => r.id)).toEqual(['r1']);
   });
@@ -851,7 +945,7 @@ describe('verifyCards: the How to play lines', () => {
       reason: 'it is for no player count the card covers',
     });
   });
-  it('drops a line whose quote is not on its page, whose blue markup is not closed or whose text is not plain', () => {
+  it('drops a line whose quote is not on its page, whose markup is not closed or whose text is not plain', () => {
     const out = run([
       quoted('Nothing like this is written on the page at all.'),
       line({ text: 'Reach **30 points.', sources: [at(2, Q_END)] }),
@@ -860,7 +954,7 @@ describe('verifyCards: the How to play lines', () => {
     ]);
     expect((out.cards.howto as { lines: unknown[] }).lines).toHaveLength(1);
     expect(out.unsourced.map((u) => u.kind)).toEqual(['howto', 'howto', 'howto']);
-    expect(out.unsourced[1]!.reason).toBe('its blue markup is not closed');
+    expect(out.unsourced[1]!.reason).toBe('its bold or blue markup is not closed');
   });
   it('sorts a line’s counts, drops repeats, and keeps only 1 up to the most a card allows', () => {
     const max = CARD_BOUNDS.countsMax;
@@ -1084,6 +1178,24 @@ describe('cardsFrom', () => {
       }
       expect(coverage.howto).toContain('The draft has 2 of the 80 lines');
       expect(coverage.scoring).toContain('The draft has 2 of the 40 lines');
+    });
+    it('shows a part its own lines and facts that are too long', async () => {
+      const fact = `The youngest player goes first${' and first'.repeat(9)}.`;
+      const long = `Give each player a board and {5} tiles, ${'then '.repeat(12)}stop.`;
+      const setup = {
+        ...SETUP,
+        lines: [{ ...SETUP.lines[0], text: long }, SETUP.lines[1]],
+        starter: [{ ...SETUP.lines[0], text: fact }],
+      };
+      const model = vi.fn<AskCards>(async (_src, kinds) =>
+        reply({ [kinds[0]!]: kinds[0] === 'setup' ? setup : BODIES[kinds[0]!] }),
+      );
+      await cardsFrom(model, SRC, KINDS, { now: () => 1000, review: true });
+      const shown = Object.fromEntries(model.mock.calls.filter((c) => c[3]).map((c) => [c[1][0], c[4] ?? '']));
+      expect(shown.setup).toContain(
+        `<long-lines>\n- "${long}": 21 words, over 20: cut words first, then split it or use a list\n- "${fact}": 23 words, over 20: cut words first, then split it or use a list\n</long-lines>`,
+      );
+      expect([shown.scoring, shown.calculator, shown.howto].join()).not.toContain('<long-lines>');
     });
     it('shows nothing when every rule-like sentence is cited', async () => {
       const model = reviewing();
@@ -1359,14 +1471,31 @@ describe('verifyCards: How to play phases and lists', () => {
     expect(ten.map((l) => l.text)).toEqual(['Play passes to the left.\n9. Ninth step.\n10) Tenth step.']);
   });
 
-  it('holds a setup or scoring line to 240 characters, and reads its numbers as figures', () => {
-    const long = { ...SCORING.rules[0], text: `${SCORING.rules[0]!.text} ${'a'.repeat(250)}` };
-    expect(verify({ scoring: { rules: [long] } }, ['scoring']).unsourced[0].reason).toBe(
-      'the line is longer than 240 characters',
-    );
-    const stepped = { ...SCORING.rules[0], text: `${SCORING.rules[0]!.text}\n4. Then more.` };
-    expect(verify({ scoring: { rules: [stepped] } }, ['scoring']).unsourced[0].reason).toBe(
+  it('lets a setup step and a scoring rule number their steps and run to 400 characters, as a How to play line does', () => {
+    const listed = (text: string, n: number) => `${text}\n1. Take it.\n\n 2. ${'a'.repeat(n - text.length - 16)}`;
+    const step = (n: number) => ({ setup: { ...SETUP, lines: [{ ...SETUP.lines[0], text: listed('Set up:', n) }] } });
+    const rule = (n: number) => ({ scoring: { rules: [{ ...SCORING.rules[0], text: listed('Score:', n) }] } });
+    expect(verify(step(400), ['setup']).cards.setup!.lines[0]!.text).toEqual([
+      `Set up:\n1. Take it.\n2. ${'a'.repeat(377)}`,
+    ]);
+    expect(verify(rule(400), ['scoring']).cards.scoring!.rules[0]!.text).toMatch(/^Score:\n1\. Take it\.\n2\. a{378}$/);
+    for (const [answer, kind] of [
+      [step(401), 'setup'],
+      [rule(401), 'scoring'],
+    ] as const) {
+      expect(verify(answer, [kind]).unsourced[0]!.reason).toBe('the line is longer than 400 characters');
+    }
+    // Only the number that opens a step is no figure of the rule.
+    const figure = { ...SCORING.rules[0], text: `${SCORING.rules[0]!.text}\n1. Take 4 more.` };
+    expect(verify({ scoring: { rules: [figure] } }, ['scoring']).unsourced[0]!.reason).toBe(
       'its 4 is not in its quote',
+    );
+  });
+
+  it('drops a setup step whose bold is not closed', () => {
+    const step = { ...SETUP.lines[0], text: '**Boards. Give each player a board.' };
+    expect(verify({ setup: { ...SETUP, lines: [step] } }, ['setup']).unsourced[0]!.reason).toBe(
+      'its bold or blue markup is not closed',
     );
   });
 
@@ -1490,6 +1619,18 @@ describe('who starts and the timer, on a drafted setup card', () => {
     expect(card).toHaveProperty('teamNames', ['Blue', 'Red']);
     expect(card).not.toHaveProperty('startingTeam');
     expect(unsourced.map((u) => u.reason)).toEqual(['it does not name Blue, the first team']);
+  });
+
+  it('leaves out a sentence with a list or bold in it, which the page would draw as typed', () => {
+    for (const text of [
+      'The **youngest** goes first.',
+      'Going first:\n- The youngest player',
+      `The youngest${' ago'.repeat(60)}`,
+    ]) {
+      const { card, unsourced } = facts({ starter: [{ text, sources: [at(1, Q_FIRST)] }] });
+      expect(card).not.toHaveProperty('starter');
+      expect(unsourced.map((u) => u.reason)).toEqual(['it is not one plain sentence']);
+    }
   });
 
   it('leaves out a sentence the rulebook does not back', () => {
