@@ -77,7 +77,7 @@ describe('WishPage', () => {
     expect(screen.getByText(item.players)).toBeInTheDocument();
     expect(screen.getByText(item.dur)).toBeInTheDocument();
     expect(document.querySelectorAll('.kw-pill')).toHaveLength(item.kw.length);
-    expect(await screen.findByRole('button', { name: `Vote for ${item.name} (3 votes)` })).toHaveTextContent(
+    expect(await screen.findByRole('button', { name: `Vote · 3 votes for ${item.name}` })).toHaveTextContent(
       'Vote · 3',
     );
     expect(screen.getByRole('link', { name: `Buy ${item.name} on Amazon` })).toHaveAttribute(
@@ -117,16 +117,16 @@ describe('WishPage', () => {
   it('votes on a tap, and takes the vote back on a second', async () => {
     stubApi({ splendor: 3 });
     renderPage('splendor');
-    const vote = await screen.findByRole('button', { name: `Vote for ${item.name} (3 votes)` });
+    const vote = await screen.findByRole('button', { name: `Vote · 3 votes for ${item.name}` });
     await waitFor(() => expect(vote).toBeEnabled());
     fireEvent.click(vote);
-    expect(await screen.findByRole('button', { name: /^Voted for / })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: /^Voted · / })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('shows a vote already cast as voted', async () => {
     stubApi({ splendor: 1 }, ['splendor']);
     renderPage('splendor');
-    expect(await screen.findByRole('button', { name: `Voted for ${item.name} (1 vote)` })).toHaveTextContent(
+    expect(await screen.findByRole('button', { name: `Voted · 1 vote for ${item.name}` })).toHaveTextContent(
       'Voted · 1',
     );
   });

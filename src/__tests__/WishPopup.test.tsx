@@ -46,7 +46,7 @@ describe('WishPopup', () => {
     const { onVote } = renderPopup({ item: { ...base, suggestedBy: 'Robin' } });
     expect(screen.getByRole('dialog')).toHaveTextContent('Woodland war.');
     expect(screen.getByText('Suggested by Robin')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /^Vote for/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Vote · / }));
     expect(onVote).toHaveBeenCalledWith('root');
   });
 
@@ -61,7 +61,7 @@ describe('WishPopup', () => {
     });
     fireEvent.click(within(screen.getByRole('group', { name: 'Versions' })).getAllByRole('button')[1]!);
     expect(screen.getByRole('dialog')).toHaveTextContent('Otters arrive.');
-    fireEvent.click(screen.getByRole('button', { name: /^Vote for/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Vote · / }));
     expect(onVote).toHaveBeenCalledWith('root-riverfolk');
   });
 });

@@ -72,6 +72,6 @@ test("a wishlist game's arrow opens its own page, with Vote, Buy and Tutorial on
   await page.getByRole('link', { name: 'Open page for Splendor' }).click();
   await expect(page).toHaveURL(/\/wish\/splendor$/);
   await expect(page.getByRole('heading', { name: 'Splendor' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Vote for Splendor.*3 votes/ })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Vote · 3 votes for Splendor' })).toBeEnabled();
   await expect(page.getByRole('link', { name: 'Watch Splendor tutorial on YouTube' })).toBeVisible();
 });

@@ -13,14 +13,14 @@ describe('VoteButton', () => {
 
   it('keeps the verb beside the count once there are votes: "♡ Vote · 3"', () => {
     render(<VoteButton itemName="Splendor" voteCount={3} voted={false} onClick={() => {}} />);
-    const btn = screen.getByRole('button', { name: 'Vote for Splendor (3 votes)' });
+    const btn = screen.getByRole('button', { name: 'Vote · 3 votes for Splendor' });
     expect(btn).toHaveTextContent(/^♡Vote · 3$/);
     expect(btn).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('reads "♥ Voted · 5", filled and pressed, once this viewer has voted', () => {
     render(<VoteButton itemName="Splendor" voteCount={5} voted onClick={() => {}} />);
-    const btn = screen.getByRole('button', { name: 'Voted for Splendor (5 votes)' });
+    const btn = screen.getByRole('button', { name: 'Voted · 5 votes for Splendor' });
     expect(btn).toHaveTextContent(/^♥Voted · 5$/);
     expect(btn).toHaveAttribute('aria-pressed', 'true');
     expect(btn.className).toContain('vote-btn--on');
@@ -53,14 +53,14 @@ describe('VoteButton', () => {
 
   it('uses singular "vote" when count is 1', () => {
     render(<VoteButton itemName="Splendor" voteCount={1} voted={false} onClick={() => {}} />);
-    expect(screen.getByRole('button', { name: 'Vote for Splendor (1 vote)' })).toHaveTextContent('Vote · 1');
+    expect(screen.getByRole('button', { name: 'Vote · 1 vote for Splendor' })).toHaveTextContent('Vote · 1');
   });
 
   it('uses plural "votes" when count is 0 or greater than 1', () => {
     const { rerender } = render(<VoteButton itemName="Splendor" voteCount={0} voted={false} onClick={() => {}} />);
     expect(screen.getByRole('button', { name: 'Vote for Splendor (0 votes)' })).toBeInTheDocument();
     rerender(<VoteButton itemName="Splendor" voteCount={2} voted={false} onClick={() => {}} />);
-    expect(screen.getByRole('button', { name: 'Vote for Splendor (2 votes)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Vote · 2 votes for Splendor' })).toBeInTheDocument();
   });
 
   it('calls onClick when pressed', () => {
@@ -87,7 +87,7 @@ describe('VoteButton', () => {
     expect(btn).toHaveTextContent(/^♡$/);
     expect(btn).toHaveClass('vote-btn--compact');
     rerender(<VoteButton compact itemName="Splendor" voteCount={4} voted onClick={() => {}} />);
-    expect(screen.getByRole('button', { name: 'Voted for Splendor (4 votes)' })).toHaveTextContent(/^♥4$/);
+    expect(screen.getByRole('button', { name: 'Voted · 4 votes for Splendor' })).toHaveTextContent(/^♥4$/);
   });
   it('sits as a card’s full button by default, as a list row’s in a table', () => {
     const { rerender } = render(<VoteButton itemName="Splendor" voteCount={0} voted={false} onClick={() => {}} />);
