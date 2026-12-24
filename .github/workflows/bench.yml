@@ -1,21 +1,9 @@
-# The API's cold start, benched (#368): scripts/bench-cold.ts builds the
-# API as Vercel deploys it (`vercel build`, offline), then jbhirsh/ci's
-# probe/node starts the built function in nine fresh Node processes, each
-# serving one games request, and reads the cold phases from its own
-# Server-Timing (`loaded`, `deps`, `db-open`, `total`, their medians); three
-# profiled load-only runs name the slowest imports. Its settings are the
-# `probe-node` key in .github/ci.json. job-summary tracks the numbers as it
-# does the deployments' probe (smoke.yml): a PR's are compared with main's
-# push runs, and one slower than usual is marked in the report and the PR's
-# comment. The runs need no outside service: a local database, no Turso,
-# Google or Sentry (the build fetches Vercel's builder from npm).
+# Benches the API's cold start (#368). scripts/bench-cold.ts builds it as Vercel deploys it
+# (offline). Then jbhirsh/ci's probe/node takes medians from nine fresh processes' Server-Timing.
+# Settings: `probe-node` in .github/ci.json. PRs are compared with main's push runs.
 #
-# Not a required check, so its trigger-level `paths:` filter is allowed (a
-# filtered-out required check would wait forever): it runs on a PR that
-# changes what the API loads or how it's built, and on every push to main,
-# unfiltered, so main's history fills. A slow number never fails it; only a
-# measuring that broke does (the build, an answer that isn't 2xx or lacks
-# Server-Timing, a run that hangs).
+# No outside service: local database, no Turso, Google or Sentry. Not required, so `paths:`
+# is allowed. A slow number never fails it, only broken measuring.
 name: Cold-start bench
 
 on:
@@ -39,13 +27,9 @@ on:
   push:
     branches: [main]
 
-# Each run is grouped by its own commit, so none waits on, cancels or is
-# cancelled by another: a push to a PR lets the old head's bench finish
-# (about two minutes) rather than showing a Cancelled row in the PR's
-# checks, and every push to main reaches the history the PRs are compared
-# with. The reports are not a job here: job-reports.yml publishes them and
-# keeps the PR's comment when this workflow finishes (workflow_run), as for
-# CI and E2E, so their comment queue can't cancel anything in the PR's list.
+# Each run groups by its commit, so none cancels another; main's history fills. job-reports.yml
+# publishes reports and the PR comment on workflow_run, so their queue cancels nothing in the PR's
+# list. Slow numbers are marked as in smoke.yml.
 concurrency:
   group: bench-${{ github.sha }}
 
@@ -59,9 +43,7 @@ jobs:
   bench:
     name: Cold-start bench
     runs-on: ubuntu-latest
-    # Only a hang limit: the build takes about two minutes, and the runs
-    # wait on events (the server's listening line, each process's exit),
-    # each limited to the settings' `timeout`.
+    # Only a hang limit: the build takes about two minutes, and each wait has the settings' `timeout`.
     timeout-minutes: 15
     # contents to check out the app; actions for the job summary's steps
     # and earlier runs.
@@ -95,9 +77,7 @@ jobs:
         env:
           DEV_DB_PATH: ${{ github.workspace }}/.vercel/bench.db
 
-      # The job's summary and report, with the bench's numbers tracked
-      # against main's push runs (`measurements-history-event`), the
-      # results file written even when the bench fails.
+      # Summary and report, tracked against main's push runs; results are written even on failure.
       - name: Job summary
         if: ${{ !cancelled() }}
         uses: jbhirsh/ci/job-summary@main

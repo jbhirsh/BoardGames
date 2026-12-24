@@ -1,24 +1,13 @@
-# Fixes Dependabot's PRs: a failed check's mechanical breakage, then the
-# review threads Claude Review or the owner left. jbhirsh/ci's autofix
-# action does it (autofix/action.yml there says how); this repo's part is
-# the trigger below and "autofix" in .github/ci.json (the commands a fix
-# must pass), read from main.
+# Fixes Dependabot PRs: failed checks' mechanical breakage, then review threads. See
+# jbhirsh/ci's autofix/action.yml; here are the trigger and "autofix" in .github/ci.json,
+# read from main.
 name: Claude Auto-Fix PR Comments
 
 on:
   workflow_run:
-    # Must match the workflows' `name:`s exactly; a name that matches
-    # nothing silently stops autofix from running. "Claude Review"
-    # (claude-review.yml) leaves the review threads, and "CI" must be green
-    # before they are worked; the review fixer checks that state on every
-    # completion here, so whichever run comes last does the work. The rest
-    # are the other gating workflows a dependency bump can break; when one
-    # fails on a Dependabot PR, the CI fixer takes it.
-    # Every pull-request workflow belongs here unless "autofix.exempt" in
-    # .github/ci.json says why not: the CI fixer acts once no pull-request
-    # run on the head is still going, so the last to finish must wake it.
-    # CI's "Autofix triggers" step (jbhirsh/ci's autofix/check-triggers)
-    # fails a PR that leaves one out or names a workflow that doesn't exist.
+    # Names must match exactly, or autofix silently stops. Fixers act once no run is going, so the
+    # last to finish must wake them. List every PR workflow unless "autofix.exempt"; CI's "Autofix
+    # triggers" step checks it.
     workflows: ["CI", "Claude Review", "Mutation", "Rules Assistant Eval", "E2E", "Visual shots", "Cold-start bench"]
     types: [completed]
 
@@ -35,10 +24,9 @@ env:
 jobs:
   autofix:
     name: Auto-Fix Unresolved Review Comments
-    # Or a screenshot run a PR's job started, which names the PR in its title.
-    # The action leaves a person's PR alone, so this skips theirs without taking
-    # a runner. It runs for Dependabot's and the audit's branches, and for any
-    # run a bot started.
+    # Or a screenshot run a PR's job started, titled with the PR. The action
+    # leaves a person's PR alone, so skip theirs without a runner. Only
+    # Dependabot's and the audit's branches, and bot-started runs, pass.
     if: >-
       (github.event.workflow_run.event == 'pull_request' ||
       (github.event.workflow_run.event == 'workflow_dispatch' &&
@@ -59,9 +47,8 @@ jobs:
     steps:
       - uses: jbhirsh/ci/autofix@main
         with:
-          # Signs in by workload identity federation (the Anthropic Console's
-          # Workload identity): the job's OIDC token for a short-lived Claude
-          # API token, so no secret is stored. These IDs aren't secret.
+          # Workload identity federation: the job's OIDC token buys a short-lived Claude token, so no
+          # secret is stored. These IDs aren't secret.
           anthropic_federation_rule_id: fdrl_011yy4LgkpgNokhLaLnYCdhF
           anthropic_organization_id: 22970ab4-b9f2-4f4b-a7d7-d2e0bab4fcac
           anthropic_service_account_id: svac_012datm3gmcLfqiZFCNtjUX3

@@ -1,19 +1,9 @@
-# Mutation testing (StrykerJS), from the shared tooling in jbhirsh/ci: what
-# runs and why is in its mutation/action.yml; this app's settings are the
-# `mutation` key of .github/ci.json.
+# Mutation testing (StrykerJS) from jbhirsh/ci (mutation/action.yml); settings in
+# .github/ci.json's `mutation`. StrykerJS is required: keep the job name. PRs gate changed
+# lines on `break`; main pushes refresh the baseline.
 #
-#   - Pull requests: the lines the PR changed, gated on stryker.config.json's
-#     `break`. StrykerJS is a required check: keep the job's name.
-#   - Pushes to main: refresh main's baseline, incrementally; gates nothing.
-#
-# The monthly full sweep, saved as main's baseline, is mutation-sweep.yml.
-#
-# What's mutated (stryker.config.json's `mutate`, which can't hold comments):
-# the pure-logic layer (src/utils, the filter reducer, the api/ handlers) and
-# the components, where a surviving mutant is a missing assertion. The static
-# data, the entry points and the tests aren't. The StringLiteral mutator is off:
-# in TSX it mostly rewrites className, aria-label and placeholder strings, and
-# in the logic only error text, so it adds noise rather than missing tests.
+# Mutated: src/utils, filter reducer, api/ and components. The StringLiteral mutator is off:
+# noisy in TSX and error text.
 name: Mutation
 
 on:
@@ -24,10 +14,8 @@ on:
   push:
     branches: [main]
 
-# Queued, not cancelled: Stryker writes its results only when a run ends, so
-# a cancelled run saves nothing and the next starts over. A push made while
-# its PR's run is going waits, then re-tests only what it changed. GitHub
-# keeps one waiting run per group, the latest.
+# Queued, not cancelled: Stryker saves results only when a run ends. A waiting run then tests
+# only what changed; GitHub keeps one waiting run per group.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || 'merge' }}
   cancel-in-progress: false
@@ -42,10 +30,8 @@ jobs:
   mutation:
     name: StrykerJS
     runs-on: ubuntu-latest
-    # A PR mutates only its changed lines, but one touching most of the
-    # components can still mean many: the Tailwind migration's 77 files, run
-    # whole, came to 5,176 mutants and outran this cap at 52%. The cap only
-    # stops a hung run, so leave a big PR room to finish.
+    # Big PRs mutate thousands of lines (Tailwind's 77 files: 5,176 mutants, 52% done). This cap
+    # only stops hangs.
     timeout-minutes: 180
     steps:
       - uses: jbhirsh/ci/mutation@main

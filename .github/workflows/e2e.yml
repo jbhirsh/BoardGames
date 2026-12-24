@@ -1,34 +1,22 @@
-# End-to-end tests (Playwright): the production build, served by vite
-# preview, driven in WebKit (Safari's engine) on a desktop and on an iPhone
-# through the flows people use: browsing and filtering the collection, the
-# wishlist and its votes, the random picker, a rules page and its assistant,
-# the score calculator and the word checker. The screenshots visual review
-# compares are Visual shots (visual-shots.yml), which runs beside this on
-# machines of its own: a pull request's run of it is started by the first job
-# here.
+# Playwright end-to-end tests: the vite preview production build in WebKit (Safari), desktop and
+# iPhone, through people's flows. Visual review's screenshots are visual-shots.yml, which the first
+# job starts.
 #
-# Every /api call is stubbed (e2e/fixtures.ts, which also aborts any request
-# off the preview origin) and a spec that needs the dictionary API stubs it
-# itself, so the tests need no secrets and touch no live service. Only the
-# first job holds the CI app's key, and it checks nothing out.
+# /api calls are stubbed (e2e/fixtures.ts, which aborts other origins), so no secrets or live
+# services. Only the first job holds the CI app's key.
 #
-# It also runs on every push to main, so the job's report (jbhirsh/ci's
-# job-summary) has main's runs to compare a pull request's with. It writes
-# one thing back: the screenshot run's status.
+# Also runs on main pushes, for job-summary comparisons.
 name: E2E
 
 on:
-  # No `paths:` filter: E2E Tests (Playwright) is a required status check on
-  # main, and a workflow skipped by path filtering never reports, which
-  # leaves the PR pending forever. Nor a `branches:` filter on pull_request: a
-  # stacked PR's base is another branch, and the same rule applies.
+  # No `paths:` filter: this required check would wait forever if skipped. No `branches:`
+  # filter either, as a stacked PR's base is another branch.
   pull_request:
   push:
     branches: [main]
 
-# Only a PR's run is superseded by its next push. Each push to main has a
-# group of its own, so none is cancelled or dropped while waiting (GitHub
-# keeps one waiting run per group): each commit on main keeps its report.
+# Only PR runs are superseded. Each main commit has its own group, as GitHub keeps one waiting
+# run per group, so each keeps its report.
 concurrency:
   group: >-
     e2e-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number)
@@ -42,11 +30,8 @@ permissions:
   contents: read
 
 jobs:
-  # Whether the PR can change a screen (jbhirsh/ci's ui-scope: false only when
-  # every file it changes is one no browser loads, such as the API, a script,
-  # a unit test or a document). The job below skips on false; a skipped job
-  # passes its required check, which a trigger-level `paths:` filter would
-  # leave waiting forever. A push to main and a run by hand always run.
+  # Whether the PR can change a screen (jbhirsh/ci's ui-scope). A skipped job passes its required
+  # check, unlike a `paths:` filter. Main pushes and manual runs always run.
   scope:
     name: Does the PR touch the UI
     runs-on: ubuntu-latest
@@ -60,14 +45,9 @@ jobs:
       - id: scope
         uses: jbhirsh/ci/ui-scope@main
 
-      # The PR's screenshot run (visual-shots.yml), started from here so it
-      # shows one row, its status, not a row for each part. No job of its own,
-      # which would be a row, and none of these steps fails this one: E2E
-      # skips when it fails, and a skipped job passes. A run that didn't start
-      # leaves the required status failing. The CI app's token, since a run the
-      # Actions token starts wakes nothing after it (visual review, job
-      # reports, autofix). Dependabot's runs read the key from Dependabot's
-      # secrets. A fork's PR has neither, and gets no status.
+      # Starts visual-shots.yml: one status row. These steps never fail this job, as E2E skips then. An unstarted run leaves that status failing.
+      # Needs the CI app's token (Actions-token runs wake nothing). Dependabot reads its own secrets;
+      # forks get no status.
       - name: Sign in to the CI app
         id: app
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
@@ -131,10 +111,8 @@ jobs:
       - name: Install browsers
         uses: jbhirsh/ci/playwright-install@main
 
-      # What a slow or flaky run's report is worth seeing beside its tests:
-      # the Playwright release and the browsers it drove, with their
-      # versions (a dry run prints them, without installing anything). Never
-      # fails the job: a missing note only leaves the report without it.
+      # Records Playwright and browser versions for the report (a dry run installs nothing). Never
+      # fails the job.
       - name: Read the Playwright and browser versions
         id: playwright
         continue-on-error: true
@@ -167,10 +145,7 @@ jobs:
             test-results/
           retention-days: 14
 
-      # The job's summary and report (jbhirsh/ci's job-summary): its steps
-      # and tests (each named with its Playwright project) beside its recent
-      # runs, published on the repository's Pages by the Job reports workflow
-      # (job-reports.yml).
+      # Summary and report (jbhirsh/ci's job-summary), published to Pages by job-reports.yml.
       - name: Job summary
         if: ${{ !cancelled() }}
         uses: jbhirsh/ci/job-summary@main

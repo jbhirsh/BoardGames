@@ -1,40 +1,10 @@
 name: Deployment Smoke Test
 
-# Two triggers; the smoke test runs on both, the performance probe on
-# deployments only:
+# Smoke-tests each successful Vercel deployment (catching module-load crashes like #26), and
+# production twice daily (revoked keys, retired models, outages). The performance probe (#354)
+# runs on deployments only.
 #
-# 1. deployment_status — Vercel reports every deployment (preview and
-#    production) back to GitHub. When one succeeds, probe the deployed API.
-#    This exercises the compiled functions in the actual Vercel runtime — the
-#    layer unit tests, tsc, and the golden-set eval never touch — so a function
-#    that crashes at module load (e.g. the extensionless ESM import that broke
-#    production in #26) turns into a red check on the PR instead of a silent
-#    500 for users.
-#
-# 2. schedule — the same probes run against production twice a day, catching
-#    drift between deploys: revoked/quota-exhausted API keys, model
-#    retirements, or provider outages. The chat probe asks about the
-#    collection's smallest rulebook (cranium, ~5 KB of grounding text), under
-#    a cent of Claude usage a run (counted in the chat's own spend budget),
-#    and Actions minutes are free on public repos.
-#
-# A preview's chat probe asks no model: previews deploy many times a day and
-# share a $1 a month chat budget (api/_lib/spend.ts). It asks about a game
-# with no rulebook instead, which reaches the function and its database and
-# answers 404.
-#
-# The performance probe (perf-probe, jbhirsh/ci's probe/web, #354) runs on
-# deployments only, before the smoke test: it loads the app's pages in
-# WebKit and reads each API response's Server-Timing, cold and warm, so
-# each deployment's numbers don't wait for visitors. It goes first because
-# the smoke test's curls would otherwise make the deployment's first
-# request, and the probe would almost never see a cold start. A scheduled
-# run has no probe: production is always warm by then.
-#
-# Preview deployments sit behind Vercel Authentication, so the request sends
-# the project's Protection Bypass for Automation secret
-# (VERCEL_AUTOMATION_BYPASS_SECRET). Without it, preview smoke tests fail
-# loudly (401) by design rather than pretending coverage exists.
+# Previews send VERCEL_AUTOMATION_BYPASS_SECRET; without it they fail 401 by design.
 
 on:
   deployment_status:
@@ -42,32 +12,19 @@ on:
     - cron: "17 5,17 * * *"
   workflow_dispatch:
 
-# The smoke test only curls public URLs and reads one secret, so it needs
-# no repo token; each job that needs one asks for its own.
+# Curls public URLs with one secret, so no repo token; each job asks for its own.
 permissions: {}
 
 jobs:
-  # Not a required check: a slow number never fails it, only a measuring
-  # that broke (a listed response with no Server-Timing, not 2xx, never
-  # made). Its settings are the `probe` key in .github/ci.json (jbhirsh/ci's
-  # probe/settings.ts says what each does): it loads the home page and
-  # times its Games and Session requests; WishlistVotes is listed so that a
-  # cold flag it carries is named, but not timed, as the page makes it only
-  # when the wishlist has entries. On the cold load Games goes first
-  # (`coldFirst`): the page's other API calls wait until its own wait ends,
-  # so Games is the first API call a fresh instance receives (jbhirsh/ci#186);
-  # Session, held on that load, is left out of it and timed warm only. It
-  # sends `x-synthetic: probe` on its requests to the deployment, so its
-  # traces are marked as synthetic. A deployment that isn't a success has
-  # nothing to probe.
+  # Not required: only broken measuring fails it. Settings: `probe` in .github/ci.json. Games
+  # loads first (`coldFirst`, jbhirsh/ci#186), Session is timed warm only, WishlistVotes is only
+  # named. Requests say `x-synthetic: probe`.
   perf-probe:
     name: Performance probe
     if: github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success'
     runs-on: ubuntu-latest
-    # Only a hang limit: the probe waits on events and moves on as soon as
-    # they happen, each wait limited to the settings' `timeout` (60 s). The
-    # required API smoke test waits for this job, so this is also the most
-    # it holds that check up: 10 minutes, on a deployment that hangs.
+    # Only a hang limit. The required smoke test waits for this job, so a hang delays it at most
+    # 10 minutes.
     timeout-minutes: 10
     # contents to check out the app's settings and lockfile; actions for
     # the job summary's steps and earlier runs.
@@ -83,11 +40,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # Production only reads: only GET and HEAD and the settings' `reads`
-      # go out, and anything else is aborted before it leaves the browser.
-      # Vercel names its environments Preview and Production. The bypass
-      # secret goes only to a host the settings' `hosts` allow, over https,
-      # and never on a browser request (probe/web/action.yml says how).
+      # Production is read-only: only GET, HEAD and the settings' `reads`; the rest is aborted. The
+      # bypass secret goes only to allowed `hosts`, over https.
       - name: Probe the deployment
         id: probe
         uses: jbhirsh/ci/probe/web@main
@@ -96,11 +50,8 @@ jobs:
           environment: ${{ github.event.deployment_status.environment == 'Preview' && 'preview' || 'production' }}
           bypass-secret: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
 
-      # The job's summary and report (jbhirsh/ci's job-summary), with the
-      # probe's measurements tracked against main's earlier deployments
-      # (`measurements`, the probe's results file, written even when the
-      # probe fails), published on the repository's Pages by the reports
-      # job below.
+      # Summary and report, probe measurements tracked against main's earlier deployments, written
+      # even on failure; the reports job publishes to Pages.
       - name: Job summary
         if: ${{ !cancelled() }}
         uses: jbhirsh/ci/job-summary@main
@@ -109,16 +60,9 @@ jobs:
           measurements: ${{ steps.probe.outputs.results }}
 
   api-smoke:
-    # A deployment that isn't a success (pending, failure, error) skips
-    # this job, and a skipped check passes, so its run takes another name
-    # and never stands in for the required "API smoke test". A failed
-    # deploy is reported by the required Vercel check.
-    #
-    # It waits for the performance probe (at most its 10 minutes), so the
-    # probe makes the deployment's first request, but runs whatever the
-    # probe did: !cancelled() runs it when the probe failed, and when it was
-    # skipped (a scheduled or manual run). Its name stays, so the branch
-    # rule's required check is unchanged.
+    # Non-success deployments skip, under another name so they never satisfy the required "API smoke
+    # test". !cancelled() runs it even if the probe (which goes first, for the cold start) failed or
+    # skipped.
     name: ${{ (github.event_name != 'deployment_status' || github.event.deployment_status.state == 'success') && 'API smoke test' || 'API smoke test (not deployed)' }}
     needs: perf-probe
     if: ${{ !cancelled() && (github.event_name != 'deployment_status' || github.event.deployment_status.state == 'success') }}
@@ -131,11 +75,8 @@ jobs:
           VERCEL_BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: |
           set -u
-          # A deployment event must carry its own URL — falling back to
-          # production here would probe the wrong deployment and report a
-          # green check for one that was never tested. Only the scheduled and
-          # manual triggers (which have no event URL by nature) target
-          # production.
+          # A deployment event must carry its own URL; falling back to production would pass an untested
+          # deployment. Only scheduled and manual runs target production.
           if [ "$GITHUB_EVENT_NAME" = "deployment_status" ] && [ -z "$TARGET_URL" ]; then
             echo "::error::deployment_status event carried no environment_url; cannot smoke-test"
             exit 1
@@ -152,9 +93,7 @@ jobs:
             *) echo "::error::refusing to smoke-test unexpected host: $host"; exit 1 ;;
           esac
 
-          # Every request says it's the smoke test's, so the API's traces
-          # mark it as synthetic (#354), apart from visitors' and the
-          # performance probe's (x-synthetic: probe).
+          # Marks requests as synthetic (#354), apart from visitors' and the probe's.
           curl_args=(-H 'x-synthetic: smoke')
           if [ -n "$VERCEL_BYPASS" ]; then
             curl_args+=(-H "x-vercel-protection-bypass: $VERCEL_BYPASS")
@@ -162,14 +101,9 @@ jobs:
             echo "::warning::VERCEL_AUTOMATION_BYPASS_SECRET is not set; protected preview deployments will 401. See the comment at the top of this workflow."
           fi
 
-          # probe <label> <expected-substring-or-empty> <curl args...>
-          # Passes when the response is HTTP 200, non-empty, free of '"error"',
-          # and (if given) contains the expected substring. One try, with no
-          # pause: curl's 90 s limit covers a cold start. Only the chat probe
-          # tries once more at once, when Claude (a third party) failed: the
-          # API answers every Claude failure with a 500 "Failed to generate
-          # response" (api/_resolvers/chat.ts). Its 429s and 503s are our own
-          # limiters, which a retry mustn't paper over (jbhirsh/ci#58).
+          # `probe <label> <expected-or-empty> <curl args...>`: HTTP 200, no '"error"'. One try; curl's
+          # 90 s covers a cold start. Only chat retries, on Claude's 500. A retry mustn't hide our
+          # limiters' 429s and 503s (jbhirsh/ci#58).
           probe() {
             local label="$1"; shift
             local expect="$1"; shift
@@ -190,16 +124,15 @@ jobs:
           }
 
           fail=0
-          # The API is GraphQL at /api/graphql (api/graphql.ts): the rules chat
-          # is a subscription answered as server-sent events, each chunk a
-          # "next" event naming askRules; votes are a query. Both are JSON
-          # POSTs, as every POST to it must be. The votes probe asks about an
-          # id no game has (`smoke-probe`), which counts 0 whatever the owner
-          # removes. The games query goes over GET, with Yoga's CSRF header.
+          # GraphQL at /api/graphql: the rules chat is a server-sent events subscription. Every POST must
+          # be JSON. The votes probe's id (`smoke-probe`) always counts 0. Games is a GET with Yoga's
+          # CSRF header.
           chat_query='subscription Smoke($slug: String!, $message: String!) { askRules(slug: $slug, message: $message) }'
           chat_body() {
             printf '{"query":"%s","variables":{"slug":"%s","message":"How many players can play this game?"}}' "$chat_query" "$1"
           }
+          # Previews share a $1 monthly chat budget (api/_lib/spend.ts), so ask about no rulebook: 404.
+          # Production asks about the smallest rulebook (cranium, ~5 KB), under a cent a run.
           if [ "$ENVIRONMENT" = "Preview" ]; then
             code=$(curl -sS -o body.txt -w '%{http_code}' --max-time 90 "${curl_args[@]}" -X POST "$TARGET_URL/api/graphql" \
               -H 'Content-Type: application/json' -H 'Accept: text/event-stream' -d "$(chat_body smoke-probe)") || code=000
@@ -219,16 +152,11 @@ jobs:
             -d '{"query":"query Smoke { wishlistVotes(ids: [\"smoke-probe\"]) { counts { id count } } }"}' || fail=1
           probe "games" '"wishlist"' -H 'x-graphql-yoga-csrf: 1' \
             "$TARGET_URL/api/graphql?operationName=Games&query=query%20Games%20%7B%20games%20%7B%20wishlist%20%7B%20id%20%7D%20%7D%20%7D" || fail=1
-          # Sign-in (Better Auth, api/_auth.ts) answers at /api/auth/*, which
-          # vercel.json rewrites to the same function: its health check
-          # proves the routing, the runtime database client's import, the
-          # database's environment check and the deploy's sign-in settings,
-          # none of which a preview can show by finishing a Google sign-in
-          # (that goes through production). The session query, with a
-          # session cookie that names nothing, has the owner check read it;
-          # that counts a failure as signed out (reported to Sentry), so the
-          # health check is the one that fails on a broken sign-in.
+          # Sign-in (api/_auth.ts) at /api/auth/*, rewritten to the same function. Its health check proves
+          # routing, database client import, environment check and sign-in settings, which previews
+          # can't show by signing in.
           probe "auth" '"ok":true' "$TARGET_URL/api/auth/ok" || fail=1
+          # A broken sign-in reads as signed out here, so the health check above is what fails on it.
           probe "session" '"admin":false' -X POST "$TARGET_URL/api/graphql" \
             -H 'Content-Type: application/json' -H 'Cookie: __Secure-better-auth.session_token=smoke.test' \
             -d '{"query":"query Smoke { session { admin } }"}' || fail=1

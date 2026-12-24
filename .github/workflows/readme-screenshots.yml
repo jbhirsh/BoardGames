@@ -1,25 +1,8 @@
-# Keeps the README's screenshots (docs/screenshots/) in step with the app.
-# After a change that can alter how the app looks reaches main, it takes
-# them again (e2e/readme.shots.ts: the production build, every /api call
-# and the dictionary stubbed), and jbhirsh/ci's readme-screenshots actions
-# replace those that visibly changed (over 0.5% of pixels) in one PR from
-# bot/readme-screenshots, with auto-merge on: branch protection blocks a
-# push to main, and the PR still runs every required check.
+# Keeps docs/screenshots/ current. Main pushes changing what they show (`shows` in ci.json)
+# retake them (e2e/readme.shots.ts). Visibly changed ones (over 0.5% of pixels) go in an
+# auto-merge PR from bot/readme-screenshots. With no changes, it closes or updates that PR.
 #
-# Every push to main starts it, and the capture job decides: if anything
-# the screenshots show (`readme-screenshots.shows` in .github/ci.json: the
-# app, the capture spec and what it uses, the dependencies) changed since
-# the last run that finished, it takes them again. With screenshots that
-# changed, the publish job opens or rebuilds the bot PR on the latest main;
-# with none, it closes an open one, whose pictures are stale. With nothing
-# to retake, it only brings an open bot PR up to date with main, so it never
-# sits behind it while main requires branches to be up to date.
-#
-# Two jobs, so the token that can open PRs never meets npm: capture runs
-# npm, the build and Playwright with read-only permissions and no
-# credentials kept, and hands the changed screenshots over as an artifact;
-# publish runs no npm, with BOT_PR_TOKEN (the publish action's `token` input
-# says why it's needed and what it falls back to).
+# Two jobs, so the PR-opening token (BOT_PR_TOKEN) never meets npm.
 name: README screenshots
 
 on:
@@ -37,8 +20,7 @@ permissions:
 jobs:
   capture:
     name: Take the README screenshots
-    # Only main: a dispatch from another branch would put that branch's
-    # look in a PR set to merge itself into main.
+    # Only main: another branch's look would self-merge into main.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
