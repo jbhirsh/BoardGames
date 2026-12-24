@@ -54,9 +54,18 @@ describe('which pad shows', () => {
     expect(localStorage.getItem('gameroom:score:card:card-deck.hearts')).not.toBeNull();
   });
 
-  it('is the one in code for a game that has one, whatever is approved', () => {
+  it('is the one in code for a game that has one, with the approved rules on it', () => {
     show(stored('dominion'), '/score/dominion');
-    expect(isStored()).toBe(false);
+    // A stored scoreboard would ask for 500 points; Dominion's own pad is up, with the stored rules.
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(screen.getByLabelText(/Estates/)).toBeInTheDocument();
+    expect(isStored()).toBe(true);
+  });
+
+  it('shows the one in code with no rules card while nothing is approved for it', () => {
+    show(new Map(), '/score/dominion');
+    expect(screen.getByRole('button', { name: 'Start' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Scoring rules' })).toBeNull();
   });
 
   it('keeps a team or category pad’s game under the card’s own key', () => {

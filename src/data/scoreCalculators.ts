@@ -1,7 +1,7 @@
 /**
  * The score pads written in code, at /score/<slug>: the ones whose screens no
  * stored card can draw. Each is this entry plus a pure scoring module in
- * src/utils:
+ * src/utils, with its Scoring Rules from the approved card:
  *   - 7 Wonders: a player at a time, then a sheet (utils/sevenWonders.ts).
  *   - Ticket to Ride (the US map and Europe) and Dominion (with Intrigue):
  *     the same, counting what's on the table at the end

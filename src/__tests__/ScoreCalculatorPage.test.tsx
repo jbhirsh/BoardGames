@@ -3,6 +3,7 @@ import { screen, fireEvent, within, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import { mountPad, showResults } from './helpers/startPad';
+import { CollectionFixture } from './helpers/GamesFixture';
 import { removeLast } from './helpers/removeLast';
 
 // The pads ask through useConfirm (a sheet); these tests are about what each pad asks and does with the answer, so the sheet is answered by window.confirm's spy. The sheet itself is ConfirmSheet.test.tsx's.
@@ -17,11 +18,13 @@ vi.mock('../components/ConfirmSheet', () => ({
 
 function renderPage(path = '/score/7-wonders', start = true) {
   return mountPad(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/score/:slug" element={<ScoreCalculatorPage />} />
-      </Routes>
-    </MemoryRouter>,
+    <CollectionFixture>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/score/:slug" element={<ScoreCalculatorPage />} />
+        </Routes>
+      </MemoryRouter>
+    </CollectionFixture>,
     { start },
   );
 }
@@ -196,7 +199,11 @@ describe('ScoreCalculatorPage', () => {
     expect(within(sheet).getByRole('columnheader', { name: 'Player 2' }).querySelector('svg')).not.toBeNull();
     expect(within(sheet).getByRole('columnheader', { name: 'Player 1' }).querySelector('svg')).toBeNull();
     expect(screen.queryByText(/tie on \d+ VP/)).not.toBeInTheDocument();
-    expect(screen.getByText('A tie on points goes to the player with more coins')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'A tie on victory points goes to the tied player with the most coins in their treasury; a tie on coins is not broken further.',
+      ),
+    ).toBeInTheDocument();
   });
 
   function playerScores(values: Record<string, string>) {

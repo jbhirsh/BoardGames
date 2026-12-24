@@ -552,13 +552,13 @@ describe('the cards of a game with a pad in code (#575)', () => {
     expect(within(part(sheet, 'Setup')).getByRole('button', { name: 'Generate Setup' })).toBeVisible();
   });
 
-  it('says a pad in code has neither scoring card on it', () => {
+  it('says a pad in code leaves only the Score Calculator off it', () => {
     const sheet = review(
       [owner('scoring', 'approved', SCORING), owner('calculator', 'approved', SHEET)],
       [],
       'dominion',
     );
-    expect(within(part(sheet, 'Scoring Rules')).getByText('Approved · not on the pad')).toBeVisible();
+    expect(within(part(sheet, 'Scoring Rules')).queryByText(/not on the pad/)).toBeNull();
     expect(within(part(sheet, 'Score Calculator')).getByText('Approved · not on the pad')).toBeVisible();
   });
 
@@ -614,7 +614,7 @@ describe('the cards of a game with a pad in code (#575)', () => {
   });
 
   it.each([
-    ['dominion', 'Saved. The pad keeps its own rules.'],
+    ['dominion', 'Saved. Visitors now see Scoring Rules.'],
     ['azul-test', 'Saved. Visitors now see Scoring Rules.'],
   ])('says after approving the rules of %s what visitors now see', async (gameId, said) => {
     const draft = owner('scoring', 'draft', SCORING);
@@ -624,6 +624,16 @@ describe('the cards of a game with a pad in code (#575)', () => {
     open(sheet, 'Scoring Rules');
     fireEvent.click(within(part(sheet, 'Scoring Rules')).getByRole('button', { name: 'Approve rules' }));
     expect(await within(sheet).findByText(said)).toBeVisible();
+  });
+
+  it('says a pad in code keeps its own scoring after approving its calculator alone', async () => {
+    const draft = owner('calculator', 'draft', SHEET);
+    api.saveCard.mockReset();
+    api.saveCard.mockResolvedValue({ ok: true, data: { ...draft, status: 'approved' } });
+    const sheet = review([draft], [], 'dominion');
+    open(sheet, 'Score Calculator');
+    fireEvent.click(within(part(sheet, 'Score Calculator')).getByRole('button', { name: /^Approve/ }));
+    expect(await within(sheet).findByText('Saved. The pad keeps its own scoring.')).toBeVisible();
   });
 
   it('says visitors see How to play, which no pad in code holds back', async () => {

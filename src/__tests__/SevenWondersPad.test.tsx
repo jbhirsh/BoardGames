@@ -3,6 +3,9 @@ import { screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, type Location } from 'react-router';
 import SevenWondersPad from '../components/SevenWondersPad';
 import { mountPad, showResults } from './helpers/startPad';
+import { CollectionFixture } from './helpers/GamesFixture';
+import { SCORE_PAD_CARDS } from '../../test-fixtures/scorePadCards';
+import type { ScoringJson } from '../data/gameCards';
 
 // 7 Wonders' score pad: what its form and Results sheet draw, and which
 // saved games it takes back. Its scoring is in sevenWonders.test.ts.
@@ -18,9 +21,11 @@ const blankPlayer = (id: number, name: string, over: Record<string, string> = {}
 
 const renderPad = (start = true) =>
   mountPad(
-    <MemoryRouter>
-      <SevenWondersPad />
-    </MemoryRouter>,
+    <CollectionFixture>
+      <MemoryRouter>
+        <SevenWondersPad />
+      </MemoryRouter>
+    </CollectionFixture>,
     { start },
   );
 const type = (id: string, value: string) =>
@@ -108,12 +113,14 @@ describe('SevenWondersPad', () => {
       return null;
     };
     mountPad(
-      <MemoryRouter initialEntries={['/score/7-wonders']}>
-        <Routes>
-          <Route path="/score/:slug" element={<SevenWondersPad />} />
-          <Route path="/rules/:slug" element={<Spy />} />
-        </Routes>
-      </MemoryRouter>,
+      <CollectionFixture>
+        <MemoryRouter initialEntries={['/score/7-wonders']}>
+          <Routes>
+            <Route path="/score/:slug" element={<SevenWondersPad />} />
+            <Route path="/rules/:slug" element={<Spy />} />
+          </Routes>
+        </MemoryRouter>
+      </CollectionFixture>,
       { start: true },
     );
     showResults();
@@ -121,7 +128,7 @@ describe('SevenWondersPad', () => {
     fireEvent.click(screen.getAllByRole('link', { name: 'Rulebook, p.6' })[0]!);
     expect(seen).toEqual({
       backTo: '/score/7-wonders',
-      quote: 'Each player adds their Victory and Defeat tokens (this total can be negative !).',
+      quote: expect.stringContaining('the player with the most coins in his or her treasury is the winner') as string,
     });
   });
 
@@ -152,18 +159,17 @@ describe('SevenWondersPad', () => {
     showResults();
     fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
     const rules = screen.getByRole('region', { name: 'Scoring rules' });
-    expect(within(rules).getAllByRole('listitem')).toHaveLength(8);
-    for (const word of ['Military', 'Treasury', 'Wonder', 'Civilian', 'Science', 'Commercial', 'Guilds']) {
+    for (const word of ['Military', 'Treasury', 'Wonder', 'Civilian', 'Science', 'Commercial', 'Guild']) {
       expect(rules).toHaveTextContent(word);
     }
-    expect(within(rules).getAllByRole('link', { name: 'Rulebook, p.6' })).toHaveLength(8);
+    const card = JSON.parse(SCORE_PAD_CARDS.find((c) => c.gameId === '7-wonders')!.body) as ScoringJson;
+    expect(within(rules).getAllByRole('listitem')).toHaveLength(card.rules.length);
   });
 
   it('says nothing of ties, and crowns nobody, before anyone has scored', () => {
     renderPad();
     showResults();
-    expect(screen.getByText('A tie on points goes to the player with more coins')).toBeInTheDocument();
-    expect(document.querySelectorAll('p')).toHaveLength(0);
+    expect(screen.getByRole('region', { name: 'Results' }).querySelectorAll('p')).toHaveLength(0);
     expect(screen.getByRole('table')).not.toHaveTextContent('1st');
   });
 

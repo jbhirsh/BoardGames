@@ -11,6 +11,7 @@ import {
 import { cleanInput, isBoxText, num } from '../utils/scoreInput';
 import PlayerScorePad, { ScoreSheet, type PadPlayer } from './PlayerScorePad';
 import ScoreInput from './ScoreInput';
+import { useScoringLines } from '../hooks/useScoringLines';
 import { ScoreIcon, type ScoreIconKind } from './ScoreIcons';
 import type { CSSProperties } from 'react';
 import {
@@ -246,52 +247,6 @@ function Results({ players }: { players: PlayerScores[] }) {
   );
 }
 
-/** How the game is scored, from the rulebook's "Totalling the points" and "End of the Game" (p. 6). */
-const SCORING_RULES = [
-  {
-    text: 'Military: add up your Victory and Defeat tokens (the total can be negative)',
-    page: 6,
-    quote: 'Each player adds their Victory and Defeat tokens (this total can be negative !).',
-  },
-  {
-    text: 'Treasury: 1 point for every 3 coins; leftover coins score nothing',
-    page: 6,
-    quote:
-      'For every 3 coins in their possession at the end of the game, players score 1 victory point. Leftover coins score no points.',
-  },
-  {
-    text: 'Wonder: the points on each stage you built',
-    page: 6,
-    quote: 'Each player then adds to their score the victory points from their wonder.',
-  },
-  {
-    text: 'Civilian: the points printed on each blue card',
-    page: 6,
-    quote:
-      'Each player adds the victory points of their Civilian structures. This amount is indicated on each Civilian structure.',
-  },
-  {
-    text: 'Science: each symbol scores its count squared, plus 7 for every set of 3 different symbols',
-    page: 6,
-    quote: 'the number of points gained is equal to the number of symbols squared.',
-  },
-  {
-    text: 'Commercial: some Age III yellow cards score points',
-    page: 6,
-    quote: 'Some commercial structures from Age III grant victory points.',
-  },
-  {
-    text: 'Guilds: points depend on your city and your two neighbours',
-    page: 6,
-    quote: 'Each Guild is worth a number of victory points depending on the',
-  },
-  {
-    text: 'A tie on points goes to the player with more coins',
-    page: 6,
-    quote: 'In case of a tie, the player with the most coins in his or her treasury is the winner.',
-  },
-];
-
 /**
  * 7 Wonders' pad: a box for each category, VP for the pad's points and
  * coins for Treasury, the science boxes showing none, since their icons
@@ -302,6 +257,7 @@ const SCORING_RULES = [
  * points going to the player with more coins.
  */
 export default function SevenWondersPad() {
+  const lines = useScoringLines('7-wonders');
   return (
     <PlayerScorePad<PlayerScores>
       storageKey="gameroom:score:7-wonders"
@@ -314,7 +270,7 @@ export default function SevenWondersPad() {
       total={(p) => breakdown(tally(p)).total}
       unit="VP"
       results={(players) => <Results players={players} />}
-      rules={{ lines: SCORING_RULES, slug: '7-wonders' }}
+      rules={{ lines, slug: '7-wonders' }}
     />
   );
 }
