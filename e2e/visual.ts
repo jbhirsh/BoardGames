@@ -1117,6 +1117,14 @@ group('GAMES_STATES', [
     },
   },
   {
+    name: 'timer-failed',
+    open: async (page) => {
+      await gamesFail(page);
+      await page.goto('/timer/poetry-for-neanderthals');
+      await expect(page.getByText("The timer didn't load.", { exact: false })).toBeVisible();
+    },
+  },
+  {
     // The pad works from code; only its header waits.
     name: 'score-loading',
     open: async (page) => {

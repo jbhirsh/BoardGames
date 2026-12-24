@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { readCards, tableFactsOf, timerPathOf } from '../data/gameCards';
+import { firstPathOf, readCards, tableFactsOf, timerPathOf } from '../data/gameCards';
 import { SETUP_CARDS } from '../../test-fixtures/setupCards';
 
 const CARDS = readCards(SETUP_CARDS);
@@ -54,5 +54,18 @@ describe('timerPathOf', () => {
     const games = readCards([timed('taboo', 60)]);
     expect(timerPathOf(games, 'taboo', 'party')).toBe('/timer/taboo');
     expect(timerPathOf(games, 'taboo')).toBe('/timer/taboo');
+  });
+});
+
+describe('firstPathOf', () => {
+  it('names a tab only when it has a setup card of its own', () => {
+    const card = SETUP_CARDS.find((c) => c.gameId === 'catan')!;
+    const cards = readCards([{ ...card, gameId: 'catan.seafarers' }]);
+    expect(firstPathOf(cards, 'catan', 'seafarers')).toBe('/first/catan?game=seafarers');
+    expect(firstPathOf(cards, 'catan', 'cities')).toBe('/first/catan');
+    expect(firstPathOf(cards, 'catan', undefined)).toBe('/first/catan');
+    expect(firstPathOf(undefined, 'catan', 'seafarers')).toBe('/first/catan');
+    const scoreOnly = new Map([['catan.cities', {}]]);
+    expect(firstPathOf(scoreOnly, 'catan', 'cities')).toBe('/first/catan');
   });
 });

@@ -3,7 +3,7 @@ import { useGames } from '../context/useGames';
 import { tableFactsOf, timerPathOf, type TableFacts } from '../data/gameCards';
 import { useFillHeight } from '../hooks/useFillHeight';
 import { useWakeLock } from '../hooks/useWakeLock';
-import { rulebookPath } from '../utils/rulebooks';
+import { cardBooks, rulebookPath } from '../utils/rulebooks';
 import { findGame } from '../utils/subPages';
 import FirstPlayerPicker, { type FirstPlayerRule } from './FirstPlayerPicker';
 import PageHeader from './PageHeader';
@@ -46,7 +46,7 @@ function startingRule({ startingTeam, teamNames }: TableFacts): FirstPlayerRule 
 }
 
 function GamesFirstPlayer({ slug }: { slug: string }) {
-  // A Card Deck game's own page links here with ?game=<its slug>, which decides whether Team is offered.
+  // ?game= names a tab or a Card Deck game. This page reads its setup card, where it has one.
   const [search] = useSearchParams();
   const part = search.get('game') ?? undefined;
   const games = useGames();
@@ -54,6 +54,14 @@ function GamesFirstPlayer({ slug }: { slug: string }) {
   const game = findGame(games, slug);
   const facts = tableFactsOf(games.cards, slug, part);
   const rule = startingRule(facts);
+  // The quote's book counts from the card it is on: the tab's own, or the game's.
+  const source = facts.startingTeam?.sources[0];
+  const fromTab = games.cards?.get(`${slug}.${part}`)?.setup?.startingTeam;
+  // A deck's game or a version reads only its own book, so it has no list from cardBooks.
+  const books = game && (cardBooks(game, fromTab && part) ?? [part]);
+  const book = source && books?.[source.book - 1];
+  // No page chip for a book past the list, as on a card's own lines.
+  const past = source && books && source.book > books.length;
   return (
     <ScorePadFrame
       name={game?.name ?? slug}
@@ -70,8 +78,8 @@ function GamesFirstPlayer({ slug }: { slug: string }) {
         aria-label="Who goes first"
       >
         <FirstPlayerPicker
-          rule={rule}
-          rulebookHref={rulebookPath(slug, undefined, rule?.page)}
+          rule={past ? rule && { ...rule, page: undefined } : rule}
+          rulebookHref={rulebookPath(slug, book, rule?.page)}
           teamPlay={facts.teams === true}
           timerHref={timerPathOf(games.cards, slug, part)}
         />

@@ -31,6 +31,7 @@ import {
   cardsOf,
   tableFactsOf,
   timerPathOf,
+  firstPathOf,
   howtoLinesOf,
   isNote,
   ruleCountsOf,
@@ -566,6 +567,7 @@ function RulesPageFor() {
   // A starter the rules fix leaves nobody to pick.
   const pickable = !tableFactsOf(games.cards, game.slug, part).starter;
   const timerPath = timerPathOf(games.cards, game.slug, part);
+  const firstPath = firstPathOf(games.cards, game.slug, part);
   // Tutorial sits under How to play's choices, else under the tabs. Score is a button ending Game end.
   const headerButtonCount =
     [pickable && !setupHere, timerPath, game.slug === WORD_CHECKER_GAME].filter(Boolean).length + (hasHelper ? 1 : 0);
@@ -648,7 +650,7 @@ function RulesPageFor() {
           {pickable && !setupHere && (
             <Link
               className={`${headerButtonClass} ${headerButtonLiveClass}`}
-              to={`/first/${game.slug}${deckGame ? `?game=${deckGame.slug}` : ''}`}
+              to={firstPath}
               state={cameFromPage(pathname)}
             >
               <DiceIcon /> Pick a player
@@ -748,7 +750,7 @@ function RulesPageFor() {
                     },
                   }}
                   whoStarts={{
-                    to: `/first/${game.slug}${deckGame ? `?game=${deckGame.slug}` : ''}`,
+                    to: firstPath,
                     state: cameFromPage(pathname),
                   }}
                   onOpen={(c) =>

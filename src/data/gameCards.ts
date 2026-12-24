@@ -650,6 +650,16 @@ export function timerPathOf(
   return own ? `/timer/${slug}?game=${part}` : `/timer/${slug}`;
 }
 
+/** Pick a player for a tab. `?game=` names a tab with its own setup card, so the page reads it. */
+export function firstPathOf(
+  cards: ReadonlyMap<string, GameCards> | undefined,
+  slug: string,
+  part: string | undefined,
+): string {
+  const named = cards?.get(`${slug}.${part}`)?.setup !== undefined;
+  return named ? `/first/${slug}?game=${part}` : `/first/${slug}`;
+}
+
 /** A part's cards (#575): each kind from the part's card, else the game's. */
 export function cardsOf(
   cards: ReadonlyMap<string, GameCards> | undefined,
