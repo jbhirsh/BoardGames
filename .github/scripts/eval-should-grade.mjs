@@ -3,19 +3,23 @@
 //
 //   node eval-should-grade.mjs <ai-path>...
 //
-// Reads GITHUB_EVENT_NAME, ACTION (the pull_request action), DRAFT, BASE_REF, HEAD_REF,
-// PR_NUMBER, AFTER (the PR head), WORKFLOW_FILE, GITHUB_RUN_ID, GITHUB_API_URL,
-// GITHUB_REPOSITORY and GITHUB_TOKEN. `decide` holds the rules.
+// Reads from the environment:
+// - GITHUB_EVENT_NAME, ACTION (the pull_request action), DRAFT, BASE_REF, HEAD_REF;
+// - PR_NUMBER, AFTER (the PR head), WORKFLOW_FILE, GITHUB_RUN_ID, GITHUB_API_URL;
+// - GITHUB_REPOSITORY, GITHUB_TOKEN;
+// - CI_TOOLS, a jbhirsh/ci checkout for its comment-only check.
+// `decide` holds the rules.
 import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /**
+ * @typedef {{ passed: boolean, prChanges: string | null, sameCode?: boolean }} Last
+ * `prChanges` is null if the commit is gone. `sameCode`: only comments changed since.
+ */
+/**
  * @param {{ event: string, action?: string, draft?: boolean, prChanges: string,
- *   last?: { passed: boolean, prChanges: string | null } | null }} input
- *
- *   prChanges: AI diff at head.
- *   last: the last run, or null.
- *   Its `prChanges` is null if the commit is gone.
+ *   last?: Last | null }} input prChanges is the AI diff at head.
  * @returns {{ grade: boolean, reason: string, stale?: boolean }}
  */
 export function decide({ event, action, draft, prChanges, last }) {
@@ -28,7 +32,8 @@ export function decide({ event, action, draft, prChanges, last }) {
   if (last.prChanges == null) {
     return { grade: true, reason: 'push: the last run’s head is gone, so the PR is graded as a whole' };
   }
-  if (prChanges !== last.prChanges) return { grade: true, reason: 'push: changed the AI code since the last run' };
+  if (!last.sameCode && prChanges !== last.prChanges)
+    return { grade: true, reason: 'push: changed the AI code since the last run' };
   // Unchanged pushes aren't regraded; `stale` keeps a failed check red.
   return last.passed
     ? { grade: false, reason: 'push: the AI code is unchanged since the last run, which passed' }
@@ -59,11 +64,21 @@ function exists(cwd, sha) {
   }
 }
 
-// The PR's AI changes at `sha`, from the merge base. Omits context (-U0), hunk line numbers and
-// `index` lines, so a moved base changes nothing. --binary shows binary edits' content.
-export function prChangesAt(cwd, sha, baseRef, paths) {
+/** The AI files changed between two commits, less those whose comments alone changed. */
+function changedFiles(cwd, from, to, paths, commentsOnly) {
+  return git(cwd, 'diff', '--name-only', '--no-renames', '-z', from, to, '--', ...paths)
+    .split('\0')
+    .filter((file) => file && !commentsOnly?.(cwd, from, to, file));
+}
+
+// The PR's AI changes at `sha`, from the merge base, less comment-only files. Omits context
+// (-U0), hunk line numbers and `index` lines, so a moved base changes nothing. --binary shows
+// binary edits.
+export function prChangesAt(cwd, sha, baseRef, paths, commentsOnly) {
   const base = git(cwd, 'merge-base', `origin/${baseRef}`, sha).trim();
-  return git(cwd, 'diff', '--no-color', '--binary', '-U0', base, sha, '--', ...paths)
+  const files = changedFiles(cwd, base, sha, paths, commentsOnly);
+  if (files.length === 0) return '';
+  return git(cwd, 'diff', '--no-color', '--binary', '-U0', base, sha, '--', ...files)
     .split('\n')
     .filter((line) => !line.startsWith('index '))
     .map((line) => (line.startsWith('@@') ? line.replace(/^@@ [^@]* @@/, '@@') : line))
@@ -109,7 +124,7 @@ function asked(evals, name) {
  * Reads context from `env`, the repo at `cwd` and, on a push, the last finished run. If either
  * read fails, it grades rather than block the check or skip blind.
  */
-export async function evaluate(env, paths, cwd, findLastRun = lastRun) {
+export async function evaluate(env, paths, cwd, findLastRun = lastRun, commentsOnly = null) {
   const { GITHUB_EVENT_NAME: event, ACTION: action, DRAFT, BASE_REF, AFTER } = env;
   if (event === 'workflow_dispatch' && !asked(env.EVALS, env.EVAL_NAME)) {
     return { grade: false, reason: `a manual run that did not ask for the ${env.EVAL_NAME} eval` };
@@ -118,7 +133,7 @@ export async function evaluate(env, paths, cwd, findLastRun = lastRun) {
     return decide({ event, action, draft: DRAFT === 'true', prChanges: '' });
   }
   try {
-    const prChanges = prChangesAt(cwd, AFTER, BASE_REF, paths);
+    const prChanges = prChangesAt(cwd, AFTER, BASE_REF, paths, commentsOnly);
     if (prChanges === '' || action !== 'synchronize') {
       return decide({ event, action, draft: false, prChanges });
     }
@@ -141,9 +156,11 @@ export async function evaluate(env, paths, cwd, findLastRun = lastRun) {
           // Gone: decide() grades the PR as a whole.
         }
       }
+      const there = exists(cwd, found.sha);
       last = {
         passed: found.passed,
-        prChanges: exists(cwd, found.sha) ? prChangesAt(cwd, found.sha, BASE_REF, paths) : null,
+        prChanges: there ? prChangesAt(cwd, found.sha, BASE_REF, paths, commentsOnly) : null,
+        sameCode: there && changedFiles(cwd, found.sha, AFTER, paths, commentsOnly).length === 0,
       };
     }
     return decide({ event, action, draft: false, prChanges, last });
@@ -152,8 +169,35 @@ export async function evaluate(env, paths, cwd, findLastRun = lastRun) {
   }
 }
 
+/**
+ * jbhirsh/ci's comment-only check, from the checkout at `tools`, or null when it can't load. Then
+ * a comment counts as a change, so the eval grades rather than skips blind.
+ */
+export async function commentsCheck(tools) {
+  if (!tools) return null;
+  try {
+    const url = pathToFileURL(path.resolve(tools, 'comment-only/git.ts')).href;
+    const { gitIn, onlyComments, typescriptFor } = await import(/* @vite-ignore */ url);
+    const api = typescriptFor();
+    return (cwd, from, to, file) => onlyComments(gitIn(cwd), api, from, to, file);
+  } catch (error) {
+    console.error(`Counting comments as changes: ${error.message}`);
+    return null;
+  }
+}
+
 async function main() {
-  const { grade, reason, stale = false } = await evaluate(process.env, process.argv.slice(2), process.cwd());
+  const {
+    grade,
+    reason,
+    stale = false,
+  } = await evaluate(
+    process.env,
+    process.argv.slice(2),
+    process.cwd(),
+    lastRun,
+    await commentsCheck(process.env.CI_TOOLS),
+  );
   console.error(`${grade ? 'Grading' : 'Skipping the eval'}: ${reason}`);
   console.log(`run=${grade}`);
   console.log(`stale=${stale}`);
