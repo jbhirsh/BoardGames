@@ -13,9 +13,9 @@ import betterTailwindcss from 'eslint-plugin-better-tailwindcss';
 import { getDefaultSelectors } from 'eslint-plugin-better-tailwindcss/defaults';
 import { defineConfig, globalIgnores } from 'eslint/config';
 
-// JSDoc is checked where it's written, never demanded where it isn't: a tag
-// must name a real parameter, say something, and parse, but no function
-// needs a comment, and TypeScript's types stay in the signature (no-types).
+// JSDoc is checked where written, never demanded elsewhere. A tag must name
+// a real parameter, say something, and parse. No function needs a comment,
+// and TypeScript's types stay in the signature (no-types).
 const JSDOC_OPTIONAL = {
   'jsdoc/require-jsdoc': 'off',
   'jsdoc/require-param': 'off',
@@ -32,10 +32,10 @@ const JSDOC_OPTIONAL = {
   'jsdoc/tag-lines': 'off',
 };
 
-// Class names that style nothing: tests, e2e specs and scripts find
-// elements by them, and a few parent variants key on them
-// ([&_.rules-box-art]:…). Every style is a Tailwind class, so a name
-// Tailwind doesn't know is one of these or a typo.
+// Class names that style nothing. Tests, e2e specs and scripts find
+// elements by them. A few parent variants key on them
+// ([&_.rules-box-art]:…). Any other name Tailwind doesn't know is a
+// typo.
 const HOOK_CLASSES = `
   active admin-queue atag atags awards awards-list back-link card-corner-img
   card-credit card-desc card-foot card-foot-end card-foot-start card-head
@@ -80,8 +80,8 @@ export default defineConfig([
   ]),
   {
     files: ['**/*.{ts,tsx}'],
-    // The Playwright suite runs in Node and has its own block below; React's
-    // rules would read a fixture's `use()` as the React hook.
+    // The Playwright suite runs in Node and has its own block below. React's
+    // rules would read a fixture's `use()` as a hook.
     ignores: ['e2e/**', 'playwright.config.ts'],
     extends: [
       js.configs.recommended,
@@ -98,29 +98,26 @@ export default defineConfig([
       '@eslint-community/eslint-comments': eslintComments,
     },
     rules: {
-      // Never suppress lint or type errors: ban every
-      // inline eslint control comment (eslint-disable, disable-next-line,
+      // Never suppress lint or type errors: ban inline control comments (eslint-disable,
       // eslint-enable, …). The sanctioned escape hatch stays the file-scoped
-      // overrides in this config below — those are configuration, not comments,
-      // so they are unaffected. @ts-ignore/@ts-nocheck are already blocked by
+      // overrides below. Those are configuration. Type ones are already blocked by
       // @typescript-eslint/ban-ts-comment.
       '@eslint-community/eslint-comments/no-use': 'error',
     },
   },
   {
-    // type-coverage counts every `any` (npm run typecov, at 100%), and its
-    // ignore comments would hide one where no review sees it; type the value
-    // where it enters instead. Its ignored files are only generated code,
-    // each named with its reason in package.json's "//typeCoverage".
+    // type-coverage counts every `any` (npm run typecov, at 100%). Its ignore comments would hide one
+    // from review, so type the value where it enters. Ignored files are generated code, named in
+    // package.json's "//typeCoverage".
     files: ['**/*.{ts,tsx}'],
     rules: {
       'no-warning-comments': ['error', { terms: ['type-coverage:ignore'], location: 'anywhere' }],
     },
   },
   {
-    // The database's queries (Drizzle, api/_db/schema.ts): a delete or an
-    // update with no `where` empties or rewrites a whole table, so each must
-    // have one. The client is always named `db`.
+    // The database's queries (Drizzle, api/_db/schema.ts). A delete or
+    // update with no `where` hits the whole table. So each needs one. The
+    // client is always named `db`.
     files: ['api/**/*.ts', 'scripts/**/*.ts', 'src/__tests__/**/*.ts'],
     plugins: { drizzle },
     rules: {
@@ -141,8 +138,8 @@ export default defineConfig([
     },
     rules: {
       '@eslint-community/eslint-comments/no-use': 'error',
-      // Find elements the way a user does (role, label, text), never by CSS
-      // or XPath, and wait on UI state rather than the clock.
+      // Find elements as a user does (role, label, text), never by CSS or
+      // XPath. Wait on UI state, not the clock.
       'playwright/no-raw-locators': 'error',
       'playwright/no-wait-for-timeout': 'error',
       'playwright/no-wait-for-selector': 'error',
@@ -153,9 +150,9 @@ export default defineConfig([
     },
   },
   {
-    // The coverage check's crawl (e2e/coverage, synced from jbhirsh/ci): it
-    // finds controls by their ARIA attributes (aria-haspopup, aria-expanded),
-    // which no role or label names, so it reads the DOM by selector.
+    // The coverage check's crawl (e2e/coverage, synced from jbhirsh/ci) finds
+    // controls by ARIA attributes (aria-haspopup, aria-expanded). No role or
+    // label names those, so it reads the DOM by selector.
     files: ['e2e/coverage/**/*.ts'],
     rules: { 'playwright/no-raw-locators': 'off' },
   },
@@ -167,15 +164,10 @@ export default defineConfig([
     languageOptions: { globals: globals.node },
   },
   {
-    // Tailwind's classes (src/index.css is its entry and theme): no
-    // conflicting (`text-text text-blue`), duplicate, unknown or deprecated
-    // classes, and no literal colour in an arbitrary value (colours are
-    // tokens). One class order, variant order, `!` position and variable
-    // syntax, and the canonical or shorthand spelling (`w-4 h-4` → `size-4`,
-    // `[16px]` → its scale step), all fixed by `npm run lint:fix`; collapse:
-    // false keeps two tokens that happen to share a value as written. Besides
-    // className, the strings in a variable named …Class or …Classes are
-    // checked: the class modules beside the components.
+    // Tailwind's classes (src/index.css): no conflicting, duplicate, unknown
+    // or deprecated ones, or literal arbitrary colors. Canonical order and
+    // spelling (`npm run lint:fix`); collapse: false keeps equal-valued
+    // tokens. Also checks …Class and …Classes variables.
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/__tests__/**'],
     plugins: { 'better-tailwindcss': betterTailwindcss },

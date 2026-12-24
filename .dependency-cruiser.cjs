@@ -1,15 +1,12 @@
 /**
- * Architecture rules (dependency-cruiser). The layering ("keep src/utils free
- * of React and side effects", "src/data is the static data layer") was once
- * only prose the AI review re-checked per PR, and nothing failed a build on a
- * violation. These rules make the layering computational:
+ * Architecture rules (dependency-cruiser), so a layering violation fails the build:
  *
- *   data  → data                      (leaf: types + compiled-in constants)
- *   utils → utils, data               (pure helpers; no React, no context)
- *   client ↛ components, context, hooks (plain browser modules; no React)
- *   context ↛ components              (state layer under the UI, not beside it)
- *   api ⇹ src                         (serverless bundle and SPA stay separate)
- *   e2e → src/data                    (browser tests drive the built app)
+ *     data  → data                      (leaf: types + compiled-in constants)
+ *     utils → utils, data               (pure helpers; no React, no context)
+ *     client ↛ components, context, hooks (plain browser modules; no React)
+ *     context ↛ components              (state layer under the UI, not beside it)
+ *     api ⇹ src                         (serverless bundle and SPA stay separate)
+ *     e2e → src/data                    (browser tests drive the built app)
  *
  * CommonJS (.cjs) because the package is "type": "module" and
  * dependency-cruiser loads its config via require().

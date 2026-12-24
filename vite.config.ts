@@ -12,9 +12,8 @@ import { servedAt } from './e2e/fixtures/files.ts';
 import { parseRange, rangeHeaders } from './src/utils/offline.ts';
 import { PDFJS_DECODERS, savedWhen } from './src/utils/precache.ts';
 
-// pdf.js loads its image decoders (JPEG 2000, JBIG2, colour profiles) and the
-// standard fonts at run time, by URL, so they can't go through the bundle.
-// Serve them at /pdfjs/<dir>/ in dev and copy them into the build.
+// pdf.js loads decoders and fonts by URL, unbundled: serve at /pdfjs/<dir>/ in dev, copy into the
+// build.
 const PDFJS = fileURLToPath(new URL('./node_modules/pdfjs-dist/', import.meta.url));
 const PDFJS_ASSETS: Record<string, (file: string) => boolean> = {
   // quickjs is pdf.js's sandbox for scripted forms, which rulebooks don't use.
@@ -51,10 +50,8 @@ function pdfjsAssets(): Plugin {
 }
 
 /**
- * The e2e suite's stand-ins for the files in Vercel Blob (#384), at the
- * store's own paths, `vite preview` only: a rulebook with byte ranges, as the
- * store serves it (the reader fetches the pages it shows), and box art.
- * e2e/fixtures/files.ts says what they are. Nothing here is in the build.
+ * e2e stand-ins for Blob files (#384) at store paths, `vite preview` only: ranged rulebooks and box
+ * art (e2e/fixtures/files.ts). Not built.
  */
 function e2eFiles(): Plugin {
   return {
@@ -87,24 +84,15 @@ function e2eFiles(): Plugin {
   };
 }
 
-// public/ files saved at install, beside the build's own: the word
-// checker's lists, the favicons and the manifest (the
-// home-screen icons are copied on install). Rulebooks and box art are in
-// Vercel Blob (#384), not here, and are saved by the worker from what the
-// games answer names (src/sw/sw.ts): the art once the answer is saved, a
-// small rulebook when it is first opened, any from the rules page's Save for
-// offline button.
+// public/ files saved at install: word lists, favicons, manifest. Blob rulebooks and art (#384) are
+// saved by the worker (src/sw/sw.ts) as needed.
 const PRECACHE_PUBLIC: Record<string, (file: string) => boolean> = {
   '': (file) => /^(favicon-|apple-touch-icon).*\.png$|\.webmanifest$/.test(file),
   words: (file) => file.endsWith('.txt'),
 };
 
-// Session replay's chunk (src/instrument.ts, itself fetched once the page is
-// up, fetches it after an error), left out of the precache so an install
-// doesn't fetch what most visits never run. Once fetched, the service worker
-// keeps it like any later chunk; offline it fails to load, and replay could
-// not upload then anyway. The rest of Sentry's SDK is saved at install like
-// any chunk; that it stays out of the entry is checked below.
+// Replay's chunk skips precache, as most visits never run it; once fetched it's kept. Offline it
+// couldn't upload anyway. The rest of Sentry precaches, outside the entry (checked below).
 const NOT_PRECACHED = [fileURLToPath(new URL('./src/sentryReplay.ts', import.meta.url))];
 const PDFJS_CODE = /[\\/]node_modules[\\/]pdfjs-dist[\\/]/;
 const SENTRY_CODE = /[\\/]node_modules[\\/](@sentry|@sentry-internal)[\\/]/;
@@ -128,11 +116,8 @@ function loadedWith(roots: string[], importsOf: (name: string) => string[] | und
   return loaded;
 }
 
-// The service worker (src/sw/sw.ts), bundled to /sw.js with the files it
-// saves at install, the rulebook reader's files it saves with the first
-// rulebook (src/utils/precache.ts sorts them), a version naming that saved
-// copy (a hash of index.html and every one of them, so a build that changes
-// none keeps it).
+// src/sw/sw.ts bundled to /sw.js with install files and reader files (utils/precache.ts), versioned
+// by a hash of index.html and them.
 function serviceWorker(): Plugin {
   let publicDir = '';
   const hashOf = (...parts: (string | Uint8Array)[]) => {
@@ -160,17 +145,14 @@ function serviceWorker(): Plugin {
       const html = bundle['index.html'];
       if (sw?.type !== 'chunk' || html?.type !== 'asset')
         throw new Error('service worker or index.html missing from the build');
-      // A classic worker can't import: code shared with the app would be split
-      // into a chunk sw.js imports, and registration would fail.
+      // A classic worker can't import: shared code would split into a chunk and break registration.
       if (sw.imports.length || sw.dynamicImports.length) throw new Error('sw.js must not share code with the app');
-      // Each must build to a chunk of its own: one folded into the main
-      // bundle (a static import of it, say) would be downloaded on every visit.
+      // Each must get its own chunk; folded into main, it'd download every visit.
       const lazy = Object.values(bundle).map((file) => file.type === 'chunk' && file.facadeModuleId);
       const inlined = NOT_PRECACHED.filter((id) => !lazy.includes(id));
       if (inlined.length) throw new Error(`not split into a chunk of its own: ${inlined.join(', ')}`);
-      // And replay's code (rrweb with it) must be in that chunk alone, not in
-      // the entry or a chunk shared with it: something else reaching for it
-      // statically (Sentry.getReplay, say) would pull all of it back in.
+      // Replay (with rrweb) must stay only in that chunk; a static reference (e.g.
+      // Sentry.getReplay) would pull it all back.
       for (const [name, file] of Object.entries(bundle)) {
         if (file.type !== 'chunk' || (file.facadeModuleId && NOT_PRECACHED.includes(file.facadeModuleId))) continue;
         const leaked = Object.entries(file.modules)
@@ -178,8 +160,7 @@ function serviceWorker(): Plugin {
           .map(([id]) => id);
         if (leaked.length) throw new Error(`session replay's code is in ${name}: ${leaked.join(', ')}`);
       }
-      // Nor is any of Sentry in what every visit downloads, the entry and the
-      // chunks it imports: src/client/sentry.ts fetches it once the page is up.
+      // No Sentry in the entry and its imports: client/sentry.ts fetches it later.
       const entries = Object.entries(bundle)
         .filter(([name, file]) => file.type === 'chunk' && file.isEntry && name !== 'sw.js')
         .map(([name]) => name);
@@ -202,7 +183,7 @@ function serviceWorker(): Plugin {
       const files = new Map<string, string | Uint8Array>();
       const reader = new Map<string, string | Uint8Array>();
       for (const [name, file] of Object.entries(bundle)) {
-        // poll.html is only what a link preview reads: the worker needs no copy of it (a poll opens on the app's own shell offline).
+        // poll.html is only for link previews; offline polls open on the app shell.
         if (name === 'sw.js' || name === 'index.html' || name === 'poll.html' || name.endsWith('.map')) continue;
         if (file.type === 'chunk' && file.facadeModuleId && NOT_PRECACHED.includes(file.facadeModuleId)) continue;
         const body = file.type === 'chunk' ? file.code : file.source;
@@ -231,25 +212,16 @@ function serviceWorker(): Plugin {
   };
 }
 
-// The API (#379): api/_api.ts and its packages bundled for Node, as ESM,
-// into api/_bundle/, which api/graphql.ts, the function Vercel deploys,
-// re-exports. Node then loads about 20 chunks rather than some 2,300 modules
-// one at a time, the cold start's long pole. Code splitting keeps a dynamic import() its own chunk, loaded
-// only when it runs: the Anthropic SDK and Better Auth stay out of a start
-// that doesn't need them (LAZY_PACKAGES).
+// The API (#379): api/_api.ts bundled as ESM into api/_bundle/, re-exported by api/graphql.ts. About 20
+// chunks beat 2,300 modules for cold start. Dynamic imports stay lazy (LAZY_PACKAGES).
 const API_ENTRY = fileURLToPath(new URL('./api/_api.ts', import.meta.url));
 const API_OUT = fileURLToPath(new URL('./api/_bundle/', import.meta.url));
 // Committed beside the bundle, so api/graphql.ts type-checks without a build.
 const API_TYPES = 'graphql.d.mts';
 
-// What the bundle leaves to Node, which Vercel's tracing ships beside it:
-// native addons (libsql's, loaded by a computed require, and sharp's, the
-// image library a moved game's box art is cut with), the scan reader
-// (api/_lib/ocrPdf.ts: tesseract.js, with worker scripts and WebAssembly it
-// loads by path, and the native canvas unpdf draws the pages with) and the optional
-// requires inside `ws`, which stay unresolved when they aren't installed, as
-// they aren't. Anything else left out, but Node's built-ins, fails the build
-// (apiExternals).
+// Left to Node, traced by Vercel: native addons (libsql, sharp), the scan reader
+// (api/_lib/ocrPdf.ts: tesseract.js, canvas) and `ws`'s absent optionals. Other non-built-ins fail
+// the build (apiExternals).
 export const API_EXTERNALS = ['libsql', 'sharp', 'tesseract.js', '@napi-rs/canvas', 'bufferutil', 'utf-8-validate'];
 
 /** A chunk of the API's bundle, as far as its checks read it. */
@@ -270,15 +242,9 @@ export function unexpectedImports(chunks: ApiChunk[]): string[] {
   return [...new Set(left)].sort();
 }
 
-// The packages a start must not load, each behind an import() of its own:
-// the Anthropic SDK and what it alone uses (loadClaude,
-// api/_lib/rulesAssistant.ts), which only a chat needs; and Better Auth with what it alone uses (api/_session.ts),
-// which only sign-in and a signed-in request need (#385). Together they
-// were over 40% of the code a cold start compiled. Then Blob's client and
-// the undici it brings, and sharp, a native library left to Node
-// (`boxArtDeps` in api/_api.ts), which only a move of a game with no box art
-// needs. `ws` isn't here, as libsql's client needs it
-// at start too. A name ending `/*` is a scope.
+// Start must not load these: Anthropic SDK (chat only), Better Auth (sign-in only, #385). Together over
+// 40% of cold compile. Also Blob, undici and sharp (`boxArtDeps`). Not `ws`, needed by libsql. `/*` is a
+// scope.
 const LAZY_PACKAGES = [
   '@anthropic-ai/sdk',
   'standardwebhooks',
@@ -315,12 +281,8 @@ const isLazy = (name: string) =>
   LAZY_PACKAGES.some((lazy) => (lazy.endsWith('/*') ? name.startsWith(lazy.slice(0, -1)) : name === lazy));
 
 /**
- * The chunks every start loads (each entry and what it imports statically)
- * that hold a package of LAZY_PACKAGES, or import one left to Node
- * (API_EXTERNALS' sharp), each as `chunk: packages`: those
- * must stay behind their import(), or every start compiles them,
- * development's and the tests' too. A static import of one, or a
- * single-file bundle, would hoist it.
+ * Start chunks holding LAZY_PACKAGES or importing sharp, as `chunk: packages`. A static import or
+ * single bundle would hoist them into every start, dev and tests too.
  */
 export function lazyUpFront(chunks: ApiChunk[]): string[] {
   const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
@@ -338,11 +300,8 @@ export function lazyUpFront(chunks: ApiChunk[]): string[] {
   });
 }
 
-// What a CommonJS package bundled into ESM does to find a file of its own,
-// a native addon's binary above all: `__dirname` and `__filename`, which an
-// ES module has no binding for, and a require of a path it computes, which
-// tracing can't follow. Read from the chunk's syntax tree, so a comment or a
-// string that names them (an example in a JSDoc, say) isn't one.
+// Bundled CommonJS finds files via `__dirname`, `__filename` (absent in ESM) or computed requires,
+// untraceable. Read from the syntax tree, so comments and strings don't count.
 const FILE_PATHS = ['__dirname', '__filename'];
 const REQUIRE = /^__require(\$\d+)?$/;
 
@@ -351,11 +310,8 @@ const isNode = (value: unknown): value is SyntaxNode =>
   typeof value === 'object' && value !== null && typeof (value as SyntaxNode).type === 'string';
 
 /**
- * What in a chunk's code would load nothing once deployed: a free
- * `__dirname` or `__filename` (one the chunk never declares), a require
- * whose argument isn't a string literal, and a required name that is neither
- * Node's built-in nor in API_EXTERNALS (anything else bundled was resolved
- * at build time and became an import).
+ * What would fail deployed: undeclared `__dirname` or `__filename`, non-literal requires, or
+ * requires beyond built-ins and API_EXTERNALS.
  */
 export function unshippedCode(code: string): string[] {
   const found = new Set<string>();
@@ -410,16 +366,8 @@ export function unshippedCode(code: string): string[] {
 }
 
 /**
- * The API environment's own steps: it empties api/_bundle/ but for the
- * committed types (Vite's emptyOutDir would take them too), and fails the
- * build, so a new native or dynamic dependency fails it rather than the
- * deployed function, on:
- * - an import left to Node that is neither a built-in nor in API_EXTERNALS
- *   (unexpectedImports);
- * - in any chunk's code, a free `__dirname` or `__filename`, a require of a
- *   computed path, or a require of anything but a built-in or
- *   API_EXTERNALS (unshippedCode);
- * - a package of LAZY_PACKAGES in a chunk every start loads (lazyUpFront).
+ * The API environment empties api/_bundle/ but committed types (emptyOutDir would delete them). It
+ * fails the build on unexpectedImports, unshippedCode or lazyUpFront.
  */
 function apiBundle(): Plugin {
   return {
@@ -467,9 +415,7 @@ function apiBundle(): Plugin {
 const onlyIn = (name: 'client' | 'api', plugins: Array<Plugin | Plugin[]>): Plugin[] =>
   plugins.flat().map((plugin) => ({ ...plugin, applyToEnvironment: (environment) => environment.name === name }));
 
-// Sentry's build plugin, one for each environment: a debug ID in every
-// chunk, and each one's maps uploaded to the one release. Each deletes only
-// its own maps.
+// Sentry's plugin per environment: debug IDs, maps to one release, each deleting only its own.
 const SENTRY_BUILD = {
   org: 'solo-23',
   project: 'game_room',
@@ -481,10 +427,8 @@ const SENTRY_BUILD = {
   disable: process.env.SENTRY_BUILD_PLUGIN === 'off',
 };
 
-// The API, into api/_bundle/ (API_ENTRY above), built with the app by
-// `vite build --app` (npm run build) and only when building: Vitest creates
-// every environment the config names, and this one's noExternal would
-// change how its tests load packages.
+// The API build (API_ENTRY), only on build: Vitest creates every environment, and this noExternal
+// would change test loading.
 const API_ENVIRONMENT: EnvironmentOptions = {
   consumer: 'server',
   // Every package goes into the bundle but API_EXTERNALS.
@@ -495,10 +439,8 @@ const API_ENVIRONMENT: EnvironmentOptions = {
     emptyOutDir: false,
     copyPublicDir: false,
     target: 'node24',
-    // Off: with sign-in and the chat's AI client split off, minifying (names kept) saved
-    // only about 25 ms of a 230 ms load (#385), and it renames `__require`,
-    // the helper unshippedCode finds a computed require by, so that check
-    // would pass what it exists to catch.
+    // Off: with sign-in and AI split off, minifying saved only ~25 of 230 ms (#385), and renames
+    // `__require`, blinding unshippedCode.
     minify: false,
     rollupOptions: {
       input: { graphql: API_ENTRY },
@@ -523,19 +465,15 @@ const config: UserConfig = {
   },
   // The browser app is the `client` environment, into dist/ (build below).
   build: {
-    // Maps for Sentry's upload, without a sourceMappingURL comment pointing a
-    // browser at them; the Sentry plugin deletes them after the upload (below)
-    // so none are served.
+    // Maps for Sentry, without sourceMappingURL; deleted after upload so none are served.
     sourcemap: 'hidden',
   },
   // pdf.js's worker (src/pdfjs/worker.ts) is an ES module.
   worker: {
     format: 'es',
   },
-  // The rulebook reader relies on byte ranges to fetch only the pages it
-  // shows, which Vercel Blob serves (#384). The preview server serves ranges
-  // but doesn't say so; say it, so e2e runs match production. The e2e files
-  // (fixtures/) are served by the plugin below.
+  // The reader relies on byte ranges, as Blob serves (#384). Preview serves them unannounced;
+  // announce, matching production.
   preview: {
     headers: { 'Accept-Ranges': 'bytes' },
   },
@@ -563,21 +501,16 @@ const config: UserConfig = {
     globals: true,
     environment: 'jsdom',
     setupFiles: './src/setupTests.ts',
-    // The default 5 s is tight for the tests that render the whole app or a
-    // full list under coverage: on a busy machine they take 6 to 14 s, and
-    // would fail locally while passing in CI. A hang still fails.
+    // 5s is tight for whole-app tests under coverage on busy machines (6–14s). Hangs still fail.
     testTimeout: 15_000,
     // e2e/ holds the Playwright suite (`npm run test:e2e`), which drives a
     // real browser; its *.spec.ts files are not Vitest tests.
     exclude: [...configDefaults.exclude, 'e2e/**'],
-    // The passkey plugin goes through Vite rather than Node, so that the
-    // sign-in tests' mock of the WebAuthn checks it imports
-    // (@simplewebauthn/server, in authServer.test.ts) reaches it.
+    // Passkey plugin goes through Vite so authServer.test.ts's @simplewebauthn/server mock reaches
+    // it.
     server: { deps: { inline: ['@better-auth/passkey'] } },
-    // graphql's package picks a development build for Vite's resolver but
-    // its production one for Node, which loads GraphQL Yoga in tests; two
-    // copies would answer `instanceof GraphQLError` differently, so the
-    // API's code gets the one Node (and Vercel) loads.
+    // Vite resolves graphql's dev build but Node the production one; two copies break
+    // `instanceof GraphQLError`, so use Node's.
     alias: [
       { find: /^graphql$/, replacement: fileURLToPath(new URL('./node_modules/graphql/index.mjs', import.meta.url)) },
     ],
@@ -585,8 +518,7 @@ const config: UserConfig = {
       // vitest's defaults plus Cobertura, which ci.yml uploads to GitHub for
       // the code coverage rule on main.
       reporter: ['text', 'html', 'clover', 'json', 'cobertura'],
-      // Every source file counts, not only those a test happens to import, so a
-      // file with no tests fails the gate rather than going unmeasured.
+      // All source files count, so untested ones fail the gate.
       include: [
         'src/**/*.{ts,tsx}',
         'api/**/*.ts',
@@ -594,9 +526,7 @@ const config: UserConfig = {
         'eval/**/*.ts',
         '.github/scripts/**/*.mjs',
       ],
-      // The tests' own helpers aren't source; src/gql is generated (npm run
-      // codegen), its documents tested through their callers; api/graphql.ts
-      // only re-exports the API (api/_api.ts), which the tests import.
+      // Excluded: test helpers, generated src/gql, and api/graphql.ts's re-export.
       exclude: ['src/__tests__/**', 'src/gql/**', 'api/graphql.ts'],
       thresholds: {
         perFile: true,
@@ -606,8 +536,8 @@ const config: UserConfig = {
   },
 };
 
-// The workers vitest forks inherit this: each loads jsdom afresh, and a shared compile cache is about 19 s of a
-// 2 minute run. Under node_modules, so it is cleared with it and never committed.
+// Forked workers inherit this compile cache, saving about 19s of 2 minutes. Under node_modules, never
+// committed.
 process.env.NODE_COMPILE_CACHE ??= fileURLToPath(new URL('./node_modules/.cache/node-compile', import.meta.url));
 
 export default defineConfig(({ command }) =>
@@ -615,12 +545,8 @@ export default defineConfig(({ command }) =>
     ? {
         ...config,
         environments: {
-          // Two pages for the app's build alone (the API's has its own entry): the app's, and
-          // poll.html, the same app under the title a poll's link preview shows ("Game Room
-          // Poll", vercel.json's rewrite of /poll/:id). Both load one entry, which two pages
-          // name after its module (main-<hash>.js) rather than index.html's, so the entry is
-          // named index-<hash>.js again: the name the e2e specs (not-found, offline) find the
-          // app's code by.
+          // The app's build has two pages: the app and poll.html (poll preview title). Sharing an
+          // entry names it main-<hash>.js, so it's renamed index-<hash>.js, which e2e specs expect.
           client: {
             build: {
               rollupOptions: {
