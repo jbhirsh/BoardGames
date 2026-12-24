@@ -21,6 +21,7 @@ import {
 import ScoringRules from './ScoringRules';
 import PlayersSetup from './PlayersSetup';
 import Stepper from './Stepper';
+import Switch from './Switch';
 import { PauseIcon, PlayIcon, ResetIcon } from './TimerIcons';
 import WinBanner from './WinBanner';
 import { useJustWon } from '../hooks/useWin';
@@ -106,18 +107,7 @@ export default function TeamPad({
                 <span className="text-[16px] text-text" id="tp-two">
                   Two players
                 </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={setup.two}
-                  aria-labelledby="tp-two"
-                  onClick={() => patch({ two: !setup.two })}
-                  className={`relative h-6 w-10 flex-none cursor-pointer rounded-full after:absolute after:-inset-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${setup.two ? 'bg-blue-fill' : 'bg-bg3'}`}
-                >
-                  <span
-                    className={`absolute top-0.5 size-5 rounded-full bg-on-fill [transition:left_0.15s] ${setup.two ? 'left-4.5' : 'left-0.5'}`}
-                  />
-                </button>
+                <Switch checked={setup.two} labelledBy="tp-two" onChange={(two) => patch({ two })} />
               </div>
             )
           }

@@ -25,7 +25,7 @@ import {
 } from './fixtures';
 import { REGISTER_OPTIONS } from './visual';
 import { saveTable } from './table';
-import { HOWTO, QUEST, SETUP, withCards } from './cards';
+import { HOWTO, QUEST, SETUP, SETUP_FACTS, owned, withCards } from './cards';
 
 // The home page on a phone: this file runs on the "phone" project, the
 // newest iPhone Pro's window (playwright.config.ts).
@@ -1293,4 +1293,35 @@ test("Dominion's Kingdom: a pop-up from the setup card, cards two across, Deal 1
   await expect(panel.getByRole('button', { name: 'Show only chosen cards' })).toContainText('10 of 10');
   await panel.getByRole('button', { name: 'Clear choices' }).tap();
   await expect(panel.getByRole('button', { name: 'Show only chosen cards' })).toContainText('0 of 10');
+});
+
+test('the owner edits who starts and the timer on a setup card, and Save keeps them', async ({ page }) => {
+  const stored = { cards: [owned('setup', SETUP_FACTS, 'draft')] };
+  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+  await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
+  await stubOperation(page, 'Games', () => movedAnswer('lost-cities', { status: 'OWNED', group: 'strat' }));
+  await stubOperation(page, 'GameCards', () => ({ gameCards: stored.cards }));
+  await stubOperation(page, 'SaveGameCard', ({ body }) => {
+    const saved = owned('setup', JSON.parse(String(body)), 'draft');
+    stored.cards = [saved];
+    return { saveGameCard: saved };
+  });
+  await page.goto('/?v=grid&q=lost%20cities');
+  await page.getByRole('button', { name: 'Edit Lost Cities' }).click();
+  await page
+    .getByRole('dialog', { name: 'Edit Lost Cities' })
+    .getByRole('button', { name: 'Review', exact: true })
+    .click();
+  const review = page.getByRole('dialog', { name: 'Review cards for Lost Cities' });
+  await review.getByRole('button', { name: /^Setup/ }).click();
+  await review.getByRole('button', { name: 'Edit setup' }).click();
+  const facts = review.getByRole('region', { name: 'Start and timer' });
+  await facts.getByRole('button', { name: 'More seconds' }).tap();
+  await facts.getByRole('button', { name: 'Pick', exact: true }).tap();
+  await review.getByRole('button', { name: 'Save' }).tap();
+  await expect(review.getByText('Saved Setup.')).toBeVisible();
+  await expect(review.getByRole('region', { name: 'Start and timer' })).toContainText('65 s');
+  const body = JSON.parse(stored.cards[0]!.body) as { turnSeconds: number; starter?: unknown };
+  expect(body.turnSeconds).toBe(65);
+  expect(body.starter).toBeUndefined();
 });

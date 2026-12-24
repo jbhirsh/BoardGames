@@ -33,11 +33,30 @@ export interface SetupLineCard extends Cited {
   starts: boolean;
 }
 
+/** A turn on the timer, in seconds (src/utils/tableTimer.ts's bounds, held equal by a test). */
+export const TURN_MIN = 5;
+export const TURN_MAX = 600;
+
 export interface SetupCardBody {
   counts: number[];
   /** Whether any line is for one level only (the card has a New players / Experienced choice). */
   levels: boolean;
   lines: SetupLineCard[];
+  /** The rules fix who goes first. */
+  starter?: SetupFact;
+  /** The game can be played in teams. */
+  teams?: true;
+  /** Two teams take turns on a timer. */
+  teamTimer?: true;
+  turnSeconds?: number;
+  teamNames?: [string, string];
+  /** The rules name the first of `teamNames` to start, leaving one of its players to pick. */
+  startingTeam?: SetupFact;
+}
+
+/** A sentence about who starts, with where the rulebook says so. */
+export interface SetupFact extends Cited {
+  text: string;
 }
 
 /**

@@ -1,4 +1,11 @@
-import { HOWTO_SECTIONS, type HowtoJson, type ScoringJson, type SetupCardJson } from '../data/gameCards';
+import {
+  HOWTO_SECTIONS,
+  type HowtoJson,
+  type ScoringJson,
+  type SetupCardJson,
+  type SetupFact,
+} from '../data/gameCards';
+import { LENGTH_STEP, MAX_LENGTH, MIN_LENGTH } from './tableTimer';
 
 /**
  * The review sheet's edit mode (#517): steps and rules as editable, draggable lines, converted
@@ -121,8 +128,84 @@ export function dropIndex(centers: readonly number[], from: number, y: number): 
   return centers.filter((c, i) => i !== from && c < y).length;
 }
 
-/** The stored part from saved rows, or why not: blanks drop; none left is no part. */
-export function cardOf(kind: EditKind, stored: Part, rows: readonly Row[]): { card: Part } | { problem: string } {
+/** A setup card's facts about who starts and the timer, as the review sheet's edit mode holds them. */
+export interface Facts {
+  /** Who starts: the rules say (`starter`), or a player is picked. */
+  rulesStart: boolean;
+  starter: string;
+  teams: boolean;
+  teamTimer: boolean;
+  /** Seconds; null for no timer. */
+  turnSeconds: number | null;
+  /** Both empty for none; kept while the two-team timer is on. */
+  names: [string, string];
+  startingTeam: string;
+}
+
+export function factsOf(card: SetupCardJson): Facts {
+  return {
+    rulesStart: card.starter !== undefined,
+    starter: card.starter?.text ?? '',
+    teams: card.teams ?? false,
+    teamTimer: card.teamTimer ?? false,
+    turnSeconds: card.turnSeconds ?? null,
+    names: card.teamNames ? [...card.teamNames] : ['', ''],
+    startingTeam: card.startingTeam?.text ?? '',
+  };
+}
+
+/** A turn's length when the owner first gives a game one, in seconds. */
+const FIRST_TURN = 60;
+
+/** A turn one step shorter; under the shortest there is no timer. */
+export const shorterTurn = (seconds: number): number | null =>
+  seconds - LENGTH_STEP >= MIN_LENGTH ? seconds - LENGTH_STEP : null;
+
+/** A turn one step longer, up to the longest; a game without one starts at a minute. */
+export const longerTurn = (seconds: number | null): number =>
+  seconds === null ? FIRST_TURN : Math.min(MAX_LENGTH, seconds + LENGTH_STEP);
+
+/** A sentence as stored. An edited one keeps its rulebook source, and a new one has none. */
+const factOf = (was: SetupFact | undefined, text: string): SetupFact =>
+  was ? { ...was, text } : { text, sources: [] };
+
+/** The setup card with the edited facts on it, or why they can't be saved. */
+export function withFacts(card: SetupCardJson, facts: Facts): { card: SetupCardJson } | { problem: string } {
+  const next = { ...card };
+  delete next.starter;
+  delete next.teams;
+  delete next.teamTimer;
+  delete next.turnSeconds;
+  delete next.teamNames;
+  delete next.startingTeam;
+  if (facts.rulesStart) {
+    const text = facts.starter.trim();
+    if (!text) return { problem: 'Write what the rules say about who starts, or choose Pick.' };
+    next.starter = factOf(card.starter, text);
+  }
+  if (facts.teams) next.teams = true;
+  if (facts.turnSeconds !== null) next.turnSeconds = facts.turnSeconds;
+  if (facts.teamTimer) {
+    next.teamTimer = true;
+    const [one, two] = [facts.names[0].trim(), facts.names[1].trim()];
+    if (!one !== !two) return { problem: 'Fill in both team names, or neither.' };
+    if (one) next.teamNames = [one, two];
+    const text = facts.startingTeam.trim();
+    if (text) {
+      if (!one) return { problem: 'Add both team names before the starting team.' };
+      next.startingTeam = factOf(card.startingTeam, text);
+    }
+  }
+  return { card: next };
+}
+
+/** The stored part from saved rows and setup facts, or why not: blanks drop; none left is no part. */
+export function cardOf(
+  kind: EditKind,
+  stored: Part,
+  rows: readonly Row[],
+  facts?: Facts,
+): { card: Part } | { problem: string } {
   const kept = rows.filter((r) => r.text.trim() !== '');
   if (kept.length === 0)
     return {
@@ -159,13 +242,17 @@ export function cardOf(kind: EditKind, stored: Part, rows: readonly Row[]): { ca
       ? was
       : { ...was, text: textToSetup(text), counts: r.counts };
   });
-  return { card: { ...(stored as SetupCardJson), levels: lines.some((l) => l.level !== null), lines } };
+  const card = { ...(stored as SetupCardJson), levels: lines.some((l) => l.level !== null), lines };
+  return facts ? withFacts(card, facts) : { card };
 }
 
-/** Whether saving the rows would change the stored part's lines. */
-export function isChanged(kind: EditKind, stored: Part, rows: readonly Row[]): boolean {
-  const next = cardOf(kind, stored, rows);
-  return !('card' in next) || JSON.stringify(linesOf(kind, next.card)) !== JSON.stringify(linesOf(kind, stored));
+/** Whether saving the rows (and a setup card's facts) would change the stored part. */
+export function isChanged(kind: EditKind, stored: Part, rows: readonly Row[], facts?: Facts): boolean {
+  const next = cardOf(kind, stored, rows, facts);
+  if (!('card' in next)) return true;
+  if (JSON.stringify(linesOf(kind, next.card)) !== JSON.stringify(linesOf(kind, stored))) return true;
+  // A part with no facts reads as all off on both sides.
+  return JSON.stringify(factsOf(next.card as SetupCardJson)) !== JSON.stringify(factsOf(stored as SetupCardJson));
 }
 
 /** A scoring rule's game-ending meaning; null if only points. */

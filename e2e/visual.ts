@@ -28,6 +28,7 @@ import {
   SCORING_QUOTES,
   SETUP,
   SHEET,
+  SETUP_FACTS,
   TEAMS,
   allParts,
   withCards,
@@ -1814,6 +1815,20 @@ async function cardsReviewQuotes(page: Page) {
   await settle(page);
 }
 
+/** The review sheet's Setup with its facts about who starts and timing, read or `editing` (#575). */
+async function cardsReviewSetup(page: Page, editing: boolean) {
+  const parts = allParts(SHEET, 'draft').map((c) => (c.kind === 'setup' ? owned('setup', SETUP_FACTS, 'draft') : c));
+  const sheet = await cardsEdit(page, parts);
+  await sheet.getByRole('button', { name: 'Review', exact: true }).click();
+  const review = page.getByRole('dialog', { name: 'Review cards for Lost Cities' });
+  await review.getByRole('button', { name: /^Setup/ }).click();
+  const facts = review.getByRole('region', { name: 'Start and timer' });
+  await expect(facts).toBeVisible();
+  if (editing) await review.getByRole('button', { name: 'Edit setup' }).click();
+  await facts.scrollIntoViewIfNeeded();
+  await settle(page);
+}
+
 /** The shelf game only its approved cards draw (#517), its Score Calculator `calculator`. */
 async function cardsScore(page: Page, calculator: unknown) {
   await answer(page, 'Games', withCards(['setup', SETUP], ['scoring', SCORING], ['calculator', calculator]));
@@ -1847,6 +1862,8 @@ group('CARDS', [
   { name: 'cards-review-rules', open: (page) => cardsReview(page, SHEET, 'Scoring Rules') },
   { name: 'cards-review-scoreboard', open: (page) => cardsReview(page, SCOREBOARD, 'Score Calculator') },
   { name: 'cards-review-quotes', open: (page) => cardsReviewQuotes(page) },
+  { name: 'cards-review-setup', open: (page) => cardsReviewSetup(page, false) },
+  { name: 'cards-review-setup-edit', open: (page) => cardsReviewSetup(page, true) },
   { name: 'cards-review-teams', open: (page) => cardsReview(page, TEAMS, 'Score Calculator') },
   { name: 'cards-review-none', open: (page) => cardsReview(page, NONE, 'Score Calculator') },
   { name: 'cards-review-custom', open: (page) => cardsReview(page, CUSTOM, 'Score Calculator') },

@@ -41,6 +41,17 @@ export const SETUP = {
   ],
 };
 
+/** SETUP with every fact about who starts and timing, as the review sheet shows and edits them. */
+export const SETUP_FACTS = {
+  ...SETUP,
+  starter: { text: 'The youngest player goes first.', ...source(3, 'The youngest player goes first.') },
+  teams: true,
+  teamTimer: true,
+  turnSeconds: 60,
+  teamNames: ['Red team', 'Blue team'],
+  startingTeam: { text: 'The Red team starts.', ...source(3, 'The Red team starts.') },
+};
+
 /** Scoring rules, the first citing four rulebook quotes (#594): the second shows beside it, the other two fold. */
 export const SCORING_QUOTES = {
   rules: [
