@@ -6,6 +6,7 @@ import {
   type SetupFact,
 } from '../data/gameCards';
 import { LENGTH_STEP, MAX_LENGTH, MIN_LENGTH } from './tableTimer';
+import { pickWords, ruleToText, setupToText, textToRule } from '../data/lineMarks';
 
 /**
  * The review sheet's edit mode (#517): steps and rules as editable, draggable lines, converted
@@ -29,14 +30,6 @@ export interface Row {
   was: SetupLine | Rule | HowtoLine | null;
 }
 
-/** The words of the link to the first-player picker, as the stored `{ pick }` has them. */
-const PICK_WORDS = 'Pick a player';
-
-/** Setup line pieces as one string, non-plain ones braced: `{5}` numbers, `{pick}`. */
-export function setupToText(text: SetupLine['text']): string {
-  return text.map((t) => (typeof t === 'string' ? t : 'n' in t ? `{${t.n}}` : '{pick}')).join('');
-}
-
 /** The inverse of `setupToText`; the same split `api/_lib/cardDraft.ts`'s `setupText` makes of a draft. */
 export function textToSetup(text: string): SetupLine['text'] {
   // A split on one capture group alternates words and the captured braces, so the odd entries are the numbers.
@@ -45,16 +38,11 @@ export function textToSetup(text: string): SetupLine['text'] {
     .map((part, i) => {
       if (i % 2 === 0) return part;
       const inner = part.slice(1, -1).trim();
-      return inner.toLowerCase() === 'pick' ? { pick: PICK_WORDS } : { n: inner };
+      const pick = pickWords(inner);
+      return pick === null ? { n: inner } : { pick };
     })
     .filter((part) => part !== '');
 }
-
-/** A scoring rule as edited, with braces where stored with stars (`**5**`). */
-export const ruleToText = (text: string): string => text.replace(/\*\*(.+?)\*\*/g, '{$1}');
-
-/** The inverse of `ruleToText`. */
-export const textToRule = (text: string): string => text.replace(/\{([^{}]+)\}/g, '**$1**');
 
 /** Toggles `n` among `all`: null when all on, unchanged if none would remain. */
 export function toggleCount(counts: readonly number[] | null, all: readonly number[], n: number): number[] | null {

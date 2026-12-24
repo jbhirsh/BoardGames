@@ -2,7 +2,8 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { ScoringJson } from '../data/gameCards';
-import { addRow, cardOf, dropIndex, moveRow, rowsOf, setupToText, textToSetup, type Row } from '../utils/cardEdit';
+import { addRow, cardOf, dropIndex, moveRow, rowsOf, textToSetup, type Row } from '../utils/cardEdit';
+import { setupToText } from '../data/lineMarks';
 
 const words = fc.string({ minLength: 1, maxLength: 40 }).filter((t) => t.trim() !== '');
 const part = (n: number): ScoringJson => ({

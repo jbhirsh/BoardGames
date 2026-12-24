@@ -319,7 +319,6 @@ describe('the How to play card', () => {
   it('with no count picked, shows every line for the level and names the counts of one for some', () => {
     const lines = howtoLinesOf(HOWTO, null);
     expect(lines.map((l) => l.id)).toEqual(['a', 'b', 'c', 'd']);
-    expect(lines.map((l) => l.counted)).toEqual([false, false, false, false]);
     expect(lines[1]?.text).toBe('For 4 players: With 4 players, pair up.');
     expect(lines[2]?.text).toBe('For 2 or 3 players: Take 2 cards.');
   });
@@ -340,7 +339,6 @@ describe('the How to play card', () => {
       id: 'b',
       section: 'turn',
       text: 'With **4** players, pair up.',
-      counted: true,
       phase: null,
     });
     expect(lines[0]).toMatchObject({ page: 3, quote: 'Roll the dice.' });
@@ -590,5 +588,26 @@ describe('what a stored card can say, as a code card does', () => {
     const extension = setupCardOf({ counts: [3], levels: true, lines: [step('old', null, 'experienced')] });
     expect(withExtension(base, extension).levels).toBe(true);
     expect(ids(withExtension(base, extension), 3, true)).toContain('old');
+  });
+});
+
+describe('a line’s marks as the page is given them', () => {
+  it('marks no number in a setup step for every count, however its stars are cut', () => {
+    const text = ['Take **5** and ', { pick: 'the dealer' }, ' **', { n: '6' }, '**.'];
+    const step = { id: 's', text, counts: null, level: null, starts: true, sources: [] };
+    expect(setupCardOf({ counts: [2, 3], levels: false, lines: [step] }).lines(2)[0]!.text).toEqual([
+      'Take 5 and ',
+      { pick: 'the dealer' },
+      ' 6.',
+    ]);
+  });
+
+  it('puts the counts on a line above one that opens on its list, so its first item stays one', () => {
+    const rule = (text: string) => ({ id: 'r', text, counts: [2], outcome: null, sources: [] });
+    const said = (text: string) => ruleLinesOf({ rules: [rule(text)] }, null)[0]!.text;
+    expect(said('- Row: 2\n- Set: 5')).toBe('For 2 players: \n- Row: 2\n- Set: 5');
+    expect(said('1. Count.\n2. Add.')).toBe('For 2 players: \n1. Count.\n2. Add.');
+    expect(said('| A | B |\n| 1 | 2 |')).toBe('For 2 players: \n| A | B |\n| 1 | 2 |');
+    expect(said('Score 2.')).toBe('For 2 players: Score 2.');
   });
 });

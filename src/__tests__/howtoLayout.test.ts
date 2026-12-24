@@ -14,6 +14,31 @@ describe('howtoLayout', () => {
     });
   });
 
+  it('takes no label from inside braces, and a braced number in one', () => {
+    expect(howtoLayout('Then:\n- {pick: Choose a Hero} to go first.').block).toEqual({
+      kind: 'bullets',
+      items: ['{pick: Choose a Hero} to go first.'],
+    });
+    expect(howtoLayout('Deal:\n- {3} players: 7 cards.\n- {pick: You}: 5 cards.').block).toEqual({
+      kind: 'labels',
+      rows: [
+        { label: '{3} players', text: '7 cards.' },
+        { label: '{pick: You}', text: '5 cards.' },
+      ],
+    });
+  });
+
+  it('takes no label from inside bold words, and a bold one whole', () => {
+    expect(howtoLayout('Then:\n- **Round 1: place** a road.').block).toEqual({
+      kind: 'bullets',
+      items: ['**Round 1: place** a road.'],
+    });
+    expect(howtoLayout('Deal:\n- **3** players: 7 cards.').block).toEqual({
+      kind: 'labels',
+      rows: [{ label: '**3** players', text: '7 cards.' }],
+    });
+  });
+
   it('reads "- Label: text" lines as a table of labels, and plain "- " lines as bullets', () => {
     expect(howtoLayout('Monster types:\n- Normal: move 1 space.\n- Fast: move 2 spaces.').block).toEqual({
       kind: 'labels',

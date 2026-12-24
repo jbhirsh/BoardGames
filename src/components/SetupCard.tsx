@@ -1,5 +1,7 @@
 import ChipColumn from './ChipColumn';
+import LineText from './LineText';
 import PageChip from './PageChip';
+import { setupToText, spoken } from '../data/lineMarks';
 import { onBackgroundTap } from '../utils/backgroundTap';
 import { Link } from 'react-router';
 import type { Game } from '../data/types';
@@ -14,7 +16,8 @@ import { choiceChipClass, tapTargetClass } from './sharedClasses';
 
 const boxClass = (on: boolean) =>
   `grid size-6 shrink-0 place-items-center rounded-control border-2 [transition:background_0.15s,border-color_0.15s] [&_svg]:size-2.75 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2 ${on ? 'border-blue-fill bg-blue-fill text-on-fill' : 'border-text3 bg-surface text-transparent'}`;
-const textClass = (on: boolean) => `text-[14px] leading-[1.4] ${on ? 'text-text3 line-through' : 'text-text'}`;
+const textClass = (on: boolean) =>
+  `min-w-0 text-[14px] leading-[1.4] wrap-break-word ${on ? 'text-text3 line-through' : 'text-text'}`;
 
 /** The row of player counts, one chip each: the card's own, or a Card Deck game's. */
 export function CountChips({
@@ -168,15 +171,14 @@ export default function SetupCard({
               const on = setup.ticked.has(l.id);
               const choose = chooseCards?.lineId === l.id;
               const use = firstGame?.lineId === l.id;
-              const picks =
-                choose || use || (whoStarts !== undefined && l.text.some((t) => typeof t !== 'string' && 'pick' in t));
-              const said = l.text.map((t) => (typeof t === 'string' ? t : 'n' in t ? t.n : t.pick)).join('');
+              const text = setupToText(l.text);
+              // A link, a button or a list can't sit inside the checkbox button.
+              const holds = choose || use || text.includes('\n') || (whoStarts !== undefined && text.includes('{pick'));
               const cites = citesIn(l);
               return (
                 <li key={l.id} className="flex items-center border-t border-border py-2 first:border-t-0">
-                  {picks ? (
-                    // A link can't nest in the checkbox button, so the box is separate and tapping words ticks
-                    // too.
+                  {holds ? (
+                    // The box is its own button, and a tap on the words ticks it too.
                     <div
                       role="presentation"
                       onClick={onBackgroundTap(() => setup.tick(l.id))}
@@ -186,7 +188,7 @@ export default function SetupCard({
                         type="button"
                         role="checkbox"
                         aria-checked={on}
-                        aria-label={said}
+                        aria-label={spoken(text)}
                         onClick={() => setup.tick(l.id)}
                         className={`${boxClass(on)} relative cursor-pointer after:absolute after:-inset-3 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue`}
                       >
@@ -206,27 +208,25 @@ export default function SetupCard({
                         </span>
                       ) : (
                         <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                          <span className={textClass(on)}>
-                            {l.text.map((part, i) =>
-                              typeof part === 'string' ? (
-                                part
-                              ) : 'n' in part ? (
-                                <b key={i} className="font-semibold text-blue">
-                                  {part.n}
-                                </b>
-                              ) : (
-                                <Link
-                                  key={i}
-                                  to={whoStarts!.to}
-                                  state={whoStarts!.state}
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="relative font-semibold text-blue underline underline-offset-2 before:absolute before:inset-x-0 before:-inset-y-3 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
-                                >
-                                  {part.pick}
-                                </Link>
-                              ),
-                            )}
-                          </span>
+                          <div className={`${textClass(on)} w-full`}>
+                            <LineText
+                              text={text}
+                              dim={on}
+                              pick={
+                                whoStarts &&
+                                ((words) => (
+                                  <Link
+                                    to={whoStarts.to}
+                                    state={whoStarts.state}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="relative font-semibold text-blue underline underline-offset-2 before:absolute before:inset-x-0 before:-inset-y-3 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+                                  >
+                                    {words}
+                                  </Link>
+                                ))
+                              }
+                            />
+                          </div>
                           {use && (
                             <button
                               type="button"
@@ -251,17 +251,7 @@ export default function SetupCard({
                         <CheckIcon />
                       </span>
                       <span className={textClass(on)}>
-                        {l.text.map((part, i) =>
-                          typeof part === 'string' ? (
-                            part
-                          ) : 'n' in part ? (
-                            <b key={i} className="font-semibold text-blue">
-                              {part.n}
-                            </b>
-                          ) : (
-                            part.pick
-                          ),
-                        )}
+                        <LineText text={text} dim={on} />
                       </span>
                     </button>
                   )}

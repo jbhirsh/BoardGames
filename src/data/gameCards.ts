@@ -4,6 +4,7 @@
  * cite up to six server-verified `sources` (`book` 1 is own; cardBooks). `{ n }` varies by count; `{ pick }` links the
  * picker. Readers return null on bad shapes.
  */
+import { numbersPlain } from './lineMarks';
 import { withPickFirst } from './setupLines';
 import type { RuleLine, TeamGameRules } from './scoreCalculators';
 import type { Cite, Cites, SetupCard, SetupLine, SetupText } from './setupTypes';
@@ -662,6 +663,20 @@ function citesOf(
   return { ...first, ...(rest.length > 0 ? { more: rest } : {}) };
 }
 
+/** A setup line's pieces with `{ n }` and `**5**` as plain words, and its pick link kept. */
+function plainPieces(text: SetupCardJson['lines'][number]['text']): SetupText {
+  const words = text.map((t) => (typeof t !== 'string' && 'n' in t ? t.n : t));
+  if (!words.some((t) => typeof t === 'string' && t.includes('**'))) return words;
+  // Stars can open in one piece and close in the next, so join the words between links.
+  const joined: SetupText[number][] = [];
+  for (const t of words) {
+    const last = joined.at(-1);
+    if (typeof t === 'string' && typeof last === 'string') joined[joined.length - 1] = last + t;
+    else joined.push(t);
+  }
+  return joined.map((t) => (typeof t === 'string' ? numbersPlain(t) : t));
+}
+
 /**
  * The page's setup card from a stored one. A sourced starter line has a chip; else the last step
  * links the picker, unless a `{ pick }` line does. Blue only for count-varying numbers. `tab` lines
@@ -687,7 +702,7 @@ export function setupCardOf(
           const plain = forEveryCount(l, json.counts);
           return {
             id: l.id,
-            text: plain ? l.text.map((t) => (typeof t !== 'string' && 'n' in t ? t.n : t)) : (l.text as SetupText),
+            text: plain ? plainPieces(l.text) : (l.text as SetupText),
             ...citesOf(l.sources, books),
           };
         }),
@@ -709,9 +724,9 @@ export function withExtension(base: SetupCard, extension: SetupCard): SetupCard 
   };
 }
 
-/** A stored rule as shown: `**4**` stars (blue) kept only in count-specific rules. */
+/** A stored rule as shown: `**4**` stars (blue) kept only in count-specific rules. Bold words keep theirs. */
 export const plainRule = (text: string, counts: readonly number[] | null = null): string =>
-  counts === null ? text.replaceAll('**', '') : text;
+  counts === null ? numbersPlain(text) : text;
 
 /** "For 2 players: ", "For 2 or 3 players: ", "For 2, 3 or 4 players: ": which counts a rule is for. */
 export function forCounts(counts: readonly number[]): string {
@@ -721,13 +736,20 @@ export function forCounts(counts: readonly number[]): string {
   return `For ${who} ${counts.length === 1 && last === 1 ? 'player' : 'players'}: `;
 }
 
-/** A How to play line as drawn: text, count-specific (blue numbers), page. */
+// For a line that opens on its list, the counts go on a line above.
+const OPENS_LIST = /^(?:[-•]\s|\d{1,2}[.)]\s|\|)/;
+
+/** A stored rule or line as shown for `players`: with no count picked, one for some counts says which. */
+const saidFor = ({ text, counts }: { text: string; counts: number[] | null }, players: number | null): string =>
+  counts !== null && players === null
+    ? `${forCounts(counts)}${OPENS_LIST.test(text) ? '\n' : ''}${plainRule(text)}`
+    : plainRule(text, counts);
+
+/** A How to play line as drawn: its text and its page. */
 export interface HowtoLine extends Cites {
   id: string;
   section: HowtoSection;
   text: string;
-  /** The line is for some counts only, so its `**n**` numbers are blue. */
-  counted: boolean;
   /** The phase heading a turn line sits under; none (null or missing) for a line in no phase. */
   phase?: string | null;
 }
@@ -748,23 +770,13 @@ export function howtoLinesOf(
         (l.counts === null || players === null || l.counts.includes(players)) &&
         (l.level === null || (l.level === 'experienced') === experienced),
     )
-    .map((l) => {
-      const counted = l.counts !== null && players !== null;
-      const text =
-        l.counts === null
-          ? plainRule(l.text)
-          : players === null
-            ? `${forCounts(l.counts)}${plainRule(l.text)}`
-            : l.text;
-      return {
-        id: l.id,
-        section: l.section,
-        text,
-        counted,
-        phase: l.section === 'turn' ? (l.phase ?? null) : null,
-        ...citesOf(l.sources, books),
-      };
-    });
+    .map((l) => ({
+      id: l.id,
+      section: l.section,
+      text: saidFor(l, players),
+      phase: l.section === 'turn' ? (l.phase ?? null) : null,
+      ...citesOf(l.sources, books),
+    }));
 }
 
 /** Every seated count, for games without setup cards; none if too wide for chips. */
@@ -800,12 +812,7 @@ export const ruleLinesOf = (
   json.rules
     .filter((r) => r.counts === null || players === null || r.counts.includes(players))
     .map((r) => ({
-      text:
-        r.counts === null
-          ? plainRule(r.text)
-          : players === null
-            ? `${forCounts(r.counts)}${plainRule(r.text)}`
-            : r.text,
+      text: saidFor(r, players),
       ...((r.outcome ?? (r.end ? 'neither' : null)) && { outcome: r.outcome ?? 'neither' }),
       ...citesOf(r.sources, books),
     }));

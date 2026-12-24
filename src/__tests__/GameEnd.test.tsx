@@ -123,8 +123,25 @@ describe('GameEnd', () => {
         onOpen={vi.fn()}
       />,
     );
-    const shown = [...container.querySelectorAll('li > span')].map((el) => el.textContent);
+    const shown = [...container.querySelectorAll('li > :first-child')].map((el) => el.textContent);
     expect(shown).toEqual(['A.', 'B.', 'C.', 'D.', 'They say the players lose if E.', 'Players win E, if F.']);
+  });
+
+  it('strips the opening and starts with a capital inside bold words too', () => {
+    renderEnd({
+      lines: [
+        { text: '**You win if** 3 are left.', outcome: 'win' },
+        { text: '**You win if everyone** passes.', outcome: 'win' },
+        { text: '**first to 10** wins.', outcome: 'win' },
+        { text: 'You win if  **you** pass.', outcome: 'win' },
+      ],
+    });
+    expect(screen.getAllByText(/./, { selector: 'b' }).map((b) => b.textContent)).toEqual([
+      'You win if',
+      'Everyone',
+      'First to 10',
+      'You',
+    ]);
   });
 
   it('draws a badge only for a win or a lose card, and a chip column only for a line with a page', () => {
@@ -134,8 +151,8 @@ describe('GameEnd', () => {
     const neither = screen.getByRole('region', { name: 'The game ends when' });
     expect(neither.querySelector('h2 [aria-hidden="true"]')).toBeNull();
     expect(within(neither).queryAllByRole('link')).toHaveLength(0);
-    expect(neither.querySelectorAll('li > div')).toHaveLength(0);
-    expect(win.querySelectorAll('li > div')).toHaveLength(1);
+    expect(neither.querySelectorAll('li > :nth-child(2)')).toHaveLength(0);
+    expect(win.querySelectorAll('li > :nth-child(2)')).toHaveLength(1);
   });
 
   it('gives every chip its full height, alone or one of several', () => {
