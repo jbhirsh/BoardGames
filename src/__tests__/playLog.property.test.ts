@@ -1,5 +1,5 @@
 // @vitest-environment node
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { byMonth, withPending, type ShownPlay } from '../utils/playLog';
 import { idOf, type QueueItem } from '../utils/playQueue';
@@ -32,8 +32,8 @@ const item: fc.Arbitrary<QueueItem> = fc.oneof(
 );
 
 describe('withPending, for any plays and queue', () => {
-  it('lists each play once, newest day first, and none waiting to be deleted', () => {
-    fc.assert(
+  it('lists each play once, newest day first, and none waiting to be deleted', async () => {
+    await fc.assert(
       // The queue holds one item a play (utils/playQueue.ts folds the rest into it).
       fc.property(served, fc.uniqueArray(item, { selector: idOf, maxLength: 5 }), (plays, pending) => {
         const shown = withPending(plays, pending);
@@ -48,8 +48,8 @@ describe('withPending, for any plays and queue', () => {
     );
   });
 
-  it('groups by month without losing or reordering a play', () => {
-    fc.assert(
+  it('groups by month without losing or reordering a play', async () => {
+    await fc.assert(
       fc.property(served, day, (plays, today) => {
         const shown = withPending(plays, []);
         expect(byMonth(shown, today).flatMap((m) => m.plays)).toEqual(shown);

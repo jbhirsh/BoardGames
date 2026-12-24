@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { calculatorInputs, partStatus, type PartView } from '../utils/cardsRow';
 import type { CalculatorJson, PointKindJson, PlayableCalculator, ScoringJson, SetupCardJson } from '../data/gameCards';
 
@@ -363,8 +363,8 @@ describe('calculatorInputs, for any card', () => {
     }),
   );
 
-  it('never throws, names every line, and gives a chip only the page the card holds', () => {
-    fc.assert(
+  it('never throws, names every line, and gives a chip only the page the card holds', async () => {
+    await fc.assert(
       fc.property(card, (c) => {
         const inputs = calculatorInputs(c);
         expect(inputs.length).toBeGreaterThan(0);

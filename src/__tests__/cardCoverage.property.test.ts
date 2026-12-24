@@ -1,5 +1,5 @@
 // @vitest-environment node
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { coverageBlock, tokensOf, uncitedSentences, type Uncited } from '../../api/_lib/cardCoverage';
 
@@ -12,8 +12,8 @@ const pagesOf = fc.array(fc.tuple(fc.integer({ min: 1, max: 30 }), fc.array(sent
 const bookOf = pagesOf.map((pages) => new Map(pages));
 
 describe('uncitedSentences', () => {
-  it('holds no sentence of a quote on its own page, and every entry is a sentence of its book', () => {
-    fc.assert(
+  it('holds no sentence of a quote on its own page, and every entry is a sentence of its book', async () => {
+    await fc.assert(
       fc.property(fc.array(bookOf, { minLength: 1, maxLength: 3 }), fc.integer({ min: 0, max: 5 }), (books, take) => {
         const cited = books.flatMap((pages, i) =>
           [...pages].slice(0, take).map(([page, ss]) => ({ book: i + 1, page, quote: ss.join(' ') })),
@@ -29,14 +29,14 @@ describe('uncitedSentences', () => {
 });
 
 describe('coverageBlock', () => {
-  it('stays inside its room, or is none', () => {
+  it('stays inside its room, or is none', async () => {
     const entry = fc.record({
       book: fc.integer({ min: 1, max: 3 }),
       page: fc.integer({ min: 1, max: 99 }),
       n: fc.integer({ min: 1, max: 60 }),
       text: fc.string({ minLength: 25, maxLength: 200 }).map((s) => s.replace(/\s+/g, ' ')),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(entry, { maxLength: 80 }), fc.integer({ min: 0, max: 5000 }), (entries: Uncited[], room) => {
         const block = coverageBlock(entries, { name: 'HOWTO', lines: 3, max: 60 }, room);
         if (block !== null) expect(tokensOf(block.length)).toBeLessThanOrEqual(room + 20);

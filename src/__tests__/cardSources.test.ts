@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { SOURCES_MAX, upgradeSources as server } from '../../api/_lib/cardSources';
 import { storedCard } from '../../api/_lib/storedCard';
 import { readCard } from '../data/gameCards';
@@ -57,7 +57,7 @@ describe('upgradeSources', () => {
     expect(readCard('scoring', JSON.stringify(rules(7)))).toBeNull();
   });
 
-  it('keeps endPage only for the page after, and the api and the page agree on any sources', () => {
+  it('keeps endPage only for the page after, and the api and the page agree on any sources', async () => {
     const source = fc.record(
       {
         book: fc.integer({ min: -1, max: 3 }),
@@ -67,7 +67,7 @@ describe('upgradeSources', () => {
       },
       { requiredKeys: ['book', 'page', 'quote'] },
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(source, { maxLength: 7 }), (sources) => {
         const body = { rules: [{ id: 'a', text: 'x', counts: null, outcome: null, sources }] };
         const inPage = readCard('scoring', JSON.stringify(body));
@@ -81,7 +81,7 @@ describe('upgradeSources', () => {
     );
   });
 
-  it('reads the same in the page as on the server, for any older or newer card', () => {
+  it('reads the same in the page as on the server, for any older or newer card', async () => {
     const source = fc.record({
       book: fc.integer({ min: 1, max: 3 }),
       page: fc.integer({ min: 1, max: 99 }),
@@ -98,7 +98,7 @@ describe('upgradeSources', () => {
       source.map((s) => ({ id: 'a', text: 'x', counts: null, outcome: null, ...s })),
       fc.constant({ id: 'a', text: 'x', counts: null, outcome: null, book: null, page: null, quote: null }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(line, { maxLength: 4 }), (rules) => {
         const body = JSON.stringify({ rules });
         const viaPage = readCard('scoring', body);

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { readHandsSave, scoreHand } from '../utils/handScore';
 import { EUCHRE, SPADES } from './helpers/handCards';
 
@@ -62,8 +62,8 @@ describe('readHandsSave', () => {
     ])
       expect(readHandsSave(bad, 2)).toBeNull();
   });
-  it('never throws, whatever it is given', () => {
-    fc.assert(fc.property(fc.anything(), fc.integer({ min: 0, max: 6 }), (v, n) => void readHandsSave(v, n)));
+  it('never throws, whatever it is given', async () => {
+    await fc.assert(fc.property(fc.anything(), fc.integer({ min: 0, max: 6 }), (v, n) => void readHandsSave(v, n)));
   });
 });
 

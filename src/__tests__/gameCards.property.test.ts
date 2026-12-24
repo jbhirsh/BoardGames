@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { readCard, readCards, setupCardOf, type SetupCardJson } from '../data/gameCards';
 
 describe('stored cards, for any input', () => {
-  it('a reader never throws, whatever text it is given', () => {
-    fc.assert(
+  it('a reader never throws, whatever text it is given', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom('setup', 'scoring', 'calculator' as const),
         fc.string(),
@@ -19,7 +19,7 @@ describe('stored cards, for any input', () => {
     );
   });
 
-  it('a card shows only lines its count and level allow, each once', () => {
+  it('a card shows only lines its count and level allow, each once', async () => {
     const steps = fc.array(
       fc.record(
         {
@@ -34,7 +34,7 @@ describe('stored cards, for any input', () => {
       ),
       { maxLength: 10 },
     );
-    fc.assert(
+    await fc.assert(
       fc.property(steps, fc.integer({ min: 1, max: 6 }), fc.boolean(), (list, n, experienced) => {
         const json: SetupCardJson = { counts: [n], levels: true, lines: list };
         const lines = setupCardOf(json)
@@ -52,7 +52,7 @@ describe('stored cards, for any input', () => {
     );
   });
 
-  it('a line for every count never carries a blue number', () => {
+  it('a line for every count never carries a blue number', async () => {
     const line = fc.record({
       id: fc.uuid(),
       text: fc.array(fc.oneof(fc.string({ maxLength: 8 }), fc.record({ n: fc.stringMatching(/^[0-9]{1,3}$/) })), {
@@ -64,7 +64,7 @@ describe('stored cards, for any input', () => {
       starts: fc.constant(false),
       sources: fc.constant([{ book: 1, page: 1, quote: 'q' }]),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(line, { maxLength: 6 }), fc.constantFrom(2, 3), (lines, n) => {
         const json = { counts: [2, 3], levels: false, lines } as unknown as SetupCardJson;
         for (const shown of setupCardOf(json).lines(n)) {

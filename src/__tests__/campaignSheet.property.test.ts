@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {
   ACHIEVEMENTS,
   BOSSES,
@@ -58,16 +58,16 @@ const campaign: fc.Arbitrary<Campaign> = fc.record({
 });
 
 describe('the campaign sheet, for any campaign', () => {
-  it('reads back what it wrote', () => {
-    fc.assert(
+  it('reads back what it wrote', async () => {
+    await fc.assert(
       fc.property(campaign, (c) => {
         expect(loadCampaign(JSON.parse(JSON.stringify(c)))).toEqual(c);
       }),
     );
   });
 
-  it('never throws on any saved value, and always answers a campaign it could have written', () => {
-    fc.assert(
+  it('never throws on any saved value, and always answers a campaign it could have written', async () => {
+    await fc.assert(
       fc.property(fc.anything(), (saved) => {
         const c = loadCampaign(saved);
         expect(c.v).toBe(1);
@@ -77,8 +77,8 @@ describe('the campaign sheet, for any campaign', () => {
     );
   });
 
-  it('keeps spendable XP the XP earned less the XP spent, and the score within the XP and the defeats', () => {
-    fc.assert(
+  it('keeps spendable XP the XP earned less the XP spent, and the score within the XP and the defeats', async () => {
+    await fc.assert(
       fc.property(campaign, (c) => {
         expect(spendableXp(c)).toBe(earnedXp(c) - spentXp(c));
         expect(earnedXp(c)).toBeGreaterThanOrEqual(0);

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { CATEGORY_GAMES } from './helpers/padRules';
 import { categoriesWon, categoryStanding, isCategoryTable } from '../utils/categoryGame';
 
@@ -41,8 +41,8 @@ describe('Analyze Me standings', () => {
     ).toEqual([0, 1]);
   });
 
-  it('never throws, and is over exactly when a row is all true', () => {
-    fc.assert(
+  it('never throws, and is over exactly when a row is all true', async () => {
+    await fc.assert(
       fc.property(table, (won) => {
         const s = categoryStanding(won);
         expect(s.over).toBe(won.some((cats) => cats.every(Boolean)));
@@ -52,9 +52,9 @@ describe('Analyze Me standings', () => {
     );
   });
 
-  it('counts the categories won', () => {
+  it('counts the categories won', async () => {
     expect(categoriesWon([true, false, true, false])).toBe(2);
-    fc.assert(
+    await fc.assert(
       fc.property(row, (cats) => {
         expect(categoriesWon(cats)).toBe(cats.filter((c) => c).length);
       }),
@@ -63,8 +63,8 @@ describe('Analyze Me standings', () => {
 });
 
 describe('the saved table', () => {
-  it('takes what the pad writes, 3 to 8 players with a flag a category', () => {
-    fc.assert(
+  it('takes what the pad writes, 3 to 8 players with a flag a category', async () => {
+    await fc.assert(
       fc.property(table, (won) => {
         expect(isCategoryTable(CATEGORY_GAMES['analyze-me'], won)).toBe(true);
       }),

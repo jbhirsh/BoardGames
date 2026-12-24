@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { DOES_MAX, HOW_MAX, IDEAS_MAX, NAME_MAX, parseIdeas, plainField, WHY_MAX } from '../../api/_lib/toolIdeas';
 import { ideaIssueUrl, ISSUES_NEW } from '../utils/toolIdeaIssue';
 
@@ -36,8 +36,8 @@ const answers = fc.oneof(
 const CLEAN = [/[a-z][a-z0-9+.-]*:\/\//i, /\bwww\./i, /@/, /<\/?[a-z!]/i, /`/, /\]\(/];
 
 describe('parseIdeas, for any answer', () => {
-  it('never throws, keeps at most three ideas, each plain and within its caps', () => {
-    fc.assert(
+  it('never throws, keeps at most three ideas, each plain and within its caps', async () => {
+    await fc.assert(
       fc.property(answers, fc.array(fc.string({ maxLength: 20 }), { maxLength: 4 }), (answer, seen) => {
         const parsed = parseIdeas(answer, seen);
         if ('refused' in parsed) {
@@ -61,8 +61,8 @@ describe('parseIdeas, for any answer', () => {
     );
   });
 
-  it('keeps no two ideas of one name', () => {
-    fc.assert(
+  it('keeps no two ideas of one name', async () => {
+    await fc.assert(
       fc.property(fc.array(idea, { maxLength: 8 }), (ideas) => {
         const parsed = parseIdeas(JSON.stringify({ ideas }));
         if ('refused' in parsed) return;
@@ -75,8 +75,8 @@ describe('parseIdeas, for any answer', () => {
 });
 
 describe('plainField', () => {
-  it('never throws, and what it leaves it leaves alone', () => {
-    fc.assert(
+  it('never throws, and what it leaves it leaves alone', async () => {
+    await fc.assert(
       fc.property(field, (text) => {
         const once = plainField(text);
         expect(plainField(once)).toBe(once);
@@ -88,8 +88,8 @@ describe('plainField', () => {
 });
 
 describe('ideaIssueUrl, for any idea', () => {
-  it('is GitHub’s new-issue page, and reads back the title and body it was given', () => {
-    fc.assert(
+  it('is GitHub’s new-issue page, and reads back the title and body it was given', async () => {
+    await fc.assert(
       fc.property(fc.string({ maxLength: 40 }), field, field, field, (game, name, does, why) => {
         const link = new URL(ideaIssueUrl(game, { name, does, why }));
         expect(`${link.origin}${link.pathname}`).toBe(ISSUES_NEW);

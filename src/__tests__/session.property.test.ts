@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { hasSessionCookie } from '../../api/_session';
 
 // The session-cookie check (api/_session.ts) over whatever a browser's
@@ -19,24 +19,24 @@ const nearMiss = fc.oneof(
 const token = fc.constantFrom('better-auth.session_token=a.b', '__Secure-better-auth.session_token=a.b');
 
 describe('hasSessionCookie, for any header', () => {
-  it('never throws, and answers a boolean', () => {
-    fc.assert(
+  it('never throws, and answers a boolean', async () => {
+    await fc.assert(
       fc.property(header, (cookie) => {
         expect(typeof hasSessionCookie(cookie)).toBe('boolean');
       }),
     );
   });
 
-  it('finds the session cookie wherever it sits among others', () => {
-    fc.assert(
+  it('finds the session cookie wherever it sits among others', async () => {
+    await fc.assert(
       fc.property(fc.array(pair), fc.array(pair), token, (before, after, t) => {
         expect(hasSessionCookie([...before, t, ...after].join('; '))).toBe(true);
       }),
     );
   });
 
-  it('finds none in cookies whose names only look like the session token', () => {
-    fc.assert(
+  it('finds none in cookies whose names only look like the session token', async () => {
+    await fc.assert(
       fc.property(fc.array(fc.oneof(pair, nearMiss)), (pairs) => {
         expect(hasSessionCookie(pairs.join('; '))).toBe(false);
       }),

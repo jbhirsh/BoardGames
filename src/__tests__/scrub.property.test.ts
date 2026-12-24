@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { DrizzleQueryError } from 'drizzle-orm';
 import { scrubText, scrubValue } from '../../api/_lib/scrub';
 import { filterTokens, withoutToken } from '../utils/emailedLinks';
@@ -25,8 +25,8 @@ describe.each([
   ['scrubText (the API)', scrubText],
   ['filterTokens (the browser)', filterTokens],
 ])('%s, for any text', (_, scrub) => {
-  it('never throws, and scrubbing twice changes nothing more', () => {
-    fc.assert(
+  it('never throws, and scrubbing twice changes nothing more', async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(
           fc.string(),
@@ -40,8 +40,8 @@ describe.each([
     );
   });
 
-  it("leaves no emailed link's token, wherever its link sits in the text", () => {
-    fc.assert(
+  it("leaves no emailed link's token, wherever its link sits in the text", async () => {
+    await fc.assert(
       fc.property(tokenUrl, words, ({ url, value }, around) => {
         const out = scrub(inText(url, around));
         expect(out).not.toContain(`token=${value}`);
@@ -49,8 +49,8 @@ describe.each([
     );
   });
 
-  it("leaves no URL-encoded token, as a link inside another's parameter carries one, once or twice over", () => {
-    fc.assert(
+  it("leaves no URL-encoded token, as a link inside another's parameter carries one, once or twice over", async () => {
+    await fc.assert(
       fc.property(tokenUrl, words, ({ url, value }, around) => {
         const once = encodeURIComponent(url);
         const twice = encodeURIComponent(`/sign-in?callbackURL=${once}`);
@@ -61,8 +61,8 @@ describe.each([
     );
   });
 
-  it('changes nothing in text that holds no token', () => {
-    fc.assert(
+  it('changes nothing in text that holds no token', async () => {
+    await fc.assert(
       fc.property(fc.string(), (text) => {
         fc.pre(!/token(=|%3d|%253d)/i.test(text) && !text.includes('@'));
         expect(scrub(text)).toBe(text);
@@ -72,8 +72,8 @@ describe.each([
 });
 
 describe('scrubText, for any text', () => {
-  it('leaves no email address, wherever it sits', () => {
-    fc.assert(
+  it('leaves no email address, wherever it sits', async () => {
+    await fc.assert(
       fc.property(fc.emailAddress(), words, fc.constantFrom('', '<', '"', '(', 'mailto:'), (email, around, before) => {
         expect(scrubText(inText(`${before}${email}`, around))).not.toContain(email);
       }),
@@ -89,12 +89,12 @@ describe('scrubText, on a long run with no address', () => {
     expect(scrubText(`${blob} and ${blob}@nowhere`)).toBe(`${blob} and ${blob}@nowhere`);
   });
 
-  it('filters the same addresses as a pattern with no cap on the local part', () => {
+  it('filters the same addresses as a pattern with no cap on the local part', async () => {
     const everyStart = /[\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)+/g;
     const text = fc.array(fc.oneof(fc.emailAddress(), fc.string(), fc.constantFrom('@', '.', ' ', 'a', '-')), {
       maxLength: 8,
     });
-    fc.assert(
+    await fc.assert(
       fc.property(text, (parts) => {
         const joined = parts.join('');
         // Past 64 characters before an @ it isn't an address, and only the last 64 are filtered.
@@ -127,8 +127,8 @@ describe("scrubText and scrubValue, for any failed query's values", () => {
   const values = fc.array(fc.string({ minLength: 6 }), { minLength: 1, maxLength: 4 });
   const sql = 'insert into "suggestions" ("id", "note") values (?, ?)';
 
-  it('leaves none of them in its message, its stack, or the error as JSON in a log line', () => {
-    fc.assert(
+  it('leaves none of them in its message, its stack, or the error as JSON in a log line', async () => {
+    await fc.assert(
       fc.property(values, (params) => {
         const err = new DrizzleQueryError(sql, params, new Error('timeout'));
         // Each value apart from the rest of the text: the SQL, the stack's frames, the words around.
@@ -151,8 +151,8 @@ describe("a game night poll's address (src/utils/emailedLinks.ts), whose 16 hex 
   const pollId = fc.stringMatching(/^[0-9a-f]{16}$/);
   const lead = fc.constantFrom('/', '%2F', '%252F');
 
-  it('never leaves its id in text, however it sits among other words, plain or encoded', () => {
-    fc.assert(
+  it('never leaves its id in text, however it sits among other words, plain or encoded', async () => {
+    await fc.assert(
       fc.property(pollId, lead, words, (id, slash, around) => {
         const out = filterTokens(inText(`${slash}poll${slash}${id}`, around));
         expect(out).not.toContain(id);
@@ -160,8 +160,8 @@ describe("a game night poll's address (src/utils/emailedLinks.ts), whose 16 hex 
     );
   });
 
-  it('never leaves its id in a URL, and keeps the rest of it', () => {
-    fc.assert(
+  it('never leaves its id in a URL, and keeps the rest of it', async () => {
+    await fc.assert(
       fc.property(fc.webUrl(), pollId, (url, id) => {
         const origin = new URL(url).origin;
         expect(withoutToken(`${origin}/poll/${id}`)).toBe(`${origin}/poll/:id`);

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { leaders, orderKeys, toggled, votersByKey, type PollEntry } from '../utils/poll';
 
 // A poll's counts and order (src/utils/poll.ts) over any ballots.
@@ -24,8 +24,8 @@ const ballots = fc.array(
 );
 
 describe('votersByKey, orderKeys and leaders, for any ballots', () => {
-  it('count one voter per tick, so the counts add up to the ticks', () => {
-    fc.assert(
+  it('count one voter per tick, so the counts add up to the ticks', async () => {
+    await fc.assert(
       fc.property(ballots, (bs) => {
         const voters = votersByKey(bs);
         const total = [...voters.values()].reduce((n, v) => n + v.length, 0);
@@ -34,8 +34,8 @@ describe('votersByKey, orderKeys and leaders, for any ballots', () => {
     );
   });
 
-  it('order every game once, the most voted first', () => {
-    fc.assert(
+  it('order every game once, the most voted first', async () => {
+    await fc.assert(
       fc.property(ballots, (bs) => {
         const voters = votersByKey(bs);
         const order = orderKeys(entries, voters);
@@ -46,8 +46,8 @@ describe('votersByKey, orderKeys and leaders, for any ballots', () => {
     );
   });
 
-  it('name only games with the top count, and none when nobody voted', () => {
-    fc.assert(
+  it('name only games with the top count, and none when nobody voted', async () => {
+    await fc.assert(
       fc.property(ballots, (bs) => {
         const voters = votersByKey(bs);
         const { names, votes } = leaders(entries, voters);
@@ -60,8 +60,8 @@ describe('votersByKey, orderKeys and leaders, for any ballots', () => {
 });
 
 describe('toggled', () => {
-  it('twice gives back the picks, and never lists a game twice', () => {
-    fc.assert(
+  it('twice gives back the picks, and never lists a game twice', async () => {
+    await fc.assert(
       fc.property(fc.uniqueArray(fc.constantFrom(...keys)), fc.constantFrom(...keys), (picks, key) => {
         const once = toggled(picks, key);
         expect(new Set(once).size).toBe(once.length);
