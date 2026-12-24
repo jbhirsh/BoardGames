@@ -52,6 +52,50 @@ export const SETUP_FACTS = {
   startingTeam: { text: 'The Red team starts.', ...source(3, 'The Red team starts.') },
 };
 
+/** Setup steps with a list, a table and bold words (#696), one of them for three players only. */
+export const SETUP_LAID_OUT = {
+  ...SETUP,
+  lines: [
+    {
+      id: 's1',
+      text: ['**First round.** The first player places:\n- 1 settlement on an empty corner\n- 1 road next to it'],
+      counts: null,
+      level: null,
+      starts: false,
+      ...source(2, 'The first player places a settlement and a road next to it.'),
+    },
+    {
+      id: 's2',
+      text: ['Each player takes:\n| Piece | Number |\n| Armies | ', { n: '35' }, ' |\n| Cards | 5 |'],
+      counts: [3],
+      level: null,
+      starts: false,
+      ...source(2, 'Each player takes 35 armies and 5 cards.'),
+    },
+    SETUP.lines[2]!,
+  ],
+};
+
+/** Scoring rules with a table and bold words (#696). */
+export const SCORING_LAID_OUT = {
+  rules: [
+    {
+      id: 'r1',
+      text: '**Majority.** The most tiles in a region scores:\n| Place | Points |\n| 1st | 10 |\n| 2nd | 5 |',
+      outcome: null,
+      counts: null,
+      ...source(5, 'The most tiles in a region scores 10 points, the second most 5.'),
+    },
+    {
+      id: 'r2',
+      text: 'The game ends when either happens:\n- The tile bag is empty.\n- A player fills their board.',
+      outcome: 'neither',
+      counts: null,
+      ...source(6, 'The game ends when the bag is empty or a player fills their board.'),
+    },
+  ],
+};
+
 /** Scoring rules, the first citing four rulebook quotes (#594): the second shows beside it, the other two fold. */
 export const SCORING_QUOTES = {
   rules: [

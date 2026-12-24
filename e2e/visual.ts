@@ -25,8 +25,10 @@ import {
   owned,
   SCOREBOARD,
   SCORING,
+  SCORING_LAID_OUT,
   SCORING_QUOTES,
   SETUP,
+  SETUP_LAID_OUT,
   SHEET,
   SETUP_FACTS,
   TEAMS,
@@ -1933,6 +1935,26 @@ group('CARDS', [
   {
     name: 'helper-howto-laid-out',
     open: (page) => helperOpen(page, ['setup', SETUP], ['howto', HOWTO_LAID_OUT]),
+  },
+  {
+    // Steps with a list and a table (#696), the one with the list ticked.
+    name: 'helper-setup-laid-out',
+    open: async (page) => {
+      await helperOpen(page, ['setup', SETUP_LAID_OUT]);
+      await page.getByRole('group', { name: 'Players' }).getByRole('button', { name: '3', exact: true }).click();
+      await page.getByRole('checkbox', { name: /^First round/ }).click();
+      await page.mouse.move(0, 0);
+      await expect(page.getByRole('checkbox', { name: /^First round/ })).toBeChecked();
+    },
+  },
+  {
+    // Game end with a list, and a scoring rule with a table (#696).
+    name: 'helper-game-end-laid-out',
+    open: async (page) => {
+      await helperOpen(page, ['scoring', SCORING_LAID_OUT]);
+      await openGameEnd(page);
+      await expect(page.getByRole('columnheader', { name: 'Points' })).toBeVisible();
+    },
   },
 ]);
 

@@ -21,12 +21,14 @@ import {
   NONE,
   SCOREBOARD,
   SCORING,
+  SCORING_LAID_OUT,
   SCORING_QUOTES,
   GAMES_ACROSS,
   SCORING_SIX,
   SETUP_SIX,
   HOWTO_SIX,
   SETUP,
+  SETUP_LAID_OUT,
   SHEET,
   TEAMS,
   owned,
@@ -429,6 +431,23 @@ test('a game with only approved cards shows its setup card and Scoring Rules, an
   await page.getByRole('link', { name: 'Score', exact: true }).click();
   await expect(page).toHaveURL(/\/score\/fixture-quest$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Score Calculator', exact: true })).toBeVisible();
+});
+
+test('a setup step with a list ticks from its box and from its words, and keeps its page', async ({ page }) => {
+  await stubOperation(page, 'Games', () => withCards(['setup', SETUP_LAID_OUT], ['scoring', SCORING_LAID_OUT]));
+  await page.goto(`/rules/${QUEST}?p=3`);
+  await openSetup(page);
+  const card = page.getByRole('region', { name: 'Setup for Fixture Quest' });
+  const box = card.getByRole('checkbox', { name: /^First round\. The first player places: 1 settlement/ });
+  await expect(card.getByText('1 road next to it')).toBeVisible();
+  await box.click();
+  await expect(box).toBeChecked();
+  await card.getByText('1 road next to it').click();
+  await expect(box).not.toBeChecked();
+  await expect(card.getByRole('cell', { name: '35' })).toBeVisible();
+  await expect(card.getByRole('link', { name: /p\.2/ })).toHaveCount(2);
+  await openGameEnd(page);
+  await expect(page.getByRole('columnheader', { name: 'Points' })).toBeVisible();
 });
 
 test('a scoreboard card: players and Start, no setup controls, rounds to the target in Scoring Rules, a winner', async ({
