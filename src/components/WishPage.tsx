@@ -26,6 +26,7 @@ import {
   headerButtonLiveClass,
   tagsClass,
 } from './sharedClasses';
+import { voteLabel } from '../utils/voteLabel';
 
 const PdfReader = lazy(() => import('./PdfReader'));
 
@@ -88,7 +89,7 @@ function WishPageFor({ item, pages }: { item: WishlistItem; pages: readonly Wish
             onClick={() => void toggle(item.id)}
             disabled={!loaded}
             aria-pressed={voted}
-            aria-label={`${voted ? 'Voted' : 'Vote'} for ${item.name} (${count} ${count === 1 ? 'vote' : 'votes'})`}
+            aria-label={voteLabel(voted, count, item.name)}
             className={`${headerButtonClass} disabled:cursor-not-allowed disabled:opacity-50 ${
               voted
                 ? 'cursor-pointer border-vote bg-vote text-on-fill'

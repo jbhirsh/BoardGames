@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react';
 import { tapTargetClass } from './sharedClasses';
+import { voteLabel } from '../utils/voteLabel';
 
 interface Props {
   itemName: string;
@@ -29,8 +30,8 @@ const reserveClass =
   'inline-flex flex-col items-center after:invisible after:h-0 after:overflow-hidden after:content-[attr(data-widest)]';
 
 /**
- * The verb always shows, so it reads as an action. The accessible name starts with the visible
- * word, for voice control. Size holds as votes land. `compact` on phone lines: "♡ 2".
+ * The verb always shows, so it reads as an action. The accessible name holds the words on the
+ * button, for voice control. Size holds as votes land. `compact` on phone lines: "♡ 2".
  */
 export default function VoteButton({
   itemName,
@@ -42,13 +43,12 @@ export default function VoteButton({
   inTable = false,
 }: Props) {
   const short = compact;
-  const plural = voteCount === 1 ? 'vote' : 'votes';
   const verb = voted ? 'Voted' : 'Vote';
   return (
     <button
       type="button"
       className={`${voteBaseClass} ${compact ? lineClass : inTable ? tableClass : cardClass} ${voted ? 'vote-btn--on border-vote bg-vote text-on-fill hover:not-disabled:border-vote-hover hover:not-disabled:bg-vote-hover' : 'border-vote bg-vote/10 text-text hover:not-disabled:bg-vote/18'}`}
-      aria-label={`${verb} for ${itemName} (${voteCount} ${plural})`}
+      aria-label={voteLabel(voted, voteCount, itemName)}
       aria-pressed={voted}
       onClick={onClick}
       disabled={disabled}
