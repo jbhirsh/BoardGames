@@ -340,8 +340,9 @@ test('on a desktop a citation opens its page in place and marks the passage it p
   const reader = page.getByRole('region', { name: 'Catan rules' });
   const cited = reader.getByRole('group', { name: /^Page 5 of \d+$/ });
   await expect(cited).toBeFocused();
-  // The answer's words are found, marked, announced and scrolled into view.
-  await expect(reader.getByText(/^Base game, page 5\. Highlighted: If you roll a .7,. no…$/)).toBeAttached({
+  // The answer's words are found, marked, announced and scrolled into view. A passage found after the
+  // page was said follows on its own.
+  await expect(reader.getByText(/^(Base game, page 5\. )?Highlighted: If you roll a .7,. no…$/)).toBeAttached({
     timeout: 15_000,
   });
   // Whole sentences, from the one the answer's words start in.
@@ -378,7 +379,7 @@ test("on a phone a citation marks the passage it points to, on another tab's rul
   await expect(cited).toBeFocused();
   await expect.poll(() => marked(cited)).toContain('more than 7 resource cards');
   await expect.poll(() => markOnScreen(cited)).toBe(true);
-  await expect(reader.getByText(/^Base game, page 5\. Highlighted: /)).toBeAttached();
+  await expect(reader.getByText(/^(Base game, page 5\. )?Highlighted: /)).toBeAttached();
 });
 
 test('the cited mark covers the words it marks on the page image', async ({ page }) => {
