@@ -43,12 +43,12 @@ describe('PhoneListView', () => {
     renderGames();
     const line = screen.getByRole('heading', { level: 3, name: 'Azul' }).closest('li')!;
     expect(line).toHaveAttribute('id', 'game-azul');
-    // The word is the fixture's weight's: made up (helpers/wishlist), since
-    // real weights now come from the games query, not the code.
+    // The fixture's made-up weight word (helpers/wishlist); real weights
+    // come from the query.
     const azul = WEIGHED_GAMES.find((g) => g.slug === 'azul')!;
     expect(azul.weight).toBe(2.4);
     expect(line.querySelector('.line-meta')).toHaveTextContent('2–4 30–45 minDifficulty: Medium');
-    // Play is the small arrow at the right; the tools and the rest are in its pop-up, which a tap opens.
+    // Play is the right arrow; tools are in the tap-opened pop-up.
     expect(within(line).getByRole('link', { name: 'Play Azul' })).toBeInTheDocument();
     expect(line.querySelector('.card-kw')).toHaveTextContent('Abstract');
   });

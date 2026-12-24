@@ -12,10 +12,8 @@ import { ANSWERED, SHELF } from './helpers/collection';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { WISHLIST } from './helpers/wishlist';
 
-// A game the owner moved from the wishlist on the site (#375): it has no
-// rulebook, write-up or box art in storage, and a game of unknown length
-// comes with it. What the page does with such a game, which the compiled-in
-// and imported games never needed.
+// A game moved on the site (#375) lacks stored files and may lack a length:
+// how the page handles it.
 
 /** The game as the games query answers it after a move: no write-up, rulebook or game inside it. */
 const answered = (over: Partial<UncheckedGame> = {}): UncheckedGame => ({

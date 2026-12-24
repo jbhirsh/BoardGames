@@ -173,11 +173,9 @@ describe('GameCollection scroll on a change of filters', () => {
 
 describe('GameCollection view switch', () => {
   it('renders the list view by default and the grid view after toggling', () => {
-    // `state.view === 'grid' ? <GridView /> : <ListView />` was never asserted:
-    // ListView renders a <table>, GridView renders a `.games-grid` and no table.
-    // Pins the conditional so it can't invert or collapse to a single branch.
-    // The games on their way under it (ComingSoon) follow the same switch, so
-    // the collection's own table is the one in its section.
+    // Pins the grid/list conditional: ListView renders a <table>, GridView
+    // `.games-grid`. ComingSoon follows it, so take the collection section's
+    // table.
     renderWithFilter(false, FEW_GAMES);
     const collection = () => within(document.getElementById('collection')!);
     expect(collection().getByRole('table')).toBeInTheDocument();

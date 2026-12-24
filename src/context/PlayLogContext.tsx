@@ -11,9 +11,8 @@ import { PlayLogContext, type PlayLog, type PlayStatus } from './playLogValue';
 export const QUEUE_KEY = 'gameroom:plays:queue';
 
 /**
- * The answers worth sending again: a lapsed session (FORBIDDEN), a fault or
- * a timeout on the server, and no answer at all (no code). Any other refusal
- * (the game is gone, the play breaks a rule) will be the same next time.
+ * Retryable answers: lapsed session (FORBIDDEN), server fault or timeout, or no answer (no code).
+ * Other refusals repeat.
  */
 const AGAIN = new Set<string | undefined>([
   undefined,
@@ -45,19 +44,8 @@ function stored(): QueueItem[] {
 }
 
 /**
- * The owner's play log on this phone (#627): what her pads save, sent one at
- * a time from a queue kept in localStorage (utils/playQueue.ts says how a play's
- * items fold together), so a play saved at a table with no signal is sent
- * later: when the phone is back online, when the app comes back to the
- * front, when another page opens (as after signing in again), and on the
- * next visit. Nothing is sent on a timer. Around every
- * page (App), as a queued play goes on waiting after its pad has closed.
- *
- * An item the server will never take (its game was removed, or it breaks a
- * rule) is dropped, and its pad says so; an edit of a play it never got is
- * sent as a save, and a delete of one is done; one it might take later stays first, and nothing behind it
- * goes until it does: a lapsed session waits for the owner to sign in again,
- * a fault for her Try again or the next of those moments.
+ * The owner's play queue on this phone (#627, utils/playQueue.ts), sent one at a time. Sends follow
+ * reconnect, return, navigation or visit, never a timer. Wraps App so sends outlive pads.
  */
 export function PlayLogProvider({ children }: { children: ReactNode }) {
   const [initial] = useState(stored);
@@ -99,11 +87,13 @@ export function PlayLogProvider({ children }: { children: ReactNode }) {
         if (done || !AGAIN.has(code)) {
           write(queue.current.slice(1));
           if (!waitingFor(queue.current, id)) {
+            // The server will never take it, so it's dropped and its pad says so.
             const refused = GAME_GONE.has(code ?? '') ? 'dropped' : 'refused';
             mark([id], !done ? refused : item.kind === 'delete' ? 'undone' : 'saved');
           }
           continue;
         }
+        // A retryable item stays first, blocking the rest until sign-in, Try again or a send moment.
         const status = code === 'FORBIDDEN' ? 'signin' : navigator.onLine ? 'failed' : 'queued';
         mark(queue.current.map(idOf), status);
         return;

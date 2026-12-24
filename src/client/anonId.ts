@@ -1,7 +1,7 @@
 import { safeStorage } from './safeStorage';
 
-// This browser's anonymous voter id: the wishlist's votes and the game night
-// polls' ballots (#291) both name a voter by it, so a browser is one voter.
+// This browser's anonymous voter id, for wishlist votes and poll ballots
+// (#291): one browser, one voter.
 
 const ANON_KEY = 'wishlist:anonId';
 
@@ -11,15 +11,13 @@ const ANON_KEY = 'wishlist:anonId';
  */
 export const ANON_ID_RE = /^[a-zA-Z0-9-]{8,64}$/;
 
-// The id for this page load when localStorage is blocked or full, so voting
-// still works, just without being remembered across visits.
+// This load's id when localStorage is blocked or full, so voting works
+// unremembered.
 let sessionAnonId: string | null = null;
 
 /**
- * This browser's anonymous voter id. A stored value the API would reject (it
- * ignores one on GET and answers 400 to every vote) is replaced with a fresh
- * id; when storage can't be read or written, an in-memory id serves the
- * session.
+ * The voter id. A value the API would reject (ignored on GET, 400 on vote)
+ * is replaced; storage failure uses memory.
  */
 export function getAnonId(): string {
   const stored = safeStorage.get(ANON_KEY);

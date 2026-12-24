@@ -6,9 +6,8 @@ import WriteUpSheet from '../components/WriteUpSheet';
 import type { DraftSection } from '../client/writeUpApi';
 import { gqlError, operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
 
-// The owner's check of a drafted write-up (#391): editing it within the
-// API's limits, the draft's check under its section, and Publish, Draft
-// again and Close.
+// The owner's draft check (#391): editing within API limits,
+// per-section checks, Publish, Draft again, Close.
 
 expect.extend(matchers);
 

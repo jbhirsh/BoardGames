@@ -2,9 +2,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 
-// poll.html is the page a poll's link preview reads (group chats fetch the raw
-// HTML, not what the app draws): index.html with a poll's title and no address
-// of its own. It is a copy, so this keeps the two in step.
+// poll.html serves link previews (raw HTML): index.html with a poll title and
+// no address. This keeps the copies in step.
 
 const read = (file: string) => readFileSync(file, 'utf-8');
 const index = read('index.html');

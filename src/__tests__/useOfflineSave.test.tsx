@@ -9,12 +9,12 @@ const SMALL = '/rules/azul.pdf';
 const BYTES: Record<string, number> = { [LARGE]: 16_445_120, [SMALL]: 1_470_444 };
 
 type Say = (state: SaveState) => void;
-/** How the fake worker answers a message: each state at once, or a function given the port to answer on later; null answers nothing. */
+/** The fake worker's replies: immediate states, a port function, or null for none. */
 type Answer = SaveState[] | ((say: Say) => void) | null;
 
 /**
- * A service worker in charge of the page (or not yet, `controlling` false),
- * which answers a question about a rulebook with `asked(path, save)`.
+ * A controlling (or not, `controlling` false) worker answering
+ * `asked(path, save)`.
  */
 function serviceWorker(asked: (path: string, save: boolean) => Answer = () => ['unsaved'], controlling = true) {
   const postMessage = vi.fn((message: { path: string; save: boolean }, [port]: Transferable[]) => {

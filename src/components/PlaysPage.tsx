@@ -29,9 +29,8 @@ interface Answer {
 }
 
 /**
- * What the page says of the plays it can't show as saved: one this visit
- * queued that the server never took, else the most pressing of those still
- * waiting (a lapsed session, a send that failed, the phone offline).
+ * What to say of unsaved plays: a never-accepted one, else the most
+ * pressing pending.
  */
 function queueNote(waiting: (PlayStatus | undefined)[], lost: (PlayStatus | undefined)[]) {
   const count = waiting.length === 1 ? 'A play waits' : `${waiting.length} plays wait`;
@@ -50,10 +49,7 @@ const logButtonClass = `ml-auto inline-flex h-8 flex-none cursor-pointer items-c
 
 const chipClass = `inline-flex h-8 cursor-pointer items-center gap-1.5 self-start rounded-full border border-blue/30 bg-blue-bg px-3 text-[14px] text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-blue-bg2 ${tapTargetClass}`;
 
-/**
- * The log's months: a box of lines on a phone, and on a wider screen a grid of
- * tiles, four across where there is room (the owner's pick, #645).
- */
+/** The months: lines on phones, up to four tiles across wider (#645). */
 const tilesClass =
   'sm:grid sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:rounded-none sm:border-0 sm:bg-transparent sm:shadow-none xl:grid-cols-4';
 
@@ -61,7 +57,7 @@ const tilesClass =
 const tileClass =
   'border-border sm:overflow-hidden sm:rounded-xl sm:border sm:bg-surface sm:shadow-(--shadow-sm) [&+&]:border-t';
 
-/** A play's button: game and players, then the day, across a line, or down a tile with the day at its foot. */
+/** A play's button: game, players, day. */
 const playButtonClass =
   'flex min-h-14 w-full cursor-pointer items-center gap-3 px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue sm:h-full sm:flex-col sm:items-stretch sm:gap-2 sm:p-3 can-hover:hover:bg-bg2';
 
@@ -92,17 +88,9 @@ function Players({ play }: { play: ShownPlay }) {
 }
 
 /**
- * The owner's play log (#627), at /plays: every play, newest first, by
- * month, each with its game, its players' totals (the winners first,
- * crowned) and its day, and a tap opens it to edit or delete
- * (LogPlaySheet). Log a play asks which game, then opens the sheet. A
- * game's Log a play sheet opens it on that game's plays (`?game=`), with a chip that
- * clears to every game's. What this phone hasn't sent yet shows as if it
- * had (utils/playLog.ts), and the list is asked for again each time the
- * queue moves, so a play shows once the server has it.
- *
- * The owner's alone: anyone else gets the not-found page, and the server
- * answers the plays to her session only.
+ * The owner's play log (#627), /plays: newest first by month with totals and
+ * winners; tap edits. Log a play picks a game; `?game=` filters. Unsent plays show
+ * (utils/playLog.ts), refetched as the queue moves. Others get not-found.
  */
 export default function PlaysPage() {
   const { admin, loaded } = useAuth();
@@ -135,8 +123,7 @@ export default function PlaysPage() {
     return () => abort.abort();
   }, [admin, pending, asks]);
 
-  // Laid over the answer: what was waiting when it was asked for, which it may not hold (an item sent since
-  // stays shown until the next answer brings it, rather than blinking out), then what is still to send.
+  // Over the answer: items waiting when asked (kept until the next answer), then unsent ones.
   const all = useMemo(
     () => withPending(answer?.plays ?? [], [...(answer?.pending ?? []), ...pending]),
     [answer, pending],
@@ -168,7 +155,7 @@ export default function PlaysPage() {
           type="button"
           className={logButtonClass}
           aria-haspopup="dialog"
-          // One game's plays log that game (or a game inside it, for a box of games); every game's asks which.
+          // One game's view logs it (or inner games); all asks.
           onClick={() => setOpen({ kind: 'log', games: logGames.length ? logGames : games })}
         >
           <PlusIcon />

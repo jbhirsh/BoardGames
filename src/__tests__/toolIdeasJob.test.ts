@@ -11,9 +11,8 @@ import { curated, seed as seedRows } from './helpers/rows.ts';
 import { testDb, type TestDb } from './helpers/testDb.ts';
 import { gameIssues, NOTHING_LINE, suggestedLine, suggestTools } from '../../api/_lib/toolIdeasJob.ts';
 
-// The fill-in run's tools job (#503) over a migrated test database and a fake model:
-// what it saves, the line it ends with for each way a request can come out,
-// what it reads of the repository's issues.
+// The fill-in tools job (#503) over fakes: saves, ending lines per outcome, issue
+// reading.
 
 const COLLECTION = seed.collection as CollectionGame[];
 const IDEA = {

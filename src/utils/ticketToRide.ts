@@ -1,6 +1,5 @@
-// Ticket to Ride's final scoring, for the score pad
-// (components/TicketToRidePad.tsx), from the rulebooks (the PDFs in Blob, #384):
-// the US map (ticket-to-ride.pdf) and Europe (ticket-to-ride.europe.pdf).
+// Ticket to Ride final scoring (TicketToRidePad), from the Blob PDFs (#384): ticket-to-ride.pdf and
+// ticket-to-ride.europe.pdf.
 import type { TieBreak } from './standings';
 
 export type TtrMap = 'usa' | 'europe';

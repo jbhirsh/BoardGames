@@ -3,7 +3,7 @@
 /** A box of rows, one line between each (the play sheet's Date, Players and Winner; the game picker's games). */
 export const rowsBoxClass = 'divide-y divide-border rounded-xl border border-border bg-surface';
 
-/** A row of the play sheet that opens a sheet or the date picker: its label, then what it holds, then an arrow. */
+/** A play sheet row opening a sheet or date picker: label, value, arrow. */
 export const playRowClass =
   'flex min-h-12 w-full cursor-pointer items-center gap-3 px-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-bg2';
 

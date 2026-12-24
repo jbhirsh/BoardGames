@@ -4,9 +4,8 @@ import fc from 'fast-check';
 import { DOES_MAX, HOW_MAX, IDEAS_MAX, NAME_MAX, parseIdeas, plainField, WHY_MAX } from '../../api/_lib/toolIdeas';
 import { ideaIssueUrl, ISSUES_NEW } from '../utils/toolIdeaIssue';
 
-// What the model answers (api/_lib/toolIdeas.ts) is outside input, and what a
-// source planted in it (a link, an address, a mention or markup) must never
-// reach the owner's sheet or the issue link.
+// Model answers (toolIdeas.ts) are outside input: planted links, mentions or
+// markup never reach the sheet or issue.
 
 /** A field as a model might write one: any text, a planted link, address, at-name or markup among plain words. */
 const planted = fc.oneof(

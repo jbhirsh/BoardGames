@@ -1,24 +1,7 @@
-// Sentry's SDK, set up when this module loads. Nothing imports it
-// statically: src/client/sentry.ts fetches it once the page is up, so it
-// builds into a chunk of its own, and reports through the two functions
-// below, sending what was reported before it came.
-//
-// What it sends (#354):
-//   - Every page load and navigation is traced, named by its route's
-//     pattern (src/routes.ts) rather than its address (namePageLoad,
-//     nameNavigation). The page load
-//     continues the trace src/client/graphql.ts began at start-up, which the
-//     page's first requests to the API carried before this loaded.
-//   - Console warnings and errors go to Sentry as logs.
-//   - DATA_COLLECTION, as the API's (api/_lib/sentry.ts), keeps personal
-//     data out: no user, cookies, bodies or query strings, only the headers
-//     listed, no GraphQL variables. An emailed link's page carries its token
-//     in its address, so every span, log, event and breadcrumb also goes
-//     through filterTokens, and span headers are cut to the exact names
-//     listed (dataCollection's list matches by substring).
-//   - A click's or an input's breadcrumb keeps the tapped element's labels
-//     out (withoutNamedAttributes), as a pad's labels can name its players
-//     (#626); replay already masks text, inputs and aria-labels.
+// Sentry's SDK, set up on load; only client/sentry.ts fetches it, lazily. Sends (#354): traces
+// named by route (src/routes.ts), continuing client/graphql.ts's; console warnings and errors.
+// DATA_COLLECTION keeps personal data out (like api/_lib/sentry.ts); filterTokens scrubs emailed
+// tokens; breadcrumbs drop element labels (player names, #626).
 import * as Sentry from '@sentry/react';
 import type { ErrorEvent, Log, Span } from '@sentry/react';
 import { endStartupTrace, startupPath } from './client/graphql';
@@ -37,10 +20,8 @@ export interface MessageContext {
 }
 
 /**
- * Reports something gone wrong that isn't an error thrown. It sends the
- * message as an event of its own, not Sentry's captureMessage, whose
- * synthetic stack trace gives the issue the title "<anonymous>" in place of
- * the message.
+ * Reports a non-thrown problem as its own event: captureMessage's synthetic stack titles issues
+ * "<anonymous>".
  */
 export function captureMessage(message: string, context: MessageContext = {}): void {
   Sentry.captureEvent({ message, ...context });
@@ -60,8 +41,7 @@ type StreamedSpanJSON = Parameters<NonNullable<Sentry.BrowserOptions['beforeSend
 let replay: Replay | undefined;
 let loading: Promise<void> | undefined;
 
-// How long an error event waits for replay to load, so it can carry the
-// replay's id, before it goes without.
+// How long errors wait for replay, to carry its id.
 const REPLAY_WAIT_MS = 3000;
 // Replay's own limits: a session idle this long, or running this long, is
 // over and won't be continued.
@@ -69,19 +49,9 @@ const REPLAY_IDLE_MS = 15 * 60 * 1000;
 const REPLAY_MAX_MS = 60 * 60 * 1000;
 
 /**
- * Session replay, fetched (from our own origin, src/sentryReplay.ts) and
- * added once, on the first error, so only sessions that hit an error are
- * recorded and the replay code isn't in the main bundle.
- *
- * Added after init with replaysOnErrorSampleRate set, replay starts in
- * buffer mode, which would send only if a further error followed. flush()
- * sends what it has and switches to session mode (start() does nothing
- * while buffering), so the rest of the session is recorded. The cost:
- * replay records only from the moment it loads, so it never shows the
- * lead-up to the first error. Loading it at start-up would catch that, but
- * put rrweb back in every visit's bundle.
- *
- * Without a DSN nothing is sent, so nothing is recorded either.
+ * Replay (src/sentryReplay.ts), loaded on the first error. flush() records the whole session;
+ * start() does nothing while buffering. No lead-up, as early loading puts rrweb in every visit.
+ * Nothing without a DSN.
  */
 export function loadReplay(): Promise<void> {
   if (!Sentry.getClient()?.getDsn()) return Promise.resolve();
@@ -108,19 +78,15 @@ export function loadReplay(): Promise<void> {
 }
 
 /**
- * An event at error level or above (Sentry's default when none is set), an
- * exception or a message; not a warning. Not "has an exception": the SDK
- * attaches a stack to messages too, as a synthetic exception.
+ * Error level or above (the default when unset), not warnings. Not "has exception": messages get
+ * synthetic stacks too.
  */
 function startsReplay(event: ErrorEvent): boolean {
   const level = event.level ?? 'error';
   return level === 'error' || level === 'fatal';
 }
 
-/**
- * A replay this tab was recording before a reload (replay keeps its session
- * in sessionStorage): load replay again so the recording carries on.
- */
+/** This tab recorded before reload (sessionStorage): reload replay to continue. */
 function resumeReplay(): void {
   try {
     const session = JSON.parse(sessionStorage.getItem('sentryReplaySession') ?? 'null') as {
@@ -149,9 +115,8 @@ function scrubbed<E extends { request?: { url?: string } }>(event: E): E {
 }
 
 /**
- * A value with any emailed link's token taken out: each text in it, in
- * lists and objects however deep, as an error logged with console.error
- * is an attribute Sentry serializes only after beforeSendLog.
+ * Strips emailed tokens from all nested text, since console.error attributes serialize after
+ * beforeSendLog.
  */
 function scrubValue(value: unknown): unknown {
   if (typeof value === 'string') return filterTokens(value);
@@ -204,19 +169,13 @@ const DATA_COLLECTION: Sentry.BrowserOptions['dataCollection'] = {
   stackFrameVariables: false,
 };
 
-/**
- * A page load's span, named by the route of the page the visit began on
- * (startupPath): this loads after the first paint, by when the visitor
- * may have moved on.
- */
+/** Page load span, named by startupPath, since the visitor may have moved on. */
 function namePageLoad(options: StartSpanOptions): StartSpanOptions {
   return options.op === 'pageload' ? { ...options, name: routeName(startupPath ?? window.location.pathname) } : options;
 }
 
 /**
- * A navigation's span, renamed by its route as it starts, from the path
- * the SDK gave it: beforeStartSpan can't name one, as a navigation's span
- * starts before the address changes and isn't handed the new one.
+ * Renames a navigation span by route once started: beforeStartSpan runs before the address changes.
  */
 function nameNavigation(span: Span): void {
   const { attributes } = Sentry.spanToJSON(span);
@@ -234,8 +193,7 @@ Sentry.init({
   integrations: [
     Sentry.browserTracingIntegration({
       beforeStartSpan: namePageLoad,
-      // A span for every image is mostly the lazy-loaded box art, many a
-      // visit, now that every visit is traced: the quota's, not ours to use.
+      // Image spans are mostly lazy box art, many per traced visit: skip to save quota.
       ignoreResourceSpans: ['resource.img'],
     }),
     Sentry.consoleLoggingIntegration({ levels: ['warn', 'error'] }),

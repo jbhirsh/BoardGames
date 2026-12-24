@@ -5,8 +5,7 @@ import type { FindWorkDeps } from '../../api/_lib/fillInWork';
 import type { ToolsDeps } from '../../api/_lib/toolIdeasJob';
 import { blobStore, fillInWork, pdfStore, type FillInServices } from '../../api/_fillInServer';
 
-// api/_fillInServer.ts: the store over Vercel Blob, the PDFs' place in it, and
-// the three parts wired to the services (each service is a spy here).
+// _fillInServer.ts: Blob store, PDF places and service wiring (spies).
 const mocks = vi.hoisted(() => ({
   findWork: vi.fn(),
   realSearch: vi.fn(),
@@ -262,7 +261,7 @@ describe('fillInWork', () => {
       edge: mocks.edgeOfBytes,
     });
     expect(mocks.indexFiles.mock.calls[0][1]).toEqual({ game: 'azul' });
-    // The engine is built for the temp folder (the function's one writable place), with a worker for each core up to three.
+    // The engine targets the temp folder (only writable place), up to three workers.
     const [files, dirs, engine, workers] = mocks.ocrFiles.mock.calls[0];
     expect([files, dirs, engine]).toEqual([['azul.pdf'], { rulesDir: 'in', outputDir: 'out' }, 'engine']);
     expect(workers).toBeGreaterThanOrEqual(1);

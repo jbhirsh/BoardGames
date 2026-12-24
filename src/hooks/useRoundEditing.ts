@@ -6,15 +6,8 @@ import { useNewPlay } from './useSaveToLog';
 type Ask = (a: { title: string; body?: string; yes: string; run: () => void }) => void;
 
 /**
- * What a round pad does with its rounds besides drawing them: save the
- * round in the form (adding it, or replacing the one being fixed), take one
- * back into the form to fix (`edit`) or to change and add again
- * (`undoRound`), Cancel and Delete (which asks first) out of fixing one,
- * and New game (which asks first when there are rounds, and starts a new play
- * for the owner's log), with the line a
- * screen reader hears about each. `editing` is the round being fixed, null
- * while none is. The pad says what its form's draft holds for a round
- * (`draftOf`), how to blank it (`emptyDraft`) and how its rounds are named.
+ * A round pad's actions: save, `edit`, `undoRound`, Cancel, Delete (asks), New game (asks; new
+ * play), with screen reader lines. `editing` is the fixed round or null.
  */
 export function useRoundEditing<Round, Draft>({
   ask,

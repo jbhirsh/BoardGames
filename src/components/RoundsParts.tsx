@@ -21,7 +21,7 @@ import {
   sheetWrapClass,
 } from './scorePadClasses';
 
-// The parts the round pads share (ScoreboardPad, HandsPad): the panel a round is entered in, its buttons, the table of rounds so far, and the footer.
+// Parts the round pads (ScoreboardPad, HandsPad) share: the entry panel, its buttons, the rounds table, the footer.
 
 /** The panel a round is entered in: its heading (the round, or the one being fixed) and the form's rows. */
 export function RoundForm({
@@ -206,7 +206,7 @@ export function RoundsTable({
   );
 }
 
-/** Undo last round (while none is being fixed) and New game, which is the one button once the game is won. */
+/** Undo last round (not while fixing one) and New game, the only button once won. */
 export function RoundsFooter({
   undoLabel,
   onUndo,

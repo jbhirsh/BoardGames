@@ -314,8 +314,7 @@ describe('RulesPage, the header’s buttons', () => {
 
   it('sizes the buttons row to the controls a game draws, and switches to a grid past two', () => {
     const azul = SHELF.find((g) => g.slug === 'azul')!;
-    // No game draws three at once yet: lend two a timer, so Pick a player or the Word Checker
-    // and the timer join the Rule Helper.
+    // No game draws three, so lend two a timer beside Rule Helper and others.
     const lent = ['azul-plain', 'bananagrams'];
     for (const slug of lent) TIMER_PRESETS[slug] = { seconds: 60, source: 'a test' };
     try {
@@ -328,8 +327,7 @@ describe('RulesPage, the header’s buttons', () => {
         expect(row.className, slug).toBe(headerActionsClass(row.children.length));
         cleanup();
       }
-      // Pick a player, the timer and the Rule Helper; the Word Checker, the timer and the Rule Helper;
-      // Pick a player and the Rule Helper; the Rule Helper alone; the timer and the Rule Helper.
+      // Cases: picker, timer, helper; checker, timer, helper; picker, helper; helper; timer, helper.
       expect(counts).toEqual({ 'azul-plain': 3, 'azul-pick': 2, bananagrams: 3, catan: 1, taboo: 2 });
     } finally {
       for (const slug of lent) delete TIMER_PRESETS[slug];

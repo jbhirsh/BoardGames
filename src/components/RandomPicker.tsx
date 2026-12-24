@@ -44,12 +44,8 @@ function whyLine(state: FilterState, poolSize: number): string {
 }
 
 /**
- * Pick for us: spins through the games the filters leave and settles on one
- * not offered yet this session, in a dialog that opens its rules. Its button
- * ends the collection's heading line, or, on a phone, sits in the middle of
- * the bar along the bottom (`variant="bar"`, PhoneNav), which keeps it
- * mounted but `hidden` while the wishlist shows, so a pick after the toggle
- * still doesn't repeat itself.
+ * Pick for us: spins through filtered games for one not yet offered this session. Phones: bottom
+ * bar (`variant="bar"`, PhoneNav), mounted but `hidden` on the wishlist, so picks don't repeat.
  */
 export default function RandomPicker({
   variant = 'header',
@@ -63,9 +59,8 @@ export default function RandomPicker({
   const navigate = useNavigate();
   const [spinning, setSpinning] = useState(false);
   const [current, setCurrent] = useState<Game | null>(null);
-  // The settled pick, with the game inside it to play when that's what fits,
-  // and why it fits, fixed when it settles so a later filter change can't
-  // rewrite the reason.
+  // The settled pick, with any inner game that fits and why. Fixed at settling, so a later filter
+  // change can't rewrite the reason.
   const [result, setResult] = useState<(Pick & { why: string }) | null>(null);
   // Games already offered this session, so Pick again doesn't repeat itself.
   const seenRef = useRef(new Set<Game>());
@@ -180,8 +175,8 @@ export default function RandomPicker({
         {liveMessage}
       </span>
 
-      {/* On the page itself, out of the phone bar, whose sticky stacking
-          and backdrop blur would hold a fixed dialog inside the bar. */}
+      {/* Outside the phone bar, whose sticky stacking and backdrop blur would trap a fixed
+          dialog. */}
       {current &&
         createPortal(
           <div className="fixed inset-0 z-1000 flex items-center justify-center overflow-y-auto overscroll-contain p-6">
@@ -243,10 +238,9 @@ export default function RandomPicker({
                       className={viewRulesClass}
                       onClick={() => {
                         const to = rulebookPath(current.slug, sub?.rules ? sub.slug : undefined);
-                        // Closed at once, before leaving: the scroll lock's
-                        // cleanup puts the list back at its offset, and the
-                        // router saves that offset for Back as the navigation
-                        // starts. Still pinned, the page would read as 0.
+                        // Closed before leaving: the scroll lock's cleanup restores the list's
+                        // offset, which the router saves for Back. Still pinned, the page would
+                        // read as 0.
                         flushSync(close);
                         navigate(to, { state: FROM_LIST });
                       }}
@@ -254,9 +248,8 @@ export default function RandomPicker({
                       View rules
                     </button>
                   ) : (
-                    // A game with no rulebook of its own (one the owner moved
-                    // on the site) has no rules page to open: the web search
-                    // the picker's View rules makes instead.
+                    // A game without its own rulebook (one the owner moved) has no rules page:
+                    // search the web instead.
                     <ExternalLink className={viewRulesClass} href={rulesURL(current.name)}>
                       View rules
                     </ExternalLink>

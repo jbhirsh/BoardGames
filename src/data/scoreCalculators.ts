@@ -1,17 +1,7 @@
 /**
- * The score pads written in code, at /score/<slug>: the ones whose screens no
- * stored card can draw. Each is this entry plus a pure scoring module in
- * src/utils, with its Scoring Rules from the approved card:
- *   - 7 Wonders: a player at a time, then a sheet (utils/sevenWonders.ts).
- *   - Ticket to Ride (the US map and Europe) and Dominion (with Intrigue):
- *     the same, counting what's on the table at the end
- *     (utils/ticketToRide.ts, utils/dominion.ts).
- *   - Dungeon Crawler Carl: a campaign sheet, kept from session to session
- *     (utils/campaignSheet.ts, with data/campaignSheet.ts).
- * A new pad needs its scoring and a component too
- * (components/ScoreCalculatorPage.tsx picks one by `kind`). Every other
- * game's Score Calculator is the card the owner approved (data/gameCards.ts);
- * the shapes those share with the pads are here too.
+ * Coded score pads at /score/<slug>, for screens no card draws: 7 Wonders, Ticket to Ride,
+ * Dominion, Dungeon Crawler Carl. New pads need a scoring module and component (ScoreCalculatorPage
+ * picks by `kind`). Others use approved cards (data/gameCards.ts).
  */
 
 import type { Cites } from './setupTypes';
@@ -26,7 +16,7 @@ export type ScorePad =
 /** The games a campaign sheet is kept for: the game's slug in the collection (data/campaignSheet.ts). */
 export type CampaignGameId = 'dungeon-crawler-carl-unstoppable';
 
-/** Where a point of a kind goes: to the team playing, to the other team, or off the slate (a skipped card, two players). */
+/** Where a point goes: the playing team, the other, or nowhere (two-player skip). */
 type PointTo = 'self' | 'other' | 'minus';
 
 /** One kind of point a turn can bring, with a stepper on the pad. */
@@ -39,10 +29,10 @@ interface PointKind {
   to: PointTo;
 }
 
-/** A line of the Scoring Rules card, with the rulebook page it comes from (the PDF's own number) where there is one. */
+/** A Scoring Rules line with its PDF page, if any. */
 export interface RuleLine extends Cites {
   text: string;
-  /** How the game ends by this line (win, lose, or just ends); absent for a line that is not an ending. */
+  /** How this line ends the game; absent if not an ending. */
   outcome?: 'win' | 'lose' | 'neither' | null;
 }
 
@@ -80,11 +70,7 @@ export interface CategoryGameRules {
   maxPlayers: number;
   /** The categories a player takes one card from; taking one from each wins. */
   categories: readonly string[];
-  /**
-   * The scoring the pad applies for this many players, a line a rule with its
-   * rulebook page, in the Scoring Rules card. A **number** between stars is
-   * drawn blue, as the setup card's are.
-   */
+  /** Scoring rules for this count, one per line with page. **Starred** numbers draw blue. */
   rules: (players: number) => readonly RuleLine[];
 }
 
@@ -109,9 +95,8 @@ export function scorePadFor(slug: string | undefined, part?: string): ScorePad |
 const TAB_CHOICES: Readonly<Record<string, string>> = { 'ticket-to-ride/europe': '?map=europe' };
 
 /**
- * Where a rules tab's Score link goes among the pads in code: its game's,
- * which every tab shares (Dominion's Intrigue scores on Dominion's), set for
- * the tab where it can be (TAB_CHOICES); null when the game has none.
+ * A rules tab's Score link among coded pads: the game's, shared by tabs (Intrigue uses Dominion's).
+ * Preset where possible (TAB_CHOICES); null if none.
  */
 export function scorePadLink(slug: string, part?: string): string | null {
   return PADS.has(slug) ? `/score/${slug}${TAB_CHOICES[`${slug}/${part}`] ?? ''}` : null;

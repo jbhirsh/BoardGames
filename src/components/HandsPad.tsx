@@ -25,7 +25,7 @@ import {
   sheetSubClass,
 } from './scorePadClasses';
 
-/** What the form holds for a hand: the hand-wide inputs, and each seat's, as typed (a pick is "0" or "1", a tick "1"). */
+/** A hand's inputs as typed, hand-wide and per seat (pick "0"/"1", tick "1"). */
 interface Draft {
   hand: Record<string, string>;
   seats: Record<string, string>[];
@@ -41,13 +41,9 @@ const countOf = (n: number, label: string) =>
   `${n} ${n === 1 ? label.toLowerCase().replace(/s$/, '') : label.toLowerCase()}`;
 
 /**
- * The Score Calculator of a game whose stored card is `hands` (data/gameCards.ts), as Euchre and Spades
- * are: a hand at a time, the card's inputs (who chose trump, tricks taken, a bid for each seat) in a
- * form, and what the card's rules make of them (utils/handScore.ts) added to each side's total, with
- * the counters it keeps (Spades' bags) carried from hand to hand. The same screens as the other round
- * pads: Start (the players' names, or for a game with no seats the two partnerships'), the two sides' totals, the hand to enter,
- * every hand so far in a table (its number opens it to fix or delete), Undo and New game. The game in
- * progress is kept in localStorage.
+ * The `hands` calculator (gameCards.ts; Euchre, Spades): one hand's inputs, scored by rules (handScore.ts), with
+ * carried counters. Screens match other round pads: Start, totals, hand entry, history, Undo, New game. Saved in
+ * localStorage.
  */
 export default function HandsPad({
   slug,
@@ -134,7 +130,7 @@ export default function HandsPad({
   const celebrate = useJustWon(over && editing === null);
   const finished = over && editing === null;
 
-  // A pick or a number is waiting for an answer, one at the card's smallest or more; a tick is no until ticked.
+  // Picks and numbers await answers (at least the smallest); ticks default no.
   const filled = (input: Hands['inputs'][number], text: string | undefined) =>
     input.kind === 'tick' || ((text ?? '') !== '' && Number(text) >= input.min);
   const complete = rules.inputs.every((input) =>

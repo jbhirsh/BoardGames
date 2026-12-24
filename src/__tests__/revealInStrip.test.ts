@@ -3,9 +3,8 @@ import { describe, it, expect } from 'vitest';
 import { revealInStrip } from '../client/revealInStrip';
 
 /**
- * jsdom has no layout, so the strip and its item are plain objects with the
- * few measures the helper reads: a 300px-wide strip at x=10 on the page,
- * scrolled `scroll` px, and an item 100px wide, `at` px into it.
+ * jsdom lacks layout: fake a 300px strip at x=10 scrolled `scroll`, and a
+ * 100px item at `at`.
  */
 function layout(scroll: number, at: number) {
   const strip = { offsetLeft: 10, clientWidth: 300, scrollLeft: scroll };

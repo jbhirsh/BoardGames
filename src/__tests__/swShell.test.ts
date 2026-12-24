@@ -112,9 +112,8 @@ function build(version: string, worker: string): Build {
 }
 
 /**
- * What the saved games answer names (#384): Azul and Catan's PDFs on this
- * site's own paths and in the store, and a box art on each, a collection
- * game's and a wishlist game's.
+ * What the saved answer names (#384): Azul and Catan PDFs, local and
+ * stored, with art both kinds.
  */
 const ANSWER = {
   data: {
@@ -224,9 +223,8 @@ describe('an update', () => {
     expect(await readerSaved(B, storage(fake))).toBe(false);
     expect(await fake.keys()).toContain(A.shell);
     expect(await fake.match('/assets/worker-a.js')).toBeDefined();
-    // But B's app asks for B's own pdf.js worker, which no cache holds: the
-    // saved rulebook can't draw until B heals online. Hence telling B of the
-    // save while it waits (below).
+    // B asks for its own uncached pdf.js worker, so saved books can't draw
+    // until online; hence warn while waiting.
     expect(await fake.match('/assets/worker-b.js')).toBeUndefined();
 
     // Pruning again changes nothing while B's reader is incomplete.

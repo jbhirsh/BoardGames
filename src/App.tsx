@@ -25,21 +25,21 @@ export function HomePage() {
   useStickyOffset(stickyRef);
   // Only the Own/Want choice, so a filter change doesn't redraw the page.
   const { collection } = useFilterLayout();
-  // On a phone the active tags repeat what the Filters button counts, so
-  // they scroll away with the page rather than taking a sticky row.
+  // On phones active tags repeat the Filters count, so scroll away
+  // instead of sticking.
   const isPhone = useIsPhone();
 
-  // Both sections stay mounted and the Own/Want toggle (on a phone, the
-  // bar along the bottom) hides one, so a toggle never refetches. The
-  // session check lives here rather than in App: only this page, /sign-in
-  // and the emailed links' pages read it.
+  // Both sections stay mounted, so the Own/Want toggle never refetches.
+  // The session check is here: only this page, /sign-in and emailed links
+  // need it.
   return (
     <AuthProvider>
       <WishlistProvider>
         <title>The Game Room</title>
-        {/* On a phone the page fills the screen at least, its list taking the
-            room, so the bar along the bottom stays at the screen's foot when
-            the list is short (no matches, a narrow filter). */}
+        {/*
+         * On phones the page at least fills the screen, keeping the bottom
+         * bar down when the list is short.
+         */}
         <div className="clip-wrap flex min-h-[calc(100svh-env(safe-area-inset-top,0px))] flex-col overflow-x-clip sm:block sm:min-h-0">
           <Hero want={collection === 'want'} />
           <div
@@ -64,15 +64,10 @@ export function HomePage() {
 }
 
 /**
- * The layout shell around every page: the games query (GamesProvider,
- * whose answer the collection's difficulty and awards and the wishlist
- * come from), the filter store (FilterProvider,
- * mirrored to the URL so a view can be shared and Back restores it), scroll
- * restoration with smooth scrolling held off while the router moves the
- * page (InstantRouteScroll, which must come just before ScrollRestoration),
- * and Vercel Analytics, which never records an emailed link's token. The
- * owner's play log (PlayLogProvider, #627) is round them all, as a play saved
- * offline goes on waiting to be sent whatever page is open.
+ * The shell round every page: games query (GamesProvider), URL-mirrored
+ * filters, scroll restoration and Vercel Analytics. InstantRouteScroll must
+ * come just before ScrollRestoration. Analytics never records emailed-link
+ * tokens. PlayLogProvider (#627) wraps all so offline plays keep sending.
  */
 export default function App() {
   return (

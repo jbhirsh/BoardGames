@@ -8,10 +8,8 @@ import { ArrowRightIcon } from './TimerIcons';
 import { tapTargetClass } from './sharedClasses';
 
 /**
- * A game's Play: a small round arrow (32 by 24px, its tap area 44px on a
- * phone) to its rulebook page, on a card and on a phone's Collection line alike.
- * Nothing for a game with no rulebook. It stops its click, so the card or
- * line behind it doesn't also open its pop-up.
+ * A small round Play arrow (44px tap on phones) to the rulebook; none without
+ * one. Stops its click.
  */
 export default function PlayLink({ game, className = '' }: { game: Game; className?: string }) {
   const filter = useItemFilter();
@@ -30,11 +28,7 @@ export default function PlayLink({ game, className = '' }: { game: Game; classNa
   );
 }
 
-/**
- * A game's actions on a card, a list line and a table row: its Play arrow, and for a game on its way the calendar
- * beside it (the date, in a panel), so the rulebook stays one tap away. `arriving` is the Arrives label, or
- * undefined for a game that is not on its way.
- */
+/** Play plus, for arriving games, the calendar (date panel). `arriving` is the Arrives label, else undefined. */
 export function PlayActions({ game }: { game: Game }) {
   const onItsWay = game.arriving !== undefined;
   if (!onItsWay) return <PlayLink game={game} />;

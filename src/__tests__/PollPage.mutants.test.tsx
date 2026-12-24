@@ -9,8 +9,7 @@ import { SHELF } from './helpers/collection';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
 
-// The poll page (#291): the games a poll holds, who ticked what, the first
-// tick's name, and what it says when something goes wrong.
+// The poll page (#291): games, ticks, the first tick's name and errors.
 
 const ID = '0123456789abcdef';
 const [first, second, third] = SHELF;

@@ -169,10 +169,9 @@ describe('warmPage', () => {
   it('opens the rulebook as a warm, draws the page once out of sight, and reads its text', async () => {
     await warm('/a.pdf', 2);
     expect(pdf.opened).toEqual(['/a.pdf']);
-    // On the shared worker, which fetches its decoders itself (two
-    // rulebooks open at once, and the page's side of either may close
-    // first), its requests marked so the service worker saves nothing, and
-    // its images handed over as pixels (WebKit's bitmaps came out swapped).
+    // On the shared worker (two books may close either first): it fetches
+    // decoders, marks requests unsaved, passes pixels. WebKit bitmaps came
+    // swapped.
     expect(pdf.options[0]).toMatchObject({
       useWorkerFetch: true,
       isOffscreenCanvasSupported: false,
@@ -181,7 +180,7 @@ describe('warmPage', () => {
       disableStream: true,
       url: `/a.pdf?${WARM_PARAM}=1`,
     });
-    // The mark is in the address, never a request header: a custom header on a request to the store would be preflighted.
+    // The mark is in the address: a custom header would preflight the store.
     expect(pdf.options[0]).not.toHaveProperty('httpHeaders');
     // Small: what pdf.js keeps of a page doesn't depend on its size.
     expect(pdf.rendered).toEqual([['/a.pdf', 2, 64]]);

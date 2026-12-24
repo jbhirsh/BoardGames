@@ -23,22 +23,16 @@ import {
 } from './sharedClasses';
 
 /**
- * The "Collection" view, with what's on its way listed under it (ComingSoon, a
- * section of its own, so nothing that reads the collection reads those).
- * Stays mounted while the wishlist is showing (just hidden) so its expanded
- * row survives a toggle; only the visible section carries the `collection`
- * anchor id. The collection comes with the games query: until it is in, the
- * list is grey cards or rows and the count is left off, and with no answer
- * (none saved, or a saved one from before the query carried it) it says the
- * collection didn't load, with Try again, never "0 games".
+ * The "Collection" view, arriving games below in their own section
+ * (ComingSoon). Stays mounted, hidden under the wishlist, keeping the expanded
+ * row; only visible carries `collection`. While loading, greys, no count; on
+ * failure says so, never "0 games".
  */
 export default function GameCollection({ hidden = false }: { hidden?: boolean }) {
   const { state, filteredGames } = useFilterResults();
   const { collectionStatus, reload } = useGames();
-  // A phone's list is its own (PhoneListView, a line a game): the table has
-  // too few columns to be useful there. Its Pick for us and Own/Want move to
-  // the bar along the bottom (PhoneNav), leaving the heading one line, with
-  // a quiet rows-or-cards switch at its end (ViewFlip).
+  // Phones use their own list (table too narrow), with Pick and Own/Want in
+  // PhoneNav and ViewFlip.
   const isPhone = useIsPhone();
   const sectionRef = useRef<HTMLElement>(null);
   const titleId = useId();
@@ -46,9 +40,10 @@ export default function GameCollection({ hidden = false }: { hidden?: boolean })
 
   return (
     <>
-      {/* A #collection link lands here, clear of the sticky header: its 91px
-          fallback, before useStickyOffset has measured it, is the phone bar's
-          height, as landing a little low is better than under the bar. */}
+      {/*
+       * #collection links land clear of the header: the 91px fallback is the
+       * phone bar's height; low beats hidden.
+       */}
       <section
         id={hidden ? undefined : 'collection'}
         className="scroll-mt-(--thead-top,91px)"

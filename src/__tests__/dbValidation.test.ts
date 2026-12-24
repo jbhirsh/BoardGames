@@ -162,8 +162,7 @@ describe('the rows the database takes', () => {
       '  minPlayers: The fewest players is at least 1',
       '  maxPlayers: The most players is at most 99',
     ]);
-    // Only that each is refused: the message for a fraction is zod's own (the
-    // `.int(...)` text here is never the one shown, as the column is already an integer).
+    // Only refusal matters: the fraction message is zod's own, never `.int(...)`'s.
     expect(problems(gameRow, { ...game, minPlayers: 1.5, maxPlayers: 2.5 })).toHaveLength(2);
     expect(problems(gameRow, { ...game, minPlayers: 5, maxPlayers: 4 })).toEqual([
       "  maxPlayers: The fewest players can't be more than the most",

@@ -91,18 +91,14 @@ import {
   fewerWordsClass,
 } from './sharedClasses';
 
-// The page draws the rulebook itself, searchable, on every screen: phones
-// can't show an embedded PDF (Android Chrome shows nothing, iOS Safari only
-// the first page), and a desktop's viewer can't be moved to a cited page
-// reliably or have a passage marked. pdf.js is large, so it loads with the
-// rules page rather than with the app.
+// The page draws the rulebook itself, searchable: phones can't show embedded PDFs (Android Chrome
+// nothing, iOS Safari page one). Desktop viewers can't reliably jump or mark cited pages. pdf.js is
+// large, so it loads with this page.
 const PdfReader = lazy(() => import('./PdfReader'));
 
-// Said in place of a rulebook that can't be shown: one the browser can't
-// show, whose file the links above still give (CANT_SHOW), or one that
-// isn't saved on this device and has no network to come from, whose links
-// are gone too. Opening one with signal saves it, unless it is a large one
-// (or the browser saves data), which waits for its Save for offline button.
+// Shown for an unshowable rulebook (CANT_SHOW; links above still work), or an unsaved one offline
+// (links gone). Opening with signal saves it, except large ones or data saver, which need Save for
+// offline.
 const notSaved = (bytes: number | null) => (
   <div className={`pb-6 ${fewerWordsClass}`}>
     <Notice tone="info">
@@ -120,9 +116,8 @@ const notSaved = (bytes: number | null) => (
 );
 
 /**
- * Falls back to a note if the reader fails to load or throws (its chunk is
- * gone after a deploy, or the browser can't run it), so the rest of the
- * rules page (the chat, the link to the PDF) keeps working.
+ * A note if the reader fails to load or throws (gone after deploy, unsupported browser). The chat
+ * and PDF link keep working.
  */
 class ReaderBoundary extends Component<
   { children: ReactNode; pdf: string; note: ReactNode; onFail: (pdf: string) => void },
@@ -141,10 +136,8 @@ class ReaderBoundary extends Component<
 }
 
 /**
- * The PDF's HEAD, asked once for each reader (`attempt` counts them), and
- * `reached`, whether the network answered it, which a reader that fails
- * asks (see outOfReach) rather than sending a second HEAD after the first,
- * so one that fails on a dead network is told so sooner.
+ * The PDF's HEAD, asked once per reader (`attempt`). `reached` lets a failing reader check
+ * outOfReach without a second HEAD, reporting a dead network sooner.
  */
 function usePdfHead(pdf: string, attempt: number, wanted: boolean) {
   const answer = useRef<{ pdf: string; attempt: number; reached: Promise<boolean> } | null>(null);
@@ -162,13 +155,9 @@ function usePdfHead(pdf: string, attempt: number, wanted: boolean) {
 }
 
 /**
- * Whether the rulebook is saved on this device, for the chat's offline
- * notice and the Save for offline button. Asked again as the browser goes
- * offline, since one read online may have been saved meanwhile (a small
- * one as it is read, any by that button): 'asking' meanwhile, unless it
- * was saved already (which a copy stays). On another tab, the last answer
- * stands until this one's comes, so a notice up doesn't lose its sentence
- * and get it back.
+ * Whether the rulebook is saved, for the offline notice and Save button. Re-asked when going
+ * offline ('asking' unless already saved). Other tabs keep their last answer meanwhile, so notices
+ * don't flicker.
  */
 function useSaved(pdf: string, online: boolean): boolean | 'asking' {
   const [known, setKnown] = useState<{ pdf: string; online: boolean; saved: boolean } | null>(null);
@@ -186,16 +175,12 @@ function useSaved(pdf: string, online: boolean): boolean | 'asking' {
   return known.saved;
 }
 
-// How far the tab strip's edges fade; a tab within this of either side is
-// partly hidden. The strip takes it as --strip-fade, for its fade and its
-// scroll padding, so the fade and the scrolling here can't disagree.
+// Tab strip edge fade width; a tab within it is partly hidden. Passed as --strip-fade so the fade
+// and scrolling agree.
 const STRIP_FADE = 48;
 
-// The strip fades at an end with more tabs past it: without it, a tab cut at
-// the edge ("Monster Box 2 EXPA") gave no sign the strip scrolls. The fade
-// is drawn from the strip's own fade-start and fade-end marks, so it can't
-// disagree with them. A mask's black is only opacity, not a colour, so it
-// holds in both themes.
+// Ends with more tabs past them fade; a tab cut off ("Monster Box 2 EXPA") showed no scroll hint.
+// It reads the strip's fade-start and fade-end marks. Mask black is opacity, so both themes work.
 const stripFadeClass =
   '[&.fade-end]:mask-[linear-gradient(to_right,var(--color-black)_calc(100%-var(--strip-fade)),transparent)] [&.fade-start]:mask-[linear-gradient(to_left,var(--color-black)_calc(100%-var(--strip-fade)),transparent)] [&.fade-start.fade-end]:mask-[linear-gradient(to_right,transparent,var(--color-black)_var(--strip-fade),var(--color-black)_calc(100%-var(--strip-fade)),transparent)]';
 
@@ -227,37 +212,14 @@ export default function RulesPage() {
 }
 
 /**
- * /rules/:slug/:part?: a game's rulebooks and the Rule Helper. A
- * game with more than one rulebook (rulebooks(): its own, its further
- * `moreRules`, then each game inside it with one, `rulesLabel` naming a
- * tab) gets a tab per rulebook, in a strip that fades at an end with more
- * past it and opens scrolled to the chosen one. Tabs, and the chat's links
- * to them, replace rather than push, passing on the router state the page
- * was reached with, so the page is one history entry however many tabs are
- * read. `?page=N` (citedPageParam) has the reader scroll to page N.
- *
- * Under the header (with the score calculator or word checker beside the
- * assistant's button, for a game that has one) and the tab strip, if any,
- * come the setup card, when the game has one; the chat (RulesChat), which
- * says what it reads for the tab on screen (chatScope) and offers three
- * starters shaped by it (starterQuestions); then the house rules, folded, on
- * every tab, always right above the rulebook; then the reader (PdfReader), whose toolbar holds the
- * search and, at its right, the tab's Save for offline item (SaveOffline,
- * useOfflineSave), Download PDF with its size (from the build) and Open PDF
- * in the browser's own viewer. A printout gets a note in the reader's place.
- *
- * A rulebook that fails to load is checked (outOfReach): not saved, and no
- * network, it says so (notSaved) and the toolbar's links go, being dead too;
- * otherwise it says to download the PDF instead (CANT_SHOW). The failure is
- * this tab's alone, and a failed reader is remounted when the browser comes
- * back online, so one that failed offline loads by itself.
+ * /rules/:slug/:part?: a game's rulebooks and Rule Helper. Several books get a scrolling tab strip.
+ * Tabs and chat links replace history, keeping router state. `?page=N` (citedPageParam) scrolls
+ * there. Print gets a note.
  */
 function RulesPageFor() {
   const { slug, part } = useParams<{ slug: string; part?: string }>();
-  // Passed on by the tabs and the chat's links to them, which replace rather
-  // than push: a game's rules page is one step in history however many tabs
-  // are read, so Back (ours, or the browser's) lands where the visitor came
-  // from. A citation's state also carries the words it closes (showCited).
+  // Passed by tabs and chat links, which replace history, so Back returns where the visitor came
+  // from. A citation's state also carries its words (showCited).
   const { state, search, key, pathname }: Location<unknown> = useLocation();
   // A tool's page the rules were opened from (backTo) is kept across the tabs too, so Back still lands there.
   const backTo = backToPage(state);
@@ -265,18 +227,17 @@ function RulesPageFor() {
   const quote = (state as { quote?: unknown } | null)?.quote;
   const endPage = (state as { endPage?: unknown } | null)?.endPage;
   const navigate = useNavigate();
-  // The page a citation asked the reader to show (see showCited). The
-  // location's key tells one tap from the next, so a second tap on the same
-  // citation, after scrolling away, still jumps.
+  // The cited page to show (showCited). The location key distinguishes taps, so tapping a citation
+  // again still jumps.
   const citedAt = citedPageParam(search);
   const games = useGames();
   const game = findGame(games, slug);
   const [wordCheckerOpen, setWordCheckerOpen] = useState(false);
-  // A game with a base and add-ons is set once (players, version) instead of
-  // paged with dots and arrows (PopupPager) instead of tabs.
+  // A base game with add-ons (utils/versions.ts) turns between them with the pop-up's dots and arrows
+  // (PopupPager), not tabs.
   const versioned = game !== undefined && hasVersionPager(game);
   const filterPlayers = useItemFilter().players;
-  // A game inside a deck is set by its own count, kept here (the deck's overview chooses it for the game, or it is asked for in a pop-up).
+  // A game inside a deck keeps its own count here, chosen on the deck's overview or in a pop-up.
   const deck = game !== undefined && isDeck(game.subgames);
   const deckGame = deck ? game.subgames!.find((s) => s.slug === part) : undefined;
   const [deckCount, setDeckCount] = useTableCount(deckGame ? `${slug}.${part}` : null);
@@ -288,18 +249,18 @@ function RulesPageFor() {
   const [dismissed, setDismissed] = useState(false);
   const closePopup = () => setDismissed(true);
   const [chatOpen, setChatOpen] = useState(false);
-  // The Rule Helper card (#624): open when asked, or at first when the setup card asks for a count (Catan's) before anything else.
+  // The Rule Helper card (#624): open when asked, or initially when the setup card needs a count first (Catan).
   const [helperChoice, setHelperChoice] = useState<boolean | null>(null);
   const [helperTabChoice, setHelperTab] = useState<HelperTab | null>(null);
   // The setup step the Kingdom pop-up was opened from, while it is open.
   const [kingdomStep, setKingdomStep] = useState<string | null>(null);
   const cardKey = `${slug}${part === undefined ? '' : `.${part}`}`;
   const [kingdomPicked, setKingdomPicked] = useKingdomPicks();
-  // The cards the owner approved for the game (#517): its setup and score cards.
-  // A game inside it, or a tab, may have a card of its own (#575), kept under `game.part`; a part with none shows the game's.
+  // The owner's approved setup and score cards (#517). A part or tab may have its own (#575), keyed `game.part`;
+  // otherwise the game's.
   const partCards = games.cards?.get(`${slug}.${part}`);
   const stored = cardsOf(games.cards, slug ?? '', part);
-  // What adds to the game (an expansion, an extension, a tab) cites its own rulebook as book 1, which its chips name.
+  // Expansions and tabs cite their own rulebook as book 1, which chips name.
   const addOn = game?.subgames?.find((s) => s.slug === part);
   const moreRules = game?.moreRules?.find((r) => r.slug === part);
   const tabAt =
@@ -311,7 +272,7 @@ function RulesPageFor() {
   const tab = partCards?.setup ? tabAt : undefined;
   // A part with no card of its own shows the game's, drafted from the game's books.
   const booksOf = (own: unknown) => game && cardBooks(game, own ? part : undefined);
-  // A part's own approved card, else the game's, for the saved table's count, else the player filter's (null for a game with none).
+  // The part's approved card, else the game's, for the saved table's count, else the player filter's (or null).
   const approvedSetup = partCards?.setup ?? stored?.setup;
   const tabSetup = approvedSetup ? setupCardOf(approvedSetup, tab, booksOf(partCards?.setup)) : undefined;
   // An extension's page asks for the count first, as the base game's does with it (withExtension).
@@ -336,8 +297,8 @@ function RulesPageFor() {
     storedSetup,
   );
   const [firstSetupOpen] = useState(setup?.picking ?? false);
-  // The count picker swapping for the list unmounts the
-  // control that had focus: the Rule Helper button takes it then, if nothing else has.
+  // Swapping count picker for list unmounts the focused control. The Rule Helper button takes focus
+  // if nothing else has.
   const setupShape = setup ? `${setup.picking}` : null;
   const lastShape = useRef(setupShape);
   useEffect(() => {
@@ -345,7 +306,7 @@ function RulesPageFor() {
     lastShape.current = setupShape;
     if (document.activeElement === document.body) focusTarget(document, 'setup');
   }, [setupShape]);
-  // The players pop-up opens with the page, so there is no opener to give focus back to: the Rule Helper button takes it when the pop-up closes.
+  // The players pop-up opens with the page, so closing it focuses the Rule Helper button.
   const popupOpen = Boolean(deckGame && gameCount === null && !dismissed && setup && countMatters(setup.card));
   const wasOpen = useRef(popupOpen);
   useEffect(() => {
@@ -353,22 +314,20 @@ function RulesPageFor() {
     wasOpen.current = popupOpen;
     if (closed) focusTarget(document, 'setup');
   }, [popupOpen]);
-  // What was picked beside the Setup card, on How to play or Game end (#426): a count the Setup card can't show (it has none, or ignores the count), and How to play's level where the Setup card has none. A count is kept only while the Setup card's own count is the one it was picked against, on the rulebook tab it was picked on.
+  // Picks beside the Setup card on How to play or Game end (#426). A count lasts only while the card's count and
+  // tab are unchanged.
   const [howtoOwn, setHowtoOwn] = useState<{ n: number; against: number | null; part?: string } | null>(null);
   const [howtoExperienced, setHowtoExperienced] = useState(false);
-  // The rulebook that couldn't be shown, and whether that was for want of a
-  // network (outOfReach): undefined until that is known. Forgotten when the
-  // reader opens another (a tab back to it gets a fresh reader, which may
-  // well load), and when the network comes back, which gives it another go.
+  // The unshowable rulebook, and whether for lack of network (undefined until known). Forgotten
+  // when another opens (a fresh reader may load) or the network returns.
   const [failure, setFailure] = useState<{ pdf: string; unreachable?: boolean } | null>(null);
   // Readers given that other go: a new one each, keyed by it.
   const [attempt, setAttempt] = useState(0);
-  // The page an answer cites in another tab's rulebook, which the reader
-  // opens and draws out of sight while the answer is read (see warmCited).
+  // The page an answer cites in another tab, opened and drawn unseen (warmCited).
   const [warm, setWarm] = useState<readonly { src: string; page: number }[]>([]);
   const books = game ? rulebooks(game) : [];
   const book = books.find((b) => b.part === part);
-  // A game that plays on box after box (Hogwarts Battle): its header's pager turns between the game and its add-ons, and the setup card asks which game or box, so it has no tab strip.
+  // A box-after-box game (Hogwarts Battle) pages between it and add-ons; the setup card asks which, so no tabs.
   const groups = game ? bookGroups(game) : null;
   const group = groups?.find((g) => g.books.some((b) => b.pdf === book?.pdf));
   if (failure !== null && failure.pdf !== book?.pdf) setFailure(null);
@@ -388,11 +347,8 @@ function RulesPageFor() {
     },
     [reached, attempt],
   );
-  // A rulebook that failed has another go when the network comes back:
-  // one that failed for want of it then loads by itself. While the reader
-  // on screen has failed, citations open the PDF again (a jump would land
-  // on the note that it can't be shown); a fresh reader, on another tab or
-  // that other go, takes them again.
+  // A failed rulebook retries when the network returns. While it's failed, citations open the PDF
+  // (a jump would hit the note). A fresh reader takes them again.
   const failed = failure !== null;
   useEffect(() => {
     if (!failed) return;
@@ -404,18 +360,14 @@ function RulesPageFor() {
     return () => window.removeEventListener('online', retry);
   }, [failed]);
   const [edges, stripRef, strip] = useScrollEdges();
-  // A deck has a dozen tabs; on a phone the chosen one can sit past the
-  // edge of the strip, so bring it into view, clear of the faded edge. Once
-  // per tab, not per render: the strip re-renders as it scrolls (its fades
-  // follow), and a ref callback would snap it back each time. scrollIntoView
-  // would also scroll the page to bring the strip itself into view.
+  // Scroll the chosen tab clear of the faded edge, as phones hide it. Once per tab, not per render,
+  // or re-renders would snap it back. scrollIntoView would also scroll the page.
   useEffect(() => {
     if (strip) scrollToChosenTab(strip);
   }, [strip, book?.pdf]);
 
-  // The collection comes with the games query: until it is in, the page
-  // waits behind its grey header, and with no answer at all it says so,
-  // rather than call a game it hasn't seen not found.
+  // Until the games query answers, show the grey header; with no answer, say so rather than "not
+  // found".
   if (!game && games.collectionStatus === 'loading') return <RulesFallback />;
   if (!game && games.collectionStatus === 'failed') {
     return (
@@ -440,8 +392,7 @@ function RulesPageFor() {
   }
   if (deck && part === undefined) return <DeckOverview game={game} arrival={arrival} />;
 
-  // A game on its way may have no rulebook yet: its page is its header and a line saying so (sending it to its own first
-  // tab, as below, would only come back here). Anything else with no rulebook has no page.
+  // A coming game may lack a rulebook: header plus a line (redirecting would loop). Others without one have no page.
   if (books.length === 0) {
     if (game.arriving === undefined) {
       return (
@@ -460,7 +411,7 @@ function RulesPageFor() {
     );
   }
 
-  // The pager of a game with add-ons, turned to the page at `part`: its rulebooks, then the add-ons that have none (blankVersions).
+  // An add-on game's pager, turned to `part`: rulebooks, then rulebook-less add-ons (blankVersions).
   const versionPager = (at: string | undefined): PagerControls => {
     const pages = versionPages(game);
     return {
@@ -478,19 +429,19 @@ function RulesPageFor() {
   const blank = !book && versioned ? blankVersions(game).find((s) => s.slug === part) : undefined;
   if (blank) return <BlankVersionPage game={game} sub={blank} pager={versionPager(part)} />;
 
-  // An unknown tab goes to the game's own rulebook rather than a not-found
-  // page: the game is real, only the tab is wrong.
+  // An unknown tab goes to the game's own rulebook: the game is real.
   if (!book) return <Navigate replace to={rulebookPath(game.slug)} />;
 
   /**
-   * The rulebook an answer was asked on, by the tab the chat recorded with
-   * it (its part, '' for the game's own), which its links are read against.
+   * The asked-on rulebook (its part, '' for the game's own), which an answer's links resolve
+   * against.
    */
   const askedOn = (tab: string | undefined) => books.find((b) => (b.part ?? '') === tab)!;
 
   // The calculator for this tab's game, a deck's Hearts having its own; else the game's (scoreLink).
   const scorePath = scoreLink(games.cards, game.slug, book.part);
-  // A game with no playable calculator shows its Scoring Rules here, since no pad has them (a co-op's, a game that keeps its own score). A co-op's `none` card says first that no points are kept, and a `needs-custom` card adds its note.
+  // With no playable calculator, Scoring Rules show here, as no pad has them. A `none` or `needs-custom`
+  // card's note leads.
   const noCalculator = scorePath === null;
   const calculatorNote = noCalculator && isNote(stored?.calculator) ? stored.calculator : undefined;
   // The header's facts are the game's, or those of the game inside it the page is turned to.
@@ -502,17 +453,13 @@ function RulesPageFor() {
       ? 'No points are kept. You win or lose together.'
       : undefined;
 
-  // This tab's rulebook, if it couldn't be shown (failure is only ever this
-  // tab's): nothing said until it is known why, so one note doesn't give
-  // way to another.
+  // This tab's failed rulebook: silent until the reason is known, so notes don't swap.
   const unreachable = failure?.unreachable === true;
   let failNote: ReactNode = CANT_SHOW;
   if (failure && failure.unreachable === undefined) failNote = null;
   else if (unreachable) failNote = notSaved(size);
 
-  // The file's own controls: in the reader's toolbar once it is up, and in
-  // a row of their own while it loads or if it can't be shown, when they
-  // are all there is.
+  // File controls: in the reader's toolbar once up, else their own row while loading or failed.
   const fileLinks = unreachable ? undefined : (
     <span className={`flex items-center gap-3 ${fewerWordsClass}`}>
       {offline.state !== null && (
@@ -545,17 +492,9 @@ function RulesPageFor() {
   const linksRow = fileLinks && <div className="mb-2 flex justify-end gap-1">{fileLinks}</div>;
 
   /**
-   * A citation of one of the game's rulebooks opens it in the reader rather
-   * than as a raw PDF in a new tab (which a phone downloads, on Android, or
-   * shows only the first page of, on iOS): its tab, in place in history as
-   * the tab strip goes, at ?page=N, where the reader scrolls to the page and
-   * marks the passage that the answer's words (`quote`) point to. They ride
-   * in the router state, not the URL, so a shared ?page=N link opens at the
-   * page with nothing marked. The chat isn't keyed by tab, so the answer
-   * stays. The window stays put (preventScrollReset) until the reader moves
-   * it: scrolled to the top first, it would only have to come back down.
-   * The chat hands over citations only (isCitation), and leaves a click
-   * meant for a new tab to the browser.
+   * A citation opens the reader at ?page=N, not a raw PDF (Android downloads; iOS shows page one).
+   * `quote` rides router state, so shared links mark nothing. preventScrollReset avoids bouncing.
+   * New-tab clicks stay the browser's.
    */
   const showCited = (href: string, quote: string) => {
     const cited = citedPage(href, game)!;
@@ -568,11 +507,9 @@ function RulesPageFor() {
   };
 
   /**
-   * Once an answer has come in, the first page it cites in another tab's
-   * rulebook is got ready, so a tap on it jumps there sooner: on a phone the
-   * worker takes seconds over a page full of pictures. One, so a rulebook
-   * the reader already shows isn't let go for it (two are kept open). Not
-   * once the reader has failed, when a citation opens the PDF itself.
+   * After an answer, pre-warm the first page cited in another tab, as phones take seconds on
+   * picture-heavy pages. Only one, so the reader's own isn't evicted (two stay open). Not once
+   * failed.
    */
   const warmCited = (answer: string, tab?: string) => {
     if (failed) return;
@@ -580,13 +517,13 @@ function RulesPageFor() {
     setWarm(other ? [{ src: other.book.pdf, page: other.page }] : []);
   };
 
-  // The tutorial, the tools the game has, and the AI assistant.
-  // A version with a rulebook of its own (Cities & Knights) is played with its
-  // own tutorial, and with its own setup card or none (never the base game's).
+  // A version with its own rulebook (Cities & Knights) uses its own tutorial and setup card, never
+  // the base's.
   const aloneBook = versioned && book.kind !== undefined && book.kind !== 'extension';
   const tutorial = aloneBook ? game.subgames!.find((s) => s.slug === book.part)!.yt || game.yt : game.yt;
   const setupHere = aloneBook && !partCards?.setup ? null : setup;
-  // The How to play tab of the Rule Helper (#426): the game's own approved card, on its own rulebook's tab. Its count and New players / Experienced choice are the Setup card's where the game has one (picked on either, shown on both), else its own count.
+  // How to play (#426): the game's approved card on its own rulebook's tab. Count and New/Experienced are shared with
+  // the Setup card where it exists.
   const howtoJson = book.part === undefined ? stored?.howto : undefined;
   const howtoPlayers =
     howtoOwn && howtoOwn.against === (setup?.players ?? null) ? howtoOwn.n : (setup?.players ?? null);
@@ -597,7 +534,7 @@ function RulesPageFor() {
         (x, y) => x - y,
       )
     : null;
-  // Once the Setup card's count or the rulebook tab changes, a count picked beside it is forgotten, so it never comes back.
+  // A count picked beside the Setup card is forgotten once its count or tab changes, never returning.
   if (howtoOwn && (howtoOwn.against !== (setup?.players ?? null) || howtoOwn.part !== part)) setHowtoOwn(null);
   const choosePlayers = (n: number) => {
     // A game inside a deck has its one count, the table's.
@@ -605,8 +542,8 @@ function RulesPageFor() {
     if (setup?.card.counts.includes(n)) setup.choose(n);
     setHowtoOwn({ n, against: setup?.players ?? null, part });
   };
-  // Game end reads the rules for the one count picked on any of the Rule Helper's tabs, and asks for it where the rules differ by count.
-  // A game inside a deck is played only at its own seats.
+  // Game end uses the count picked on any Rule Helper tab, asking where rules differ. A deck game uses only its own
+  // seats.
   const ruleCounts = stored?.scoring
     ? ruleCountsOf(stored.scoring, setup?.card.counts ?? seatsOfGame(sub ?? game), deckGame)
     : null;
@@ -626,7 +563,7 @@ function RulesPageFor() {
   // A tab picked on another rulebook part may not exist on this one: the card then opens on its first.
   const helperTab: HelperTab =
     helperTabChoice && hasTab[helperTabChoice] ? helperTabChoice : setupHere ? 'setup' : howtoJson ? 'howto' : 'end';
-  // The Tutorial sits under How to play's choices; a game with no How to play card has it under the Rule Helper's tabs. Score is a button at the end of Game end.
+  // Tutorial sits under How to play's choices, else under the tabs. Score is a button ending Game end.
   const headerButtonCount =
     [!fixedFirstPlayer(game.slug) && !setupHere, timerPreset(game.slug), game.slug === WORD_CHECKER_GAME].filter(
       Boolean,
@@ -638,16 +575,13 @@ function RulesPageFor() {
       {books.length > 1 && !versioned && !deck && !group && (
         <nav
           ref={stripRef}
-          // Faded at an end with more tabs past it, so a cut-off strip
-          // reads as one that scrolls. A pixel past the last tab: WebKit
-          // scrolls only whole pixels, so a tab ending part way into one
-          // could never be scrolled wholly into view.
+          // Faded past more tabs, so it reads as scrollable. A spare pixel: WebKit scrolls whole
+          // pixels, so a partial one couldn't be fully shown.
           className={`rules-books mb-3.5 flex snap-x snap-proximity scroll-px-(--strip-fade) scrollbar-thin gap-2 overflow-x-auto pe-px pb-1 ${edges.start ? 'fade-start' : ''} ${edges.end ? 'fade-end' : ''} ${stripFadeClass}`}
           style={{ '--strip-fade': `${STRIP_FADE}px` } as CSSProperties}
           aria-label="Rulebooks"
-          // A tab reached by keyboard is brought clear of the faded edges:
-          // the browser leaves a partly visible one where it is, which can
-          // put its focus ring under the fade.
+          // Keyboard focus clears the faded edges; browsers leave partly visible tabs, hiding the
+          // focus ring.
           onFocus={(e) => revealInStrip(e.currentTarget, e.target as HTMLElement, STRIP_FADE)}
         >
           {books.map((b) => (
@@ -706,12 +640,10 @@ function RulesPageFor() {
           )
         }
       >
-        {/* The tutorial first, the game's tools, the AI assistant last. Two sit
-            side by side, top-aligned with the art and title; three or more
-            make a centred two-column block, the assistant alone on the last
-            row when the count is odd. */}
+        {/* Tutorial, tools, AI assistant. Two sit side by side, top-aligned with art and title.
+            Three or more: centered two columns, an odd assistant alone. */}
         <div className={`${headerActionsClass(headerButtonCount)}`}>
-          {/* With a setup card, Pick a player is a button under its steps; only a game with none keeps it here. */}
+          {/* With a setup card, Pick a player is under its steps; only games without keep it here. */}
           {!fixedFirstPlayer(game.slug) && !setupHere && (
             <Link
               className={`${headerButtonClass} ${headerButtonLiveClass}`}
@@ -819,8 +751,7 @@ function RulesPageFor() {
                     state: cameFromPage(pathname),
                   }}
                   onOpen={(c) =>
-                    // The same jump as a rules chat citation: the line's rulebook at
-                    // its page, with the rulebook's own words marked (showCited).
+                    // Same jump as a chat citation: the line's page, words marked (showCited).
                     navigate(rulebookPath(game.slug, c.part, c.page), {
                       replace: true,
                       state: { ...arrival, quote: c.quote, endPage: c.endPage },
@@ -916,15 +847,11 @@ function RulesPageFor() {
           </dl>
         </details>
       )}
-      {/* The file's own controls ride in the reader's toolbar (download and
-            open as icons, named by what they do, with the size for the
-            download, from the games answer, so nobody starts a big download
-            unawares; and the rulebook's place on this device: Save for
-            offline, or how that stands). Not for a rulebook out of reach,
-            where all of them would be dead. */}
+      {/* Toolbar file controls: download (with size, so no surprise big downloads), open, Save
+          for offline or its state. Omitted for an unreachable rulebook, where all would be dead. */}
       {!unreachable && (
-        // The reader's pages draw only near the screen, so a printout of
-        // this page would be empty boxes: it prints this instead.
+        // Reader pages draw only near the screen, so printing would give empty boxes; this prints
+        // instead.
         <p className="hidden text-[14px] text-text2 print:block">
           To print this rulebook, use Open PDF and print it from the browser’s PDF viewer.
         </p>
@@ -941,8 +868,8 @@ function RulesPageFor() {
         onFail={readerFails}
       >
         <Suspense
-          // Named as the reader is, so the rulebook's region is there from the start: the
-          // coverage crawl reads which regions a tap opened before the reader's code has loaded.
+          // Named like the reader, so the region exists from the start. The coverage crawl reads
+          // regions before the reader's code loads.
           fallback={
             <section aria-label={`${book.name} rules`}>
               {linksRow}

@@ -3,16 +3,9 @@ import { TEAM_COLOURS } from '../timerClasses';
 const PIECES = 56;
 
 /**
- * A burst of confetti from one point of the panel it sits in (the panel is
- * `relative overflow-hidden`), for a pick that has landed: the winner's
- * slice, finger, card or the potato. A ring spreads out from the point,
- * and the pieces fan upward and outward, then fall. Its pieces take the
- * team colours, and their directions, speeds and spin come from their
- * number alone, so it is the same each time and needs no chance. `x` and
- * `y` are CSS lengths from the top left of the nearest positioned
- * ancestor. Decoration only: the result is in words beside it. With
- * reduced motion the global rule ends every animation at once, with the
- * burst invisible.
+ * Confetti from a point of its `relative overflow-hidden` panel when a pick lands. Team colors;
+ * motion derives from piece number, needing no randomness. `x`, `y`: CSS lengths from the nearest
+ * positioned ancestor. Decorative; reduced motion ends animations invisibly.
  */
 export default function Confetti({ x = '50%', y = '50%' }: { x?: string; y?: string }) {
   return (

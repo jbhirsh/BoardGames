@@ -5,13 +5,13 @@ import Backdrop from './Backdrop';
 import { tapTargetClass } from './sharedClasses';
 
 interface Props {
-  /** Names the dialog for assistive tech when the heading alone is not the name ("Edit Root" under a title "Edit game"). */
+  /** Names the dialog when the heading isn't enough ("Edit Root" under "Edit game"). */
   label?: string;
   /** The heading: Title case, 22px, with the ✕ on its right. Left out, the sheet draws its own header and `bare` is set. */
   title?: string;
   /** A small picture before the heading (the Ask AI sheet's icon); decorative, so the heading's text is still the name. */
   icon?: ReactNode;
-  /** A quieter heading (16px semibold, like the desktop Ask AI panel's) for a sheet that is a conversation, not a form. */
+  /** A quieter 16px heading, like desktop Ask AI, for conversational sheets. */
   quietTitle?: boolean;
   onClose: () => void;
   /** A short note beside the ✕ in the header (a count). */
@@ -26,7 +26,10 @@ interface Props {
   bare?: boolean;
   /** A call is running: the dialog says so to assistive tech. */
   busy?: boolean;
-  /** A dialog in the middle of the screen on a phone too (the players pop-up), not a sheet rising from the bottom. With no grab bar above the title its header is 5px taller and the title 5px lower, so the title's top is as far from the edge as its left is. */
+  /**
+   * Centered on phones too (players pop-up). Without a grab bar, the header is 5px taller and title 5px lower, matching
+   * top and left gaps.
+   */
   centered?: boolean;
   /** Extra classes on the panel (a bare sheet's own padding and gap). */
   className?: string;
@@ -40,8 +43,8 @@ const panelClass =
   'relative flex max-h-[88dvh] w-full flex-col overflow-hidden border border-border bg-surface shadow-(--shadow-dialog)';
 
 /**
- * A round button for a sheet's header, 24px unless `size` says otherwise (the ✕ is 28px, as tall
- * as the pills and links beside it), with a 44px tap area; `pressed` makes it a toggle.
+ * A round sheet-header button, 24px unless `size` (✕ is 28px, matching pills), 44px tap; `pressed`
+ * makes it a toggle.
  */
 export function SheetIconButton({
   label,
@@ -96,11 +99,9 @@ export function SheetClose({
 }
 
 /**
- * The one shell every sheet and pop-up shares: a sheet rising from the bottom
- * of a phone and a centred dialog from `sm` up, over a backdrop, with the
- * keyboard handling (Escape, focus held and returned, useModalSheet). Given a
- * `title` it draws the header (22px heading, ✕), scrolls the body and pins a
- * `footer`; a `bare` sheet draws its own inside the same shell.
+ * The shared sheet and pop-up shell: bottom sheet on phones, centered from `sm`, with keyboard
+ * handling (useModalSheet). With `title`: header, scrolling body, pinned `footer`; `bare` draws its
+ * own.
  */
 export default function SheetFrame({
   label,

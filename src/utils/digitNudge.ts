@@ -9,12 +9,8 @@ export interface LineMetrics {
 }
 
 /**
- * How far to move digits down, in px, to centre them in their line. A line
- * is laid out around the font's ascent and descent together, but digits
- * stop at the baseline, so how high they ride depends on the font: a
- * pixel or two at 16px in Linux's fallback, next to nothing in some others.
- * Exact, not rounded, and kept within 4px, so odd metrics can't eat a
- * box's padding; a layout that reports nothing (no cap height) gives 0.
+ * Pixels to shift digits down to center them. Digits stop at the baseline, riding high by font (a
+ * pixel or two in Linux's fallback). Exact, clamped to 4px; no cap height gives 0.
  */
 export function digitNudge({ height, baseline, capHeight }: LineMetrics): number {
   if (!(capHeight > 0)) return 0;

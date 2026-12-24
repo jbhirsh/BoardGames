@@ -2,9 +2,8 @@
 import { describe, it, expect } from 'vitest';
 import { BLOCKS, token, rgbToken, mix, contrast, declarations } from './themeTokens';
 
-// The theme tokens index.css draws on top of one another. When a fill matched
-// the one under it, the dark theme lost the assistant's answer bubble, the
-// filter sheet's close button and the dropdown's fills (#192).
+// Stacked theme tokens: matching fills once lost dark-theme bubbles and
+// buttons (#192).
 
 // A fill drawn on another fill, and where. Each must differ from its base.
 const FILL_ON_FILL: [fill: string, base: string, where: string][] = [
@@ -26,12 +25,12 @@ const FILL_ON_FILL: [fill: string, base: string, where: string][] = [
   ['danger-border', 'danger-bg', "a Notice's outline"],
 ];
 
-// A fill is a token, or a translucent tint over a token: `tint` is an
-// `r,g,b` token name or a literal triple, as index.css writes it in rgba().
+// A fill is a token or a tint over one; `tint` is an `r,g,b` token or
+// triple.
 type Fill = string | { tint: string | [number, number, number]; alpha: number; over: string };
 
-// A dark block inherits what it doesn't redeclare from the light :root, as
-// the cascade does: the vote button's red and --on-fill are set once.
+// Dark inherits undeclared tokens from light :root, like the vote red and
+// --on-fill.
 const own = (block: string, name: string) => (declarations(block).has(name) ? block : BLOCKS.light);
 const tokenIn = (block: string, name: string) => token(own(block, name), name);
 
@@ -109,10 +108,8 @@ const TEXT_ON_FILL: [text: string, fill: Fill, where: string][] = [
   ['bad-fg', { tint: [255, 59, 48], alpha: 0.1, over: 'surface' }, "the word checker's not-playable verdict"],
 ];
 
-// Pairs the light theme already failed before #192, which retuned the dark
-// theme and, in light, only the word checker's green. Each is skipped in
-// the check below and must still fail here:
-// once one passes, take it off this list so the check covers it again.
+// Pairs light already failed before #192. Skipped below but must fail
+// here; drop once passing.
 const LIGHT_KNOWN_FAILURES: [text: string, fill: Fill, why: string][] = [
   ['text2', 'bg3', '4.26:1, the house rules count'],
   ['text3', 'bg3', "4.14:1, a score calculator tab's name while its remove button is hovered"],

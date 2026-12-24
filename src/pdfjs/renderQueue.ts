@@ -1,9 +1,5 @@
-// The order a rulebook reader draws its pages in, the way pdf.js's own
-// viewer picks (its PDFRenderingQueue): one worker draws every page, and a
-// phone takes a second or more over a page full of images, so the pages
-// that come near the screen together are drawn one at a time, those that
-// matter most first, rather than all at once in page order, which finishes
-// every one of them late.
+// A reader's page draw order, like pdf.js's PDFRenderingQueue. One worker on slow phones draws one
+// page at a time, most important first, so not all finish late.
 
 /** Where a page's box is, in pixels from the top of the screen. */
 export interface Place {
@@ -18,10 +14,8 @@ export const FIRST = -Infinity;
 export const OFF_SCREEN = 0;
 
 /**
- * How soon to draw a page, lowest first: the page a citation or a search
- * asks for (`urgent`), then the pages on screen, the more of a page showing
- * the sooner, then the pages off screen, the nearer the sooner. `screen` is
- * the screen's height.
+ * Draw priority, lowest first: the `urgent` cited or searched page, visible pages (more showing
+ * first), then nearer offscreen ones. `screen` is screen height.
  */
 export function drawOrder(place: Place, screen: number, urgent: boolean): number {
   if (urgent) return FIRST;
@@ -31,9 +25,7 @@ export function drawOrder(place: Place, screen: number, urgent: boolean): number
 }
 
 /**
- * A page to draw: `order` says how soon (asked as a place frees up, since
- * pages move and a page can come to be asked for), `run` draws it and
- * settles once it is over, however it ends.
+ * A page to draw: `order` is asked as places free, since positions change; `run` settles when over.
  */
 export interface RenderJob {
   order: () => number;
@@ -48,9 +40,8 @@ export interface RenderQueue {
 }
 
 /**
- * Runs at most `limit` jobs at a time, the lowest order first, and beside
- * them one job of order FIRST at a time: the page asked for neither waits
- * for pages that weren't nor holds them up.
+ * Runs up to `limit` jobs, lowest order first, plus one FIRST job, so the requested page neither
+ * waits nor blocks.
  */
 export function renderQueue(limit: number): RenderQueue {
   const waiting: RenderJob[] = [];

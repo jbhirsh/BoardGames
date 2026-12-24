@@ -106,8 +106,8 @@ describe('RandomPicker', () => {
       fireEvent.click(btn);
     });
 
-    // Modal opens immediately with an initial pick while spinning
-    // aria-labelledby points at the eyebrow, so the dialog's name reflects the current state.
+    // The modal opens with a pick. While spinning, aria-labelledby points at the
+    // eyebrow, so the name reflects the state.
     expect(screen.getByRole('dialog', { name: /Spinning/ })).toBeInTheDocument();
     expect(screen.getByText('Spinning…')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /View rules/ })).toBeNull();
@@ -309,9 +309,8 @@ describe('RandomPicker', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /View rules/i }));
 
-      // The router saves the list's offset for Back as the navigation
-      // starts, so it must be restored (and the body unpinned) before then,
-      // not after the rules page is up, where it would yank that page down.
+      // The router saves the list offset as navigation starts, so restore
+      // before then, not after, or it yanks.
       expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 900, behavior: 'instant' });
       expect(scrolledOn).toEqual(['list']);
       expect(screen.getByText('rules page')).toBeInTheDocument();
@@ -609,8 +608,7 @@ describe('RandomPicker spins, settles and starts over', () => {
   });
 
   it('works through every game before offering one again, then starts over without the one just shown', () => {
-    // Math.random is 0.5: the middle of what is left. Three games P0 P1 P2 are
-    // offered as P1, P2, P0; the fourth pick starts over from the others than P0.
+    // Math.random 0.5 takes the middle: P1, P2, P0, then restarts without P0.
     random.mockReturnValue(0.5);
     renderAt();
     const names: string[] = [];

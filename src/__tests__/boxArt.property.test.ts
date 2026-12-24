@@ -4,10 +4,8 @@ import fc from 'fast-check';
 import { artSources, pictureUrl } from '../../api/_lib/boxArt';
 import { coverSquare } from '../../api/_lib/coverArt';
 
-// A game's BoardGameGeek id is stored data a move fetches by,
-// BoardGameGeek's answer names the address it downloads, and a picture's
-// size is whatever BoardGameGeek sends: all outside input. A failure prints
-// the seed and the shrunk counterexample; pass them to fc.assert to replay it.
+// BGG ids, download addresses and picture sizes are outside input. Failures
+// print seed and counterexample; replay with fc.assert.
 
 const HOST = 'cf.geekdo-images.com';
 const anyLink = fc.oneof(

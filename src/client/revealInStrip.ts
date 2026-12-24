@@ -1,9 +1,7 @@
 /**
- * Scrolls a sideways strip (the rules page's rulebook tabs, the score pad's
- * players) just far enough to show one of its items whole, `margin` pixels
- * clear of either edge, and leaves it be when it already is. Only the strip
- * moves: scrollIntoView would scroll the page too, to bring the strip into
- * view, and leaves a partly visible item where it is.
+ * Scrolls a sideways strip just enough to show an item whole, `margin` px
+ * clear. scrollIntoView would scroll the page and ignore partial
+ * visibility.
  */
 export function revealInStrip(strip: HTMLElement, el: HTMLElement, margin = 0): void {
   const left = el.offsetLeft - strip.offsetLeft;

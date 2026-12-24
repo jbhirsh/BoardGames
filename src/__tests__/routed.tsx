@@ -4,11 +4,9 @@ import { createMemoryRouter, RouterProvider, type InitialEntry } from 'react-rou
 import { CollectionFixture } from './helpers/GamesFixture';
 
 /**
- * Renders `element` at `path` in a memory data router, starting on the last
- * of `entries`, and returns the router. Its `state` then shows where a link
- * went, with what location state, and whether it pushed, replaced or went
- * back (`historyAction`). Anywhere else renders nothing. The games query's
- * answer is already in, with the seed's collection (CollectionFixture).
+ * Renders `element` at `path` in a memory router, from the last of
+ * `entries`, returning the router. Its `state` shows navigations. Other
+ * paths render nothing. The answer is in (CollectionFixture).
  */
 export function renderRouted(element: ReactElement, entries: InitialEntry[] = ['/'], path = '/') {
   const router = createMemoryRouter(

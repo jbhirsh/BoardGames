@@ -20,11 +20,8 @@ const SHEET_FILTERS: readonly FilterField[] = ['duration', 'players', 'keywords'
 type OpenMenu = 'sort' | 'duration' | null;
 
 /**
- * The phone's filters: one "Filters" button beside the search, so the sticky
- * bar stays a single row, and a bottom sheet with every choice laid out.
- * Picks apply as they are made; the sheet stays open until Done, which says
- * how many games the choices leave (once the collection is in: until then,
- * "Show games", as there is nothing to count yet).
+ * Phone filters: one button and a bottom sheet, picks applying at once. Done
+ * shows the matching count, or "Show games" before the collection loads.
  */
 export default function FilterSheet({
   startOpen = false,
@@ -52,10 +49,8 @@ export default function FilterSheet({
     triggerRef.current!.focus();
   }, []);
 
-  // A list that shrank under the sheet can leave the page scrolled past its
-  // end, and the section's own correction can't move a page the lock holds
-  // still. Once the lock lets go (its cleanup runs before this effect), put
-  // the section's top back under the bar if the filters changed.
+  // A shrunk list can leave the page past its end, unmovable while locked.
+  // After unlock, if filters changed, bring the section top under the bar.
   useEffect(() => {
     if (open || openedWith.current === null) return;
     const changed = openedWith.current !== filterToSearchParams(state).toString();

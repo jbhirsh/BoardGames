@@ -13,12 +13,9 @@ interface Props {
 }
 
 /**
- * The sheet the owner's edit rows open (Box art, Keywords): a heading with a
- * ✕, what the row edits, and one Done button. Nothing here saves; the sheet
- * only edits what the form around it holds, which Save then sends, so Done
- * and the ✕ do the same thing. A sheet rising from the bottom on a phone and
- * a centred dialog from `sm` up, with the keyboard handling every sheet
- * shares (useModalSheet); focus goes back to the row that opened it.
+ * The sheet for Box art and Keywords: heading, ✕, content, Done. Save is the
+ * form's, so Done and ✕ match. Bottom sheet or dialog, useModalSheet keys,
+ * focus returns to the row.
  */
 export default function PickerSheet({ title, children, onClose, done = true }: Props) {
   return (

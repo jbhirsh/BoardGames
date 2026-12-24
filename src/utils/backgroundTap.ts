@@ -1,7 +1,6 @@
 /**
- * A card or row that opens when tapped anywhere on it that isn't a control of its own (a button, a link, a field).
- * The row's one real button stays for a keyboard and a screen reader; this is the tap for everyone else, so no
- * invisible layer has to sit over the row's text.
+ * Tap-anywhere cards and rows, excluding their controls. The real button serves keyboard and screen readers, so no
+ * invisible layer covers the text.
  */
 const CONTROLS = 'button,a,input,select,textarea,summary,[role="button"],[role="checkbox"],[role="switch"]';
 

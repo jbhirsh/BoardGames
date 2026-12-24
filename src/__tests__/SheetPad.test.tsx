@@ -6,8 +6,7 @@ import type { CalculatorJson } from '../data/gameCards';
 import type { RuleLine } from '../data/scoreCalculators';
 import { fakeLog, savedPlayers, withPadLog } from './helpers/padLog';
 
-// components/SheetPad.tsx (#517): the Score Calculator of a game whose approved card is a score
-// sheet, drawn on its own: a box a category, a rate worked out, and the results sheet.
+// SheetPad (#517) for approved score sheets: category boxes, rates and results.
 
 vi.mock('../components/ConfirmSheet', () => ({
   useConfirm: () => ({

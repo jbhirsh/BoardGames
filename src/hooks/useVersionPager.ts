@@ -26,10 +26,8 @@ export interface VersionPager extends PagerControls {
 }
 
 /**
- * A game's pages: itself, then each game inside it (an expansion, a version)
- * that fits the filters. Card, line and row all page the same way, so a game
- * with more than one version can be flipped through wherever it is listed.
- * `startAt` is the name of the game inside it to open on.
+ * A game's pages: itself, then each inner game fitting the filters; card, line and row page alike.
+ * `startAt` names the one to open.
  */
 export function useVersionPager(game: Game, startAt?: string): VersionPager {
   const filter = useItemFilter();

@@ -12,8 +12,7 @@ vi.mock('../client/gameCardsApi', async (importOriginal) => ({
   discardCard: api.discardCard,
 }));
 
-// The review sheet (#517), the cases its other test files leave to chance: a line with no source, what each
-// action clears or keeps, and the buttons a part has while it is edited.
+// Review sheet (#517) edge cases: sourceless lines, what actions clear or keep, editing buttons.
 
 const SRC = { sources: [{ book: 1, page: 6, quote: 'Complete a horizontal row' }] };
 const NO_SRC = { sources: [] };

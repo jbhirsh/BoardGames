@@ -41,18 +41,9 @@ function nothing(note: string | null): string {
 }
 
 /**
- * The owner's tool ideas for a game (#391), under the write-up's sections in
- * its sheet: each tool Claude suggested at the table's service (a score pad, a
- * setup checklist, a round tracker) with what it does, how it might be built,
- * whether the site could build it and why it would help this game, as a row
- * (name, a pill, one line) that a tap opens to the rest. Each has
- * Open in GitHub, a link to GitHub's new-issue page with the title and body
- * filled in (utils/toolIdeaIssue.ts), for the owner to read, change and
- * create; the site never writes to GitHub. Each also has Dismiss, which hides
- * the idea for good. The ideas are read when the sheet opens, not as the page
- * loads. Suggest more starts a run of the tools job alone (the workflow's
- * `tools_only`), whose ideas show when the game is opened again. Dismissing
- * one gives focus to the heading, its button being gone.
+ * The owner's tool ideas (#391) in the write-up sheet. Open in GitHub prefills an issue; the site
+ * never writes to GitHub. Dismiss hides for good, refocusing the heading. Suggest more runs the
+ * tools job (`tools_only`), shown on reopen.
  */
 export default function ToolIdeas({ gameId, name, note, onCount }: Props) {
   // None until read; a failed read leaves the list empty and says why.
@@ -64,6 +55,7 @@ export default function ToolIdeas({ gameId, name, note, onCount }: Props) {
   const [asked, setAsked] = useState(false);
   const headRef = useRef<HTMLHeadingElement>(null);
 
+  // Ideas are read when the sheet opens, not as the page loads.
   useEffect(() => {
     const abort = new AbortController();
     void loadIdeas(gameId, abort.signal).then((result) => {
@@ -94,8 +86,8 @@ export default function ToolIdeas({ gameId, name, note, onCount }: Props) {
     headRef.current?.focus();
   };
 
-  // Starts a run of the tools job alone; one already going is answered as it is, and the new ideas
-  // come when the owner opens the game again (nothing polls).
+  // Starts the tools job alone (a running one is answered as is); ideas show on reopening, nothing
+  // polls.
   const suggestMore = async () => {
     setAsking(true);
     setError(null);

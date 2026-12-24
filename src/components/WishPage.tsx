@@ -36,12 +36,8 @@ function wishBooks(item: WishlistItem) {
 }
 
 /**
- * /wish/:id: one wishlist game's own page, reached by the arrow on its card
- * or line (WishPageLink). The collection's page header (PageHeader, as the rules page draws it): its box art, name and one line, its
- * tutorial, where to buy it and its vote as the same header buttons, then the card's
- * line of facts and its keywords as plain pills, then who suggested it, its awards and its rulebook (the same reader
- * the rules page draws, a tab for each further book), with no long write-up. Everything the wishlist's cards and lines used to carry
- * besides the vote heart moved here.
+ * /wish/:id (WishPageLink): PageHeader with art, tutorial, buy and vote buttons, facts, keywords, suggester, awards,
+ * rulebook tabs; no write-up. Everything besides the vote moved here from the list.
  */
 export default function WishPage() {
   const { id } = useParams<{ id: string }>();

@@ -1,8 +1,6 @@
 import type { Award, Game } from '../data/types';
 
-// What a game night poll (#291) shows, worked out from the poll's answer and
-// the collection: each game of it, who ticked it, and in what order. Pure: no
-// network, storage or clock.
+// A game night poll's (#291) games, tickers and order, from the answer and collection. Pure.
 
 /** The parts of a poll's answer these work from (client/pollApi.ts's PollData has them, among others). */
 interface PollLike {
@@ -27,7 +25,7 @@ export interface PollEntry {
   dur: string;
   /** The shelf's one line for it; an added game has none. */
   short: string | null;
-  /** The shelf's own game, whose write-up a card's More opens and whose difficulty it shows, as the collection's card does; null for an added game. */
+  /** The shelf game, for More's write-up and difficulty; null for added games. */
   game: Game | null;
   img: string | undefined;
   awards: Award[];
@@ -48,9 +46,8 @@ const fromShelf = (g: Game): PollEntry => ({
 });
 
 /**
- * Every game of the poll in the owner's order, then the added ones: a slug the
- * collection no longer has (the game was removed or moved) is dropped, a game
- * on the shelf shows as the shelf has it, and one in both lists shows once.
+ * The owner's order, then added games. Slugs gone from the collection drop; shelf games show as
+ * shelved; duplicates once.
  */
 export function pollEntries(poll: PollLike, collection: readonly Game[]): PollEntry[] {
   const shelf = new Map(collection.map((g) => [g.slug, g]));
@@ -93,7 +90,7 @@ export function pollEntries(poll: PollLike, collection: readonly Game[]): PollEn
   return out;
 }
 
-/** Everyone's ballot as the page shows it: the caller's own among the others, unless it holds no tick (a voter who took theirs all back has voted for nothing). */
+/** All ballots, with the caller's own only if it has ticks. */
 export function allBallots(poll: PollLike, mine: { name: string; picks: string[] } | null) {
   return mine && mine.picks.length > 0 ? [...poll.ballots, mine] : poll.ballots;
 }

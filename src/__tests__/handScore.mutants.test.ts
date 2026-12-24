@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { HandCondition, HandRuleJson, HandTo, HandValue } from '../data/gameCards';
 import { readHandsSave, scoreHand, scoreHands, type Hands, type HandEntry } from '../utils/handScore';
 
-// utils/handScore.ts: each kind of rule, value, comparison and target of the hands interpreter,
-// pinned by an exact answer on a small card made for the case.
+// handScore.ts: every rule, value, comparison and target kind, exact answers on small cards.
 
 const own = { sources: [] as never[] };
 const cond = (a: HandValue, cmp: HandCondition['cmp'], b: HandValue): HandCondition => ({ a, cmp, b });

@@ -1,6 +1,5 @@
-// The scoring of the Score Calculators drawn from a game's stored card
-// (data/gameCards.ts): a scoreboard's rounds and a score sheet's categories.
-// Pure, as components/ScoreboardPad.tsx and SheetPad.tsx draw them.
+// Scoring for stored-card calculators (data/gameCards.ts): scoreboard rounds and score sheet
+// categories. Pure (ScoreboardPad, SheetPad).
 import type { CalculatorJson, SheetCategoryJson } from '../data/gameCards';
 import { num } from './scoreInput';
 
@@ -15,16 +14,14 @@ export interface BoardStanding {
   leaders: number[];
 }
 
-/** The score that ends the game for `players`: the card's count for them where it has one, else its one target. */
+/** The end score for `players`: the card's per-count one, else its target. */
 export function boardTarget(rules: Scoreboard, players: number): number | null {
   return rules.targetByCount?.find((t) => t.players === players)?.target ?? rules.target;
 }
 
 /**
- * Totals are the card's start plus every round. The game ends after its set rounds, or once a total reaches the
- * target (past it, going up; down to it, for a count-down start above it).
- * The best total is the highest, the lowest where the direction is low. A card with
- * neither rounds nor a target never ends by itself.
+ * Totals are start plus rounds. Ends after set rounds or reaching the target (down, for high starts). Best is
+ * highest, or lowest if low. Without rounds or target, never ends.
  */
 export function boardStanding(
   rules: Scoreboard,
@@ -49,7 +46,7 @@ export function boardStanding(
 
 const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
 
-/** Marks who went out in a `wentOut` round as the pad saves it: the others' entries are the points left in their hands. */
+/** Marks who went out in `wentOut` rounds; others' entries are leftover points. */
 export const WENT_OUT = -1;
 
 /** A saved `wentOut` round as scores: whoever went out takes what the others are left holding. */
@@ -58,7 +55,7 @@ export function wentOutScores(round: readonly number[]): number[] {
   return round.map((n) => (n === WENT_OUT ? left : 0));
 }
 
-/** Who shot the moon in a hand's scores (they score nothing and everyone else the whole hand), or null. */
+/** Who shot the moon (scores nothing, others the whole hand), or null. */
 export function moonShooter(round: readonly number[], points: number): number | null {
   const at = round.indexOf(0);
   return at >= 0 && round.every((n, i) => n === (i === at ? 0 : points)) ? at : null;
@@ -68,11 +65,7 @@ export function moonShooter(round: readonly number[], points: number): number | 
 export const moonScores = (players: number, shooter: number, points: number): number[] =>
   Array.from({ length: players }, (_, i) => (i === shooter ? 0 : points));
 
-/**
- * What doesn't add up in a hand that holds a set number of points, or null:
- * said once every box is filled or the hand is over its points. The round
- * can still be saved, for a table with a variation the card doesn't know.
- */
+/** A fixed-total hand's mismatch, once filled or over; still saveable for unknown variations. */
 export function handIssue(typed: readonly string[], total: { points: number; moon: boolean }): string | null {
   const so = sum(typed.map(num));
   if (typed.some((t) => t === '') && so < total.points) return null;
@@ -89,9 +82,8 @@ export function categoryPoints(category: SheetCategoryJson, typed: string | unde
 }
 
 /**
- * A player's points in every category, in the card's order, and their total.
- * `holds` is the ids of the held categories (Longest Road) they have: each is
- * the points the card gives to whoever holds it, and nothing otherwise.
+ * A player's category points and total. Held categories (`holds`) give the holder's points, else
+ * nothing.
  */
 export function sheetTotals(
   rules: Sheet,
@@ -119,7 +111,7 @@ export const rateNote = (category: SheetCategoryJson & { rate: NonNullable<Sheet
   return `${category.rate.count} ${category.rate.count === 1 ? oneOf(label) : label} = ${category.rate.points} ${category.rate.points === 1 ? 'pt' : 'pts'}`;
 };
 
-/** Whether saved text is a scoreboard game as the pad writes it: names, a row of numbers a round and whether it started. */
+/** Whether saved text is a valid scoreboard game. */
 export function readBoardSave(
   v: unknown,
   seats: { min: number; max: number },

@@ -37,30 +37,17 @@ import {
 } from './sharedClasses';
 
 /**
- * The "Wishlist" view: the static wishlist plus approved friend suggestions,
- * run through the same filter bar as the collection. The body mounts once
- * the suggestions have loaded, because the votes hook needs its id set
- * fixed for life; until then only the header shows, with the
- * count already filtered so a shared URL never flashes the full total.
- * Stays mounted while the collection is showing (just hidden) so nothing
- * refetches on a toggle; only the visible section carries the anchor id.
- *
- * It wears the collection's clothes (WishlistCard, WishlistListView) and
- * adds what a list to vote on needs: a "Most votes" sort (`votes`, the
- * wishlist's alone; the filter orders it A→Z and this puts the most voted
- * first, and the other list, or a s=votes link without c=want, falls back
- * to the default sort), a line under the heading saying what a vote does,
- * and on the heading's line Suggest a game, which jumps to the form at the
- * bottom. On a phone the heading's line ends in the rows-or-cards switch
- * (ViewFlip), and Suggest a game and Own/Want are in the bar along the bottom
- * (PhoneNav). The wishlist's link is the address bar's (/?c=want).
+ * The "Wishlist" view: static wishlist plus approved suggestions, filtered like the collection. The
+ * body mounts once suggestions load, as the votes hook's ids are fixed; the header count is
+ * pre-filtered. Stays mounted, hidden, on toggles. Adds "Most votes" sort (wishlist-only), vote
+ * hint, Suggest a game, and on phones ViewFlip and PhoneNav (/?c=want).
  */
 export default function Wishlist({ hidden = false }: { hidden?: boolean }) {
   const { items, loaded, failed, reload } = useWishlistItems();
   const isPhone = useIsPhone();
   // One entry a family: Wyrmspan and Dragon Academy are pages of Wingspan's.
   const filteredGames = useFilteredWishlist();
-  // The index holds whatever the filters or the sort do, so the families' props stay the same and a card they leave alone is not redrawn.
+  // The index holds across filters and sorts, so unchanged cards aren't redrawn.
   const index = useMemo(() => indexFamilies(items), [items]);
   const filtered = useMemo(() => collapseWith(filteredGames, index).items, [filteredGames, index]);
   const sectionRef = useRef<HTMLElement>(null);
@@ -99,8 +86,7 @@ export default function Wishlist({ hidden = false }: { hidden?: boolean }) {
         </div>
       </div>
       {failed ? (
-        // No answer and none saved: say so, rather than an empty list that
-        // reads as no games, or as none matching the filters.
+        // No answer and none saved: say so, not an empty list reading as no matches.
         <Notice tone="error" action={{ label: 'Try again', onClick: reload }}>
           The wishlist didn't load. Check the connection, then try again.
         </Notice>
@@ -127,26 +113,21 @@ function WishlistBody({
 }) {
   const { state } = useFilterResults();
   const { admin } = useAuth();
+  // The votes hook needs a fixed id set, so this body mounts after suggestions load.
   const ids = useMemo(() => items.map((w) => w.id), [items]);
   const { counts, myVotes, toggle, loaded } = useWishlistVotes(ids);
   // Built once a vote, so an entry a sort only moves is not redrawn.
   const families = useMemo(() => wishFamilies(pagesOf, counts, myVotes), [pagesOf, counts, myVotes]);
 
-  // The order by votes is taken once and held: when the counts first load,
-  // the sort changes or the filtered list does, but not on a vote, so the
-  // entry just voted on doesn't jump away from under the pointer (with
-  // another landing where the next tap goes). Its button shows the new
-  // count either way. Adjusting state during render, React's pattern for
-  // state that follows a key.
+  // Vote order is held until first counts, sort or list changes, not on votes, so voted entries
+  // don't jump. State adjusted during render.
   const orderKey = `${loaded}|${state.sort}|${filtered.map((w) => w.id).join(',')}`;
   const [order, setOrder] = useState({ key: orderKey, counts });
   if (order.key !== orderKey) setOrder({ key: orderKey, counts });
   const orderCounts = order.counts;
 
-  // Under the "group" sort, items are grouped by wishlist type with the
-  // most-voted first; a column sort clicked on top of it keeps the groups
-  // but orders each by that column, as the collection's table does. Every
-  // other sort is a flat list in that sort's order.
+  // "group" sorts by wishlist type, most-voted first; a column sort keeps groups, ordering within.
+  // Others are flat.
   const grouped = isGrouped(state);
   const groups = useMemo((): WishlistGroup[] => {
     // Most votes first; the filter left ties in name order.

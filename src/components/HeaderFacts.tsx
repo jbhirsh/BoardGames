@@ -5,10 +5,8 @@ import KeywordRow from './KeywordRow';
 import { HEADER_PILLS, headerFactClass } from './sharedClasses';
 
 /**
- * A game's facts in a tinted header (TintedHeader), in two pieces the pop-up
- * and the game's pages place alike: players, time and difficulty on one row
- * (FactPills), and every keyword on one line, folding into a "+N" when they
- * don't fit (KeywordsLine). The pills are glass over the tint (HEADER_PILLS).
+ * Tinted-header facts, placed alike by pop-up and pages: FactPills and
+ * one-line KeywordsLine ("+N").
  */
 export function FactPills({
   players,

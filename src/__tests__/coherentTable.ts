@@ -1,12 +1,10 @@
 import { expect } from 'vitest';
 
 /**
- * The filter fields a wishlist entry carries, for its data test (the
- * collection's are held to the same in api/_db/collectionRules.ts). An entry
- * states players and time twice, once as text for the card (`players`,
- * `dur`) and once as numbers for the filters (`min`, `max`, `mins`), and
- * nothing else notices when the two drift: the card says one thing while
- * the players or time filter does another.
+ * Wishlist filter fields (the collection's: api/_db/collectionRules.ts).
+ * Players and time exist as text (`players`, `dur`) and numbers (`min`,
+ * `max`, `mins`). Nothing else catches drift: the card says one thing,
+ * filters another.
  */
 interface Table {
   players: string;

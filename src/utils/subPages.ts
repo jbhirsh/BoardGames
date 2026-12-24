@@ -5,12 +5,9 @@ import { timerPreset } from '../data/timers';
 import { rulebooks } from './rulebooks';
 
 /**
- * Whether a sub-page's address opens the page itself rather than its
- * not-found page, decided before the page's code loads: the frame around a
- * page (components/PageFrame.tsx) draws the page's column and Back link only
- * for a page. ScoreCalculatorPage asks opensScorePad itself; RulesPage's two
- * not-found pages (no such game, no rulebook yet) are opensRulesPage's two
- * ways of being false.
+ * Whether a sub-page address opens the page, decided before its code loads, so PageFrame draws its
+ * column and Back link. ScoreCalculatorPage asks opensScorePad; RulesPage's not-founds are
+ * opensRulesPage false.
  */
 
 /** A game on the shelf or on its way, by its slug. */
@@ -19,10 +16,8 @@ export function findGame(games: CollectionAnswer, slug: string | undefined): Gam
 }
 
 /**
- * /rules/:slug: a game in the collection with a rulebook, or a game on its way
- * (which may have none yet, and whose page says so). Until the collection is in, any slug may be one, so
- * the page opens and waits for it (or says it didn't load): a link to a
- * game's rules never flashes "not found".
+ * /rules/:slug: a game with a rulebook, or on its way. Any slug opens until the collection loads, so
+ * links never flash "not found".
  */
 export function opensRulesPage(slug: string | undefined, games: CollectionAnswer): boolean {
   if (games.collectionStatus !== 'loaded') return true;
@@ -31,13 +26,8 @@ export function opensRulesPage(slug: string | undefined, games: CollectionAnswer
 }
 
 /**
- * /score/:slug/:part?: a game with a pad, or a game inside it with one of
- * its own. A pad written in code (data/scoreCalculators.ts, by slug) opens
- * with no games query answer at all. Given the answer (`games`), a game opens
- * too when the owner approved a playable Score Calculator for it or a note of
- * why it has none (data/gameCards.ts), a game inside one when it has a
- * playable calculator of its own, and, until the collection is in, any
- * address may be one, so the page opens and waits for it, as /rules does.
+ * /score/:slug/:part?: coded pads open without the answer. With `games`: approved calculator or
+ * note, or an inner game's playable one. Until loaded, any opens.
  */
 export function opensScorePad(
   slug: string | undefined,
@@ -53,9 +43,8 @@ export function opensScorePad(
 }
 
 /**
- * Where a rules tab's Score link goes: its game's pad in code, else the
- * calculator of the game the tab is for when it has one of its own (a deck's
- * Hearts), else the game's approved card; null when there is neither.
+ * A tab's Score link: coded pad, else its own game's calculator (Hearts), else the approved card;
+ * else null.
  */
 export function scoreLink(
   cards: ReadonlyMap<string, GameCards> | undefined,

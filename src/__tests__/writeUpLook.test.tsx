@@ -4,10 +4,8 @@ import WriteUpSheet from '../components/WriteUpSheet';
 import type { DraftSection } from '../client/writeUpApi';
 import { stubGraphql } from './helpers/graphqlFetch';
 
-// The write-up sheet's look (#405), where it touches
-// what is read: the game's art in the sheet's header, only when it shows; the
-// title named in one line; each section's name read once, from its legend,
-// though a header row shows it.
+// The write-up sheet's look (#405): art in header when shown, one-line title,
+// section names read once.
 
 const DRAFT: DraftSection[] = [
   { heading: 'The Idea', body: 'You are a jewel thief at a masquerade.', unsourced: [] },

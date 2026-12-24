@@ -1,9 +1,5 @@
-// The owner's edit of a drafted write-up in its sheet (WriteUpSheet): the
-// sections as typed, each with the words the draft's check flagged in it,
-// and what, if anything, keeps them from being published. Pure: the sheet
-// holds the state, this only computes from it. The API checks again
-// (api/_lib/writeUp.ts's sectionsProblem, with the section rules), refusing
-// what this lets through (a link, markup) in its own words.
+// WriteUpSheet's pure edits: sections, flagged words and publish blockers. The API rechecks
+// (api/_lib/writeUp.ts sectionsProblem), refusing links or markup itself.
 
 import { BODY_MAX, HEADING_MAX, SECTIONS_MAX } from '../data/writeUpLimits';
 
@@ -28,9 +24,8 @@ export const withNewSection = (sections: readonly EditSection[]): EditSection[] 
   sections.length < SECTIONS_MAX ? [...sections, { heading: '', body: '', unsourced: [] }] : [...sections];
 
 /**
- * What keeps `sections` from being published, in the owner's words, or
- * null: up to 5 sections (none clears the write-up), each heading and body filled in and within its
- * length, each heading once. Compared as the API stores them, trimmed.
+ * Why `sections` can't publish, or null: up to 5 (none clears), filled, within length, unique
+ * headings, trimmed as stored.
  */
 export function publishProblem(sections: readonly EditSection[]): string | null {
   if (sections.length > SECTIONS_MAX) return `A write-up has at most ${SECTIONS_MAX} sections.`;
@@ -54,11 +49,6 @@ export function checkMessage(words: readonly string[]): string {
   return `Check: ${list} ${quoted.length === 1 ? 'isn’t' : 'aren’t'} in the rulebook or the description.`;
 }
 
-/**
- * The words the draft's check flagged in `section` that are still in it, as
- * typed (case-sensitive, anywhere in its heading or body): a flag whose word
- * the owner has edited away no longer applies, and one still there stays,
- * however much else changed.
- */
+/** Flagged words still in the section, case-sensitive; edited-away flags drop. */
 export const flagsStillThere = (section: EditSection): string[] =>
   section.unsourced.filter((word) => `${section.heading}\n${section.body}`.includes(word));

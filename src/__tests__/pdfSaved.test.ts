@@ -225,10 +225,8 @@ describe('askWorker', () => {
   });
 
   /**
-   * The next message channel made, with ports that hand each message over
-   * at once, closed or not, as a real port may hand over one already on its
-   * way when closed: "nothing heard" is then known, rather than waited for.
-   * Gives the port askWorker listens on.
+   * The next channel delivers at once, even closed, as real ports may. So
+   * "nothing heard" is known. Returns askWorker's port.
    */
   const heldChannel = () => {
     const port1 = { onmessage: null as ((event: { data: unknown }) => void) | null, close: vi.fn() };

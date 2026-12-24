@@ -31,15 +31,8 @@ const playClass =
   'inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-blue-fill text-[14px] font-semibold text-on-fill hover:bg-blue-fill-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue [&_svg]:size-4';
 
 /**
- * A collection game's pop-up (CardPopup): what a card, a row or a line
- * opens. Play is pinned at the bottom for a game with a rulebook, and opens the rulebook of the page the pop-up is turned to. The games
- * inside it that fit the filters are its pages: dots and arrows over the
- * hero turn to them, the hero's colour, the name, the facts and the line
- * turning with the page.
- * It opens on the page its card was on.
- *
- * For the owner (#627) a calendar beside the ✕ logs a play of the page it's
- * turned to (LogPlaySheet).
+ * A game's pop-up (CardPopup): Play pinned (with rulebook) opens the shown page's book. Inner games matching filters
+ * are pages; it opens on the card's. The owner (#627) gets a calendar to log a play (LogPlaySheet).
  */
 export default function GamePopup({ game, shown, onClose }: Props) {
   const filter = useItemFilter();
@@ -55,7 +48,7 @@ export default function GamePopup({ game, shown, onClose }: Props) {
   const kind = cur && shownKind(cur.name, cur.kind);
   const { admin } = useAuth();
   const [logging, setLogging] = useState(false);
-  // A version named for its game already says so ("7 Wonders Duel"); one that doesn't ("Cities & Knights") is led by the game's name.
+  // "7 Wonders Duel" names itself; "Cities & Knights" gets the game's name first.
   const name =
     cur && cur.kind !== 'card-game' && !namesGame(page.name, game.name) ? `${game.name}: ${page.name}` : page.name;
   return (

@@ -17,15 +17,12 @@ export interface Rulebook {
   kind?: SubGameKind;
 }
 
-/** Whether a game has a page to play from: one with a rulebook, or one on its way, whose page says its rulebook isn't here yet. */
+/** Whether a game has a play page: a rulebook, or on its way. */
 export const hasPlayPage = (game: Game): boolean => Boolean(game.rules) || game.arriving !== undefined;
 
 /**
- * The tab of each rulebook a stored card for `part` was drafted from, in the order its sources number them
- * (book 1 first; undefined is the game's own), as the server puts them together (writeUpStore's sourceOf): the
- * part's own book, then the ones it builds on. A source numbered past the list is in a book this page doesn't
- * hold (the base game of an expansion kept as its own game). Undefined for a game inside that is no add-on,
- * whose chips the page leaves to the game's own book.
+ * Tabs of the books a `part` card was drafted from, in source order (1 first; undefined is own).
+ * Matches writeUpStore's sourceOf. Later sources aren't on this page. Undefined for non-add-on inner games.
  */
 export function cardBooks(game: Game, part?: string): (string | undefined)[] | undefined {
   const own: (string | undefined)[] = [undefined];
@@ -41,12 +38,8 @@ export function cardBooks(game: Game, part?: string): (string | undefined)[] | u
 }
 
 /**
- * Every rulebook a game's rules page can show: its own first (where it has
- * one: a game on its way, or one the owner moved on the site, may not), then its
- * further rulebooks (moreRules), then each game inside it that has a bundled
- * rulebook, followed by that game's own further rulebooks. A deck's own sheet
- * is an overview of its games; anything else's is the base game, unless the
- * game names its tab.
+ * Every rulebook a rules page shows: own (if any), moreRules, then inner games' and theirs. A
+ * deck's own sheet is an overview; else base game unless named.
  */
 export function rulebooks(game: Game): Rulebook[] {
   const subs = game.subgames ?? [];
@@ -100,16 +93,9 @@ export function rulebooks(game: Game): Rulebook[] {
 }
 
 /**
- * Which extra rulebooks the rules assistant reads with the game's own; every
- * one adds thousands of tokens to each question, so only what the tab on
- * screen needs. Further rulebooks (moreRules) build on each other a box at a
- * time, so a tab sends its own and the ones before it: Game 5 needs the house
- * dice from Game 4, Box 3 of an expansion needs Boxes 1 and 2. Of the games
- * inside it: only the one on screen, for a deck's separate games as much as
- * for an expansion, which changes the base game's rules and all of them at
- * once crowd out the answer. An add-on's tab also takes all of the game's further
- * rulebooks: it is played on top of the finished game (the Monster Box
- * assumes Hogwarts Battle through Game 7).
+ * Extra rulebooks for the assistant, only what the tab needs (thousands of tokens each). moreRules
+ * send own and earlier. Only the shown inner game, as all expansions crowd answers. Add-on tabs get
+ * all moreRules.
  */
 export function chatParts(game: Game, shown: Rulebook): string[] {
   const own = (game.moreRules ?? []).map((r) => r.slug);
@@ -118,15 +104,14 @@ export function chatParts(game: Game, shown: Rulebook): string[] {
   if (upTo >= 0) return own.slice(0, upTo + 1);
   if (shown.kind === undefined) return [];
   const sub = game.subgames!.find((s) => s.slug === shown.part || s.moreRules?.some((r) => r.slug === shown.part))!;
+  // An add-on is played on top of the finished game (Monster Box assumes Game 7), so all moreRules go.
   const chain = [sub.slug, ...(sub.moreRules ?? []).map((r) => r.slug)];
   return [...own, ...chain.slice(0, chain.indexOf(shown.part!) + 1)];
 }
 
 /**
- * Says what the rules assistant is reading for the tab on screen, so a
- * question asked on Game 4 is plainly about Game 4: the tab's rulebook, then
- * the others sent with it by tab label, numbered tabs run together ("Game
- * 1–3"). A deck's tab reads only that game, so it names just it.
+ * Says what the assistant reads: the tab's book, then others by label, numbers collapsed ("Game
+ * 1–3"). Deck tabs name just theirs.
  */
 export function chatScope(game: Game, shown: Rulebook): string {
   const books = rulebooks(game);
@@ -160,10 +145,7 @@ function numberRuns(labels: string[]): string[] {
   return out;
 }
 
-/**
- * Where a game's rules page shows the given rulebook, and with a page, where
- * the reader opens it at that page (?page=N, read by citedPageParam).
- */
+/** A rulebook's rules page address, with ?page=N (citedPageParam). */
 export function rulebookPath(slug: string, part?: string, page?: number): string {
   const path = part ? `/rules/${slug}/${part}` : `/rules/${slug}`;
   return page === undefined ? path : `${path}?page=${page}`;
@@ -176,12 +158,8 @@ export function citedPageParam(search: string): number | null {
 }
 
 /**
- * Where a game's Rules link goes under the players and time filters: its own
- * rulebook, unless the filters admit the game only through a game inside it
- * that has a rulebook of its own. Then that one, since it is the one to play:
- * Catan at five players opens the 5–6 Player Extension. With more than one
- * that fits, the first in the data's order. A deck keeps its overview, which
- * lists every game in it.
+ * The Rules link under filters: the own book, unless only an inner game with a book fits (Catan at
+ * five). First of several. Decks keep the overview.
  */
 export function rulesPathFor(game: Game, state: TableFilter): string {
   const subs = game.subgames ?? [];
@@ -196,11 +174,8 @@ function seats(t: { min: number; max: number }): string {
 }
 
 /**
- * Three questions to start the rules assistant with on a tab, shaped by what
- * the tab is: a deck's overview asks across its games and a deck game's tab
- * names that game, an add-on (or one of its further rulebooks) asks what it
- * changes, a game's further rulebook what is new, and anything else the
- * setup, turn and win questions every table asks first.
+ * Three starter questions per tab. Deck overview asks across games; a deck game, by name. Add-ons
+ * ask what changes, further books what's new. Else setup, turns, winning.
  */
 export function starterQuestions(game: Game, book: Rulebook): string[] {
   const subs = game.subgames ?? [];

@@ -201,10 +201,9 @@ describe('buildShareUrl', () => {
 });
 
 describe('every link reads and writes as it always has', () => {
-  // Each parameter's spellings, from the canonical one to old and unknown
-  // ones, with what the canonical URL carries for it ('' for nothing). The
-  // product of all of them, old links included, must read to a state that
-  // writes back exactly this, and the state must survive that round trip.
+  // Each parameter's spellings (canonical, old, unknown) with its
+  // canonical output. All combinations must write exactly that and
+  // round-trip.
   const D: [string | null, string][] = [
     [null, ''],
     ['15', '15'],

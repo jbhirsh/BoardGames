@@ -1,6 +1,6 @@
 import { tapTargetBorderedClass, tapTargetClass } from './sharedClasses';
 
-// The pieces the edit sheet's rows share (EditSheetRows, CardsRow): the pill a row ends in, its row classes, and its icons.
+// Pieces the edit sheet's rows (EditSheetRows, CardsRow) share: end pill, row classes, icons.
 
 const iconClass = 'size-5 flex-none text-text3';
 
@@ -11,7 +11,7 @@ export const bigSpinner = (
   </svg>
 );
 
-/** A pill's look at the width its words make: 32px drawn, 44px to tap, its words and icons centred on the pill (the 1px under them lifts the capitals' middle onto its middle). */
+/** A pill at its words' width: 32px drawn, 44px tap; the 1px below centers capitals. */
 export const pillBaseClass = `flex h-8 flex-none cursor-pointer items-center justify-center gap-2 rounded-full border border-border bg-transparent px-3 pb-px text-[14px] text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-70 can-hover:hover:not-disabled:bg-bg3 ${tapTargetBorderedClass}`;
 /** The same pill a little tighter, for a row that also has words to fit beside it (Regenerate). */
 export const pillTightClass = pillBaseClass.replace('gap-2', 'gap-1').replace('px-3', 'px-2.5');
@@ -22,10 +22,10 @@ export const pillClass = `${pillBaseClass} w-30`;
 /** An edit sheet row: 48px tall with one line or two, as tall as the Keywords row above the rest. */
 export const rowClass = 'flex min-h-12 w-full items-center gap-3 px-3 py-1.5 text-left';
 
-// A row with something to open is tapped anywhere; its name and state are its keyboard and screen-reader way in, so no arrow is needed.
+// Rows with something to open tap anywhere; name and state serve keyboard and screen readers, so no arrow.
 export const openRowClass = 'cursor-pointer can-hover:hover:bg-bg3/50';
 
-// Its 44px touch target reaches past the name and state, up to the row's own height (the row itself is tapped anywhere).
+// Its 44px target reaches the row's height.
 export const wayInClass = `min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`;
 
 export const labelClass = 'text-[14px] text-text';
@@ -62,10 +62,12 @@ const checkSvg = (className: string) => (
   </svg>
 );
 
-/** A green check inside a row's words (Written, On the site): lifted 1.25px, as an inline svg sits on the baseline, below the capitals' middle. */
+/** An inline green check lifted 1.25px, since svgs sit on the baseline, below capitals' middle. */
 export const check = checkSvg('-ml-0.5 mr-1 relative -top-[1.25px] inline size-3.5 text-ok-fg');
 
-/** The state line's marks (StatusLine's icon), each centred on its line: a green check (the same mark as `check`, as a flex item), an amber "!", a grey diamond and an amber dot. */
+/**
+ * State line marks (StatusLine), centered: green check (as `check`, a flex item), amber "!", grey diamond, amber dot.
+ */
 export const statusCheck = checkSvg('-mx-0.5 size-3.5 flex-none text-ok-fg');
 
 export const statusAlert = (

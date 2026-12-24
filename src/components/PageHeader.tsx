@@ -9,29 +9,23 @@ interface Props {
   title: string;
   /** The line under it. */
   desc: ReactNode;
-  /**
-   * The game whose box art leads the title row, or `true` for a grey box
-   * the art's size, which is all the header shows of it while loading.
-   */
+  /** The title-row game art, or `true` for its grey loading box. */
   art?: Pick<Game, 'img' | 'name' | 'imgEdge'> | boolean;
   /**
-   * Draws the header as the page's stand-in while its code loads
-   * (RouteFallback): the heading and its line are grey bars the size of
-   * their words, the row is hidden from screen readers, and a status says
-   * the page is loading.
+   * The loading stand-in (RouteFallback): grey bars, hidden from screen
+   * readers, with a status.
    */
   loading?: boolean;
   /**
-   * Centres the title and its line in a column 440px at most, under the Back
-   * link, for a page whose content is one narrow panel (the sign-in page).
+   * Centers title and line (≤440px) under Back, for one-panel pages
+   * (sign-in).
    */
   narrow?: boolean;
   /** A card follows (the setup card): the header keeps the card's own 16px from it, not a section's 32px. */
   tight?: boolean;
   /**
-   * Stacks the header and centres it: the box art large above the title,
-   * its line under it, the children below (a wishlist game's page, whose
-   * vote and links sit under its facts instead of beside the title).
+   * Stacks and centers: large art, title, line, children (wishlist
+   * pages).
    */
   stacked?: boolean;
   /** A control on the art's corner (the owner's pencil), which the art then wraps in a positioned box. */
@@ -39,14 +33,12 @@ interface Props {
   /** A word to the right of the title (KindTag: expansion, version). */
   titleTag?: ReactNode;
   /**
-   * A game's players, time and difficulty (FactPills) and its keywords
-   * (KeywordsLine): on a phone the art is a square, the title at its top, the
-   * pills at its bottom, the keywords across the width, then the line and
-   * the buttons; from sm up they stack under the line.
+   * FactPills and KeywordsLine: on phones beside square art; from sm up,
+   * under the line.
    */
   pills?: ReactNode;
   keywords?: ReactNode;
-  /** The version pager's dots and arrows (PopupPager), in a strip of their own: above the buttons on a phone, at the header's foot wide. */
+  /** The version pager's strip: above buttons on phones, at the foot wide. */
   controls?: ReactNode;
   /** A full-width panel between the title row and the buttons (the table picker). */
   between?: ReactNode;
@@ -55,18 +47,14 @@ interface Props {
 }
 
 /**
- * The header of every sub-page, under the Back link its frame draws
- * (PageFrame): the game's box art, the page's name and a line under it, and
- * the page's buttons. The loading fallback draws the same header, so the page
- * drops in without moving.
+ * Sub-pages' header under Back (PageFrame): art, name, line, buttons; the
+ * loading fallback matches.
  */
-// The box art, 64px wide on a phone and 80px from sm up, at least that tall and
-// as tall as the title and its line beside it where those are taller (its
-// frame stretches to the row, the picture cropped to fill it).
+// Art 64px wide (80px from sm), stretching and cropping to the text's height.
 const artFrameClass = 'group/art relative min-h-16 w-16 shrink-0 self-stretch sm:min-h-20 sm:w-20';
 const artClass =
   'rules-box-art absolute inset-0 size-full rounded-control border border-border bg-art-matte object-cover filter-(--art-dim)';
-/** A game header's art: on a phone a square from the top of its column, however tall the rows beside it grow; from 769px it fills its box. */
+/** Game header art: a top square on phones; fills from 769px. */
 const gameArtClass =
   'rules-box-art absolute top-0 left-0 aspect-square w-full rounded-control border border-border bg-art-matte object-cover filter-(--art-dim) sm:inset-0 sm:aspect-auto sm:size-full';
 const stackedArtClass =
@@ -93,7 +81,7 @@ export default function PageHeader({
   const edge = typeof art === 'object' ? art.imgEdge : undefined;
   // A game's header (pills given) is a grid on a phone, its art a square.
   const gameHeader = pills !== undefined;
-  // From sm: up the game's art is a square as tall as its text column, 128px at least: a title that wraps makes the column, and the art with it, taller.
+  // From sm:, square as tall as the text column (≥128px).
   const infoRef = useRef<HTMLDivElement>(null);
   const [artSize, setArtSize] = useState(128);
   useLayoutEffect(() => {
@@ -101,7 +89,7 @@ export default function PageHeader({
     if (!gameHeader || !info) return;
     const fit = () => setArtSize(Math.max(128, Math.round(info.offsetHeight)));
     fit();
-    // Resizing from inside the observer's own delivery is the loop the browser reports (the art's size changes the row it watches), so the next frame does it.
+    // Resizing inside the observer loops (art resizes the watched row), so next frame.
     let frame = 0;
     const ro = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
@@ -113,15 +101,13 @@ export default function PageHeader({
       ro.disconnect();
     };
   }, [gameHeader]);
-  // On a phone the art is a square the height of the title, line and facts beside it (88px at least, 128px at most): its box stretches to those rows, and its width follows.
+  // On phones, a square as tall as title, line and facts (88-128px).
   const artRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const box = artRef.current;
     if (!gameHeader || !box) return;
-    // The text beside the art wraps to the width the art leaves it, so two sizes can each fit
-    // their own rows (the President's description: 3 lines beside 120px, 4 beside 128px), and
-    // which one a page got depended on when it was measured. Always trying 128px first and
-    // stepping down gives the largest, every time.
+    // Wrapping depends on art width, so results varied with measure timing. Trying 128px down
+    // picks the largest.
     const header = box.closest('header')!;
     const fit = () => {
       let col = 128;
@@ -146,8 +132,8 @@ export default function PageHeader({
     };
   }, [gameHeader, art]);
   return (
-    // Loading, it all pulses in grey, the header restyling its parts so they
-    // are the very ones the page draws.
+    // Loading, everything pulses grey, restyling the same parts the page
+    // draws.
     <header
       className={`${tight ? pageHeaderTightClass : pageHeaderClass} ${loading ? '[&_.rules-box-art]:bg-bg3 [&_.rules-title-row]:animate-fallback-pulse' : ''}`}
       aria-busy={loading || undefined}
@@ -158,8 +144,10 @@ export default function PageHeader({
           <span role="status">Loading…</span>
         </h1>
       )}
-      {/* On a phone the art and the title share a line, the buttons wrapping
-          under them, so the description isn't squeezed into a word a line. */}
+      {/*
+       * On phones art and title share a line, buttons below, so descriptions
+       * don't wrap per word.
+       */}
       <TintedHeader
         edge={edge}
         fadeInto="var(--color-bg)"
@@ -234,7 +222,7 @@ export default function PageHeader({
         {between}
         {gameHeader ? <div className="max-sm:col-span-2 max-sm:row-start-6 sm:contents">{children}</div> : children}
         {controls && (
-          // The version dots and arrows (PopupPager) sit in a strip of their own: on a phone above the buttons, wide under the keywords, so neither covers a chip.
+          // The pager's strip: above phone buttons, under wide keywords, covering no chips.
           <div className="relative col-span-full h-9 max-sm:row-start-5 sm:-mt-2 sm:w-full">{controls}</div>
         )}
       </TintedHeader>

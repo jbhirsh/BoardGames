@@ -1,8 +1,6 @@
 /**
- * The filter bar's pills (a dropdown's button, and the phone's Filters
- * button): a white capsule on a hairline that takes the blue tint once its
- * filter is on and wears a blue ring while its panel is open. Smaller on a
- * phone.
+ * Filter pills: white capsule on a hairline, blue tint when on, blue ring
+ * when open. Smaller on phones.
  */
 const pillBaseClass =
   'inline-flex h-8 cursor-pointer items-center gap-2 rounded-[20px] border px-2.75 text-[14px] whitespace-nowrap select-none [transition:border-color_0.18s,color_0.18s,box-shadow_0.18s] sm:h-8.5 sm:px-3.5 sm:text-[14px]';
@@ -12,7 +10,7 @@ const pillOffClass = 'border-border2 bg-surface font-normal text-text2 hover:bor
 const ringClass = 'shadow-[0_0_0_3px_var(--color-blue-bg2)]';
 const shadowClass = 'shadow-(--shadow-sm)';
 
-/** A dropdown or field pill's label sits a hair high in its capsule: this nudges its ink to the middle (the plain Filters button doesn't need it). */
+/** Nudges a pill label, a hair high, to the middle (Filters button needn't). */
 export const pillNudgeClass = 'pt-0.75 sm:pt-0';
 
 /** A pill's classes: `on` while its filter is set (with the `active` hook), `open` while its panel shows. */

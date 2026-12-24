@@ -103,7 +103,7 @@ const ICON_FOR: Record<(typeof CATEGORIES)[number]['key'], ScoreIconKind> = {
   guilds: 'guilds',
 };
 
-/** A box's outline in its category's colour, softened toward the field border: VP boxes at 60%, the coins and science entry boxes at 40%. */
+/** Box outline in category color, softened toward the field border: VP 60%, coins and science 40%. */
 const mute = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, var(--color-field))`;
 const VP_OUTLINE = 60;
 const ENTRY_OUTLINE = 40;
@@ -149,7 +149,7 @@ function Form({
               describedBy={key === 'coins' ? 'sc-coins-vp' : undefined}
               onChange={(e) => update({ [key]: cleanInput(e.target.value, key === 'military') })}
             />
-            {/* Treasury's coins come to points: a box of its own, the same as every VP box but worked out, so it takes no typing. */}
+            {/* Treasury's coins make points: a worked-out box like other VP boxes, taking no input. */}
             {key === 'coins' && <ComputedVP id="sc-coins-vp" vp={treasuryVP} color={color} />}
           </div>
         </div>
@@ -181,7 +181,7 @@ function Form({
             </label>
           ))}
         </div>
-        {/* The points sit at the right edge of the row in a worked-out box, the boxes in thirds on a phone. */}
+        {/* Points sit at the row's right in a worked-out box, boxes in thirds on phones. */}
         <span className="ml-auto flex-none">
           <ComputedVP id="sc-science-vp" vp={scienceVP} color={COLORS.science} />
         </span>
@@ -248,13 +248,9 @@ function Results({ players }: { players: PlayerScores[] }) {
 }
 
 /**
- * 7 Wonders' pad: a box for each category, VP for the pad's points and
- * coins for Treasury, the science boxes showing none, since their icons
- * say which symbol: the Science line says "symbols" once beside its
- * "= N VP", as Treasury's line does its own, both always shown, "= 0 VP"
- * included. The boxes open a phone's number pad, but military's asks for the
- * keyboard with a minus key. Results is a sheet like the printed pad, a tie on
- * points going to the player with more coins.
+ * 7 Wonders' pad: a box per category (VP; coins for Treasury). Science boxes show none, as icons
+ * name symbols; "symbols" appears once beside "= N VP", always shown, like Treasury. Military uses
+ * the minus keyboard. Results break point ties by coins.
  */
 export default function SevenWondersPad() {
   const lines = useScoringLines('7-wonders');

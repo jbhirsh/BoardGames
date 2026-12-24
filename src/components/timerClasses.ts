@@ -4,12 +4,11 @@ export { heroQuietClass as timerQuietClass, heroMainClass as timerMainClass } fr
 export const iconChipClass =
   "relative inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-full border border-border bg-bg2 px-2.5 text-[14px] font-semibold text-text2 after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue";
 /**
- * A tool's panel: it takes what the screen leaves, but never less than 384px, so what it draws from its middle (the
- * potato's disc, the wheel, the team chips) is never cut off by the controls above it; a short screen scrolls instead.
+ * A tool panel fills the screen but stays at least 384px, so centered drawings aren't cut off; short screens scroll.
  */
 export const panelClass =
   'relative flex min-h-96 flex-1 flex-col overflow-hidden rounded-panel border border-border bg-surface p-4';
-/** The three dropdown buttons and the two tabs: 36px tall, a 44px tap area around (5px out from inside the 1px border). */
+/** Dropdowns and tabs: 36px, 44px tap (5px out inside the border). */
 export const dropdownClass =
   "relative inline-flex h-9 w-full cursor-pointer items-center justify-center rounded-control border text-[14px] font-semibold after:absolute after:-inset-1.25 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue";
 export const menuRowClass =

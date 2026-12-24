@@ -14,9 +14,8 @@ const doneButton = (onClick: () => void) => (
 );
 
 /**
- * Benefits: the XP left to spend, then (a crawler at a time with two) the
- * once-only benefits as buttons that show their cost, and the two upgrade
- * benefits as a count with a button that asks the upgrade's gold cost.
+ * XP left, once-only benefit buttons with costs (per crawler with two),
+ * and upgrade counts asking gold cost.
  */
 export function BenefitsSheet({
   campaign,

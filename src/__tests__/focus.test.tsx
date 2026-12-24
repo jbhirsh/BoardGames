@@ -96,7 +96,7 @@ describe("the home page's focus targets", () => {
     marked(within(section).getByRole('button', { name: 'Collection' }), 'own-toggle');
     marked(within(section).getByRole('button', { name: 'Wishlist' }), 'want-toggle');
     for (const game of SHELF) {
-      // Scoped to the game's own row: a role query over the whole page, once for each game, is what took the time.
+      // Scoped to the game's row: page-wide role queries per game were the slow part.
       const row = document.getElementById(gameAnchor(game.slug))!;
       marked(within(row).getByRole('button', { name: `More about ${game.name}` }), 'item');
     }

@@ -28,9 +28,8 @@ interface Props {
 }
 
 /**
- * A wishlist entry in the list: the collection's table row, with the vote
- * heart stacked over the page arrow in its last column, whose pop-up (WishPopup) holds the buy and video links. Memoized: a
- * filter change that leaves this entry as it was doesn't redraw it.
+ * A wishlist list row: the collection's table row, vote heart over page arrow. Its WishPopup holds buy and video links.
+ * Memoized.
  */
 export default memo(WishlistRow);
 

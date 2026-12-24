@@ -1,8 +1,6 @@
-// A page whose code won't load (lazyPages.ts). After a deploy, a tab's code
-// names chunks the server no longer has (online, a 404) or that no cache
-// holds (offline), and a reload fetches the app whose names match, or the
-// saved one. One reload: a flag in sessionStorage stops a loop, and is
-// cleared once a page's code loads.
+// A page whose code won't load (lazyPages.ts): after deploys, chunk names are gone (404) or
+// uncached. One reload gets matching or saved code; a sessionStorage flag stops loops, cleared on
+// success.
 
 /** The flag, in sessionStorage. */
 export const RELOAD_KEY = 'gameroom:chunk-reload';
@@ -34,9 +32,8 @@ export function mayReload(session: Session): boolean {
 }
 
 /**
- * Calls `reload` unless a reload was already tried this session, and says
- * whether it did. Storage that can't be read or written means no reload:
- * without the flag a page that never loads would reload for good.
+ * Calls `reload` once per session, returning whether it did. Without working storage, never, or a
+ * failing page loops.
  */
 export function reloadOnce(session: Session, reload: () => void): boolean {
   try {

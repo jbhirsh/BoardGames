@@ -1,14 +1,7 @@
 /**
- * The table timer's state, pure (#422): idle, running, paused or done, and
- * what each does to it. Running holds the moment it ends (`endsAt`, in
- * milliseconds since 1970), never a count, so a locked screen or a throttled
- * tab can't make it drift: the time left is always `endsAt - now`, with
- * `now` passed in (the page's clock, a test's fake one). A turn is `length`
- * seconds; paused keeps what was left so Resume carries on from it.
- *
- * `readTimer` is for what localStorage hands back after a reload: anything
- * that isn't a timer in this shape is dropped, so a stale or edited value
- * can never put the page in a state the code can't produce.
+ * Table timer state (#422): idle, running, paused, done. Running stores `endsAt` (epoch ms), so
+ * locks and throttling can't drift. Turns are `length` seconds; pause keeps the rest. `readTimer`
+ * drops anything malformed from localStorage.
  */
 export type TimerState =
   | { status: 'idle'; length: number }
@@ -46,7 +39,7 @@ export function pause(timer: TimerState, now: number): TimerState {
 /** Back to the full length, not running. */
 export const reset = (timer: TimerState): TimerState => idle(timer.length);
 
-/** A running timer whose end has come is done; every other state, and a timer still running, is returned as it is. */
+/** A running timer past its end is done; others unchanged. */
 export function tick(timer: TimerState, now: number): TimerState {
   if (timer.status === 'running' && now >= timer.endsAt) return { status: 'done', length: timer.length };
   return timer;
@@ -80,10 +73,7 @@ export function clock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/**
- * Whether a screen reader is told the time at this many seconds left: every
- * 15 seconds, then at 10, 5, 4, 3, 2 and 1.
- */
+/** Screen reader announcements: every 15 seconds, then 10, 5, 4, 3, 2, 1. */
 export function announces(seconds: number): boolean {
   if (seconds <= 0) return false;
   return seconds <= 5 || seconds === 10 || seconds % 15 === 0;

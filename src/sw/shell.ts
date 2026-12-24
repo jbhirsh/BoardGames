@@ -1,8 +1,5 @@
-// What the service worker (sw.ts) keeps in its caches, and when: the app
-// saved at install, the rulebook reader's files, the rulebooks saved one by
-// one, and what an update clears away. Written against CacheStorage (whose
-// Cache.addAll does the fetching) and a fetch passed in, so tests drive it
-// with fakes (src/__tests__/swShell.test.ts).
+// What sw.ts caches and when: installed app, reader files, saved rulebooks, update cleanup. Uses
+// CacheStorage and injected fetch, so tests use fakes (src/__tests__/swShell.test.ts).
 import { GAMES_KEY } from '../utils/offline';
 
 /** One build's saved app, as vite.config.ts writes it into sw.js. */
@@ -16,18 +13,15 @@ export interface Build {
 }
 
 /**
- * The files the games answer says are in storage (#384), read from the last
- * good answer the worker saved (savedFiles): the answer is the one place
- * their hashes are, as the files are no longer in the build. A saved
- * rulebook is kept while its hash is the answer's; a box art's address names
- * its hash, so it is kept while the answer names the address.
+ * Stored files (#384) from the last good games answer (savedFiles), the only source of hashes.
+ * Rulebooks are kept while hashes match; art while its hashed address is named.
  */
 export interface Files {
   /** Each rulebook's address in full (absolute), and the hash of its PDF. */
   rulebooks: Readonly<Record<string, string>>;
   /** Each box art's address in full, and the hash of its picture. */
   art: Readonly<Record<string, string>>;
-  /** The same by path on its host (`/rules/azul.pdf`), which is how a saved copy is found whichever host it was saved from. */
+  /** By path too (`/rules/azul.pdf`), finding copies saved from any host. */
   rulebookPaths: ReadonlyMap<string, string>;
   artPaths: ReadonlySet<string>;
 }
@@ -48,18 +42,14 @@ export const RULEBOOK_VERSION = 'X-Rulebook-Version';
 /** Where box art is in storage, and where the site served it itself before (#384). */
 const ART = '/art/';
 const OLD_ART = '/images/';
-// A module script asks with an Origin header and the server may answer
-// Vary: Origin, which a copy saved without one would never match.
+// Module scripts send Origin; a Vary: Origin reply would never match a copy saved without it.
 export const MATCH = { ignoreVary: true } as const;
 
 const pathOf = (request: Request) => new URL(request.url).pathname;
 
 /**
- * Where a rulebook saved before the files moved to storage (#384) is kept:
- * the same path on this site, which is the path on the store too. Null for
- * an address already on this site, which has no other key. A saved copy of
- * either is the rulebook's, so a visitor's saved PDFs read offline after the
- * move and are dropped only once their hash differs from the answer's.
+ * A pre-storage (#384) rulebook's same path on this site, or null. Either copy counts, so saved
+ * PDFs survive the move until hashes differ.
  */
 export function legacyKey(url: string, origin: string): string | null {
   try {
@@ -81,9 +71,8 @@ export async function savedRulebook(path: string, origin: string, caches: CacheS
 const stringIn = (v: unknown): v is string => typeof v === 'string' && v !== '';
 
 /**
- * A file's address in full, as `origin` resolves it: the answer may give one
- * on this site as a path, and a request, a saved copy's key and the page's
- * message each spell it their own way. An address that isn't one is itself.
+ * An address resolved against `origin`, since answers, requests and messages spell it differently.
+ * Invalid ones stay.
  */
 function absolute(url: string, origin: string): string {
   try {
@@ -94,11 +83,8 @@ function absolute(url: string, origin: string): string {
 }
 
 /**
- * The files a games answer names (`answer`, the parsed body of a saved
- * response: untrusted), or null when it names none with a hash, an answer
- * from before the files moved to storage or one from before the indexing
- * run: the worker then keeps everything it has, rather than prune against a
- * list that was never there. `origin` resolves an address given as a path.
+ * Files an untrusted answer names, or null without hashes (pre-storage or unindexed), so the worker
+ * keeps everything. `origin` resolves paths.
  */
 export function filesIn(answer: unknown, origin: string): Files | null {
   const games = (answer as { data?: { games?: { collection?: unknown; wishlist?: unknown } } } | null)?.data?.games;
@@ -161,9 +147,8 @@ export async function readerSaved(build: Build, caches: CacheStorage): Promise<b
 }
 
 /**
- * Saves the reader's files not in the build's shell yet. The worker fetches
- * a decoder only when a page needs it, so a rulebook read online in part
- * would otherwise reach a page offline whose images can't be decoded.
+ * Saves missing reader files, since decoders load on demand and a partly read rulebook would fail
+ * offline.
  */
 export async function saveReader(build: Build, caches: CacheStorage): Promise<void> {
   const shell = await caches.open(build.shell);
@@ -175,12 +160,8 @@ export async function saveReader(build: Build, caches: CacheStorage): Promise<vo
 }
 
 /**
- * Deletes older builds' shells, unless a saved rulebook still needs the
- * reader one of them holds: this build's isn't complete (an update that
- * activated offline, after a rulebook was first saved under the old build).
- * The service worker finds a file in them when the network can't give it.
- * Only for the newest build: every other shell is taken for an older one's,
- * and a newer build's waiting to take over must stay.
+ * Deletes older shells unless a saved rulebook still needs a reader they hold (this build's
+ * incomplete after offline activation). Newest build only; a waiting newer shell must stay.
  */
 export async function pruneShells(build: Build, caches: CacheStorage): Promise<void> {
   if ((await hasRulebooks(caches)) && !(await readerSaved(build, caches))) return;
@@ -190,20 +171,14 @@ export async function pruneShells(build: Build, caches: CacheStorage): Promise<v
 }
 
 /**
- * Deletes what the answer contradicts: a saved rulebook the answer names with
- * a different hash (its file has changed), and box art at an address the
- * answer doesn't name,
- * including the art the site served itself before the files moved to storage
- * (`/images/`). With no `files` (null: no answer that names any, so nothing
- * to compare with) it deletes nothing, as a saved copy is worth more than a
- * guess about it.
+ * Deletes what the answer contradicts: rulebooks with changed hashes, unnamed art, including old
+ * `/images/` art. With null `files`, deletes nothing: copies beat guesses.
  */
 export async function pruneFiles(files: Files | null, caches: CacheStorage): Promise<void> {
   if (files === null) return;
   const rulebooks = await caches.open(RULEBOOKS);
   for (const request of await rulebooks.keys()) {
-    // Only a different hash condemns a copy: an answer with none for this
-    // path (a partly indexed one, a file not seen yet) says nothing against it.
+    // Only a different hash condemns; a missing one (partial indexing) doesn't.
     const hash = files.rulebookPaths.get(pathOf(request));
     const copy = await rulebooks.match(request);
     if (hash !== undefined && copy?.headers.get(RULEBOOK_VERSION) !== hash) await rulebooks.delete(request);
@@ -224,8 +199,7 @@ export async function pruneFiles(files: Files | null, caches: CacheStorage): Pro
 export async function activate(build: Build, caches: CacheStorage, files: Files | null): Promise<void> {
   await pruneFiles(files, caches);
   await pruneShells(build, caches);
-  // Older builds' code (hashed names this build won't ask for) and pdf.js's
-  // files fetched along the way, whose names don't change with its version.
+  // Older builds' hashed code and pdf.js's files, whose names don't change with versions.
   const assets = await caches.open(ASSETS);
   for (const request of await assets.keys()) {
     if (/^\/(assets|pdfjs)\//.test(pathOf(request))) await assets.delete(request);
@@ -233,11 +207,8 @@ export async function activate(build: Build, caches: CacheStorage, files: Files 
 }
 
 /**
- * Saves every box art the answer names, fetched with CORS (the storage
- * allows it) so the copy is a real response, not an opaque one that costs
- * far more of the device's quota. One already saved isn't fetched again (its
- * address names its contents), and one that can't be had now is left for the
- * next answer. Then clears what the answer no longer names (pruneFiles).
+ * Saves every named box art with CORS (opaque copies cost more quota). Skips saved ones, retries
+ * failures next time, then pruneFiles.
  */
 export async function saveArt(
   files: Files,
@@ -256,13 +227,8 @@ export async function saveArt(
 }
 
 /**
- * Completes the reader for the saved rulebooks, if an update left it
- * incomplete (a rulebook first saved while the old build ran filled the old
- * shell's); the older shells can go after (pruneShells). Rejects with no
- * network. Without saved rulebooks there is nothing to do. Run by a build
- * waiting to take over too, told of the save (READER_MESSAGE): once active
- * it may be offline, and its app asks for its own pdf.js worker, under a
- * name no older shell has.
+ * Completes the reader for saved rulebooks after an update, so old shells can go. Rejects offline.
+ * A waiting build runs it too (READER_MESSAGE), as once active it may be offline.
  */
 export async function healReader(build: Build, caches: CacheStorage): Promise<void> {
   if (!(await hasRulebooks(caches)) || (await readerSaved(build, caches))) return;
@@ -270,12 +236,8 @@ export async function healReader(build: Build, caches: CacheStorage): Promise<vo
 }
 
 /**
- * Saves a rulebook whole (the Cache API keeps no byte ranges, so sw.ts cuts
- * them from the whole file), marked with the hash the games answer gives it
- * (`files`), then the reader's files (`reader`, by default saveReader), so it
- * reads offline from any page. A rulebook already saved, under its address or
- * the one it had before the files moved (savedRulebook), isn't fetched again,
- * only the reader completed. Rejects if either can't be had.
+ * Saves a rulebook whole (no byte ranges in Cache API) marked with its `files` hash, plus `reader`.
+ * Saved copies, either address, aren't refetched. Rejects if unavailable.
  */
 export async function saveRulebook(
   path: string,
@@ -298,10 +260,8 @@ export async function saveRulebook(
 }
 
 /**
- * What the rules page sends the service worker about a rulebook on screen
- * (src/pdfjs/saved.ts, which writes the type out again since the two share
- * no code): where it stands on this device, and with `save`, to save it
- * (its Save for offline button). Answered on the MessagePort sent with it.
+ * The rules page's message about the shown rulebook (copied in src/pdfjs/saved.ts): its state, or
+ * `save`. Answered on the sent MessagePort.
  */
 export const SAVE_MESSAGE = 'gameroom-rulebook';
 interface SaveRequest {
@@ -311,18 +271,14 @@ interface SaveRequest {
 }
 
 /**
- * What the worker running the app sends a newer build's, installed and
- * waiting to take over (or still installing), once it has saved a rulebook:
- * a build installed with no rulebook saved has no reader in its shell, and
- * completes it on hearing this (healReader), while there is a network.
+ * Sent by the active worker to a newer waiting or installing one after saving a rulebook: complete
+ * your reader (healReader).
  */
 export const READER_MESSAGE = 'gameroom-reader';
 
 /**
- * What the worker tells the page when something it does fails (#360): the
- * page reports it to Sentry, which the worker can't load. The page's
- * src/client/swFailures.ts writes these words again, a test holding the
- * two equal.
+ * The worker's failure report to the page for Sentry (#360), copied in src/client/swFailures.ts; a
+ * test holds them equal.
  */
 export const FAILURE_MESSAGE = 'gameroom-failure';
 export const FAILURE_KINDS = ['install', 'cache-write', 'art-save', 'heal', 'rulebook-save'] as const;
@@ -332,10 +288,8 @@ export function isReaderMessage(message: unknown): boolean {
 }
 
 /**
- * Each answer on the port: 'saved', or 'unsaved' when not asked to save it;
- * else 'saving', then how the save ended (one the service worker began on
- * its own, on a small rulebook's first open, too): 'saved', 'full' when the
- * browser has no room left for the site, or 'failed'.
+ * Port answers: 'saved' or 'unsaved' (not asked); else 'saving', then 'saved', 'full' or 'failed',
+ * including self-started saves.
  */
 type SaveState = 'saved' | 'unsaved' | 'saving' | SaveOutcome;
 /** How a save ends. */
@@ -349,7 +303,7 @@ export interface SaveReply {
 export interface Saver {
   /** Saves a rulebook, or joins the save under way, resolving to how it ended. */
   save(path: string): Promise<SaveOutcome>;
-  /** Answers a page's message (SaveRequest) through `reply`; anything else, or an address the games answer doesn't give a rulebook, gets no answer. */
+  /** Answers SaveRequest via `reply`; other messages or unknown rulebook addresses get none. */
   answer(message: unknown, reply: (answer: SaveReply) => void): Promise<void>;
 }
 
@@ -368,8 +322,7 @@ export function saver(
 ): Saver {
   // One save per rulebook, however many requests and pages ask for it.
   const saving = new Map<string, Promise<SaveOutcome>>();
-  // And one saving of the reader's files, however many rulebooks are saved
-  // at once: each would otherwise fetch the files none has saved yet.
+  // One reader-file save for concurrent rulebooks, avoiding duplicate fetches.
   let readerSaving: Promise<void> | null = null;
   const reader = () => {
     readerSaving ??= saveReader(build, caches).finally(() => {

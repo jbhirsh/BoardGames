@@ -17,7 +17,7 @@ export function StatIcon({ kind, className = 'size-5' }: { kind: 0 | 1 | 2; clas
   return <img src={src} alt={name} className={className} />;
 }
 
-/** A choice button of the sheets: pressed when chosen, on one line, a locked one drawn the same and not tappable. */
+/** A sheet choice button: pressed when chosen; locked ones look the same, untappable. */
 export function Chip({
   on,
   onClick,
@@ -59,7 +59,7 @@ export function Line({ label, children }: { label: string; children: ReactNode }
   );
 }
 
-/** A row of the sheet's card: a label and its value, opening a sheet; a locked one is dimmed and does nothing. */
+/** A card row: label and value opening a sheet; locked ones are dimmed and inert. */
 export function Row({
   label,
   value,

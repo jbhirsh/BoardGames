@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { calculatorInputs, partSummary } from '../utils/cardsRow';
 import type { CalculatorJson } from '../data/gameCards';
 
-// utils/cardsRow.ts (#517): the line each Score Calculator type has under its name in the review
-// sheet, and what a scoreboard card sets.
+// cardsRow.ts (#517): each calculator type's line in review, and what scoreboards set.
 
 const SRC = { sources: [{ book: 1, page: 1, quote: 'q' }] };
 type Board = Extract<CalculatorJson, { type: 'scoreboard' }>;

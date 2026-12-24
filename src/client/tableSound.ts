@@ -1,10 +1,7 @@
 /**
- * The table timer's and the first-player picker's sounds (#422), made with
- * Web Audio so nothing is downloaded. A phone only lets a page make sound
- * after a tap, so `unlockSound()` is called from the tap that starts
- * something (Start, Spin, Shuffle); a sound asked for before that, or where
- * Web Audio is missing, is skipped, and the screen's flash and words say the
- * same thing.
+ * Timer and first-player sounds (#422) in Web Audio, no downloads. Phones
+ * need a tap, so `unlockSound()` runs in it; otherwise sounds are skipped,
+ * and the screen says it.
  */
 
 type AudioContextCtor = typeof AudioContext;
@@ -121,7 +118,7 @@ export function playPop(): void {
 
 const SPY_BASS = [110, 110, 131, 110, 147, 110, 131, 98];
 
-/** One beat of hot potato's music: a walking bass note, a high tick halfway to the next, and an accent every fourth. */
+/** A hot-potato beat: walking bass, halfway tick, accent every fourth. */
 export function playPotatoBeat(n: number, gapMs: number): void {
   tone(SPY_BASS[n % SPY_BASS.length]!, gapMs * 0.7, 0, 0.3, 'triangle');
   tone(2200, 25, gapMs / 2, 0.04, 'square');

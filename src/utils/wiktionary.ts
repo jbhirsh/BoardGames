@@ -1,39 +1,13 @@
 /**
- * Reading Wiktionary's REST definition API
- * (https://en.wiktionary.org/api/rest_v1/page/definition/<word>) for the word
- * checker. The body is keyed by language code; only `en` is read, a list of
- * senses `{ partOfSpeech, language, definitions: [{ definition: <html> }] }`.
+ * Reads Wiktionary's definition API (/page/definition/<word>), `en` senses only. A word is playable
+ * if some sense:
+ * - is English, not Translingual;
+ * - isn't a proper noun, abbreviation, symbol, letter, contraction, affix or phrase;
+ * - has a definition that isn't empty, a misspelling, an abbreviation or acronym, or a case
+ *   variant.
  *
- * Wiktionary lists far more than a word-game list does, so a word counts as
- * playable (an ordinary English word of letters, Bananagrams-style) only when
- * at least one sense passes all of these:
- *
- * - Its language is English. The `en` group also carries Translingual senses:
- *   ISO codes and symbols ("teh", "ran").
- * - Its part of speech isn't a proper noun, an abbreviation, initialism or
- *   acronym, a symbol, letter or contraction ("dont"), an affix (prefix,
- *   suffix, infix, interfix, circumfix), or a phrase: a title of letters
- *   alone filed as a phrase is one written without its dots ("etc").
- * - One of its definitions, as text, is none of:
- *   - empty (a heading over sub-senses);
- *   - a misspelling: "Misspelling of", "Common misspelling of", "Deliberate
- *     misspelling of" ("teh");
- *   - a short form filed under the part of speech of what it stands for:
- *     "Abbreviation of" ("govt"), "Initialism of", "Acronym of",
- *     "Contraction of" (a clipping such as "info" still counts);
- *   - a case variant: "Alternative letter-case form of" ("asap" of ASAP,
- *     "rsvp"), or an alternative form or spelling of the same letters
- *     capitalised ("tv" of TV), whose real entry is a name or an
- *     abbreviation.
- *
- * Everything else counts, including what a word list also takes: inflections
- * ("ran" is the past of run, "paris" the plural of pari), other alternative
- * forms and spellings ("qi" of chi), obsolete, archaic, dialect and
- * nonstandard senses, and interjections. Title lookups are case-sensitive, so
- * a lowercased name with no lowercase entry ("london") is a 404.
- *
- * Wiktionary also files lone letters as nouns or articles ("a", "x"); the
- * checker turns away anything under two letters before asking.
+ * Inflections, variants, archaic, dialect and interjection senses count. Lookups are case-sensitive
+ * ("london" 404s). The checker rejects single letters first.
  */
 
 /** One part of speech's definitions, as plain text, for the checker to show. */
@@ -42,12 +16,10 @@ export interface Meaning {
   definitions: { definition: string; example?: string }[];
 }
 
-/**
- * Wiktionary's answer about a word: playable with the meanings that make it
- * so (merged by part of speech, in Wiktionary's order), or not playable.
- */
+/** Wiktionary's verdict: playable with meanings (by part of speech, in order), or not. */
 export type Reading = { playable: true; meanings: Meaning[] } | { playable: false };
 
+// A title of letters filed as a phrase is one written without dots ("etc").
 const EXCLUDED_POS = new Set([
   'proper noun',
   'abbreviation',
@@ -64,7 +36,9 @@ const EXCLUDED_POS = new Set([
   'phrase',
 ]);
 
+// A short form ("govt") fails; a clipping ("info") still counts.
 const NOT_A_WORD = /^(?:\w+ )?(?:misspelling|abbreviation|initialism|acronym|contraction) of\b/i;
+// Case variants ("asap", "tv") are names or abbreviations.
 const LETTER_CASE = /^alternative letter-case form of\b/i;
 const ALTERNATIVE = /^alternative (?:form|spelling) of (\S+)/i;
 
@@ -87,9 +61,7 @@ function decodeEntities(text: string): string {
 }
 
 /**
- * A definition's HTML as one line of text: the sense itself without any
- * nested sub-sense list, its inline stylesheets dropped, tags stripped and
- * entities decoded.
+ * A definition's HTML as one text line, without sub-senses, stylesheets or tags, entities decoded.
  */
 export function htmlToText(html: string): string {
   const own = html.split(/<(?:ol|ul|dl)\b/i)[0];
@@ -97,10 +69,8 @@ export function htmlToText(html: string): string {
 }
 
 /**
- * The text between tags, in one pass: each `<...>` is skipped whole, a
- * `<style>` block up to its closing tag, and an unclosed tag ends the text.
- * A scan rather than a regex replace, which a nested `<scr<script>ipt>`
- * could get past; the result is only ever rendered as text anyway.
+ * Text between tags in one pass, skipping `<style>` blocks; unclosed tags end it. A scan, since
+ * regex can be fooled by `<scr<script>ipt>`; rendered as text anyway.
  */
 function stripTags(html: string): string {
   const lower = html.toLowerCase();

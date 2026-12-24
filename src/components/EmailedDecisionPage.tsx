@@ -58,20 +58,10 @@ function decisionRefused(refusal: Refusal, game: string): { title: string; text:
 }
 
 /**
- * /approve and /deny: where the approve and deny links in the owner's
- * suggestion emails lead (`?id=…`). The page is the owner's: signed out it
- * shows nothing of the suggestion and offers sign-in, which comes back to
- * the same page; signed in as anyone else it says the decision is the
- * owner's. For the owner, opening it only reads the suggestion and what
- * BoardGameGeek has for it (so a denial shows what's turned down too):
- * mail scanners follow every link, so nothing changes until the page's
- * button is pressed. A misspelt name can be corrected and looked up again
- * (`&game=`), still changing nothing; Approve then sends the name and the
- * details the page showed (none when BoardGameGeek found nothing, so the
- * game goes on without them; left out after an outage, so the approval
- * tries the lookup again). A link already used or mistyped says so. The
- * page asks not to be indexed and sends no referrer (vercel.json sends
- * Referrer-Policy before the page's code has loaded).
+ * /approve and /deny from the owner's emails (`?id=…`); others see
+ * nothing actionable. Opening only reads (mail scanners follow links).
+ * `&game=` corrects the name; Approve sends shown details (none if BGG
+ * found nothing).
  */
 export default function EmailedDecisionPage() {
   const decision: Decision = useLocation().pathname === '/deny' ? 'deny' : 'approve';
@@ -91,9 +81,8 @@ export default function EmailedDecisionPage() {
 }
 
 /**
- * What anyone but the signed-in owner sees: sign-in with Google (back to
- * this page) or a passkey, or, for someone signed in with another account,
- * that the decision is the owner's.
+ * What non-owners see: Google or passkey sign-in, or, signed in otherwise,
+ * that it's the owner's decision.
  */
 function OwnersOnly({ title }: { title: string }) {
   const { refresh } = useAuth();

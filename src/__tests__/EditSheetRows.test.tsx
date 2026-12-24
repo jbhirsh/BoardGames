@@ -5,9 +5,8 @@ import { fromWishlist, type EditTarget } from '../utils/editTarget';
 import type { WishlistItem } from '../data/types';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 
-// The Descriptions and Rulebook rows of the edit sheet (#456, #516): what each
-// says, that only a tap of Generate or Find sets Claude going, and that the row
-// itself opens what it holds.
+// Descriptions and Rulebook rows (#456, #516): their text, that only Generate
+// or Find calls Claude, and opening.
 
 // The pages are drawn by the browser's pdf.js (hooks/useRulebookPages.ts, tested on its own).
 const drawn = vi.hoisted(() => ({ pictures: ['data:image/webp;base64,AA==', 'data:image/webp;base64,AA=='] }));

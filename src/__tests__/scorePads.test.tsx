@@ -11,7 +11,7 @@ import { CATEGORY_GAMES, TEAM_GAMES, type TeamGameId } from './helpers/padRules'
 import { startPad, showResults } from './helpers/startPad';
 import { removeLast } from './helpers/removeLast';
 
-// The pads ask through useConfirm (a sheet); these tests are about what each pad asks and does with the answer, so the sheet is answered by window.confirm's spy. The sheet itself is ConfirmSheet.test.tsx's.
+// Pads ask through useConfirm; here window.confirm's spy answers. ConfirmSheet.test.tsx covers the sheet.
 vi.mock('../components/ConfirmSheet', () => ({
   useConfirm: () => ({
     ask: (a: { title: string; run: () => void }) => {

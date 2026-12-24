@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { storedCard } from '../../api/_lib/storedCard';
 import { readCard } from '../data/gameCards';
 
-// The new parts of the save check (api/_lib/storedCard.ts): each rule has a value it keeps (and gives back
-// unchanged) and the nearest one it refuses.
+// storedCard.ts's new checks: each rule's kept value and nearest refusal.
 
 const AT = { sources: [{ book: 1, page: 3, quote: 'q' }] };
 const NONE = { sources: [] };

@@ -5,9 +5,8 @@ import { cardBooks } from '../utils/rulebooks';
 import { findGame } from '../utils/subPages';
 
 /**
- * The lines of a game's approved Scoring Rules card, for a score pad: those for a table of
- * `players` (null: not known, so every rule), none with no card or before the games query
- * answers. `part` reads that part's own card where it has one (Europe's Ticket to Ride).
+ * Approved Scoring Rules lines for `players` (null: all); none without a card or answer. `part`
+ * uses that part's card (Europe).
  */
 export function useScoringLines(slug: string, part?: string): (players: number | null) => RuleLine[] {
   const games = useGames();

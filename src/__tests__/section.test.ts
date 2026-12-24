@@ -31,9 +31,8 @@ describe('inferSection', () => {
     expect(inferSection(input(4))).toBe('strategy');
   });
 
-  // Each hand-sorted wishlist entry's players, weight, and whether BGG lists
-  // it as a party game and a co-operative one, with the section the owner
-  // filed it under (BGG's numbers as of November 2026).
+  // Hand-sorted wishlist players, weight, BGG party and co-op flags, and the
+  // owner's section (BGG as of November 2026).
   const SORTED: Array<[string, number, number | undefined, boolean, boolean, string]> = [
     ['lost-cities', 2, 1.47, false, false, 'two-player'],
     ['nemesis', 5, 3.5, false, true, 'heavy'],

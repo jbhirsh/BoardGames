@@ -74,7 +74,7 @@ describe('hasVersionPager, closely', () => {
   });
 
   it('seats the ends of every range', () => {
-    // 2 is seated only by the game's minimum, 4 only by its maximum, 5 only by the add-on's minimum, 6 only by its maximum.
+    // 2 only by game minimum, 4 by maximum, 5 by add-on minimum, 6 by add-on maximum.
     expect(hasVersionPager(game(2, 4, [sub('a', 5, 6, { rules: '/a.pdf' })]))).toBe(true);
     // Each end of the add-on's range seats a count the game does not.
     expect(

@@ -20,7 +20,7 @@ interface Props {
   imgEdge?: string;
   /** The owner's pencil on the art's top-right corner (CardEditButton, large). */
   artEdit?: ReactNode;
-  /** The hero's pager (PopupPager): it draws nothing over the band (the dots are in the footer) and only turns the page on a swipe. */
+  /** The hero's PopupPager: nothing on the band (dots in footer), swipe turns pages. */
   heroControls?: ReactNode;
   /** A round button beside the ✕, drawn with `popupHeadButtonClass` (the owner's Log a play). */
   action?: ReactNode;
@@ -62,7 +62,7 @@ const slideClass = (turn: number) => (turn > 0 ? 'animate-page-next' : turn < 0 
 /** A name longer than this steps down from 30px to 22px, so it wraps to fewer lines beside the art. */
 const LONG_NAME = 16;
 
-/** The name beside the art, its tag on the end of its last line; `reserve` keeps the first line clear of the corner buttons. */
+/** Name and tag beside the art; `reserve` keeps line one clear of corner buttons. */
 function TitleRow({ name, tag, reserve }: { name: string; tag?: ReactNode; reserve: string }) {
   return (
     <h2
@@ -77,15 +77,9 @@ function TitleRow({ name, tag, reserve }: { name: string; tag?: ReactNode; reser
 }
 
 /**
- * A game's pop-up: what a card, a list row and a phone line all open when
- * tapped (no chevron, no in-place expansion). A bottom sheet on a phone, a
- * centred dialog (640px at most) from sm: up: its box art on the art-matte
- * band, the name, players, time and difficulty, every keyword, the short
- * line, the write-up and awards, then whatever the caller adds, with the
- * foot pinned in a blurred bar. Escape, the backdrop and the X close it; on
- * a phone a swipe down does too, from the cover or from the write-up once
- * it is scrolled to its top (touch listeners are non-passive so the page
- * doesn't scroll under the drag).
+ * The pop-up cards, rows and lines open: a phone bottom sheet, else a
+ * dialog (≤640px). Escape, backdrop, X or swipe down (at top) close it;
+ * non-passive touch listeners stop page scroll.
  */
 export default function CardPopup({
   id,
@@ -114,8 +108,8 @@ export default function CardPopup({
   const trackRef = useRef<HTMLDivElement | null>(null);
   const thumbRef = useRef<HTMLDivElement | null>(null);
 
-  // The native scrollbar would meet the rounded corners, so it is hidden and
-  // the sheet draws a thin one inset from them, ending above the foot bar.
+  // Native scrollbars would hit rounded corners, so a thin inset one is
+  // drawn above the foot.
   useEffect(() => {
     const sc = scrollRef.current!;
     const th = thumbRef.current!;
@@ -162,7 +156,7 @@ export default function CardPopup({
           ref.current = el;
           panelRef.current = el;
         }}
-        // A link that leaves the page (not one opening a new tab) lets the page go first, so Back finds the list's scroll.
+        // A link leaving the page lets it go first, so Back finds the list's scroll.
         onClickCapture={(e) => {
           if ((e.target as HTMLElement).closest('a[href]:not([target="_blank"])')) releaseScrollLock();
         }}

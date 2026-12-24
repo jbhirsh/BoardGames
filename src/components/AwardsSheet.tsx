@@ -113,10 +113,8 @@ function AddAward({
 }
 
 /**
- * The Awards sheet of the edit sheet: every honour the game has. What Generate
- * just found is ticked at the top, ready to add; "Yours" are the owner's own
- * (each can go); BoardGameGeek's follow, read-only. Nothing here saves: it only
- * changes the list the edit sheet holds, which Save sends.
+ * The Awards sheet: Generate's finds ticked, removable "Yours", read-only
+ * BGG's. Nothing saves here; Save sends the list.
  */
 export default function AwardsSheet({
   name,

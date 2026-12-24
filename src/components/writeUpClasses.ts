@@ -2,18 +2,10 @@ import { quietClass } from './formClasses';
 import { tapTargetClass } from './sharedClasses';
 
 /**
- * The owner's write-up sheet (WriteUpSheet), warm rather than plain (#405):
- * the sheet that rises from the bottom on a phone and is
- * a centred dialog from `sm` up, under a pale blue header, its sections cards
- * on a darker ground, its header and footer still while they scroll.
- *
- * Each row's icon, text and button sit on one centre line; the footer's
- * buttons are 40px tall on every screen, Close and Remove section
- * 32px, and on a phone each takes taps out to 44px
- * each way (tapTargetClass; a word-only button by its own padding). The
- * sheet's content shares its 20px edges. The blues behind text are opaque
- * tokens (--color-blue-panel), so every text pair here keeps AA in both
- * themes and e2e/theme.spec.ts can measure each.
+ * The owner's write-up sheet (WriteUpSheet, #405): bottom sheet or centered dialog, pale blue
+ * header, cards, still header and footer. Rows share a center line; footer buttons 40px, Close and
+ * Remove 32px, 44px phone taps. 20px edges. Opaque --color-blue-panel keeps AA, measured by
+ * e2e/theme.spec.ts.
  */
 
 /** A button of the box or the sheet: centred text, the caller's height, 44px to tap on a phone. */
@@ -65,21 +57,21 @@ export const addSectionClass = `${buttonBaseClass} h-11 w-full border-dashed bor
 
 /** The rulebook under review (RulebookReviewPanel): a card on the box's blue, the page to turn through beside what Claude checked. */
 export const reviewPanelClass = 'flex flex-col gap-3';
-/** The page column: the picture over its arrows, narrower on a narrow box; 8px under the arrows keeps their 44px tap area clear of Approve and Turn down below. */
+/** Picture over arrows; 8px below keeps arrow taps clear of Approve and Turn down. */
 export const reviewPageColumnClass =
   'flex w-40 shrink-0 flex-col items-center rounded-xl border border-border px-2.5 pt-2.5 @max-[400px]:w-36';
 /** The page being looked at, on the matte box art sits on, at its own proportions. */
 export const reviewPageFrameClass =
   'relative w-full overflow-hidden rounded-lg border border-border bg-art-matte filter-(--art-dim)';
 export const reviewPageClass = 'block w-full object-contain';
-/** The page and the Open the PDF corner over it: the frame clips the picture, so the link sits beside it in this wrapper (its 44px tap area would be clipped inside). */
+/** Wrapper so the corner link's 44px tap isn't clipped by the frame. */
 export const reviewPageWrapClass = 'relative w-full';
-/** Open the PDF: a small ↗ in the page's top right corner, with a 44px tap area around it (12px out each way from its 20px box). */
+/** Open the PDF: small top-right ↗, 44px tap (12px beyond its 20px box). */
 export const reviewOpenClass =
   "absolute top-1 right-1 flex size-5 items-center justify-center rounded-md bg-black/55 text-[12px] leading-none font-bold text-on-fill no-underline after:absolute after:-inset-3 after:content-[''] hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue";
 /** The arrows and the page's number, under the picture. */
 export const reviewPagerClass = 'my-3 flex items-center gap-2 text-[14px] text-text2';
-/** An arrow: a small visible control, with a 44px tap area around it (the tap area is measured from inside its 1px border, so 8px out each way). */
+/** A small arrow with a 44px tap, 8px out from inside its border. */
 export const reviewArrowClass =
   "relative inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-border bg-surface text-[22px] leading-none font-semibold text-text after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-40";
 /** The page beside the checks: one row at every width. */
@@ -99,10 +91,8 @@ export const reviewTurnDownClass = `${buttonBaseClass} h-11 px-3.5 text-[16px] $
 export const reviewActionsClass = 'grid grid-cols-2 gap-3';
 
 /**
- * The "Ideas for tools" sheet's list (ToolIdeas), opened from its row of the
- * edit sheet: a card for each idea under the sheet's own title (the section's
- * heading is for screen readers only); each card has a ✕ (Dismiss) at its top
- * right and Open in GitHub as the whole width of its foot.
+ * The "Ideas for tools" list (ToolIdeas): a card per idea, heading for screen readers only. ✕
+ * Dismiss top right, full-width Open in GitHub.
  */
 export const ideasClass = 'flex flex-col gap-3';
 /** The ideas' heading, read by screen readers only, as the sheet's title shows it. */

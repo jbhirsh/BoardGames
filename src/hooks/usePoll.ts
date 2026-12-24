@@ -14,19 +14,9 @@ export interface Ballot {
 }
 
 /**
- * A game night poll's state (#291): loads it for this browser's id, asks again
- * whenever the tab becomes visible (no timer), and keeps the voter's ticks.
- *
- * A tick shows at once and goes out as the voter's whole ballot, one write at
- * a time, the latest state winning, and a refetch never overwrites the picks
- * while a write is pending: a read that started before a write began or ended
- * is dropped, as the write's answer is the newer. A write that fails puts the
- * ballot back as the server has it (asked again) and says so, with `retry`
- * for the person's own tap, never a timed one; a later write that goes
- * through clears the notice. The voter's name is kept once given, so
- * unticking the last game (which withdraws the ballot) doesn't ask it again.
- * Two tabs of one browser overwrite each other's ticks, the latest winning:
- * accepted.
+ * A game night poll (#291): refetches when visible (no timer). Ticks show at once, sent as whole
+ * ballots, latest winning; stale reads are dropped. Failed writes revert with `retry`. Same-browser
+ * tabs overwrite each other: accepted.
  */
 export function usePoll(pollId: string) {
   const voterId = useMemo(() => getAnonId(), []);
@@ -108,7 +98,7 @@ export function usePoll(pollId: string) {
     [pollId, voterId, read],
   );
 
-  /** The ballot as the page shows it: the one being written, the server's, or, after the last tick was taken back, the name alone. */
+  /** The shown ballot: pending write, server's, or name alone after the last untick. */
   const mine = useMemo<Ballot | null>(
     () => pending ?? poll?.mine ?? (known ? { name: known, picks: [] } : null),
     [pending, poll, known],

@@ -17,16 +17,16 @@ const weight = (result: string) => WEIGHT[result] ?? 0;
 /** Whether a result is a win (BoardGameGeek's own words for one are "Winner"; a hall of fame's is "Inductee"). */
 export const isWin = (result: string) => weight(result) === 3;
 
-/** An award and year as one key: letters and digits only, lower case, so "Spiel des Jahres" and "spiel-des-jahres" are one. */
+/** Award and year as one key: lowercase letters and digits, so "Spiel des Jahres" matches "spiel-des-jahres". */
 export const awardKey = (name: string, year: number) => `${name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')}:${year}`;
 
-/** The owner's awards with `added` in, newest year first; one already listed for that award and year keeps the better result. */
+/** Merges `added` awards, newest year first; duplicates keep the better result. */
 export function mergeAwards(own: readonly OwnAward[], added: readonly OwnAward[]): OwnAward[] {
   const byKey = new Map<string, OwnAward>();
   for (const a of [...own, ...added]) {
     const key = awardKey(a.name, a.year);
     const had = byKey.get(key);
-    // A tie (a Winner and an Inductee count the same) keeps the result that sorts first, so the order given never changes the answer.
+    // Ties (Winner and Inductee) keep the first in sort order, so input order never matters.
     if (
       !had ||
       weight(a.result) > weight(had.result) ||

@@ -1,12 +1,6 @@
-// The service worker's failures, reported to Sentry through the page (#360):
-// the worker (src/sw/sw.ts) can't load Sentry, so it posts what failed, by
-// kind and path, and the page tells Sentry. The words below are the
-// worker's own (src/sw/shell.ts), written again because the worker imports
-// no module the app also imports; a test holds the two equal.
-//
-// Reported: the kind and the path the worker named, cut to its pathname and
-// through filterTokens (a /poll/<id> capability link never leaves), and
-// nothing else. A message of another shape is dropped. Each kind and path is told once a visit.
+// Reports service worker failures to Sentry via the page (#360), since the worker can't load
+// Sentry. Sends only kind and filtered pathname, so /poll/<id> links stay private; once per
+// visit. Words copy sw/shell.ts, held equal by a test.
 
 import { filterTokens } from '../utils/emailedLinks';
 import { captureException, captureMessage } from './sentry';

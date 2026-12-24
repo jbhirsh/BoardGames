@@ -3,22 +3,11 @@ import { GROUPS } from '../data/keywords';
 import type { Game, GroupId, SubGameKind } from '../data/types';
 
 /**
- * The games query's `collection` as the page reads it (GamesProvider): the
- * network's answer, or the service worker's saved one, so read as data from
- * outside.
- *   - Its `group` and `kind` are plain strings to the client (codegen);
- *     the API holds them to the app's lists (api/_db/collectionRules.ts),
- *     and a game or a game inside one filed under a value this build doesn't
- *     know is left out, as an unknown keyword is (data/collection.ts).
- *   - A game inside one in an answer saved before games inside had their own
- *     keywords has none, and takes its game's.
- *   - A rulebook or box art the answer has no file for (a game the indexing
- *     run hasn't seen yet, #384, or an answer saved before the files moved to
- *     storage) comes through without one, so its Rules link searches the web
- *     and its art's place stays empty, rather than a dead link or a broken
- *     image (data/collection.ts).
- *   - It is split by status, as the page always showed it: the shelf, in the
- *     owner's order, and the games on their way (Coming Soon).
+ * The query's `collection` for the page, untrusted (network or saved).
+ * - `group` and `kind` are strings; unknown values drop the game, like unknown keywords.
+ * - Old inner games without keywords take their game's.
+ * - Missing rulebook or art (#384) stays empty, so Rules searches the web.
+ * - Split by status: shelf in owner order, and Coming Soon.
  */
 
 /** A collection game as codegen types the answer: `group` and `kind` any string. */
@@ -42,11 +31,8 @@ function checked(g: UncheckedGame): AnsweredGame | null {
 }
 
 /**
- * Whether every game in the answer has a status this build knows (OWNED or
- * ARRIVING). An answer with another one (a newer API's) would otherwise
- * read as a shelf game, a wrong list, so the page treats the whole answer as
- * one that didn't load (GamesProvider), as it does a saved answer with no
- * collection.
+ * Whether all statuses are known (OWNED, ARRIVING). A newer API's status would read as shelf, so
+ * the answer counts as unloaded (GamesProvider).
  */
 export const knownStatuses = (answered: readonly { status: string }[]): boolean =>
   answered.every((g) => g.status === 'OWNED' || g.status === 'ARRIVING');

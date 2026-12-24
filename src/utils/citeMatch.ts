@@ -1,11 +1,6 @@
-// Finding the passage a rules assistant's citation points to. A tapped
-// citation brings the words of the answer it closes ("a 7 still moves the
-// robber"); the cited page's text is searched for the stretch that shares
-// the most of their meaningful words, and that stretch, widened to its
-// sentences, is highlighted. The answer paraphrases the rulebook, so this
-// is a fuzzy match, and it only counts when enough of the answer's words
-// are there: a loose paraphrase is better left unhighlighted than pinned to
-// the wrong rule.
+// Finds the passage a citation points to: the cited page's stretch sharing most words with the
+// citing answer. It widens to sentences. Matching is fuzzy and needs enough overlap, since wrong
+// highlights are worse than none.
 
 import type { Match, TextRun } from './pdfSearch';
 
@@ -35,31 +30,27 @@ const STOPWORDS = new Set(
 `),
 );
 
-// The fewest distinct answer words the passage must share, how many of
-// those must be more than generic, and the share of the answer's words that
-// must be found together on the page.
+// Thresholds: distinct shared answer words, non-generic among them, and share of answer words found
+// together.
 const MIN_MATCHED = 3;
 const MIN_DISTINCT = 2;
 const MIN_SHARE = 0.5;
-// How many of the page's words a passage may run to, as a multiple of the
-// answer's length (the rulebook is often wordier), with a floor for short ones.
+// Passage length cap in page words, as a multiple of answer length (rulebooks are wordier), with a
+// floor.
 const SPAN_FACTOR = 1.5;
 const MIN_SPAN = 12;
-// How far a passage is widened to the sentences it is in: back to the
-// sentence's start, forward to its end, each only if that is this near.
+// How near sentence ends must be to widen to them.
 const BACK_WORDS = 8;
 const AHEAD_WORDS = 14;
 
-// A run of letters or digits, with an apostrophe inside ("can’t") or a
-// hyphen at a line break ("de-\nvelopment") kept as part of the word.
+// Letters or digits, keeping apostrophes ("can’t") and line-break hyphens ("de-\nvelopment").
 const WORD = /[\p{L}\p{N}]+(?:['’‘ʼ][\p{L}\p{N}]+)*(?:-\n[\p{L}\p{N}]+)*/gu;
 const JOINS = /['’‘ʼ]|-\n/g;
 const SUFFIXES = ['ies', 'ing', 'ed', 'es', 's'];
 // Endings after which a doubled consonant is undoubled ("winning", "robbed").
 const DOUBLING = new Set(['ing', 'ed', 'er']);
 
-// Words every rulebook uses everywhere: they count toward a passage's
-// share of the answer's words, but a passage needs more than these.
+// Ubiquitous rulebook words: counted, but not enough alone.
 const GENERIC = new Set([
   ...list('player card turn game take draw play hand deck put get use make give').map((w) => stem(w)),
   '1',
@@ -71,11 +62,8 @@ const NUMBERS = new Map(
 );
 
 /**
- * A light stem, so "moves", "moved", "moving" and "move" meet, and
- * "winner" and "win": a plural or tense ending comes off when at least
- * three letters are left ("-ies" turns to "y"), then an "-er", a doubled
- * consonant left by either ("winn"), and a final "e". Not a real stemmer:
- * it only needs to treat the answer and the page alike.
+ * A light stem so "moves/moved/moving" and "winner/win" match. It drops endings (keeping 3 letters;
+ * "-ies" to "y"), "-er", doubled consonant, final "e". Only needs consistency.
  */
 export function stem(word: string): string {
   let base = word;
@@ -112,17 +100,12 @@ function meaningful(word: { plain: string }): boolean {
 
 // A citation group's parentheses, "(p. 5)" or "(Catan p. 5, 11)".
 const CITATION = /\([^()]*\bpp?\.\s*\d[^()]*\)/g;
-// The end of a sentence: a full stop, question or exclamation mark (and any
-// closing quote) before a space, or a line break.
+// Sentence end: . ? ! (and closing quote) before a space, or a line break.
 const SENTENCE_END = /[.!?]['"’”]*\s|\n/g;
 
 /**
- * The words of an answer a citation closes, given the answer's text before
- * the citation's link: back to the end of the sentence before it, or of
- * the citation before it, whichever is nearer ("and a 7 still moves the
- * robber" in "Knights stop the barbarians (p. 4), and a 7 still moves the
- * robber (p. 5)"). The citation's own open parenthesis, and any page it
- * names before this one ("(Catan p. 5, "), are left out.
+ * The words a citation closes: back to the previous sentence or citation, excluding its parenthesis
+ * and earlier pages.
  */
 export function citingClause(before: string): string {
   const open = before.lastIndexOf('(');
@@ -139,8 +122,8 @@ export function citingClause(before: string): string {
 // A sentence's end in the text between two words, with any closing quote or
 // bracket after it.
 const ENDS = /^[^\p{L}\p{N}]*?[.!?]['"’”)\]]*/u;
-// A line that starts with a capital, a digit or an opening bracket or quote:
-// a heading's end, or a new paragraph's start, even with no full stop.
+// A line starting with a capital, digit, bracket or quote: heading end or paragraph start, without
+// full stop.
 const NEW_LINE = /\n[^\S\n]*[\p{Lu}\p{N}(“"‘]/u;
 const OPENERS = '(["“‘';
 
@@ -156,35 +139,15 @@ function inOrder(a: readonly string[], b: readonly string[]): number {
 }
 
 /**
- * A candidate passage, words `from` to `to` of the page: the clause's
- * words it holds, the sentence ends it crosses, how many of its words are
- * in the clause's order, and how rare they are on the page (see findCited).
+ * A candidate passage (words `from`–`to`): clause words held, sentence ends crossed, in-order count
+ * and rarity (findCited).
  */
 type Window = { found: string[]; crossed: number; ordered: number; rarity: number; from: number; to: number };
 
 /**
- * The passage of a page's text that a citing clause most likely points to,
- * as [start, end) offsets into the page's text, or null when no stretch of
- * the page shares enough of its words.
- *
- * A passage starts at a word of the clause and runs at most about the
- * clause's length. It counts only with at least three of the clause's
- * meaningful words, two of them more than the words every rulebook uses
- * (player, card, turn…), and at least half of them; and if it runs over a
- * sentence end, with more than three, since three words spread over two
- * sentences are as likely a coincidence. Of those, the best shares the
- * most of the clause's words, a word every rulebook uses counting half and
- * each sentence end crossed costing half a word; then the one crossing
- * fewer; then the one whose words are rarer on the page (so "robber" says
- * more than "player"); then the shortest; then the one with more of them
- * in the clause's order.
- *
- * It is then widened to the sentences it is in, where their ends are near:
- * back to a full stop, or to a line that starts with a capital (a heading's
- * or paragraph's start), and forward to a full stop, so its marks begin
- * and end where the page's text items do. `breaks` are offsets where the
- * page's lettering changes at a line break (lineBreaks: a heading's other
- * type), which count as sentence ends: a widening never crosses one.
+ * The likeliest passage for a citing clause as [start, end) offsets, or null. Needs three
+ * meaningful words, two non-generic, and half; more across sentences. Widened to near sentence
+ * ends, never across `breaks`.
  */
 export function findCited(page: string, clause: string, breaks: readonly number[] = []): Match | null {
   const said = words(clause);
@@ -233,20 +196,17 @@ export interface Across {
   passage: string;
 }
 
-/** What a word of the quote found, a word of it left out and a word of the page passed over are worth (alignFrom). */
+/** Scores for a found quote word, a missing one, and a skipped page word (alignFrom). */
 const FOUND = 2;
 const SKIPPED = -1;
 
-/** How much of a quote must be found, as a share of the most it could score, for its passage to be marked. */
+/** Share of maximum score needed to mark a quote. */
 const ACROSS_SHARE = 0.6;
 
 /**
- * Where a quote that a page break cuts (#594) sits: its first words on `first`, the rest on `next`. A
- * stored quote is the rulebook's own words, so the whole of it is matched in order, stopwords and repeats
- * included (unlike findCited's loose match of an answer's words). Each place to cut the quote is tried,
- * the words before it matched on the first page and those after it on the next, and the best kept; what
- * sits between the halves without being the quote's words (a page number, a running foot) is passed over.
- * A quote that is all on one page has its part there alone. Null when too little of it is found.
+ * A page-break quote (#594): start on `first`, rest on `next`. Stored quotes are verbatim, so matched
+ * whole, in order, stopwords included. Each cut is tried; intervening page furniture is skipped.
+ * Single-page quotes stay there; null if too little is found.
  */
 export function findCitedAcross(first: string, next: string, quote: string): Across | null {
   const said = words(quote).map((w) => w.stem);
@@ -259,7 +219,7 @@ export function findCitedAcross(first: string, next: string, quote: string): Acr
   );
   const tails = alignFrom(said.toReversed(), after.map((w) => w.stem).toReversed());
   const score = (k: number) => heads[k].score + tails[said.length - k].score;
-  // All on one page before cut, so a stray word of the quote on the other page never wins a tie.
+  // Try one page before cutting, so stray words elsewhere never win ties.
   let cut = score(0) >= score(said.length) ? 0 : said.length;
   for (let k = 1; k < said.length; k++) if (score(k) > score(cut)) cut = k;
   if (said.length === 0 || score(cut) < said.length * FOUND * ACROSS_SHARE) return null;
@@ -275,7 +235,7 @@ export function findCitedAcross(first: string, next: string, quote: string): Acr
   };
 }
 
-/** The best match of a run of the quote's words: its score, and the first and last page words it found. */
+/** Best match of a quote run: score, first and last page words. */
 interface Run {
   score: number;
   from: number | null;
@@ -283,9 +243,8 @@ interface Run {
 }
 
 /**
- * For each k, the best match of the quote's first k words anywhere on the page, in order: a local alignment
- * in which the page's words before and after it cost nothing. Of equal matches the one ending last wins: read forwards on
- * the first page and backwards on the next, that is the one nearest the page break.
+ * Per k, the best local alignment of the first k quote words anywhere. Ties go to the latest end: nearest the page
+ * break, reading first page forwards, next backwards.
  */
 function alignFrom(said: readonly string[], page: readonly string[]): Run[] {
   const none: Run = { score: 0, from: null, to: null };
@@ -311,7 +270,7 @@ function alignFrom(said: readonly string[], page: readonly string[]): Run[] {
   return best;
 }
 
-/** From word `a` through word `b` of a page's text, with the quote or bracket it opens with and its full stop. */
+/** Words `a` through `b`, with opening quote or bracket and full stop. */
 function spanOf(page: string, a: Word, b: Word): Match {
   let start = a.start;
   while (OPENERS.includes(page[start - 1])) start--;
@@ -333,11 +292,7 @@ function better(a: Window, b: Window): boolean {
   return (verdict ?? 0) > 0;
 }
 
-/**
- * A passage from word `from` to word `to`, widened to the start and end of
- * its sentences where they are near (see findCited); left as it is at a
- * side where they aren't.
- */
+/** Words `from` to `to`, widened to nearby sentence ends (findCited). */
 function widen(page: string, all: readonly Word[], endsAfter: readonly boolean[], from: number, to: number): Match {
   let start = all[from].start;
   for (let k = from, n = 0; n <= BACK_WORDS; k--, n++) {
@@ -360,17 +315,15 @@ function widen(page: string, all: readonly Word[], endsAfter: readonly boolean[]
   return [start, end];
 }
 
-/** A text item with its lettering, as pdf.js gives it: a font and a transform whose fourth number is its height. */
+/** A pdf.js text item's lettering: font and transform (fourth number is height). */
 export interface StyledRun extends TextRun {
   fontName?: string;
   transform?: readonly number[];
 }
 
 /**
- * Where a page's lettering changes at a line break, as offsets into its
- * text (`starts` from pageText): a line set in another font or size than
- * the line before it, such as a heading's first or last line. A passage is
- * never widened across one (findCited).
+ * Offsets (from pageText `starts`) where font or size changes at a line break, e.g. headings;
+ * widening never crosses one.
  */
 export function lineBreaks(runs: readonly StyledRun[], starts: readonly number[]): number[] {
   const out: number[] = [];

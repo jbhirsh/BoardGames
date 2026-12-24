@@ -6,9 +6,8 @@ import { PLAYERS_KEY, rememberedNames } from '../client/playerNames';
 import { useRememberedNames } from '../hooks/useRememberedNames';
 import { renameSeat } from '../utils/renameSeat';
 
-// The finer points of components/PlayerNames.tsx and RecentNames.tsx (#626):
-// which keys each takes and leaves, when the list closes, and what stays
-// out of the Tab order.
+// PlayerNames and RecentNames (#626): keys taken or left, list closing, and
+// Tab order.
 
 const placeholder = (i: number) => `Player ${i + 1}`;
 const store = (names: string[]) => localStorage.setItem(PLAYERS_KEY, JSON.stringify(names));

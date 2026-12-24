@@ -5,7 +5,7 @@ function Heart({ filled }: { filled: boolean }) {
   return (
     <svg
       className={`size-5 flex-none ${filled ? 'text-vote' : 'text-text3'}`}
-      // The heart's ink runs from about y 4.7 to 22, its middle 1.35 below the box's: the view starts that far down so it sits in the middle
+      // Heart ink spans y 4.7–22, 1.35 below center, so the view starts that much lower.
       viewBox="0 1.35 24 24"
       fill={filled ? 'currentColor' : 'none'}
       stroke="currentColor"
@@ -18,10 +18,8 @@ function Heart({ filled }: { filled: boolean }) {
 }
 
 /**
- * A row a player: their name (the crown beside whoever has won) and a heart a
- * token, as Love Letter's favor tokens are kept (ScoreboardPad
- * for a card whose `tokens` look is hearts). A tap on a heart fills it and
- * every heart before it; the last filled heart, tapped again, comes off.
+ * A row per player: name (winner crowned) and token hearts, like Love Letter's (ScoreboardPad,
+ * hearts `tokens`). Tapping fills to that heart; tapping the last filled removes it.
  */
 export default function TokenHearts({
   names,

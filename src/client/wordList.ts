@@ -1,8 +1,7 @@
 import { parseWordList } from '../utils/wordList';
 
-// public/words/: ENABLE (enable.txt, about 1.7 MB, about 450 KB compressed)
-// and the hand-picked words it predates (additions.txt), fetched on the
-// first check and kept for the session as one set.
+// public/words/: ENABLE (about 450 KB compressed) plus additions.txt,
+// loaded once as one set.
 const ENABLE_URL = '/words/enable.txt';
 const ADDITIONS_URL = '/words/additions.txt';
 
@@ -12,10 +11,8 @@ const LOAD_TIMEOUT_MS = 10_000;
 let loading: Promise<Set<string> | null> | null = null;
 
 /**
- * The word-game word list, or null when ENABLE couldn't be fetched in time
- * (offline on a first visit, or too slow). A failed load is retried on the
- * next call. The additions are a bonus: without them (a service worker that
- * saved the site before they existed, offline) ENABLE still answers.
+ * The word list, or null if ENABLE wasn't fetched in time; retried next
+ * call. Additions are optional: an old service worker lacks them offline.
  */
 export function loadWordList(): Promise<Set<string> | null> {
   if (!loading) {

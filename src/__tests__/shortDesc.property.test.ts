@@ -4,8 +4,7 @@ import fc from 'fast-check';
 import { shortDesc as apiShortDesc } from '../../api/_lib/shortDesc';
 import { shortDesc } from '../utils/shortDesc';
 
-// The first sentence of a description exists twice, as the API and the page
-// can't import each other (api/_lib/shortDesc.ts): any text must read the same in both.
+// The first-sentence rule exists twice (API and page can't import): both must agree.
 
 const text = fc.oneof(fc.string(), fc.stringMatching(/^[A-Za-z .!?"')\]”\n]{0,60}$/));
 

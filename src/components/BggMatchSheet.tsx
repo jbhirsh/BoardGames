@@ -15,13 +15,9 @@ interface Props {
 }
 
 /**
- * "Which Container?": one card for each BoardGameGeek game with the name
- * (box art, year, players, time, its one-line summary) and a button to use
- * it, for the edit form's Change match and for the add form and the queue
- * when a name isn't one game. A sheet that rises from the bottom on a phone
- * and a centred dialog from `sm` up, as the app's other dialogs are
- * (RandomPicker), with the same keyboard handling, and focus goes back to
- * what opened it when it closes.
+ * "Which Container?": one card per BGG game of the name, with a use
+ * button (change match, add, queue). A phone bottom sheet, else a dialog
+ * like RandomPicker's, with its keys and focus return.
  */
 export default function BggMatchSheet({ name, matches, current, onPick, onClose }: Props) {
   const sorted = [...matches].sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || a.bggId - b.bggId);

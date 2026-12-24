@@ -1,32 +1,15 @@
-/* The app's one stylesheet: Tailwind, the design tokens it builds its
-   utilities from, and the little that can't be a class. Every style lives
-   in the components, as utility classes.
-
-   Every colour is a token here (`--color-*`, so `bg-surface`, `text-text2`,
-   `border-border`); the dark theme below redefines them, under
-   prefers-color-scheme: dark. So use a token, never a literal (eslint.config.js
-   refuses an arbitrary colour in a class), and a modifier for a tint:
-   `bg-blue-tint/12` is the old rgba(var(--blue-rgb), 0.12). PDF pages stay
-   white, and box art stays on a light matte (--color-art-matte, a little
-   dimmed in the dark theme). e2e/theme.spec.ts runs axe's colour-contrast
-   rule over the main pages in both themes, so a new colour has to pass AA in
-   each. */
+/* The app's one stylesheet: Tailwind, tokens, and what classes can't do. Colours are tokens
+   (`--color-*`), redefined dark under prefers-color-scheme; never literals (eslint.config.js).
+   Tint by modifier (`bg-blue-tint/12`). PDF pages stay white, box art on --color-art-matte.
+   e2e/theme.spec.ts checks AA contrast in both themes. */
 @import "tailwindcss" source(none);
 @source '../index.html';
 @source '.';
 @source not './__tests__';
 
-/* The theme. `static`, so every token is in the page whether or not a class
-   names it: the dark blocks below redefine them, and a few are read by
-   name (the box art's matte, the citation ring). Tailwind's own colours,
-   fonts, type scale, line heights, letter spacings, easings, container
-   widths, blurs and shadows are dropped, so a class can only reach these;
-   the two line heights and five small radii the app uses are redefined,
-   and everything is in px, as the old stylesheet was (spacing too, a 4px
-   step), so a larger browser font enlarges the text but not the layout.
-   Text sizes are written in the class, from five only: 12 subtext, 14 body,
-   16 emphasis and inputs, 22 H2, 30 H1 (src/__tests__/typeScale.test.ts holds
-   them, and names the two display overrides). */
+/* `static` keeps every token, redefined in dark, some read by name. Tailwind's defaults are
+   dropped; some line heights and radii redefined. All px, so larger fonts grow text, not layout.
+   Text sizes: 12, 14, 16, 22, 30 only (typeScale.test.ts). */
 @theme static {
   --color-*: initial;
   --color-bg: #fbfbfd;
@@ -36,11 +19,9 @@
   --color-surface2: #f5f5f7;
   --color-dark: #1d1d1f;
   --color-dark2: #2d2d2f;
-  /* --color-blue is the accent for text, links, borders and tints; a filled
-     button uses --color-blue-fill under --color-on-fill text, which keeps
-     4.5:1 in both themes where the dark theme's lighter blue would not. */
-  /* #0066CC rather than the fill's #0071E3: blue text sits on blue tints
-     (pills, the active tab, the chat toggle), where #0071E3 fell to 4.1:1. */
+  /* --color-blue: text, links, borders, tints. Filled buttons use --color-blue-fill with
+     --color-on-fill, keeping 4.5:1 in both themes. */
+  /* #0066CC, not the fill's #0071E3, which fell to 4.1:1 on blue tints. */
   --color-blue: #0066cc;
   --color-blue2: #0077ed;
   /* The accent's tints, by modifier: bg-blue-tint/12. The fill's blue here,
@@ -48,21 +29,18 @@
   --color-blue-tint: rgb(var(--blue-rgb));
   --color-blue-fill: #0071e3;
   --color-blue-fill-hover: #0062c2;
-  /* The ring on a rulebook page a citation jumped to. It sits between the
-     white page and --color-bg, so it keeps 3:1 against both: here 5.6:1 and
-     5.4:1. The dark theme's blue is 3.0:1 on the white page, so it takes a
-     deeper blue, 4.0:1 on the page, 4.7:1 on --color-bg. */
+  /* Citation ring, 3:1 against white page and --color-bg: 5.6:1, 5.4:1. Dark theme's blue is
+     3.0:1 on white, so deeper: 4.0:1, 4.7:1. */
   --color-cite-ring: #0066cc;
   --color-on-fill: #ffffff;
   /* The dark behind a white icon on a picture: the same in both themes, as the picture is. */
   --color-scrim: #1d1d1f;
-  /* White in every theme and over every header tint, for marks on a black glass pill (the pop-up's pager): --color-on-fill turns black under a dark header's ink. */
+  /* White in all themes and tints, for black glass pills (pop-up pager), where --color-on-fill would turn black. */
   --color-white: #ffffff;
   /* Opaque, for the edges a mask fades and the scrim behind a dialog. */
   --color-black: #000000;
-  /* A rulebook page is paper: white in both themes. Its marks: the search's
-     matches in yellow, the one it's on in orange, and a citation's passage
-     opaque orange with a darker underline. */
+  /* Rulebook pages are white paper in both themes: search matches yellow, current orange,
+     citations opaque orange, darker underline. */
   --color-paper: #ffffff;
   --color-search-hit: rgba(255, 196, 0, 0.45);
   --color-search-current: rgba(255, 120, 0, 0.6);
@@ -70,16 +48,14 @@
   --color-cite-edge: #b3470b;
   --color-blue-bg: rgba(var(--blue-rgb), 0.08);
   --color-blue-bg2: rgba(var(--blue-rgb), 0.15);
-  /* The owner's write-up sheet (#405): --color-blue-bg over --color-surface,
-     made opaque, so the box is the same blue on a card, an open row's grey
-     and a line, and axe can measure the text on it (it can't through a
-     tint or a gradient). */
+  /* Write-up sheet (#405): --color-blue-bg over --color-surface, opaque, so the blue matches
+     everywhere and axe can measure text. */
   --color-blue-panel: #ebf4fd;
   /* The hero's soft glow, falling from its top centre. */
   --color-hero-glow: rgba(var(--blue-rgb), 0.05);
   --color-border: rgba(0, 0, 0, 0.08);
   --color-border2: rgba(0, 0, 0, 0.12);
-  /* The edge of a field, and of a switch or checkbox with no words on it: 3 to 1 against the page, which WCAG 1.4.11 needs to find one (--color-border is a hairline, 1.3 to 1). */
+  /* Edges of fields and wordless switches: 3:1 (WCAG 1.4.11); --color-border is only 1.3:1. */
   --color-field: rgba(0, 0, 0, 0.5);
   /* The hairline tag's outline (keyword, fact and +N tags): fainter than --color-border. */
   --color-tag-border: rgba(0, 0, 0, 0.045);
@@ -92,13 +68,12 @@
   --color-art-matte: #ffffff;
   /* 4.5:1 or better on the award pill's gold tint; #8A6D12 was 4.46:1. */
   --color-award-fg: #7a600f;
-  /* The award pill's gold, an add-on's kind chips (an expansion's amber, an
-     extension's green) and the cart button's Amazon orange, by modifier:
-     bg-gold/12. The same in both themes. */
+  /* Award gold, add-on kind chips (expansion amber, extension green) and Amazon orange, by
+     modifier; same in both themes. */
   --color-gold: rgb(201 162 39);
   /* The same gold as text on the page: 4.5:1 on white, where --color-gold is 2.4:1. */
   --color-gold-text: #7a600f;
-  /* Our own Estate, Duchy and Curse cards in the Kingdom picker: their colors, edges and name, lighter on a light page and darker on a dark one. */
+  /* Estate, Duchy and Curse cards in the Kingdom picker, lighter on light pages, darker on dark. */
   --color-duchy: #b9d4a0;
   --color-duchy-edge: #7d9b66;
   --color-estate: #d6e0a8;
@@ -123,9 +98,7 @@
   --color-version-fg: #0058b0;
   /* 4.5:1 or better on the word checker's green verdict tint; #2D8A4E was 3.9:1. */
   --color-ok-fg: #247743;
-  /* The word checker's verdict tints, by modifier (bg-ok-tint/12): a word's
-     green, no word's red, and grey for one nothing could check. The same in
-     both themes. */
+  /* Word verdict tints by modifier: green word, red none, grey unchecked; both themes. */
   --color-ok-tint: rgb(52 199 89);
   --color-bad-tint: rgb(255 59 48);
   --color-gray-tint: rgb(142 142 147);
@@ -145,19 +118,16 @@
   --color-danger-border: #f4c1bd;
   /* The owner's Remove confirmation, filled under --color-on-fill text. */
   --color-danger-fill: #c62828;
-  /* The table timer's and the first-player picker's six team and finger
-     colours: the owner's chosen pastels in both themes (a different set in
-     each; they do not reach 3:1 against the light surface, so they are
-     only ever fills, with a number or name beside or inside, never alone). */
+  /* Owner-chosen pastel team and finger colours per theme. Under 3:1 on light surfaces, so only
+     fills with a number or name. */
   --color-team-1: #6e44ff;
   --color-team-2: #ff90b3;
   --color-team-3: #b892ff;
   --color-team-4: #ef7a85;
   --color-team-5: #ffc2e2;
   --color-team-6: #ffd08a;
-  /* The number drawn on the first team colour: white on the light violet
-     (black is about 3:1 there), black on the dark theme's pale blue. The
-     other five take black in both themes. */
+  /* First team colour's number: white on light violet (black ~3:1), black on dark's pale blue.
+     Others take black. */
   --color-team-1-ink: #ffffff;
   /* A team's name on the score pads, AA (4.5:1) on the white surface; the dark theme's are lighter. */
   --color-team-text-1: #0066cc;
@@ -166,13 +136,11 @@
   --color-team-text-4: #1a7a3c;
   --color-team-text-5: #8a5a00;
   --color-team-text-6: #0a7c80;
-  /* The vote button's red, the same in both themes: --color-on-fill text
-     keeps 4.7:1 on it filled (#D63C48 was 4.57:1, too close to the line).
-     Its tints by modifier: bg-vote/10. */
+  /* Vote red, both themes: on-fill text 4.7:1 (#D63C48's 4.57:1 was too close). Tints:
+     bg-vote/10. */
   --color-vote: #d33945;
   --color-vote-hover: #c02f3b;
-  /* Google's "G" on Sign in with Google (SignInPage): its brand colours,
-     the same in both themes, as Google's sign-in guidelines ask. */
+  /* Google's "G" brand colours, same in both themes per Google's guidelines. */
   --color-google-blue: #4285f4;
   --color-google-green: #34a853;
   --color-google-yellow: #fbbc05;
@@ -212,16 +180,12 @@
   --perspective-*: initial;
   --aspect-*: initial;
 
-  /* One horizontal gutter for every full-width section (px-gutter). Widening
-     it at a breakpoint (below) keeps the hero, filter bar, tags and main
-     content on a single left edge; setting them individually is what let
-     them drift apart. A phone's here, wider screens' below. */
+  /* One gutter for full-width sections (px-gutter), so hero, filter bar, tags and content keep
+     one left edge when widened. */
   --spacing-gutter: 16px;
 
-  /* Widths, phone first: no prefix is a phone, and each step up is where
-     the layout widens. The desktop layout (sm:) starts at 769px, where its
-     header fits on one row; anything narrower, tablets included, gets the
-     phone's. md: and lg: start there too, as nothing between needs its own. */
+  /* Phone first. Desktop (sm:) starts at 769px, where its header fits one row; md: and lg: start
+     there too. */
   --breakpoint-*: initial;
   --breakpoint-xs: 360px;
   --breakpoint-sm: 769px;
@@ -248,18 +212,14 @@
   --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
   --animate-page-next: page-slide 0.35s var(--ease-glide);
   --animate-page-prev: page-slide-back 0.35s var(--ease-glide);
-  /* The table timer's time's-up screen: a slow pulse, one every 2 seconds
-     (under the 3 flashes a second that can trigger seizures); with reduced
-     motion it holds steady, as the rule below ends every animation. */
+  /* Time's-up pulse, every 2 seconds (below seizure-risk 3 flashes a second); steady with
+     reduced motion. */
   --animate-time-up: time-up 2s ease-in-out infinite;
-  /* A team pad's timer in its last 10 seconds: one soft blink a second, in
-     amber; with reduced motion the amber holds steady, as above. */
+  /* A team pad's last 10 seconds: a soft amber blink each second; steady with reduced motion. */
   --animate-time-warn: time-warn 1s ease-in-out infinite;
-  /* Hot potato's ring while the phone is passed round: it swells and
-     settles slowly, so it is plain that something is going on. */
+  /* Hot potato's slow swelling ring, showing something is going on. */
   --animate-potato-ring: potato-ring 1.6s ease-in-out infinite;
-  /* The first-player picker's confetti: a burst from one point, thrown up
-     and out, then falling and fading, with a ring spreading from the point. */
+  /* Picker confetti: burst up and out, falling and fading, with a spreading ring. */
   --animate-confetti: confetti 2.2s linear forwards;
   --animate-confetti-ring: confetti-ring 0.7s ease-out forwards;
 
@@ -393,17 +353,14 @@
   --text-shadow-*: initial;
 }
 
-/* The hero's covers glide one copy of the row per lap, its length set by how
-   many covers there are (--reel-lap, on the reel: CoverCarousel). Inline, so
-   the class carries the var() and it's read on the reel, not the root. */
+/* Hero covers glide one row copy per lap, timed by cover count (--reel-lap, CoverCarousel).
+   Inline, so var() reads on the reel. */
 @theme inline {
   --animate-hero-reel: hero-reel var(--reel-lap, 60s) linear infinite;
 }
 
-/* What isn't a Tailwind namespace: the accent's and the vote's r,g,b (for
-   the tint tokens above and the theme tests), the box art's dimming filter
-   and the shadows, which Tailwind would copy into its shadow-* classes, so
-   the dark theme couldn't change them. Use them as shadow-(--shadow-sm). */
+/* Non-Tailwind-namespace values: accent and vote r,g,b, art dimming filter, and shadows
+   (Tailwind's shadow-* copies wouldn't change in dark). Use shadow-(--shadow-sm). */
 :root {
   --blue-rgb: 0, 113, 227;
   --vote-rgb: 211, 57, 69;
@@ -423,18 +380,11 @@
   color-scheme: light;
 }
 
-/* Where a pointer can hover: a mouse or trackpad, not a finger, so a tap on a
-   phone doesn't leave a hover look behind. */
+/* Hover-capable pointers only, so phone taps leave no hover look. */
 @custom-variant can-hover (@media (hover: hover) and (pointer: fine));
 
-/* ══ DARK THEME ═══════════════════════════════════════════
-   Follows the system's setting (prefers-color-scheme).
-   Fills that sit on each other differ (--color-bg2 is a step above
-   --color-surface, so the chat's answer bubble, the sheet's close button and
-   the dropdown's fills show on their panels) but no lighter, or the blue
-   would drop below 4.5:1 on its 8% tint over it (the active filter chips).
-   --color-text3 sits a step below --color-text2 while keeping 4.5:1 on every
-   fill it is drawn on, --color-bg3 included. The pairs are listed in
+/* Dark theme, per system setting. Stacked fills differ. Go no lighter, or blue falls below 4.5:1
+   on its 8% tint. --color-text3 sits below text2, keeping 4.5:1 everywhere. Pairs:
    src/__tests__/themeLayers.test.ts. */
 @media (prefers-color-scheme: dark) {
   :root {
@@ -525,17 +475,14 @@
   }
 }
 
-/* Every field's placeholder in the browser's own grey, as before Tailwind,
-   whose reset draws it at half the text's colour (lighter, and off AA's
-   mark the browser's meets). A field that sets its own keeps it. Every
-   placeholder, which no one class reaches. */
+/* Browser-grey placeholders, since Tailwind's half-opacity fails AA. Fields setting their own
+   keep it; no class reaches all. */
 @layer base {
   ::placeholder {
     color: revert;
   }
-  /* Tailwind's reset also drops a phone's grey flash on a tapped link or
-     button and its own text-size adjusting, and sets tabs 4 wide; the
-     browser's are kept, as before. */
+  /* Keep the browser's tap flash, text-size adjusting and tab width, which Tailwind's reset
+     drops. */
   html {
     -webkit-tap-highlight-color: revert;
     -webkit-text-size-adjust: revert;
@@ -543,9 +490,8 @@
   }
 }
 
-/* People who ask for less motion get no spins, pops or smooth scrolling
-   (the root's smooth scrolling is turned off by its own class). Every
-   element, which no class can reach. */
+/* Reduced motion: no spins, pops or smooth scrolling (root's off via its class). Every element,
+   which no class reaches. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -556,9 +502,7 @@
   }
 }
 
-/* Every scrollbar, the page's own included, thin and in the theme's
-   hairline colour where the browser lets a page style it. No element's
-   class can reach the page's own scrollbar. */
+/* Thin hairline-colour scrollbars everywhere; no class reaches the page's own. */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -571,11 +515,9 @@
   border-radius: 3px;
 }
 
-/* pdf.js's text layer (from its pdf_viewer.css): transparent text that
-   pdf.js places over a rulebook page's image (PdfReader), so it can be
-   selected and searched. The spans are pdf.js's, set out by its own inline
-   custom properties, so these are pdf.js's rules rather than classes. The
-   search's marks inside it are PdfReader's, and carry their own classes. */
+/* pdf.js's text layer (from pdf_viewer.css): transparent selectable text over page images
+   (PdfReader). pdf.js's spans and properties, so rules, not classes; search marks have own
+   classes. */
 @layer components {
   .textLayer {
     position: absolute;
@@ -612,8 +554,7 @@
   .textLayer .markedContent {
     display: contents;
   }
-  /* The layer is laid out on the unrotated page; a page stored rotated
-     (Suspicion's) turns it to match, as pdf.js's viewer does. */
+  /* Rotated pages (Suspicion's): turn the unrotated layer to match, as pdf.js does. */
   .textLayer[data-main-rotation="90"] {
     transform: rotate(90deg) translateY(-100%);
   }

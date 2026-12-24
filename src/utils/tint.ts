@@ -23,23 +23,22 @@ export function shiftHue(hex: string, degrees: number): string {
   return `#${channel(0)}${channel(8)}${channel(4)}`;
 }
 
-/** How far each page of a game's pop-up turns the hero's colour from the game's: far enough that neighbouring versions read as different. */
+/** Hero hue shift per pop-up page, enough to tell neighbouring versions apart. */
 export const PAGE_HUE = 160;
 
-/** How much of the complementary colour a band keeps in each theme; the rest is the page's white, or the sheet's own dark surface. */
+/** Complement share kept in a band per theme; the rest is white or dark surface. */
 export const BAND_SHARE = { light: 0.3, dark: 0.38 } as const;
 
 /**
- * The colour a box art's edge becomes as the top of a header band: its complement on the colour wheel, softened
- * toward white in the light theme and toward the sheet's surface in the dark one. The band fades down into that
- * surface (see `bandFade`), so the sheet and its header read as one.
+ * A header band's top: the edge colour's complement, softened toward white or the dark surface, fading into it
+ * (`bandFade`).
  */
 export const bandColor = (edge: string, dark: boolean): string =>
   dark
     ? `color-mix(in srgb, ${shiftHue(edge, 180)} ${BAND_SHARE.dark * 100}%, var(--color-surface))`
     : `color-mix(in srgb, ${shiftHue(edge, 180)} ${BAND_SHARE.light * 100}%, white)`;
 
-/** The band as a background: its colour at the top, fading at the bottom into what the band sits on (the sheet's surface, or a page's own background). */
+/** The band background: its colour, fading into what it sits on. */
 export const bandFade = (band: string, into = 'var(--color-surface)'): string =>
   `linear-gradient(to bottom, ${band}, ${into})`;
 

@@ -1,8 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// A file delete that fails is reported through reportError: spied here,
-// still the real one, so a test can see what it was given.
+// reportError is spied but real, so tests see failed file deletes.
 vi.mock('../../api/_lib/sentry.js', async (importActual) => {
   const actual = await importActual<typeof import('../../api/_lib/sentry')>();
   return { ...actual, reportError: vi.fn(actual.reportError) };
@@ -27,10 +26,8 @@ import { meanwhile } from './helpers/meanwhile';
 import { curated, seed as seedRows } from './helpers/rows';
 import { testDb, type TestDb } from './helpers/testDb';
 
-// Moving a game between the wishlist, Coming Soon and the collection (#375),
-// on a real migrated database: each move, the double tap, what the games query
-// needs of the moved game, and what the owner may do with any collection game,
-// imported or moved on the site.
+// Moving games among wishlist, Coming Soon and collection (#375): moves,
+// double taps, query needs, owner powers.
 
 const COLLECTION = seed.collection as CollectionGame[];
 const IMPORTED_ARRIVING = COLLECTION.find((g) => g.status === 'ARRIVING')!;
@@ -560,8 +557,8 @@ describe('what the owner may do with any collection game', () => {
 });
 
 describe("a moved game's box art", () => {
-  // A wishlist game's `image` is the lookup's thumbnail, about 200 px; the
-  // art is cut from the full-size picture the image id it names leads to.
+  // A wishlist `image` is a ~200px thumbnail; art is cut from its
+  // full-size picture.
   const THUMB = 'https://cf.geekdo-images.com/abc__thumb/img/sig=/fit-in/200x150/filters:strip_icc()/pic8160466.jpg';
   const LARGE = 'https://cf.geekdo-images.com/abc__large/img/sig=/fit-in/1024x1024/filters:no_upscale()/pic8160466.jpg';
   const picture = (b: Uint8Array) => new TextDecoder().decode(b);

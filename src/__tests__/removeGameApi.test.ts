@@ -36,9 +36,8 @@ import { meanwhile } from './helpers/meanwhile';
 import { curated, pendingRow, seed } from './helpers/rows';
 import { testDb, type TestDb } from './helpers/testDb';
 
-// The owner's Remove (#290's Remove, now a delete): on a real migrated
-// database, with a fake Blob store, what goes, what stays, and what a
-// failure answers.
+// Remove (#290, a delete) on a migrated database and fake Blob: what
+// goes, stays and fails.
 
 const ART = 'art/seti-0123456789ab.webp';
 const OLD_ART = 'art/seti-ba9876543210.webp';
@@ -134,11 +133,8 @@ const ideaFor = (gameId: string, dismissed = false) => ({
 });
 
 /**
- * SETI on the shelf with a game inside it, two rulebooks (one the site
- * found) and their text, two votes, BGG's rows for its id, the game inside
- * it and the edition it borrows honours from, an award and a write-up
- * draft and a fill-in run (#391), two logged plays (#627); Azul beside it
- * with its own.
+ * SETI with an inside game, rulebooks, text, votes, BGG rows, honors,
+ * award, draft, fill-in run (#391) and plays (#627). Azul has its own.
  */
 async function shelf(status: 'wanted' | 'arriving' | 'owned' = 'owned') {
   await seed(db.db, {

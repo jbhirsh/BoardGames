@@ -1,18 +1,12 @@
 /**
- * The play log's queue on the phone (#627): the saves, edits and deletes of
- * logged plays still to send, oldest first, kept in localStorage by
- * context/PlayLogContext.tsx and sent one at a time. Pure: what goes in, what
- * comes out, no storage or network.
+ * The phone's play queue (#627), oldest first, in localStorage via PlayLogContext. Pure. One item
+ * per play, latest winning:
+ * - edits of unsent saves change the save;
+ * - deletes of unsent saves remove it, since the server forgets deletes and a late save would
+ *   revive it;
+ * - later edits or deletes replace.
  *
- * Each play has at most one item waiting, the latest winning:
- *   - an edit of a play whose save hasn't gone yet changes that save;
- *   - a delete of a play whose save hasn't gone yet takes the save out, and
- *     nothing is sent, which is how a quick Undo never reaches the server
- *     (the server remembers no deleted play, so a save sent after its delete
- *     would bring it back);
- *   - a later edit or delete of a sent play replaces the one waiting.
- * The item being sent (`busy`, always the first) is left as it is, as it may
- * already have reached the server: what follows it is queued behind it.
+ * The `busy` first item stays, maybe already received.
  */
 
 /** The longest name the log takes, a pad's box's (PlayerNames.tsx); api/_db/validation.ts's PLAY_NAME_MAX. */

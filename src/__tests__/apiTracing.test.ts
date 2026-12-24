@@ -11,16 +11,12 @@ import { sentryCapture, type Sent, type SentSpan } from './helpers/sentry';
 import { importCollection } from './helpers/importCollection';
 import { testDb, type TestDb } from './helpers/testDb';
 
-// What the API sends Sentry (#354), through its real setup (initSentry,
-// with a fake transport: helpers/sentry.ts) and its real handler
-// (api/_api.ts) over HTTP, as Vercel serves it: the database is a fresh
-// one, and only the outside services are fakes (the mailer, Anthropic's
-// API behind the real SDK, the owner check). A chat question, a suggestion, an emailed
-// link's token, a cookie and the owner's address go in, and none of them
-// comes out in any span, log or error event.
+// What the API sends Sentry (#354), via real initSentry (fake transport) and handler
+// over HTTP, with outside services faked. Chat questions, suggestions, emailed tokens,
+// cookies and the owner's address never appear in any span, log or event.
 
-// Claude's answer, held well away from the fake below: an error event
-// carries the source lines around where it was thrown.
+// Claude's answer, kept far from the fake: error events carry source
+// lines around the throw.
 const claude = vi.hoisted(() => ({ answer: 'Roll two dice.' }));
 
 const capture = vi.hoisted(() => ({ current: undefined as ReturnType<typeof sentryCapture> | undefined }));
@@ -41,10 +37,8 @@ vi.mock('../../api/_lib/mail.js', async (importOriginal) => ({
   }),
 }));
 
-// The owner's session: the owner's with OWNER_COOKIE. A cookie for a
-// broken session is looked up as Better Auth would, by its token, in a
-// table that isn't there, and the failure reported as api/_auth.ts's
-// ownerSessionReader reports one.
+// OWNER_COOKIE is the owner's. A broken session cookie looks up a
+// missing table, reported as ownerSessionReader does.
 const OWNER_COOKIE = 'better-auth.session_token=owner-session-secret';
 vi.mock('../../api/_auth.js', async () => ({
   toNodeHandler: (await import('better-auth/node')).toNodeHandler,
@@ -69,9 +63,8 @@ vi.mock('../../api/_auth.js', async () => ({
   },
 }));
 
-// Anthropic's API, behind the real SDK (so Sentry's own wrapper traces a
-// real stream): it streams an answer as server-sent events, or fails with
-// a 500 for a question asking it to, which the chat retries once at once.
+// Anthropic behind the real SDK, so Sentry traces a real stream. It
+// streams SSE, or 500s on request (retried once).
 vi.mock('@anthropic-ai/sdk', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@anthropic-ai/sdk')>();
   const sse = (events: object[]) =>
@@ -147,9 +140,8 @@ let flushedByHandler: Sent;
 const handled: Promise<void>[] = [];
 
 /**
- * One request to the function, as curl would send it: over a bare socket,
- * so none of the test's own tracing (Sentry's fetch and http
- * instrumentation, in this process) reaches it.
+ * A bare-socket request, so the test's own Sentry instrumentation doesn't
+ * reach it.
  */
 function send(path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) {
   const { method = 'GET', headers = {}, body = '' } = init;
@@ -222,8 +214,8 @@ beforeAll(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   ({ port } = server.address() as { port: number });
 
-  // The instance's first request: the games query, from the probe, over
-  // GET with an old emailed link's token in its query string.
+  // The first request: the probe's GET games query, carrying an old
+  // emailed token.
   const games = new URLSearchParams({ query: GamesDocument.toString(), operationName: 'Games', token: TOKEN });
   const first = await send(`/api/graphql?${games}`, {
     headers: { 'x-graphql-yoga-csrf': '1', 'x-synthetic': 'probe' },
@@ -300,9 +292,8 @@ afterAll(async () => {
 describe("the API's traces", () => {
   it('sent spans, logs and an error event, all under the deployment environment', () => {
     expect(sent.spans.length).toBeGreaterThan(10);
-    // Claude's failure, the lookup the emailed link's page asked for without
-    // BGG_API_TOKEN, the session that couldn't be read and the suggestion
-    // that couldn't be stored.
+    // Claude's failure, the BGG lookup without token, the unread session and
+    // unstored suggestion.
     expect(sent.events).toHaveLength(4);
     expect(sent.logs.length).toBeGreaterThan(0);
     expect(new Set(sent.spans.map((s) => attr(s, 'sentry.environment')))).toEqual(new Set(['preview']));

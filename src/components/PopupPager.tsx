@@ -11,13 +11,8 @@ const label = (p: PagerControls, i: number) => (i === 0 ? p.name : (p.fitting[i 
 const arrowClass = `${tapTargetClass} absolute! bottom-0.5 z-5 grid size-8 cursor-pointer place-items-center rounded-full border border-white/30 bg-black/55 text-white backdrop-blur-[6px] focus-visible:shadow-[0_0_0_6px_var(--color-black)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white max-sm:hidden`;
 
 /**
- * The version controls over a hero (CardPopup's `heroControls`). Without `footDots`:
- * an arrow on each side, the first page having no Previous, and the dots in
- * a dark pill (dark in both themes, so it never reads as a light blob on the dark page), at the hero's foot. Each dot is
- * 8px inside a 44px-wide tap area. On a phone the arrows go: a swipe across the header, or a dot, turns the page. With more pages than fit, the dots are a
- * window that follows the page, so the chosen one never leaves the hero.
- * `footDots`: a pop-up draws its dots in its footer (VersionDots, plain), so no arrow is drawn: the dots and the swipe turn the page.
- * White over the art in both themes: the pill is black, so its marks are the fixed `white` token, never `on-fill`, which the header's ink turns black on a dark tint.
+ * The version controls over a hero (CardPopup's `heroControls`): 8px dots at its foot in 44px tap areas. Phones drop
+ * arrows; swipe or dot turns. `footDots`: the pop-up footer draws them (VersionDots, plain), no arrows.
  */
 export default function PopupPager({ pager, footDots = false }: { pager: PagerControls; footDots?: boolean }) {
   const { pages, at, go } = pager;
@@ -77,7 +72,9 @@ export default function PopupPager({ pager, footDots = false }: { pager: PagerCo
 }
 
 /**
- * The version dots: one dark pill over a hero's art (`plain` off), or plain dots on the page's own colour (`plain`, a pop-up's footer at every width). Every dot sits on one track that glides, so a window of dots moves with the page rather than jumping, and the chosen page's dot is one marker that slides to the next. The track is clipped across only (`overflow-x-clip`), so each dot's 44px tap area reaches above and below the 24px pill on a phone.
+ * The version dots: a dark pill over a hero's art, or plain dots (`plain`, a pop-up's footer). One marker glides.
+ * Clips only across, so 44px taps pass the 24px pill. Over art use `white`, never `on-fill`
+ * (dark tints blacken it).
  */
 export function VersionDots({
   pager,

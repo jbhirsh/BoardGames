@@ -10,10 +10,8 @@ export interface WishPager extends PagerControls {
 }
 
 /**
- * A wishlist family's pages (see wishFamilies.ts): the entry's own game, then
- * the others, turned with the same dots and arrows as a collection game's
- * versions. `startAt` is the id of the page to open on, as a pop-up opens on
- * its card's page; a game alone is one page.
+ * A wishlist family's pages (wishFamilies.ts): own game, then others, with the version dots and
+ * arrows. `startAt` is the opening id.
  */
 function useWishPager(pages: readonly WishlistItem[], startAt?: string): WishPager {
   const [page, setPage] = useState(() =>
@@ -42,9 +40,8 @@ export interface WishFamily {
 }
 
 /**
- * An entry as the list draws it: the pager, the page it is turned to and that
- * page's own vote, which is the entry's `voteCount` and `voted` when it has
- * no family.
+ * The listed entry: pager, current page and its vote (the entry's `voteCount` and `voted` without
+ * family).
  */
 export function useWishEntry(
   item: WishlistItem,
@@ -73,9 +70,8 @@ export function wishFamilies(
 }
 
 /**
- * A wishlist game's own page, turned the same way: the dots and arrows over
- * its art go to the family's other games' pages, replacing the entry so the
- * back link still leaves the wishlist. `current` is the id of the page open.
+ * A wish page's family pager: replaces history, so Back still leaves the wishlist. `current` is the
+ * open id.
  */
 export function useWishPageRoute(pages: readonly WishlistItem[], current: string): PagerControls {
   const navigate = useNavigate();

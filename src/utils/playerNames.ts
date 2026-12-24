@@ -1,8 +1,6 @@
 /**
- * The names of the people a phone plays with (#626), as pure helpers over the
- * list `src/client/playerNames.ts` keeps in localStorage: newest first, one
- * entry a person whatever the case, at most 24 names of at most 24
- * characters each (a name box's `maxLength`).
+ * Phone's player names (#626), pure, over client/playerNames.ts: newest first, one per person
+ * ignoring case, 24 names of 24 characters (`maxLength`).
  */
 
 /** How many names are kept; the oldest drops off. */
@@ -18,9 +16,8 @@ export const nameKey = (name: string): string => name.trim().normalize('NFC').to
 export const sameName = (a: string, b: string): boolean => nameKey(a) === nameKey(b);
 
 /**
- * The list with `names` put in front, in the order given: each trimmed, a
- * blank one skipped, an earlier entry for the same person dropped (the new
- * spelling wins), and the list cut to the newest `KEPT_NAMES`.
+ * Puts `names` first: trimmed, blanks skipped, same person replaced (new spelling), cut to
+ * `KEPT_NAMES`.
  */
 export function mergeNames(list: readonly string[], names: readonly string[]): string[] {
   const front: string[] = [];
@@ -36,11 +33,7 @@ export function mergeNames(list: readonly string[], names: readonly string[]): s
 /** The list without that person's name. */
 export const withoutName = (list: readonly string[], name: string): string[] => list.filter((n) => !sameName(n, name));
 
-/**
- * What's stored, as a list: anything that isn't an array gives none, and an
- * item that isn't a name we'd keep (not a string, blank, too long, a repeat)
- * is dropped, never cut, since cutting can split an emoji in two.
- */
+/** The stored list; invalid items are dropped, never cut, which could split an emoji. */
 export function readNames(stored: unknown): string[] {
   if (!Array.isArray(stored)) return [];
   const kept: string[] = [];
@@ -57,10 +50,7 @@ export function readNames(stored: unknown): string[] {
 /** How many seats' default names a value is checked against: more than any table has. */
 const SEATS_CHECKED = 64;
 
-/**
- * Whether a box holds a seat's default name ("Player 2"), any seat's: a pad
- * that drops a seat moves the rest up, so box 1 can hold "Player 2".
- */
+/** Whether a box holds any seat's default ("Player 2"), since dropping seats shifts names up. */
 export const isDefaultName = (value: string, placeholder: (index: number) => string): boolean =>
   Array.from({ length: SEATS_CHECKED }, (_, i) => placeholder(i)).some((p) => sameName(value, p));
 
@@ -69,9 +59,8 @@ export const isTyped = (value: string, placeholder: (index: number) => string): 
   value.trim() !== '' && !isDefaultName(value, placeholder);
 
 /**
- * The names to offer under a box: those not already in a seat, and, once
- * the box holds a typed name, only those that start with it (case aside).
- * A box's own name is a seat's too, so it is never offered back to it.
+ * Names not already seated (including the box's own); once typed, only prefix matches, ignoring
+ * case.
  */
 export function namesToOffer(
   list: readonly string[],

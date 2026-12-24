@@ -1,6 +1,5 @@
-// Places at the end of a game, for the score pads past 7 Wonders (which
-// keeps its own, utils/sevenWonders.ts): by total, then by the game's
-// tie-breaks in turn, players level on all of them sharing the place.
+// Places for score pads besides 7 Wonders (utils/sevenWonders.ts): total, then tie-breaks; all
+// level shares.
 
 /** A tie-break: what it's called in a note, and each player's value, more being better. */
 export interface TieBreak {
@@ -12,10 +11,8 @@ export interface TieBreak {
 }
 
 /**
- * Each player's place, 1 for the winner, by `totals` (more being better;
- * pass them negated where the lowest wins), then each tie-break in turn.
- * Players level on everything share the place, and the next place skips
- * as many ("1st, 1st, 3rd").
+ * Places from `totals` (higher better; negate if lowest wins), then tie-breaks. Ties share and skip
+ * ("1st, 1st, 3rd").
  */
 export function places(totals: readonly number[], breaks: readonly TieBreak[] = []): number[] {
   const keys = totals.map((total, i) => [total, ...breaks.map((b) => b.values[i])]);
@@ -38,11 +35,8 @@ export function ordinal(n: number): string {
 }
 
 /**
- * One sentence for each total two or more players share, saying which
- * tie-break settled it, or that none did. `shown` is each total as the
- * sheet shows it ("98 points"); `shared` ends the sentence for a tie no
- * tie-break here settles, given the place ("1st"), for a game that settles
- * it on something the pad doesn't count.
+ * A sentence per shared total on which tie-break settled it. `shown` is displayed totals; `shared`
+ * ends unsettled ties, given the place, for uncounted rules.
  */
 export function tieNotes(
   players: readonly string[],

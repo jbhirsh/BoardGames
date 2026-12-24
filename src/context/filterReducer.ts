@@ -56,10 +56,8 @@ export function filterReducer(state: FilterState, action: FilterAction): FilterS
       return { ...state, view: action.payload };
     case 'SET_COLLECTION': {
       const collection = action.payload;
-      // A sort the other list can't do gives way: the base sort (the
-      // wishlist's votes) to the default order, and a column sort (the
-      // collection's difficulty) to the base sort it was on. A column sort
-      // the list can do comes along, as it does for any base sort.
+      // A sort the other list lacks falls back: wishlist votes to default, collection difficulty to
+      // its base sort. Supported column sorts carry over.
       const baseSort = sortAllowed(state.baseSort, collection) ? state.baseSort : initialFilterState.baseSort;
       const sort = sortAllowed(state.sort, collection) ? state.sort : baseSort;
       return { ...state, collection, sort, baseSort };
@@ -71,8 +69,7 @@ export function filterReducer(state: FilterState, action: FilterAction): FilterS
     case 'HYDRATE':
       return action.payload;
     case 'CLEAR_ALL':
-      // Every filter and the keyword mode go back to the start, and a column
-      // sort to its base; the sort, view and list stay as chosen.
+      // Reset filters and keyword mode, column sorts to base; keep sort, view and list.
       return { ...clearFilters(state), keywordMode: initialFilterState.keywordMode, sort: state.baseSort };
     default:
       return state;

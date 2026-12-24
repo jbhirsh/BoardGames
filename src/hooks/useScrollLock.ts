@@ -1,26 +1,16 @@
 import { useEffect } from 'react';
 
 /**
- * Holds the page still under a modal: the body is pinned in place, which
- * iOS Safari needs (overflow:hidden alone still scrolls it), and the scroll
- * position is put back on close. Pinning with position:fixed drops the
- * document's scroll offset, hence the top offset and the restore. A modal
- * that navigates away closes first (flushSync), so the offset is back by
- * the time the router saves it for Back.
- *
- * Locks nest (a sheet opens over a sheet): only the first pins the page and
- * only the last to let go puts it back. A second lock would read the pinned
- * page's scroll as 0 and throw the page to the top behind the sheet.
+ * Pins the body under modals (iOS scrolls despite overflow:hidden), restoring scroll on close.
+ * Navigating modals close first (flushSync) so the router saves it. Locks nest; only first pins and
+ * last restores, else scroll reads 0.
  */
 let locks = 0;
 let restore: (() => void) | null = null;
 
 /**
- * Lets the page go now, the lock's own release put forward: for a link inside
- * the modal that navigates away while the modal stays open (its state is what
- * Back finds again). The router reads the scroll offset as the link is
- * followed, and a pinned page reads 0, so Back would come back to the top.
- * A no-op when nothing is locked.
+ * Releases early, for links navigating away while the modal stays open: a pinned page reads scroll
+ * 0, losing Back's place. No-op unlocked.
  */
 export function releaseScrollLock() {
   restore?.();
@@ -32,8 +22,7 @@ export function useScrollLock(open: boolean) {
     if (!open) return;
     if (locks++ === 0) {
       const scrollY = window.scrollY;
-      // The page's own scrollbar goes with the pin; the body keeps its width
-      // less the bar's, or the page behind widens and its text re-wraps.
+      // The scrollbar goes with the pin; keep body width so text doesn't re-wrap.
       const bar = window.innerWidth - document.documentElement.clientWidth;
       const { overflow, position, top, width } = document.body.style;
       Object.assign(document.body.style, {

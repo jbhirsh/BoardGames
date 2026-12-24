@@ -25,8 +25,8 @@ export function RuleHelperToggle({ open, onClick }: { open: boolean; onClick: ()
 }
 
 /**
- * The Rule Helper card (#624): How to play, Setup and Game end as tabs of one
- * card (a game has the tabs it has cards for). Asking the AI is the page's floating pill, not a tab.
+ * The Rule Helper card (#624): How to play, Setup and Game end tabs, those the game has. Ask AI is
+ * the floating pill, not a tab.
  */
 export default function RuleHelper({
   tabs,

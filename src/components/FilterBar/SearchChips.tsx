@@ -2,9 +2,8 @@ import { useFilter } from '../../context/useFilter';
 import { parseSearch } from '../../utils/searchQuery';
 
 /**
- * The parts of the search the lists understood besides game names (a keyword, a
- * player count, a time), one small chip each, so a typed "party 4 players"
- * shows what it is filtering by. Nothing renders while there are none.
+ * Chips for what a search matched beyond names (keyword, players, time). None,
+ * nothing.
  */
 export default function SearchChips() {
   const { state } = useFilter();

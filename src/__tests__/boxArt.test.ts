@@ -13,10 +13,8 @@ import {
   toBoxArt,
 } from '../../api/_lib/boxArt';
 
-// Fetching a moved game's box art from BoardGameGeek and cutting it as the
-// site's: where its full-size picture is, the address checks, the requests'
-// limits (with a fake fetch, no network), how the store's errors are sorted,
-// and the cut, with the real sharp (coverArt.test.ts tests the cut itself).
+// Fetching and cutting a moved game's box art: picture URL, address checks,
+// limits (fake fetch), store errors, real sharp.
 
 const THUMB = 'https://cf.geekdo-images.com/abc__thumb/img/sig=/fit-in/200x150/filters:strip_icc()/pic123.jpg';
 const LARGE = 'https://cf.geekdo-images.com/abc__large/img/sig=/fit-in/1024x1024/filters:no_upscale()/pic123.jpg';

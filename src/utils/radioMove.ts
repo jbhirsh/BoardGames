@@ -1,6 +1,4 @@
-// Arrow-key movement in a radio group (the dropdowns' RadioOptions, the
-// theme toggle): the arrows step to the next or previous option, wrapping
-// at either end, and Home and End go to the first and last.
+// Radio group arrows (RadioOptions, theme toggle): step with wrapping; Home and End jump.
 
 const MOVES: Record<string, (i: number, n: number) => number> = {
   ArrowDown: (i, n) => (i + 1) % n,

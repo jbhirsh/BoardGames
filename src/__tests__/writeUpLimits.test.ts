@@ -3,9 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { sectionsProblem } from '../../api/_lib/writeUp';
 import { BODY_MAX, HEADING_MAX, SECTIONS_MAX, SECTIONS_MIN } from '../data/writeUpLimits';
 
-// The write-up sheet's limits (src/data/writeUpLimits.ts) are written twice,
-// as api and src can't import each other: held here to the API's own check,
-// at each limit and one past it.
+// Write-up limits are written twice; both tested at each limit and one past.
 
 const section = (i: number, heading = `Heading ${i}`, body = 'Some text.') => ({ heading, body });
 const many = (n: number) => Array.from({ length: n }, (_, i) => section(i));

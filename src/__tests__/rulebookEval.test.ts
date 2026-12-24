@@ -5,10 +5,8 @@ import { blindSearch, parseSelection, realDeps } from '../../eval/find-rulebook/
 import { classify, overlap, tally } from '../../eval/find-rulebook/overlap';
 import { isSameGame, realJudge, sameGamePrompt } from '../../eval/find-rulebook/sameGame';
 
-// The blind rulebook eval's measure (eval/find-rulebook): how much of the stored
-// rulebook a found copy holds, what outcome that is, and the search over a
-// fake model, fetch and extractor. The run itself is real Claude calls and
-// is only done by hand.
+// The blind rulebook eval's measure and outcomes, and search over fakes. Real
+// runs are manual.
 
 const BOOK =
   'Each player draws five cards and plays one card to an expedition each turn until the deck runs out. '.repeat(3);

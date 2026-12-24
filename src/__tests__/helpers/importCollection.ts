@@ -4,20 +4,16 @@ import { games, rulebooks, subGames } from '../../../api/_db/schema';
 import { artPath, contentHash } from '../../../api/_lib/blobFiles';
 
 /**
- * What the indexing run records for a collection (scripts/index-files.ts),
- * made up from the ids: each game's art at the path its made-up picture
- * hashes to, each rulebook a size and hash of its own. Tests that read the
- * files' addresses import with it; the rest see the collection as it is
- * straight after the migration, before anything is indexed.
+ * What indexing records, faked from ids: art paths by picture hash,
+ * rulebook size and hash. Tests needing file addresses import it; others
+ * see the unindexed collection.
  */
 export const indexedHash = (what: string): string => contentHash(new TextEncoder().encode(what));
 export const indexedSize = (key: string): number => 1000 + key.length;
 
 /**
- * Writes a collection into a test database as rows, the way the one-off
- * import wrote production's (#376): its games into `games`, the games inside
- * them into `sub_games` and their rulebooks into `rulebooks`, each list in
- * the seed's order. The import itself was run by hand and is not in the repo.
+ * Writes a collection as the hand-run one-off import did (#376; not in repo):
+ * games, sub_games, rulebooks, in seed order.
  */
 export async function importCollection(
   db: LibSQLDatabase,

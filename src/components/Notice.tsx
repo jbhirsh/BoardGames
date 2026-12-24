@@ -12,13 +12,8 @@ const toneClasses: Record<NoticeTone, string> = {
 };
 
 /**
- * The site's one-line message: what happened, in the tone's colours (the
- * --color-info-, -warn- and -danger- tokens in index.css) with an icon, so colour
- * is never the only signal, and an optional action. Announced politely, or
- * at once for an error; `live` false leaves that to a live region around
- * it, which would otherwise announce it a second time. Under 28rem wide an action sits on a line of its own, as wide as the notice, and the icon and words above it are centred together. Use it rather than
- * a one-off coloured box: noticeTokens.test.ts holds its tokens to 4.5:1 in
- * both themes.
+ * The one-line message: tone color and icon (not color alone), optional action. Polite, or at once for errors; `live`
+ * false defers to an outer region. Use it, not one-off boxes (noticeTokens.test.ts).
  */
 export default function Notice({
   tone,

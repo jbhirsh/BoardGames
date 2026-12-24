@@ -17,19 +17,11 @@ import PickerSheet from './PickerSheet';
 import { tapTargetClass } from './sharedClasses';
 
 /**
- * The owner's choice of a game's box art (#408): a strip of the English
- * editions BoardGameGeek lists for it, then a square preview to frame the
- * chosen cover in, as the server will cut it (api/_lib/coverArt.ts, by the
- * rule in utils/boxArtPlacement.ts). Drag the preview to move the cover, or
- * use the arrow keys; − and + (or the +/- keys) zoom from the whole cover with
- * a border, through filling the square, to twice that. Nothing is picked until
- * the owner picks: without a pick the game keeps today's art, and `onChange`
- * says null. A cover that can't be listed (none, or BoardGameGeek not
- * answering) says so and leaves the form as it was.
- *
- * The border's colour is the cover's own outer ring, which the server reads
- * when it cuts (the browser can't read a cross-origin picture's pixels), so
- * the preview shows a neutral tone and says so.
+ * The owner picks box art (#408): an English edition, framed as the server
+ * cuts it (coverArt.ts, boxArtPlacement.ts). Drag or arrows move; −/+ zoom
+ * from bordered to twice fill. No pick keeps today's art (`onChange` null).
+ * The border is the cover's outer ring, read server-side (cross-origin), so
+ * preview is neutral.
  */
 
 type Covers = { kind: 'loading' } | { kind: 'ready'; covers: BoxArtCover[] } | { kind: 'none' } | { kind: 'failed' };
@@ -92,8 +84,7 @@ function Picker({ bggId, name, onChange, open, onClose, onCover }: Props & { bgg
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [place, setPlace] = useState<Place>({ zoom: FILL_ZOOM, x: 0.5, y: 0.5 });
   const uid = useId();
-  // Which cover the placement was last set for: reopening the sheet remounts the preview, whose
-  // load must not put a framed cover back to its start.
+  // The cover last placed: reopening remounts the preview, whose load mustn't reset framing.
   const placedFor = useRef<number | null>(null);
   const onCoverRef = useRef(onCover);
   useEffect(() => {
@@ -118,8 +109,8 @@ function Picker({ bggId, name, onChange, open, onClose, onCover }: Props & { bgg
   }, [bggId, attempt]);
 
   useEffect(() => {
-    // Nothing is reported until the picture's size is known and the start placement is set: until
-    // then the owner can't see the frame, so a save must not send one.
+    // Nothing reports until size and start placement are set, so a save can't send unseen
+    // framing.
     onChangeRef.current(selected && size ? { imageId: selected.imageId, ...tidy(place) } : null);
   }, [selected, size, place]);
 

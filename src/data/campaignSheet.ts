@@ -1,11 +1,7 @@
 /**
- * The campaign sheet's lists for Dungeon Crawler Carl: Unstoppable: the paper
- * sheet the rulebook has players keep in pencil (p. 4, 19 and 20), as data the
- * pad (components/CampaignSheetPad.tsx) picks from, so nothing is typed but
- * the party name. Read from the owner's photos of the cards, floor mats and
- * the sheet's second side; the pad's rules are utils/campaignSheet.ts.
- *
- * The box holds the first 3 floors (p. 20), so a campaign is 3 floors long.
+ * Dungeon Crawler Carl: Unstoppable's campaign sheet lists (rulebook p. 4, 19, 20; owner's photos).
+ * CampaignSheetPad picks from them, so only the party name is typed. Rules are in
+ * utils/campaignSheet.ts. The box holds 3 floors (p. 20).
  */
 import type { CampaignGameId } from './scoreCalculators';
 
@@ -111,7 +107,7 @@ export const ACHIEVEMENTS: readonly (readonly XpItem[])[] = [
   ],
 ];
 
-/** The boss cards (Floors 1 and 2) and quest cards (Floor 3) that give XP on a cleared floor, from their reward sides. */
+/** Floor 1–2 boss and Floor 3 quest cards giving XP when cleared (reward sides). */
 export const BOSSES: readonly (readonly XpItem[])[] = [
   [
     { name: 'Juicer', xp: 1 },

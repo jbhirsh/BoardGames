@@ -9,8 +9,8 @@ import { TABBED } from './helpers/tabbed';
 import type { Game } from '../data/types';
 import { CollectionFixture } from './helpers/GamesFixture';
 
-// pdf.js needs a real browser (PdfReader.test.tsx covers the reader): a
-// stand-in that says what it was asked to show, and fails when told to.
+// A pdf.js stand-in (PdfReader.test.tsx covers the reader): records
+// requests, fails on cue.
 const reader = vi.hoisted(() => ({ fails: false }));
 vi.mock('../components/PdfReader', async () => {
   const { useEffect } = await import('react');
@@ -62,7 +62,7 @@ function renderRules(path: string, collection: Game[] = TABBED) {
   return router;
 }
 
-/** The Setup tab of the Rule Helper card, which this opens first if it is closed (the first thing a visit does to reach the card). */
+/** The Rule Helper's Setup tab, opening the card first if closed. */
 const setupButton = () => {
   const toggle = screen.queryByRole('button', { name: 'Rule Helper' });
   if (toggle) fireEvent.click(toggle);
@@ -306,7 +306,7 @@ describe('the setup card on the rules page', () => {
     fireEvent.click(setupButton());
     fireEvent.click(screen.getByRole('button', { name: 'Show steps' }));
     expect(boxes().every((b) => b.getAttribute('aria-checked') === 'true')).toBe(true);
-    // Two players has one more line and its own token count, so it isn't done: only the lines that don't change stay ticked.
+    // Two players adds a line and token count, so only unchanged lines stay ticked.
     cleanupAndRender('/rules/love-letter?p=2');
     fireEvent.click(setupButton());
     expect(boxes().filter((b) => b.getAttribute('aria-checked') === 'true')).toHaveLength(5);

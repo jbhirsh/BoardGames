@@ -18,10 +18,9 @@ import {
 import { authAccount, authPasskey, authSession, authUser } from '../../api/_db/schema';
 import { testDb, type TestDb } from './helpers/testDb';
 
-// Better Auth in process (api/_auth.ts) against a migrated database: the
-// tables the committed migrations build are the ones it writes, every flow
-// the app uses works through them, and the owner check reads its sessions.
-// Google's token endpoint is faked; WebAuthn's verification is mocked.
+// Better Auth (api/_auth.ts) on a migrated database: migration tables
+// match, app flows work, owner check reads sessions. Google's tokens and
+// WebAuthn verification are faked.
 
 const webauthn = vi.hoisted(() => ({
   verifyRegistrationResponse: vi.fn(),

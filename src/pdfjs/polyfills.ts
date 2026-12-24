@@ -1,6 +1,5 @@
-// pdf.js's modern build calls a few JavaScript methods newer than many
-// phones' browsers. These stand in for exactly those, and only where a
-// browser doesn't have them; the page and pdf.js's worker both import this.
+// Stand-ins for the few newer JS methods pdf.js's modern build needs on older phones, imported by
+// page and worker.
 
 type Upsert = {
   has(key: unknown): boolean;

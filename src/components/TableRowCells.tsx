@@ -31,10 +31,9 @@ interface CellsProps {
   kw: KeywordId[];
   awards?: Award[];
   /**
-   * The collection's difficulty column, after duration (`GamesTableHead`'s
-   * `difficulty`); left out entirely when undefined, as in the wishlist. `null` keeps
-   * the cell but leaves it empty (a version shown in its game's row has no weight
-   * of its own), so the columns after it stay under their headers.
+   * The collection's difficulty column, after duration (`GamesTableHead`'s `difficulty`); omitted
+   * when undefined (wishlist). `null` keeps an empty cell (a nested version has no weight), so
+   * later columns align.
    */
   difficulty?: Pick<Filterable, 'weight' | 'subgames'> | null;
   /** Any list-specific cell, slotted in before the actions cell to match `GamesTableHead`. */
@@ -75,11 +74,8 @@ export default function TableRowCells({
   const dispatch = useFilterDispatch();
   const budget = budgetFor(mins);
   const label = difficulty ? difficultyOf(difficulty) : null;
-  // The add-ons tag and, for a game with no art to carry its mark, the award count close the description, on its last
-  // line when there is room, so the name column holds only names. They go
-  // in the description column and again in the copy folded under the name
-  // for narrow widths; CSS shows one of the two. A plain space comes
-  // before them, so if they wrap they start flush on their own line.
+  // The add-ons tag and, without art, award count end the description, keeping the name column names only. Duplicated
+  // under the name for narrow widths; CSS shows one. A plain space lets wraps start flush.
   const badges = (
     <span className="row-badges whitespace-nowrap *:align-[1px] empty:hidden [&>*+*]:ml-1.5">
       {!img && <AwardsBadge itemName={name} awards={awards} />}
@@ -173,7 +169,7 @@ export default function TableRowCells({
         {short} {badges}
       </td>
       <td className={`col-hide col-tags col-kw ${cellClass(isOpen)} hidden sm:table-cell`}>
-        {/* w-0 with min-w-full: the row fills whatever width the Keywords column is given, and adds none of its own to it. */}
+        {/* w-0 min-w-full: fill the Keywords column without adding width. */}
         <div className="w-0 min-w-full">
           <KeywordRow tiny grid keywords={kw} className="w-full" />
         </div>

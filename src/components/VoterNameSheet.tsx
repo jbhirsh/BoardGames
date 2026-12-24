@@ -4,8 +4,8 @@ import SheetFrame from './SheetFrame';
 import { sheetFieldClass, sheetMainClass, sheetQuietClass } from './formClasses';
 
 /**
- * "Who's voting?": asks a friend's first name at their first tick (the
- * remembered one is prefilled) in one short box above two equal buttons. Not now drops the tick.
+ * "Who's voting?": asks a first name at the first tick (prefilled if remembered). Not now drops the
+ * tick.
  */
 export default function VoterNameSheet({
   initial,

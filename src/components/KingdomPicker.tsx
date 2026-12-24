@@ -19,12 +19,9 @@ import { setupClass } from './scorePadClasses';
 import { menuRowClass } from './timerClasses';
 
 /**
- * The Kingdom picker, shown in the Choose Kingdom cards pop-up of Dominion's
- * setup card: every Kingdom card of the sets in play as little cards, tapped to
- * pick the ten in this game's Supply, or dealt at random (any ten, or spread
- * over the cost bands). The picker holds picks only; the pad scores the picked
- * cards that score points. Sort and View change how the cards are listed, and
- * `onlyChosen` lists just the picked ones.
+ * Dominion's Kingdom picker on the setup card: tap ten, or deal (random or by
+ * cost). The pad scores scoring picks. Sort, View and `onlyChosen` change the
+ * listing.
  */
 
 const SETS: readonly { set: DominionSet; label: string }[] = [
@@ -40,7 +37,7 @@ const VIEWS: readonly { view: KingdomView; label: string }[] = [
   { view: 'both', label: 'Icons + descriptions' },
 ];
 
-/** A tile's words show from the tablet up; on a phone its icon says it and the words stay for a screen reader. */
+/** Words show from tablet up; phones use icons, with screen-reader words. */
 const tileLabelClass = 'sr-only sm:not-sr-only';
 const tileClass =
   'flex h-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-control border px-0.5 py-1 text-center text-[12px] leading-[1.15] font-medium text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue sm:h-13.5';
@@ -69,7 +66,7 @@ function Glyph({ children }: { children: ReactNode }) {
 
 const pillsOf = (c: KingdomCardInfo): Pill[] => c.rows.flat().filter((p): p is Pill => typeof p !== 'string');
 
-/** A note's words "trash", "card" and "Action" drawn as the icons the pills use (the words stay for a screen reader). */
+/** "trash", "card" and "Action" as pill icons; words stay for screen readers. */
 function NoteText({ text }: { text: string }) {
   return (
     <>
@@ -145,7 +142,7 @@ function ShortBody({ info }: { info: KingdomCardInfo }) {
   );
 }
 
-/** Each pill with its sentence beside it, split down the middle of the card: the pills right-aligned to the line, the sentences left-aligned from it and wrapping, each pill centered on its sentence. */
+/** Pills right-aligned and sentences left-aligned on a middle line, each centered. */
 function LongBody({ info }: { info: KingdomCardInfo }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3">
@@ -223,7 +220,7 @@ function KingdomCardTile({
   );
 }
 
-/** How many columns of the icons view a card takes: two on a phone where a pill is too wide for one, and always for a row of four pills. */
+/** Icon view columns: two where a phone pill is too wide; four-pill rows always. */
 const spanClass = (info: KingdomCardInfo, view: KingdomView): string => {
   if (view !== 'icons') return '';
   if (info.wide) return 'col-span-2';

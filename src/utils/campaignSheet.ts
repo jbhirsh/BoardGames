@@ -1,7 +1,5 @@
-// The campaign sheet's rules for Dungeon Crawler Carl: Unstoppable
-// (components/CampaignSheetPad.tsx draws it; the lists are data/campaignSheet.ts).
-// A floor's score is the XP of what was ticked on it, a defeat takes 3 off the
-// campaign score, benefits spend XP (rulebook p. 19 and 20). Pure: no storage.
+// Campaign sheet rules for Dungeon Crawler Carl (CampaignSheetPad, data/campaignSheet.ts). Floor
+// score is ticked XP, defeat is −3, benefits spend XP (p. 19, 20). Pure.
 import {
   ACHIEVEMENTS,
   BOSSES,
@@ -114,7 +112,7 @@ export const spendableXp = (c: Campaign): number => earnedXp(c) - spentXp(c);
 
 const defeatsTotal = (c: Campaign): number => c.floors.reduce((total, f) => total + f.defeats, 0);
 
-/** The campaign score so far: floor scores, minus 3 a defeat (p. 20), plus the difficulty's XP once every floor is done. */
+/** Campaign score: floor scores, −3 per defeat (p. 20), plus difficulty XP when all floors done. */
 export function campaignScore(c: Campaign): number {
   const bonus = isComplete(c) ? DIFFICULTIES[c.difficulty].xp : 0;
   return earnedXp(c) - 3 * defeatsTotal(c) + bonus;
@@ -164,7 +162,7 @@ const isUpgrade = (v: unknown): v is Upgrade =>
   isInt(v.benefit, 0, UPGRADE_BENEFITS.length - 1) &&
   isInt(v.gold, 0, MAX_UPGRADE_GOLD);
 
-/** What a saved campaign could have been written as, or a fresh one: anything else (a changed shape, hand-edited text) is dropped. */
+/** A valid saved campaign, else fresh: changed shapes or hand edits are dropped. */
 export function loadCampaign(saved: unknown): Campaign {
   if (!isObject(saved) || saved.v !== 1) return freshCampaign();
   const { name, difficulty, two, solo, crawlers, floors, once, upgrades } = saved;

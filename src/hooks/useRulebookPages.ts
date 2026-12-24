@@ -5,7 +5,10 @@ import { openDocument } from '../pdfjs/documents';
 export const PAGES_SHOWN = 20;
 const PAGE_WIDTH = 480;
 
-/** The first pages of a rulebook under review, drawn here in the owner's browser as small pictures (#503): the site's function never opens the stranger's PDF. */
+/**
+ * A reviewed rulebook's first pages, drawn small in the owner's browser (#503): the server never opens the stranger's
+ * PDF.
+ */
 export interface RulebookPages {
   /** The pages drawn so far, each a data address. */
   pictures: string[];

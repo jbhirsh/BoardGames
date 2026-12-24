@@ -2,17 +2,9 @@ import { KW } from './keywords';
 import { deckIconEdge, deckIconUrl } from './deckIcons';
 import type { DetailSection, ExtraRulebook, Game, GroupId, KeywordId, SubGame, SubGameKind } from './types';
 
-// The collection as the games query answers it (Query.games's `collection`,
-// #290's part 4, in test-fixtures/game-room.fixture.json's shape), turned into the `Game`s the
-// page reads (GamesProvider, through utils/collectionAnswer.ts). Pure, and in
-// src/data so e2e may use it too. A game's box art and each rulebook's PDF
-// are in storage (#384), at the addresses the answer gives: a game or a
-// rulebook the indexing run hasn't seen yet has none (null, or absent from
-// an answer saved before the files moved), and the page shows it with no art
-// or no PDF, as a game on its way is. A keyword this build doesn't know (one
-// added since it was built) is left off, as the wishlist's are. The group and
-// kind are the API's, held to the same lists as the app's
-// (api/_db/collectionRules.ts).
+// Turns the games query's collection (#290, shaped like test-fixtures/game-room.fixture.json) into
+// `Game`s (utils/collectionAnswer.ts). Pure, for e2e too. Unindexed art and PDFs (#384) are null or
+// absent. Unknown keywords are dropped; groups and kinds match api/_db/collectionRules.ts.
 
 /** A rulebook tab as the answer lists it: a game's own has `sub` and `slug` null. */
 export interface AnsweredRulebook {
@@ -22,7 +14,7 @@ export interface AnsweredRulebook {
   /** A further rulebook's name. */
   slug: string | null;
   label: string | null;
-  /** Where its PDF is, its size in bytes and its hash; null before the indexing run, absent from an answer saved before the files moved. */
+  /** PDF address, size and hash; null before indexing, absent in pre-move answers. */
   url?: string | null;
   size?: number | null;
   hash?: string | null;
@@ -86,9 +78,8 @@ const changesOf = (book: AnsweredRulebook) =>
   book.changes ? { changes: book.changes.map(({ says, use }) => ({ says, use })) } : {};
 
 /**
- * A game's or a game inside one's rulebooks (`sub` null for the game's own),
- * as `Game` holds them: only those the answer gives a PDF for, as a tab with
- * no file would open nothing.
+ * A game's (`sub` null) or inner game's rulebooks, only those with PDFs, as fileless tabs open
+ * nothing.
  */
 export function rulesOf(
   books: AnsweredRulebook[],
@@ -164,7 +155,7 @@ export function collectionGame(g: AnsweredGame): Game {
     group: g.group,
     detail: g.detail,
     ...(g.bggSummary ? { bggSummary: true } : {}),
-    // A game on its way has the field, empty when it has no due label (the owner may leave it out).
+    // A coming game has the field, empty without a due label.
     ...(g.status === 'ARRIVING' ? { arriving: g.arriving ?? '' } : {}),
     ...(g.houseRules.length > 0 ? { houseRules: g.houseRules } : {}),
     ...rulesOf(g.rulebooks, null),

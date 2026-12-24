@@ -3,11 +3,7 @@ import type { CollectionMode, FilterState, Game, KeywordId, ViewMode, WishlistIt
 import type { FilterAction } from './filterReducer';
 import type { GameGroup, TableFilter } from '../utils/filterGames';
 
-/**
- * The filter store is split by how often each part changes, so a component
- * re-renders only for what it reads: a search keystroke reaches the lists
- * and the bar, not the page around them or a card it leaves as it was.
- */
+/** Filter store split by change frequency, so components re-render only for what they read. */
 
 /** The state and the collection it leaves; changes with every filter change. */
 export interface FilterResults {
@@ -23,9 +19,8 @@ export interface FilterContextValue extends FilterResults {
 }
 
 /**
- * What one game's card or row shows of the filters: which of its games fit
- * the players and time, and which of its keywords light. Search, sort, view
- * and list leave it alone unless the search lights a keyword or puts one out.
+ * What one card or row shows of filters: fitting games and lit keywords. Search, sort, view and
+ * list don't change it unless keyword lighting changes.
  */
 export interface ItemFilter extends TableFilter {
   lit: ReadonlySet<KeywordId>;

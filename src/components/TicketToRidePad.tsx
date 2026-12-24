@@ -134,9 +134,7 @@ function Form({
         ))}
       </fieldset>
 
-      {/* The rule is above the group, not its border: a fieldset draws its
-          top border through the middle of its legend, so the line ran only
-          beside the heading. */}
+      {/* The rule is above the group: a fieldset's top border runs through its legend. */}
       <div className={dividedClass}>
         <fieldset className={groupClass}>
           <legend className={groupTitleClass}>
@@ -267,12 +265,9 @@ function Results({ map, players }: { map: TtrMap; players: TtrPlayer[] }) {
 }
 
 /**
- * Ticket to Ride's pad, for the map the table played (the US or Europe,
- * kept with the game; ?map=europe opens on Europe's). Each player counts their routes by length, the pad
- * turning them into points by the Route Scoring Table, adds each ticket
- * they kept as completed or missed, ticks the longest path bonus (every
- * player tied for it does), and in Europe counts the stations they never
- * built. Results ranks the table with the rulebook's tie-breaks.
+ * Ticket to Ride's pad for the US or Europe map (kept; ?map=europe). Players count routes by length,
+ * completed or missed tickets, longest path (ties all score), and Europe's unbuilt stations. Results
+ * apply rulebook tie-breaks.
  */
 export default function TicketToRidePad() {
   // The US map, or Europe's with ?map=europe (from Europe's rulebook page).

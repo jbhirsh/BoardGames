@@ -31,8 +31,8 @@ describe('vercel.json headers', () => {
   });
 
   it("leaves every other path, the page and the service worker among them, to Vercel's revalidating default", () => {
-    // index.html and sw.js keep their names across deploys, so any cache
-    // rule reaching them could hold a visitor on an old build.
+    // index.html and sw.js keep names, so cache rules on them could pin
+    // old builds.
     const cached = (config.headers ?? []).filter((rule) => cacheControl(rule) !== undefined);
     expect(cached.map((rule) => rule.source)).toEqual(['/assets/(.*)']);
   });
@@ -77,11 +77,9 @@ describe('vercel.json rewrites', () => {
 
 describe('vercel.json functions', () => {
   it('ships the one file the API reads at run time, from the working directory, beside its bundle', () => {
-    // api/_resolvers/index.ts reads the schema, which the bundle in
-    // api/_bundle/ doesn't name itself; the rules text is in the database
-    // (#384), not on disk. Approve's rulebook indexing reads the word lists
-    // (public/words) the same way, and reads a scan with tesseract.js, whose
-    // worker script and WebAssembly it loads by path, which tracing doesn't follow.
+    // _resolvers reads the schema, unnamed by the bundle; rules text is in the
+    // database (#384). Approve reads public/words and tesseract's worker and WASM
+    // by path, which tracing misses.
     expect(config.functions?.['api/graphql.ts']?.includeFiles).toBe(
       '{api/_schema.graphql,public/words/*,node_modules/tesseract.js/src/**,node_modules/tesseract.js-core/*.wasm}',
     );

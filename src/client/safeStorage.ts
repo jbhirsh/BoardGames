@@ -1,8 +1,5 @@
-// Web Storage that never throws. Reaching localStorage or sessionStorage can
-// fail: a SecurityError where site data is blocked (some private modes), a
-// QuotaExceededError when it is full, or no storage at all. Every caller
-// treats those the same way, as nothing stored and nothing remembered, so
-// they are caught here once.
+// Web Storage that never throws: blocked, full or missing storage reads as
+// nothing stored.
 
 export interface SafeStorage {
   /** The stored value, or null when there is none or storage can't be read. */
@@ -46,7 +43,7 @@ export const safeStorage = createSafeStorage(() => window.localStorage);
 /** sessionStorage, kept for the tab's session, which a reload outlives. */
 export const safeSessionStorage = createSafeStorage(() => window.sessionStorage);
 
-/** A SafeStorage that keeps what it is given in memory only: a preview of a pad plays in it, and never touches the saved game. */
+/** In-memory SafeStorage: pad previews never touch the saved game. */
 export function createMemoryStorage(): SafeStorage {
   const kept = new Map<string, string>();
   return {

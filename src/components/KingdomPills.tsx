@@ -9,15 +9,9 @@ import coin6 from '../assets/dominion/coin-6.png';
 import vpShield from '../assets/dominion/vp-shield.png';
 import type { IconName, Pill, Row, Token } from '../utils/kingdomCards';
 
-/**
- * The little pictures of a Dominion card's Kingdom row: the game's own
- * art where there is some (the card back, numbered coins, the Victory
- * shield), banner tiles in our own colours for the kinds of card that wear
- * one, and line icons drawn to match where there is no art. A pill is one bonus or effect; a row of them says
- * what a card does in a glance.
- */
+/** Dominion Kingdom pictures: game art, our banner tiles and line icons. A pill is one effect. */
 
-/** Darker and a little duller than the game's own art, so the rows sit quietly; milder on a dark page, where the full dim would vanish. */
+/** Duller than game art so rows sit quietly; milder in dark mode. */
 const tone = 'brightness-80 saturate-90 dark:brightness-75';
 
 const COINS = { 1: coin1, 2: coin2, 3: coin3, 4: coin4, 5: coin5, 6: coin6 } as const;
@@ -31,7 +25,7 @@ const NAME_CARDS = {
   gold: 'border-gold-edge bg-gold-card',
 } as const;
 
-/** Our own Estate, Duchy, Curse and treasure cards: the card's color with its name in the middle, in place of the game's banner art. */
+/** Our Estate, Duchy, Curse and treasure cards: color and name, instead of art. */
 function NameCard({ band }: { band: keyof typeof NAME_CARDS }) {
   return (
     <span

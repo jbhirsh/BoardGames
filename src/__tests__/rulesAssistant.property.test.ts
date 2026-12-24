@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { buildMessages, type ChatHistoryEntry } from '../../api/_lib/rulesAssistant';
 
-// The history is the browser's to send (the chat checks its shape and size,
-// not its text): any turns, any text, empty or blank included.
+// History comes from the browser (only shape and size are checked): any
+// text, even blank.
 
 const entry: fc.Arbitrary<ChatHistoryEntry> = fc.record({
   role: fc.constantFrom('user' as const, 'model' as const),

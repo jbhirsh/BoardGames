@@ -197,8 +197,8 @@ describe('filterGames', () => {
       short: 'Shed your hand.',
       yt: 'how to play president',
     };
-    // The deck's own summary would fit one player and a long game; it is
-    // never played on its own, so only its games may keep it.
+    // The deck's summary fits one long-game player, but only its games
+    // may keep it.
     const deck: Game = { ...longGame, name: 'Deck', slug: 'deck', min: 1, max: 1, subgames: [speed, president] };
     // A base game with an add-on is a game in its own right.
     const island: Game = {
@@ -332,11 +332,8 @@ describe('sortGames', () => {
   });
 
   it('sorts the real lists by play time as it did with the time bucket as a tie-break', () => {
-    // The sorts once broke equal times by the bucket (quick < medium <
-    // long), but the bucket is worked out from `mins`, so equal times share
-    // one and it never decided anything. Compared here against that old
-    // comparator on the collection and the wishlist, an unknown time among
-    // them.
+    // Sorts once tie-broke time by bucket, derived from `mins`, so it never
+    // mattered. Compared with that comparator, unknown times included.
     const RANK = { quick: 0, medium: 1, long: 2 } as const;
     const known = (m: number) => m || Number.MAX_SAFE_INTEGER;
     const rank = (m: number) => (m ? RANK[durationCategory(m)] : RANK.medium);
@@ -403,10 +400,8 @@ describe('filterWishlist', () => {
 });
 
 describe('sortItems ordering', () => {
-  // A fixture whose input order matches none of the sorted outputs, so a
-  // dropped branch (falling through to the group sort) or a no-op comparator
-  // can't pass by coincidence. Names, groups, minutes and seats are all
-  // deliberately out of step with one another.
+  // Input order matches no sorted output, so dropped branches or no-op
+  // comparators can't pass. All keys are out of step.
   const mk = (name: string, over: Partial<Game>): Game => ({ ...quickGame, name, slug: name.toLowerCase(), ...over });
   const bravo = mk('Bravo', { group: 'party', mins: 60, min: 2, max: 4 });
   const alpha = mk('Alpha', { group: 'coop', mins: 20, min: 2, max: 8 });
@@ -450,8 +445,7 @@ describe('sortItems ordering', () => {
   });
 
   it('players-desc sorts by min seats, then max seats, not by max alone', () => {
-    // Charlie (4-4) has the highest min but the lowest max, so it must lead;
-    // the 2-seat trio then orders by max 8 > 6 > 4.
+    // Charlie (4-4): highest min, lowest max, so leads; then max 8 > 6 > 4.
     expect(names(sortGames(input, 'players-desc'))).toEqual(['Charlie', 'Alpha', 'Delta', 'Bravo']);
   });
 
@@ -506,9 +500,8 @@ describe('groupItems', () => {
 });
 
 describe('groupGames', () => {
-  // How GridView and ListView grouped the filtered games themselves before
-  // the filter did it for them: every group in GROUP_ORDER with a game
-  // showing, each in the filtered order, or the filtered list as it is.
+  // The views' old grouping: GROUP_ORDER groups with showing games in
+  // filtered order, else the flat list.
   function viewsGrouping(games: Game[], state: FilterState) {
     if (!isGrouped(state)) return [{ key: null, items: games }];
     return GROUP_ORDER.filter((g) => games.some((gm) => gm.group === g)).map((key) => ({

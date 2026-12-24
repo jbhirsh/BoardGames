@@ -1,9 +1,9 @@
 /** The shapes of a setup card, as the page draws one (setupCardOf, in gameCards.ts, builds it from a stored card). */
 
-/** A line's words: plain text, a number that changes with the count, and `{ pick }`, whose words ("Pick a player") are a link to the game's picker, where the group chooses who does what the line says. */
+/** A line's words: text, count-varying numbers, `{ pick }` linking the picker. */
 export type SetupText = readonly (string | { n: string } | { pick: string })[];
 
-/** One place a line cites: a rulebook page, the rulebook's own words on it (marked in the reader) and, for a rulebook tab, the tab's slug. */
+/** One citation: rulebook page, its words (marked in reader), tab slug if a tab. */
 export interface Cite {
   page: number;
   /** The page a quote cut by a page break ends on (#594), always `page + 1`. */
@@ -12,7 +12,7 @@ export interface Cite {
   part?: string;
 }
 
-/** What a line carries of its sources: the first one's page, quote and tab, and the others (up to five) as `more`. */
+/** First source's page, quote and tab; up to five more as `more`. */
 export interface Cites {
   /** The rulebook tab's slug; undefined for the game's own. */
   part?: string;
@@ -54,16 +54,9 @@ export interface SetupCard {
    * page ("5–6 p.3"). A line of the game's own rulebook says only "p.3".
    */
   tags: Readonly<Record<string, string>>;
-  /**
-   * The card has a New players / Experienced choice (the rulebook sets the
-   * game up two ways): `lines` takes it as its second argument.
-   */
+  /** A New players / Experienced choice; `lines` takes it second. */
   levels?: boolean;
-  /**
-   * The card opens by itself with the count picker while no count is known:
-   * a game that is set up differently by its player count (Catan with its 5–6
-   * extension), so the page asks before it shows a setup.
-   */
+  /** Opens with the count picker while unknown, for count-dependent setups (Catan with 5–6). */
   asks?: boolean;
   lines: (players: number, experienced?: boolean) => SetupLine[];
 }

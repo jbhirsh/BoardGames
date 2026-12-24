@@ -5,7 +5,7 @@ import KeywordRow from '../components/KeywordRow';
 import { FilterProvider } from '../context/FilterContext';
 import type { KeywordId } from '../data/types';
 
-// Layout the way a browser would give it: a width for each pill (read while the row is in its natural state), the row's own width and padding, and the card that clips the "+N" bubble.
+// Fakes browser layout: pill widths (natural state), row width and padding, the clipping card.
 const WIDTHS: Record<string, number> = { 'quick-play': 30, 'card-game': 40, cooperative: 50 };
 const KEYS: KeywordId[] = ['cooperative', 'quick-play', 'card-game'];
 
@@ -368,7 +368,7 @@ describe('KeywordRow bubble', () => {
     const wrapper = (kw: string) => document.querySelector(`[data-kw="${kw}"]`)!;
 
     it('gives a pill wider than half the row a whole row, and the others half each', () => {
-      // 100 - 4 gap = two cells of 48: quick (30) and card-game (40) share the first row, cooperative (50) needs its own
+      // 100 - 4 gap = two 48 cells: quick and card-game share row one, cooperative alone.
       stub({ client: 100 });
       row({ grid: true });
       expect(rowEl().className).toContain('grid-cols-2');
@@ -398,15 +398,14 @@ describe('KeywordRow bubble', () => {
     });
 
     it('gives a "+N" alone on its row the whole of it', () => {
-      // Cell 48: family (60) is too wide for a half and the 2nd row is its own, so "+N" has nothing beside it.
+      // Cell 48: family (60) too wide for half; row two alone, so "+N" has nothing beside.
       stub({ client: 100, widths: { 'quick-play': 30, 'card-game': 30, family: 60, cooperative: 60 } });
       row({ grid: true, keywords: [...KEYS, 'family'] });
       expect(document.querySelector('[data-more]')!.className).toContain('col-span-2');
     });
 
     it('measures a pill against half the row less the gap between the columns', () => {
-      // Drawn shortest label first: quick, cards, family, cooperative. Cell 48: the 50px family pill is too wide for a half,
-      // so it takes row two with nothing after it, and the last pill is left to "+2".
+      // Shortest first. The 50px family pill exceeds cell 48, taking row two; the last goes to "+2".
       stub({ client: 100, widths: { 'quick-play': 30, 'card-game': 30, family: 50, cooperative: 30 } });
       row({ grid: true, keywords: [...KEYS, 'family'] });
       expect(pills()).toHaveLength(2);

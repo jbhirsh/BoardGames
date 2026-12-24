@@ -8,9 +8,8 @@ import { OWNER_COOKIE, testApi, type TestApi } from './helpers/api';
 import { importCollection } from './helpers/importCollection';
 import { curated, seed as seedRows } from './helpers/rows';
 
-// The tools Claude suggested for a collection game (#391), through the whole
-// API: read and dismissed by the owner alone, as JSON, on a collection game;
-// the store the run's tools job saves them with.
+// Suggested tools (#391) through the API: owner-only read and dismiss, JSON,
+// and the job's store.
 
 const COLLECTION = seed.collection as CollectionGame[];
 const LIST = `query($id: String!) { toolIdeas(id: $id) { id name does how why } }`;

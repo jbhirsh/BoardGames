@@ -11,9 +11,8 @@ import type { DurationFilter, KeywordId } from '../../data/types';
 import type { ReactNode } from 'react';
 import { useEffect, useId, useState } from 'react';
 
-// The filter bar's choices, drawn once for both homes: the dropdowns on a
-// wide screen, which close on a pick, and the phone's filter sheet, which
-// stays open until Done.
+// The filter choices, once for wide dropdowns (close on pick) and phone
+// sheet (until Done).
 
 interface PickProps {
   /** Called after a pick, e.g. to close the dropdown it came from. */
@@ -59,9 +58,9 @@ export function SortOptions({ onPicked }: PickProps) {
   );
 }
 
-/** The player count's input: a blue "Any" until a number is typed over it, or picked on the pad that opens from it. */
+/** A blue "Any" until a number is typed or picked on the pad. */
 export function PlayersInput({ className, id, onOpen }: { className: string; id?: string; onOpen?: () => void }) {
-  // With a pad of our own beside it (the desktop's), the system keypad stays away; the phone's sheet leaves it to iOS.
+  // With our desktop pad, hide the system keypad; phones leave it to iOS.
   const { state, dispatch } = useFilter();
   // A player count typed in the search stands in for the pill's while it is there.
   const named = parseSearch(state.search).players;
@@ -107,11 +106,7 @@ export function PlayersBox() {
   );
 }
 
-/**
- * One tile: the keyword's icon above its name. A tip says what the keyword
- * means: hover shows it with a mouse, a tap shows it (as well as choosing the
- * keyword) until a tap elsewhere.
- */
+/** A keyword tile: hover or tap shows its meaning tip (tap also chooses). */
 function KeywordTile({ id }: { id: KeywordId }) {
   const { state, dispatch } = useFilter();
   const sel = state.keywords.has(id);
@@ -182,9 +177,8 @@ export function MatchAllSwitch() {
 }
 
 /**
- * Every keyword in its labelled group. `fold` makes each group open and close
- * (the phone's sheet, all open to start, a count of the chosen ones beside a
- * closed title); without it the groups stand side by side (the desktop panel).
+ * Keywords by labelled group. `fold` makes groups collapsible with chosen
+ * counts (phone); else side by side.
  */
 export function KeywordGroups({ fold = false }: { fold?: boolean }) {
   const { state } = useFilter();

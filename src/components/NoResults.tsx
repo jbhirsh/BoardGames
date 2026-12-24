@@ -16,9 +16,8 @@ const plural = (n: number) => `${n} ${n === 1 ? 'game' : 'games'}`;
 const fit = (n: number) => (n === 1 ? 'fits' : 'fit');
 
 /**
- * Empty state shared by the collection views and the wishlist. It names the
- * filters that emptied the list and offers, for each one that would bring
- * results back on its own, a one-tap way to drop it.
+ * Empty state naming the emptying filters, with one-tap drops for those
+ * that restore results.
  */
 export default function NoResults({ kind }: Props) {
   const { state, dispatch: send, filteredGames } = useFilter();
@@ -40,8 +39,8 @@ export default function NoResults({ kind }: Props) {
   const options = relaxations(state, count).slice(0, 3);
   const otherCount = kind === 'games' ? filteredWishlist.length : filteredGames.length;
   const noun = kind === 'games' ? 'games' : 'wishlist games';
-  // Games on their way are listed under the collection, filters and all:
-  // when only those match, say so rather than seem to contradict them.
+  // If only arriving games (listed below) match, say so rather than seem
+  // contradictory.
   const arriving = kind === 'games' ? filterGames(comingSoon, state).length : 0;
 
   return (

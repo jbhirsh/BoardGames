@@ -5,10 +5,8 @@ import { DrizzleQueryError } from 'drizzle-orm';
 import { scrubText, scrubValue } from '../../api/_lib/scrub';
 import { filterTokens, withoutToken } from '../utils/emailedLinks';
 
-// The scrubs that keep personal data out of what reaches Sentry, over any
-// text a log line, a span's name or an address might hold: the API's logs'
-// (api/_lib/scrub.ts) and the browser's spans' and logs'
-// (src/utils/emailedLinks.ts, used by src/instrument.ts).
+// Scrubs of personal data for Sentry, over any text: the API's logs
+// (scrub.ts) and browser's (emailedLinks.ts).
 
 /** A link token's value as an emailed link carries one, or any run of URL-safe characters. */
 const token = fc.stringMatching(/^[A-Za-z0-9_~.%-]{1,40}$/);
@@ -84,9 +82,8 @@ describe('scrubText, for any text', () => {
 });
 
 describe('scrubText, on a long run with no address', () => {
-  // The pattern used to be tried from each character of a run, reading to its
-  // end each time: a 200,000-character run took about 20 s, past the test's own
-  // time limit, which reports it as a failure.
+  // The pattern once rescanned from each character: 200,000 took ~20s, over the
+  // test limit.
   it('scrubs a 200,000-character run in linear time', () => {
     const blob = 'a'.repeat(200_000);
     expect(scrubText(`${blob} and ${blob}@nowhere`)).toBe(`${blob} and ${blob}@nowhere`);
@@ -109,10 +106,8 @@ describe('scrubText, on a long run with no address', () => {
 });
 
 describe('scrubText, on a long line of failed-query openings', () => {
-  // Each `Failed query: ` used to be read to the line's end, plain and as an
-  // escaped JSON string, then given up: time by the square of the line's
-  // length, about 30 s for 600,000 characters, past the test's own time
-  // limit, which reports it as a failure.
+  // Each `Failed query: ` was once read to line end twice, quadratic: ~30s
+  // for 600,000 characters.
   it('scrubs a 600,000-character line in linear time', () => {
     for (const opening of ['Failed query: ', '\\Failed query: ']) {
       const line = opening.repeat(600_000 / opening.length);

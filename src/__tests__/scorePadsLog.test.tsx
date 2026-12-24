@@ -10,9 +10,8 @@ import { SHELF } from './helpers/collection';
 import { fakeLog, savedPlayers } from './helpers/padLog';
 import { showResults, startPad } from './helpers/startPad';
 
-// The score page saving each pad's result to the owner's play log (#627):
-// only hers, only for a collection game, and with each pad's players, totals
-// and winners as the pad shows them.
+// Score page saves to the owner's play log (#627): owner only, collection
+// games, with shown players, totals, winners.
 
 vi.mock('../components/ConfirmSheet', () => ({
   useConfirm: () => ({

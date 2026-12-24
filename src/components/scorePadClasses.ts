@@ -2,13 +2,9 @@ import { padNextClass } from './formClasses';
 import { choiceChipClass, tapTargetClass } from './sharedClasses';
 
 /**
- * What the score pads share (PlayerScorePad, ScoreboardPad, ScoreInput and
- * the pads they hold): panels, rows of boxes, the table's own choices
- * (a map, a Kingdom), groups, choice buttons and the Results sheet.
- * Written for a phone first: every control is 44px or takes taps out to
- * 44px, and wider screens only add room. One spacing scale: 12px between
- * a form's rows and the pad's panels, 16px inside a panel on a phone
- * (20px wider), so every panel's content starts on one edge.
+ * Shared by the score pads: panels, box rows, table choices, groups, choice buttons, Results. Phone
+ * first: 44px controls or tap areas; wider only adds room. 12px between rows and panels, 16px
+ * inside (20px wider), aligning content.
  */
 
 const focusOutlineClass = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue';
@@ -25,11 +21,8 @@ export const labelClass = 'flex items-center gap-2 text-[14px] font-medium text-
 /** labelClass for a player's own box: its colour comes from the player's TEAM_TEXT instead. */
 export const playerLabelClass = 'flex items-center gap-2 text-[14px] font-medium';
 /**
- * A label's text and its muted notes. On a phone the notes are a quiet
- * second line under the name, so every row's name starts on one edge and
- * its notes on the next line, whatever their length; a wider screen has
- * them on the name's line, wrapping under it (in line with it) where the
- * row is too narrow.
+ * A label and muted notes. Phones: notes on a second line, aligning rows. Wider: same line,
+ * wrapping in line with it.
  */
 export const labelTextClass = 'flex flex-wrap items-baseline gap-x-3 max-sm:flex-col max-sm:items-start max-sm:gap-y-1';
 /** The notes on a label's second line: what one is worth, and what they come to. */
@@ -56,28 +49,17 @@ const inputClass = `min-h-11 ${boxFrameClass} ${boxTextClass} focus:border-blue 
 /** A name's box; the caller sets where its text sits and how wide it grows. */
 export const nameInputClass = `${inputClass} w-20 flex-1 px-2.5 py-2`;
 /**
- * A number box. No spin buttons: desktop browsers keep their width inside
- * the box (Chrome even while they're hidden), so centred numbers sat 7px
- * left of centre. Digits stop at the baseline, so they ride high in a box
- * centred on the font's whole line; the page measures the font and sets
- * the nudge (--digit-nudge, ScorePadFrame).
+ * A number box, without spin buttons: desktop browsers keep their width, even hidden in Chrome,
+ * shifting numbers 7px left. Digits ride high; --digit-nudge (ScorePadFrame) corrects for the font.
  */
 const numberClass =
   '[appearance:textfield] pt-[calc(8px+var(--digit-nudge,0px))] pb-[calc(8px-var(--digit-nudge,0px))] text-center [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none';
 /** A bare number box, without a unit; its width is the caller's. */
 export const numberInputClass = `${inputClass} ${numberClass} px-2.5`;
 /**
- * A score box with a unit is a wrapper drawn as the box, holding the
- * score's input sized to its text, a space and the unit: "7 coins" is one
- * line in the boxes' 16px, the unit muted, centred in the box as a group
- * and on the score's baseline. The input reaches across the whole box
- * (padding it gives back as negative margin, clipped by the box), and the
- * box is its label, so a tap anywhere in the box, its 2px border included,
- * lands in it (the unit lets taps through to the input under it): the
- * box's whole 44px is the tap area. 5.5em fits "99 coins" and "107 VP" with about 8px to spare a side
- * in the widest fallback font. Where the browser can't size the input to
- * its text, it is one ch per character (--chars; tabular digits are a ch
- * each).
+ * A unit box wraps an input sized to its text: "7 coins" centered on one baseline. The box labels
+ * the input, so all 44px taps. 5.5em fits "107 VP" in wide fonts. Without content sizing: --chars
+ * ch.
  */
 export const fieldClass = `sc-field block w-[5.5em] overflow-hidden text-center text-[16px] leading-[normal] whitespace-nowrap ${boxFrameClass} focus-within:border-blue focus-within:shadow-[0_0_0_3px_var(--color-blue-bg2)]`;
 /** The input inside a field (fieldClass). */
@@ -133,9 +115,8 @@ const ruledClass = 'border-b border-border';
 /** The category column stays put while the players' columns scroll. */
 const stickyClass = 'sticky left-0 z-1';
 /**
- * A player's name over their column. It may wrap, unlike the cells below: a pair's heading
- * ("Player 1 & Player 3") is wider than its column on a 402px phone, and would push the sheet
- * sideways.
+ * A player's column heading may wrap: a pair's ("Player 1 & Player 3") would overflow a 402px
+ * phone.
  */
 export const sheetHeadClass = `px-3 py-2.25 ${ruledClass} text-center align-bottom text-[14px] font-bold text-balance text-text`;
 /** The empty cell over the category column. */
@@ -163,7 +144,10 @@ export const sheetSubClass = 'block text-[12px] text-text3';
 /** How a tie was broken, under the sheet. */
 export const tieNoteClass = 'mt-3 text-[14px] text-text';
 
-/** The list of remembered names under a name box (#626): the app's dropdown panel, as wide as the box but never narrower than 224px, so a long name in a half-width box (Who goes first's menu) keeps its ×. It grows toward the middle: from the left column's left edge, or the right column's right edge (each seat is a `group/seat` in PlayerNames' two-column grid). */
+/**
+ * Remembered-names dropdown (#626): box width, at least 224px so long names keep their ×. It grows toward the middle
+ * from either column (`group/seat`, PlayerNames' grid).
+ */
 export const recentListClass =
   'absolute top-full z-10 mt-1 flex max-h-80 w-full min-w-56 flex-col overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-1 shadow-(--shadow-md) group-odd/seat:left-0 group-even/seat:right-0';
 /** One remembered name's row: the name to pick, and its × to forget it. A long name wraps. */

@@ -8,9 +8,8 @@ import type { CollectionStatus } from '../data/types';
 import { GamesContext } from './gamesContextValue';
 
 /**
- * The answer as it may come: the network's, or the service worker's saved
- * copy, which a client from before the query carried the collection (or the
- * approved cards, #517) saved without it: no cards then, as none were approved.
+ * The answer, from network or service worker cache. Older clients saved it without collection or
+ * cards (#517): no cards, none approved.
  */
 type Answer = Omit<GamesQuery['games'], 'collection' | 'cards'> & {
   collection?: GamesQuery['games']['collection'];
@@ -24,21 +23,9 @@ interface Ask {
 }
 
 /**
- * The games query, for the whole app: the wishlist, the collection (the
- * shelf and Coming Soon, through utils/collectionAnswer.ts) and what
- * BoardGameGeek says of each game. Its first ask is the one main.tsx began
- * as the page loaded (client/gamesQuery.ts); it asks again on `reload()`,
- * for the network's answer, after the owner changes the wishlist or from a
- * Try again; and once more, as any page would, when the service worker
- * takes control of the page (`controllerchange`: it calls clients.claim()
- * once installed), so that a first visit, whose ask went past a worker not
- * yet in charge, has an answer saved for the next one offline.
- *
- * Until it answers nothing of it shows, and the collection is `loading`; a
- * failed answer settles it with nothing (`failed`, and the collection
- * `failed`), as does a saved answer without the collection, which must
- * read as "didn't load", never as no games. A failed later ask keeps what
- * the page already shows.
+ * The app-wide games query: wishlist, collection and BGG info. `reload()` after owner changes;
+ * again on `controllerchange`, so first visits save offline. Failure or a collection-less saved
+ * answer is `failed`, never no games.
  */
 export function GamesProvider({ children }: { children: ReactNode }) {
   const [answer, setAnswer] = useState<{ data: Answer | null; loaded: boolean }>({ data: null, loaded: false });

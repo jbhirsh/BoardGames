@@ -19,8 +19,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// A Server-Timing entry as RFC 9110 and the Server Timing spec allow: a
-// token, optionally `;dur=` and a non-negative decimal, and `;start=` too.
+// Server-Timing: a token, optional `;dur=` (non-negative) and `;start=`.
 const ENTRY = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+(;dur=\d+(\.\d)?)?(;start=\d+(\.\d)?)?$/;
 
 const duration = fc.oneof(

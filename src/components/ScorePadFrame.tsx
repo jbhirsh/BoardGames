@@ -5,9 +5,8 @@ import { digitNudge } from '../utils/digitNudge';
 import { useWakeLock } from '../hooks/useWakeLock';
 import PageHeader from './PageHeader';
 
-// The score boxes' digits, moved to the middle of the box for the font in
-// use. A hidden line in the boxes' font (16px) gives the layout's own
-// numbers: a zero-width block one cap high sits on the baseline.
+// Centers score digits for the current font: a hidden cap-high zero-width block on the baseline
+// gives layout numbers.
 function measureDigitNudge(): number {
   const line = document.createElement('div');
   line.style.cssText = 'position:absolute;visibility:hidden;font-size:16px;line-height:normal';
@@ -24,7 +23,7 @@ function measureDigitNudge(): number {
 interface Props {
   /** What the pad scores, under the heading: "7 Wonders", "Hearts". */
   name: string;
-  /** The box art beside the heading: the game's, or for a deck's game the deck's; none without the games query's answer. */
+  /** Box art beside the heading: the game's or deck's; none without the games answer. */
   art?: Pick<Game, 'img' | 'name'>;
   /** The header in grey, while the games query, which brings the game, is out; the pad works meanwhile. */
   loading?: boolean;
@@ -32,17 +31,14 @@ interface Props {
   title?: string;
   /** The page's whole column, not 720px: for a page with no rows of labels and boxes (who goes first). */
   wide?: boolean;
-  /** The game the pad scores, for the owner's play log (#627): the score page's; none on another page, so nothing is logged. */
+  /** The game scored, for the play log (#627); only score pages set it, so others log nothing. */
   padGame?: PadGame;
   children: ReactNode;
 }
 
 /**
- * What every score pad sits in (inside PageFrame): the page's title, the
- * header (the box art, "Score Calculator" and the game's name), and the boxes' digits set
- * in the middle (--digit-nudge), the pad itself 720px at most so its rows'
- * labels stay near their boxes. While the page is open it holds a screen
- * wake lock (useWakeLock), so a phone on the table doesn't lock between
+ * Every score pad's frame (inside PageFrame): title, header, centered digits (--digit-nudge), 720px
+ * max so labels stay near boxes. Holds a wake lock (useWakeLock) so phones don't lock between
  * turns.
  */
 export default function ScorePadFrame({

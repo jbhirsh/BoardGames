@@ -24,12 +24,8 @@ interface Props {
 }
 
 /**
- * A wishlist entry in the grid: the collection's card (GameCard), with the
- * same head, keywords, trophy and pencil. Where a game has Play, the entry has
- * a very small empty vote heart (VoteHeart) and the small arrow to its own
- * page (WishPageLink), both floated to the right edge of the description's
- * last line. A tap on the card opens its pop-up (WishPopup). Memoized: a
- * filter change that leaves this entry as it was doesn't redraw it.
+ * The collection's GameCard for a wishlist entry, with vote heart and page arrow floated at the
+ * description's end. Tap opens WishPopup. Memoized.
  */
 export default memo(WishlistCard);
 

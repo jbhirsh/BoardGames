@@ -13,16 +13,9 @@ type Rename =
   | { onRename?: undefined; setNames: (update: (names: string[]) => string[]) => void };
 
 /**
- * The setup step every score pad shares: the players' names (PlayerNames,
- * a small − while there are more than the fewest and a dashed + while
- * there is room), Start, and the game's Scoring Rules closed under it. A
- * pad with something more to ask puts it above the names (`before`) or
- * between them and Start (`between`); a pad whose rules have no lines
- * leaves the card out.
- *
- * Where the seats are people (`remember`), each box offers the names this
- * phone remembers (#626), and Start remembers the names typed, leaving out
- * blanks and the seats' default names ("Player 2").
+ * Every pad's setup: names, Start, folded Scoring Rules (omitted if
+ * empty). Extras go `before` or `between`. With `remember`, boxes offer
+ * remembered names (#626); Start saves typed non-default ones.
  */
 export default function PlayersSetup({
   names,

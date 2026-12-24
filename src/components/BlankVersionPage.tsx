@@ -8,9 +8,8 @@ import PageHeader from './PageHeader';
 import PopupPager from './PopupPager';
 
 /**
- * The page of an add-on whose rulebook isn't here (Arkham Horror's Dunwich
- * Horror, blankVersions): its game's header turned to it, the game's pager
- * to turn back, and a line saying so, as a game on its way has.
+ * An add-on without its rulebook (blankVersions): header turned to it,
+ * pager back, and a note.
  */
 export default function BlankVersionPage({ game, sub, pager }: { game: Game; sub: SubGame; pager: PagerControls }) {
   return (

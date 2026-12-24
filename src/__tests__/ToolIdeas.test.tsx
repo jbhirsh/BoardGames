@@ -6,9 +6,8 @@ import ToolIdeas from '../components/ToolIdeas';
 import { ideaIssueUrl } from '../utils/toolIdeaIssue';
 import { gqlError, operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
 
-// The owner's tool ideas under a draft (#391): each idea's name, what it does,
-// how it might be built and why; Open in GitHub, a
-// link, and Dismiss, which hides it; and what shows when there are none.
+// Tool ideas under a draft (#391): details, Open in GitHub, Dismiss, and empty
+// state.
 
 expect.extend(matchers);
 

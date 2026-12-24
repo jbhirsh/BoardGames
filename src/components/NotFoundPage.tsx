@@ -11,11 +11,9 @@ interface Props {
 }
 
 /**
- * A page for an address that leads nowhere, set like the home page's hero.
- * On a phone, where the hero is a grid, its heading, line and button sit
- * together in the middle of the screen, on the left edge like the hero's.
- * A caller's title names the tab too; the default heading is playful, so
- * the tab says plainly what happened instead.
+ * The not-found page, hero-style; on phones centered vertically,
+ * left-aligned. A caller's title names the tab; the playful default gets a
+ * plain one.
  */
 export default function NotFoundPage({
   title,
@@ -41,11 +39,8 @@ export default function NotFoundPage({
 const SESSION = () => window.sessionStorage;
 
 /**
- * The router's error page. Unknown addresses are caught by the catch-all
- * route, so anything here is a thrown error: a 404 response reads as not
- * found, and anything else is reported to Sentry. A page whose code won't
- * load (a deploy since the tab loaded, perhaps offline) reloads once first
- * (utils/chunkReload.ts), showing nothing meanwhile.
+ * The route error page: 404 responses read not found; others go to Sentry.
+ * Unloadable code (deploy, offline) reloads once first (chunkReload.ts).
  */
 export function RouteError() {
   const error = useRouteError();

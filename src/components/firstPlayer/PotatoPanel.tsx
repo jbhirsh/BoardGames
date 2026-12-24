@@ -7,10 +7,8 @@ import Confetti from './Confetti';
 import type { PanelProps } from './panelTypes';
 
 /**
- * Hot potato: a hidden random time (10 to 40 seconds) in which the phone is
- * passed round to a bass line that quickens over the first 8 seconds and then
- * holds its pace, so it never hints at the end, which is a buzz and a ping.
- * Whoever holds it goes first. The length is never shown, so nobody can time it.
+ * Hot potato: a hidden 10–40 second time, the phone passed to a bass line. It quickens for 8
+ * seconds then holds, hinting nothing. Buzz and ping end it; the holder goes first.
  */
 export default function PotatoPanel({ sound, random, timerHref, onPicked }: PanelProps) {
   const [state, setState] = useState<'idle' | 'running' | 'ended'>('idle');

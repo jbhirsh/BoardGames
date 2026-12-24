@@ -405,8 +405,8 @@ describe('CoverCarousel', () => {
     const middle = 0.45 * 72000;
 
     it('winds the row to put it in the middle', () => {
-      // Its middle is 1950px along a 1000px-wide copy: centred, the row
-      // has moved 1550px, which is 550px into the next lap of 1000px.
+      // Centering 1950px moves the row 1550px, 550px into the next
+      // 1000px lap.
       expect(setUp(1200).currentTime).toBeCloseTo(middle);
     });
 
@@ -421,8 +421,8 @@ describe('CoverCarousel', () => {
     });
 
     it("rings the twin on screen when the cover itself can't be brought there", () => {
-      // 150px along: centring it would slide the row 250px right, which it
-      // can't, so its twin, a copy further on, comes to the middle instead.
+      // 150px along, the row can't slide 250px right, so the twin a copy on
+      // centers.
       const anim = setUp(1200, true, 100);
       expect(anim.currentTime).toBeCloseTo(0.25 * 72000);
       expect(ringed()).toHaveLength(1);
@@ -706,8 +706,8 @@ describe('a cover in the home page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show Azul in the list' }));
     const row = document.getElementById('game-azul')!;
     expect(row.tagName).toBe('TR');
-    // To the top of the view (under the sticky bar, by its scroll margin),
-    // the page's own scroll, not a second one from focus.
+    // Scroll to view top (scroll margin) by page scroll, not a second
+    // focus scroll.
     expect(scrolled).toHaveBeenCalledWith(row);
     expect(scrolledHow).toHaveBeenCalledWith({ block: 'start' });
     expect(screen.getByRole('button', { name: 'More about Azul' })).toHaveFocus();
@@ -840,8 +840,8 @@ describe('a cover in the home page', () => {
   });
 
   it("offers no wishlist cover while the games query is out, the wishlist's heading and its loading cards on the page", () => {
-    // The covers are the answer's entries, so there's nothing to land on
-    // before it: the reel waits, and the section shows that it's loading.
+    // Covers are the answer's entries, so the reel waits and shows
+    // loading.
     vi.stubGlobal(
       'fetch',
       vi.fn(() => new Promise(() => {})),

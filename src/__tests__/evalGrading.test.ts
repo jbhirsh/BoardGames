@@ -454,8 +454,8 @@ describe('citations', () => {
   });
 
   it('reads the citations the chat links: page runs, lists and several rulebooks', () => {
-    // The forms src/utils/citations.ts links, so an answer the page shows as
-    // cited is graded as cited, and its page numbers leave the graded text.
+    // Forms citations.ts links, so shown citations grade as cited and leave
+    // the text.
     const forms = [
       '(pp. 6–9)',
       '(pp. 6-9)',

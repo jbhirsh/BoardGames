@@ -8,9 +8,8 @@ import {
 } from './sharedClasses';
 
 /**
- * A game's long write-up, one section after another, each a heading over
- * its paragraph: on a card's More, an open list row and an add-on's More
- * (`small`, a size down).
+ * A long write-up: headed paragraphs, on More (`small`, a size down, for
+ * add-ons).
  */
 export default function GameDetail({ sections, small = false }: { sections: DetailSection[]; small?: boolean }) {
   return (

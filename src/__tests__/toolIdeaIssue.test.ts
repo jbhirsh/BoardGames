@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { customCalculatorIssueUrl, ideaBody, ideaIssueUrl, ideaTitle, ISSUES_NEW } from '../utils/toolIdeaIssue';
 
-// A tool idea as a new GitHub issue (utils/toolIdeaIssue.ts, #391): the
-// repository's ticket layout, never the approach, as a link the owner opens.
+// A tool idea's issue link (toolIdeaIssue.ts, #391): ticket layout, never
+// the approach.
 
 const IDEA = {
   name: 'Expedition tracker',

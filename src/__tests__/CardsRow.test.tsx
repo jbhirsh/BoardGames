@@ -6,8 +6,8 @@ import { customOf, missingKinds, partSummary, rowState } from '../utils/cardsRow
 import { GamesContext, type GamesData } from '../context/gamesContextValue';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 
-// The Setup and score row of the edit sheet and the review sheet it opens (#517): its four states, that
-// only a tap of Generate drafts anything, and that each part is approved or discarded on its own.
+// The Setup and score row and its review sheet (#517). Four states, drafting only on Generate, per-part
+// approval.
 
 afterEach(() => vi.restoreAllMocks());
 

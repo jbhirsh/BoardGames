@@ -1,6 +1,6 @@
 import Notice from './Notice';
 
-/** What an edit-sheet row says under itself: a note (info) and what went wrong (error), each only when there is one. */
+/** An edit-sheet row's note (info) and error, each only when present. */
 export default function RowNotices({ note, error }: { note?: string | null; error?: string | null }) {
   return (
     <>

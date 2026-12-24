@@ -10,11 +10,8 @@ export interface Pick {
 }
 
 /**
- * Turns a picked game into something playable. A deck is never played on
- * its own, so it always lands on one of its games that fits. A game that fits
- * the filters only through an add-on (a Big Box that seats more) names that
- * add-on; an extension (Catan's 5–6 players) is part of the game and never
- * named. Anything else is the game itself.
+ * A picked game made playable: decks always pick a fitting game. A game fitting only via an add-on
+ * names it, except extensions. Else itself.
  */
 export function resolvePick(game: Game, state: FilterState, random: () => number = Math.random): Pick {
   const subs = game.subgames ?? [];

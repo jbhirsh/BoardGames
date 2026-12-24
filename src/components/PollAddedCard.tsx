@@ -4,10 +4,8 @@ import PollVote from './PollVote';
 import { gameAnchor } from '../utils/heroCovers';
 
 /**
- * A game a friend added from BoardGameGeek, on a poll's page from the tablet
- * up: the same card as a shelf game's (CollectionCard), in the same grid
- * cell, with the vote tick where Play sits. It has no keywords, no pages and
- * no pop-up, and its one line says who added it.
+ * A friend's added game on a poll (tablet up): CollectionCard with a tick,
+ * no keywords, pages or pop-up.
  */
 export default function PollAddedCard({
   entry,

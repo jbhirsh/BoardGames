@@ -11,12 +11,9 @@ import PageHeader from './PageHeader';
 import ScorePadFrame from './ScorePadFrame';
 
 /**
- * /first/:slug? (#422): who goes first, on its own page. With a game's slug
- * it is that game's page, under its box art, with the game's own rule from
- * its rulebook where it has one, and after a pick a "Start the timer"
- * link when the game has a timer (data/timers.ts); with no slug it is the
- * picker for any game. The screen stays on while it is open, as the score
- * pads' do (useWakeLock).
+ * /first/:slug? (#422): who goes first. A slug shows its game's art,
+ * rulebook rule and timer link. Without one, any game. Screen stays on
+ * (useWakeLock).
  */
 export default function FirstPlayerPage() {
   const { slug } = useParams<{ slug?: string }>();

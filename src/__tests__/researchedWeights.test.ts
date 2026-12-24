@@ -3,9 +3,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import seed from '../../test-fixtures/game-room.fixture.json';
 
-// drizzle/0011 sets the owner's researched difficulties with UPDATEs by slug:
-// a slug that names no game would silently change nothing, so each one is
-// held to the collection the site was imported from.
+// drizzle/0011 updates difficulties by slug: an unknown slug changes nothing,
+// so each must exist in the imported collection.
 const sql = readFileSync('drizzle/0011_complex_wilson_fisk.sql', 'utf8');
 const updates = [...sql.matchAll(/UPDATE `(games|sub_games)` SET `weight` = ([\d.]+) WHERE (.*?);/g)];
 

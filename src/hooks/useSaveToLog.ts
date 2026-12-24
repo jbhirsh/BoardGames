@@ -5,11 +5,8 @@ import type { PadGame, PlayStatus } from '../context/playLogValue';
 import { localDay, PLAY_NAME_MAX, type LoggedPlay, type LoggedPlayer } from '../utils/playQueue';
 
 /**
- * A pad's play: the id the phone made for it, the day it was saved, the
- * players as last sent, and whether the owner took it off the log (Undo).
- * One for each game and part, kept until the pad starts a new game
- * (useNewPlay), so the same game's result, shown again after a reload or a
- * round fixed, edits its play rather than logging a second one.
+ * A pad's play: phone-made id, day, sent players, and Undo. Per game and part until New game
+ * (useNewPlay), so reshown results edit rather than duplicate.
  */
 interface PadPlay {
   id: string;
@@ -69,11 +66,8 @@ export interface SavedToLog {
 }
 
 /**
- * Saves a pad's result to the owner's log (#627) the moment its win shows,
- * and keeps the play in step after: a score changed while the win still
- * shows edits the same play. `pad` is the score page's PadGameContext,
- * drawn only where it logs (a collection game, the owner signed in); a pad's
- * preview has none. A play the owner undid stays off the log until New game.
+ * Saves a result to the owner's log (#627) when the win shows, and edits it while shown. `pad`
+ * (PadGameContext) exists only where logging. Undone plays stay off until New game.
  */
 export function useSaveToLog(pad: PadGame, players: readonly LoggedPlayer[]): SavedToLog {
   const log = usePlayLog();
@@ -84,8 +78,8 @@ export function useSaveToLog(pad: PadGame, players: readonly LoggedPlayer[]): Sa
     () => readPlay(key) ?? { id: crypto.randomUUID(), playedOn: localDay(new Date()), sent: '', undone: false },
   );
   const [undone, setUndone] = useState(play.undone);
-  // As the log takes a name: trimmed, a blank one by its seat, and no longer than a pad's box allows.
-  // Trimmed again after the cut, as one that ends on a space would be refused.
+  // Names as the log accepts: trimmed, blank by seat, box-length. Trimmed again after cutting, as
+  // trailing spaces are refused.
   const tidy = players.map((p, i) => ({
     ...p,
     name: p.name.trim().slice(0, PLAY_NAME_MAX).trim() || `Player ${i + 1}`,

@@ -11,8 +11,7 @@ import { useNewPlay } from '../hooks/useSaveToLog';
 import type { LoggedPlay } from '../utils/playQueue';
 import { gqlError, operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
 
-// The owner's play log on the phone (#627): the queue that sends what her
-// pads save, and the line under a pad's result.
+// The phone's play log (#627): the save queue and the line under results.
 
 vi.mock('../client/tableSound', () => ({ playFanfare: vi.fn() }));
 
@@ -324,7 +323,7 @@ const line = () => document.querySelector('[data-play-line]');
 
 describe('the saved line', () => {
   it('saves the result as the banner shows, says so with Undo, and fades after a few seconds', async () => {
-    // Fake from the start, so the line's own timers are; vi.waitFor moves them on 50ms a try, well short of the fade.
+    // Fake from the start, so vi.waitFor advances the line's timers 50ms a try.
     vi.useFakeTimers();
     const spy = stubGraphql(ok);
     render(page(<Banner />));

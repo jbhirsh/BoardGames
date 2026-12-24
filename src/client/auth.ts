@@ -1,15 +1,10 @@
 import { createAuthClient } from 'better-auth/client';
 import { passkeyClient } from '@better-auth/passkey/client';
 
-// The browser's side of the owner's sign-in (api/_auth.ts): Better Auth's
-// client and its passkey plugin, talking to this site's own /api/auth,
-// which sets the session cookie every API request then carries. Whether
-// that session is the owner's is the API's to say (Query.session,
-// hooks/useAuth.ts); this only signs in and out, adds a passkey, and reads
-// whose account is signed in, which /sign-in shows to anyone who isn't the
-// owner. Only the pages that sign in import it (components/SignInPage.tsx,
-// and EmailedDecisionPage.tsx for an owner who opens an emailed link signed
-// out), so it stays out of the home page's bundle.
+// Browser side of owner sign-in: Better Auth client and passkeys on this
+// site's /api/auth. The API decides ownership (Query.session, useAuth.ts).
+// Only sign-in pages import it (SignInPage.tsx, EmailedDecisionPage.tsx),
+// keeping it off the home bundle.
 
 const client = createAuthClient({ plugins: [passkeyClient()] });
 
@@ -35,12 +30,9 @@ async function attempt(call: () => Promise<{ error: { code?: string; status?: nu
 }
 
 /**
- * Sends the browser to Google to choose an account; it comes back to
- * `returnTo` (a path on this site, /sign-in by default; an emailed link's
- * page comes back to itself), or to /sign-in?error=<code> when Google or the
- * sign-in fails. Both are this deployment's own address in full: a
- * preview's sign-in returns through production (api/_auth.ts), whose
- * callback would read a bare path as its own page. Resolves only when it
+ * Sends the browser to Google, returning to `returnTo` (default /sign-in),
+ * or /sign-in?error=<code> on failure. Full URLs, since previews return
+ * through production, which reads bare paths as its own. Resolves only if it
  * couldn't start.
  */
 export function signInWithGoogle(returnTo = '/sign-in'): Promise<AuthOutcome> {
@@ -60,11 +52,9 @@ export function signInWithPasskey(): Promise<AuthOutcome> {
 }
 
 /**
- * Adds a passkey on this device to the signed-in account. The session must
- * have signed in within the day, or the answer is SESSION_NOT_FRESH. Only
- * this device's own authenticator (Face ID, Touch ID, Windows Hello) is
- * offered, not a phone by QR code or a security key, so that its answer,
- * added or already there, is about this device (client/passkeyHere.ts).
+ * Adds this device's passkey (Face ID, Touch ID, Windows Hello only, so
+ * results concern this device). Needs a sign-in within a day, else
+ * SESSION_NOT_FRESH (client/passkeyHere.ts).
  */
 export function addPasskey(): Promise<AuthOutcome> {
   return attempt(() => client.passkey.addPasskey({ authenticatorAttachment: 'platform' }));

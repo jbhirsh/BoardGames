@@ -2,10 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FocusEvent as ReactFocusEvent, KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useClickOutside } from './useClickOutside';
 
-/**
- * The pad's open state, for one players field: it opens when the field gets focus or a click, and shuts on a tap
- * outside, Enter, Escape, or focus leaving it; focus stays on the field.
- */
+/** A players field's pad: opens on focus or click; shuts on outside tap, Enter, Escape or blur. Focus stays. */
 export function usePlayersPad() {
   const [open, setOpen] = useState(false);
   const hostRef = useRef<HTMLDivElement>(null);

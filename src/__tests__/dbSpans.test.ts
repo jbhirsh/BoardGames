@@ -9,9 +9,8 @@ import { initSentry } from '../../api/_lib/sentry';
 import { sentryCapture } from './helpers/sentry';
 import { testDb, type TestDb } from './helpers/testDb';
 
-// The API's database client as Sentry sees it (api/_db/client.ts): each
-// query a `db.query` span named by its SQL, placeholders and all, and never
-// a value, whether it runs alone, in a batch or in a transaction.
+// Sentry's view of client.ts: each query a `db.query` span with SQL
+// placeholders, never values, batched or transacted too.
 
 const capture = sentryCapture();
 let current: TestDb;

@@ -114,28 +114,9 @@ function Marked({ node, flags }: { node: ReactNode; flags: readonly string[] }) 
 type Busy = 'publishing' | 'drafting' | 'discarding' | null;
 
 /**
- * The owner's check of a drafted write-up (#391): each section's heading and
- * text to edit, within the API's limits (data/writeUpLimits.ts, counted as
- * typed), and under a section the words the draft's check found in none of
- * the sources, as a Notice. Sections can be added and removed, none to 5,
- * each section's ✕ at its top right beside its name. The header shows the
- * game's box art when it has some that loads, beside the title, which is
- * named in one line ("Write-up: <game>") though it shows in two; a section's
- * name is read from its legend, the copy it shows hidden from screen readers.
- *   - Publish writes them as the game's write-up, after the same checks the
- *     API makes on their count, lengths and headings.
- *   - Publish with no sections left discards the draft, or clears the
- *     published write-up.
- *   - Draft again replaces them with a new draft; Preview shows how they will read.
- *   - Close keeps the draft, to come back to.
- * A refusal shows in a Notice just above the footer, in sight however far
- * the sections have scrolled, and keeps the sheet open; while a call is in
- * flight nothing closes it. Adding or removing a section moves focus to a
- * section's heading, as the button pressed may be gone. A sheet rising from
- * the bottom on a phone and a centred dialog from `sm` up, as every sheet is,
- * with its keyboard handling and focus given back when it closes
- * (useModalSheet); its header and footer stay put while the sections scroll
- * between them, the footer's buttons along the bottom edge.
+ * The owner's review of a drafted write-up (#391), up to 5 sections (data/writeUpLimits.ts).
+ * Publishing none discards the draft or clears the published one. Close keeps the draft. Nothing
+ * closes mid-call. Modal via useModalSheet.
  */
 export default function WriteUpSheet({
   gameId,
@@ -152,18 +133,15 @@ export default function WriteUpSheet({
   // The draft opens as the card will show it; Edit switches to its fields.
   const [editing, setEditing] = useState(false);
   const [artFailed, setArtFailed] = useState(false);
-  // Every way out (Close, Escape, the backdrop) waits while a call is in
-  // flight: closed, the sheet could be opened again on a draft the call is
-  // about to change, and a second Publish or Discard sent beside the first.
+  // Every exit waits for in-flight calls, or a reopened sheet could send a second Publish or
+  // Discard.
   const close = () => {
     if (busy === null) onClose();
   };
   const uid = useId();
   const [sections, setSections] = useState<EditSection[]>(draft);
   const [error, setError] = useState<string | null>(null);
-  // The section whose heading takes focus once the sections have changed:
-  // the new one after Add, the one before (or now first) after Remove,
-  // whose button is gone with it.
+  // The section heading to focus after changes: the added one, or the one before a removed one.
   const focusNext = useRef<number | undefined>(undefined);
   const addRef = useRef<HTMLButtonElement>(null);
 
@@ -254,9 +232,8 @@ export default function WriteUpSheet({
             </p>
             {sections.map((section, i) => (
               <fieldset key={i} className={sectionBoxClass} disabled={busy !== null}>
-                {/* The legend names the group for a screen reader; the row under
-                  it shows the name, and holds Remove, which the fieldset
-                  disables with the rest while a call is in flight. */}
+                {/* The legend names the group for screen readers; the row below shows it with
+                    Remove, disabled by the fieldset mid-call. */}
                 <legend className="sr-only">Section {i + 1}</legend>
                 <span className={writeUpSectionHeadClass}>
                   <span className={writeUpSectionNameClass} aria-hidden="true">
@@ -320,8 +297,7 @@ export default function WriteUpSheet({
               Add a section
             </button>
           </div>
-          {/* Out of the scrolling sections, just above the footer, so what a
-            footer button started is in sight however far they scrolled. */}
+          {/* Just above the footer, so results show however far sections scrolled. */}
           {(error || busy === 'drafting') && (
             <div className={sheetNoticeClass}>
               {error ? <Notice tone="error">{error}</Notice> : <Notice tone="info">Writing a new draft…</Notice>}

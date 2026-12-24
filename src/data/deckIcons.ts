@@ -1,7 +1,6 @@
 /**
- * The icons of the games inside the Card Deck, and the Card Deck's own (a fan of cards on a green tile, in place of its box photo), one 96px tile each in the
- * game's own colour (public/deck-icons/<slug>.svg). Drawn as flat shapes,
- * with each icon's ink centred in its tile. Every game in the deck has one.
+ * Icons for Card Deck games and the deck (fan on green). 96px tiles in game colors
+ * (public/deck-icons/<slug>.svg), flat, ink centered. Every deck game has one.
  */
 const DECK_ICONS = {
   'card-deck': '#1f7a5c',
@@ -29,7 +28,7 @@ export function deckIconEdge(sub: string): string | undefined {
   return DECK_ICONS[sub as keyof typeof DECK_ICONS];
 }
 
-/** The picture a game's card or pop-up shows for the page it is on: the game inside it's own box art, or a Card Deck game's icon, else the game's box art. */
+/** A card or pop-up's picture: the inner game's box art or Card Deck icon, else the game's. */
 export function pageArt(
   game: { slug: string; img?: string },
   sub: { slug: string; img?: string } | undefined,

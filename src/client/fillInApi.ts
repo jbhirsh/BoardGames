@@ -1,7 +1,5 @@
-// The owner's Find rulebook tap (#391, #456), through client/graphql.ts: a game's
-// fill-in run read as the sheet is opened, and one started. Each is a JSON POST
-// the API keeps to the owner. Like writeUpApi.ts, every failure resolves to
-// the API's own message and code, never a throw into React.
+// The owner's Find rulebook (#391, #456): read or start a fill-in run. Failures
+// resolve, never throw.
 
 import {
   ApproveRulebookDocument,
@@ -17,7 +15,7 @@ import { failed, type WriteUpResult } from './writeUpApi';
 /** Where a run, or one of its jobs, stands; `none` is no run. */
 type RunState = 'none' | 'running' | 'succeeded' | 'failed';
 
-/** One job of a run: the part it does (`write-up`), where it stands and its result in one line, once it got that far. */
+/** One job of a run: its part (`write-up`), status and result line once reached. */
 interface RunJob {
   name: string;
   state: RunState;

@@ -36,11 +36,7 @@ export const NextIcon = () =>
       <path d="M13 3v10" />
     </>,
   );
-/**
- * The filled icons are stroked too (the line icons' 1.8px, which fattens a
- * solid shape); `thin` drops the stroke and draws the bars and triangle at
- * their own size, for a small pill.
- */
+/** Filled icons are stroked too (1.8px fattens them); `thin` drops the stroke for small pills. */
 export const PauseIcon = ({ thin }: { thin?: boolean } = {}) =>
   thin
     ? icon(

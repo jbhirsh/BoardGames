@@ -46,12 +46,9 @@ function readHeld(text: string | null, rules: Sheet): Record<string, number> {
 }
 
 /**
- * The Score Calculator of a game whose stored card (data/gameCards.ts) is a
- * score sheet: a player at a time, a box for each category the rulebook
- * scores (PlayerScorePad, as 7 Wonders is). A category with a rate takes a
- * count and shows the points it comes to in a locked box beside it; the
- * others take the points as typed. Then Results, a sheet like the printed
- * pad. The rules are the game's Scoring Rules card, closed under it.
+ * The calculator for a stored score sheet card (data/gameCards.ts): PlayerScorePad, a box per
+ * category. Rated categories take a count, showing locked points. Then a printed-style Results,
+ * with Scoring Rules below.
  */
 export default function SheetPad({
   slug,

@@ -25,7 +25,7 @@ interface Lookup {
   error?: string | null;
 }
 
-/** Looks `query` up: a link or id gives its one game, a name the games that have it (each once, newest first). */
+/** Looks up `query`: a link or id gives its game, a name its matches, newest first. */
 async function lookup(query: string, asName = false): Promise<Lookup> {
   if (!query) return {};
   if (!asName && isIdOrLink(query)) {
@@ -43,11 +43,8 @@ async function lookup(query: string, asName = false): Promise<Lookup> {
 }
 
 /**
- * The sheet behind the link icon after the title (#456): one search field
- * that takes a name, a BoardGameGeek link or its id, and the games it finds
- * as a list, the current match ticked. Tapping one fills the form with its
- * details. It searches the game's own name as it opens, so the list is
- * there at once, with the current match highlighted.
+ * The title link icon's sheet (#456): name, BGG link or id; results with
+ * current ticked. It searches the game's name on open.
  */
 export default function BggLinkSheet({ name, current, onPick, onClose }: Props) {
   const fieldId = useId();

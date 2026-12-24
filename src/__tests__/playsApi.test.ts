@@ -9,9 +9,8 @@ import { removeGame } from '../../api/_resolvers/removal';
 import { OWNER_COOKIE, testApi, type GqlError, type TestApi } from './helpers/api';
 import { curated, seed } from './helpers/rows';
 
-// The owner's play log (#627, api/_resolvers/plays.ts) through the whole API,
-// on a test database: hers alone, as JSON, a play saved once by its id, the
-// rules a play keeps, and Remove taking a game's plays with it.
+// The play log (#627) through the API: owner-only JSON, once per id, rules,
+// and Remove.
 
 const PLAY = `fragment P on Play { id gameId part playedOn createdAt players { name score won } }`;
 const LIST = `query($gameId: String) { plays(gameId: $gameId) { ...P } } ${PLAY}`;
@@ -38,7 +37,7 @@ const play = (over: Record<string, unknown> = {}) => ({
 let api: TestApi;
 afterEach(() => api.close());
 
-/** The API on Azul and a card deck with Hearts inside it on the shelf, SETI on the wishlist, Wingspan Coming Soon. */
+/** Shelf: Azul and a deck with Hearts; wishlist: SETI; Coming Soon: Wingspan. */
 async function shelf() {
   api = testApi((base) => ({ suggestions: { ...base.suggestions, now: () => NOW } }));
   const db = await api.db();

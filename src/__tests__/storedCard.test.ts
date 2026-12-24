@@ -4,8 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { storedCard } from '../../api/_lib/storedCard';
 import { readCard, type CardKind } from '../data/gameCards';
 
-// What a save may keep (api/_lib/storedCard.ts): the part's shape, which is
-// the shape the page's readers accept, with plain text in every line.
+// What a save keeps (storedCard.ts): the readers' part shape, plain text.
 
 const AT = { sources: [{ book: 1, page: 3, quote: 'You score 1 point for every 3 coins' }] };
 const VALID: Record<CardKind, object[]> = {
@@ -289,7 +288,7 @@ describe('storedCard', () => {
         const text = JSON.stringify(copy);
         const server = storedCard(kind, copy);
         const reads = readCard(kind, text) !== null;
-        // Whatever the server stores the page reads; what it refuses the page would too, bar plain-text rules (a blank line, markup) which only the server holds.
+        // The page reads what's stored; both refuse alike, except server-only plain-text rules.
         if ('card' in server) expect(reads).toBe(true);
         else if (reads) expect(server.problem).toMatch(/is blank|is longer|holds/);
       }),

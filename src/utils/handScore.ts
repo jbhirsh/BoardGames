@@ -1,7 +1,5 @@
-// The scoring of a game whose stored card is a `hands` calculator (data/gameCards.ts): a
-// hand's inputs and the card's rules in, each side's points and counters out. A small fixed
-// interpreter, never running anything stored: values are numbers, inputs, sums over a side's
-// seats and + - *; a condition compares two values. Pure, as components/HandsPad.tsx draws it.
+// Scores `hands` cards (data/gameCards.ts) via a fixed interpreter that runs nothing stored:
+// numbers, inputs, seat sums, + - * and comparisons. Pure (HandsPad).
 import type { CalculatorJson, HandCondition, HandRuleJson, HandTo, HandValue } from '../data/gameCards';
 
 export type Hands = Extract<CalculatorJson, { type: 'hands' }>;
@@ -81,9 +79,8 @@ function sideOf(to: HandTo, entry: HandEntry, at: At): Side | null {
 const sideOfSeat = (card: Hands, seat: number): Side => (seatsOf(card, 0).includes(seat) ? 0 : 1);
 
 /**
- * Scores a hand: for every seat, then every side, then the hand once, the first rule of that kind whose
- * conditions all hold scores it (its points to the side it names, its counters added to that side's). Then
- * each counter that has reached its number drops by it and gives its points, as often as it reaches it.
+ * Per seat, side, then hand: the first passing rule scores, adding points and counters; full counters drop
+ * and pay, repeatedly.
  */
 export function scoreHand(card: Hands, entry: HandEntry, carry: Carry): HandScore {
   const points: [number, number] = [0, 0];
@@ -142,10 +139,7 @@ const isNumberRecord = (v: unknown): v is Record<string, number> =>
   !Array.isArray(v) &&
   Object.values(v).every((n: unknown) => Number.isInteger(n));
 
-/**
- * A hands game as the pad saves it: the names, a row a hand (`HandEntry`) and whether Start has been
- * pressed; null for anything else, which the pad then starts fresh. `seats` is how many seats the names fill.
- */
+/** A saved hands game (names, HandEntry rows, started), else null for fresh. `seats` is what names fill. */
 export function readHandsSave(
   v: unknown,
   seatCount: number,

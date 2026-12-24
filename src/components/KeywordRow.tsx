@@ -13,12 +13,8 @@ const GAP = 4;
 const BUBBLE_EDGE = 8;
 
 /**
- * A card's keywords on one line, the ones the filter has lit first and then
- * the shortest label first, so what doesn't fit and folds into a "+N" pill
- * is only ever the longest, never a keyword being filtered by. Every pill is
- * measured once (they all render first), then as many as fit are kept; the
- * row follows its own width as the card resizes. Where there is no layout
- * (jsdom) or no room to measure, all of them show.
+ * A card's keywords on one line, lit then shortest first, the rest folding
+ * into "+N". Pills are measured, fitted to width. Without layout, all show.
  */
 export default function KeywordRow({
   keywords,
@@ -30,13 +26,13 @@ export default function KeywordRow({
 }: {
   keywords: readonly KeywordId[];
   className?: string;
-  /** From sm: up (at any width with `plain`), the pills share the row's width equally (measured at their own size first). */
+  /** From sm: up (any width with `plain`), pills share the row equally. */
   spread?: boolean;
   /** A list row's pills (KeywordPill's `tiny`): not buttons, since the row opens on a tap. */
   tiny?: boolean;
   /** Full-size pills that do nothing when tapped (a tinted header's: the filter isn't theirs to change). */
   plain?: boolean;
-  /** A list row's keywords (with `tiny`): two equal columns over at most two rows (gridLayout), a pill too wide for half the row taking a whole one. */
+  /** A row's `tiny` keywords: two columns, two rows (gridLayout); wide pills take a row. */
   grid?: boolean;
 }) {
   const filter = useItemFilter();
@@ -54,7 +50,8 @@ export default function KeywordRow({
   const [full, setFull] = useState<ReadonlySet<KeywordId>>(new Set());
   // Grid: the "+N" alone on its row takes the whole of it.
   const [moreFull, setMoreFull] = useState<boolean>();
-  // Until the row has had a width to fit to, its pills are kept out of sight: all of them showing for a frame, then folding into "+N", reads as a flash. (Transparent and `inert` (out of the tab order and the accessibility tree), not `invisible`: a visibility change makes every svg, circle and path inside start its own transition, a frame apart under reduced motion, so the icons painted one frame at a time.)
+  // Hidden until fitted, avoiding a "+N" flash: transparent and `inert`, not `invisible`. That would transition every
+  // SVG a frame apart under reduced motion.
   const [measured, setMeasured] = useState(false);
   // Other keywords: show them all again so they are measured, then fit.
   const [seen, setSeen] = useState(key);
@@ -62,7 +59,7 @@ export default function KeywordRow({
     setSeen(key);
     setShown(ordered.length);
   }
-  // A filter change (a pill tapped in this row, say, which may already be first so the order stays) ends the open bubble.
+  // Filter changes close the open bubble, even if order stays.
   const [litSeen, setLitSeen] = useState(filter.lit);
   if (litSeen !== filter.lit) {
     setLitSeen(filter.lit);
@@ -72,10 +69,10 @@ export default function KeywordRow({
   useLayoutEffect(() => {
     const row = rowRef.current!;
     const fit = () => {
-      // Where the pills share the row equally (from sm: up) each needs the widest label's room; below that each takes its own.
+      // From sm: up, each pill needs the widest label; below, its own.
       const first = row.querySelector('[data-kw]');
       const equal = spread && first !== null && getComputedStyle(first).flexGrow === '1';
-      // The pills' widths never transition (`transition-none` below): under reduced motion every property gets a 0.01ms transition that still ends a frame late, so measured here (or shot) mid-transition they read as stretched, and the fit changed after first paint.
+      // Widths never transition: reduced motion's 0.01ms transitions end a frame late and skew measurement.
       row.setAttribute('data-natural', '');
       for (const el of row.querySelectorAll<HTMLElement>('[data-kw]')) {
         const w = el.offsetWidth;
@@ -105,7 +102,7 @@ export default function KeywordRow({
       setShown(Math.max(n, 0));
     };
     fit();
-    // Fitting changes the row it watches, so it waits for the next frame: inside the observer it would end the frame with "ResizeObserver loop completed with undelivered notifications".
+    // Fitting changes the watched row, so next frame, avoiding "ResizeObserver loop" errors.
     let frame = 0;
     const ro = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
@@ -118,7 +115,7 @@ export default function KeywordRow({
     };
   }, [ordered, spread, grid]);
 
-  // The bubble hangs from "+N" but never past the card's edge, which clips it: it narrows to the card, and slides right until it fits.
+  // The bubble hangs from "+N" within the clipping card, narrowing and sliding to fit.
   useLayoutEffect(() => {
     const row = rowRef.current!;
     const more = row.querySelector<HTMLElement>('[data-more]');
@@ -131,7 +128,7 @@ export default function KeywordRow({
       const edge = clip?.getBoundingClientRect();
       if (!edge || edge.width <= 0) return;
       bubble.style.maxWidth = `${edge.width - 2 * BUBBLE_EDGE}px`;
-      // The pills are right-aligned in a box as wide as its longest line: the room they take is from the leftmost one.
+      // Right-aligned box as wide as its longest line: space comes from the left.
       const taken = bubble.offsetWidth - Math.min(...Array.from(bubble.children, (c) => (c as HTMLElement).offsetLeft));
       const rightEdge = Math.min(
         Math.max(more.getBoundingClientRect().right + GAP, edge.left + BUBBLE_EDGE + taken),
@@ -156,8 +153,8 @@ export default function KeywordRow({
   }, [open]);
 
   const hidden = ordered.slice(shown);
-  // The whole card or row opens a sheet through the title's overlay, so "+N" sits above it and keeps the tap.
-  // The "+N" is a wrapper holding the button and, beside it, the bubble of pills (themselves buttons, so not inside it): hovering either keeps the bubble open.
+  // The title overlay opens a sheet, so "+N" sits above, keeping taps. The bubble sits beside its button (pills are
+  // buttons); hover keeps it open.
   const moreWrap = `${grid ? `w-full ${moreFull ? 'col-span-2' : ''}` : 'shrink-0'} group/more relative z-10 inline-flex`;
   const morePill = `${grid ? 'w-full justify-center' : ''} relative inline-flex cursor-pointer items-center before:absolute before:content-[''] max-sm:before:-inset-x-2.5 max-sm:before:-inset-y-[13px] ${tiny ? 'h-6 rounded-md border px-1.75' : pillShapeClass} border-tag-border bg-transparent text-[12px] text-text2 [transition:background_0.15s,color_0.15s,border-color_0.15s] can-hover:group-hover/more:border-blue-tint/30 can-hover:group-hover/more:bg-blue-bg can-hover:group-hover/more:text-blue`;
 

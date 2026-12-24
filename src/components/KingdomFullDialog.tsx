@@ -6,9 +6,8 @@ import { KINGDOM_SIZE } from '../utils/kingdomCards';
 import { sheetMainClass } from './formClasses';
 
 /**
- * What a tap on an 11th Kingdom card opens: a small centred dialog over the
- * picker, so it shows wherever in the list the tap was. Escape, a tap on the
- * dimmed sheet and Got it all close it.
+ * Shown on an 11th Kingdom tap, over the picker. Escape, backdrop or Got it
+ * close.
  */
 export default function KingdomFullDialog({ onClose }: { onClose: () => void }) {
   const ref = useModalSheet(onClose);

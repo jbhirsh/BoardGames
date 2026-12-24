@@ -6,10 +6,8 @@ import { GROUPS, KW } from '../data/keywords';
 import { readCollection, type UncheckedGame } from '../utils/collectionAnswer';
 import type { Game, GroupId, SubGameKind } from '../data/types';
 
-// The adapter (src/data/collection.ts), and the page's reading of its answer
-// (src/utils/collectionAnswer.ts), over any collection the games query
-// could answer: any text, any numbers, any keywords, and any mix of
-// rulebooks a game and the games inside it can have.
+// The adapter (collection.ts) and page reading (collectionAnswer.ts) over
+// any possible games answer.
 
 const KNOWN = Object.keys(KW);
 const slug = fc.stringMatching(/^[a-z0-9][a-z0-9-]{0,20}$/);

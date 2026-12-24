@@ -11,9 +11,8 @@ interface Props<T, K extends string> {
 }
 
 /**
- * A table body's rows, group by group: each group under a heading row
- * across the table, the flat list (a null key) with none. The collection
- * and the wishlist tables share it.
+ * Table rows under group headings (none for a null key), shared by both
+ * lists.
  */
 export default function GroupedRows<T, K extends string>({ groups, labels, columns, row }: Props<T, K>) {
   return groups.map(({ key, items }) => (

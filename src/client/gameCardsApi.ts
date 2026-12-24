@@ -1,8 +1,5 @@
-// The owner's cards for a game (#517), through client/graphql.ts: read, drafted
-// by Generate (the one paid call, run only on the owner's tap), saved or
-// approved a part at a time, and discarded. Each is a JSON POST the API keeps
-// to the owner. Every failure resolves to the API's own message and code,
-// never a throw into React.
+// The owner's game cards (#517): read, Generate (the one paid call, on tap),
+// save, approve, discard. Failures resolve to API messages, never throw.
 
 import {
   DiscardGameCardDocument,
@@ -23,7 +20,7 @@ const failed = (result: Extract<Result<unknown>, { ok: false }>): CardsResult<ne
   code: result.code,
 });
 
-/** One part of the game's card as the owner's sheet holds it: the stored text, read when it is the part's shape. */
+/** One card part as the sheet holds it, read if it has the part's shape. */
 export interface OwnerCard {
   kind: CardKind;
   status: 'draft' | 'approved';
@@ -41,7 +38,7 @@ const cardsOf = (list: readonly OwnerCardFragment[]): OwnerCard[] =>
       : [];
   });
 
-/** The saved cards of the game, or of its `part` (a sub-game or tab; '' is the game itself): a draft or an approved one for each kind. */
+/** Saved cards for the game or a `part` ('' is the game): draft or approved per kind. */
 export async function loadCards(id: string, part = '', signal?: AbortSignal): Promise<CardsResult<OwnerCard[]>> {
   const result = await request(GameCardsDocument, { id, part }, signal);
   return result.ok ? { ok: true, data: cardsOf(result.data.gameCards) } : failed(result);
@@ -55,7 +52,7 @@ export interface Generated {
   unsourced: { kind: string; text: string; reason: string }[];
 }
 
-/** Has Claude draft the game's cards from its rulebook, each part saved as a draft (an approved part is left alone). */
+/** Claude drafts cards from the rulebook as drafts; approved parts stay. */
 export async function generateCards(
   id: string,
   kinds?: readonly CardKind[],

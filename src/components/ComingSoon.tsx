@@ -12,15 +12,10 @@ import { cardGridClass, groupHeadingClass, linesClass } from './sharedClasses';
 import { tableClass, tableWrapClass } from './tableClasses';
 
 /**
- * Games we've bought that haven't come yet (status ARRIVING in the games
- * query's collection), listed under the collection in the view it has: cards,
- * the table's rows, or a phone's lines (the same components, each with an
- * "Arriving" pill). They follow the same filters and search, but they
- * aren't in the collection's count and the random pick never lands on one.
- * Nothing shows while none is due, or none fits the filters; it hides with
- * the collection when the wishlist is showing. One flat list, with no group
- * headings. Its open row is kept in the history entry under its own key, so
- * it and the collection's don't overwrite each other.
+ * Bought, unarrived games (ARRIVING), under the collection in its view with
+ * "Arriving" pills. Filtered and searched, but not counted or randomly
+ * picked. Hidden when none or on the wishlist. Flat list; its open row has
+ * its own history key.
  */
 export default function ComingSoon({ hidden = false }: { hidden?: boolean }) {
   const { state } = useFilterResults();

@@ -9,7 +9,7 @@ const lum = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16) / 255));
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 };
-/** The band's top colour in a theme, as the browser mixes it: the edge's complement over white or the theme's surface. */
+/** The band's top color: the edge's complement over white or surface, as browsers mix. */
 const mixed = (edge: string, theme: 'light' | 'dark') => {
   const base = theme === 'dark' ? token(BLOCKS.dark, 'surface') : '#ffffff';
   const share = BAND_SHARE[theme];

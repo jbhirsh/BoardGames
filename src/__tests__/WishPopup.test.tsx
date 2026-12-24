@@ -5,8 +5,7 @@ import WishPopup from '../components/WishPopup';
 import { FilterProvider } from '../context/FilterContext';
 import type { WishlistItem } from '../data/types';
 
-// A wishlist entry's pop-up: its facts, who suggested it, the base game an expansion
-// needs, the vote, and the pages of a family.
+// A wishlist pop-up: facts, suggester, base game, vote and family pages.
 
 const base: WishlistItem = {
   source: 'curated',

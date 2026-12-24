@@ -14,8 +14,8 @@ import {
   shortProblem,
 } from '../../api/_lib/writeUp';
 
-// What the model answers (api/_lib/writeUp.ts) is outside input: any string
-// at all, or JSON close to the schema's shape but not held to its rules.
+// Model answers (writeUp.ts) are outside input: any string or near-schema
+// JSON.
 
 /** A heading or body as a model might write one: any text, markup, blanks and line breaks included. */
 const text = fc.oneof(
@@ -126,7 +126,7 @@ describe('parseDraft, for a draft a source has planted something in', () => {
   });
 });
 
-/** The sources as a game holds them, its row's players naming every number in them, as a count must be the row's. */
+/** Sources as a game holds them; `players` names every number, since counts must match. */
 const sourceOf = (texts: string[]): WriteUpSource => ({
   name: texts[0],
   players:

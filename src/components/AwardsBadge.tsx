@@ -43,20 +43,20 @@ const OTHERS_SHOWN = 3;
 /** How many wins an open card, row or line shows before "+N more". */
 const WINS_SHOWN = 5;
 
-/** The sizes a win's name steps down through to stay on one line, before it wraps (the tiles stay two to a row). */
+/** Win-name sizes to stay on one line before wrapping (tiles stay two a row). */
 const TILE_SIZES = ['text-[14px]', 'text-[12px]'];
 
-/** A season such as "2011/2012" at the front of a name, shown on the year pill ("2011/12") instead of in the name. */
+/** A leading season ("2011/2012"), shown on the year pill instead of the name. */
 const LEADING_SEASON = /^(\d{4})\/(?:\d{2})?(\d{2})\s+(\S.*)$/;
 
-/** What a tile shows as its year and its name: the honour's own year, or else a season its name starts with, split off. */
+/** A tile's year and name: the honor's year, or a split-off leading season. */
 function tileParts(award: Award): { year: string | undefined; name: string } {
   if (award.year !== undefined) return { year: String(award.year), name: award.name };
   const season = LEADING_SEASON.exec(award.name);
   return season ? { year: `${season[1]}/${season[2]}`, name: season[3] } : { year: undefined, name: award.name };
 }
 
-/** One honour in an open card (a win in gold with a laurel, anything else in silver with the rosette the pills use): the laurel always in the same place with its year on a pill across it, then the name on one line (smaller if it must be, then wrapped). */
+/** One open honor: gold laurel for wins, silver rosette else, year pill, name one line then wrapped. */
 function AwardTile({ award, win }: { award: Award; win: boolean }) {
   const { year, name: label } = tileParts(award);
   const tile = useRef<HTMLLIElement>(null);
@@ -123,7 +123,7 @@ function MoreTile({ more, onClick }: { more: number; onClick: () => void }) {
   );
 }
 
-/** Honours as tiles: the first few, the last cell of the grid a "+N more" tile for the rest, so a long list doesn't drown the card. */
+/** Honors as tiles, the last a "+N more", keeping cards short. */
 function CappedTiles({ awards, win, limit }: { awards: Award[]; win: boolean; limit: number }) {
   const [all, setAll] = useState(false);
   const shown = all ? awards : awards.slice(0, limit);
@@ -149,9 +149,8 @@ function OtherHonours({ others }: { others: Award[] }) {
 }
 
 /**
- * The Awards section of an open card or list row: the wins in full, under a
- * heading, then the other honours (nominations, placings). Nothing for an
- * entry with none.
+ * An open card's Awards: wins under a heading, then others. Nothing without
+ * honors.
  */
 export function AwardsSection({ awards = [] }: { awards?: Award[] }) {
   const { wins, others } = splitHonours(awards);
@@ -181,9 +180,8 @@ function Trophy({ count, iconOnly }: { count: number; iconOnly: boolean }) {
 const awardsButtonBaseClass = `inline-flex cursor-pointer items-center gap-1 [transition:background_0.2s,border-color_0.2s] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue`;
 
 /**
- * The sticker's tap area: 44px on a phone (tapTargetBorderedClass), where nothing
- * else is near it on the art, and the pills' own from sm: up, where
- * tapTargetClass stops.
+ * Sticker tap area: 44px on phones (tapTargetBorderedClass), the pill's own from
+ * sm:.
  */
 const stickerTapClass = `${tapTargetBorderedClass} sm:relative sm:after:absolute sm:after:-inset-x-0.5 sm:after:-inset-y-0.75 sm:after:content-['']`;
 
@@ -207,12 +205,9 @@ interface Props {
 }
 
 /**
- * A game's honours as a pill that opens their list (hover on a pointer, tap
- * on touch): a gold trophy counting the wins, its list the wins and one
- * quiet line counting the rest by result, or, for a game with honours but
- * no wins, a grey pill with a rosette and their count, its name saying both
- * ("6 honours (Nominated 6 times)") and its list's heading what they are.
- * Renders nothing for a game with none.
+ * Honors pill (hover or tap): gold trophy of wins and a line for the rest;
+ * else a grey rosette count. The name says both ("6 honours (Nominated 6
+ * times)"). Nothing without honors.
  */
 export default function AwardsBadge({ itemName, awards = [], sticker = false, iconOnly = false }: Props) {
   const { wins, others } = splitHonours(awards);
@@ -222,9 +217,8 @@ export default function AwardsBadge({ itemName, awards = [], sticker = false, ic
   // On a card's art the rosette alone is a 24px circle, the size of the owner's pencil beside it.
   const shape = sticker && iconOnly ? 'size-6 justify-center rounded-full border p-0' : pillShapeClass;
   if (wins.length === 0) {
-    // A rosette and the count, as small as the trophy, so a row's badges
-    // keep to its description's width (#324); the name carries the count it
-    // shows, then what they are, and the list's heading the words.
+    // A small rosette and count, keeping badges to description width
+    // (#324); the name carries count and meaning.
     const count = `${others.length} ${others.length === 1 ? 'honor' : 'honors'}`;
     return (
       <Popover
@@ -260,9 +254,8 @@ export default function AwardsBadge({ itemName, awards = [], sticker = false, ic
 }
 
 /**
- * The mark on a list row's art, top left: a gold rosette for a game with wins,
- * a grey rosette for one with only honours, no count; 24px, the size of the owner's pencil beside it. A picture with a name
- * ("2 wins", "6 honours"), as the row itself opens the list of them.
+ * A row art mark: gold rosette for wins, grey for honors only, 24px like the pencil. Named ("2 wins"), since the row
+ * opens the list.
  */
 export function ListBadge({
   itemName,

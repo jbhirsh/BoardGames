@@ -26,15 +26,13 @@ interface Props {
   label?: string;
 }
 
-// Two cards share a 320px row with room for a name or its score, not both side by side: there the score drops under the name, so it can grow without the card growing.
+// Two cards on a 320px row can't fit name and score side by side, so the score drops below.
 const cardClass =
   'relative flex w-full min-w-0 items-center justify-between gap-2 rounded-panel border px-4 py-2.5 text-left max-xs:flex-col max-xs:items-start max-xs:justify-center';
 
 /**
- * Each player's or team's name and score, two to a row, in the colours of
- * TEAM_TEXT (the name and the score, so a name is known at a glance): what
- * every score pad shows once it has started. The team pads show them to
- * be read; the player-at-a-time pads make each one a button.
+ * Names and scores, two per row, in TEAM_TEXT colors, on every started pad. Team pads show them;
+ * player-at-a-time pads make each a button.
  */
 export default function ScoreCards({ cards, onSelect, label = 'Scores' }: Props) {
   return (

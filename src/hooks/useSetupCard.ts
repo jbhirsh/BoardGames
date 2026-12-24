@@ -6,7 +6,7 @@ import { useSavedState } from './useSavedState';
 /** What a game's setup card shows and does (#424), a tab of the Rule Helper card (#624). */
 export interface SetupCardState {
   card: SetupCard;
-  /** The count the lines are for, or null until one is known: the filter's, else the one tapped on the card. */
+  /** The lines' count: filter's, else card tap; null until known. */
   players: number | null;
   /** The card is asking for the count: none is known (Catan's asks, and opens the Rule Helper on it). */
   picking: boolean;
@@ -27,9 +27,8 @@ export interface SetupCardState {
 }
 
 /**
- * The ticks, kept per game on this device (`gameroom:setup:<slug>`) as the
- * ids of the lines ticked. They are kept as stored: the card may still be on
- * its way, so dropping the ids it lacks would lose its ticks.
+ * Ticked line ids per game (`gameroom:setup:<slug>`), kept as stored, since a pending card
+ * shouldn't lose ticks.
  */
 function useTicks(slug: string) {
   return useSavedState<string[]>(`gameroom:setup:${slug}`, [], (stored) =>
@@ -37,7 +36,7 @@ function useTicks(slug: string) {
   );
 }
 
-/** Every line id of `card`, at any count and level: a tick for any other id is no tick of its. */
+/** All line ids at any count and level; other ticks don't count. */
 function idsOf(card: SetupCard | undefined): ReadonlySet<string> {
   const ids = new Set<string>();
   for (const n of card?.counts ?? [])
@@ -46,13 +45,9 @@ function idsOf(card: SetupCard | undefined): ReadonlySet<string> {
 }
 
 /**
- * The state of a game's setup card, or null for a game without one. The
- * count is the one tapped on the card this visit, else the player filter's
- * where the card covers it, else the one last ticked or tapped here (kept
- * per game on this device, so a reload which has lost the filter still knows
- * what the ticks were for), else asked for on the card. A count tapped there
- * is the card's alone: the filter keeps its own. Every hook is called
- * whether or not the game has a card.
+ * A game's setup card state, or null. Count: card tap this visit, else covered filter count, else
+ * last saved (survives lost filter), else asked. Taps don't change the filter. Hooks run
+ * unconditionally.
  */
 export function useSetupCard(slug: string, filterPlayers: number, card?: SetupCard): SetupCardState | null {
   const [saved, setSaved] = useTicks(slug);

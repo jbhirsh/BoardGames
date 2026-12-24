@@ -7,10 +7,8 @@ import { FactPills, KeywordsLine } from './HeaderFacts';
 import PageHeader from './PageHeader';
 
 /**
- * The Card Deck's page: not a rulebook but the games it plays, all of them.
- * It asks nothing: how many are playing matters where a setup uses it, so
- * each game's own page asks when it opens (a count it keeps from then on).
- * A game tapped has its own page.
+ * The Card Deck page lists its games. Player counts matter per game, so
+ * each page asks.
  */
 export default function DeckOverview({ game, arrival }: { game: Game; arrival: unknown }) {
   const games = listedSubgames(game.subgames ?? []);

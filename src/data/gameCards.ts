@@ -1,27 +1,8 @@
 /**
- * A game's cards stored in the database (#517, game_cards): the JSON each part
- * holds, its readers and the adapters into what the page already draws.
- * Generate (api/_lib/cardDraft.ts, whose shapes these are) drafts them from the
- * rulebook, the owner approves each part on its own, and the games answer
- * carries the approved ones (GamesProvider), so they work offline. Setup cards
- * are only these, and so are score pads but the few written in code
- * (scoreCalculators.ts).
- *
- * Three parts, one row each (`kind`); `body` is one of:
- *
- *   setup      SetupCardJson: the steps, each for the player counts and the
- *              level (new or experienced) it holds for.
- *   scoring    ScoringJson: the Scoring Rules lines, each with its page.
- *   calculator CalculatorJson: the Score Calculator's type and what the
- *              rulebook sets for it (target, rounds, categories, ...).
- *
- * Every line cites its `sources`, up to six: the rulebook (`book`, 1 the card's own, then the
- * ones it builds on: rulebooks' cardBooks), the `page` and the `quote`, which the server
- * checked word for word against that page before storing it. In a scoring
- * rule is plain words (blue marks only what changes with the player picker), and in a setup step a number that changes
- * with the count is `{ n }` and the link to the first-player picker `{ pick }`. Every reader returns null for JSON that isn't the
- * part's shape (stored data is read as data from outside), and the page then
- * shows nothing of that part.
+ * Stored game cards (#517, game_cards), readers and adapters. Drafted by api/_lib/cardDraft.ts, owner-approved per
+ * part, in the games answer. Kinds: setup (SetupCardJson), scoring (ScoringJson), calculator (CalculatorJson). Lines
+ * cite up to six server-verified `sources` (`book` 1 is own; cardBooks). `{ n }` varies by count; `{ pick }` links the
+ * picker. Readers return null on bad shapes.
  */
 import { withPickFirst } from './setupLines';
 import type { RuleLine, TeamGameRules } from './scoreCalculators';
@@ -30,10 +11,8 @@ import type { Cite, Cites, SetupCard, SetupLine, SetupText } from './setupTypes'
 export const CARD_KINDS = ['setup', 'scoring', 'calculator', 'howto'] as const;
 
 /**
- * The bounds a stored card is read within. The API keeps its own copy
- * (api/_lib/cardDraft.ts's CARD_BOUNDS: `api` and `src` can't import each
- * other) and verifies a draft and a save against it, so what the server
- * stores is what these readers accept; a test holds the two equal.
+ * Stored card read bounds, mirrored in CARD_BOUNDS (api/_lib/cardDraft.ts; no cross-imports), so
+ * server-accepted cards are readable. A test holds them equal.
  */
 export const CARD_BOUNDS = {
   /** The largest whole number any field holds. */
@@ -55,7 +34,7 @@ export const CARD_BOUNDS = {
 } as const;
 export type CardKind = (typeof CARD_KINDS)[number];
 
-/** Where in the rulebook a line comes from: the book (1 is the game's own), the page and the rulebook's own words. */
+/** A line's rulebook source: book (1 is own), page, quoted words. */
 export interface Source {
   book: number;
   page: number;
@@ -68,9 +47,7 @@ export interface Source {
 const SOURCES_MAX = 6;
 
 /**
- * Where a card line comes from: up to six rulebook sources (#594), each its book, page and words, or none for a
- * line the owner wrote or added herself (#517's edit mode), which has no rulebook evidence and so shows no page
- * chip and no quote.
+ * A line's sources: up to six (#594). Owner-written lines (#517 edit mode) have none, so no chip or quote.
  */
 interface Cited {
   sources: Source[];
@@ -78,7 +55,9 @@ interface Cited {
 
 interface SetupLineJson extends Cited {
   id: string;
-  /** Plain words, `{ n }` for a number that changes with the count, and `{ pick }`, whose words are the link to the game's first-player picker (never drafted; the owner adds it). */
+  /**
+   * Words, `{ n }` for count-varying numbers, `{ pick }` linking the first-player picker (owner-added, never drafted).
+   */
   text: (string | { n: string } | { pick: string })[];
   /** The player counts the line is for; null for every count. */
   counts: number[] | null;
@@ -104,7 +83,7 @@ interface ScoringRuleJson extends Cited {
   text: string;
   /** The player counts the rule is for; null for every count. */
   counts: number[] | null;
-  /** How the game ends by this line: the players win, lose, or it just ends; null for a rule that is not an ending. */
+  /** How this line ends the game (win, lose, end); null if not an ending. */
   outcome?: Outcome | null;
   /** Before `outcome`: the one line that said when the game ends. Read as a neutral ending. */
   end?: boolean;
@@ -131,8 +110,8 @@ interface HowtoLineJson extends Cited {
   /** New players or Experienced only; null for both. */
   level: 'new' | 'experienced' | null;
   /**
-   * The phase of a round a turn line is in, as the rulebook names it ("Upkeep", "Mythos"), which the card
-   * heads it with; null, or missing in a card drafted before phases, for a line in none.
+   * A turn line's round phase as the rulebook names it, its heading; null or absent (older drafts) for
+   * none.
    */
   phase?: string | null;
 }
@@ -146,13 +125,13 @@ export interface ScoringJson {
   rules: ScoringRuleJson[];
 }
 
-/** A box of a score sheet: a rate (`count` of it make `points`, so the points box is worked out and locked) or typed points. */
+/** A score box: a rate (`count` make `points`, locked) or typed points. */
 export interface SheetCategoryJson {
   sources: Source[];
   id: string;
   label: string;
   rate: { count: number; points: number } | null;
-  /** A box one player holds at a time (Longest Road): the points it gives its holder; null for a box typed or counted. */
+  /** A one-holder box (Longest Road): the holder's points; null for typed or counted. */
   held: number | null;
 }
 
@@ -173,7 +152,7 @@ interface BandJson {
   name: string;
 }
 
-/** An input of a hand: a pick (a side), a number or a tick, once for the hand or for each seat. */
+/** A hand input: pick (side), number or tick, per hand or seat. */
 interface HandInputJson {
   id: string;
   kind: 'pick' | 'number' | 'tick';
@@ -187,10 +166,7 @@ interface HandInputJson {
   buttons?: boolean;
 }
 
-/**
- * A number in a hand's rules: a constant, an input (`in`, of the seat or the hand it is for), the sum of an input over
- * the seats of the side the rule is for (`sum`, only the seats where every `where` holds), or arithmetic on those.
- */
+/** A hand-rule number: constant, input (`in`), side-wide sum (`sum`, seats passing all `where`), or arithmetic. */
 export type HandValue =
   | number
   | { in: string }
@@ -204,10 +180,10 @@ export interface HandCondition {
   b: HandValue;
 }
 
-/** Who a rule's points go to: the seat or side it is for, the side picked in an input, or everyone but that. */
+/** Who gets a rule's points: the seat or side, the picked side, or everyone else. */
 export type HandTo = 'self' | { pick: string } | { otherThan: string } | 'other';
 
-/** A scoring rule of a hand: the first of its `for` group whose conditions all hold scores for that seat, side or hand. */
+/** A hand rule: first in its `for` group with all conditions met scores. */
 export interface HandRuleJson extends Cited {
   id: string;
   for: 'hand' | 'seat' | 'side';
@@ -217,7 +193,7 @@ export interface HandRuleJson extends Cited {
   counters: { id: string; add: HandValue }[];
 }
 
-/** A running count beside the score: when it reaches `at` it drops by that and gives `points` (negative for a penalty). */
+/** A running count; on reaching `at` it subtracts and awards `points` (negative penalizes). */
 interface HandCounterJson {
   id: string;
   label: string;
@@ -233,7 +209,7 @@ export type CalculatorJson =
       type: 'scoreboard';
       /** The score that ends the game (or wins it); null for none. */
       target: number | null;
-      /** The target for each player count (Love Letter's 6, 5, 4, 3), which wins over `target` for a count it lists; null for none. */
+      /** Target per player count (Love Letter: 6, 5, 4, 3), overriding `target`; or null. */
       targetByCount: { players: number; target: number }[] | null;
       /** A fixed number of rounds; null for none. */
       rounds: number | null;
@@ -247,7 +223,7 @@ export type CalculatorJson =
       roundName?: (typeof ROUND_NAMES)[number];
       /** A round asks who went out, and that player scores what the others are left holding. */
       wentOut?: boolean;
-      /** The points a hand holds, warned about when a round doesn't add to it; with `moon`, one player can take them all. */
+      /** A hand's points total, warned on mismatch; with `moon`, one may take all. */
       handTotal?: { points: number; moon: boolean };
       sources: Source[];
     }
@@ -306,7 +282,7 @@ export const isPlayable = (c: CalculatorJson | undefined): c is PlayableCalculat
   c?.type === 'categories' ||
   c?.type === 'hands';
 
-/** The kinds of calculator that are a note and the rules: why there is none, or that a custom one is wanted. */
+/** Note-and-rules kinds: why no calculator, or custom wanted. */
 export type NoteCalculator = Extract<CalculatorJson, { type: 'none' | 'needs-custom' }>;
 
 export const isNote = (c: CalculatorJson | undefined): c is NoteCalculator =>
@@ -325,7 +301,7 @@ export interface GameCards {
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown, max = 600): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
-/** Hands are played by four in two partnerships: each side seats two, and together they seat 1 to 4 once each (api/_lib/storedCard.ts says the same). */
+/** Partnership hands: two sides of two, seats 1–4 once each (matches api/_lib/storedCard.ts). */
 const partnerships = (sides: [number[], number[]]) =>
   sides[0].length === 2 && [...sides[0], ...sides[1]].sort().join() === '1,2,3,4';
 const int = (v: unknown, min = 0): v is number =>
@@ -437,7 +413,7 @@ const kinds = (v: unknown): boolean => list(v, isKind, 12) && (v as unknown[]).l
 const MAX_COUNT = CARD_BOUNDS.countsMax;
 const isPlayersTarget = (v: unknown): boolean => obj(v) && int(v.players, 1) && int(v.target, 1);
 
-// A hand's values and conditions are a small tree: bounded in depth, so stored text can't be made to recurse forever.
+// Value and condition trees are depth-bounded, so stored text can't recurse forever.
 const VALUE_DEPTH = 5;
 function isValue(v: unknown, depth = VALUE_DEPTH): boolean {
   if (num(v)) return Number.isInteger(v) && Math.abs(v) <= CARD_BOUNDS.intMax;
@@ -553,9 +529,8 @@ function readCalculator(v: unknown): CalculatorJson | null {
 }
 
 /**
- * The card with each older single source (`book`, `page`, `quote` in a line, or a calculator's `source`) turned
- * into a `sources` list, all the way down, so a card stored before #594 reads as a list of one. api/_lib/cardSources.ts
- * has the same function, which a test holds equal.
+ * Converts pre-#594 single sources (`book`, `page`, `quote`, or `source`) to `sources` lists, deeply. Matches
+ * api/_lib/cardSources.ts, held equal by test.
  */
 function upgradeSources(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(upgradeSources);
@@ -613,10 +588,7 @@ export function readCards(answered: readonly AnsweredCard[]): ReadonlyMap<string
   return cards;
 }
 
-/**
- * The cards a page shows for a game's part (#575): each kind from the part's own card where it has one,
- * else the game's, so a part with only a scoring card still shows the game's setup and calculator.
- */
+/** A part's cards (#575): each kind from the part's card, else the game's. */
 export function cardsOf(
   cards: ReadonlyMap<string, GameCards> | undefined,
   slug: string,
@@ -635,10 +607,8 @@ const forEveryCount = (l: { counts: number[] | null }, all: readonly number[]): 
   l.counts === null || all.every((n) => l.counts!.includes(n));
 
 /**
- * A line's sources as the page draws them: the first one's page and quote (and its rulebook tab, whose chip says
- * the tab's short name), the rest as `more`. `books` is the tab of each rulebook the card was drafted from
- * (rulebooks' cardBooks): a source in a book past the list is in none the page can open, so it has no chip. With
- * no list, every source is in the game's own. A line with no sources left has no chip.
+ * Sources as drawn: first page, quote and tab; rest as `more`. `books` maps books to tabs (cardBooks); books
+ * past it get no chip; no list means own. No sources, no chip.
  */
 function citesOf(
   sources: readonly Source[],
@@ -661,15 +631,9 @@ function citesOf(
 }
 
 /**
- * The setup card the page reads, from a stored one. The rulebook decides who
- * starts: a line that says so has its page chip; for a card with none the
- * game's own last step is the link to the first-player picker (withPickFirst).
- * A line of the card with `{ pick }` in its words is that link already, so the
- * card never adds the automatic step too. Blue marks only a number that
- * changes with the player picker, so a line for every count is drawn plain.
- * `tab` is the rulebook tab the card is for: its lines cite that tab's book
- * (book 1), so their chips say its short name before the page. `books` is the
- * tab of each book the card was drafted from, in their numbers' order.
+ * The page's setup card from a stored one. A sourced starter line has a chip; else the last step
+ * links the picker, unless a `{ pick }` line does. Blue only for count-varying numbers. `tab` lines
+ * cite book 1.
  */
 export function setupCardOf(
   json: SetupCardJson,
@@ -700,11 +664,7 @@ export function setupCardOf(
   return json.nobodyStarts || json.lines.some((l) => l.starts || picks(l)) ? card : withPickFirst(card);
 }
 
-/**
- * A base game's setup card with an extension's for the counts only the
- * extension seats (Catan's 5 and 6): at those, the extension's steps, which
- * are the whole setup for that table.
- */
+/** The base setup card, with an extension's steps for counts only it seats (Catan 5, 6). */
 export function withExtension(base: SetupCard, extension: SetupCard): SetupCard {
   const more = extension.counts.filter((n) => !base.counts.includes(n));
   if (more.length === 0) return base;
@@ -717,11 +677,7 @@ export function withExtension(base: SetupCard, extension: SetupCard): SetupCard 
   };
 }
 
-/**
- * A stored rule as the page says it. Blue marks only a number that changes
- * with the player picker, so the `**4**` stars stay only in a rule that is for
- * some counts and are dropped from any other.
- */
+/** A stored rule as shown: `**4**` stars (blue) kept only in count-specific rules. */
 export const plainRule = (text: string, counts: readonly number[] | null = null): string =>
   counts === null ? text.replaceAll('**', '') : text;
 
@@ -733,7 +689,7 @@ export function forCounts(counts: readonly number[]): string {
   return `For ${who} ${counts.length === 1 && last === 1 ? 'player' : 'players'}: `;
 }
 
-/** One line of the How to play card as the page draws it: its text, whether it is for some counts only (blue numbers), and its page. */
+/** A How to play line as drawn: text, count-specific (blue numbers), page. */
 export interface HowtoLine extends Cites {
   id: string;
   section: HowtoSection;
@@ -745,10 +701,8 @@ export interface HowtoLine extends Cites {
 }
 
 /**
- * The lines the How to play card shows for `players` (null when no count is
- * picked). A line for some counts shows only at one of them, its changing
- * numbers blue; with no count picked every line shows, one for some counts
- * saying which ("For 2 or 3 players: ") with no blue. A line for one level shows only at that level (`experienced`).
+ * How to play lines for `players` (null unpicked). Count lines show only then, numbers blue; unpicked, all show,
+ * prefixed ("For 2 or 3 players: "). Level lines show only at that level (`experienced`).
  */
 export function howtoLinesOf(
   json: HowtoJson,
@@ -781,15 +735,14 @@ export function howtoLinesOf(
     });
 }
 
-/** Every count a game seats, for one with no setup card to say; none for a range too wide to be a row of chips. */
+/** Every seated count, for games without setup cards; none if too wide for chips. */
 export function seatsOfGame({ min, max }: { min: number; max: number }): number[] {
   return max - min < 10 ? Array.from({ length: max - min + 1 }, (_, i) => min + i) : [];
 }
 
 /**
- * The counts a card's Scoring Rules can be picked for: the setup card's and the rules' own. `differ` says
- * whether any two of them read different rules, which is when a picker is worth showing.
- * `seats` leaves out the counts outside it, for a game that takes no other (one inside a deck).
+ * Counts pickable for Scoring Rules (setup card's and rules'). `differ`: whether counts read different
+ * rules. `seats` excludes other counts (deck games).
  */
 export function ruleCountsOf(
   json: ScoringJson,
@@ -804,10 +757,8 @@ export function ruleCountsOf(
 }
 
 /**
- * The Scoring Rules lines the page reads for `players`, from a stored card. A
- * rule for some counts shows only at one of them, its changing numbers blue;
- * with no count known (null) every rule shows, one for some counts saying
- * which ("For 2 or 3 players: ") with no blue.
+ * Scoring Rules lines for `players`. Count rules show only then, numbers blue; with null all show,
+ * prefixed ("For 2 or 3 players: ").
  */
 export const ruleLinesOf = (
   json: ScoringJson,
@@ -833,10 +784,8 @@ export function seatsOf(setup: SetupCardJson | undefined): { min: number; max: n
 }
 
 /**
- * The teams calculator's rules as the team pad reads them: the card's kinds,
- * turns, team names, ratings and two-player way, with a turn on the table
- * timer (the card's `turnSeconds`, else a minute). The pad's own switches
- * stay the table's.
+ * Team pad rules from the card: kinds, turns, names, ratings, two-player way, timer (`turnSeconds`,
+ * else a minute). Pad switches stay the table's.
  */
 export function teamRulesOf(
   json: Extract<CalculatorJson, { type: 'teams' }>,
@@ -850,7 +799,7 @@ export function teamRulesOf(
     turns: json.turns,
     turnsLabel: json.turnsLabel,
     kinds: json.kinds,
-    // Sides of any size, so no count, but with a two-player way the teams' rules are those for four (two a side).
+    // Any-size sides mean no count, but with a two-player way, team rules are for four.
     rules: rules(json.twoPlayer ? 4 : null),
     ...(json.names && { teamNames: json.names }),
     ...(json.bands && { bands: json.bands }),

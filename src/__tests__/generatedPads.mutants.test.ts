@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { CalculatorJson, SheetCategoryJson } from '../data/gameCards';
 import { boardStanding, boardTarget, categoryPoints, sheetTotals } from '../utils/generatedPads';
 
-// utils/generatedPads.ts: the scoreboard's target for a count of players and where a game stands, and a
-// sheet's points with its held categories.
+// generatedPads.ts: scoreboard targets and standing, sheet points and held categories.
 
 type Board = Extract<CalculatorJson, { type: 'scoreboard' }>;
 type Sheet = Extract<CalculatorJson, { type: 'sheet' }>;

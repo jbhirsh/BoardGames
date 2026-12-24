@@ -1,10 +1,5 @@
-// The owner's write-up drafts (#391), through client/graphql.ts: the saved
-// draft read back, a new one drafted, the owner's edit published as the
-// game's write-up, and the draft discarded. Each is a JSON POST the API
-// keeps to the owner. Every failure resolves to the API's own message (it
-// words each refusal for the owner: no rulebook or description, the Claude
-// spend cap reached, the model refusing or taking too long) and its code,
-// never a throw into React.
+// The owner's write-up drafts (#391): read, draft, publish, discard.
+// Failures resolve to the API's message and code, never throw.
 
 import {
   DiscardWriteUpDocument,
@@ -15,7 +10,7 @@ import {
 import type { DraftFragment } from '../gql/graphql';
 import { request, type Result } from './graphql';
 
-/** A drafted section, with the numbers and names in it that none of its sources hold, for the owner to check. */
+/** A drafted section, with numbers and names absent from sources, to check. */
 export interface DraftSection {
   heading: string;
   body: string;

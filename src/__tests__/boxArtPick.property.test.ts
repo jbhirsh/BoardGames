@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { parsePick } from '../../api/_lib/boxArtPick';
 
-// Whatever arrives as a pick, the validator never throws; what it takes is
-// in range and rounded, taking it again changes nothing, and what is out of
-// range is refused.
+// Any pick never throws; accepted ones are in range, rounded, idempotent,
+// and out-of-range refused.
 
 describe('parsePick (properties)', () => {
   it('never throws, whatever it is given', () => {

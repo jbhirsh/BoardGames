@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { READING_MAX, layout, overlap, parseReadings, snapBox, type Box } from '../../scripts/read-pictures';
 
-// What a model's answer may hold is outside input: whatever it says, parsing never throws and keeps only readings that can be written.
+// Model answers are outside input: parsing never throws and keeps only writable readings.
 
 const box = fc
   .tuple(

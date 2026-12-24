@@ -4,8 +4,7 @@ import { MemoryRouter } from 'react-router';
 import ScoreboardPad from '../components/ScoreboardPad';
 import type { CalculatorJson } from '../data/gameCards';
 
-// components/ScoreboardPad.tsx (#575): what a card can add to the scoreboard: named rounds, who
-// went out, and a hand of a set total that one player may take all of.
+// ScoreboardPad (#575) card extras: named rounds, who went out, set-total hands.
 
 type Board = Extract<CalculatorJson, { type: 'scoreboard' }>;
 const BOARD: Board = {

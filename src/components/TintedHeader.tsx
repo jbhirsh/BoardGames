@@ -6,10 +6,8 @@ import { bandColor, bandFade, bandInk } from '../utils/tint';
 const DARK = '(prefers-color-scheme: dark)';
 
 /**
- * A game's header band: a gradient from its box art's edge colour (complemented, softened toward white or the dark
- * surface) down into the sheet's own surface, with dark writing in the light theme and light writing in the dark.
- * Holds the art, name, facts and keywords on the pop-up and the game's pages alike. With no edge colour it is the
- * art-matte grey, as before.
+ * A game's header band: the box art's edge color, complemented and softened, fading into the sheet surface. Used
+ * by pop-up and game pages. Without an edge color, art-matte grey.
  */
 export default function TintedHeader({
   edge,
@@ -25,7 +23,7 @@ export default function TintedHeader({
   children: ReactNode;
   /** Without an edge colour, the art-matte grey (the pop-up's band), or nothing (a page's header). */
   matte?: boolean;
-  /** What the band fades into at its foot: the sheet's surface by default, a page's background when it sits on the page. */
+  /** What the band's foot fades into: the sheet surface, or a page's background. */
   fadeInto?: string;
   /** The pop-up's swipe-down handle sits in this band. */
   grab?: boolean;
@@ -34,7 +32,7 @@ export default function TintedHeader({
   // Without an edge colour the band is the art matte, light in both themes: dark ink.
   const ink = edge ? bandInk(dark) : matte ? 'dark' : null;
   const band = edge ? bandColor(edge, dark) : 'var(--color-art-matte)';
-  // The cut-outs of an icon (the assistant's lines) show what the button is filled with: the band under the ink's wash.
+  // Icon cut-outs show the button's fill: the band under the ink wash.
   const cut = ink === 'dark' ? `color-mix(in srgb, ${band} 40%, white)` : `color-mix(in srgb, ${band} 78%, black)`;
   const style = (
     ink ? { ...(edge ? { backgroundImage: bandFade(band, fadeInto) } : {}), ...INK[ink], '--icon-cut': cut } : undefined

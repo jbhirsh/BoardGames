@@ -8,8 +8,8 @@ import { operations } from './helpers/graphqlFetch';
 import { stubResizeObserver } from './helpers/stubResizeObserver';
 import type { BeforeSendEvent } from '@vercel/analytics';
 
-// Vercel Analytics is only a component that reports page views; the test
-// takes the props App gives it, to hold what App filters out of them.
+// Vercel Analytics only reports page views; the test takes App's props
+// to check its filtering.
 const analytics = vi.hoisted(() => ({
   beforeSend: undefined as undefined | ((e: BeforeSendEvent) => BeforeSendEvent | null),
 }));
@@ -68,8 +68,8 @@ describe('App', () => {
   it('shows the correct total game count in hero', async () => {
     renderApp();
     const count = SHELF.length.toString();
-    // The count reads inside the hero sentence rather than as a standalone
-    // figure in the deleted stat strip, once the games query brings it.
+    // The count reads inside the hero sentence, not a standalone stat,
+    // once the query answers.
     const elements = await screen.findAllByText(new RegExp(`\\b${count}\\b`));
     expect(elements.length).toBeGreaterThanOrEqual(1);
   });
@@ -104,14 +104,13 @@ describe('App', () => {
     renderApp();
     // Both sections have loaded (the wishlist body mounts after suggestions).
     expect(await screen.findByText('Lost Cities')).not.toBeVisible();
-    // The votes request is fired by an effect in that same commit, so the row
-    // can be in the DOM a tick before it goes out; wait for it, or the
-    // baseline races it and the toggle looks like it refetched.
+    // An effect sends the votes request after the row is in the DOM. Wait, or
+    // the baseline races it, looking like a toggle refetch.
     await waitFor(() => expect(operations(fetchSpy).some((op) => op.operationName === 'WishlistVotes')).toBe(true));
     const requestsAfterLoad = fetchSpy.mock.calls.length;
 
-    // Role queries over the whole page get slower with every game and wishlist
-    // entry; look in the visible Own/Want group rather than every button.
+    // Page-wide role queries slow as entries grow; look only in the visible
+    // Own/Want group.
     const toggle = () => within(screen.getByRole('group', { name: 'Which games to show' }));
     fireEvent.click(toggle().getByRole('button', { name: 'Wishlist' }));
     expect(screen.getByText('Lost Cities')).toBeVisible();
@@ -134,15 +133,15 @@ describe('App', () => {
     wantInCollectionHeader.focus();
     fireEvent.click(wantInCollectionHeader);
 
-    // The clicked control is now inside a hidden section; its twin in the
-    // wishlist header (the only visible "Wishlist") takes focus.
+    // The clicked control is now hidden; its wishlist-header twin takes
+    // focus.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Wishlist' })).toHaveFocus());
     expect(screen.getByRole('button', { name: 'Wishlist' })).not.toBe(wantInCollectionHeader);
-    // The URL update that mirrors the mode is not a page change:
-    // ScrollRestoration must not reset the window to the top.
+    // The URL mirroring the mode isn't a page change: ScrollRestoration
+    // mustn't scroll to top.
     expect(scrollTo).not.toHaveBeenCalled();
-    // It renders the whole app, collection and wishlist both, which under
-    // coverage instrumentation on a slow machine runs past the 5s default.
+    // Renders the whole app, which under coverage on slow machines exceeds
+    // 5s.
   }, 15_000);
 });
 

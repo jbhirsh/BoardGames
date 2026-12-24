@@ -11,10 +11,8 @@ export interface OfflineSave {
   /** What its Save for offline item says, or null for no item. */
   state: SaveState | null;
   /**
-   * Whether the item holds its place unseen: until the saved check answers
-   * (so a saved rulebook never says Save for offline first) and, in the
-   * production build, while the service worker installed on a first visit
-   * hasn't taken charge yet, so the row never moves when it appears.
+   * Hidden but holding place until the saved check (never flashing Save) and until a first-visit
+   * service worker takes charge.
    */
   hidden: boolean;
   /** Has the service worker save the rulebook, the reader's files with it. */
@@ -35,20 +33,9 @@ function useController(): Controller | null {
 }
 
 /**
- * Where the rulebook on screen stands on this device, for its Save for
- * offline item, and `save`. The item shows from the page's first paint
- * whenever a service worker is in charge and the browser is online (or the
- * rulebook is saved), starting from what the answer's size says: Save for
- * offline for one that waits for it (waitsForSave), Saving… for a small
- * one, which saves itself on opening. Then the page's own saved check
- * (`saved`, savedCopy) or the service worker's answer puts it right. The
- * page asks the worker to save a small one (it joins the save opening it
- * began, if any) and only asks after a large one. A worker that answers
- * nothing within NO_REPLY_MS (an older one, which knows no such message)
- * leaves no item. While saving, it asks again every RECHECK_MS and when
- * the page comes back into view: a worker stopped mid-save (iOS suspends
- * them, browsers cap how long one runs) never says how it ended, but the
- * one started for the question answers saved or unsaved.
+ * The rulebook's offline state and `save`. Shown from first paint with a worker and online, or
+ * saved. No reply within NO_REPLY_MS: no item. While saving, re-asks every RECHECK_MS and on
+ * return, as stopped workers never report.
  */
 export function useOfflineSave(
   pdf: string,
@@ -57,8 +44,7 @@ export function useOfflineSave(
   online: boolean,
 ): OfflineSave {
   const worker = useController();
-  // What the service worker said of each rulebook: an answer to a tab left
-  // meanwhile is its, not the one on screen's.
+  // Worker replies per rulebook, so a left tab's answer doesn't apply to the current one.
   const [heard, setHeard] = useState<Readonly<Record<string, SaveState>>>({});
   // A worker that didn't answer in time.
   const [silent, setSilent] = useState<Controller | null>(null);
@@ -112,8 +98,7 @@ export function useOfflineSave(
     };
   }, [recheck, worker, pdf, hear]);
 
-  // Asked once a rulebook is first saved by hand: Safari clears a site's
-  // storage after weeks unvisited unless it is persistent.
+  // Asked at the first manual save: Safari clears unpersisted storage after weeks unvisited.
   const persisted = useRef(false);
   const save = useCallback(() => {
     if (worker === null) return;

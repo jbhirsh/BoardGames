@@ -1,23 +1,15 @@
-// Handing focus from one component to another. The element that takes it
-// carries a data-focus-target attribute naming what it is, and the code
-// handing focus over looks for that name, never for a class: classes are
-// styling's to rename, and a renamed one used to turn a jump into a
-// runtime error.
+// Focus handover between components by data-focus-target name, never a class, which
+// styling may rename.
 //
-// The names in use:
-//   title            a section's heading
-//   item             where a jump to one game lands: its card's name, or
-//                    the toggle of its row or of its line on a phone
-//   field            the first field of a form
-//   own-toggle,      the Own/Want toggle's buttons
-//   want-toggle
-//   setup            the rules page's Rule Helper button, which takes focus when the
-//                    setup card swaps its list for the count picker
-//   recent-name      a name, or Clear all, in the list of remembered names
-//                    under a name box (RecentNames), which the arrow keys move
-//                    between
-//   play-line        the line under a pad's result that says it went to the
-//                    play log (#627), when its Undo or Try again goes
+// Names:
+//
+//   - title: a section's heading
+//   - item: a game's card name, or its row or line toggle
+//   - field: the first field of a form
+//   - own-toggle, want-toggle: the Own/Want toggle's buttons
+//   - setup: the Rule Helper button, focused when setup swaps in the count picker
+//   - recent-name: a remembered name, or Clear all (RecentNames)
+//   - play-line: the play-log line under a result (#627)
 
 export type FocusTarget =
   'title' | 'item' | 'field' | 'own-toggle' | 'want-toggle' | 'setup' | 'recent-name' | 'play-line';
@@ -28,9 +20,8 @@ export function focusTarget(container: ParentNode, target: FocusTarget, options?
 }
 
 /**
- * Once the render under way has painted, focuses the element marked
- * `target` in the section on show: the one carrying the #collection anchor,
- * which only the visible half of the Own/Want toggle does.
+ * After the current render paints, focuses `target` in the shown section
+ * (the one with #collection).
  */
 export function focusSection(target: FocusTarget = 'title'): void {
   requestAnimationFrame(() => {

@@ -43,15 +43,10 @@ type Decide = (item: PendingSuggestion, decision: 'approve' | 'deny', choice?: A
 type InTurn = <T>(task: () => Promise<T>) => Promise<T>;
 
 /**
- * One pending suggestion: its name, editable so a misspelling can be put
- * right, what BoardGameGeek has for that name, and the approve/deny choice
- * the email offers. The friend's spelling is looked up as the row appears,
- * in turn with the other rows so a long queue doesn't fire a burst of
- * lookups; another name at once on request, or by Approve before it
- * approves, so an approval stores the details shown for the name it
- * stores. An approval sent while the lookup is still out, or after BGG
- * didn't answer, goes without details, and the server looks the game up
- * itself. Previews aren't announced: they arrive for every row on load.
+ * A pending suggestion: editable name, BGG's match and approve/deny. The
+ * spelling is looked up in turn, to avoid bursts; another name on request
+ * or before approving. Without details, the server looks up itself.
+ * Unannounced, as rows load together.
  */
 function QueueRow({
   item,
@@ -77,9 +72,8 @@ function QueueRow({
   const [artSrc, setArtSrc] = useState<string | null>(null);
   const inFlight = useRef<AbortController | null>(null);
 
-  // Sends a lookup (`queued`: once the rows before it have had theirs),
-  // setting aside any still out or waiting, and keeps its answer unless a
-  // newer one or unmounting has aborted it.
+  // Sends a lookup (`queued` waits for earlier rows), replacing any
+  // pending; a newer one or unmount aborts.
   const fetchPreview = useCallback(
     (name: string, queued = false) => {
       inFlight.current?.abort();
@@ -134,8 +128,8 @@ function QueueRow({
       setChoosing(true);
       return;
     }
-    // After an outage the server tries the lookup again; any other miss is
-    // approved without details, as the row showed it.
+    // After an outage the server retries; other misses approve without
+    // details, as shown.
     if (current?.outcome === 'unavailable') onDecide(item, 'approve', rename);
     else if (current) {
       const bggId = current.details?.bggId;
@@ -318,8 +312,10 @@ function PendingQueue() {
           ))}
         </ul>
       )}
-      {/* Only a decision's outcome is announced, not the rows' previews; this
-          region does it, so the notice doesn't announce itself too. */}
+      {/*
+       * Only decision outcomes are announced, by this region, so the notice
+       * doesn't double.
+       */}
       <div aria-live="polite">
         {notice && (
           <Notice tone="warning" live={false} className="mt-3">
@@ -349,8 +345,8 @@ interface Looked {
 }
 
 /**
- * The sheet for a lookup that found several games: the one picked takes the
- * lookup's place, as if it had found just that game, and the sheet closes.
+ * Sheet for several matches: the pick replaces the lookup as the only one,
+ * and closes.
  */
 function ChooseMatch({
   looked,
@@ -377,10 +373,8 @@ function ChooseMatch({
 }
 
 /**
- * Adds a game straight to the wishlist. The first press looks the name up
- * on BoardGameGeek and shows what it found (or a notice saying why it found
- * nothing) before anything is stored; the next adds it with those details,
- * or without any, to fill in with Edit.
+ * Adds straight to the wishlist: first press shows BGG's finding, the next
+ * adds, with details or without.
  */
 function AddGameForm() {
   const { reload } = useWishlistItems();

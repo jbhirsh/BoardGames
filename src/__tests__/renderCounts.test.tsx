@@ -13,12 +13,12 @@ import { collapseFamilies } from '../utils/wishFamilies';
 import { gameAnchor } from '../utils/heroCovers';
 import { stubGraphql } from './helpers/graphqlFetch';
 
-// Each row's cells, line, card edit pencil and wishlist entry's links render once per
-// render of the card, row or line they sit in, so counting them counts those.
+// Cells, lines, pencils and wishlist links render once per parent render, so counting
+// them counts parents.
 const seen = vi.hoisted(() => ({ renders: new Map<string, number>() }));
 const bump = (key: string) => seen.renders.set(key, (seen.renders.get(key) ?? 0) + 1);
 
-// A row's cells and a line (each takes its game's name) render once per render of the row or line they sit in.
+// Cells and lines render once per row or line render.
 vi.mock('../components/TableRowCells', async (importOriginal) => {
   const { default: TableRowCells } = await importOriginal<typeof import('../components/TableRowCells')>();
   return {
@@ -39,8 +39,7 @@ vi.mock('../components/PhoneLine', async (importOriginal) => {
   };
 });
 
-// A card has no actions of its own now (its Play is an arrow), so its edit
-// pencil, which takes the game, counts its renders.
+// Cards have no actions, so their edit pencil counts renders.
 vi.mock('../components/CardEditButton', async (importOriginal) => {
   const { default: Controls } = await importOriginal<typeof import('../components/CardEditButton')>();
   return {
@@ -170,8 +169,8 @@ describe('what a filter change re-renders', () => {
     await settled();
     const before = new Map(seen.renders);
 
-    // Catan's add-ons seat different numbers, so the players filter changes
-    // which of them fit; the counting would catch a card left stale.
+    // Catan's add-on seats differ, so filtering changes fits, catching
+    // stale cards.
     act(() => send({ type: 'SET_PLAYERS', payload: 6 }));
     expect(since(before)['game:Catan']).toBeGreaterThan(0);
   });

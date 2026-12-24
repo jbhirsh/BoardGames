@@ -460,9 +460,8 @@ describe('AdminPanel', () => {
     renderPanel();
     fireEvent.click(await screen.findByRole('button', { name: 'Approve Root' }));
     const notice = await screen.findByText(/^Approved, but BoardGameGeek didn't answer for “Root”/);
-    // Only the decision's outcome sits in a live region, not the whole queue
-    // (whose rows' previews would be read out); it announces the notice, so
-    // the notice itself carries no role.
+    // Only the outcome is live, not the queue (previews would be read),
+    // so the notice has no role.
     expect(notice.closest('[aria-live="polite"]')).not.toBeNull();
     expect(notice.closest('.admin-queue')).not.toHaveAttribute('aria-live');
     expect(notice.closest('.notice')).not.toHaveAttribute('role');
@@ -509,8 +508,8 @@ describe('AdminPanel', () => {
         /^BoardGameGeek had no match for “Ark Nova”\. Check the name and look it up again, or approve it and fill in its details with Edit\.$/,
       );
       expect(notice.closest('.notice')).toHaveClass('notice-warning');
-      // Every row's preview arrives on load, so none is announced: no live
-      // region around it, and no role on the notice.
+      // Every row's preview loads at once, so none is announced: no live
+      // region or role.
       expect(notice.closest('[aria-live]')).toBeNull();
       expect(notice.closest('.notice')).not.toHaveAttribute('role');
       expect(screen.queryByText(/^Looking up/)).not.toBeInTheDocument();

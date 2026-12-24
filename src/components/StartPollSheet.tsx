@@ -11,9 +11,8 @@ import { fieldLabelClass, sheetFieldClass, sheetMainClass, sheetQuietClass } fro
 const MAX = 40;
 
 /**
- * "Start a poll": the owner's list of the games the filters show, all ticked
- * ("N of M"), to untick any and name the poll ("Game night"); Create poll
- * makes it and opens its page. At most 40 can be ticked.
+ * "Start a poll": the filtered games, all ticked ("N of M"), untickable; name it and Create opens
+ * its page. At most 40.
  */
 export default function StartPollSheet({ games, onClose }: { games: readonly Game[]; onClose: () => void }) {
   const navigate = useNavigate();

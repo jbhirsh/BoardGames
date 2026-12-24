@@ -25,10 +25,8 @@ export function weightLabel(weight: number): string {
 const range = (lo: string, hi: string) => (lo === hi ? lo : `${lo}–${hi}`);
 
 /**
- * What a card or row shows for how hard a game is to learn: its own weight,
- * "Medium · 2.3", or for a deck (which has none) the span of its games',
- * "Light · 1.0–1.9". Null when BoardGameGeek rates none of it (as for a
- * wishlist suggestion, whose weight isn't fetched).
+ * A card's difficulty: "Medium · 2.3", or a deck's span "Light · 1.0–1.9". Null if BGG rates none
+ * (e.g. suggestions).
  */
 export function difficultyOf(item: Pick<Filterable, 'weight' | 'subgames'>): string | null {
   if (item.weight !== undefined) return weightLabel(item.weight);
@@ -38,10 +36,7 @@ export function difficultyOf(item: Pick<Filterable, 'weight' | 'subgames'>): str
   return `${range(weightWord(lo), weightWord(hi))} · ${range(lo.toFixed(1), hi.toFixed(1))}`;
 }
 
-/**
- * Just the word of difficultyOf, "Medium" or a deck's "Light–Medium", for a
- * phone's line, which has no room for the number.
- */
+/** difficultyOf's word only ("Medium", "Light–Medium"), for phone lines. */
 export function difficultyWord(item: Pick<Filterable, 'weight' | 'subgames'>): string | null {
   return difficultyOf(item)?.split(' · ')[0] ?? null;
 }

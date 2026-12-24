@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { approveRulebook, loadReview, loadRun, startRun, turnDownRulebook } from '../client/fillInApi';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 
-// The client side of Find rulebook (#391, #456): each call resolves to data or
-// the API's own words, and a review with nothing to look at is none.
+// Find rulebook's client (#391, #456): calls resolve to data or API words;
+// empty reviews are none.
 
 afterEach(() => vi.restoreAllMocks());
 

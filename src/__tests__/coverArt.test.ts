@@ -4,9 +4,8 @@ import { crc32 } from 'node:zlib';
 import sharp from 'sharp';
 import { ART_SIZE, coverSquare, cutCover, edgeColour } from '../../api/_lib/coverArt';
 
-// The one cut for every box art, the box-art script's and a move's, with the
-// real sharp on small made-up pictures: each is painted in bands of colour, so
-// where the cut fell shows in the colours the art keeps.
+// The one box-art cut, with real sharp on banded pictures, so colors show
+// where it fell.
 
 type Rgb = [number, number, number];
 const GREEN: Rgb = [0, 200, 0];
@@ -134,7 +133,7 @@ describe('cutCover', () => {
       png.writeUInt32BE(crc32(png.subarray(12, 29)), 29); // the IHDR's own checksum
       return new Uint8Array(png);
     };
-    // One pixel over the 40 million fails on the limit; exactly 40 million passes it (and fails later, on its missing pixels).
+    // One pixel over 40 million fails; exactly 40 million passes, then fails on missing pixels.
     await expect(cutCover(await claiming(8001, 5000), {}, sharp)).rejects.toThrow(/pixel limit/i);
     const atLimit = await cutCover(await claiming(8000, 5000), {}, sharp).catch((e: Error) => e);
     expect(atLimit).toBeInstanceOf(Error);
@@ -160,7 +159,7 @@ describe('cutCover', () => {
   });
 
   it('takes a wide cover’s bands from its own top and bottom strips, row by row', async () => {
-    // 100 high: the strips are rows 2 to 4 (red, in a gradient across) and 95 to 97 (green); the rows beside them differ.
+    // 100 high: strips are rows 2-4 (red gradient) and 95-97 (green); neighbors differ.
     const wide = await picture(150, 100, (_x, y) =>
       y < 2 ? GREEN : y < 5 ? RED : y < 95 ? BLUE : y < 98 ? GREEN : RED,
     );
@@ -169,8 +168,8 @@ describe('cutCover', () => {
   });
 });
 
-// The owner's framing (#408): the whole picture, placed by zoom, x and y, on a
-// border of the cover's own outer ring, nothing trimmed.
+// Owner framing (#408): whole picture placed by zoom, x, y, bordered by its
+// outer ring.
 describe('cutCover as framed by the owner', () => {
   const MAGENTA: Rgb = [255, 0, 255];
   const YELLOW: Rgb = [230, 220, 0];
@@ -185,7 +184,7 @@ describe('cutCover as framed by the owner', () => {
   it('shows the whole cover at zoom 0, on a border of its ring colour', async () => {
     const webp = await framed({ zoom: 0, x: 0.5, y: 0.5 });
     expect((await sharp(webp).metadata()).width).toBe(ART_SIZE);
-    // 267 px wide, centred: the border beside it is the ring's colour, the cover's top, middle and bottom bands along its middle.
+    // 267 px wide, centered: ring color beside, bands along the middle.
     expect(near(await at(webp, 10, 200), MAGENTA)).toBe(true);
     expect(near(await at(webp, 390, 200), MAGENTA)).toBe(true);
     expectColours(await line(webp), [MAGENTA, BLUE, MAGENTA]);
@@ -205,7 +204,7 @@ describe('cutCover as framed by the owner', () => {
   it('moves along both axes at zoom 1', async () => {
     const left = await framed({ zoom: 1, x: 0, y: 0.5 });
     const middle = await framed({ zoom: 1, x: 0.5, y: 0.5 });
-    // At twice fill the cover is 800 px wide: its left ring shows at x 0, its green-to-blue-to-yellow bands in the middle.
+    // Twice fill, 800 px wide: left ring at x 0, bands in the middle.
     expect(near(await at(left, 5, 200), MAGENTA)).toBe(true);
     expect(near(await at(middle, 5, 200), MAGENTA)).toBe(false);
   });
@@ -241,7 +240,7 @@ describe('cutCover as framed by the owner', () => {
     const edges = await picture(60, 90, (x, y) =>
       y < 3 ? [255, 0, 0] : y >= 87 ? [0, 0, 255] : x < 3 ? [0, 255, 0] : x >= 57 ? [255, 255, 0] : [50, 50, 50],
     );
-    // Strips of 180, 180, 252 and 252 px: red and yellow give 128 of red, green and yellow 149 of green, red 53 of blue.
+    // Strips 180, 180, 252, 252 px: red/yellow give 128 red, green/yellow 149 green, red 53 blue.
     expect(within(await at(await framed({ zoom: 0, x: 0.5, y: 0.5 }, edges), 10, 200), [128, 149, 53])).toBe(true);
   });
 
@@ -269,7 +268,7 @@ describe('cutCover as framed by the owner', () => {
 
   it('cuts the part of an overflowing cover that shows, at the place it frames', async () => {
     const webp = await framed({ zoom: 1, x: 0.25, y: 0.25 });
-    // The cover is 800 x 1200 here: 100 px in from its left and 200 px down, which is green down to its 30th px and blue below.
+    // 800 x 1200 cover: 100 px in, 200 down is green to its 30th px, then blue.
     expect(near(await at(webp, 5, 100), GREEN)).toBe(true);
     expect(near(await at(webp, 395, 100), GREEN)).toBe(true);
     expect(near(await at(webp, 5, 300), BLUE)).toBe(true);

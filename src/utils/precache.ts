@@ -3,15 +3,8 @@
 // the lists into sw.js.
 
 /**
- * The pdf.js files the rulebook reader needs offline, under /pdfjs/. These
- * are the decoders its worker fetches for the rulebooks' images: JPEG 2000
- * (openjpeg: 7 Wonders, Azul, Catan, Hogwarts Battle, Mysterium), JBIG2
- * and CCITT fax (jbig2: Codenames, Cranium, both Tickets to Ride), ICC
- * colour (qcms), and the profile for CMYK images. The rest of /pdfjs/ is
- * never fetched by a browser with WebAssembly and its own fonts: the
- * fallbacks for no WebAssembly, the licences, and the standard fonts. pdf.js
- * uses the system's fonts, and fetches its own only for Symbol and
- * ZapfDingbats, which no rulebook leaves out.
+ * pdf.js files needed offline under /pdfjs/: JPEG 2000 (openjpeg), JBIG2/CCITT (jbig2), ICC (qcms)
+ * and CMYK profile. Standard fonts aren't fetched: pdf.js needs its own only for Symbol and ZapfDingbats, which every rulebook embeds.
  */
 export const PDFJS_DECODERS: readonly string[] = [
   'wasm/openjpeg.wasm',
@@ -25,8 +18,7 @@ export type SavedWhen =
   /** At install: the app, every page's code included, so each page works offline after one visit. */
   | 'install'
   /**
-   * With the first rulebook saved: pdf.js's worker and decoders, which only
-   * someone reading a rulebook needs, and which outweigh the rest of the
+   * With the first saved rulebook: pdf.js worker and decoders, only for readers and larger than the
    * app's code.
    */
   | 'reader'
@@ -34,10 +26,8 @@ export type SavedWhen =
   | 'fetched';
 
 /**
- * When the build's file `name` (its path in dist/) is saved. `type` is how
- * the bundler emitted it. A script emitted as an asset is a worker's: Vite
- * builds each worker in a build of its own, and pdf.js's is the app's only
- * worker.
+ * When dist/ file `name` is saved. A script emitted as asset is a worker (Vite builds them
+ * separately); pdf.js's is the only one.
  */
 export function savedWhen(name: string, type: 'chunk' | 'asset'): SavedWhen {
   if (name.startsWith('pdfjs/')) return PDFJS_DECODERS.includes(name.slice('pdfjs/'.length)) ? 'reader' : 'fetched';

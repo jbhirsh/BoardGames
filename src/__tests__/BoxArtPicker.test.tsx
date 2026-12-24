@@ -4,9 +4,8 @@ import BoxArtPicker from '../components/BoxArtPicker';
 import { MOVE_STEP, maxZoom, moved, placement, tidy } from '../utils/boxArtPlacement';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 
-// The owner's box art picker (#408): the strip of English editions, the
-// square to frame the chosen cover in (by the rule in boxArtPlacement.test.ts),
-// what it tells the form, and what it says when there is nothing to pick.
+// The box art picker (#408): English editions, cover framing
+// (boxArtPlacement.test.ts), form output and empty message.
 
 afterEach(cleanup);
 

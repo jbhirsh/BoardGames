@@ -1,8 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 
-// Generate's search as api/_api.ts wires it: a Claude client of its own, the search it builds with
-// that client, and the whole call timed as a phase.
+// Generate's search as _api.ts wires it: own Claude client, search and timed phase.
 const wired = vi.hoisted(() => ({ clients: [] as unknown[], searches: [] as unknown[][], run: undefined as unknown }));
 
 vi.mock('../../api/_lib/awardSearch.js', async (importActual) => ({

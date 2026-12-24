@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
-// The sounds (src/client/tableSound.ts): nothing plays before a tap unlocks
-// Web Audio, nothing throws where it is missing, and vibrating is skipped
-// where the browser can't.
+// Sounds (tableSound.ts): silent before unlock, safe without Web Audio, no
+// vibration where unsupported.
 
 type Oscillator = {
   start: ReturnType<typeof vi.fn>;

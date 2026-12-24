@@ -52,7 +52,7 @@ const card = (over: Partial<Hands>): Hands => ({
   ...over,
 });
 
-// One of each input a hand takes: a pick, a number (to 5) and a tick; the picked side scores the number, doubled when ticked.
+// One of each hand input: the picked side scores the number (to 5), doubled when ticked.
 const MIX = card({
   inputs: [
     { id: 'p', kind: 'pick', label: 'Who bid?', per: 'hand', min: 0, max: 1 },
@@ -66,7 +66,7 @@ const MIX = card({
     }),
   ],
 });
-// Two seats a side's worth: Alice alone against Bob, each with a pick, a number and a tick of their own.
+// One seat a side: Alice against Bob, each with own inputs.
 const SEATED = card({
   target: null,
   seats: sides2([[1], [2]]),
@@ -85,7 +85,7 @@ const open = (rules: Hands, lines: readonly RuleLine[] = []) =>
       <HandsPad slug="g" rules={rules} ruleLines={() => lines} />
     </MemoryRouter>,
   );
-/** Opens the pad and, for a game with no seats on its Start step, starts it with the sides' own names. */
+/** Opens the pad; without Start-step seats, starts with side names. */
 const show = (rules: Hands, lines: readonly RuleLine[] = []) => {
   const shown = open(rules, lines);
   const start = screen.queryByRole('button', { name: 'Start' });

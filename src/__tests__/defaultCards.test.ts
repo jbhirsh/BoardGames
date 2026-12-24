@@ -1,6 +1,6 @@
 // @vitest-environment node
-// The default Games answer's stored cards (ci#362): the visual coverage crawl can only open what the
-// answer holds, so each kind of card and of calculator, and each kind of ending, has a game here.
+// The default answer's stored cards (ci#362): the coverage crawl opens only those, so each card,
+// calculator and ending kind appears.
 
 import { describe, expect, it } from 'vitest';
 import { GAMES_WITH_CARDS } from '../../e2e/cards';
@@ -21,7 +21,7 @@ describe('the default answer’s cards', () => {
     expect([...byGame.values()].filter((own) => own.length === 4).length).toBeGreaterThanOrEqual(5);
     for (const [gameId, own] of byGame) {
       expect(known.has(gameId.split('.')[0]!), gameId).toBe(true);
-      // The score cards of the pads once in code are the live ones, which come with no How to play card.
+      // Former code pads' score cards are live, without How to play cards.
       if (!SCORE_PAD_CARDS.some((c) => c.gameId === gameId) && own.some((kind) => kind !== 'setup'))
         expect([...own].sort()).toEqual(['calculator', 'howto', 'scoring', 'setup']);
     }

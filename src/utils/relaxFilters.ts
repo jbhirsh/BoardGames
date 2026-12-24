@@ -3,10 +3,7 @@ import { DUR_LABELS, KW, playersLabel } from '../data/keywords';
 import { initialFilterState } from '../data/initialFilterState';
 import { filterOn, withFilters, type FilterPatch } from './filterState';
 
-/**
- * One filter that's narrowing the list, and the change that drops it: only
- * the field it sits in, so SET_FILTERS leaves the sort, view and list alone.
- */
+/** One narrowing filter and the change dropping just its field, keeping sort, view and list. */
 export interface ActiveFilter {
   id: 'duration' | 'players' | 'search' | `kw:${KeywordId}`;
   label: string;

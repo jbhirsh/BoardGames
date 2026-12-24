@@ -23,23 +23,12 @@ import ReviewCardsSheet from './ReviewCardsSheet';
 import { tapTargetClass } from './sharedClasses';
 
 /**
- * The Setup and score row of the edit sheet (#517): where the game's three
- * cards (setup, Scoring Rules, Score Calculator) stand, and the tap that
- * drafts them. Generate has Claude draft all three from the rulebook on the
- * owner's tap, never on its own, each part saved as a draft; Review opens
- * them (ReviewCardsSheet) to approve or discard part by part. Four states:
+ * The edit sheet's Setup and score row (#517): three cards' states.
+ * Generate drafts them on tap only; Review approves. States:
  *   - nothing drafted: Generate;
- *   - a draft waiting, or everything approved: Review;
- *   - a game that needs a custom calculator: "2 of 3 approved" with a
- *     warning mark; the review says why and opens a prefilled GitHub issue
- *     (no token).
- * A part with no card (nothing sourced for it, or discarded) can be asked
- * for again while the others are drafts or approved: the pill is Generate
- * then, asking Claude for only those parts. Nothing replaces a draft under
- * review or an approved part, and with every part there Claude is never
- * asked (to draft a part again, discard it in the review, then Generate).
- * The row opens the review too, wherever there is something to see. Read
- * once, when the sheet opens.
+ *   - draft waiting or all approved: Review;
+ *   - needs custom calculator: "2 of 3 approved" warning, review offers a GitHub issue (no token).
+ * Read once on open.
  */
 export default function CardsRow({
   target,
@@ -92,8 +81,8 @@ export default function CardsRow({
   const { reload } = useGames();
   const parts = cards ?? [];
   const state = rowState(parts);
-  // What Generate would ask Claude for: every part when none exists, else only the parts with no card, so it never
-  // replaces a draft under review and never runs (or says Regenerate) when every part is approved.
+  // What Generate asks: all parts if none, else only missing ones. Never overwrites drafts or approved parts.
+  // Discard a part to redraft it.
   const missing = missingKinds(parts);
   let icon: ReactNode = null;
   let status = 'Not drafted';

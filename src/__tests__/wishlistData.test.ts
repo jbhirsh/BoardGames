@@ -23,9 +23,8 @@ describe('the seed wishlist', () => {
     const ids = WISHLIST.map((w) => w.bgg);
     for (const id of ids) expect(Number.isInteger(id) && (id as number) > 0).toBe(true);
     expect(new Set(ids).size).toBe(ids.length);
-    // The seed's `image` is the path the art was served at before it moved to
-    // storage (#384), kept as the row was written; the art the page shows is
-    // the one the answer gives (helpers/wishlist.ts makes one for each).
+    // The seed's `image` is its pre-storage path (#384); shown art comes from
+    // the answer.
     for (const row of seed.wishlist)
       expect(row.image, row.id).toMatch(new RegExp(`^/images/wishlist/${row.id}\\.webp$`));
     for (const w of WISHLIST) expect(w.img, w.id).toBe(`/art/${w.id}.webp`);
@@ -41,15 +40,15 @@ describe('the seed wishlist', () => {
   });
 
   it('gives every entry a name no other entry matches', () => {
-    // The API refuses a duplicate by the normalised name, so two entries
-    // sharing one would make each block the other's edits.
+    // The API refuses duplicate normalized names, or each would block
+    // the other's edits.
     const keys = WISHLIST.map((w) => normalizeName(w.name));
     expect(new Set(keys).size).toBe(keys.length);
   });
 
   it.each(WISHLIST.map((w) => [w.id, w] as const))('%s has coherent filter fields', (id, w) => {
-    // The time filter reads `mins` as the long end of `dur`, as it does a
-    // game's, so "Up to 60 min" would keep a 40–80 min game stored as 60.
+    // The filter treats `mins` as `dur`'s long end, so a 40–80 min game
+    // at 60 passes "Up to 60".
     expectCoherentTable(w, id);
     expect(w.dur).toMatch(/(min|hrs?)$/);
     expect(w.kw.length).toBeGreaterThan(0);

@@ -11,15 +11,8 @@ import { pageText, type PageText, type TextRun } from '../utils/pdfSearch';
 import { startWorker } from './startWorker';
 import { savedCopy, type Online } from './saved';
 
-// The rulebooks the reader opens, on one worker, and the ones it opens ahead
-// of time: an answer that cites another tab's rulebook has that rulebook
-// opened, and the cited page drawn once out of sight and its text read,
-// while the answer is read. pdf.js keeps a page's drawing instructions and
-// images, so a tap on the citation finds the page ready to draw rather than
-// waiting a second or more (on a phone) for the worker to work it out.
-// Only where it costs nothing (the rulebook is saved for offline already)
-// or little: the cited page's parts, about a megabyte, on a fast
-// connection that isn't a phone's mobile data (see warmWay).
+// Rulebooks on one worker, with look-ahead: a cited tab's rulebook draws its page unseen, so taps
+// are instant. Only when saved offline, or cheap (about 1MB, fast non-mobile; warmWay).
 
 // The decoders for JPEG 2000 and JBIG2 images, and the fonts PDFs name but
 // don't embed. vite.config.ts copies them from pdfjs-dist into the build.
@@ -29,19 +22,14 @@ const ASSETS = '/pdfjs/';
 const KEEP = 2;
 // How wide the out-of-sight drawing is: what is kept doesn't depend on it.
 const WARM_WIDTH = 64;
-// How long the out-of-sight drawing may hold the reader's queue. Past it the
-// reader's own pages go on, and the drawing finishes (or never does, on a
-// network that has stalled) beside them.
+// How long warm drawing may hold the queue; past it, reader pages proceed.
 export const WARM_TURN_MS = 2500;
-// How long after the last reader lets a kept rulebook go its drawings are
-// dropped: time for that reader's cancelled drawings to stop (pdf.js gives
-// them 100 ms), since a document can't be tidied while one is running.
+// Delay before dropping a released rulebook's drawings, so cancelled ones stop (pdf.js allows 100
+// ms).
 export const TIDY_MS = 250;
-// Marks a warm's requests, which the service worker answers without saving
-// the file: WARM_PARAM in utils/offline.ts, written out here since the
-// service worker may share no code with the app (vite.config.ts). A query
-// parameter, not a header: a custom header would make a request to the
-// store a preflighted one.
+// Marks warm requests, which the service worker answers without saving: WARM_PARAM
+// (utils/offline.ts), duplicated since no code is shared. A query, not a header, which would
+// preflight.
 const WARM_PARAM = 'warm';
 
 /** The address a warm asks for: the rulebook's own, marked. */
@@ -52,13 +40,8 @@ function warmed(src: string): string {
   return /^[a-z][a-z0-9+.-]*:/i.test(src) ? url.href : `${url.pathname}${url.search}${url.hash}`;
 }
 
-// One worker for every rulebook the page opens, started on first use. It is
-// our own entry, which installs the polyfills before pdf.js's worker code.
-// Handing it to getDocument as `worker` keeps it alive when a document is
-// destroyed: a reader for the next tab must not find it shutting down. One
-// that failed (its file not saved, and no network to fetch it from) gives
-// way to a new one for the next reader, so a rulebook that failed offline
-// can load once the network is back (the rules page opens it again then).
+// One lazy worker for all rulebooks, our entry installing polyfills first. Passed as `worker` so
+// destroying a document keeps it. A failed one is replaced, so offline failures can retry online.
 let shared: { worker: PDFWorker; broken: boolean; port: Worker } | null = null;
 export function sharedWorker() {
   if (!shared || shared.broken) {
@@ -86,20 +69,14 @@ export function openDocument(src: string, warm = false): PDFDocumentLoadingTask 
     // The colour profile for CMYK images, which the worker's own fetching
     // (below) otherwise warns it hasn't got.
     iccUrl: `${ASSETS}iccs/`,
-    // Fetch only the parts of the file the pages on screen need (both
-    // flags: a streamed request would bring the whole file anyway).
+    // Fetch only needed parts (both flags: streaming fetches everything).
     disableAutoFetch: true,
     disableStream: true,
-    // The worker fetches the image decoders (and fonts) itself. Otherwise
-    // it asks for a decoder through the page's side of whichever rulebook
-    // was opened last (pdf.js keeps one for every rulebook), and once that
-    // one is closed, as a tab change closes one while another is opening,
-    // a page that needs the decoder waits for it for good.
+    // The worker fetches decoders and fonts itself. Otherwise it asks through the last-opened
+    // rulebook; if that closed, pages wait forever.
     useWorkerFetch: true,
-    // The worker hands the page its images as pixels, not as bitmaps it
-    // drew on an OffscreenCanvas: in WebKit, Safari's engine, those came out
-    // swapped or blank about one load in three (Catan's p. 5 drew one card's
-    // picture in another's frame, or a frame with none).
+    // The worker hands the page pixels, not OffscreenCanvas bitmaps. WebKit swapped or blanked
+    // those about one load in three (Catan's p. 5).
     isOffscreenCanvasSupported: false,
   });
 }
@@ -172,7 +149,7 @@ function touch(src: string, entry: Kept) {
   kept.set(src, entry);
 }
 
-/** The rulebook at `src`, kept open: the one already kept, or opened now (if roomFor it), as a warm that fetches only its ranges if `partial`. */
+/** The kept rulebook at `src`, or one opened now (if roomFor), fetching only ranges if `partial`. */
 function keep(src: string, partial: boolean): Kept {
   let entry = kept.get(src);
   if (!entry) {
@@ -189,10 +166,8 @@ function keep(src: string, partial: boolean): Kept {
 }
 
 /**
- * Once the last reader showing a kept rulebook has let it go, drops what
- * its drawings left (every page's images, a warm's among them: it has done
- * its work), so a kept rulebook holds little more than its structure. One
- * still drawing (a warm, past its turn) can't be tidied, so it is closed.
+ * Once no reader shows a kept rulebook, drops its drawn images, keeping little beyond structure.
+ * One still warming can't be tidied, so it closes.
  */
 function tidy(src: string, entry: Kept) {
   setTimeout(() => {
@@ -212,10 +187,8 @@ function tidy(src: string, entry: Kept) {
 }
 
 /**
- * The rulebook at `src` if it is kept open, for a reader to show: its
- * document, and the pages' text read so far, to add to. Kept while the
- * reader shows it; `release` when it closes, which leaves it kept, tidied.
- * Null if it isn't kept.
+ * The kept rulebook at `src` for a reader, with text read so far, or null. `release` leaves it
+ * kept, tidied.
  */
 export function heldDocument(
   src: string,
@@ -225,8 +198,7 @@ export function heldDocument(
   entry.readers++;
   touch(src, entry);
   if (entry.partial) {
-    // Shown now: the service worker saves it whole for offline, as it does
-    // any rulebook opened, which the warm's requests asked it not to.
+    // Now shown, so the service worker saves it whole, which the warm requests declined.
     entry.partial = false;
     void fetch(src, { method: 'HEAD' }).catch(() => {});
   }
@@ -255,12 +227,8 @@ export interface Browser extends Online {
 }
 
 /**
- * How to fetch a rulebook nobody has asked for yet, if at all: 'saved' when
- * the service worker has it saved (no data, offline too); 'ranges', the
- * cited page's parts alone, on a connection the browser says is fast (4G),
- * isn't mobile data, and that the visitor hasn't asked to spare
- * (Save-Data); otherwise null. A browser that says nothing of its
- * connection (Safari, Firefox) gets no warm: it may be a phone's data.
+ * How to prefetch an unasked rulebook: 'saved' (no data), 'ranges' (just the page, on fast,
+ * non-mobile, not Save-Data), else null. Browsers silent about connection get none.
  */
 export async function warmWay(
   src: string,
@@ -285,15 +253,9 @@ function within(work: Promise<void>, ms: number): Promise<void> {
 }
 
 /**
- * Gets page `n` of the rulebook at `src` ready ahead of a tap, if it is
- * worth it (warmWay) and there is room to keep it: opens and keeps the
- * rulebook and loads the page, here, outside the reader's queue, where a
- * network that stalls holds nothing up. Resolves to the rest, for the
- * queue: the page drawn once out of sight and its text read, so the reader
- * that opens the rulebook next finds both ready; it gives its place back
- * after WARM_TURN_MS at most. Null when there is nothing to do: not worth
- * it, no room, the page already warmed (a failure may be tried again), or
- * it won't load.
+ * Warms page `n` ahead of a tap, if warmWay and room allow, outside the queue. Resolves to the
+ * queued drawing (released after WARM_TURN_MS), or null if pointless, warmed or unloadable
+ * (failures may retry).
  */
 export async function warmPage(src: string, n: number): Promise<(() => Promise<void>) | null> {
   const way = await warmWay(src);
@@ -338,10 +300,8 @@ export function closeKept(): void {
 let readers = 0;
 
 /**
- * Says a reader has opened; returns the call for when it closes. Once none
- * is open, the visitor has left the rules page, so the kept rulebooks are
- * closed: a change of tab opens the next reader in the same commit, before
- * the check.
+ * Registers an open reader, returning its close call. With none open, kept rulebooks close; tab
+ * changes open the next reader in the same commit, first.
  */
 export function readerOpens(): () => void {
   readers++;

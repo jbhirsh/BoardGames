@@ -3,8 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import { keepAwards, realAwardSearch, type AwardsWanted } from '../../api/_lib/awardSearch';
 
-// Generate's search helper at its edges: the key that says two honours are one, the year range it
-// accepts, and exactly how the model is asked and re-asked.
+// Generate's search helper edges: the same-honor key, year range, and ask and re-ask.
 
 const good = { name: 'Origins Awards', year: 1996, result: 'Nominee', url: 'https://example.com/a' };
 
@@ -19,7 +18,7 @@ describe('keepAwards, at its edges', () => {
     // Letters that differ only when upper-cased (ß and ss) are not one.
     const eszett = { ...good, name: 'Maß Prize' };
     expect(keepAwards({ awards: [eszett] }, known('Mass Prize', 1996), 2026)).toHaveLength(1);
-    // A year that is the same, with a name that differs only by the marks, is one even among its own repeats.
+    // Same year, names differing only by marks, are one even among repeats.
     expect(keepAwards({ awards: [good, { ...good, name: 'origins-awards' }] }, [], 2026)).toHaveLength(1);
     expect(keepAwards({ awards: [good, { ...good, year: 1997 }] }, [], 2026)).toHaveLength(2);
   });

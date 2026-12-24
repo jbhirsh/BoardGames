@@ -6,9 +6,8 @@ import { contentHash } from '../../api/_lib/blobFiles';
 import { artFile, artPath, rulebookFile, rulebookPath, servedAt } from '../../e2e/fixtures/files';
 import { SAVE_ON_OPEN_BELOW } from '../utils/offline';
 
-// The stand-ins the e2e suite serves for the files in Blob (e2e/fixtures/):
-// that they are what the specs rely on, since the specs themselves run only
-// in WebKit.
+// e2e Blob stand-ins (e2e/fixtures/) hold what specs rely on, since specs
+// run only in WebKit.
 
 const KEYS = seed.collection.flatMap((g) => g.rulebooks.map((r) => r.key));
 

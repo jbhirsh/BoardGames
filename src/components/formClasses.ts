@@ -1,16 +1,13 @@
 import { tapTargetClass } from './sharedClasses';
 
 /**
- * The wishlist's forms (Suggest a game, and the owner's add and edit forms
- * in AdminPanel and the edit sheet): labels beside their fields, stacked
- * on a phone, and one action row under them. The owner's small buttons and
- * muted lines are here too.
+ * The wishlist's forms (Suggest a game, owner add and edit). Labels sit beside fields, stacked on
+ * phones, over one action row. Also the owner's small buttons and muted lines.
  */
 
 /**
- * Labels and fields in two columns, one on a phone. In one column each
- * label sits 6px over its field and 16px under the field before, so it
- * reads as that field's, not the one above's.
+ * Two columns, one on phones, where labels sit 6px above their field and 16px below the previous,
+ * reading as theirs.
  */
 export const fieldsClass =
   'grid max-w-130 grid-cols-[1fr] items-center gap-x-4 gap-y-2 sm:grid-cols-[max-content_1fr] sm:gap-y-3 max-sm:[&>label:not(:first-child)]:mt-2';
@@ -50,9 +47,8 @@ export const adminErrorClass = 'mt-2 text-[14px] text-error-fg';
 /** A heading inside the owner's tools. */
 export const adminSubtitleClass = 'mt-4 mb-3 text-[12px] font-semibold tracking-[2px] text-text3 uppercase';
 
-// The one big button: Done, Save, Create poll and Show games on a sheet, Spin and Start on the table timer and the first-player picker,
-// Next and New game on the score pads. They share this shape and its two tones (main does it, quiet cancels), so none looks the lesser;
-// only the height differs: 44px (`h-11`, a sheet's or pad's) or 64px (`h-16`, the timer's hero action).
+// The one big button (sheets, timer, picker, pads): shared shape, main or quiet tone, none lesser. Only height differs:
+// 44px (`h-11`) or 64px (`h-16`, timer).
 const buttonBase = `cursor-pointer rounded-xl border px-4 text-[16px] font-semibold [transition:background_0.15s,border-color_0.15s] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60`;
 const buttonQuietTone = `border-border2 bg-surface text-text2 can-hover:hover:not-disabled:bg-bg2`;
 const buttonMainTone = `border-blue-fill bg-blue-fill text-on-fill can-hover:hover:not-disabled:bg-blue-fill-hover`;
@@ -64,7 +60,7 @@ export const sheetMainClass = `${sheetButtonBase} ${buttonMainTone}`;
 const heroButtonBase = `inline-flex h-16 w-full shrink-0 items-center justify-center gap-2 ${buttonBase}`;
 export const heroQuietClass = `${heroButtonBase} ${buttonQuietTone}`;
 export const heroMainClass = `${heroButtonBase} ${buttonMainTone}`;
-// The wheel's Spin again and Start the timer, after a pick: the two tones at 32px, a 48px tap area around, so the result line and the wheel carry the screen.
+// Wheel's after-pick pair: 32px, 48px taps, letting result and wheel lead.
 const compactButton = `relative inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border px-5 text-[14px] font-semibold [transition:background_0.15s,border-color_0.15s] after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-wait disabled:opacity-60`;
 export const compactQuietClass = `${compactButton} ${buttonQuietTone}`;
 export const compactMainClass = `${compactButton} ${buttonMainTone}`;

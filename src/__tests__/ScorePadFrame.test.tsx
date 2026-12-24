@@ -4,10 +4,9 @@ import ScorePadFrame from '../components/ScorePadFrame';
 import { digitNudge } from '../utils/digitNudge';
 import { renderRouted } from './routed';
 
-// What the frame measures to centre the boxes' digits: a hidden line of text
-// in the document, with a zero-width block one cap high on its baseline. The
-// layout is faked here (jsdom has none): it answers only for a line that is
-// in the page and holds the digit and the block.
+// The frame centers box digits by measuring a hidden line with a cap-high
+// block. The faked layout answers only for in-page lines holding digit and
+// block.
 
 const LINE = { top: 100, height: 22 };
 const CAP = { top: 104, bottom: 116, height: 12 };

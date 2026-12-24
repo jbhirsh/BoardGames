@@ -6,8 +6,7 @@ import { ItemFilterContext, type ItemFilter } from '../context/filterContextValu
 import { readCards } from '../data/gameCards';
 import { CollectionFixture } from './helpers/GamesFixture';
 
-// components/ScoreCalculatorPage.tsx: which pad a stored card opens, and the seats and the starting count
-// each is given, seen through the page as a visitor opens it.
+// ScoreCalculatorPage: which pad a stored card opens, with what seats and counts.
 
 vi.mock('../components/ConfirmSheet', () => ({
   useConfirm: () => ({

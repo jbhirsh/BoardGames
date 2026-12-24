@@ -1,13 +1,7 @@
 /**
- * A tool idea as a new GitHub issue, opened by the owner's own hand (#391):
- * the link to GitHub's new-issue page with the title and body already
- * filled in, which the owner reads, changes if they like and creates. The
- * site never writes to GitHub. The body is the repository's ticket layout
- * (.github/ISSUE_TEMPLATE/feature.md): a Goal of one "make X so that Y"
- * sentence, then what it does and why as bullets, and Acceptance criteria as
- * checkboxes; never the approach, which the plan holds (the idea's `how` stays in the
- * sheet). Pure: the idea's fields are already plain text (the API drops
- * links, mentions and markup from them), and are encoded for the link.
+ * A tool idea as a prefilled GitHub new-issue link the owner reviews and creates (#391); the site
+ * never writes. Body follows .github/ISSUE_TEMPLATE/feature.md: Goal, why bullets, acceptance
+ * checkboxes, no approach (`how` stays in the sheet). Fields are plain text, encoded.
  */
 
 /** The repository the issue is for. */
@@ -57,11 +51,7 @@ export function ideaIssueUrl(game: string, idea: IdeaFields): string {
   return `${ISSUES_NEW}?${query.toString()}`;
 }
 
-/**
- * The link to GitHub's new-issue page for a game whose rulebook no generic
- * Score Calculator fits (#517), through the tool idea's own ticket layout:
- * why it doesn't fit, and the rulebook page that says how it is scored.
- */
+/** New-issue link for a game no generic calculator fits (#517): why, and the scoring page. */
 export function customCalculatorIssueUrl(game: string, reason: string, page?: number): string {
   return ideaIssueUrl(game, {
     name: 'Custom Score Calculator',

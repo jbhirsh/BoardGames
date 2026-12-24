@@ -2,11 +2,9 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 
-// The README's pictures are retaken by e2e/readme.shots.ts once a UI change
-// reaches main (readme-screenshots.yml), each named for the file it writes
-// to docs/screenshots/. A picture the README gains without a shot there would
-// never be refreshed, and a shot the README dropped would be retaken for
-// nothing, so the two lists must match.
+// e2e/readme.shots.ts retakes README pictures (readme-screenshots.yml) into
+// docs/screenshots/. The lists must match: extra pictures go stale, extra
+// shots waste runs.
 const read = (file: string) => readFileSync(file, 'utf-8');
 
 const linked = (readme: string) =>

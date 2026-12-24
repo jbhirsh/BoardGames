@@ -12,13 +12,13 @@ interface Props {
   /** Controls over the art (a game's version pager). */
   artOverlay?: ReactNode;
   name: string;
-  /** h4 under a group heading, h3 in a flat list, h2 on a page with no section heading (the poll), so heading levels never skip. */
+  /** h4 under group headings, h3 flat, h2 without section heading (poll): no skipped levels. */
   headingLevel: 2 | 3 | 4;
   /** Players, time and the like, one short line under the name. */
   meta: ReactNode;
   /** A collection game's honours: its trophy or rosette sits on the art's top left. */
   awards?: Award[];
-  /** The short description: from 600px up, a column of its own between the line's text and its buttons, in the room a tablet's wider line leaves. */
+  /** From 600px, the short description gets its own column. */
   short?: string;
   /** One line of keyword pills under the meta line (KeywordRow tiny). */
   tags?: ReactNode;
@@ -33,13 +33,10 @@ interface Props {
 }
 
 /**
- * One game on a phone's list (PhoneListView, and the wishlist's): its box
- * art, its name over a short line of players and time, a wishlist entry's
- * vote, in a row of 72px or more. A tap anywhere on the row but a control
- * opens its pop-up (onBackgroundTap): the name's button is the one a screen reader or
- * keyboard meets, named for the game, where a jump to the game hands focus.
+ * A phone list game (also wishlist): art, name, players and time, vote; row ≥72px.
+ * Tapping opens its pop-up; the name button serves keyboards and jump focus.
  */
-// The box art, or the matte where there is none, the same 80px on every line: the title, meta line and pills (when it has any) spread over its height.
+// Art or matte, 80px: title, meta and pills spread over it.
 const artClass = 'block size-20 shrink-0 rounded-control border border-border object-contain';
 
 export default function PhoneLine({
@@ -92,7 +89,7 @@ export default function PhoneLine({
           className={`@container min-w-0 flex-1 ${tags ? 'flex flex-col justify-between self-stretch' : 'self-center'}`}
         >
           <Heading className="text-[16px] leading-tight font-bold tracking-[-0.2px] wrap-anywhere text-dark">
-            {/* The line's one control, for a keyboard and a screen reader; a tap anywhere else on the line opens it too. */}
+            {/* The keyboard and screen reader control; taps elsewhere open too. */}
             <button
               type="button"
               className="relative cursor-pointer text-left after:absolute after:-inset-x-3 after:inset-y-[min(-12px,calc(50%-22px))] after:content-[''] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"

@@ -1,9 +1,8 @@
 import * as Sentry from '@sentry/node';
 
-// A fake transport for the API's real Sentry setup (api/_lib/sentry.ts's
-// initSentry): it keeps every envelope the SDK would have sent, and read()
-// hands back what they held, by kind, once the SDK has flushed; peek()
-// what has been sent so far, without flushing. Nothing leaves the process.
+// A fake transport for the API's real Sentry setup (initSentry). It keeps
+// every envelope. read() returns contents by kind after flush; peek()
+// without. Nothing leaves the process.
 
 /** A span as the SDK streams it: its name, and its attributes as `{ value, type }`. */
 export interface SentSpan {

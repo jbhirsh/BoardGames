@@ -1,7 +1,5 @@
-// The team pad's scoring (components/TeamPad.tsx), pure. The game's rules
-// (TeamGameRules, from its stored card) say what a turn is worth and where
-// each kind of point goes; a game is its log of turns, each a count for every
-// kind.
+// TeamPad's pure scoring: TeamGameRules values turns and routes points; a game logs turns of
+// counts.
 import type { Band, TeamGameRules } from '../data/scoreCalculators';
 
 /** Most turns each a table can set, and the most of one kind in a turn. */
@@ -26,7 +24,7 @@ export interface TeamSave {
 export const kindsFor = (rules: TeamGameRules, two: boolean) =>
   two && rules.twoPlayer ? rules.twoPlayer.kinds : rules.kinds;
 
-/** What a turn's counts are worth to the team playing and to the other team (a skip's minus is the player's own). */
+/** A turn's points to the playing and other teams (a skip's minus is own). */
 export function turnPoints(
   rules: TeamGameRules,
   two: boolean,

@@ -1,5 +1,4 @@
-// How a source's page is written on its chip and said aloud: one page, or both
-// pages of a quote that a page break cuts (#594).
+// A source page on chips and aloud: one, or both for a page-break quote (#594).
 
 /** The chip's text: `p.9`, or `pp. 9–10`. */
 export const pageLabel = (page: number, endPage?: number): string =>

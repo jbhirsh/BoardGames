@@ -22,12 +22,9 @@ const placeClass = {
 } as const;
 
 /**
- * A wishlist game's vote: a small empty heart, filled once this viewer has
- * voted. Always 32 by 24, as the arrow beside it, so the column doesn't
- * zigzag; the count (capped at 99 so two digits fit) sits inside beside a
- * 12px heart. A 44px tap area on a
- * phone (tapTargetClass). Named as the Vote button was
- * ("Vote for X (3 votes)"), so a voice-control user can say what they see.
+ * A wishlist vote heart, filled once voted. Fixed 32×24 like the arrow so columns don't zigzag;
+ * count capped at 99. 44px phone tap (tapTargetClass). Named "Vote for X (3 votes)" for voice
+ * control.
  */
 export default function VoteHeart({ itemName, voteCount, voted, onClick, disabled, where, className = '' }: Props) {
   const plural = voteCount === 1 ? 'vote' : 'votes';

@@ -17,11 +17,8 @@ import { graphqlFetch } from './helpers/graphqlFetch';
 import { AuthContext } from '../context/authContextValue';
 import type { AuthOutcome } from '../client/auth';
 
-// What jsdom still scans (ci#317): the visual run now runs axe in real WebKit on every state it
-// shoots, so the pages and sheets it opens (home, wishlist, filter sheets, word checker, score pads,
-// the poll, the award pop-up, house rules) are not scanned here again. These stay for states it
-// never opens: the version pager, a box-after-box rules page, a card paged to a game inside it, a
-// list row's pop-up, the offline item, and the phone's open line.
+// Only states the visual run's WebKit axe never opens (ci#317). These are the version pager, box-after-box
+// rules page and in-card paging. Also the list-row pop-up, offline item and open phone line.
 expect.extend(matchers);
 
 // Better Auth's client (client/auth.ts), for the sign-in page's states.
@@ -41,20 +38,14 @@ const axeOptions = { rules: { 'color-contrast': { enabled: false } } };
 // landmarks, so the best-practice "region" rule would flag everything.
 const bodyAxeOptions = { rules: { ...axeOptions.rules, region: { enabled: false } } };
 
-// axe on a full page in jsdom is slow on GitHub Actions runners — default
-// 5s can flake, and a timeout here cascades because vitest-axe's axe
-// singleton then reports "Axe is already running" for the next test.
+// Full-page axe in jsdom flakes past 5s on CI. A timeout cascades: "Axe
+// is already running" next.
 const TIMEOUT_MS = 30_000;
-// The signed-in wishlist is the heaviest page: both lists stay mounted and
-// every entry carries owner controls. Alone under coverage it takes about
-// 23 s (7 s to load, 16 s for axe), so the parallel pre-push run tips it
-// past 30 s while CI passes.
+// The signed-in wishlist is heaviest: ~23s alone under coverage (7s load,
+// 16s axe). Parallel pre-push runs tip it past 30s.
 const OWNER_TIMEOUT_MS = 60_000;
 
-/**
- * The page's collection as 8 games rather than 30, for a scan whose subject is a control or a pop-up that
- * every game shares: axe's time grows with the page, and the scan of the full collection is the home page's own.
- */
+/** 8 games, not 30, for per-control scans; axe time grows with the page. Home scans the full one. */
 const fewGames = () =>
   vi.spyOn(globalThis, 'fetch').mockImplementation(graphqlFetch({ Games: () => fewGamesAnswer() }));
 
@@ -286,9 +277,8 @@ describe('accessibility', () => {
   );
 });
 
-// Each list on its own: the whole page twice over runs past a minute under
-// coverage. The stub comes off in afterEach, which runs even if a test
-// times out, so a slow one can't leave the next on a phone.
+// Each list alone: both exceed a minute under coverage. afterEach removes
+// the stub even on timeout.
 describe('accessibility on a phone', () => {
   beforeEach(() => {
     stubMatchMedia(true);

@@ -4,8 +4,8 @@ import { expect, test } from 'vitest';
 import { textProblem } from '../../api/_lib/cardText';
 import { sectionsProblem } from '../../api/_lib/writeUp';
 
-// A card's copy of writeUp.ts's text check must agree with it on any text: a
-// heading is one line of at most 60 characters, checked by the same function.
+// Card headings share writeUp.ts's text check: one line, at most 60
+// characters.
 test('a card line is refused for text exactly when a write-up heading is', () => {
   const noise = fc.oneof(
     fc.string({ maxLength: 70 }),
