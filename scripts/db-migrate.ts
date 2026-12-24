@@ -1,31 +1,9 @@
-// Applies the committed migrations (drizzle/) to the database, after
-// checking it belongs where this runs (api/_db/environment.ts).
+// Applies committed migrations (drizzle/), after checking the database fits
+// this environment (api/_db/environment.ts).
 //
 //   npm run db:migrate             the development database (DEV_DB_PATH)
 //
-// Vercel's build runs it once the app has built (vercel.json's
-// buildCommand), before the deploy goes live, on the deploy's own database:
-//
-//   - production's only for main's code: a preview promoted to production is
-//     rebuilt with production's settings, and must not bring an unmerged
-//     PR's migration;
-//   - preview's for every PR's preview, which all share that one database,
-//     so a PR's preview has the tables it needs. Each PR branch carries
-//     main's migrations, so it keeps up with main too. A PR that never
-//     merges can leave its migration behind, and two previews migrating at
-//     once can fail one build (Drizzle's migrator takes no lock; a rebuild
-//     passes).
-//
-// A deploy claims a brand-new, empty database for its environment the first
-// time it meets one (migrates it, then records the environment), so nobody
-// handles a database's token: Vercel holds it. A database that already
-// records an environment, or holds any table, is never claimed: the other
-// environment's deploys are refused as before. One that went astray (say, a
-// claim that migrated but couldn't write its record) is deleted and
-// recreated in Turso, and the next deploy claims it.
-//
-// A deploy with no database configured fails: the API is moving onto it
-// (#290), so a deploy without one wouldn't work.
+// Vercel's build runs it after the app builds, before going live.
 
 import { pathToFileURL } from 'node:url';
 import { checkEnvironment, isDbEnvironment, type DbEnvironment } from '../api/_db/environment.ts';
@@ -36,10 +14,9 @@ import { isEmpty, recordEnvironment, runMigrations } from './db.ts';
 export type Outcome = 'migrated' | 'claimed a new database and migrated it';
 
 /**
- * The environment this run is for: a Vercel build's own (VERCEL_ENV;
- * none for `vercel dev`), elsewhere the one named on the command line, if
- * any. A Vercel build whose system variables aren't exposed is refused, as
- * it couldn't tell a preview from production.
+ * The run's environment: VERCEL_ENV on Vercel (none for `vercel dev`),
+ * else the command line's. Builds hiding system variables are refused:
+ * preview and production would look alike.
  */
 export function expectedEnvironment(env: Env, arg: string | undefined): DbEnvironment | undefined {
   const deploy = env.VERCEL_ENV;
@@ -56,9 +33,8 @@ export function expectedEnvironment(env: Env, arg: string | undefined): DbEnviro
 }
 
 /**
- * `expectedEnvironment`, refusing a production build of any branch but
- * main, and the database this run is for: what a script must know before
- * it changes a database (`what` names the change, for the refusal).
+ * `expectedEnvironment` plus the run's database, refusing non-main
+ * production builds. `what` names the change in the refusal.
  */
 export function deployTarget(env: Env, arg: string | undefined, what: string) {
   const expected = expectedEnvironment(env, arg);
@@ -73,9 +49,13 @@ export function deployTarget(env: Env, arg: string | undefined, what: string) {
 }
 
 export async function migrateDatabase(env: Env, arg: string | undefined, migrations?: string): Promise<Outcome> {
+  // Production migrates only main's code, not promoted previews. Previews share one database; unmerged
+  // migrations linger. No lock: rebuild a clash. Empty databases are claimed; recorded ones never. No
+  // database fails (#290).
   const { expected, conn } = deployTarget(env, arg, 'migrates');
   const { db, client } = open(conn);
   try {
+    // Claiming means nobody handles a database token. A botched claim is deleted and recreated in Turso.
     const recorded = await recordedEnvironment(db);
     if (recorded === undefined && env.VERCEL_ENV && expected && (await isEmpty(db))) {
       await runMigrations(db, migrations);

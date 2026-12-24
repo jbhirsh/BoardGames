@@ -4,7 +4,7 @@ import { clickInShot } from './gif-shots.ts';
 import type { Locator } from '@playwright/test';
 import type { Gif } from './gif-types.ts';
 
-/** On who goes first's page: tap "Way to pick", then one of its ways, with a beat after each for the shot. */
+/** Who goes first: "Way to pick", then a way, pausing after each. */
 export async function pickWay(page: Page, gif: Gif, way: string) {
   await page.waitForTimeout(800);
   await clickInShot(page, gif, page.getByRole('button', { name: /Way to pick/ }));

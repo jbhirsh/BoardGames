@@ -15,8 +15,7 @@ import { recordEnvironment } from './db.ts';
 import { fetchPdf } from '../api/_lib/rulebookPreview.ts';
 import { realSearch } from '../api/_lib/rulebookSearch.ts';
 
-// The rulebook search's real I/O (#391, #503): the Claude conversation over a
-// fake client, the PDF fetch over a stubbed fetch, and the eval's loop over fakes.
+// Rulebook search's real I/O (#391, #503) and the eval's loop, over fakes.
 
 const PDF = new TextEncoder().encode('%PDF-1.7 a rulebook');
 const folder = () => mkdtempSync(join(tmpdir(), 'rbrun-'));

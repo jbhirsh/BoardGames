@@ -1,55 +1,18 @@
-// Scanned rulebooks are pictures of pages: there's no text in them to search,
-// select or read aloud. This OCRs each page and writes the words back into the
-// PDF as invisible text laid over where they appear, the way a scanner's
-// "searchable PDF" does; the page images are left as they are. Only PDFs with
-// no text at all are touched, so running it again changes nothing.
-//
-// A scan that sits sideways or upside down on its page is turned upright
-// first (the page's /Rotate is set, so the reader shows it that way and the
-// words come out in reading order). A page laid out in columns, such as a
-// folded brochure's panels, is read a column at a time, or a line would run
-// across them and the words interleave. The columns are found from where the
-// words sit (`gutters`); for a page where that is wrong or misses, give
-// `--columns <json file>`, which names the cuts as fractions of each page's
-// width (`[]` reads the page whole):
-//
-//   { "cranium.pdf": { "1": [0.3, 0.57, 0.78], "2": [0.43] } }
-//
-// A sheet that prints some words as icons (the Monster Box sheets' heart,
-// lightning bolt and gold token) gets them written in as words, so search and
-// the rules chat keep what they mean: `--icons <json file>` lists where each
-// icon sits on a page (fractions of its width and height) and the words it
-// stands for, as found by matching the icon's picture over the scan:
-//
-//   { "file.pdf": { "<page>": [{ "text": "[Health]", "x0": 0.5, "x1": 0.55, "y0": 0.2, "y1": 0.22 }] } }
-//
-// Words OCR can't read (a heading in a stylised face, text drawn on a card
-// picture) are put in by hand with `--words <json file>`, each placed after the
-// words it follows or, as a heading, above the line that starts with them. The
-// page is read at 4x or more, since small print is lost at less:
-//
-//   { "file.pdf": { "<page>": [{ "after": "place the", "text": "big" }, { "before": "as in box", "text": "OBJECT" }] } }
-//
-// Look at the result with `npm run rules-text -- <folder> <text folder>`.
+// Gives scanned rulebooks a text layer: OCRs each page and writes invisible words over them, as a "searchable PDF"
+// does. Only PDFs with no text are touched, so reruns change nothing. Page images stay.
 //
 //   npm run rules-text-layer -- <folder>                  # every PDF in the folder with no text
 //   npm run rules-text-layer -- <folder> suspicion.pdf    # just these
 //
-// The folder holds copies of the rulebooks (the PDFs live in Vercel Blob,
-// #384, which keeps them at rules/<key>.pdf): download the one that needs a
-// layer, run this on it, then upload the result with `npm run upload-files`
-// and its --replace flag, as it changes a file Blob already holds.
-//
-// It runs only when executed directly; the tests import its functions.
+// The folder holds copies from Blob (#384); upload results with `npm run upload-files -- --replace`. Runs only when
+// executed; tests import its functions.
 
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { createWorker } from 'tesseract.js';
-// pdf.js's legacy build: it is the one pdf.js supports in Node, where it
-// sets up a canvas to draw on (the app uses the modern build, which needs a
-// browser's). This only runs on a developer's machine; nothing here ships.
-// One pdf.js does the rendering, the text check and the coordinates: two
-// copies in one process (unpdf's, pdf-to-img's) trip over each other.
+// pdf.js's legacy build, the one it supports in Node (the app's needs a
+// browser). Developer machine only. One pdf.js does everything: two copies
+// in one process (unpdf, pdf-to-img) collide.
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {
   PDFDocument,
@@ -66,18 +29,16 @@ import {
   showText,
 } from 'pdf-lib';
 
-// Render each page about this many pixels on its long side: small pages (One
-// Night's are 342pt wide) need it for tesseract to read their print.
+// Long-side pixels per page: small pages (One Night's, 342pt wide) need this
+// for tesseract.
 const TARGET_PX = 3000;
-// Even a tall sheet (a fold-out, 612pt wide and 1700 tall) is drawn at least
-// this many pixels to the point (about 290 dpi), or its print is too small
-// for tesseract to read.
+// Even tall fold-outs (612 by 1700pt) get this many pixels per point (about
+// 290 dpi), or tesseract fails.
 const MIN_SCALE = 4;
 // Below this, a "word" is usually a smudge or a bit of artwork.
 const MIN_CONFIDENCE = 40;
-// A textured background (a fabric back cover) is read as lines of scattered
-// letters, which tesseract itself has little faith in: in a line under
-// LINE_CONFIDENCE, only a word it is this sure of is kept.
+// Textured backgrounds read as scattered letters. In lines under
+// LINE_CONFIDENCE, only words this sure are kept.
 const LINE_CONFIDENCE = 40;
 const SURE = 70;
 // Helvetica's cap height as a share of its size: turns a line's height above
@@ -104,35 +65,32 @@ async function renderPage(page, viewport, canvasFactory) {
 }
 
 /**
- * The pixel ranges tesseract reads one at a time. A page laid out in columns
- * (a folded brochure's panels) read whole comes out with a line running
- * across them, so its words interleave and the text can't be searched or
- * quoted. `cuts` are fractions of the page's width where a column ends; none
- * reads the page whole.
+ * Pixel ranges tesseract reads one at a time, so columns don't interleave.
+ * `cuts` are page-width fractions where columns end; none reads the whole
+ * page.
  */
 export function strips(width, cuts = []) {
   const edges = [0, ...cuts.map((c) => Math.round(c * width)), width];
   return edges.slice(0, -1).map((x, k) => [x, edges[k + 1]]);
 }
 
-// A gutter is looked for in this many slices of the page's width, between the
-// margins, and is at least GUTTER_BINS wide.
+// Gutters are sought in this many slices between the margins, at least
+// GUTTER_BINS wide.
 const BINS = 200;
 const MARGIN = 0.2;
 const GUTTER_BINS = 2;
-// A gutter is crossed by at most this share of the words a slice usually is:
-// a heading that spans the page.
+// A gutter's words are at most this share of a typical slice's: e.g. a
+// page-wide heading.
 const GUTTER_SHARE = 0.15;
-// A column is at least this share of the page wide and holds this many words,
-// so a table's cells or a margin note aren't taken for one.
+// A column is at least this wide and wordy, so table cells and margin notes
+// don't count.
 const COLUMN_WIDTH = 0.2;
 const COLUMN_WORDS = 30;
 
 /**
- * Where the columns of a page read whole end, as `strips` cuts: the middle of
- * each upright band that (almost) no word sits on, with a column's worth of
- * words either side. Only a cut that some line read runs across is kept, since
- * without one tesseract already read the columns apart.
+ * Column ends, as `strips` cuts: mid-points of near-empty vertical bands with
+ * a column of words either side. Only cuts some line crosses are kept, else
+ * tesseract already split them.
  */
 export function gutters(lines, width) {
   const words = lines.flatMap((l) => l.words).filter((w) => w.confidence >= 60 && /[\p{L}\p{N}]/u.test(w.text));
@@ -174,13 +132,10 @@ function strip(canvasFactory, canvas, x0, x1) {
 }
 
 /**
- * Writes pictures into the words OCR read. A rule sheet prints some words as
- * icons (a heart for Health), which OCR reads as nothing or as stray marks,
- * so the search and the rules chat lose them. `found` lists where each icon
- * sits on the page, as fractions of its width and height, with the words it
- * stands for (`{ text: '[Health]', x0, x1, y0, y1 }`); each goes into the
- * line it sits on, in order, and a word OCR read over the icon is dropped.
- * An icon on no line gets a line of its own. Changes `lines`.
+ * Writes icon words into OCR's lines, as OCR misses them and search and chat
+ * would lose them. `found` is `{ text: '[Health]', x0, x1, y0, y1 }` in page
+ * fractions. Words read over an icon are dropped; a lineless icon gets its
+ * own line. Changes `lines`.
  */
 export function withIcons(lines, found = [], viewport) {
   for (const icon of found) {
@@ -208,12 +163,10 @@ export function withIcons(lines, found = [], viewport) {
 const squash = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
 /**
- * Puts in the words OCR missed on a page, each placed by the words it follows
- * (`{ after: 'place the game 6 lord', text: 'VOLDEMORT' }`) or, for a heading
- * on a line of its own, by the first words of the line below it (`{ before:
- * 'as in box', text: 'OBJECT' }`). The anchor's words are matched against the
- * words of one line; one that matches no line is returned, so the caller can
- * say so. Changes `lines`.
+ * Adds words OCR missed, placed
+ * `{ after: 'place the game 6 lord', text: 'VOLDEMORT' }`. Headings use
+ * `{ before: 'as in box', text: 'OBJECT' }`. Anchors must match within one
+ * line; unmatched ones are returned. Changes `lines`.
  */
 export function withFixes(lines, fixes = []) {
   const unplaced = [];
@@ -236,8 +189,8 @@ export function withFixes(lines, fixes = []) {
         line.words.splice(at + anchor.length, 0, word);
       } else {
         const height = line.baseline.y0 - line.bbox.y0;
-        // A heading already put above this line moves up to make room, so
-        // two for one line keep their order, one above the other.
+        // A heading already above this line moves up, keeping two
+        // headings in order.
         const above = lines[lines.indexOf(line) - 1];
         if (above?.inserted) {
           for (const b of [above.bbox, above.baseline]) {
@@ -287,8 +240,8 @@ function encodable(font, word) {
 // A page whose print reads upright has this many real words; fewer, and the
 // other three turns are tried.
 const ENOUGH_WORDS = 40;
-// A turn must find this many times the words of the page as it is, to be
-// taken (pictures give a few false words in any direction).
+// A turn must find this many times as many words; pictures yield false
+// words in any direction.
 const BETTER_BY = 2;
 
 /** Words that look read, not noise: three letters or more, confidently. */
@@ -299,10 +252,8 @@ function readWords(data) {
 }
 
 /**
- * How far (0, 90, 180 or 270 degrees clockwise) `source` must turn to read
- * upright: 0 unless another turn finds clearly more words. Only a page with
- * few words as it is gets the other turns read, so a page of text costs no
- * extra pass.
+ * Clockwise degrees to turn `source` upright: 0 unless another turn finds
+ * clearly more words. Only low-word pages try other turns.
  */
 export async function uprightTurn(worker, source, scale, canvasFactory) {
   const wordsAt = async (turn) => {
@@ -327,8 +278,8 @@ export function baselineAt(line, x) {
 }
 
 /**
- * OCRs `file` in `rulesDir` with the tesseract `worker` and writes its words
- * back into it as invisible text, unless it already has text.
+ * OCRs `file` with tesseract `worker` and writes invisible text into it,
+ * unless it has text.
  */
 export async function addTextLayer(file, worker, rulesDir, columns = {}, icons = {}, fixes = {}) {
   const path = join(rulesDir, file);
@@ -347,9 +298,8 @@ export async function addTextLayer(file, worker, rulesDir, columns = {}, icons =
     const source = await doc.getPage(i + 1);
     const base = source.getViewport({ scale: 1 });
     const scale = Math.min(6, Math.max(MIN_SCALE, TARGET_PX / Math.max(base.width, base.height)));
-    // A scan can sit on its page sideways or upside down (Cranium's two
-    // folded sheets): turn the page until its print reads upright, so the
-    // reader shows it that way and the words found are in its reading order.
+    // Scans can sit sideways or upside down (Cranium's folded sheets). Turn
+    // upright, so readers and word order match.
     const turn = await uprightTurn(worker, source, scale, doc.canvasFactory);
     if (turn !== 0) {
       page.setRotation(degrees((source.rotate + turn) % 360));
@@ -390,15 +340,15 @@ export async function addTextLayer(file, worker, rulesDir, columns = {}, icons =
       const lineHeight = baselineAt(line, line.bbox.x0) - line.bbox.y0;
       if (lineHeight <= 0) continue;
       for (const word of line.words) {
-        // A word put in by hand has no gap round it in the scan's own spacing,
-        // so it carries its spaces, or the words either side run into it.
+        // Hand-added words lack the scan's gaps, so carry spaces to avoid
+        // joining neighbors.
         const spoken = encodable(font, word.text.trim());
         const text = word.padded ? ` ${spoken} ` : spoken;
         if (word.confidence < MIN_CONFIDENCE || !/[\p{L}\p{N}]/u.test(text)) continue;
         if (line.confidence < LINE_CONFIDENCE && word.confidence < SURE) continue;
         const { x0, x1 } = word.bbox;
-        // The word's baseline, start to end, and the line's height above it,
-        // all in PDF space (on a rotated page they don't run along x and y).
+        // The baseline's ends and line height, in PDF space; rotated pages
+        // aren't along x and y.
         const [sx, sy] = toPdf(x0, baselineAt(line, x0));
         const [ex, ey] = toPdf(x1, baselineAt(line, x1));
         const [tx, ty] = toPdf(x0, baselineAt(line, x0) - lineHeight);
@@ -446,6 +396,12 @@ export async function run(args, rulesDir, columns = {}, icons = {}, fixes = {}) 
   await worker.terminate();
 }
 
+// Check results with `npm run rules-text -- <folder> <text folder>`. `--columns`,
+// `--icons` and `--words` take JSON files, by file and page:
+//
+//     { "cranium.pdf": { "1": [0.3, 0.57, 0.78], "2": [0.43] } }
+//     {"file.pdf": {"1": [{ "text": "[Health]", "x0": 0.5, "x1": 0.55, "y0": 0.2, "y1": 0.22 }]}}
+//     {"file.pdf": {"1": [{ "after": "place the", "text": "big" }, { "before": "as in box", "text": "OBJECT" }]}}
 if (import.meta.main) {
   const [folder, ...rest] = process.argv.slice(2);
   if (!folder) throw new Error('name the folder holding the PDFs: npm run rules-text-layer -- <folder> [file.pdf ...]');

@@ -10,7 +10,7 @@ interface Box {
   width: number;
   height: number;
 }
-/** Where each target is on the page, by how it was found; a target not named is well inside the window. */
+/** Where each target is, by how found; unnamed ones are well in-window. */
 type Layout = Record<string, { box?: Box; fixed?: boolean }>;
 const WINDOW = { width: 402, height: 874 };
 const IN_VIEW: Box = { x: 20, y: 400, width: 100, height: 40 };
@@ -153,7 +153,7 @@ describe('the move-game scenario', () => {
     ]);
     expect(log.filter(([what]) => what === 'wait').length).toBeGreaterThan(0);
     expect(vi.mocked(gif.click).mock.calls.every(([on]) => on === page)).toBe(true);
-    // The three taps on the page are aimed afresh and made at once; the dialog's own go at the usual pace.
+    // The page's three taps are re-aimed and instant; dialog taps go normal pace.
     const aimed = vi.mocked(gif.click).mock.calls.filter(([, , options]) => options !== undefined);
     expect(aimed.map(([, , options]) => options)).toEqual([{ ms: 0 }, { ms: 0 }, { ms: 0 }]);
   });

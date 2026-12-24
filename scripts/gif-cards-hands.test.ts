@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import type { Gif, Point, Target } from './gif-types.ts';
 import hands from './gif-scenarios/cards-hands.ts';
 
-/** A locator that logs what is done to it, named by how it was found, its group's name before its own. */
+/** A locator that logs actions, named by how it was found, group first. */
 function locator(log: unknown[][], name: string): Record<string, unknown> {
   return {
     name,

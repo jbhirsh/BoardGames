@@ -1,33 +1,9 @@
-// Fetch the box art of the collection and of the wishlist from
-// BoardGameGeek: each game's flat front cover, cropped to fill a square, so
-// every tile on either list is the same kind of picture. The games are read
-// from the database (every row of `games`, by id: a game's cover is cut for
-// its BoardGameGeek id) and each cover is written to <out>/<game id>.webp, a
-// folder to upload to Vercel Blob with `npm run upload-files -- --art <out>`
-// (#384), which names it by its contents' hash.
+// Fetches square front-cover art from BoardGameGeek for every game in `games`. Writes <out>/<game id>.webp for
+// `npm run upload-files -- --art <out>` (#384), which names by hash. Reads only.
 //
-//   npm run box-art -- preview                      every game, from the preview database
-//   npm run box-art -- preview catan ark-nova       just these (a game's id)
-//   npm run box-art -- --out covers preview         into ./covers instead of ./box-art
-//
-// The database is the one at TURSO_URL (with TURSO_TOKEN), which must record
-// the environment named, as scripts/index-files.ts takes them, or the
-// development database (DEV_DB_PATH) with none named. It is only read.
-//
-// Each cover is cut by api/_lib/coverArt.ts with sharp, as a game moved off
-// the wishlist is at its move, so every picture comes out the same.
-// It goes through BoardGameGeek's official XML API (`thing?id=…&versions=1`,
-// with BGG_API_TOKEN in the environment, as the site's lookups use): the
-// answer lists the game's main image and each edition's picture, and a
-// pinned image is found among them by its id (`pic<id>`). Its gallery isn't
-// in the API, so a pinned image that isn't one of those is not fetched (the
-// game keeps its picture, with a warning): pin an edition's picture instead.
-// The main image is usually the front cover scan, but not always, so COVERS
-// below pins the image chosen for each game, with how to frame it: a square cut from it, or, where no square keeps the whole
-// title, the whole cover on bands of its own colour. A game missing from
-// COVERS falls back to its main image; a game marked `keep` is left as it is
-// (its picture is already in the store). COVERS is keyed by game id, so a
-// wished-for game that joins the collection under the same id keeps its pick.
+//   npm run box-art -- preview                      every game, from the preview database.
+//   npm run box-art -- preview catan ark-nova       just these (a game's id).
+//   npm run box-art -- --out covers preview         into ./covers instead of ./box-art.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -54,10 +30,8 @@ function listedImages(xml: string): { main: string | undefined; byId: Map<number
 }
 
 /**
- * A pinned cover: the BoardGameGeek image id (the number in its pic<id> file
- * name), and how to cut it (coverArt.ts's CoverCut: a box first, where the
- * square sits, or the whole cover fitted, on bands of its edges' colour or
- * of `pad`, where the edge is striped or shaded).
+ * A pinned cover: the BGG image id (its pic<id> file name) and its CoverCut
+ * (a box, or fitted on bands).
  */
 interface Cover extends CoverCut {
   image: number;
@@ -84,6 +58,8 @@ export interface Deps {
   convert?: Convert;
 }
 
+// The main image isn't always the front, so COVERS pins image and framing: a square cut, or bands. Unlisted
+// games use the main image; `keep` ones stay. Keys are game ids, surviving moves.
 const COVERS: Record<string, Entry> = {
   '7-wonders': { image: 7416519, box: [0.036, 0.032, 0.928, 0.936] }, // second edition, inside its printed frame
   '7-wonders-duel': { image: 2576399 },
@@ -170,8 +146,7 @@ export async function readGames(db: LibSQLDatabase): Promise<Game[]> {
 class Stop extends Error {}
 
 /**
- * The command: writes the cover of each of `games` (of those in `only`, when
- * it names any) under `out`, and returns how many covers it wrote.
+ * Writes covers for `games` (or just `only`) under `out`; returns how many.
  */
 export async function run(
   games: Game[],
@@ -184,12 +159,14 @@ export async function run(
   }: Deps = {},
 ): Promise<number> {
   if (!token) throw new Error('BGG_API_TOKEN is not set: the XML API needs it');
+  // TURSO_URL/TURSO_TOKEN (recording the named environment) or DEV_DB_PATH. Cut by coverArt.ts, like moves.
+  // The XML API (BGG_API_TOKEN) lacks galleries, so pin edition or main images only.
   const unknown = only.filter((slug) => !games.some((g) => g.slug === slug));
   if (unknown.length) throw new Error(`not in the database: ${unknown.join(', ')}`);
 
   const get = async (url: string) => {
-    // A rate limit, a challenge page or a stall, before the answer or in its
-    // body, ends the run; what was written stays.
+    // Rate limits, challenge pages or stalls end the run; written files
+    // stay.
     const stalled = (e: unknown): never => {
       if ((e as Error).name === 'TimeoutError')
         throw new Stop(`BoardGameGeek stopped answering for ${url}; stopping, re-run later for the rest.`);

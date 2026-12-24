@@ -1,11 +1,8 @@
-// A game with approved cards only (#517): its rules page, the Score link, the scoreboard's setup (two names, Start),
-// a round of scores, then a second that takes Ana past the target, and Ana wins.
+// Approved cards only (#517): the Score link, two-name setup, then two rounds until Ana wins.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/cards-score.ts
 //
-// The API's answers are the e2e stubs' (e2e/cards.ts): Fixture Quest has no code card and no score pad, so the
-// pages draw its setup, Scoring Rules and scoreboard from its approved cards. It needs this change's pages, so
-// main's recording ("before") fails and PR GIFs leaves it out.
+// Fixture Quest has no code card or pad, so pages draw approved cards. "before" is left out.
 import { SCOREBOARD, SCORING, SETUP, QUEST, withCards } from '../../e2e/cards.ts';
 import { answerGames } from '../gif-setup.ts';
 import type { Scenario } from '../gif-types.ts';

@@ -1,13 +1,10 @@
-// The owner's play log (#627): the log page, then Log a play: the game
-// picked, the players named, the winner ticked, and the play saved to the
-// top of the list.
+// The owner's play log (#627): Log a play with game, players and winner; it
+// tops the list.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/play-log.ts
 //
-// The page is signed in as the owner, in a browser that was hers (useAuth's
-// flag), and the API's answers are stubs that keep what is saved. It needs
-// this change's log page, so main's recording ("before") fails and PR GIFs
-// leaves it out.
+// Owner-signed-in (useAuth's flag) with stubs. main lacks the log page, so
+// "before" is left out.
 import { asOwner, clickInShot } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
 

@@ -1,9 +1,8 @@
-// How to get to the filters, from the home page, on a phone, then closing them the way a sheet closes: held by its
-// top and pulled down.
+// How to reach the filters from home on a phone, then pull the sheet closed.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/flow-filters-phone.ts
 //
-// main's recording ("before") plays it on the old page where it can.
+// "before" uses the old page where it can.
 import { flow } from '../gif-flow.ts';
 
 export default flow(

@@ -1,10 +1,8 @@
-// The team pad (#423): Taboo's setup saved, a turn scored with the table
-// timer started, and End turn handing it to the next team.
+// The team pad (#423): Taboo setup, a timed turn, then End turn.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/team-pad.ts
 //
-// It needs this change's page, so main's recording ("before") fails and PR
-// GIFs leaves it out.
+// main lacks this page, so "before" is left out.
 import { clickInShot } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
 

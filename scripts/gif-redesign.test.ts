@@ -7,8 +7,7 @@ import browseDesktop from './gif-scenarios/redesign-browse-desktop.ts';
 import hogwarts from './gif-scenarios/redesign-hogwarts-setup.ts';
 import wishlist from './gif-scenarios/redesign-wishlist.ts';
 
-// The redesign's four GIF scenarios (#481) against a fake page: where each opens, what it
-// waits for, and the taps it makes, in order.
+// The redesign's four GIF scenarios (#481) on a fake page: openings, waits, taps.
 
 /** A locator named by how it was found; what is done to it is logged. */
 function locator(log: string[], name: string, hasMatch: boolean): Record<string, unknown> {

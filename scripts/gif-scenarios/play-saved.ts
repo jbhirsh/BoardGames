@@ -1,12 +1,9 @@
-// A finished game saving itself to the owner's play log (#627): Love Letter's
-// winning token, "Saved to the log" with Undo under the win, the line fading
-// a few seconds later, then New game and a second win taken off with Undo.
+// A finished game saving to the play log (#627): "Saved to the log" with
+// Undo, then a second win undone.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/play-saved.ts
 //
-// The page is signed in as the owner, in a browser that was hers (useAuth's
-// flag), and the API's answers are stubs. It needs this change's line, so
-// main's recording ("before") fails and PR GIFs leaves it out.
+// Owner-signed-in, stubbed. main lacks the line, so "before" is left out.
 import { asOwner, clickInShot } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
 

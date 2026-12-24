@@ -9,8 +9,8 @@ import cards from './gif-scenarios/first-player-cards.ts';
 import fingers from './gif-scenarios/first-player-fingers.ts';
 import potato from './gif-scenarios/first-player-potato.ts';
 
-// The table timer and first-player scenarios (#422) against a fake page: what
-// each opens and waits for, and the taps it makes, in order.
+// Table timer and first-player scenarios (#422) on a fake page: openings,
+// waits, taps.
 
 const clicked = vi.hoisted(() => [] as string[]);
 vi.mock('./gif-shots.ts', () => ({

@@ -4,8 +4,8 @@ import type { Page } from '@playwright/test';
 import type { Gif } from './gif-types.ts';
 import scenario from './gif-scenarios/play-saved.ts';
 
-// The play-saved scenario (#627) against a fake page: who it signs in as,
-// what it answers, and the taps and waits it makes, in order.
+// The play-saved scenario (#627) on a fake page: sign-in, answers, taps
+// and waits in order.
 
 const shots = vi.hoisted(() => ({ clicked: [] as string[], answers: {} as Record<string, (v: object) => unknown> }));
 vi.mock('./gif-shots.ts', () => ({

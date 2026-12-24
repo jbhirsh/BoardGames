@@ -1,11 +1,7 @@
-// The scripts' way into the site's Vercel Blob store (#384): list a folder of
-// it, read a file and write one, behind a small interface so the upload and
-// indexing scripts are tested against a fake store, with no network. The
-// real store is the one BLOB_READ_WRITE_TOKEN belongs to (public, as the
-// page links straight to it); the token is read from the environment here and
-// handed to nothing else.
-//
-// Where each file lives and how it is named is api/_lib/blobFiles.ts's.
+// Scripts' access to the Vercel Blob store (#384): list, read, write, behind
+// an interface for fake-store tests. The public store is
+// BLOB_READ_WRITE_TOKEN's; only this reads it. Paths and names:
+// api/_lib/blobFiles.ts.
 
 import { del, list, put } from '@vercel/blob';
 
@@ -27,9 +23,8 @@ export interface BlobStore {
   /** A file's bytes. */
   read(file: BlobFile): Promise<Uint8Array>;
   /**
-   * Writes a file. A path already in the store is refused unless `replace`
-   * (a caller that means to change a file says so); `maxAge` is how long
-   * browsers and the edge may keep it, in seconds.
+   * Writes a file. An existing path is refused unless `replace`. `maxAge`:
+   * browser and edge cache seconds.
    */
   write(
     path: string,
@@ -79,9 +74,9 @@ export function vercelStore(token: string | undefined, request: typeof fetch = f
 }
 
 /**
- * The most bytes one run may read from the store. The free plan's transfer
- * is 10 GB a month, and the Dec 19 pause came from runs that read every
- * file; a run past this stops before reading more, naming the cap.
+ * Max bytes one run may read. The free plan's transfer is 10 GB monthly.
+ * The Dec 19 pause came from reading every file. Over it, stop and name
+ * the cap.
  */
 const MAX_READ_BYTES = 250_000_000;
 

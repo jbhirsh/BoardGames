@@ -1,29 +1,9 @@
-// Keeps `bgg_info` (api/_db/schema.ts) current: in a production build, after
-// the migrations (vercel.json's buildCommand; the build has no import step),
-// it fills the row of any BGG id the site knows but the table lacks (a game
-// new in the collection's rows, the games inside them included; a wishlist
-// game BGG didn't answer for), then refreshes the
-// oldest rows past REFRESH_AFTER_MS, at most PER_BUILD in all, one request
-// at a time with no pause between them (jbhirsh/ci#58). It never fails the
-// build: a miss (a 429 included) is logged and tried again by the next one.
-// Previews (a PR's, Dependabot's) never run it, so they add nothing to BGG's
-// load; nor does a production build of any branch but main.
+// Refreshes `bgg_info` during production builds, after migrations; never
+// fails the build.
 //
 //   npm run bgg-refresh          the development database (DEV_DB_PATH)
 //
-// A weekly workflow would need a Turso token in GitHub, which #290 ruled out.
-//
-// Each production build also tells Sentry how it went (#359): a cron
-// monitor's check-in, `ok` for a run that refreshed something or had nothing
-// due, `error` for a skip, or a run that refreshed none of the ids due (BGG
-// down). Sentry opens an issue after the monitor's run of failures, which
-// alerts. Build scripts may not import Sentry's SDK, so the check-in is one
-// plain request to Sentry's HTTP address for it, built from the DSN
-// (docs.sentry.io/product/crons/getting-started/http); it never fails or
-// holds up the build.
-//
-// Imports only what Node loads as it stands (the schema, the connection,
-// BGG's site module).
+// Imports only what Node loads as-is (schema, connection, BGG's module).
 
 import { pathToFileURL } from 'node:url';
 import { asc, eq, ne } from 'drizzle-orm';
@@ -40,9 +20,8 @@ export const PER_BUILD = 10;
 export const REFRESH_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
- * The ids to ask about this build: those with no row first, then the
- * oldest rows past REFRESH_AFTER_MS, PER_BUILD in all. A row BGG didn't
- * answer for is moved back a day, so it's tried again tomorrow.
+ * This build's ids: rowless first, then the oldest stale, PER_BUILD
+ * total. A failed row retries tomorrow.
  */
 export function due(
   known: readonly number[],
@@ -93,7 +72,7 @@ export interface RefreshDeps {
   log?: (line: string) => void;
 }
 
-/** How long a row BGG didn't answer for waits before it's asked again: a day, so it can't hold up the rest. */
+/** A failed row's wait before retry: a day, so it can't block others. */
 const RETRY_MISS_MS = 24 * 60 * 60 * 1000;
 
 async function refreshOne(db: LibSQLDatabase, bggId: number, request: FetchLike, at: number): Promise<boolean> {
@@ -101,11 +80,9 @@ async function refreshOne(db: LibSQLDatabase, bggId: number, request: FetchLike,
   const [listed] = await db.select({ name: games.name }).from(games).where(eq(games.bggId, bggId));
   const name = listed?.name ?? `BoardGameGeek ${bggId}`;
   if (!item) {
-    // To the back of the queue, retried in a day: ids BGG never answers for
-    // (merged, deleted) would otherwise take every build's turns. An id with
-    // no row yet gets an empty one (no summary, weight or honours), dated
-    // the same way, so it joins the stale rows' rotation instead of heading
-    // the missing ones every build.
+    // Requeued to retry in a day: ids BGG never answers (merged, deleted)
+    // would hog every build. Rowless ids get an empty row, dated alike,
+    // joining the stale rotation.
     const retryAt = at - REFRESH_AFTER_MS + RETRY_MISS_MS;
     await db
       .insert(bggInfo)
@@ -143,8 +120,8 @@ export async function refresh(env: Env, arg: string | undefined, deps: RefreshDe
         .select({ bggId: bggInfo.bggId, fetchedAt: bggInfo.fetchedAt, honoursFrom: bggInfo.honoursFrom })
         .from(bggInfo)
         .orderBy(asc(bggInfo.fetchedAt));
-      // The editions that lend their honours, and the games with the
-      // owner's own awards, need rows too, or what they hold isn't shown.
+      // Editions lending honors, and games with owner awards, need rows
+      // too, or theirs don't show.
       const awarded = await db.select({ bggId: ownerAwards.bggId }).from(ownerAwards);
       const known = [
         ...new Set([
@@ -153,12 +130,18 @@ export async function refresh(env: Env, arg: string | undefined, deps: RefreshDe
           ...awarded.map((a) => a.bggId),
         ]),
       ];
+      // Fills missing rows (new, contained and unanswered wishlist games), then refreshes stale ones,
+      // serially (jbhirsh/ci#58). Misses (429 included) retry next build. Only main's production runs it. No
+      // weekly workflow (#290: no token).
       const ids = due(known, rows, now);
       let refreshed = 0;
       for (const id of ids) {
         if (await refreshOne(db, id, request, now)) refreshed++;
         else log(`bgg-refresh: BoardGameGeek didn't answer for ${id}; the next build tries again.`);
       }
+      // A Sentry cron check-in (#359): `ok` if refreshed or nothing due, else `error`; repeated failures
+      // alert. No SDK in build scripts: one request from the DSN
+      // (docs.sentry.io/product/crons/getting-started/http), never blocking.
       await checkIn(env, ids.length > 0 && refreshed === 0 ? 'error' : 'ok', request);
       return `bgg-refresh: refreshed ${refreshed} of ${ids.length}.`;
     } finally {

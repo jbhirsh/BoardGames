@@ -1,11 +1,9 @@
-// The phone's Filters sheet (#450, keywords in groups): opened, Sort and Time
-// picked from their menus, a player count typed into the Players box, a
-// keyword tile chosen, then Show games.
+// The phone's Filters sheet (#450): Sort, Time, players, a keyword tile, then
+// Show games.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/filters-sheet.ts
 //
-// On main the sheet is a list of option chips, so the before side shows the old
-// sheet taking the same taps where it can.
+// main's sheet is option chips, so "before" takes the same taps where it can.
 import type { Scenario } from '../gif-types.ts';
 
 export default {

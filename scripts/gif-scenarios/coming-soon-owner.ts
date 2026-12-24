@@ -1,10 +1,8 @@
-// A Coming Soon game's edit sheet (#456), as the owner opens it: the pencil on the card, the same sheet as the
-// wishlist's with Where on Coming soon and the date it arrives, and the wishlist no longer there to go back to.
+// A Coming Soon game's edit sheet (#456): pencil, Where on Coming soon, date, no wishlist.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/coming-soon-owner.ts
 //
-// The page is signed in as the owner, and the API's answers are the e2e stubs' (e2e/games.ts), with Lost Cities
-// on its way. It needs this change's sheet, so main's recording ("before") fails and PR GIFs leaves it out.
+// Owner-signed-in, e2e stubs, Lost Cities arriving. main lacks the sheet, so "before" is left out.
 import { movedAnswer } from '../../e2e/games.ts';
 import { IDLE_SHEET, asOwner, clickInShot } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';

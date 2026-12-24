@@ -1,11 +1,8 @@
-// A game night poll (#291): the owner's Poll pill opens a sheet, Create poll takes them to the poll's page, and
-// a friend ticks a game, giving a first name, then ticks a second.
+// A game night poll (#291): the owner creates one, a friend names themselves and ticks two games.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/polls.ts
 //
-// The page is signed in as the owner, and the API's answers are stubs (the poll's own, below): the poll holds
-// the friend's ticks as they are made. It needs this change's poll page, so main's recording ("before") fails
-// and PR GIFs leaves it out.
+// Owner-signed-in, stubbed; the poll keeps ticks. main lacks the page, so "before" is left out.
 import { GAMES_ANSWER } from '../../e2e/games.ts';
 import { asOwner, clickInShot } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';

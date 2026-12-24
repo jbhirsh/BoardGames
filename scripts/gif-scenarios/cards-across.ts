@@ -1,10 +1,9 @@
-// A quote that a page break cuts (#594): Fixture Quest's setup step has one chip, `pp. 5–6`, and a tap on it
-// opens the reader where page 5 meets page 6 with the whole sentence marked across both.
+// A quote cut by a page break (#594): Fixture Quest's `pp. 5–6` chip opens the reader, marking the whole
+// sentence.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/cards-across.ts
 //
-// The card and the rulebook are stand-ins (e2e/cards.ts, e2e/fixtures/rules/page-break.pdf), with nothing paid.
-// main has no such chip, so its recording ("before") only holds the page.
+// Stand-ins (e2e/cards.ts, page-break.pdf), nothing paid. main lacks the chip, so "before" holds still.
 import { GAMES_ACROSS, QUEST } from '../../e2e/cards.ts';
 import { answerGames } from '../gif-setup.ts';
 import { openRuleHelper } from '../gif-shots.ts';

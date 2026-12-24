@@ -1,7 +1,5 @@
-// What the database scripts share (db-migrate.ts, and the tests), beside
-// opening the database (api/_db/connection.ts, which the API uses too):
-// applying the migrations in drizzle/, and writing the database's
-// environment record (api/_db/environment.ts says why it has one).
+// Shared by database scripts and tests: applying drizzle/ migrations and
+// writing the environment record. See api/_db/environment.ts for why.
 
 import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
@@ -23,9 +21,8 @@ import { meta } from '../api/_db/schema.ts';
 const MIGRATIONS = fileURLToPath(new URL('../drizzle', import.meta.url));
 
 /**
- * Whether the database holds no tables of its own yet (SQLite's and
- * libSQL's internal ones aside): a brand-new database, which a deploy may
- * claim for its environment.
+ * Whether the database has no own tables (SQLite/libSQL internals aside),
+ * so a deploy may claim it.
  */
 export async function isEmpty(db: LibSQLDatabase): Promise<boolean> {
   const tables = await db.all<{ name: string }>(sql`SELECT name FROM sqlite_master WHERE type = 'table'`);
@@ -38,9 +35,8 @@ export async function runMigrations(db: LibSQLDatabase, folder = MIGRATIONS): Pr
 }
 
 /**
- * Records the database's environment, once: true when it was written, false
- * when it already held this one; a different one throws, since a database
- * changes environment only by hand.
+ * Records the environment once: true if written, false if already this one.
+ * A different one throws.
  */
 export async function recordEnvironment(db: LibSQLDatabase, env: DbEnvironment): Promise<boolean> {
   const recorded = await recordedEnvironment(db);
@@ -53,13 +49,10 @@ export async function recordEnvironment(db: LibSQLDatabase, env: DbEnvironment):
 }
 
 /**
- * The database a script run by hand is for: the environment it names, whose
- * address and write token are TURSO_URL and TURSO_TOKEN: one pair, which the
- * caller sets for that environment alone (the indexing workflow picks the
- * chosen environment's secrets into them, so a run never holds the other's;
- * locally they are in .env.local). The name says which environment the
- * database must record, checked on opening. With no name, the development
- * database (DEV_DB_PATH). Any other name is refused.
+ * The database for a hand-run script: the named environment, via TURSO_URL
+ * and TURSO_TOKEN. One pair, so a run never holds the other's (locally
+ * .env.local). The record is checked on open. No name means DEV_DB_PATH;
+ * other names are refused.
  */
 export function databaseFor(
   env: Env,

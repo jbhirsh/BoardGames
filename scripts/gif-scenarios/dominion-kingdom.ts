@@ -1,10 +1,8 @@
-// Dominion's Kingdom picker, opened by Choose Kingdom cards on the setup card (#427):
-// Deal 10 asked for ten spread over the costs, the cards sorted by cost,
-// each way of showing the cards, the first card tapped, then Clear choices.
+// Dominion's Kingdom picker (#427): Deal 10, sort by cost, show each view, tap a card, clear.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/dominion-kingdom.ts
 //
-// On main the Kingdom panel is on the score pad, so the before side only holds the setup card.
+// main's panel is on the score pad, so "before" only holds the setup card.
 import type { Scenario } from '../gif-types.ts';
 
 export default {

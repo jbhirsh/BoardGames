@@ -1,5 +1,4 @@
-// A game on a series of rulebooks (#481): Hogwarts Battle's play page, its setup asking which game is being played,
-// the rulebook following the pick, and the Pick a player link inside a setup step.
+// A rulebook-series game (#481): Hogwarts Battle's setup asks which game, the rulebook follows, then Pick a player.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/redesign-hogwarts-setup.ts
 import type { Scenario } from '../gif-types.ts';

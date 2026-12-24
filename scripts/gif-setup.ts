@@ -1,11 +1,6 @@
-// What every PR GIF of this app needs around its scenario (the `gif.setup`
-// setting in .github/ci.json; jbhirsh/ci's gif/cli.ts calls it): the page
-// looks as it does on the site. The games are always the fixture's (test-fixtures/game-room.fixture.json,
-// as the API answers it, wishlist included), so main's recording and the PR's show the same games whatever
-// the live site has deployed. The wishlist's votes are the live site's (LIVE, read with GETs only), the
-// BoardGameGeek art is loaded, and nothing is sent to it: any other API call is stubbed (not signed in; a
-// POST is refused unless the scenario's setup routes it). --fixtures stubs the votes too (all 0), for a
-// recording that can't change with the live data; the same stub stands in when the live site doesn't answer.
+// What every PR GIF needs (`gif.setup` in .github/ci.json, called by jbhirsh/ci's gif/cli.ts). The page
+// looks like the site, with fixture games, so before and after match. Wishlist votes are the live site's,
+// read only. --fixtures stubs them for stable recordings.
 import type { Page, Request, Route } from '@playwright/test';
 import seed from '../test-fixtures/game-room.fixture.json' with { type: 'json' };
 import { GAMES_ANSWER } from '../e2e/games.ts';
@@ -79,7 +74,7 @@ const STUB_GAMES = {
       })),
       // Each game's difficulty and honours, the stubs' made-up ones (e2e/games.ts), so a card and a pop-up show them.
       bgg: GAMES_ANSWER.games.bgg,
-      // A rulebook is at its address in the store: without it a game has no play page, nor a Play link to it.
+      // Without a rulebook's store address, a game has no play page or link.
       collection: seed.collection.map((g) => ({
         ...g,
         art: standIn(g.id),
@@ -133,19 +128,11 @@ export async function answerGames(page: Routes, data: unknown): Promise<void> {
 type Handler = (route: Route) => Promise<void> | void;
 
 /**
- * The app's API (GraphQL at /api/graphql, answered by operation name).
- * Playwright tries the newest route first, so these go in before the
- * scenario's setup, whose own routes then win.
- *   - Off this origin, only pictures load (the BoardGameGeek art), unless
- *     `fixtures`; anything else is aborted. They're fetched from Node rather
- *     than by the browser: BoardGameGeek's image server answers headless
- *     Chromium with a 400 (headless WebKit, which the GIFs are recorded in,
- *     is unchecked), where it serves Node the same request, and a blank box
- *     isn't what the page shows.
- *   - The wishlist and its vote counts are read from the live site, unless
- *     `fixtures` (or the live site can't be reached, which it warns of):
- *     then nothing is on the wishlist and every count is 0.
- *   - Not signed in. Any other operation (a vote, a suggestion) is refused.
+ * The app's GraphQL API by operation, added first so scenario routes win.
+ *   - Off-origin, only pictures load (unless `fixtures`), via Node:
+ *     BGG 400s headless Chromium (WebKit unchecked).
+ *   - Wishlist and votes: live site, or empty.
+ *   - Signed out; others refused.
  */
 export async function stubApi(page: Routes, origin: string, fixtures: boolean, live = LIVE): Promise<void> {
   const api = (url: URL) => url.origin === origin && url.pathname === '/api/graphql';
@@ -174,7 +161,7 @@ export async function stubApi(page: Routes, origin: string, fixtures: boolean, l
         body: standInPicture(new URL(r.request().url()).pathname.slice('/art/'.length).replace(/\.svg$/, '')),
       }),
   );
-  // A rulebook is the e2e stand-in PDF (a few pages of made-up rules), so its page chips and the rules page have pages to draw.
+  // The e2e stand-in PDF, so page chips and rules pages have pages.
   await route(
     (url) => url.origin === origin && /^\/rules\/[\w.-]+\.pdf$/.test(url.pathname),
     async (r) => {
@@ -200,6 +187,8 @@ export async function stubApi(page: Routes, origin: string, fixtures: boolean, l
     }
     return r.fallback();
   });
+  // The same vote stub stands in when the live site doesn't answer. Other API calls are stubbed; POSTs are
+  // refused.
   if (fixtures) return;
   let warned = false;
   await route(api, async (r) => {

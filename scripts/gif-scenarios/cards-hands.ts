@@ -1,11 +1,9 @@
-// A stored partnership card with no seats (#575), as Euchre's is: Start on the two partnerships, then a
-// hand where the team that chose trump takes two tricks, so the other side scores, and a second one won.
+// A stored partnership card with no seats (#575), like Euchre's: two partnerships, then hands where each
+// side scores.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/cards-hands.ts
 //
-// The API's answers are the e2e stubs' (e2e/cards.ts) with Euchre's card from test-fixtures/score-pads.json
-// on Fixture Quest, which has no code card. It needs this change's pages, so main's recording ("before")
-// fails and PR GIFs leaves it out.
+// Uses e2e stubs with Euchre's card on Fixture Quest. main lacks these pages, so "before" is left out.
 import pads from '../../test-fixtures/score-pads.json' with { type: 'json' };
 import { QUEST, SCORING, SETUP, withCards } from '../../e2e/cards.ts';
 import { answerGames } from '../gif-setup.ts';
