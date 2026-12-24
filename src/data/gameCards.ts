@@ -160,7 +160,7 @@ export interface SheetCategoryJson {
 export interface PointKindJson extends Cited {
   id: string;
   label: string;
-  /** What one is worth, in words, under the label. */
+  /** What one is worth, in words, under the label; '' when the label says it all. */
   note: string;
   points: number;
   /** To the team playing, to the other team, or off the slate (a skipped card, two players). */
@@ -435,7 +435,7 @@ const isKind = (v: unknown): boolean =>
   str(v.id, 60) &&
   isCited(v) &&
   str(v.label, 80) &&
-  str(v.note, 120) &&
+  (v.note === '' || str(v.note, 120)) &&
   int(v.points, 1) &&
   (v.to === 'self' || v.to === 'other' || v.to === 'minus');
 

@@ -12,6 +12,7 @@ import {
   UNBACKED,
   type Claim,
 } from '../../api/_lib/cardBacks';
+import type { CalculatorBody } from '../../api/_lib/cardBodies';
 import { cardsFrom, type AskBacks, type AskCards, type DraftKind } from '../../api/_lib/cardDraft';
 import type { DraftReply, WriteUpSource } from '../../api/_lib/writeUp';
 
@@ -147,6 +148,10 @@ describe('claimsOf', () => {
       ['calculator'],
     );
     expect(claimsOf(teams.cards).map((c) => [c.id, c.text])).toEqual([['calc:k1#0', 'Winning: extra bonus']]);
+    // a kind with no note is claimed by its label alone
+    const calc = teams.cards.calculator as Extract<CalculatorBody, { type: 'teams' }>;
+    const bare = { ...calc, kinds: calc.kinds.map((k) => ({ ...k, note: '' })) } as CalculatorBody;
+    expect(claimsOf({ ...teams.cards, calculator: bare }).map((c) => c.text)).toEqual(['Winning']);
   });
   it('lists nothing for a none or needs-custom calculator, whose source is a bonus', async () => {
     const out = await cardsFrom(

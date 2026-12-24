@@ -77,7 +77,7 @@ export function claimsOf(cards: Drafted['cards']): Claim[] {
     }
   } else if (calc?.type === 'teams') {
     for (const k of calc.kinds)
-      claims.push(...claimsFor('calculator', `calc:${k.id}`, `${k.label}: ${k.note}`, k.sources));
+      claims.push(...claimsFor('calculator', `calc:${k.id}`, k.note ? `${k.label}: ${k.note}` : k.label, k.sources));
   }
   return claims;
 }

@@ -213,9 +213,10 @@ export function calculatorInputs(card: PlayableCalculator, seats?: { min: number
           sources: [],
         }
       : given(`A turn lasts ${plural(card.turnSeconds, 'second')}`, card.sources),
-    ...card.kinds.map((k) =>
-      k.sources.length === 0 ? typed(`${k.label}: ${k.note}`) : given(`${k.label}: ${k.note}`, k.sources),
-    ),
+    ...card.kinds.map((k) => {
+      const words = k.note ? `${k.label}: ${k.note}` : k.label;
+      return k.sources.length === 0 ? typed(words) : given(words, k.sources);
+    }),
     typed('Teams’ names'),
     typed('Points each turn'),
   ];

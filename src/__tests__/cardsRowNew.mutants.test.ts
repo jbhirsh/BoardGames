@@ -275,6 +275,11 @@ describe('calculatorInputs, a teams card with kinds of point', () => {
     ]);
   });
 
+  it('says a kind with no note by its label alone', () => {
+    const said = calculatorInputs(teams([kind('a', { note: '' }), kind('b', { ...SRC, note: '' })]));
+    expect(said.map((i) => i.text).slice(1, 3)).toEqual(['Kind a', 'Kind b']);
+  });
+
   it('puts the kinds after the turn and before the team names, for a turn of a minute too', () => {
     expect(calculatorInputs(teams([kind('a', {})], null))).toEqual([
       {

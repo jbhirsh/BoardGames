@@ -255,9 +255,11 @@ export default function TeamPad({
             <div key={kind.id} className="flex min-h-11 items-center justify-between gap-3">
               <span className="text-[16px] text-text">
                 {kind.label}
-                <span className="block text-[14px] text-text3">
-                  {kind.note.replace('the other team', shown[1 - side])}
-                </span>
+                {kind.note && (
+                  <span className="block text-[14px] text-text3">
+                    {kind.note.replace('the other team', shown[1 - side])}
+                  </span>
+                )}
               </span>
               <Stepper
                 value={String(save.draft[i])}

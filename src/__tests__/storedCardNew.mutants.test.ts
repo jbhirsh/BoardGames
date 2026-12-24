@@ -182,12 +182,13 @@ describe('a teams card', () => {
     kept(teams({ kinds: [{ ...KIND, to: 'minus' }] }));
     kept(teams({ kinds: [{ ...KIND, label: text(80), note: text(120) }] }));
     kept(teams({ kinds: [{ ...KIND, points: MAX }] }));
+    // A label that says it all needs no note, for teams and for two players.
+    kept(teams({ kinds: [{ ...KIND, note: '' }] }));
     kept(teams({ kinds: [{ ...KIND, ...AT }] }));
     refused(teams({ kinds: [{ ...KIND, to: 'both' }] }), 'kinds.0.to');
     refused(teams({ kinds: [{ ...KIND, label: text(81) }] }), 'kinds.0.label');
     refused(teams({ kinds: [{ ...KIND, label: '' }] }), 'kinds.0.label');
     refused(teams({ kinds: [{ ...KIND, note: text(121) }] }), 'kinds.0.note');
-    refused(teams({ kinds: [{ ...KIND, note: '' }] }), 'kinds.0.note');
     refused(teams({ kinds: [{ ...KIND, id: '' }] }), 'kinds.0.id');
     refused(teams({ kinds: [{ ...KIND, id: text(61) }] }), 'kinds.0.id');
     kept(teams({ kinds: [{ ...KIND, id: text(60) }] }));
@@ -252,6 +253,7 @@ describe('a teams card', () => {
     kept(teams({ twoPlayer: { ...two, kinds: many(12, KIND) } }));
     kept(teams({ twoPlayer: { ...two, bands: many(12, { from: 0, name: 'x' }) } }));
     kept(teams({ twoPlayer: { ...two, turnsLabel: text(40) } }));
+    kept(teams({ twoPlayer: { ...two, kinds: [{ ...KIND, note: '' }] } }));
     refused(teams({ twoPlayer: { ...two, kinds: [] } }), 'twoPlayer.kinds');
     refused(teams({ twoPlayer: { ...two, kinds: many(13, KIND) } }), 'twoPlayer.kinds');
     refused(teams({ twoPlayer: { ...two, kinds: [{ ...KIND, to: 'x' }] } }), 'twoPlayer.kinds.0.to');
