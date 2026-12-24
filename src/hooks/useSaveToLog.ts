@@ -66,8 +66,8 @@ export interface SavedToLog {
 }
 
 /**
- * Saves a result to the owner's log (#627) when the win shows, and edits it while shown. `pad`
- * (PadGameContext) exists only where logging. Undone plays stay off until New game.
+ * Saves a result to the owner's log (#627) when the win shows, and edits it while shown. Call it
+ * only where `pad` logs, never in previews. Undone plays stay off until New game.
  */
 export function useSaveToLog(pad: PadGame, players: readonly LoggedPlayer[]): SavedToLog {
   const log = usePlayLog();

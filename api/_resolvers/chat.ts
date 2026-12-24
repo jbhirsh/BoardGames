@@ -1,6 +1,6 @@
-// The rules assistant (askRules, SSE): the rules of the game and `parts`, since add-ons crowd
-// answers. Other rulebooks' names and history also go to Claude (#339). Caps: per-IP, daily
-// questions and dollars (spend.ts). The only paid API, so those fail closed.
+// The rules assistant (askRules, SSE). Claude gets the game's rules, only the `parts` asked for
+// (add-ons crowd answers), other rulebooks' names and history (#339). Capped per IP, and by daily
+// questions and dollars (spend.ts). Those last two fail closed, as this API is paid.
 
 import * as Sentry from '@sentry/node';
 import { isSpentLimit, isTransient } from '../_lib/claude.js';
@@ -37,8 +37,8 @@ const CUT_OFF_NOTE = '\n\n_(Answer cut off — please try again.)_';
 // note is.
 const REFUSAL_NOTE = "\n\n_(The assistant can't answer that one — the rulebook below still can.)_";
 
-// Of Vercel's 60 s, the model gets this, shared by both attempts, so a hang ends in our error
-// path. The other 15 s cover rate limits and Sentry's flush.
+// The model's time, shared by both attempts, so a hang ends in our error path, well inside
+// vercel.json's 300 s.
 const MODEL_BUDGET_MS = 45_000;
 
 /** How many questions a day every caller shares; see api/_api.ts, which builds the limiter. */

@@ -326,7 +326,7 @@ test('a large rulebook saved with Save for offline draws offline, its JPEG 2000 
 });
 
 test('a saved rulebook draws offline a page with images never opened online', async ({ page, context }) => {
-  // Azul's only JPEG 2000 image is on p. 6, so its decoder comes with the saved rulebook.
+  // Azul's only JPEG 2000 image is on p. 6, undrawn at p. 1: saving brings its decoder.
   const { offline, online } = await offlineAndOnline(page, context, 'azul', 'Azul', 6);
   expect(offline).toBe(online);
 });

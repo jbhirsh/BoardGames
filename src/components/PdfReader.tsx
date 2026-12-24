@@ -824,9 +824,9 @@ export default function PdfReader({
   const cited = target && known.id === jumpId ? target : null;
   // Marked from the jump until the next jump or search.
   const passage = cited && unmarked !== jumpId && found.id === jumpId ? found.passage : null;
-  // During a jump only its page draws, ahead of others and the height
-  // reads; the ring awaits it. Arrival is announced politely with the
-  // passage's first words.
+  // During a jump only its page draws, so others delay neither it nor the
+  // height reads. The ring awaits its image. Arrival is announced politely
+  // with the passage's first words.
   const [said, say, add] = useAnnouncement();
   // The jump whose place has been said, and whether its passage may still be.
   const told = useRef<{ id: string; more: boolean } | null>(null);

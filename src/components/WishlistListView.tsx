@@ -17,8 +17,8 @@ interface Props {
 }
 
 /**
- * The wishlist as the collection's table, with a vote column and expanded rows; collapsed shows
- * shortDesc. Links leave the site in new tabs, so the open row is local state (useOpenRow).
+ * The wishlist as the collection's table, with a vote column; rows show shortDesc. A row opens its
+ * WishPopup, the open one being local state.
  */
 export default function WishlistListView({ groups, families, counts, myVotes, onVote, disabled }: Props) {
   const [openRow, setOpenRow] = useState<string | null>(null);

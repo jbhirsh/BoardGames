@@ -164,8 +164,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.goto('/?q=lost%20cities');
       await page.getByRole('button', { name: 'Edit Lost Cities' }).click();
       await expect(page.getByRole('button', { name: 'Find' })).toBeVisible();
-      // axe compares the whole stack, so cards behind the opaque panel read "partially obscured".
-      // Screenshots are pixel-identical (bar corners), so hide the page.
+      // axe reads a word as "partially obscured" if a card behind the opaque panel ends under it.
+      // Nothing shows through (screenshots match, bar corners), so hide the page.
       await page.evaluate(() => {
         document.getElementById('root')!.style.visibility = 'hidden';
       });

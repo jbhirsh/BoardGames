@@ -13,8 +13,8 @@ const SEATS = { min: 2, max: 4 };
 
 /**
  * The review sheet's live calculator (#517) with sample players, in memory (StorageContext),
- * never touching saved games. `preview` drops table sound and Scoring Rules, shown
- * separately.
+ * never touching saved games. A team pad's `preview` drops table sound and Scoring
+ * Rules, shown separately.
  */
 export default function CalculatorPreview({ card, name }: { card: PlayableCalculator; name: string }) {
   const [memory] = useState(createMemoryStorage);

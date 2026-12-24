@@ -69,9 +69,9 @@ function scoreOf(text: string): number | null {
 }
 
 /**
- * Log or edit a play (#627): art, rows opening sheets (date, names, winner,
- * scores), Save, Delete (asked). Save and Delete only queue (PlayLogContext),
- * so offline plays are kept.
+ * Log or edit a play (#627): art and rows. Date opens a picker; players
+ * (with winner) and scores open sheets. Save, Delete (asked). Save and Delete
+ * only queue (PlayLogContext), so offline plays are kept.
  */
 export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
   const log = usePlayLog();

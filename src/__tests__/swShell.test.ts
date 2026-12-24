@@ -112,8 +112,8 @@ function build(version: string, worker: string): Build {
 }
 
 /**
- * What the saved answer names (#384): Azul and Catan PDFs, local and
- * stored, with art both kinds.
+ * What the saved answer names (#384): Azul and Catan PDFs on this origin.
+ * Box art is in the store, collection and wishlist.
  */
 const ANSWER = {
   data: {
@@ -224,7 +224,7 @@ describe('an update', () => {
     expect(await fake.keys()).toContain(A.shell);
     expect(await fake.match('/assets/worker-a.js')).toBeDefined();
     // B asks for its own uncached pdf.js worker, so saved books can't draw
-    // until online; hence warn while waiting.
+    // until online. Hence B is told of the save while waiting (below).
     expect(await fake.match('/assets/worker-b.js')).toBeUndefined();
 
     // Pruning again changes nothing while B's reader is incomplete.

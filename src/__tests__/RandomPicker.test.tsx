@@ -310,7 +310,7 @@ describe('RandomPicker', () => {
       fireEvent.click(screen.getByRole('button', { name: /View rules/i }));
 
       // The router saves the list offset as navigation starts, so restore
-      // before then, not after, or it yanks.
+      // before then. A later restore would yank the rules page down.
       expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 900, behavior: 'instant' });
       expect(scrolledOn).toEqual(['list']);
       expect(screen.getByText('rules page')).toBeInTheDocument();

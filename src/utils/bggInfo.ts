@@ -96,8 +96,8 @@ const imageOf = (g: ListedGame): string | undefined =>
   g.art?.url ?? (g.image && /^https:\/\//.test(g.image) ? g.image : undefined);
 
 /**
- * A wishlist game for cards: BGG summary else first sentence; friend's note quoted after. Unknowns
- * match every filter: min 1, max 99, mins 0 ("any"), no keywords.
+ * A wishlist game for cards. Its line is its own `short`, else BGG's summary, else the first
+ * sentence. A friend's note follows the description, quoted. Unknowns match every filter: min 1, max 99, mins 0, no keywords.
  */
 export function toWishlistItem(g: ListedGame, info: BggIndex): WishlistItem {
   const img = imageOf(g);

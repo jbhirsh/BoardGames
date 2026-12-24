@@ -49,9 +49,9 @@ export async function recordEnvironment(db: LibSQLDatabase, env: DbEnvironment):
 }
 
 /**
- * The database for a hand-run script: the named environment, via TURSO_URL
- * and TURSO_TOKEN. One pair, so a run never holds the other's (locally
- * .env.local). The record is checked on open. No name means DEV_DB_PATH;
+ * A hand-run script's database: the named environment, via TURSO_URL and
+ * TURSO_TOKEN. One pair, so a run never holds the other's; locally in
+ * .env.local. Its record is checked on open. No name means DEV_DB_PATH;
  * other names are refused.
  */
 export function databaseFor(

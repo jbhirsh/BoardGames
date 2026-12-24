@@ -1,8 +1,7 @@
 // Reads rulebook text for the assistant from `rulebook_text` (#384), by primary key; the largest
 // is 114 KB.
 //
-// Plain SQL, not schema.ts, which Node can't import (the eval loads this). No Sentry here: api/_api.ts
-// wraps each read in a span.
+// Plain SQL, so the eval, which loads this under Node, doesn't need schema.ts. No Sentry here: api/_api.ts wraps each read in a span.
 
 import { sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';

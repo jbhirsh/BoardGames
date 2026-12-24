@@ -81,8 +81,8 @@ async function draftAndJudge(client: Anthropic, game: SeedGame, reader: RulesTex
     error: null,
   };
   try {
-    // As the site builds it: the game's own rulebooks, not expansions', and row fields only. So the human write-up
-    // (`detail`) can't reach the drafter.
+    // As the site builds it: the game's own rulebooks, not those of games inside it, and row fields only.
+    // So the human write-up (`detail`) can't reach the drafter.
     const keys = game.rulebooks.filter((r) => !r.sub).map((r) => r.key);
     const texts = await reader.texts(keys);
     const source = writeUpSource(game, keys, texts);

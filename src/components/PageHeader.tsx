@@ -33,8 +33,8 @@ interface Props {
   /** A word to the right of the title (KindTag: expansion, version). */
   titleTag?: ReactNode;
   /**
-   * FactPills and KeywordsLine: on phones beside square art; from sm up,
-   * under the line.
+   * FactPills and KeywordsLine. On phones pills sit beside square art,
+   * keywords full width below; from sm up, both under the line.
    */
   pills?: ReactNode;
   keywords?: ReactNode;

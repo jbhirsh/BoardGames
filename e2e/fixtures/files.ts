@@ -1,11 +1,11 @@
 // Stand-ins for the rulebooks and box art that production keeps in Blob (#384). The preview serves
 // them at the store's paths. vite.config.ts's `e2eFiles` and e2e/games.ts both load this.
 //
-// Real pages that specs read are copied among text pages:
+// Two copy a real page that specs read:
 // - catan.pdf: page 5 (the robber's rules);
-// - azul.pdf: page 6, its only JPEG 2000 image;
-// - page-break.pdf: a sentence cut from page 5 to 6;
-// - generic.pdf: all others.
+// - azul.pdf: page 6, its only JPEG 2000 image.
+// The rest is text. page-break.pdf cuts a sentence from page 5 to 6.
+// A book without its own file gets generic.pdf.
 //
 // Imports nothing of the app's.
 

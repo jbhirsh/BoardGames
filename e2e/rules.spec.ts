@@ -433,8 +433,8 @@ test("a game's setup card follows the player filter, ticks off, and a chip opens
   await expect(card.getByRole('checkbox', { checked: true })).toHaveCount(10);
 });
 
-// Love Letter has all header buttons. At the narrowest desktop width they wrap, or the title
-// squeezes to nothing (hidden to a test).
+// Love Letter has all header buttons. At the narrowest desktop width they must wrap, not squeeze
+// the title to nothing (hidden to a test).
 test("a rules page's title keeps its room beside a full row of buttons", async ({ page }) => {
   for (const width of [1280, 900]) {
     await page.setViewportSize({ width, height: 900 });

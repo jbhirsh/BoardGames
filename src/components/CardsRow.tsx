@@ -23,11 +23,10 @@ import ReviewCardsSheet from './ReviewCardsSheet';
 import { tapTargetClass } from './sharedClasses';
 
 /**
- * The edit sheet's Setup and score row (#517): three cards' states.
- * Generate drafts them on tap only; Review approves. States:
- *   - nothing drafted: Generate;
- *   - draft waiting or all approved: Review;
- *   - needs custom calculator: "2 of 3 approved" warning, review offers a GitHub issue (no token).
+ * The edit sheet's Setup and score row (#517): the cards' state. Generate drafts them on tap only. States:
+ *   - no cards: Generate;
+ *   - any card: Review, with the cards' state;
+ *   - needs custom calculator: a warning; the review offers a GitHub issue (no token).
  * Read once on open.
  */
 export default function CardsRow({
@@ -81,8 +80,8 @@ export default function CardsRow({
   const { reload } = useGames();
   const parts = cards ?? [];
   const state = rowState(parts);
-  // What Generate asks: all parts if none, else only missing ones. Never overwrites drafts or approved parts.
-  // Discard a part to redraft it.
+  // Parts with no card, for the status line. The review drafts those and redrafts drafts. Discard an approved
+  // part to redraft it.
   const missing = missingKinds(parts);
   let icon: ReactNode = null;
   let status = 'Not drafted';

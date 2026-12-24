@@ -140,8 +140,8 @@ export interface Game extends Filterable, TableInfo {
   /** The colour of the art's outer edge, `#rrggbb`, once the indexing run has read it. */
   imgEdge?: string;
   /**
-   * Its rulebook PDF. Site-moved games have none (Rules searches the web), as may imports due or
-   * unindexed. api/_db/collectionRules.ts and scripts/index-files.ts require all others.
+   * Its rulebook PDF. Site-moved games have none (Rules searches the web); coming or unindexed imports
+   * may lack it. api/_db/collectionRules.ts holds other imported shelf games to one.
    */
   rules?: string;
   /** Our house variations, above the rulebook on every tab, add-on tabs included. */

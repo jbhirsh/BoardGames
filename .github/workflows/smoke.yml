@@ -131,7 +131,7 @@ jobs:
           chat_body() {
             printf '{"query":"%s","variables":{"slug":"%s","message":"How many players can play this game?"}}' "$chat_query" "$1"
           }
-          # Previews share a $1 monthly chat budget (api/_lib/spend.ts), so ask about no rulebook: 404.
+          # Previews share a $1 monthly chat budget (api/_lib/spend.ts), so ask about a game with no rulebook: 404.
           # Production asks about the smallest rulebook (cranium, ~5 KB), under a cent a run.
           if [ "$ENVIRONMENT" = "Preview" ]; then
             code=$(curl -sS -o body.txt -w '%{http_code}' --max-time 90 "${curl_args[@]}" -X POST "$TARGET_URL/api/graphql" \

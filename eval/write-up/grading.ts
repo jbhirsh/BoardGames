@@ -9,8 +9,8 @@ import { z } from 'zod';
 import { latencyOf, readJson } from '../shared.ts';
 import type { Section } from '../../api/_lib/writeUp.ts';
 
-// The judge quotes the source for each doubted claim; only real ones count. Requiring all clean failed
-// at random (the owner's bar). Latency is compared with 60 s.
+// The judge quotes the source for each doubted claim; only real ones count. The bar is the owner's, as
+// requiring all drafts clean failed at random.
 /** The share of drafts that must be judged grounded for the run to pass: 8 of 10. */
 const GROUNDED_MIN = 0.8;
 

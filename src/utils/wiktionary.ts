@@ -3,8 +3,8 @@
  * if some sense:
  * - is English, not Translingual;
  * - isn't a proper noun, abbreviation, symbol, letter, contraction, affix or phrase;
- * - has a definition that isn't empty, a misspelling, an abbreviation or acronym, or a case
- *   variant.
+ * - has a definition that isn't empty, a misspelling, abbreviation, initialism, acronym,
+ *   contraction or case variant.
  *
  * Inflections, variants, archaic, dialect and interjection senses count. Lookups are case-sensitive
  * ("london" 404s). The checker rejects single letters first.

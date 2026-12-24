@@ -21,8 +21,8 @@ import { meanwhile } from './helpers/meanwhile';
 import { curated, seed as seedRows } from './helpers/rows';
 
 // Owner's Find, Approve, Suggest more (#391, #503) via the API over fake
-// work: who runs, one per game. Also run status, failures, cut-offs and
-// removal.
+// work: who may start, one run per game. Also run status, failures,
+// cut-offs and removal.
 
 const COLLECTION = seed.collection as CollectionGame[];
 const START = `mutation($id: String!) { startFillIn(id: $id) { available state url jobs { name state summary } } }`;

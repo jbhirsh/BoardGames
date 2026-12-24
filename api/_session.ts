@@ -1,6 +1,6 @@
-// Cookie check and owner-session reader without Better Auth, a fifth of the bundle. It loads
-// only with a session cookie (#385). Import it or _auth.ts only by `import()`
-// (vite.config.ts, lazyUpFront).
+// The cookie check and owner-session reader. Better Auth, a fifth of the bundle, loads only for
+// /api/auth/* or a request with a session cookie (#385). Import Better Auth or _auth.ts only by
+// `import()` (vite.config.ts, lazyUpFront).
 
 import type { Headers } from './_lib/json.js';
 import type { OwnerSession } from './_resolvers/context.js';

@@ -169,9 +169,9 @@ describe('warmPage', () => {
   it('opens the rulebook as a warm, draws the page once out of sight, and reads its text', async () => {
     await warm('/a.pdf', 2);
     expect(pdf.opened).toEqual(['/a.pdf']);
-    // On the shared worker (two books may close either first): it fetches
-    // decoders, marks requests unsaved, passes pixels. WebKit bitmaps came
-    // swapped.
+    // The shared worker fetches decoders itself, as either open book may close
+    // first. Requests are marked unsaved; images pass as pixels (WebKit's
+    // bitmaps came swapped).
     expect(pdf.options[0]).toMatchObject({
       useWorkerFetch: true,
       isOffscreenCanvasSupported: false,

@@ -15,8 +15,8 @@ interface Props {
 }
 
 /**
- * The phone wishlist: WishLines under the grid's group headings. Links leave the site, so the open
- * line is local state.
+ * The phone wishlist: WishLines under the grid's group headings. A line opens its WishPopup, the
+ * open one being local state.
  */
 export default function WishlistPhoneListView({ groups, families, counts, myVotes, onVote, disabled }: Props) {
   const [openRow, setOpenRow] = useState<string | null>(null);

@@ -34,8 +34,8 @@ export default function PhoneNav() {
     </button>
   );
 
-  // Foot padding is 8px or the home indicator inset. iOS pads 8px less (none in Safari), as Safari's tinted
-  // toolbar and apps' indicator placement made buttons sit high.
+  // Foot padding is the larger of 8px and the home indicator inset. iOS pads 8px less (none in Safari), as
+  // Safari's tinted toolbar and apps' indicator placement made buttons sit high.
   return (
     <nav
       className="sticky bottom-0 z-150 grid grid-cols-[1fr_auto_1fr] items-center gap-1 bg-bg px-gutter pt-2 pb-[max(8px,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-[linear-gradient(to_bottom,transparent,var(--color-bg))] before:content-[''] supports-[-webkit-touch-callout:none]:pb-[max(0px,env(safe-area-inset-bottom)-8px)] [body:has(:is(input:not([type=checkbox],[type=radio]),textarea):focus)_&]:invisible"

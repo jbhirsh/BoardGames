@@ -7,9 +7,9 @@
 @source '.';
 @source not './__tests__';
 
-/* `static` keeps every token, redefined in dark, some read by name. Tailwind's defaults are
+/* `static` keeps every token, for dark and by-name reads. Tailwind's defaults are
    dropped; some line heights and radii redefined. All px, so larger fonts grow text, not layout.
-   Text sizes: 12, 14, 16, 22, 30 only (typeScale.test.ts). */
+   Text sizes: 12, 14, 16, 22, 30, plus typeScale.test.ts's display overrides. */
 @theme static {
   --color-*: initial;
   --color-bg: #fbfbfd;
@@ -383,8 +383,8 @@
 /* Hover-capable pointers only, so phone taps leave no hover look. */
 @custom-variant can-hover (@media (hover: hover) and (pointer: fine));
 
-/* Dark theme, per system setting. Stacked fills differ. Go no lighter, or blue falls below 4.5:1
-   on its 8% tint. --color-text3 sits below text2, keeping 4.5:1 everywhere. Pairs:
+/* Dark theme, per system setting. Stacked fills differ. Lighter fills would drop blue text below
+   4.5:1 on its 8% tint. --color-text3 sits below text2, keeping 4.5:1 everywhere. Pairs:
    src/__tests__/themeLayers.test.ts. */
 @media (prefers-color-scheme: dark) {
   :root {

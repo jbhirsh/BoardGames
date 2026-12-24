@@ -6,8 +6,8 @@ import Notice from './Notice';
 import { fieldLabelClass, sheetFieldClass, sheetMainClass, sheetQuietClass } from './formClasses';
 
 /**
- * "Add a game": a friend searches BGG on Search (never while typing: no
- * timed wait) and picks from ten. First name asked until known.
+ * "Add a game": a friend picks from up to ten BGG games. It searches on Search,
+ * not while typing (no timed wait). First name asked until known.
  */
 export default function AddGameSheet({
   name: known,

@@ -33,9 +33,9 @@ const NOT_A_GRAB =
 
 /**
  * Shared manual dismissal (CardPopup, SheetFrame): swipe down, tap or Escape animate before
- * `onClose`. Mouse drags and wheel never close. `animated: false` closes instantly; `drag: false`
- * for self-scrolling sheets. Spread handlers on the panel; scroller takes `scrollRef`,
- * `data-sheet-scroll`; handle `data-sheet-grab`.
+ * `onClose`. Mouse drags and wheel never close. `animated: false`: taps and Escape close instantly.
+ * `drag: false` for self-scrolling sheets. Spread handlers on the panel; scroller takes
+ * `scrollRef`, `data-sheet-scroll`; handle `data-sheet-grab`.
  */
 export function useSheetDismiss(onClose: () => void, { animated = true, drag: draggable = true } = {}) {
   const panelRef = useRef<HTMLDivElement | null>(null);

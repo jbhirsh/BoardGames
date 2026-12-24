@@ -302,7 +302,7 @@ function CalculatorBody({
 }
 
 /**
- * The review sheet (#517): three folded parts, each approved or discarded alone. Lines carry
+ * The review sheet (#517): folded parts, each approved or discarded alone. Lines carry
  * server-checked pages; unfound quotes were dropped (`unsourced`). Custom calculators open a
  * prefilled GitHub issue. Visitors see nothing until approved.
  */

@@ -1,5 +1,5 @@
 // Fetches square front-cover art from BoardGameGeek for every game in `games`. Writes <out>/<game id>.webp for
-// `npm run upload-files -- --art <out>` (#384), which names by hash. Reads only.
+// `npm run upload-files -- --art <out>` (#384), which names by hash. The database is only read.
 //
 //   npm run box-art -- preview                      every game, from the preview database.
 //   npm run box-art -- preview catan ark-nova       just these (a game's id).

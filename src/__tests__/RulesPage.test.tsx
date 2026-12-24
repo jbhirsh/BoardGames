@@ -1006,7 +1006,7 @@ describe("RulesPage's reader", () => {
       renderAt('/rules/one-night-werewolf/vampire');
       expect(await screen.findByText(NOT_SAVED)).toBeInTheDocument();
 
-      // The reader still can't show it, though the network could: download
+      // The network is back, but the reader still can't show it: download
       // note and links.
       goOnline(true);
       expect(await screen.findByText(/couldn’t be shown here/)).toBeInTheDocument();
@@ -1168,7 +1168,7 @@ describe("RulesPage's reader", () => {
     const reader = await screen.findByRole('region', { name: 'Catan rules' });
     expect(reader).toHaveAttribute('data-jump', `5:${router.state.location.key}`);
     expect(reader).toHaveAttribute('data-place', 'Base game');
-    // The closing citation's words go to the page in router state, not URL.
+    // The words the citation closes go to the page in router state, not URL.
     expect(reader).toHaveAttribute('data-quote', 'A 7 moves the robber');
     expect(entryState(router)).toEqual({ fromList: true, quote: 'A 7 moves the robber' });
     expect(screen.getByText(/A 7 moves the robber/)).toBeInTheDocument();

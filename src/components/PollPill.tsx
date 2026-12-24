@@ -7,7 +7,7 @@ import { tapTargetClass } from './sharedClasses';
 
 /**
  * The owner's quiet Poll pill, starting a poll with filtered games. Hidden
- * otherwise, or with none.
+ * from others, and with no games.
  */
 export default function PollPill() {
   const { admin } = useAuth();

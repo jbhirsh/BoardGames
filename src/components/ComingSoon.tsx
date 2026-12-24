@@ -14,8 +14,8 @@ import { tableClass, tableWrapClass } from './tableClasses';
 /**
  * Bought, unarrived games (ARRIVING), under the collection in its view with
  * "Arriving" pills. Filtered and searched, but not counted or randomly
- * picked. Hidden when none or on the wishlist. Flat list; its open row has
- * its own history key.
+ * picked. Hidden when none or on the wishlist. Flat list, with its own open
+ * row.
  */
 export default function ComingSoon({ hidden = false }: { hidden?: boolean }) {
   const { state } = useFilterResults();

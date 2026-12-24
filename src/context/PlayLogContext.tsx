@@ -87,7 +87,7 @@ export function PlayLogProvider({ children }: { children: ReactNode }) {
         if (done || !AGAIN.has(code)) {
           write(queue.current.slice(1));
           if (!waitingFor(queue.current, id)) {
-            // The server will never take it, so it's dropped and its pad says so.
+            // Its pad says how it ended; one the server will never take is dropped.
             const refused = GAME_GONE.has(code ?? '') ? 'dropped' : 'refused';
             mark([id], !done ? refused : item.kind === 'delete' ? 'undone' : 'saved');
           }

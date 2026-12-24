@@ -3,7 +3,8 @@
 // re-index by hand after changes. Locally, DEV_DB_PATH names a development
 // database.
 //
-// It loads no app modules or Sentry, since the eval runs under plain Node.
+// Of the app it loads only connection.ts, environment.ts and rulesText.ts,
+// with no Sentry, since the eval runs under plain Node.
 
 import { connection, open, recordedEnvironment, type Env } from '../api/_db/connection.ts';
 import { checkEnvironment } from '../api/_db/environment.ts';

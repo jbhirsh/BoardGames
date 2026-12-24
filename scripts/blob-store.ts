@@ -1,7 +1,6 @@
 // Scripts' access to the Vercel Blob store (#384): list, read, write, behind
-// an interface for fake-store tests. The public store is
-// BLOB_READ_WRITE_TOKEN's; only this reads it. Paths and names:
-// api/_lib/blobFiles.ts.
+// an interface for fake-store tests. The public store is the one
+// BLOB_READ_WRITE_TOKEN belongs to. Paths and names: api/_lib/blobFiles.ts.
 
 import { del, list, put } from '@vercel/blob';
 

@@ -54,8 +54,9 @@ const claimsFor = (kind: DraftKind, line: string, text: string, sources: readonl
 const FACTS = ['starter', 'startingTeam'] as const;
 
 /**
- * Every cited quote of the drafted lines, each asked alone. Scoreboard, teams and hands
- * calculator sources are held to figures instead (cardDraft.ts). Hands rules are JSON no quote echoes.
+ * Every cited quote of the drafted lines, categories and kinds, each asked alone. A calculator's
+ * own sources are held to figures instead (cardDraft.ts). Hands rules aren't asked: they're JSON
+ * that no quote's words echo.
  */
 export function claimsOf(cards: Drafted['cards']): Claim[] {
   const claims: Claim[] = [];

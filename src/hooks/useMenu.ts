@@ -2,8 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 /**
  * A small menu's button state (Dropdown, Kingdom Sort and Deal 10). Escape or outside press closes;
- * a choice refocuses the button. `wrap`, `button`, `id` are refs. A dialog opened from the menu
- * keeps it open.
+ * a choice refocuses the button. Put `wrap` around button and menu, `button` and `id` on them.
+ * A dialog opened from the menu keeps it open.
  */
 export function useMenu() {
   const [open, setOpen] = useState(false);

@@ -21,8 +21,8 @@ describe('parseHonour, for any name', () => {
     );
   });
 
-  // Every BGG honor names its award: a year with only spaces and no result
-  // word isn't one.
+  // Every BGG honor names its award: a year then only spaces, with no result
+  // word, isn't one.
   const award = fc.string({ minLength: 1 }).filter((s) => s.trim() !== '');
 
   it('reads back the leading year of any honour that has one', () => {

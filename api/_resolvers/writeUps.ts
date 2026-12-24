@@ -1,6 +1,7 @@
 // A write-up Claude drafts (#391) from rulebooks and description: draft, read, publish, discard;
 // owner only, JSON (#456). Drafts live in `write_up_drafts`, never in `games`. No daily cap (the
-// owner's decision): the Console's spend cap limits it. Also NOT_LISTED, INVALID_WRITE_UP, FORBIDDEN.
+// owner's decision): the Console's spend cap limits it. Refusals include NOT_LISTED,
+// INVALID_WRITE_UP and FORBIDDEN.
 
 import * as Sentry from '@sentry/node';
 import { and, eq, inArray } from 'drizzle-orm';

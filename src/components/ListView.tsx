@@ -9,7 +9,6 @@ import { tableClass, tableWrapClass } from './tableClasses';
 
 export default function ListView() {
   const { filteredGames, gameGroups } = useFilterResults();
-  // Kept in the page's history entry, so Back from a row's Rules finds it open.
   const [openRow, toggleRow] = useOpenRow();
 
   if (filteredGames.length === 0) return <NoResults kind="games" />;
