@@ -860,6 +860,8 @@ test('a found rulebook has Approve and Turn down a thumb’s height each, side b
   const panel = page.getByRole('group', { name: 'Rulebook found for Lost Cities' });
   const approve = panel.getByRole('button', { name: 'Approve' });
   const turnDown = panel.getByRole('button', { name: 'Turn down' });
+  // Its pages are drawn one at a time and the sheet grows with them: measure once the last is in.
+  await expect(panel).toContainText('1 / 3');
   await approve.evaluate((el: Element) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await takesTaps44([
     approve,
