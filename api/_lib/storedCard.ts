@@ -3,6 +3,7 @@
 // the part's fields. Imports with `.ts` names.
 
 import { z } from 'zod';
+import { TURN_MAX, TURN_MIN } from './cardBodies.ts';
 import { CARD_BOUNDS } from './cardDraft.ts';
 import { SOURCES_MAX, upgradeSources } from './cardSources.ts';
 import { textProblem } from './cardText.ts';
@@ -48,6 +49,8 @@ const setupLine = cited({
   level: z.enum(['new', 'experienced']).nullable(),
   starts: z.boolean(),
 });
+
+const setupFact = cited({ text: text(TEXT_MAX) });
 
 const pointKind = cited({
   id: text(ID_MAX),
@@ -117,12 +120,27 @@ const handRule = cited({
 });
 
 const SHAPES = {
-  setup: z.object({
-    counts: counts.min(1),
-    levels: z.boolean(),
-    lines: z.array(setupLine).max(LINES_MAX),
-    nobodyStarts: z.boolean().optional(),
-  }),
+  setup: z
+    .object({
+      counts: counts.min(1),
+      levels: z.boolean(),
+      lines: z.array(setupLine).max(LINES_MAX),
+      nobodyStarts: z.boolean().optional(),
+      starter: setupFact.optional(),
+      teams: z.boolean().optional(),
+      teamTimer: z.boolean().optional(),
+      turnSeconds: int(TURN_MIN).max(TURN_MAX).optional(),
+      teamNames: z.tuple([text(LABEL_MAX), text(LABEL_MAX)]).optional(),
+      startingTeam: setupFact.optional(),
+    })
+    .refine((c) => c.teamTimer || (!c.teamNames && !c.startingTeam), {
+      message: 'team names go with the two-team timer',
+      path: ['teamTimer'],
+    })
+    .refine((c) => !c.startingTeam || c.teamNames, {
+      message: 'a starting team needs the team names',
+      path: ['startingTeam'],
+    }),
   scoring: z.object({
     rules: z
       .array(
@@ -246,11 +264,18 @@ type PointKindWords = { label: string; note: string };
 
 /** Every piece of a card's own words, which a visitor's page draws as text. */
 function wordsOf(kind: keyof typeof SHAPES, card: Record<string, unknown>): [string, string][] {
-  if (kind === 'setup')
-    return (card.lines as { text: (string | { n: string } | { pick: string })[] }[]).map((l) => [
-      'a setup line',
-      l.text.map((t) => (typeof t === 'string' ? t : 'n' in t ? t.n : t.pick)).join(''),
-    ]);
+  if (kind === 'setup') {
+    const words = (card.lines as { text: (string | { n: string } | { pick: string })[] }[]).map(
+      (l): [string, string] => [
+        'a setup line',
+        l.text.map((t) => (typeof t === 'string' ? t : 'n' in t ? t.n : t.pick)).join(''),
+      ],
+    );
+    for (const fact of [card.starter, card.startingTeam] as ({ text: string } | undefined)[])
+      if (fact) words.push(['who starts', fact.text]);
+    if (card.teamNames) for (const name of card.teamNames as string[]) words.push(['a team name', name]);
+    return words;
+  }
   if (kind === 'scoring') return (card.rules as { text: string }[]).map((r) => ['a rule', r.text]);
   if (kind === 'howto')
     return (card.lines as { text: string; phase: string | null }[])

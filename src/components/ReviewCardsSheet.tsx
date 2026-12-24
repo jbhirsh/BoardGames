@@ -13,7 +13,17 @@ import {
 import { lacksKingdom } from '../data/kingdomLine';
 import { scorePadFor } from '../data/scoreCalculators';
 import { useConfirm } from './ConfirmSheet';
-import { addRow, cardOf, isChanged, outcomeNote, rowsOf, type EditKind, type Row } from '../utils/cardEdit';
+import {
+  addRow,
+  cardOf,
+  factsOf,
+  isChanged,
+  outcomeNote,
+  rowsOf,
+  type EditKind,
+  type Facts,
+  type Row,
+} from '../utils/cardEdit';
 import { calculatorInputs, customOf, PART_NAMES, partStatus, type PartStatus } from '../utils/cardsRow';
 import CalculatorNote from './CalculatorNote';
 import OpenIssueLink from './OpenIssueLink';
@@ -30,6 +40,7 @@ import {
 } from './editRowParts';
 import { BinIcon, ChevronIcon, PencilIcon } from './Icons';
 import { Chip, MoreEvidence, noteClass, Quote } from './CardEvidence';
+import { SetupFactsEditor, SetupFactsView } from './SetupFacts';
 import LineEditor from './LineEditor';
 import Notice from './Notice';
 import Segmented from './Segmented';
@@ -167,6 +178,7 @@ function SetupBody({ card }: { card: SetupCardJson }) {
           </li>
         ))}
       </ul>
+      <SetupFactsView card={card} />
     </>
   );
 }
@@ -359,6 +371,8 @@ export default function ReviewCardsSheet({
   /** Edit mode (#517): the lines of the setup card and the rules as text the owner changes, until Save. */
   const [editing, setEditing] = useState<EditKind | null>(null);
   const [rows, setRows] = useState<Partial<Record<EditKind, Row[]>>>({});
+  /** The setup card's start and timer facts while its part is edited. */
+  const [facts, setFacts] = useState<Facts | null>(null);
   /** The line just added, whose text area takes focus. */
   const [fresh, setFresh] = useState<string | null>(null);
   const byKind = new Map(cards.map((c) => [c.kind, c]));
@@ -384,11 +398,12 @@ export default function ReviewCardsSheet({
 
   const storedOf = (k: EditKind) => byKind.get(k)!.card as SetupCardJson | ScoringJson | HowtoJson;
   /** The parts whose lines the owner has changed (`rows` holds only the part being edited, and none outside edit mode). */
-  const changed = EDITABLE.filter((k) => rows[k] && isChanged(k, storedOf(k), rows[k]));
+  const changed = EDITABLE.filter((k) => rows[k] && isChanged(k, storedOf(k), rows[k], facts ?? undefined));
 
   /** Edit mode for one part, from its own row: that row opens and its lines turn into text areas. */
   function startEdit(kind: EditKind) {
     setRows({ [kind]: rowsOf(kind, storedOf(kind)) });
+    setFacts(kind === 'setup' ? factsOf(storedOf(kind) as SetupCardJson) : null);
     setEditing(kind);
     setError(null);
     setStatus(null);
@@ -415,7 +430,7 @@ export default function ReviewCardsSheet({
 
   /** Saves each changed part as it was (a draft stays a draft, an approved part stays approved). */
   async function saveEdits() {
-    const built = changed.map((k) => ({ k, next: cardOf(k, storedOf(k), rows[k]!) }));
+    const built = changed.map((k) => ({ k, next: cardOf(k, storedOf(k), rows[k]!, facts ?? undefined) }));
     const bad = built.find((b) => 'problem' in b.next);
     if (bad && 'problem' in bad.next) return setError(`${PART_NAMES[bad.k]}: ${bad.next.problem}`);
     setBusy(true);
@@ -481,9 +496,11 @@ export default function ReviewCardsSheet({
     const shown = kinds.filter((k) => byKind.get(k)!.status === 'approved');
     if (shown.length === 0) return void settle(kinds, false);
     const names = shown.map((k) => PART_NAMES[k]).join(', ');
+    // The start and timer facts are the setup card's, so they go with it.
+    const facts = shown.includes('setup') ? ' Who starts, teams and the timer go with Setup.' : '';
     ask({
       title: kinds.length > 1 ? 'Discard all the cards?' : `Discard ${PART_NAMES[kinds[0]!]}?`,
-      body: `Visitors stop seeing ${names} as soon as it is gone, and it has to be generated again.`,
+      body: `Visitors stop seeing ${names} as soon as it is gone, and it has to be generated again.${facts}`,
       yes: 'Discard',
       danger: true,
       run: () => void settle(kinds, false),
@@ -513,18 +530,21 @@ export default function ReviewCardsSheet({
     const lines = rows[editKind];
     if (lines)
       return (
-        <LineEditor
-          kind={editKind}
-          rows={lines}
-          counts={editCounts}
-          fresh={fresh}
-          onChange={(next) => setRows((prev) => ({ ...prev, [editKind]: next }))}
-          onAdd={() => {
-            const next = addRow(editKind, lines, storedOf(editKind));
-            setRows((prev) => ({ ...prev, [editKind]: next }));
-            setFresh(next.at(-1)!.key);
-          }}
-        />
+        <>
+          <LineEditor
+            kind={editKind}
+            rows={lines}
+            counts={editCounts}
+            fresh={fresh}
+            onChange={(next) => setRows((prev) => ({ ...prev, [editKind]: next }))}
+            onAdd={() => {
+              const next = addRow(editKind, lines, storedOf(editKind));
+              setRows((prev) => ({ ...prev, [editKind]: next }));
+              setFresh(next.at(-1)!.key);
+            }}
+          />
+          {facts && <SetupFactsEditor facts={facts} card={part.card as SetupCardJson} onChange={setFacts} />}
+        </>
       );
     if (kind === 'setup') return <SetupBody key={part.body} card={card as SetupCardJson} />;
     if (kind === 'scoring') return <ScoringBody key={part.body} card={card as ScoringJson} setupCounts={setupCounts} />;

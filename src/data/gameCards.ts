@@ -45,6 +45,9 @@ export interface Source {
 
 /** The most sources one line or calculator cites (api/_lib/cardSources.ts says the same). */
 const SOURCES_MAX = 6;
+/** A turn on the timer, in seconds: the timer's own bounds (utils/tableTimer.ts), held equal by a test. */
+export const TURN_MIN = 5;
+export const TURN_MAX = 600;
 
 /**
  * A line's sources: up to six (#594). Owner-written lines (#517 edit mode) have none, so no chip or quote.
@@ -67,6 +70,11 @@ interface SetupLineJson extends Cited {
   starts: boolean;
 }
 
+/** A sentence of the rules about who starts, with where it says so (no source for the owner's own words). */
+export interface SetupFact extends Cited {
+  text: string;
+}
+
 export interface SetupCardJson {
   /** Every count the card has lines for. */
   counts: number[];
@@ -75,6 +83,18 @@ export interface SetupCardJson {
   lines: SetupLineJson[];
   /** The game has no first player, so the card adds no step that picks one. */
   nobodyStarts?: boolean;
+  /** The rules fix who goes first, so there is nobody to pick. */
+  starter?: SetupFact;
+  /** The game can be played in teams: Pick a player offers Team. */
+  teams?: boolean;
+  /** Two teams take turns on the timer. */
+  teamTimer?: boolean;
+  /** A turn's length on the timer; a game without one has no timer. */
+  turnSeconds?: number;
+  /** The two teams' own names. */
+  teamNames?: [string, string];
+  /** The rules name the first of `teamNames` to start, which leaves one of its players to pick. */
+  startingTeam?: SetupFact;
 }
 
 interface ScoringRuleJson extends Cited {
@@ -338,13 +358,25 @@ const isLine = (v: unknown): boolean =>
   orNull(v.level, (l) => l === 'new' || l === 'experienced') &&
   typeof v.starts === 'boolean';
 
+const isFact = (f: unknown): boolean => isCited(f) && str((f as Obj).text);
+
+/** Whether a setup card's facts about who starts and the timer, each of them optional, are as stored. */
+const hasStartFacts = (v: Record<string, unknown>): boolean =>
+  optional(v.starter, isFact) &&
+  optional(v.teams, (b) => typeof b === 'boolean') &&
+  optional(v.teamTimer, (b) => typeof b === 'boolean') &&
+  optional(v.turnSeconds, (n) => int(n, TURN_MIN) && (n as number) <= TURN_MAX) &&
+  optional(v.teamNames, (n) => list(n, (name) => str(name, 80), 2) && (n as unknown[]).length === 2) &&
+  optional(v.startingTeam, isFact);
+
 function readSetup(v: unknown): SetupCardJson | null {
   return obj(v) &&
     list(v.counts, (n) => int(n, 1), CARD_BOUNDS.countsMax) &&
     (v.counts as unknown[]).length > 0 &&
     typeof v.levels === 'boolean' &&
     list(v.lines, isLine) &&
-    optional(v.nobodyStarts, (b) => typeof b === 'boolean')
+    optional(v.nobodyStarts, (b) => typeof b === 'boolean') &&
+    hasStartFacts(v)
     ? (v as unknown as SetupCardJson)
     : null;
 }

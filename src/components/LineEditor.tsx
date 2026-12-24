@@ -37,48 +37,59 @@ function Blue({ text }: { text: string }) {
 }
 
 /** The words of a line, as tall as they are (a text area never scrolls inside the sheet). */
-function Field({
+export function Field({
   value,
   label,
   autoFocus,
+  plain = false,
   onChange,
   onCursor,
 }: {
   value: string;
   label: string;
-  autoFocus: boolean;
+  autoFocus?: boolean;
+  /** Words with nothing in braces to draw blue: the box shows its own text. */
+  plain?: boolean;
   onChange: (text: string) => void;
-  /** Where the cursor is when the box loses focus (for the Pick a player button). */
-  onCursor: (at: number) => void;
+  /** Where the cursor is when the box loses focus (for the Pick link button). */
+  onCursor?: (at: number) => void;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = ref.current!;
+    // A plain box takes its height from the copy of its words behind it. So it follows the text's size by itself.
+    if (plain) return;
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
-  }, [value]);
+  }, [value, plain]);
   useLayoutEffect(() => {
     if (autoFocus) ref.current!.focus();
   }, [autoFocus]);
   return (
-    // A transparent textarea over a layer drawing braced words blue; editing stays plain.
+    // A textarea over a layer. The layer draws braced words blue under transparent text; `plain` only sizes the box.
     <div className="relative">
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none absolute inset-0 rounded-lg border border-transparent text-text ${FIELD_TEXT}`}
-      >
-        <Blue text={value} />
-        {value.endsWith('\n') ? '\u200b' : ''}
-      </div>
+      {plain ? (
+        <div aria-hidden="true" className={`invisible min-h-11 border border-transparent ${FIELD_TEXT}`}>
+          {`${value}\u200b`}
+        </div>
+      ) : (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 rounded-lg border border-transparent text-text ${FIELD_TEXT}`}
+        >
+          <Blue text={value} />
+          {value.endsWith('\n') ? '\u200b' : ''}
+        </div>
+      )}
       <textarea
         ref={ref}
         rows={1}
         aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        onBlur={(e) => onCursor(e.currentTarget.selectionStart)}
-        className={`relative block min-h-10 w-full resize-none overflow-hidden rounded-lg border border-field bg-bg text-transparent caret-text placeholder:text-text3 focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)] focus:outline-none ${FIELD_TEXT}`}
-        style={{ backgroundColor: 'transparent' }}
+        onBlur={(e) => onCursor?.(e.currentTarget.selectionStart)}
+        className={`${plain ? 'absolute inset-0 h-full' : 'relative block min-h-10'} w-full resize-none overflow-hidden rounded-lg border border-field bg-bg caret-text placeholder:text-text3 focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)] focus:outline-none ${FIELD_TEXT} ${plain ? 'text-text' : 'text-transparent'}`}
+        style={plain ? undefined : { backgroundColor: 'transparent' }}
       />
     </div>
   );
@@ -113,7 +124,7 @@ export default function LineEditor({
   fresh: string | null;
 }) {
   const word = WORD[kind];
-  /** Where the cursor was in the line last typed in, for the Pick a player button. */
+  /** Where the cursor was in the line last typed in, for the Pick link button. */
   const [cursor, setCursor] = useState<{ key: string; at: number } | null>(null);
   /** The line being dragged and the index it would land at. */
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
