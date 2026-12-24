@@ -1376,3 +1376,181 @@ describe('verifyCards: How to play phases and lists', () => {
     expect(run([line({ text: text(401) })]).unsourced[0].reason).toBe('the line is longer than 400 characters');
   });
 });
+
+describe('who starts and the timer, on a drafted setup card', () => {
+  const Q_STARTS = 'The Red team and the Blue team take turns, and each turn lasts 2 minutes.';
+  const src: WriteUpSource = { ...SRC, rulebooks: [`${BOOK}\n${Q_STARTS}`] };
+  const facts = (over: Record<string, unknown>) => {
+    const out = verify({ setup: { ...SETUP, ...over } }, ['setup'], src);
+    return { card: out.cards.setup as unknown as Record<string, unknown>, unsourced: out.unsourced };
+  };
+  const turn = (seconds: number, ...sources: unknown[]) => ({ turn: [{ seconds, sources }] });
+
+  it('asks for each in the setup tool', () => {
+    expect(toolSchema('setup').required).toEqual(
+      expect.arrayContaining(['starter', 'teams', 'teamTimer', 'turn', 'teamNames', 'startingTeam']),
+    );
+  });
+
+  it('keeps what the rulebook gives', () => {
+    const { card, unsourced } = facts({
+      starter: [{ text: ' The youngest player goes first. ', sources: [at(1, Q_FIRST)] }],
+      teams: true,
+      teamTimer: true,
+      ...turn(60, at(2, Q_TEAM)),
+      teamNames: [' Red ', 'Blue'],
+      startingTeam: [{ text: 'The Red team starts.', sources: [at(2, Q_STARTS)] }],
+    });
+    expect(unsourced).toEqual([]);
+    expect(card).toMatchObject({
+      starter: { text: 'The youngest player goes first.', sources: [at(1, Q_FIRST)] },
+      teams: true,
+      teamTimer: true,
+      turnSeconds: 60,
+      teamNames: ['Red', 'Blue'],
+      startingTeam: { text: 'The Red team starts.', sources: [at(2, Q_STARTS)] },
+    });
+  });
+
+  it('adds nothing when the answer gives nothing', () => {
+    const { card } = facts({ turn: [], teamNames: [] });
+    expect(Object.keys(card)).toEqual(['counts', 'levels', 'lines']);
+  });
+
+  it('takes a length the rulebook says in minutes', () => {
+    expect(facts(turn(120, at(2, Q_STARTS))).card).toHaveProperty('turnSeconds', 120);
+  });
+
+  it.each([
+    ['not in its quote', 45, [at(2, Q_TEAM)], 'its 45 is not in its quote'],
+    ['of a minute its quote does not say', 60, [at(1, Q_SETUP)], 'its 60 is not in its quote'],
+    ['with no source', 60, [], 'it cites no rulebook page'],
+    ['too long', 601, [at(2, Q_TEAM)], 'no timer runs that long'],
+    ['too short', 4, [at(2, Q_TEAM)], 'no timer runs that long'],
+  ])('leaves out a turn length %s', (_, seconds, sources, reason) => {
+    const { card, unsourced } = facts(turn(seconds, ...sources));
+    expect(card).not.toHaveProperty('turnSeconds');
+    expect(unsourced).toEqual([{ kind: 'setup', text: `A turn of ${seconds} seconds`, reason }]);
+  });
+
+  it.each([5, 600])('takes a turn of %i seconds, the timer’s own end', (seconds) => {
+    const quote = `A turn is ${seconds} seconds long here.`;
+    const out = verify({ setup: { ...SETUP, ...turn(seconds, at(3, quote)) } }, ['setup'], {
+      ...SRC,
+      rulebooks: [`${BOOK}\n[Page 3]\n${quote}`],
+    });
+    expect(out.cards.setup).toHaveProperty('turnSeconds', seconds);
+  });
+
+  it.each(['Each turn lasts a minute.', 'Flip the one-minute timer.', 'You have 1 minute to act.'])(
+    'reads a minute from "%s"',
+    (quote) => {
+      const out = verify({ setup: { ...SETUP, ...turn(60, at(3, quote)) } }, ['setup'], {
+        ...SRC,
+        rulebooks: [`${BOOK}\n[Page 3]\n${quote}`],
+      });
+      expect(out.cards.setup).toHaveProperty('turnSeconds', 60);
+    },
+  );
+
+  it('reads a turn and a starter cited by sentence number, as Claude cites them', () => {
+    const cite = { book: 1, page: 3, first: 1, last: 1 };
+    const out = verify(
+      {
+        setup: {
+          ...SETUP,
+          turn: [{ seconds: 90, sources: [cite] }],
+          starter: [{ text: 'A turn lasts 90 seconds.', sources: [cite] }],
+        },
+      },
+      ['setup'],
+      { ...SRC, rulebooks: [`${BOOK}\n[Page 3]\nEach team has 90 seconds.`] },
+    );
+    expect(out.cards.setup).toMatchObject({
+      turnSeconds: 90,
+      starter: { sources: [{ book: 1, page: 3, quote: 'Each team has 90 seconds.' }] },
+    });
+  });
+
+  it('keeps a team name of 40 characters', () => {
+    const long = 'x'.repeat(40);
+    const out = verify({ setup: { ...SETUP, teamTimer: true, teamNames: [long, 'Blue'] } }, ['setup'], {
+      ...src,
+      rulebooks: [`${BOOK}\n${Q_STARTS} ${long} wins.`],
+    });
+    expect(out.cards.setup).toHaveProperty('teamNames', [long, 'Blue']);
+  });
+
+  it('leaves out a starting team that does not name the first team', () => {
+    const { card, unsourced } = facts({
+      teamTimer: true,
+      teamNames: ['Blue', 'Red'],
+      startingTeam: [{ text: 'The Red team starts.', sources: [at(2, Q_STARTS)] }],
+    });
+    expect(card).toHaveProperty('teamNames', ['Blue', 'Red']);
+    expect(card).not.toHaveProperty('startingTeam');
+    expect(unsourced.map((u) => u.reason)).toEqual(['it does not name Blue, the first team']);
+  });
+
+  it('leaves out a sentence the rulebook does not back', () => {
+    const { card, unsourced } = facts({ starter: [{ text: 'The host goes first.', sources: [] }] });
+    expect(card).not.toHaveProperty('starter');
+    expect(unsourced).toEqual([{ kind: 'setup', text: 'The host goes first.', reason: 'it cites no rulebook page' }]);
+  });
+
+  it.each([
+    [['Red']],
+    [['Red', 'Green']],
+    [['Red', '']],
+    [['Red', 'x'.repeat(41)]],
+    [['Red', 'red']],
+    [['Red', 'urn']],
+  ])('leaves out the team names %j and the starting team with them', (teamNames) => {
+    const { card, unsourced } = facts({
+      teamTimer: true,
+      teamNames,
+      startingTeam: [{ text: 'The Red team starts.', sources: [at(2, Q_STARTS)] }],
+    });
+    expect(card).toHaveProperty('teamTimer', true);
+    expect(card).not.toHaveProperty('teamNames');
+    expect(card).not.toHaveProperty('startingTeam');
+    expect(unsourced.map((u) => u.reason)).toEqual(['the rulebook does not give two such names']);
+  });
+
+  it('says nothing of team names the answer leaves empty or out', () => {
+    expect(facts({ teamTimer: true, teamNames: [] }).unsourced).toEqual([]);
+    expect(facts({ teamTimer: true }).unsourced).toEqual([]);
+  });
+
+  const named = (rulebooks: string[], teamNames: string[]) =>
+    verify({ setup: { ...SETUP, teamTimer: true, teamNames } }, ['setup'], { ...SRC, rulebooks }).cards.setup;
+
+  it('finds a team name whatever its case and the punctuation round it, in any rulebook', () => {
+    const books = [BOOK, '[Page 1]\nPlayers form the RED, TEAM. Then comes (blue).'];
+    expect(named(books, ['Red Team', 'Blue'])).toHaveProperty('teamNames', ['Red Team', 'Blue']);
+  });
+
+  it('refuses a team name that holds an @name, though the rulebook says it', () => {
+    expect(named([`${BOOK}\nThe @Red team and the Blue team.`], ['@Red', 'Blue'])).not.toHaveProperty('teamNames');
+  });
+
+  it.each([
+    ['another length', 'Each turn lasts 3 minutes.'],
+    ['another unit', 'The game lasts 2 hours.'],
+  ])('leaves out two minutes its quote gives as %s', (_, quote) => {
+    const out = verify({ setup: { ...SETUP, ...turn(120, at(3, quote)) } }, ['setup'], {
+      ...SRC,
+      rulebooks: [`${BOOK}\n[Page 3]\n${quote}`],
+    });
+    expect(out.cards.setup).not.toHaveProperty('turnSeconds');
+  });
+
+  it('keeps no team names or starting team without a two-team timer', () => {
+    const { card } = facts({
+      teamNames: ['Red', 'Blue'],
+      startingTeam: [{ text: 'The Red team starts.', sources: [at(2, Q_STARTS)] }],
+    });
+    expect(card).not.toHaveProperty('teamNames');
+    expect(card).not.toHaveProperty('startingTeam');
+  });
+});
