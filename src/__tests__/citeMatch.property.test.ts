@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { findCitedAcross } from '../utils/citeMatch';
 
 // A seam-cut quote (#594), whatever surrounds it, marks both halves, which rejoin.
@@ -13,8 +13,8 @@ const around = some(['9', 'cities', 'rules', 'harbor', 'barley', 'quartz'], 0, 1
 const joined = (...parts: string[]) => parts.filter(Boolean).join(' ');
 
 describe('findCitedAcross', () => {
-  it('marks exactly the two halves of a quote, whatever stands around them', () => {
-    fc.assert(
+  it('marks exactly the two halves of a quote, whatever stands around them', async () => {
+    await fc.assert(
       fc.property(quoted(1), quoted(1), around, around, around, around, (head, tail, over, foot, top, under) => {
         const first = joined(over, head, foot);
         const next = joined(top, tail, under);
@@ -26,8 +26,8 @@ describe('findCitedAcross', () => {
     );
   });
 
-  it('never throws, and never marks an empty part, on any pages and quote', () => {
-    fc.assert(
+  it('never throws, and never marks an empty part, on any pages and quote', async () => {
+    await fc.assert(
       fc.property(fc.string(), fc.string(), fc.string(), (first, next, quote) => {
         const at = findCitedAcross(first, next, quote);
         if (at?.match) expect(first.slice(...at.match)).not.toBe('');

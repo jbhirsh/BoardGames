@@ -1,5 +1,5 @@
 // @vitest-environment node
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { performance } from 'node:perf_hooks';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -28,8 +28,8 @@ const duration = fc.oneof(
 );
 
 describe('serverTimingHeader, for any phases', () => {
-  it('never throws, and writes only valid entries, the total last', () => {
-    fc.assert(
+  it('never throws, and writes only valid entries, the total last', async () => {
+    await fc.assert(
       fc.property(
         fc.boolean(),
         fc.option(duration, { nil: undefined }),
@@ -61,8 +61,8 @@ const name = fc.stringMatching(/^[_A-Za-z][_0-9A-Za-z]{0,12}$/);
 const segment = fc.oneof(name, fc.nat({ max: 999 }).map(String));
 
 describe('fieldPath, for any response path', () => {
-  it('keeps every name in order and drops every list item number', () => {
-    fc.assert(
+  it('keeps every name in order and drops every list item number', async () => {
+    await fc.assert(
       fc.property(fc.array(segment, { minLength: 1, maxLength: 8 }), (keys) => {
         const path = fieldPath(keys.join('.'));
         expect(path).toBe(keys.filter((key) => !/^\d+$/.test(key)).join('.'));
@@ -93,8 +93,8 @@ const fieldTime = fc
   );
 
 describe('fieldsShown and the header, for any fields', () => {
-  it('shows every root field, then at most FIELDS_SHOWN others of at least FIELD_SHOWN_MS, slowest first', () => {
-    fc.assert(
+  it('shows every root field, then at most FIELDS_SHOWN others of at least FIELD_SHOWN_MS, slowest first', async () => {
+    await fc.assert(
       fc.property(fc.array(fieldTime, { maxLength: 40 }), (fields) => {
         const shown = fieldsShown(fields);
         const roots = fields.filter((f) => !f.path.includes('.'));
@@ -107,10 +107,10 @@ describe('fieldsShown and the header, for any fields', () => {
     );
   });
 
-  it('writes only valid entries, a field with its desc, the total last', () => {
+  it('writes only valid entries, a field with its desc, the total last', async () => {
     const FIELD_ENTRY =
       /^field\.[!#$%&'*+.^_`|~0-9A-Za-z-]+;dur=\d+(\.\d)?;desc="[_0-9A-Za-z.]+";calls=\d+(;slowest=\d+(\.\d)?(;span=\d+(\.\d)?)?)?(;start=\d+(\.\d)?)?$/;
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(fieldTime, { maxLength: 15 }), duration, (fields, totalMs) => {
         const entries = serverTimingHeader({ cold: false, phases: [], fields, totalMs }).split(', ');
         expect(entries.slice(0, -1)).toHaveLength(fields.length);
@@ -132,9 +132,9 @@ const param = (entry: string, key: string) => {
 };
 
 describe('the header, for any starts and spans', () => {
-  it('writes start= on exactly the entries that have one, and span= on a repeated field that has one', () => {
+  it('writes start= on exactly the entries that have one, and span= on a repeated field that has one', async () => {
     const phase = fc.record({ name: fc.string(), ms: duration, startMs: fc.option(duration, { nil: undefined }) });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(phase, { maxLength: 10 }), fc.array(fieldTime, { maxLength: 10 }), (phases, fields) => {
         const entries = serverTimingHeader({ cold: false, phases, fields, totalMs: 1 }).split(', ');
         phases.forEach(({ startMs }, i) => {
@@ -161,7 +161,7 @@ describe('timeRequest, for any clock', () => {
       during: fc.nat({ max: 1000 }),
     });
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.nat({ max: 1e6 }),
         fc.array(work, { maxLength: 12 }),
         fc.nat({ max: 1000 }),

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { MAX_PLAYERS, MIN_PLAYERS, pickFinger, pickIndex, spin } from '../utils/firstPlayer';
 import { nextTeam, turnOrder } from '../utils/turns';
 
@@ -15,8 +15,8 @@ const source = (values: number[]) => {
 };
 
 describe('the picker, for any count and any random', () => {
-  it('picks one of the players', () => {
-    fc.assert(
+  it('picks one of the players', async () => {
+    await fc.assert(
       fc.property(players, random, (n, r) => {
         const pick = pickIndex(n, () => r);
         expect(Number.isInteger(pick) && pick >= 0 && pick < n).toBe(true);
@@ -24,16 +24,16 @@ describe('the picker, for any count and any random', () => {
     );
   });
 
-  it('picks one of the fingers it was given', () => {
-    fc.assert(
+  it('picks one of the fingers it was given', async () => {
+    await fc.assert(
       fc.property(fc.uniqueArray(fc.string({ minLength: 1 }), { minLength: 1, maxLength: 5 }), random, (ids, r) => {
         expect(ids).toContain(pickFinger(ids, () => r));
       }),
     );
   });
 
-  it('spins to a whole slice: the winner is a player, and the wheel ends with that slice at the top', () => {
-    fc.assert(
+  it('spins to a whole slice: the winner is a player, and the wheel ends with that slice at the top', async () => {
+    await fc.assert(
       fc.property(players, randoms, (n, values) => {
         const { index, degrees } = spin(n, source(values));
         expect(index).toBeGreaterThanOrEqual(0);
@@ -48,8 +48,8 @@ describe('the picker, for any count and any random', () => {
 });
 
 describe('turn order, for any number of teams', () => {
-  it('gives every team a turn before any has two', () => {
-    fc.assert(
+  it('gives every team a turn before any has two', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 2, max: 6 }), (teams) => {
         let team = 1;
         const seen = new Set<number>();

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { parseBggId } from '../../api/_lib/bggId';
 
 // The pasted id or link (api/_lib/bggId.ts) over whatever the owner's clipboard holds.
@@ -10,8 +10,8 @@ const id = fc.integer({ min: 1, max: 2_147_483_647 });
 const space = fc.constantFrom('', ' ', '\t', '\n', '  ');
 
 describe('parseBggId, for any input', () => {
-  it('never throws, and answers a positive whole number or null', () => {
-    fc.assert(
+  it('never throws, and answers a positive whole number or null', async () => {
+    await fc.assert(
       fc.property(anything, (raw) => {
         const parsed = parseBggId(raw);
         expect(parsed === null || (Number.isInteger(parsed) && parsed > 0)).toBe(true);
@@ -19,8 +19,8 @@ describe('parseBggId, for any input', () => {
     );
   });
 
-  it('reads back the id it was given, bare or in a game link, whatever surrounds it', () => {
-    fc.assert(
+  it('reads back the id it was given, bare or in a game link, whatever surrounds it', async () => {
+    await fc.assert(
       fc.property(
         id,
         space,
@@ -36,9 +36,9 @@ describe('parseBggId, for any input', () => {
     );
   });
 
-  it('refuses a link to any other host, however it is spelled', () => {
+  it('refuses a link to any other host, however it is spelled', async () => {
     const host = fc.domain().filter((h) => !/^(www\.)?boardgamegeek\.com$/i.test(h));
-    fc.assert(
+    await fc.assert(
       fc.property(host, id, (h, n) => {
         expect(parseBggId(`https://${h}/boardgame/${n}/x`)).toBeNull();
         expect(parseBggId(`https://boardgamegeek.com.${h}/boardgame/${n}`)).toBeNull();
@@ -46,8 +46,8 @@ describe('parseBggId, for any input', () => {
     );
   });
 
-  it('refuses ids past what the column holds, and zero', () => {
-    fc.assert(
+  it('refuses ids past what the column holds, and zero', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 2_147_483_648, max: Number.MAX_SAFE_INTEGER }), (n) => {
         expect(parseBggId(String(n))).toBeNull();
       }),

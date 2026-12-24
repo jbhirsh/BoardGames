@@ -3,7 +3,7 @@
 // arbitrary query strings rather than hand-picked ones. A failure prints the
 // seed and the shrunk counterexample; pass them to fc.assert to replay it.
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { filterToSearchParams, searchParamsToFilter } from '../utils/filterUrl';
 import { sortAllowed } from '../utils/filterState';
 import { initialFilterState } from '../data/initialFilterState';
@@ -46,8 +46,8 @@ function expectValid(state: FilterState) {
 }
 
 describe('share links (properties)', () => {
-  it('open exactly the view they were made from', () => {
-    fc.assert(
+  it('open exactly the view they were made from', async () => {
+    await fc.assert(
       fc.property(shareableState, (state) => {
         const params = new URLSearchParams(filterToSearchParams(state).toString());
         expect(searchParamsToFilter(params)).toEqual(state);
@@ -55,12 +55,12 @@ describe('share links (properties)', () => {
     );
   });
 
-  it('turn any query string into a state the filter bar can show, without throwing', () => {
-    fc.assert(fc.property(anyQuery, (params) => expectValid(searchParamsToFilter(params))));
+  it('turn any query string into a state the filter bar can show, without throwing', async () => {
+    await fc.assert(fc.property(anyQuery, (params) => expectValid(searchParamsToFilter(params))));
   });
 
-  it('read back the same after one trip through a link', () => {
-    fc.assert(
+  it('read back the same after one trip through a link', async () => {
+    await fc.assert(
       fc.property(anyQuery, (params) => {
         const once = searchParamsToFilter(params);
         expect(searchParamsToFilter(filterToSearchParams(once))).toEqual(once);
@@ -68,8 +68,8 @@ describe('share links (properties)', () => {
     );
   });
 
-  it('write only what differs from a bare link', () => {
-    fc.assert(
+  it('write only what differs from a bare link', async () => {
+    await fc.assert(
       fc.property(shareableState, (state) => {
         const written = [...filterToSearchParams(state).keys()];
         const bare = searchParamsToFilter(new URLSearchParams());

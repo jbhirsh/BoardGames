@@ -2,7 +2,7 @@
 // Property tests for score pad arithmetic over generated tables. Replay
 // failures' seed with fc.assert.
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { places, type TieBreak } from '../utils/standings';
 import { SCIENCE_SYMBOLS, breakdown, scienceScore, standings, type Tally } from '../utils/sevenWonders';
 import { cleanInput, isBoxText, num } from '../utils/scoreInput';
@@ -35,8 +35,8 @@ function ahead(totals: readonly number[], breaks: readonly TieBreak[], i: number
 }
 
 describe('places (properties)', () => {
-  it('puts each player one below everyone who beats them', () => {
-    fc.assert(
+  it('puts each player one below everyone who beats them', async () => {
+    await fc.assert(
       fc.property(table, ({ totals, breaks }) => {
         const result = places(totals, breaks);
         expect(result).toEqual(totals.map((_, i) => 1 + ahead(totals, breaks, i)));
@@ -45,8 +45,8 @@ describe('places (properties)', () => {
     );
   });
 
-  it('only splits ties with a tie-break, never reorders by it', () => {
-    fc.assert(
+  it('only splits ties with a tie-break, never reorders by it', async () => {
+    await fc.assert(
       fc.property(table, ({ totals, breaks }) => {
         const plain = places(totals);
         const broken = places(totals, breaks);
@@ -60,8 +60,8 @@ describe('places (properties)', () => {
     );
   });
 
-  it("doesn't depend on the order players are listed in", () => {
-    fc.assert(
+  it("doesn't depend on the order players are listed in", async () => {
+    await fc.assert(
       fc.property(
         table.chain(({ totals, breaks }) =>
           fc
@@ -96,8 +96,8 @@ const tally: fc.Arbitrary<Tally> = fc.record({
 });
 
 describe('7 Wonders sheet (properties)', () => {
-  it('totals exactly its rows', () => {
-    fc.assert(
+  it('totals exactly its rows', async () => {
+    await fc.assert(
       fc.property(tally, (t) => {
         const { total, ...rows } = breakdown(t);
         expect(total).toBe(Object.values(rows).reduce((sum, vp) => sum + vp, 0));
@@ -105,16 +105,16 @@ describe('7 Wonders sheet (properties)', () => {
     );
   });
 
-  it('never scores less science for one more symbol', () => {
-    fc.assert(
+  it('never scores less science for one more symbol', async () => {
+    await fc.assert(
       fc.property(tally, fc.constantFrom(...SCIENCE_SYMBOLS), ({ symbols }, symbol) => {
         expect(scienceScore({ ...symbols, [symbol]: symbols[symbol] + 1 })).toBeGreaterThan(scienceScore(symbols));
       }),
     );
   });
 
-  it('places by total, then coins, with players level on both sharing', () => {
-    fc.assert(
+  it('places by total, then coins, with players level on both sharing', async () => {
+    await fc.assert(
       fc.property(fc.array(fc.record({ total: score, coins: count }), { minLength: 1, maxLength: 8 }), (scores) => {
         const byPlayer = new Map(standings(scores).map((s) => [s.player, s.place]));
         expect([...byPlayer.keys()].sort((a, b) => a - b)).toEqual(scores.map((_, i) => i));
@@ -130,8 +130,8 @@ describe('7 Wonders sheet (properties)', () => {
 describe('number boxes (properties)', () => {
   const max = fc.integer({ min: 1, max: 999 });
 
-  it('store only box text, within the bounds, whatever is typed', () => {
-    fc.assert(
+  it('store only box text, within the bounds, whatever is typed', async () => {
+    await fc.assert(
       fc.property(fc.string(), fc.boolean(), max, (typed, allowNeg, cap) => {
         const stored = cleanInput(typed, allowNeg, cap);
         expect(isBoxText(stored)).toBe(true);
@@ -141,8 +141,8 @@ describe('number boxes (properties)', () => {
     );
   });
 
-  it('leave clean text as it is', () => {
-    fc.assert(
+  it('leave clean text as it is', async () => {
+    await fc.assert(
       fc.property(fc.string(), fc.boolean(), max, (typed, allowNeg, cap) => {
         const stored = cleanInput(typed, allowNeg, cap);
         expect(cleanInput(stored, allowNeg, cap)).toBe(stored);
@@ -150,8 +150,8 @@ describe('number boxes (properties)', () => {
     );
   });
 
-  it('read back any whole number they stored', () => {
-    fc.assert(
+  it('read back any whole number they stored', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: -999, max: 999 }), (n) => {
         expect(num(cleanInput(String(n), true, 999))).toBe(n);
       }),

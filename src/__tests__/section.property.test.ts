@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { inferSection } from '../../api/_lib/section';
 import { WISHLIST_SECTION_IDS } from '../../api/_lib/limits';
 
@@ -8,8 +8,8 @@ import { WISHLIST_SECTION_IDS } from '../../api/_lib/limits';
 // players, weight, categories and mechanics might be.
 
 describe('inferSection, for any input', () => {
-  it('never throws, and answers one of the five sections', () => {
-    fc.assert(
+  it('never throws, and answers one of the five sections', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: -5, max: 200 }),
         fc.option(fc.double({ noNaN: false }), { nil: undefined }),

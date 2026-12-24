@@ -1,5 +1,5 @@
 // @vitest-environment node
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { ScoringJson } from '../data/gameCards';
 import { addRow, cardOf, dropIndex, moveRow, rowsOf, setupToText, textToSetup, type Row } from '../utils/cardEdit';
@@ -17,8 +17,8 @@ const part = (n: number): ScoringJson => ({
 const rowsFor = (n: number): Row[] => rowsOf('scoring', part(n));
 
 describe('editing lines', () => {
-  it('reads back the setup line it wrote, whatever the words', () => {
-    fc.assert(
+  it('reads back the setup line it wrote, whatever the words', async () => {
+    await fc.assert(
       fc.property(
         fc.array(
           fc.oneof(
@@ -35,8 +35,8 @@ describe('editing lines', () => {
     );
   });
 
-  it('a move keeps every row once, and a drop lands inside the list', () => {
-    fc.assert(
+  it('a move keeps every row once, and a drop lands inside the list', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 12 }), fc.nat(40), fc.integer({ min: -5, max: 50 }), (n, from, to) => {
         const rows = rowsFor(n);
         const moved = moveRow(rows, from % n, to);
@@ -49,8 +49,8 @@ describe('editing lines', () => {
     );
   });
 
-  it('a new line never reuses an id, and the saved part has no blank line and no source on it', () => {
-    fc.assert(
+  it('a new line never reuses an id, and the saved part has no blank line and no source on it', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 6 }), fc.array(words, { minLength: 1, maxLength: 4 }), (n, added) => {
         const stored = part(n);
         let rows = rowsOf('scoring', stored);

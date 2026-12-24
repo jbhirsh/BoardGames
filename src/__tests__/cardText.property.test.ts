@@ -1,12 +1,12 @@
 // @vitest-environment node
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { expect, test } from 'vitest';
 import { textProblem } from '../../api/_lib/cardText';
 import { sectionsProblem } from '../../api/_lib/writeUp';
 
 // Card headings share writeUp.ts's text check: one line, at most 60
 // characters.
-test('a card line is refused for text exactly when a write-up heading is', () => {
+test('a card line is refused for text exactly when a write-up heading is', async () => {
   const noise = fc.oneof(
     fc.string({ maxLength: 70 }),
     fc.constantFrom(
@@ -20,7 +20,7 @@ test('a card line is refused for text exactly when a write-up heading is', () =>
       'x.games',
     ),
   );
-  fc.assert(
+  await fc.assert(
     fc.property(noise, fc.string({ maxLength: 12 }), (text, pad) => {
       const t = `${pad}${text}`.replace(/[\r\n]/g, ' ');
       const heading = sectionsProblem([{ heading: t, body: 'Plain words.' }]);

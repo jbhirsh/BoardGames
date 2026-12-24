@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {
   MAX_LENGTH,
   MIN_LENGTH,
@@ -24,8 +24,8 @@ function apply(timer: TimerState, what: string, now: number): TimerState {
 }
 
 describe('the table timer, for any taps at any moments', () => {
-  it('has time left between none and the whole turn', () => {
-    fc.assert(
+  it('has time left between none and the whole turn', async () => {
+    await fc.assert(
       fc.property(length, fc.array(fc.tuple(action, fc.nat(100_000)), { maxLength: 30 }), moment, (len, taps, t0) => {
         let timer: TimerState = idle(len);
         let now = t0;
@@ -40,8 +40,8 @@ describe('the table timer, for any taps at any moments', () => {
     );
   });
 
-  it('loses no time to a pause: what was left comes back on resume', () => {
-    fc.assert(
+  it('loses no time to a pause: what was left comes back on resume', async () => {
+    await fc.assert(
       fc.property(length, moment, fc.nat(100_000), fc.nat(1_000_000), (len, t0, run, away) => {
         const started = start(idle(len), t0);
         const paused = pause(started, t0 + run);
@@ -52,8 +52,8 @@ describe('the table timer, for any taps at any moments', () => {
     );
   });
 
-  it('resumes the same end after a reload: what is stored reads back as the same timer', () => {
-    fc.assert(
+  it('resumes the same end after a reload: what is stored reads back as the same timer', async () => {
+    await fc.assert(
       fc.property(length, moment, fc.nat(100_000), (len, t0, run) => {
         for (const timer of [
           start(idle(len), t0),
@@ -66,8 +66,8 @@ describe('the table timer, for any taps at any moments', () => {
     );
   });
 
-  it('never throws on a stored value, and reads only timers in range', () => {
-    fc.assert(
+  it('never throws on a stored value, and reads only timers in range', async () => {
+    await fc.assert(
       fc.property(fc.anything(), (stored) => {
         const timer = readTimer(stored);
         if (timer) {

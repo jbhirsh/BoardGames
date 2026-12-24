@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { awardKey, awardsSummary, isWin, mergeAwards, sameAwards, type OwnAward } from '../utils/awards';
 import { keepAwards } from '../../api/_lib/awardSearch';
 
@@ -12,8 +12,8 @@ const award: fc.Arbitrary<OwnAward> = fc.record({
 });
 
 describe('awards helpers, for any input', () => {
-  it('mergeAwards lists each award and year once, never loses one, and is the same in any order', () => {
-    fc.assert(
+  it('mergeAwards lists each award and year once, never loses one, and is the same in any order', async () => {
+    await fc.assert(
       fc.property(fc.array(award, { maxLength: 12 }), fc.array(award, { maxLength: 12 }), (a, b) => {
         const merged = mergeAwards(a, b);
         const keys = merged.map((x) => awardKey(x.name, x.year));
@@ -25,8 +25,8 @@ describe('awards helpers, for any input', () => {
     );
   });
 
-  it('a win is never replaced by a nomination of the same award', () => {
-    fc.assert(
+  it('a win is never replaced by a nomination of the same award', async () => {
+    await fc.assert(
       fc.property(award, (a) => {
         const merged = mergeAwards([{ ...a, result: 'Winner' }], [{ ...a, result: 'Nominee' }]);
         expect(merged).toHaveLength(1);
@@ -35,8 +35,8 @@ describe('awards helpers, for any input', () => {
     );
   });
 
-  it('awardsSummary counts every award once', () => {
-    fc.assert(
+  it('awardsSummary counts every award once', async () => {
+    await fc.assert(
       fc.property(fc.array(award, { maxLength: 30 }), (list) => {
         const says = awardsSummary(list);
         const numbers = (says.match(/\d+/g) ?? []).map(Number);
@@ -47,8 +47,8 @@ describe('awards helpers, for any input', () => {
 });
 
 describe('keepAwards, for any report', () => {
-  it('never throws, and keeps only awards that are clean, new and few', () => {
-    fc.assert(
+  it('never throws, and keeps only awards that are clean, new and few', async () => {
+    await fc.assert(
       fc.property(
         fc.anything(),
         fc.array(fc.record({ name: fc.string(), year: fc.integer(), result: fc.string() })),

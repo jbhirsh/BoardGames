@@ -1,5 +1,5 @@
 // @vitest-environment node
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { blindSearch, parseSelection, realDeps } from '../../eval/find-rulebook/run';
 import { classify, overlap, tally } from '../../eval/find-rulebook/overlap';
@@ -19,9 +19,9 @@ describe('overlap', () => {
     );
   });
 
-  it('is 0 for a stored text too short to hold a run, and never leaves 0 to 1', () => {
+  it('is 0 for a stored text too short to hold a run, and never leaves 0 to 1', async () => {
     expect(overlap('too short', BOOK)).toBe(0);
-    fc.assert(
+    await fc.assert(
       fc.property(fc.string(), fc.string(), (a, b) => {
         const n = overlap(a, b);
         expect(n).toBeGreaterThanOrEqual(0);

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { writeUpRuleProblems } from '../../api/_db/collectionRules';
 import {
   parseDraft,
@@ -44,8 +44,8 @@ const planted = fc.oneof(
 );
 
 describe('parseDraft, for any answer', () => {
-  it('never throws, and returns only sections the section rules accept', () => {
-    fc.assert(
+  it('never throws, and returns only sections the section rules accept', async () => {
+    await fc.assert(
       fc.property(answers, (answer) => {
         const parsed = parseDraft(answer);
         if ('refused' in parsed) {
@@ -60,7 +60,7 @@ describe('parseDraft, for any answer', () => {
     );
   });
 
-  it('reads back any write-up that keeps the rules, as it was written', () => {
+  it('reads back any write-up that keeps the rules, as it was written', async () => {
     const plain = fc
       // No dot but at the end, as "a.us" is a domain, which a write-up never holds.
       .stringMatching(/^[A-Za-z0-9][A-Za-z0-9 ,!?'-]{0,40}\.?$/)
@@ -71,7 +71,7 @@ describe('parseDraft, for any answer', () => {
       maxLength: 5,
       selector: (s) => s.heading,
     });
-    fc.assert(
+    await fc.assert(
       fc.property(writeUps, (sections) => {
         expect(parseDraft(JSON.stringify({ sections }))).toMatchObject({ sections });
       }),
@@ -111,8 +111,8 @@ const sourceText = fc
   );
 
 describe('parseDraft, for a draft a source has planted something in', () => {
-  it('refuses any link, address or @name, in a heading or a body', () => {
-    fc.assert(
+  it('refuses any link, address or @name, in a heading or a body', async () => {
+    await fc.assert(
       fc.property(plain, planted, plain, fc.boolean(), (before, thing, after, inHeading) => {
         const text = `${before} ${thing} ${after}`.trim();
         const section = inHeading
@@ -140,8 +140,8 @@ const sourceOf = (texts: string[]): WriteUpSource => ({
 });
 
 describe('ungrounded', () => {
-  it('finds nothing in a draft built only from the sources’ own words', () => {
-    fc.assert(
+  it('finds nothing in a draft built only from the sources’ own words', async () => {
+    await fc.assert(
       fc.property(
         fc.array(sourceText, { minLength: 1, maxLength: 3 }),
         fc.array(fc.tuple(fc.nat(), fc.nat(), fc.array(fc.nat(), { minLength: 1, maxLength: 30 })), {
@@ -166,8 +166,8 @@ describe('ungrounded', () => {
     );
   });
 
-  it('flags any count of players whose numbers the row lacks, whatever the rulebook says', () => {
-    fc.assert(
+  it('flags any count of players whose numbers the row lacks, whatever the rulebook says', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 5, max: 99 }), sourceText, (n, text) => {
         const game = { ...sourceOf(['Game', text, `Up to ${n} players.`]), players: '1–4' };
         expect(ungrounded([{ heading: 'Game', body: `${n} players` }], game)[0]).toContain(`${n} players`);
@@ -175,8 +175,8 @@ describe('ungrounded', () => {
     );
   });
 
-  it('never throws, and flags each word at most once a section', () => {
-    fc.assert(
+  it('never throws, and flags each word at most once a section', async () => {
+    await fc.assert(
       fc.property(
         fc.array(sectionLike, { maxLength: 4 }),
         fc.array(fc.string(), { maxLength: 3 }),
@@ -207,8 +207,8 @@ const lettersDigitsHyphens = (text: string) => text.replace(/[^\p{L}\p{N}-]/gu, 
 const withoutMarkers = (text: string) => text.replace(/^[ \t]*\[Page \d+\][ \t]*$/gm, '');
 
 describe('plainRulesText', () => {
-  it('never throws, and tidying twice changes nothing more', () => {
-    fc.assert(
+  it('never throws, and tidying twice changes nothing more', async () => {
+    await fc.assert(
       fc.property(rulesLike, (text) => {
         const once = plainRulesText(text);
         expect(plainRulesText(once)).toBe(once);
@@ -216,8 +216,8 @@ describe('plainRulesText', () => {
     );
   });
 
-  it('keeps every letter, digit and hyphen but the page markers, in order', () => {
-    fc.assert(
+  it('keeps every letter, digit and hyphen but the page markers, in order', async () => {
+    await fc.assert(
       fc.property(rulesLike, (text) => {
         expect(lettersDigitsHyphens(plainRulesText(text))).toBe(
           lettersDigitsHyphens(withoutMarkers(text.replace(/\r\n?/g, '\n'))),
@@ -226,8 +226,8 @@ describe('plainRulesText', () => {
     );
   });
 
-  it('leaves no line break inside a paragraph and no blank paragraph', () => {
-    fc.assert(
+  it('leaves no line break inside a paragraph and no blank paragraph', async () => {
+    await fc.assert(
       fc.property(rulesLike, (text) => {
         const plain = plainRulesText(text);
         if (plain === '') return;
@@ -240,8 +240,8 @@ describe('plainRulesText', () => {
   });
 });
 describe('shortProblem, for any line', () => {
-  it('never throws, and a line it keeps is in the band, one line, with no quote, markup or link', () => {
-    fc.assert(
+  it('never throws, and a line it keeps is in the band, one line, with no quote, markup or link', async () => {
+    await fc.assert(
       fc.property(fc.string({ maxLength: 120 }), (text) => {
         const problem = shortProblem(text.trim());
         if (problem !== null) return;
@@ -254,9 +254,9 @@ describe('shortProblem, for any line', () => {
     );
   });
 
-  it('keeps any plain sentence in the band', () => {
+  it('keeps any plain sentence in the band', async () => {
     const word = fc.stringMatching(/^[A-Za-z]{2,9}$/);
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(word, { minLength: 9, maxLength: 12 }), (words) => {
         const line = `${words.join(' ')}.`.slice(0, SHORT_LINE_MAX);
         fc.pre(line.length >= SHORT_LINE_MIN && line.endsWith('.') && !line.endsWith(' .'));
