@@ -575,6 +575,9 @@ describe('a team game’s names, label, ratings and kinds', () => {
       { from: 100000, name: 'Top' },
     ]);
   });
+  it('keeps a kind whose label says it all, with no note (#696)', () => {
+    expect(got({ pointKinds: [kind({ note: ' ' })] }).kinds).toMatchObject([{ label: 'Guessed', note: '', points: 1 }]);
+  });
   it('keeps a kind trimmed, and drops each that does not read, one problem at a time', () => {
     expect(got({}).kinds).toEqual([
       { id: 'k1', label: 'Guessed', note: '1 point each', points: 1, to: 'self', sources: [at(Q_GUESS)] },
@@ -582,7 +585,6 @@ describe('a team game’s names, label, ratings and kinds', () => {
     const why = (over: Record<string, unknown>) => run(teams({ pointKinds: [kind(over)] })).unsourced[0]?.reason;
     expect(why({ label: ' ' })).toBe('the kind is blank');
     expect(why({ label: long })).toBe(`the kind is longer than 40 characters`);
-    expect(why({ note: ' ' })).toBe('its note is blank');
     expect(why({ note: 'x'.repeat(121) })).toBe('its note is longer than 120 characters');
     expect(why({ points: 0 })).toBe('it is worth less than one point');
     expect(why({ points: 100001 })).toBe('it is worth more than 100000');

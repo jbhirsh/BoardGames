@@ -186,6 +186,19 @@ describe('a turn', () => {
     expect(screen.getByText('1 point to Owls each')).toBeInTheDocument();
   });
 
+  it('puts nothing under a kind of point that has no note', () => {
+    const rules = TEAM_GAMES.taboo;
+    render(
+      <MemoryRouter>
+        <TeamPad game="taboo" rules={{ ...rules, kinds: rules.kinds.map((k, i) => (i ? k : { ...k, note: '' })) }} />
+      </MemoryRouter>,
+    );
+    press('Start');
+    const [first, second] = rules.kinds.map((k) => screen.getByText(k.label));
+    expect(first.children).toHaveLength(0);
+    expect(second.children).toHaveLength(1);
+  });
+
   it("colours the playing team's name with its own colour", () => {
     renderPad();
     press('Start');

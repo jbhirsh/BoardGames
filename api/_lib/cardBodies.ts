@@ -98,6 +98,7 @@ export interface PlainPointKind {
 export interface PointKindCard extends Cited {
   id: string;
   label: string;
+  /** '' when the label says it all. */
   note: string;
   points: number;
   to: 'self' | 'other' | 'minus';

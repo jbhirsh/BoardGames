@@ -55,7 +55,8 @@ const setupFact = cited({ text: text(TEXT_MAX) });
 const pointKind = cited({
   id: text(ID_MAX),
   label: text(LABEL_MAX),
-  note: text(120),
+  // '' when the label says it all.
+  note: z.string().max(120),
   points: int(1),
   to: z.enum(['self', 'other', 'minus']),
 });
@@ -262,6 +263,8 @@ const SHAPES = {
 
 type PointKindWords = { label: string; note: string };
 
+const noteOf = (k: PointKindWords): [string, string][] => (k.note ? [['its note', k.note]] : []);
+
 /** Every piece of a card's own words, which a visitor's page draws as text. */
 function wordsOf(kind: keyof typeof SHAPES, card: Record<string, unknown>): [string, string][] {
   if (kind === 'setup') {
@@ -295,17 +298,14 @@ function wordsOf(kind: keyof typeof SHAPES, card: Record<string, unknown>): [str
       ['the turns label', card.turnsLabel as string],
       ...(card.kinds as PointKindWords[]).flatMap((k): [string, string][] => [
         ['a kind of point', k.label],
-        ['its note', k.note],
+        ...noteOf(k),
       ]),
       ...((card.names as string[] | null) ?? []).map((n): [string, string] => ['a team name', n]),
       ...((card.bands as { name: string }[] | null) ?? []).map((b): [string, string] => ['a rating', b.name]),
       ...(two
         ? [
             ['the two-player turns label', two.turnsLabel] as [string, string],
-            ...two.kinds.flatMap((k): [string, string][] => [
-              ['a kind of point', k.label],
-              ['its note', k.note],
-            ]),
+            ...two.kinds.flatMap((k): [string, string][] => [['a kind of point', k.label], ...noteOf(k)]),
             ...(two.bands ?? []).map((b): [string, string] => ['a rating', b.name]),
           ]
         : []),
