@@ -152,6 +152,17 @@ async function cutOffSaves(page: Page): Promise<void> {
   );
 }
 
+/**
+ * Stops the saved line's fade (SAVED_LINE_MS) from starting. Otherwise the keyboard walk, run
+ * after the shot, can lose Undo on a slow runner.
+ */
+async function keepSavedLine(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const later = window.setTimeout.bind(window);
+    window.setTimeout = ((run: TimerHandler, ms?: number) => (ms === 3000 ? 0 : later(run, ms))) as typeof setTimeout;
+  });
+}
+
 /** Ana's winning token, with the clock stopped first, so the saved line can't fade before its shot. */
 async function winHeld(page: Page): Promise<void> {
   await page.clock.pauseAt(new Date(TIMER_START.getTime() + 3_600_000));
@@ -1627,6 +1638,7 @@ group('MORE', [
     name: 'score-play-saved',
     open: async (page) => {
       await ownerPad(page, { logPlay: { id: 'p' } });
+      await keepSavedLine(page);
       await openLoveLetter(page, ['Set Ben to 1 token']);
       await winHeld(page);
       await expect(page.getByText('Saved to the log')).toBeVisible();
