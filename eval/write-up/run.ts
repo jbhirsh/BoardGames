@@ -1,30 +1,11 @@
-// The write-up eval (#391): drafts a write-up for ten collection games
-// through the real drafting call (api/_lib/writeUp.ts), from what the site
-// would draft from (the game's row, its description and its rulebooks'
-// text in their tabs' order, put together by writeUpSource() as the site
-// does, with the retry given what is left of the same budget), has the
-// shared judge (eval/judge.ts) grade each draft (eval/write-up/grading.ts says how), prints a
-// scorecard, writes eval/write-up/results.json, and exits nonzero unless
-// every draft was judged, GROUNDED_MIN of them grounded. The rulebooks' order is the seed's list,
-// which `rulebooks.position` was imported from.
+// The write-up eval (#391): drafts write-ups for ten collection games via the real call (writeUp.ts). The shared judge
+// grades them; it exits nonzero unless all are judged and GROUNDED_MIN grounded.
 //
-// The games are ones the collection already has a write-up for, which the
-// drafter never sees: the judge alone reads it, as the house style. The two
-// games whose write-ups the drafter is shown as its examples (HOUSE_STYLE)
-// are left out. The description is the collection's own, as its rows hold
-// it.
+// Usage: `npm run eval:write-up`. Real Claude calls, about $0.50 to $1 per run. It runs only when executed.
 //
-// Usage: `npm run eval:write-up`. Claude is the owner's plan first
-// (../plan.ts), so it needs Claude Code on the PATH, signed in; the API, past
-// the plan's limit, is signed in as eval/run-eval.ts does. CI runs it in
-// eval.yml's required job when this eval's code changes. It reads the rulebooks' text from the preview database with a
-// read-only token (TURSO_DATABASE_URL and TURSO_READ_TOKEN,
-// eval/rulesDb.ts) or DEV_DB_PATH.
-// Each run is real Claude calls: about 10 drafts by Sonnet and 10 judgements
-// by Sonnet at medium effort, about half a dollar to a dollar on the API.
-//
-// The run happens only when this file is executed; importing it, as its
-// test does, runs nothing.
+// Runs on the owner's plan first (../plan.ts, needs Claude Code), and in CI
+// (eval.yml) when its code changes. Rules text: preview (TURSO_DATABASE_URL,
+// TURSO_READ_TOKEN) or DEV_DB_PATH.
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -57,6 +38,8 @@ import {
 
 /** The games drafted, by id: ten with a write-up and a rulebook, none of them HOUSE_STYLE's. */
 export const EVAL_GAMES = [
+  // The games' write-ups serve only the judge, as house style; HOUSE_STYLE's two are excluded. Input as the
+  // site builds it (writeUpSource), in `rulebooks.position` order. The retry gets the leftover budget.
   'azul',
   'pandemic',
   '7-wonders',
@@ -98,9 +81,8 @@ async function draftAndJudge(client: Anthropic, game: SeedGame, reader: RulesTex
     error: null,
   };
   try {
-    // As the site builds it (writeUpSource): the game's own rulebooks (not a
-    // game inside it's: Europe, Cities and Knights) in its tabs' order, and the row's fields alone, so the human write-up (`detail`)
-    // can't reach the drafter.
+    // As the site builds it: the game's own rulebooks, not expansions', and row fields only. So the human write-up
+    // (`detail`) can't reach the drafter.
     const keys = game.rulebooks.filter((r) => !r.sub).map((r) => r.key);
     const texts = await reader.texts(keys);
     const source = writeUpSource(game, keys, texts);

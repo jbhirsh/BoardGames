@@ -1,10 +1,7 @@
-// The blind rulebook eval's second look (#391): a found rulebook that isn't
-// the stored file word for word is often still the right game's rules (the
-// publisher's own PDF, another translation or printing, another layout),
-// which is a find the owner would approve. A short Claude call reads the
-// start of each text and says whether both are one game's rules. Text
-// overlap alone calls those "wrong", and a rate built on it counts a
-// correct pick as a miss.
+// The blind rulebook eval's second look (#391). A find that differs word
+// for word is often still the right rules. The owner would approve it, and
+// overlap alone would count it wrong. A short Claude call judges whether
+// both are one game's rules.
 
 import Anthropic from '@anthropic-ai/sdk';
 

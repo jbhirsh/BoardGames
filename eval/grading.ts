@@ -14,9 +14,8 @@ export interface GoldenEntry {
   sourceQuote: string;
   notes?: string;
   /**
-   * Extra rulebooks the assistant reads with the game's own, as the rules
-   * page sends them: a question about Ticket to Ride - Europe asks about
-   * ticket-to-ride with parts ["europe"].
+   * Extra rulebooks read with the game's own, as the rules page sends
+   * them: Ticket to Ride - Europe is parts ["europe"].
    */
   parts?: string[];
 }
@@ -65,9 +64,8 @@ export function parseGoldenSet(data: unknown): GoldenSet {
     if (notes !== undefined && typeof notes !== 'string') {
       throw new Error(`golden set entry ${index}: "notes" must be a string when present`);
     }
-    // sourceQuote is human-verification metadata, never used for grading.
-    // UNANSWERABLE entries intentionally carry an empty string (no quote can
-    // prove an absence), so it only has to be a string — empty is allowed.
+    // sourceQuote is for human verification, never graded. UNANSWERABLE
+    // entries carry an empty string on purpose: no quote proves an absence.
     const sourceQuote = raw.sourceQuote;
     if (typeof sourceQuote !== 'string') {
       throw new Error(`golden set entry ${index}: "sourceQuote" must be a string`);
@@ -111,24 +109,18 @@ export function gradeContains(expected: string, answer: string): boolean {
   return normalizeText(answer).includes(normalizeText(expected));
 }
 
-// Case-insensitive to match the other graders — model output casing is not stable.
-// The pattern is the golden set's own, never a user's. `search` takes it as a
-// pattern string, wrapped in a case-insensitive group, and throws a SyntaxError
-// for one that does not compile, as `new RegExp` did (which Semgrep's
-// detect-non-literal-regexp blocks). Node 24's V8 mis-matches a `(?i:)` group
-// holding two `{0,3}` runs (`5\W{0,3}6\W{0,3}p` misses "5-6 Player"), where
-// `\W*`, `{1,3}` and the `i` flag all match: write a golden pattern with `*`.
+// Case-insensitive, like the other graders: model casing varies. The pattern is
+// the golden set's, never a user's. An invalid one throws SyntaxError, as
+// `new RegExp` did (Semgrep's detect-non-literal-regexp blocks that).
 export function gradeRegex(pattern: string, answer: string): boolean {
+  // Node 24's V8 mis-matches `(?i:)` groups holding two `{0,3}` runs (`5\W{0,3}6\W{0,3}p` misses "5-6
+  // Player"). `\W*`, `{1,3}` and the `i` flag work, so write golden patterns with `*`.
   return answer.search(`(?i:${pattern})`) !== -1;
 }
 
-// A page citation, "(p. 4)", "(Europe p. 4)", "(pp. 6–9)", "(p. 2, and 4)"
-// or "(Catan p. 5; Cities And Knights p. 2)", as the assistant is asked to
-// write them and the chat links them. The grammar is src/utils/citations.ts's,
-// written again here as the eval reads no app code: a bracket group, then
-// the citations in it read one at a time from where the last ended (a sticky
-// regex), so a long page list costs a pass, not a backtracking search; the
-// grading tests hold the two to the same forms.
+// A page citation as written and linked, e.g. "(p. 4)" or "(Europe p. 4)".
+// Copies src/utils/citations.ts's grammar, as the eval reads no app code.
+// Grading tests hold them together.
 const GROUP = /\(([^()\n]{1,200})\)/g;
 const PAGES = String.raw`\d{1,4}(?:\s*(?:[-–—]|to)\s*\d{1,4})?(?=\s*(?:$|[,;&]|\band\b))`;
 const AND = String.raw`\s*(?:,\s*(?:and\b)?|&|\band\b)\s*`;
@@ -139,6 +131,8 @@ const CITE = new RegExp(
 
 /** Whether a bracket group's inside is nothing but page citations. */
 function isCitation(inner: string): boolean {
+  // Other forms: "(pp. 6–9)", "(p. 2, and 4)", "(Catan p. 5; Cities And Knights p. 2)". A sticky regex reads
+  // citations one at a time, so long page lists never backtrack.
   let at = 0;
   let found = false;
   for (;;) {
@@ -169,12 +163,10 @@ export interface JudgeVerdict {
 }
 
 /**
- * Strict rubric prompt for the judge (eval/judge.ts). The response is
- * graded against `reference` as a reference answer, not as text it must
- * recite, and against `rules`, the rulebook text the assistant was given
- * (assembleRulesText's): a true detail the reference leaves out is fine, so
- * only what the rulebook doesn't support or the reference rules out fails.
- * Optional `notes` are included as accept-but-don't-require grading guidance.
+ * The judge's strict rubric (judge.ts). `reference` is a reference answer,
+ * not text to recite. `rules` is the rulebook text the assistant got: only
+ * unsupported or contradicted details fail. Optional `notes` are accepted,
+ * not required.
  */
 export function buildJudgePrompt(
   question: string,
@@ -233,9 +225,8 @@ export function buildJudgePrompt(
 }
 
 /**
- * The verdict in a judge reply, the JSON its structured output asks for
- * ({"verdict": "PASS" | "FAIL", "reason": "..."}); a reply that isn't that
- * fails, saying what it was.
+ * The verdict from a judge's structured JSON reply. Any other reply fails,
+ * saying what it was.
  */
 export function parseJudgeVerdict(raw: string): JudgeVerdict {
   return (
@@ -246,7 +237,7 @@ export function parseJudgeVerdict(raw: string): JudgeVerdict {
   );
 }
 
-/** The verdict in a judge reply, or null when the reply isn't the verdict JSON (the eval counts that as an error). */
+/** The verdict in a judge reply, or null if not verdict JSON (counted as an error). */
 export function readJudgeVerdict(raw: string): JudgeVerdict | null {
   let parsed: unknown;
   try {

@@ -1,36 +1,8 @@
-// Grading for the tools eval (eval/tools/run.ts): the judge's instruction and
-// answer schema, reading its verdict, and the scorecard. Pure: no I/O, tested
-// from src/__tests__/evalTools.test.ts.
+// Grading for the tools eval (run.ts): judge prompt, schema, verdict and scorecard. Pure; tested
+// in src/__tests__/evalTools.test.ts.
 //
-// The judge (eval/judge.ts, shared by every eval) sees what the suggester saw (the game's row, its
-// description, its rulebooks' text, the tools the site already has) with the
-// tools it suggested. For each tool it says three things (#391):
-//   - useful: it would help people play this game in particular, not a
-//     feature every game would get;
-//   - buildable: the site, as the request describes it, could build it as
-//     described;
-//   - repeats: it is what the site already has for the game.
-// A tool is sound when it is useful and buildable and repeats nothing. For a
-// game with no tool suggested the judge says whether that was right (the game
-// needs none).
-//
-// A game passes with every tool sound, or with none where none was right; the
-// scorecard reports that, but it is not the gate. The gate is the share of
-// ITEMS that are sound, ITEMS_SOUND_MIN of them, where an item is one tool
-// suggested or one game that got none. A game-level gate passes a game only
-// when all of its (up to three) tools are sound, so a run of ten games was
-// ten coin flips of about 60% each: the same code scored 7, 5 and 7 of 10
-// against a bar of 8, a different game failing each time. Judged by the tool,
-// a run is about twenty independent calls, which averages out the suggester's
-// and the judge's noise, and one bad tool no longer fails a whole game. A
-// tool the judge did not return a verdict for, or a run with a game lost to an
-// error, still fails. Latency is reported.
-//
-// The judge's instruction is written to cut the noise at its source: it fails
-// a tool only for a defect a careful reader would agree on (it needs what the
-// site cannot do, it repeats what the site has, it is generic), never for
-// taste, for how well the rulebook's text was extracted, and a close call goes to the
-// tool.
+// The judge scores each tool useful, buildable and not a repeat (#391): that's sound. The gate is
+// the share of sound ITEMS, a suggested tool or a game given none. Latency is only reported.
 
 import { z } from 'zod';
 import { latencyOf, readJson } from '../shared.ts';
@@ -120,7 +92,7 @@ export interface GameResult {
 /** Whether a tool is sound: useful, buildable and not already there. */
 const sound = (tool: Verdict['tools'][number]) => tool.useful && tool.buildable && !tool.repeats;
 
-/** Whether the game passes: every tool it got is sound, or it got none and the judge agrees none was right. */
+/** Passes if every tool is sound, or none came and the judge agrees. */
 export function passes(result: GameResult): boolean {
   const verdict = result.verdict;
   if (result.error || !verdict) return false;
@@ -172,6 +144,8 @@ export function summarize(results: readonly GameResult[]): Summary {
     empty: empty.length,
     rightlyEmpty,
     latency: latencyOf(times),
+    // Gated per item: per game, ten were ~60% coin flips (7, 5, 7 against 8). A missing verdict or errored
+    // game still fails. The judge faults only clear defects; close calls favor the tool.
     ok: results.length > 0 && errors === 0 && soundItems >= ITEMS_SOUND_MIN * items,
   };
 }

@@ -1,7 +1,6 @@
-// What the write-up, tools and cards evals share (#391): the
-// sign-in check, the report's writing and the entry point that runs a `main`
-// only when its file is executed. Each eval says in its own header what it
-// grades; this module has no rule of its own.
+// Shared by the write-up, tools and cards evals (#391): sign-in check,
+// report writing and entry point. Each eval's header says what it grades;
+// this module has no rules.
 
 import { writeFileSync } from 'node:fs';
 import Anthropic from '@anthropic-ai/sdk';
@@ -13,13 +12,9 @@ import { planClient, type Plan } from './plan.ts';
 export const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /**
- * The client of a run, or the exit code with the reason printed. With a
- * `plan`, requests go to the owner's plan first (plan.ts) and to the API only
- * once it is at its limit; a machine with no API sign-in runs on the plan
- * alone. No key is passed: the SDK signs in from the environment, and keeps
- * the token for every call. Reading a model (no tokens) signs in first, so a
- * federated sign-in fails here, saying why, rather than in every game, and its
- * short-lived identity token is traded before it expires.
+ * The run's client, or an exit code with the reason printed. With a `plan`,
+ * it goes first, needing no API sign-in. Reading a model signs in up front,
+ * before the federated token expires.
  */
 export async function signedInClient(
   command: string,

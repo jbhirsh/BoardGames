@@ -1,16 +1,11 @@
-// The one judge every eval shares: Claude Sonnet 5.6 at medium effort, grading
-// an item against its reference (#339). At low effort the judge before it
-// flagged a fair paraphrase twice, so medium is the floor (and the same effort
-// at which a stronger model's low effort once missed rules in long rulebooks).
-// It is the same model as the drafters', by the owner's choice. Its verdict
-// comes back as structured output in the caller's schema, so nothing parses
-// PASS or FAIL out of free text. A refusal falls back on the server
-// (`fallbacks: "default"`); one that still refuses, or a reply that stopped
-// for any reason but its end, is an error, never a FAIL, so a bad judgement
-// can't pass as a wrong answer.
+// The judge every eval shares: Claude Sonnet 5.6 at medium effort, grading
+// against a reference (#339). The same model as the drafters', by the owner's
+// choice. Verdicts are structured output, so nothing parses PASS or FAIL from
+// text. A refusal falls back server-side. A persisting refusal or truncated
+// reply is an error, never a FAIL.
 //
-// The client is built with CLAUDE_MAX_RETRIES (api/_lib/claude.ts) and a
-// failure on Anthropic's side gets one immediate retry, with no pause.
+// The client uses CLAUDE_MAX_RETRIES, plus one immediate retry on Anthropic
+// failures.
 
 import type Anthropic from '@anthropic-ai/sdk';
 import { onceMore } from '../api/_lib/claude.ts';
@@ -39,6 +34,8 @@ export async function askJudge(client: Anthropic, schema: Record<string, unknown
       max_tokens: JUDGE_MAX_TOKENS,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
+      // Medium effort is the floor: at low effort the previous judge twice flagged a fair paraphrase. A
+      // stronger model's low effort once missed rules in long rulebooks.
       output_config: { effort: 'medium', format: { type: 'json_schema', schema } },
       messages: [{ role: 'user', content: prompt }],
     }),

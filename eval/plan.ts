@@ -1,16 +1,8 @@
-// Every graded eval's Claude, on the owner's plan: a stand-in for the SDK client that answers each request
-// through Claude Code's `claude -p`, which signs in with the subscription (CLAUDE_CODE_OAUTH_TOKEN in
-// CI, or a machine's own login), so a run spends the plan's usage and no API credits. The site's
-// code builds its requests as it does for the site; only the way they are sent differs.
-// Once the plan is at its usage limit, and only then, the rest of the run goes to the API, on paid
-// credits: any other failure is the run's. Each request's tokens and cost are added to a Tally,
-// which a run prints (formatTally).
+// Every graded eval's Claude, on the owner's plan. A stand-in SDK client answers through `claude -p`. Runs
+// spend the subscription's usage, no API credits, until its limit, then paid API. Other failures are the
+// run's. Tokens and cost go to a printed Tally.
 //
-// What that leaves out: Claude Code holds the answer to the tools' JSON schema its own way, so a run
-// doesn't show that the API accepts the strict tools, nor apply max_tokens, tool_choice, betas or
-// refusal fallbacks. A request with no format and no tools (the rules chat's) is answered in text, all
-// at once rather than streamed, and earlier turns lose their roles (the golden set has none). Times
-// are Claude Code's, not the site's, so a request's own time budget binds only the API.
+// So runs don't test that the API accepts strict tools, or its other request settings.
 
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -18,6 +10,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type Anthropic from '@anthropic-ai/sdk';
 
+// Signs in with CLAUDE_CODE_OAUTH_TOKEN (CI) or the machine's login. Claude Code enforces tools' schemas its
+// own way, ignoring max_tokens, tool_choice, betas and fallbacks. Its timings differ, so request budgets bind
+// only the API.
 /** Runs `claude` with `args` in `cwd`, `prompt` on its input; resolves to what it printed. */
 export type RunClaude = (
   args: readonly string[],
@@ -71,7 +66,7 @@ export const runClaude: RunClaude = (args, prompt, options) =>
     child.stdin.end(prompt);
   });
 
-/** What claude has no use for: every API key (so it can only sign in with the plan) and the job's other secrets. */
+/** Withheld from claude: API keys, so it must use the plan, and other job secrets. */
 const WITHHELD = /^(ANTHROPIC_|TURSO_|ACTIONS_ID_TOKEN_|EVAL_ANTHROPIC_KEY$)/;
 
 /** The environment claude gets: this one, less what WITHHELD names. */
@@ -254,9 +249,9 @@ function eventsOf(message: Anthropic.Message): object[] {
 }
 
 /**
- * The parts of the SDK client that the evals use (messages.create and .stream, and the judge's
- * beta.messages.create), answered on the plan. `paid` signs in to the API, or gives null; it is
- * asked once, the first time the plan is at its limit.
+ * The SDK client parts evals use (messages.create, .stream, beta.messages.create), answered on
+ * the plan. `paid` signs in to the API, or gives null. It's asked once, at the plan's first
+ * limit.
  */
 export function planClient(
   run: RunClaude = runClaude,
@@ -302,6 +297,7 @@ export function planClient(
   const beta = (params: Params, options?: Options) =>
     send(params, (client) => client.beta.messages.create(params, options) as PromiseLike<Anthropic.Message>);
 
+  // Plain-text requests (rules chat) aren't streamed and lose turn roles (the golden set has none).
   return { messages: { create, stream }, beta: { messages: { create: beta } } } as unknown as Anthropic;
 }
 

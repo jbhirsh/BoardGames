@@ -73,16 +73,14 @@ export function parseEnvFile(content: string): Record<string, string> {
 }
 
 /**
- * How the eval signs in to Claude, from its environment: an API key (a
- * local run, from .env.local), or workload identity federation (CI: the
- * job's OIDC token traded for a short-lived Claude token, with no stored
- * key; the Console's rule names which workflows may). The SDK reads the
- * same variables itself; this only says whether one way is complete. The
- * eval accepts only these two: the SDK's other ways in (ANTHROPIC_AUTH_TOKEN,
- * a profile from `ant auth login`) are refused here, so a run says plainly
- * which one it used.
+ * How the eval signs in to Claude: an API key (local, .env.local) or workload
+ * identity federation (CI, no stored key). The SDK reads these itself. Other
+ * ways in (ANTHROPIC_AUTH_TOKEN, `ant auth login`) are refused, so runs say
+ * which was used.
  */
 export function claudeSignIn(env: Record<string, string | undefined>): 'api key' | 'workload identity' | null {
+  // In CI the job's OIDC token is traded for a short-lived Claude token. The Console's rule names which
+  // workflows may.
   if (env.ANTHROPIC_API_KEY) return 'api key';
   const token = env.ANTHROPIC_IDENTITY_TOKEN_FILE || env.ANTHROPIC_IDENTITY_TOKEN;
   if (env.ANTHROPIC_FEDERATION_RULE_ID && env.ANTHROPIC_ORGANIZATION_ID && token) return 'workload identity';

@@ -1,32 +1,12 @@
-// The tools eval (#391): has Claude suggest tools for ten collection games
-// through the real call (api/_lib/toolIdeas.ts), from what the fill-in run's
-// tools job would give it (the game's row, its description and its
-// rulebooks' text in their tabs' order, put together by writeUpSource() as the
-// site does, the tools the site already has for it, no issue and no idea seen
-// before), has the shared judge (eval/judge.ts) grade each answer (eval/tools/grading.ts says
-// how), prints a scorecard, writes eval/tools/results.json, and exits nonzero
-// unless every game was answered and judged and ITEMS_SOUND_MIN of the items
-// (tools suggested, and games that got none) are sound (grading.ts says why).
-// The rulebooks' order is the seed's list, which `rulebooks.position` was
-// imported from.
+// The tools eval (#391): Claude suggests tools for ten collection games through the real call. The shared
+// judge grades them (grading.ts), and it exits nonzero below ITEMS_SOUND_MIN or with any game unjudged.
 //
-// The games span what the site handles differently: three that already have
-// a score pad of their own (7 Wonders, Ticket to Ride, Dominion), which the
-// model must not suggest again; games that suit a tool (Azul's factories,
-// Pandemic's outbreaks, Catan's trades and robber); and short or party games
-// that may need none (One Night Werewolf, Exploding Kittens). Love Letter left this list
-// when it got a token pad of its own.
+// Usage: `npm run eval:tools`. Real Claude calls, about $0.50 to $1 per run on the API. It runs only when
+// executed.
 //
-// Usage: `npm run eval:tools`. Claude is the owner's plan first (../plan.ts),
-// so it needs Claude Code on the PATH, signed in; the API, past the plan's
-// limit, is signed in as eval/run-eval.ts does. CI runs it in eval.yml's
-// required job when this eval's code changes. It reads the rulebooks' text from the preview database with a
-// read-only token (TURSO_DATABASE_URL and TURSO_READ_TOKEN,
-// eval/rulesDb.ts) or DEV_DB_PATH. Each run is real Claude calls: about 10
-// requests and 10 judgements, all by Sonnet, about half a dollar to a dollar on the API.
-//
-// The run happens only when this file is executed; importing it, as its test
-// does, runs nothing.
+// Runs on the owner's plan first (../plan.ts, needs Claude Code), and in CI
+// (eval.yml) when its code changes. Rules text: preview (TURSO_DATABASE_URL,
+// TURSO_READ_TOKEN) or DEV_DB_PATH.
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -57,6 +37,8 @@ import {
 
 /** The games asked about, by id. */
 export const EVAL_GAMES = [
+  // Three games have score pads (7 Wonders, Ticket to Ride, Dominion), not to re-suggest. Azul, Pandemic and
+  // Catan suit tools; party games may need none. Love Letter left with its token pad.
   '7-wonders',
   'ticket-to-ride',
   'dominion',
@@ -87,6 +69,8 @@ interface SeedGame {
 async function suggestAndJudge(client: Anthropic, game: SeedGame, reader: RulesTextReader): Promise<GameResult> {
   const result: GameResult = { game: game.id, ms: 0, ideas: [], dropped: [], verdict: null, error: null };
   try {
+    // Input as the fill-in tools job gives it (writeUpSource), rulebooks in `rulebooks.position` (seed)
+    // order. Signs in like run-eval.ts.
     const keys = game.rulebooks.map((r) => r.key);
     const texts = await reader.texts(keys);
     const written = writeUpSource(game, keys, texts);
@@ -108,8 +92,8 @@ async function suggestAndJudge(client: Anthropic, game: SeedGame, reader: RulesT
     if ('refused' in parsed) throw new Error(`the answer can't be used: ${parsed.refused}`);
     result.ideas = parsed.ideas;
     result.dropped = parsed.dropped;
-    // A verdict that skips a tool (the judge's answer is one sample too) is
-    // asked for once more, at once, rather than failing the game as "not judged".
+    // A verdict skipping a tool is re-asked once, at once, since judge answers
+    // vary.
     const judgePrompt = buildJudgePrompt(source, parsed.ideas);
     let answer = await askJudge(client, VERDICT_SCHEMA, judgePrompt);
     result.verdict = readVerdict(answer);

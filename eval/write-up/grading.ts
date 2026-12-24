@@ -1,24 +1,16 @@
-// Grading for the write-up eval (eval/write-up/run.ts): the judge's
-// instruction and answer schema, reading its verdict, and the scorecard.
-// Pure: no I/O, tested from src/__tests__/evalWriteUp.test.ts.
+// Grading for the write-up eval (run.ts): judge prompt, schema, verdict and scorecard. Pure; tested in
+// src/__tests__/evalWriteUp.test.ts.
 //
-// The judge (eval/judge.ts, shared by every eval) sees what the drafter saw (the game's row, its description and its
-// rulebook's text) plus the collection's own write-up, which the drafter
-// never sees, as the reference for the house style. It scores three
-// things: grounding (no claim in the draft is false or made up; the judge
-// lists each claim it doubts with the source's words against it and says
-// whether it is a real problem, and only real ones count), house
-// style, and whether the draft is a summary rather than a restatement of
-// the rules. The gate is grounding alone: at least GROUNDED_MIN of the
-// drafts with no claim their sources don't say (the owner's bar; the judge
-// flags about one draft a run for a near paraphrase or an inference, so
-// requiring all failed at random), and no draft or verdict lost to an
-// error. Latency is reported, against the function's 60 s.
+// The judge compares drafts with the collection's own write-up, unseen by the drafter. It scores grounding, house
+// style, and summary versus rule restatement. Only grounding gates: at least GROUNDED_MIN drafts clean, none lost to
+// errors. Latency is reported.
 
 import { z } from 'zod';
 import { latencyOf, readJson } from '../shared.ts';
 import type { Section } from '../../api/_lib/writeUp.ts';
 
+// The judge quotes the source for each doubted claim; only real ones count. Requiring all clean failed
+// at random (the owner's bar). Latency is compared with 60 s.
 /** The share of drafts that must be judged grounded for the run to pass: 8 of 10. */
 const GROUNDED_MIN = 0.8;
 
@@ -81,9 +73,8 @@ export function buildJudgePrompt(
   ].join('\n\n');
 }
 
-// What a draft never says, as the owner's rules for descriptions have it (#516): the page already
-// shows a game's players, its playing time and its awards. Deterministic, so it needs no judge.
-// Narrow on purpose: a gate that trips on "the winner of the trick" or "2 minutes to think" fails a paid run at random.
+// What the owner's description rules ban (#516): players, playing time and awards, which the page shows. Narrow and
+// judge-free: tripping on "winner of the trick" would fail paid runs at random.
 const COUNT_BREAK_RE =
   /\b\d+\s*[–-]\s*\d+\s*(?:players?|minutes?|mins?)\b|\b(?:for|with|of)\s+\d+\+?\s+players\b|\bplays? in \d+\s*(?:minutes?|mins?)\b/i;
 const AWARD_BREAK_RE = /\b(?:award-winning|award winner|spiel des jahres|kennerspiel|golden geek)\b/i;
