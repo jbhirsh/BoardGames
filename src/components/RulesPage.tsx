@@ -490,9 +490,17 @@ function RulesPageFor() {
 
   // The calculator for this tab's game, a deck's Hearts having its own; else the game's (scoreLink).
   const scorePath = scoreLink(games.cards, game.slug, book.part);
-  // A game with no playable calculator shows its Scoring Rules here, since no pad has them (a co-op's, a game that keeps its own score), under the note of why it has no calculator.
+  // A game with no playable calculator shows its Scoring Rules here, since no pad has them (a co-op's, a game that keeps its own score). A co-op's `none` card says first that no points are kept, and a `needs-custom` card adds its note.
   const noCalculator = scorePath === null;
   const calculatorNote = noCalculator && isNote(stored?.calculator) ? stored.calculator : undefined;
+  // The header's facts are the game's, or those of the game inside it the page is turned to.
+  const sub = game.subgames?.find((s) => s.slug === part);
+  const facts = sub ?? game;
+  // Only true of a co-operative game: Speed or Werewolf keep no points either, and have winners and losers.
+  const noPoints =
+    calculatorNote?.type === 'none' && (sub?.kw ?? game.kw).includes('cooperative')
+      ? 'No points are kept. You win or lose together.'
+      : undefined;
 
   // This tab's rulebook, if it couldn't be shown (failure is only ever this
   // tab's): nothing said until it is known why, so one note doesn't give
@@ -597,9 +605,6 @@ function RulesPageFor() {
     if (setup?.card.counts.includes(n)) setup.choose(n);
     setHowtoOwn({ n, against: setup?.players ?? null, part });
   };
-  // The header's facts are the game's, or those of the game inside it the page is turned to.
-  const sub = game.subgames?.find((s) => s.slug === part);
-  const facts = sub ?? game;
   // Game end reads the rules for the one count picked on any of the Rule Helper's tabs, and asks for it where the rules differ by count.
   // A game inside a deck is played only at its own seats.
   const ruleCounts = stored?.scoring
@@ -610,7 +615,11 @@ function RulesPageFor() {
   const rulesPlayers = deckGame ? gameCount : cardPlayers;
   const rulesHere = stored?.scoring ? ruleLinesOf(stored.scoring, rulesPlayers, booksOf(partCards?.scoring)) : [];
   const toggleChat = () => setChatOpen(!chatOpen);
-  const gameEnd = (stored?.scoring?.rules.length ?? 0) > 0 || calculatorNote !== undefined || scorePath !== null;
+  const gameEnd =
+    (stored?.scoring?.rules.length ?? 0) > 0 ||
+    noPoints !== undefined ||
+    calculatorNote?.type === 'needs-custom' ||
+    scorePath !== null;
   const hasHelper = Boolean(howtoJson || setupHere || gameEnd);
   const helperOpen = helperChoice ?? firstSetupOpen;
   const hasTab: Record<HelperTab, boolean> = { howto: Boolean(howtoJson), setup: Boolean(setupHere), end: gameEnd };
@@ -829,7 +838,7 @@ function RulesPageFor() {
                       : undefined
                   }
                   score={scorePath ? { to: scorePath, state: cameFromPage(pathname) } : undefined}
-                  intro={calculatorNote?.type === 'none' ? 'No points are kept. You win or lose together.' : undefined}
+                  intro={noPoints}
                   extra={
                     calculatorNote?.type === 'needs-custom' ? (
                       <CalculatorNote game={game.name} slug={game.slug} calculator={calculatorNote} ruleLines={[]} />

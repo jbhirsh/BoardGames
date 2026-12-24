@@ -88,8 +88,8 @@ function Line({
  * the ways the players win ("You win when"), one for the ways they lose ("You
  * lose when") and, for a card that only says the game ends, one for those,
  * each line with the rulebook page it comes from. Then the Scoring Rules, the
- * lines that give or take points, folded to their title; where the game has no
- * calculator `intro` is the first of them (why no points are kept).
+ * lines that give or take points, folded to their title; where a co-operative
+ * game keeps no points, `intro` is the first of them.
  */
 export default function GameEnd({
   lines,
