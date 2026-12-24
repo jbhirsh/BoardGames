@@ -1,238 +1,287 @@
 # CLAUDE.md
 
-**The Game Room**: a SPA for a personal board game collection, React 19 + TypeScript + Vite on
-Vercel with one GraphQL function. The shared rules every repo here follows come from
-jbhirsh/ci (`claude-rules/CLAUDE.md`); setup, the required checks and one-time settings are in
-`CONTRIBUTING.md`. Each module's header or JSDoc says what it does and why: read it before
-changing the module.
+**The Game Room**: a SPA for a personal board game collection. It is React 19 + TypeScript + Vite on
+Vercel with one GraphQL function. The shared rules every repo here follows come from jbhirsh/ci
+(`claude-rules/CLAUDE.md`). Setup, the required checks and one-time settings are in
+`CONTRIBUTING.md`. Each module's header or JSDoc says what it does and why: read it before changing
+the module.
 
 ## Commands that aren't obvious
 
-- There is no `npm test`: `npx vitest run` (add `--coverage` for the gate CI runs). CI uses Node
-  24; when yours differs, run the tests under it
-  (`npx -y node@24 node_modules/vitest/vitest.mjs run`), as some web APIs differ (a jsdom `Blob`
-  test passed on 22 and failed on 24).
+- There is no `npm test`: use `npx vitest run` (add `--coverage` for the gate CI runs). CI uses Node
+  24 (`.nvmrc`). When yours differs, run the tests under it
+  (`npx -y node@24 node_modules/vitest/vitest.mjs run`), as some web APIs differ. A jsdom `Blob`
+  test passed on 22 and failed on 24.
 - Type-check with `npm run typecheck`, never bare `npx tsc` (below).
-- `npm run codegen` after changing a GraphQL operation or the SDL, and `npm run db:generate`
-  after changing `api/_db/schema.ts`; commit what each writes (`src/gql/`, `drizzle/`).
-- `npm run test:e2e` runs in WebKit only: install the one matching `@playwright/test` with
-  `npx playwright install --with-deps webkit` (on Linux, `--with-deps` adds the system
-  libraries WebKit needs; Claude's cloud sessions have only Chromium, which can't stand in).
-- A plan's mockup (visual review's table on its issue, with no branch): stage the throwaway
-  change (`git add -N` for new files), then
+- Run `npm run codegen` after changing a GraphQL operation or the SDL. Run `npm run db:generate`
+  after changing `api/_db/schema.ts`. Commit what each writes (`src/gql/`, `drizzle/`).
+- `npm run test:e2e` runs in WebKit only. Install the one matching `@playwright/test` with
+  `npx playwright install --with-deps webkit`. On Linux, `--with-deps` adds the system libraries
+  WebKit needs. Claude's cloud sessions have only Chromium, which can't stand in.
+- A plan's mockup is visual review's table on its issue, with no branch. Stage the throwaway change
+  (`git add -N` for new files), then
   `gh workflow run visual-shots.yml --ref main -f mockup_patch="$(git diff --binary HEAD | base64 -w0)" -f mockup_issue=<n>`.
-  Only `visual-review.mockupPaths` may change, never a lockfile, and the base64 holds at most
-  65,535 characters.
+  Only `visual-review.mockupPaths` may change, never a lockfile, and the base64 holds at most 65,535
+  characters.
 - Rulebooks and box art are in Blob, not the repo: `npm run box-art`, `npm run upload-files`,
   `npm run index-files -- preview|production` (below, and `CONTRIBUTING.md`'s "Files").
 
 ## Where names don't tell
 
-- `api/graphql.ts` is the one Vercel Function, a re-export of the API's bundle
-  (`api/_bundle/`, vite.config.ts's `api` environment); the API is `api/_api.ts`: GraphQL Yoga
-  over `api/_schema.graphql`, its resolvers in `api/_resolvers/`, each headed by its rules.
-- `src/client/graphql.ts` is the browser's one way to the API; its operations are in
+- `api/graphql.ts` is the one Vercel Function, a re-export of the API's bundle (`api/_bundle/`,
+  vite.config.ts's `api` environment). The API is `api/_api.ts`: GraphQL Yoga over
+  `api/_schema.graphql`. Its resolvers are in `api/_resolvers/`, each headed by its rules.
+- `src/client/graphql.ts` is the browser's one way to the API. Its operations are in
   `src/client/operations/*.graphql`.
-- The collection lives in the database (`games`, `sub_games`, `rulebooks`) and reaches the page
-  only through the games query (`Query.games`'s `collection`, with `bgg_info`'s difficulty,
-  awards and summaries, and the wishlist), read by `GamesProvider`; the word checker and the
-  few score pads no card can draw stay code, by slug (`src/data/`).
+- The collection lives in the database (`games`, `sub_games`, `rulebooks`). It reaches the page only
+  through the games query, which `GamesProvider` reads. The query is `Query.games`: its
+  `collection`, with `bgg_info`'s difficulty, awards and summaries, and the wishlist.
+- The word checker and the few score pads no card can draw stay code, by slug (`src/data/`).
 
 ## Traps that cross files
 
-- **The collection was imported once, by hand** (a one-off script that was never on `main`):
-  the old `data/seed.json` is now `test-fixtures/game-room.fixture.json`, only the tests'
-  fixture (unit tests, e2e, visual review, the GIFs, the evals' inputs): it is not production data,
-  and editing it changes nothing on the site or in any database. On the site the owner edits, moves and removes games
-  (below); its name, write-up,
-  rulebooks and games inside it change by an edit to the live data (next bullet), never a
-  migration. A development database has no collection until one is imported into it.
-- **Read and edit the live data directly; a migration is only for the database's shape** (#443).
-  The generic rules (the `/v2/pipeline` request with no `Authorization` header, preview first,
-  never read `auth_*`, the token's limits) are in jbhirsh/ci's shared `claude-rules/CLAUDE.md`,
-  "Data (Turso)". The exact hosts (a wildcard doesn't match): production
-  `boardgames-production-vercel-icfg-fwnp4f4ps1mnl8jpl96tb57b.aws-us-east-1.turso.io`, preview
-  `boardgames-preview-vercel-icfg-fwnp4f4ps1mnl8jpl96tb57b.aws-us-east-1.turso.io`. This app's own
-  traps: keep related columns in step (`players` text with its min and max, a sub-game's own),
-  and never delete a game this way (Remove, below, also removes its files).
-- **The owner edits and moves games in one sheet** (`EditGameSheet`, #456; `editGame` and `moveGame`,
-  `api/_resolvers/`): any game, on the wishlist, Coming Soon or in the collection, takes the pencil
-  and bin (`removeGame`), and its Where switch moves it on (wishlist to Coming Soon to the
-  collection, or the wishlist straight to the collection), never back. Nobody picks a heading: the
-  wishlist section and the collection group follow from players, minutes and keywords
-  (`api/_lib/section.ts`). Arrives is an ISO date in the `arriving` column (an older label still
-  shows as written). Any game can have a long description (Generate, `draftWriteUp`, which also writes a one-line `short` of 60 to 78 characters into the sheet's Short description field, unsaved until Save) and a rulebook
-  (Find, the fill-in run, then Approve); neither runs unless the owner taps it, and both run on the site's own function (`api/_fillInServer.ts`, `fillInWork`), never a workflow. A game moved from the
-  wishlist has no score pad (its tool ideas are the collection's), and
-  always has served box art: the one its row had in the store, or BoardGameGeek's full-size
-  picture (never the `image` thumbnail), fetched, cut as `npm run box-art` cuts an unpinned cover
-  (`api/_lib/coverArt.ts`, sharp) and stored when it moves, in the move's own UPDATE.
-  `scripts/index-files.ts` refuses a shelf game without art.
-- **The fill-in run's server never opens a stranger's PDF before Approve** (#503): Find fetches it through
-  `api/_lib/safeFetch.ts` (https and port 443, no private addresses, a size cap), stores it at
-  `fill-in/<game>/<nonce>.pdf` and the owner's browser draws the pages (`useRulebookPages`); Approve
-  then checks its hash and indexes it. A new use of that PDF on the server needs its own decision.
-- **Remove deletes a game** (`removeGame`, `api/_resolvers/removal.ts`): every row that is its own
-  in one batch, then its files in Blob, on production only (the store is shared with the
-  previews). A new table keyed by a game's id (as `write_up_drafts` is), or a new kind of file
-  named for one, goes into that removal too, under its conditional guard, or Remove leaves it
-  behind (and `index files` refuses a file no row names); a table referencing `games` left out
-  makes every Remove of a game with a row there fail on the foreign key. A table keyed by one of
-  those rows goes too, before it (`play_players`, by `plays`).
-- **The play log is the owner's alone** (#627, `api/_resolvers/plays.ts`): its operations all call
-  `requireAdmin`, the reads included, its page (`/plays`) and a pop-up's line show only for her,
-  and none of it is in the games answer, which is the same for every caller and kept by the
-  service worker. Its names are her friends', so they travel only as
-  GraphQL variables (Sentry collects none) and no error message repeats one.
-- **A game night poll's link is its capability** (#291, `/poll/<16 hex>`): `vercel.json` sends it
-  no referrer, asks search engines to skip it (`X-Robots-Tag`) and rewrites it to `poll.html`, a
-  copy of `index.html`'s head that says "Game Room Poll" in a link preview (the preview reads the
-  raw HTML; `pollHtml.test.ts` keeps the two in step); `routes.ts` names its traces `/poll/:id`,
-  and `utils/emailedLinks.ts` takes the id out of analytics, spans and logs. The poll's tables
-  (`polls`, `poll_ballots`, `poll_games`) name no `games` id, which is why Remove leaves them be:
-  a poll holds its games as slugs and the page drops one the collection no longer has. By the
-  owner's decision nothing deletes a closed poll's rows (no sweep), the owner can remove nothing
-  from a poll, and nothing is rate-limited or capped in one, the BoardGameGeek search included.
-- **TypeScript 7 runs beside the TypeScript 6 API.** TS 7 (the native compiler) has no
-  JavaScript API, which typescript-eslint, type-coverage and dependency-cruiser load through
-  `require('typescript')`, so `@typescript/native` aliases `typescript@7` and `typescript`
-  aliases `@typescript/typescript6`. Which `tsc` wins can change on any `npm install`. Drop the
-  aliases once all three support TS 7.
-- **`patches/` holds a `patch-package` fix** (on `postinstall`): pdf.js's first request for a
-  PDF, failing before the worker asks for its headers (as one started during a navigation
-  does), marked handled. Delete it once upstream fixes it; a release it no longer fits fails to patch, which
-  fails CI's install.
-- **Owner mutations must be JSON.** CSRF protection is Better Auth's session cookie's
-  SameSite=Lax, then the JSON media type (`api/_lib/json.ts`), which a cross-site form can't
-  send without a preflight: every POST to `/api/graphql` must be JSON (checked on the headers as
-  they arrived, in `api/_api.ts`), Yoga's CSRF plugin refuses a GET without its header, only
-  a query is served over GET, and CORS stays off. `/api/auth/*` is Better Auth's (`api/_auth.ts`),
-  ahead of that gate: it checks the Origin of every POST itself, and answers only the routes the
-  app uses.
-- **Previews sign in through production** (Better Auth's OAuth proxy): only production holds
-  `GOOGLE_CLIENT_SECRET`, and `scripts/check-auth-env.ts` fails a deploy whose sign-in settings
-  are missing or misplaced.
-- **Emailed links never change state on a GET**: mail scanners follow every URL, so approve and
-  deny links open app pages that only read until their button sends the mutation.
-- **The database's shape changes only through migrations** (its data changes by direct edit, above): edit `api/_db/schema.ts`, then
-  `npm run db:generate` and commit `drizzle/`. Vercel's build applies them once the app has
-  built (`vercel.json`'s `buildCommand`): production's only from main's code, and preview's
-  from every PR's preview, which all share it (`scripts/db-migrate.ts` says what that risks).
-  A migration has to work with the code already deployed unless its PR says it accepts a
-  minute or two of errors. Each database records its environment, and a deploy refuses
-  another's (`api/_db/environment.ts`); a deploy with no database configured fails.
-- **The client's GraphQL documents are generated**, and go out as plain strings: no GraphQL
-  library in the browser bundle.
-- **Report errors through `src/client/sentry.ts`, never `@sentry/react`**: it queues what comes
+- **The collection was imported once, by hand** (a one-off script that was never on `main`). The old
+  `data/seed.json` is now `test-fixtures/game-room.fixture.json`.
+  - It is only the tests' fixture: unit tests, e2e, visual review, the GIFs, the evals' inputs. It
+    is not production data, and editing it changes nothing on the site or in any database.
+  - On the site the owner edits, moves and removes games (below).
+  - A game's name, write-up, rulebooks and games inside it change by an edit to the live data. "Read
+    and edit the live data directly", below, says how. Never use a migration for them.
+  - A development database has no collection until one is imported into it.
+- **Read and edit the live data directly; a migration is only for the database's shape** (#443). The
+  generic rules are in jbhirsh/ci's shared `claude-rules/CLAUDE.md`, "Data (Turso)". They cover the
+  `/v2/pipeline` request with no `Authorization` header, preview first, never reading `auth_*`, and
+  the token's limits.
+  - The exact hosts (a wildcard doesn't match):
+    - production:
+      `boardgames-production-vercel-icfg-fwnp4f4ps1mnl8jpl96tb57b.aws-us-east-1.turso.io`;
+    - preview: `boardgames-preview-vercel-icfg-fwnp4f4ps1mnl8jpl96tb57b.aws-us-east-1.turso.io`.
+  - This app's own traps: keep related columns in step (`players` text with its min and max, a
+    sub-game's own). Never delete a game this way, as Remove (below) also removes its files.
+- **The owner edits and moves games in one sheet** (`EditGameSheet`, #456; `editGame` and
+  `moveGame`, `api/_resolvers/`).
+  - Any game, on the wishlist, Coming Soon or in the collection, takes the pencil and bin
+    (`removeGame`). Its Where switch moves it on, never back. That is wishlist to Coming Soon to the
+    collection, or the wishlist straight to the collection.
+  - Nobody picks a heading. The wishlist section and the collection group follow from players,
+    minutes and keywords (`api/_lib/section.ts`).
+  - Arrives is an ISO date in the `arriving` column (an older label still shows as written).
+  - Any game can have a long description (Generate, `draftWriteUp`). Generate also writes a one-line
+    `short` of 60 to 78 characters into the sheet's Short description field, unsaved until Save.
+  - Any game can have a rulebook (Find, the fill-in run, then Approve).
+  - Neither Generate nor Find runs unless the owner taps it. Both run on the site's own function
+    (`api/_fillInServer.ts`, `fillInWork`), never a workflow.
+  - A game moved from the wishlist has no score pad (its tool ideas are the collection's).
+  - A game moved from the wishlist always has served box art. That is the one its row had in the
+    store, or BoardGameGeek's full-size picture (never the `image` thumbnail). BoardGameGeek's is
+    fetched and stored when the game moves, in the move's own UPDATE. It is cut as `npm run box-art`
+    cuts an unpinned cover (`api/_lib/coverArt.ts`, sharp).
+  - `scripts/index-files.ts` refuses a shelf game without art.
+- **The fill-in run's server never opens a stranger's PDF before Approve** (#503).
+  - Find fetches it through `api/_lib/safeFetch.ts` (https and port 443, no private addresses, a
+    size cap). It stores it at `fill-in/<game>/<nonce>.pdf`, and the owner's browser draws the pages
+    (`useRulebookPages`).
+  - Approve then checks its hash and indexes it.
+  - A new use of that PDF on the server needs its own decision.
+- **Remove deletes a game** (`removeGame`, `api/_resolvers/removal.ts`). It deletes every row that
+  is the game's own in one batch, then its files in Blob. The files go on production only, as the
+  store is shared with the previews.
+  - A new table keyed by a game's id goes into that removal too, as `write_up_drafts` does. So does
+    a new kind of file named for a game. Both go under its conditional guard. Otherwise Remove
+    leaves it behind, and `index files` refuses a file no row names.
+  - Don't leave out a table that references `games`. Every Remove of a game with a row there would
+    fail on the foreign key.
+  - A table keyed by one of those rows goes too, before it (`play_players`, by `plays`).
+- **The play log is the owner's alone** (#627, `api/_resolvers/plays.ts`).
+  - Its operations all call `requireAdmin`, the reads included. Its page (`/plays`) and a pop-up's
+    line show only for her.
+  - None of it is in the games answer. That answer is the same for every caller, and the service
+    worker keeps it.
+  - Its names are her friends'. So they travel only as GraphQL variables (Sentry collects none), and
+    no error message repeats one.
+- **A game night poll's link is its capability** (#291, `/poll/<16 hex>`).
+  - `vercel.json` sends it no referrer and asks search engines to skip it (`X-Robots-Tag`).
+  - `vercel.json` also rewrites it to `poll.html`, a copy of `index.html`'s head that says "Game
+    Room Poll" in a link preview. The preview reads the raw HTML. `pollHtml.test.ts` keeps the two
+    in step.
+  - `routes.ts` names its traces `/poll/:id`, and `utils/emailedLinks.ts` takes the id out of
+    analytics, spans and logs.
+  - The poll's tables (`polls`, `poll_ballots`, `poll_games`) name no `games` id, which is why
+    Remove leaves them be. A poll holds its games as slugs, and the page drops one the collection no
+    longer has.
+  - Three things are the owner's decision. Nothing deletes a closed poll's rows (no sweep). The
+    owner can remove nothing from a poll. Nothing in one is rate-limited or capped, the
+    BoardGameGeek search included.
+- **TypeScript 7 runs beside the TypeScript 6 API.** TS 7 (the native compiler) has no JavaScript
+  API. typescript-eslint, type-coverage and dependency-cruiser load that API through
+  `require('typescript')`. So `@typescript/native` aliases `typescript@7` and `typescript` aliases
+  `@typescript/typescript6`. Which `tsc` wins can change on any `npm install`. Drop the aliases once
+  all three support TS 7.
+- **`patches/` holds a `patch-package` fix** (on `postinstall`). It marks as handled pdf.js's first
+  request for a PDF, when that fails before the worker asks for its headers. One started during a
+  navigation does. Delete the patch once upstream fixes it. A release it no longer fits fails to
+  patch, which fails CI's install.
+- **Owner mutations must be JSON.** CSRF protection is Better Auth's session cookie's SameSite=Lax,
+  then the JSON media type (`api/_lib/json.ts`). A cross-site form can't send that type without a
+  preflight.
+  - Every POST to `/api/graphql` must be JSON, checked on the headers as they arrived
+    (`api/_api.ts`).
+  - Yoga's CSRF plugin refuses a GET without its header, only a query is served over GET, and CORS
+    stays off.
+  - `/api/auth/*` is Better Auth's (`api/_auth.ts`), ahead of that gate. It checks the Origin of
+    every POST itself, and answers only the routes the app uses.
+- **Previews sign in through production** (Better Auth's OAuth proxy). Only production holds
+  `GOOGLE_CLIENT_SECRET`. `scripts/check-auth-env.ts` fails a deploy whose sign-in settings are
+  missing or misplaced.
+- **Emailed links never change state on a GET.** Mail scanners follow every URL. So approve and deny
+  links open app pages that only read until their button sends the mutation.
+- **The database's shape changes only through migrations** (its data changes by direct edit, above).
+  Edit `api/_db/schema.ts`, then `npm run db:generate` and commit `drizzle/`.
+  - Vercel's build applies them once the app has built (`vercel.json`'s `buildCommand`). It applies
+    production's only from main's code, and preview's from every PR's preview. Those all share the
+    preview database; `scripts/db-migrate.ts` says what that risks.
+  - A migration has to work with the code already deployed. The exception is one whose PR says it
+    accepts a minute or two of errors.
+  - Each database records its environment, and a deploy refuses another's
+    (`api/_db/environment.ts`). A deploy with no database configured fails.
+- **The client's GraphQL documents are generated**, and go out as plain strings: no GraphQL library
+  in the browser bundle.
+- **Report errors through `src/client/sentry.ts`, never `@sentry/react`.** It queues what comes
   before the SDK loads, after the first paint. A static import of Sentry puts it back in every
   visit's bundle, and fails the build.
-- **The chat's caps fail closed** (the only paid API anyone can call): its count of questions a
-  day and its spend in dollars (`api/_lib/spend.ts`, per month with a daily ceiling); every other
-  rate limiter fails open. The owner's write-up drafts (`api/_resolvers/writeUps.ts`) have no cap
-  in the app, by the owner's decision: the Console's spend cap is theirs.
+- **The chat's caps fail closed**, as it is the only paid API anyone can call. They are its count of
+  questions a day and its spend in dollars (`api/_lib/spend.ts`, per month with a daily ceiling).
+  Every other rate limiter fails open. The owner's write-up drafts (`api/_resolvers/writeUps.ts`)
+  have no cap in the app, by the owner's decision. The Console's spend cap is theirs.
 - **`api/_lib/rulesAssistant.ts` and `api/_lib/writeUp.ts` import no module of their own but
-  types**: the evals and scripts run them as TypeScript under Node, which doesn't map a `.js`
-  import to its `.ts` file. So `writeUp.ts` writes the section rules again, held to `collectionRules.ts`'s by a
-  property test.
-- **`eval.yml`'s one required job grades four evals**, the rules chat's, the write-up drafts', the
-  tool suggestions' and the generated cards', each only when its own paths change (its `eval-should-grade.mjs` step
-  lists them): a new input to any prompt goes on its list, or a change to it is never graded.
-- **The service worker is blocked in e2e** (`serviceWorkers: 'block'`), as requests it answers
-  never reach `page.route`; only `e2e/offline.spec.ts` lets it run, its `goOffline` checking
-  that `setOffline` cut the worker's own fetches too.
+  types.** The evals and scripts run them as TypeScript under Node, which doesn't map a `.js` import
+  to its `.ts` file. So `writeUp.ts` writes the section rules again. A property test holds them to
+  `collectionRules.ts`'s.
+- **`eval.yml`'s one required job grades four evals**: the rules chat's, the write-up drafts', the
+  tool suggestions' and the generated cards'. It grades each only when its own paths change, which
+  its `eval-should-grade.mjs` step lists. A new input to any prompt goes on its list, or a change to
+  it is never graded.
+- **The service worker is blocked in e2e** (`serviceWorkers: 'block'`), as requests it answers never
+  reach `page.route`. Only `e2e/offline.spec.ts` lets it run. Its `goOffline` checks that
+  `setOffline` cut the worker's own fetches too.
 - **Tests that run git must not inherit the hooks' `GIT_*` variables**, or they act on this
-  repository: pre-push unsets them, and such a test strips them itself
+  repository. Pre-push unsets them, and such a test strips them itself
   (`.github/scripts/eval-should-grade.test.mjs`).
-- **The function is a bundle the build command writes** (`npm run build`, `vite build --app`),
-  which Vercel then compiles `api/graphql.ts` against and traces: it runs the build command
-  before compiling functions, an order from its own code rather than its docs. A package the
-  bundle can't hold (a native addon) goes in `API_EXTERNALS` (vite.config.ts). The build fails
-  on an import left to Node but a built-in or one of those; on a free `__dirname` or
-  `__filename`, or a require of a computed path or of anything else, in the bundle's code; and on
-  a package of `LAZY_PACKAGES` (the Anthropic SDK, Better Auth) in a chunk every start
-  loads: each is reached only by an `import()`, so nothing a start loads may import one, or
-  `api/_auth.ts`, statically. `apiBundle.test.ts` loads the bundle beside only
-  `API_EXTERNALS` and checks its answers and spans.
-- **The schema reaches the function only through `vercel.json`'s `includeFiles`**, read from the
-  working directory (not beside the code, which runs from the bundle).
-- **The files are in Vercel Blob, their text in the database** (#384): rulebooks at
-  `rules/<key>.pdf` (a stable path; the upload refuses to overwrite different bytes without
-  `--replace`), or `site/rules/<key>.pdf` where the row's `in_site` is set (one the site found
-  itself, #391), box art at `art/<id>-<hash>.webp`. `npm run upload-files`, then Index files
-  (`index-files.yml`, or `npm run index-files -- preview`) records each rulebook's size, hash
-  and text (`rulebook_text`) and each game's art path and hash, after the text-quality check; the
-  games answer carries addresses, sizes and hashes, never the text, and the page and worker read
-  the files from it. A scan first gets `npm run rules-text-layer -- <folder>` (its OCR text
-  layer); the quality check's allowlists, in `scripts/rules-text-quality.ts`, stay short, with a
-  reason for each. The evals read the **preview** database (a read-only token), so re-run them by
-  hand after indexing there. Never put `BLOB_READ_WRITE_TOKEN` in client code or an answer
-  (`api/_lib/blobFiles.ts` takes only the store's id from it; `scripts/check-blob-env.ts` fails a
-  production or preview build whose token is missing or misshapen). `upload-files --replace`
-  changes what production serves at once: run Index files for production right after.
-- **The service worker prunes only against an answer that carries hashes**, so an answer saved
-  before the files moved, or before they were indexed, deletes nothing; a PDF saved at
-  `/rules/<key>.pdf` before the move still reads under its Blob address while its hash matches.
-  It answers for the store's host only for `rules/*.pdf`, `site/rules/*.pdf` and `art/*.webp`. e2e serves stand-ins
-  from `e2e/fixtures/` at the same paths on the preview's own origin (`e2e/fixtures/files.ts`).
-- **`api` and `src` can't import each other, and `sw.ts` imports no module the app also
-  imports.** Values both sides need are written twice, kept in step by tests; the API's shapes
-  reach `src` only through codegen reading `api/_schema.graphql`.
-- **The games query is the one API request the service worker answers**, so in WebKit the e2e
-  stubs can't reach the worker's fetch of it: `offline.spec.ts` stubs it inside the worker.
-- **Colours are tokens, never literals**: `--color-*` in `src/index.css`'s `@theme`, redefined
-  for dark, used as classes (`text-text2`, a tint by modifier: `bg-gold/12`).
-  `e2e/theme.spec.ts` holds both themes to AA. Messages use `Notice`, not a one-off coloured
-  box. Focus is handed over by `data-focus-target`, never a class (`src/client/focus.ts`).
+- **The function is a bundle the build command writes** (`npm run build`, `vite build --app`).
+  Vercel then compiles `api/graphql.ts` against it and traces it. Vercel runs the build command
+  before compiling functions, an order from its own code rather than its docs.
+  - A package the bundle can't hold (a native addon) goes in `API_EXTERNALS` (vite.config.ts).
+  - The build fails on:
+    - an import left to Node, except a built-in or a package in `API_EXTERNALS`;
+    - a free `__dirname` or `__filename` in the bundle's code;
+    - a require there of a computed path, or of anything except those two;
+    - a package of `LAZY_PACKAGES` (the Anthropic SDK, Better Auth) in a chunk every start loads.
+  - Each of `LAZY_PACKAGES` is reached only by an `import()`. So nothing a start loads may import
+    one, or `api/_auth.ts`, statically.
+  - `apiBundle.test.ts` loads the bundle beside only `API_EXTERNALS` and checks its answers and
+    spans.
+- **The schema reaches the function only through `vercel.json`'s `includeFiles`.** It is read from
+  the working directory, not beside the code, which runs from the bundle.
+- **The files are in Vercel Blob, their text in the database** (#384).
+  - Rulebooks are at `rules/<key>.pdf`, a stable path. The upload refuses to overwrite different
+    bytes without `--replace`. One the site found itself (#391) is at `site/rules/<key>.pdf`, and
+    its row's `in_site` is set. Box art is at `art/<id>-<hash>.webp`.
+  - Run `npm run upload-files`, then Index files (`index-files.yml`, or
+    `npm run index-files -- preview`). After the text-quality check, Index files records each
+    rulebook's size, hash and text (`rulebook_text`). It also records each game's art path and hash.
+  - The games answer carries addresses, sizes and hashes, never the text. The page and worker read
+    the files from it.
+  - A scan first gets `npm run rules-text-layer -- <folder>` (its OCR text layer).
+  - The quality check's allowlists, in `scripts/rules-text-quality.ts`, stay short, with a reason
+    for each.
+  - The evals read the **preview** database (a read-only token), so re-run them by hand after
+    indexing there.
+  - Never put `BLOB_READ_WRITE_TOKEN` in client code or an answer. `api/_lib/blobFiles.ts` takes
+    only the store's id from it. `scripts/check-blob-env.ts` fails a production or preview build
+    whose token is missing or misshapen.
+  - `upload-files --replace` changes what production serves at once: run Index files for production
+    right after.
+- **The service worker prunes only against an answer that carries hashes.** So an answer saved
+  before the files moved, or before they were indexed, deletes nothing.
+  - A PDF saved at `/rules/<key>.pdf` before the move still reads under its Blob address while its
+    hash matches.
+  - The worker answers for the store's host only for `rules/*.pdf`, `site/rules/*.pdf` and
+    `art/*.webp`.
+  - e2e serves stand-ins from `e2e/fixtures/` at the same paths on the preview's own origin
+    (`e2e/fixtures/files.ts`).
+- **`api` and `src` can't import each other, and `sw.ts` imports no module the app also imports.**
+  Values both sides need are written twice, kept in step by tests. The API's shapes reach `src` only
+  through codegen reading `api/_schema.graphql`.
+- **The games query is the one API request the service worker answers.** In WebKit the e2e stubs
+  can't reach the worker's fetch of it, so `offline.spec.ts` stubs it inside the worker.
+- **Colours are tokens, never literals.** They are `--color-*` in `src/index.css`'s `@theme`,
+  redefined for dark, and used as classes (`text-text2`, a tint by modifier: `bg-gold/12`).
+  `e2e/theme.spec.ts` holds both themes to AA. Messages use `Notice`, not a one-off coloured box.
+  Focus is handed over by `data-focus-target`, never a class (`src/client/focus.ts`).
 - **Visual review compares each PR's screenshots with main's** (`visual-review.yml`, from
-  jbhirsh/ci), not with committed images: merging accepts a
-  change. A changed screen fails `Visual changes` on a PR that merges itself, unless it's the
-  owner's own PR and they turned auto-merge on after the table appeared.
+  jbhirsh/ci), not with committed images. Merging accepts a change. A changed screen fails
+  `Visual changes` on a PR that merges itself. The exception is the owner's own PR, when they turned
+  auto-merge on after the table appeared.
 - **Every field resolver is timed into `Server-Timing`** by `api/_resolvers/timed.ts`, wrapped round
-  the schema `createSchema` builds in `api/_resolvers/index.ts`: a resolver added any other way (a
+  the schema `createSchema` builds in `api/_resolvers/index.ts`. A resolver added any other way (a
   second schema, a Yoga plugin) isn't timed.
 - **Every outside call goes through `phase()` where `realDeps()` injects it** (`api/_api.ts`), so
-  it's a span and a `Server-Timing` entry; the services stay free of Sentry, as **nothing the build's
-  scripts or the eval load may import it** (`connection.ts`, `rulesAssistant.ts`, `bggSite.ts`):
-  database spans are added in `api/_db/client.ts`, Claude's by `instrumentClaude` round the client `api/_api.ts` builds.
+  it's a span and a `Server-Timing` entry.
+  - The services stay free of Sentry. **Nothing the build's scripts or the eval load may import it**
+    (`connection.ts`, `rulesAssistant.ts`, `bggSite.ts`).
+  - Database spans are added in `api/_db/client.ts`. Claude's are added by `instrumentClaude`, round
+    the client `api/_api.ts` builds.
 - **Don't mix a filter `dispatch` with `navigate()`** in one handler: the dispatch wins and the
   navigation's params are dropped.
 
 ## Conventions
 
-- **Phone first.** Design a change for a phone (402px, the newest iPhone Pro) before widening
-  it: 44px touch targets (an invisible tap area around a smaller control rather than a bigger
-  box, `tapTargetClass` in `sharedClasses.ts`), the main actions in reach of a thumb, as much
-  on a screen as reads well. Unprefixed classes are the phone's; wider screens add breakpoint
-  variants (`sm:` from 769px, the phone-to-desktop switch, up to `2xl:` from 1081px, in `src/index.css`). The `max-*`
-  variants carried over from the old `max-width` blocks convert when next touched. Show a UI
-  change at phone size in the PR first.
-- **Every style is a Tailwind class** (v4), written on the element; there is no other
-  stylesheet. `src/index.css` holds the `@theme` (Tailwind's own colours, fonts, type scale and
-  the like are dropped, so a class reaches only these, all in px, spacing a 4px step), the dark
-  theme's overrides, and only what no class can reach. Text sizes are px in the class
-  (`text-[13px]`); shadows are `:root` variables the dark theme changes
-  (`shadow-(--shadow-md)`). Class strings components share live in a module beside them
-  (`sharedClasses.ts`, `formClasses.ts`, …), in variables named `…Class` so lint reads them; a
-  child styled by where it sits takes a prop (`small`, `inRow`) or its parent's variant. A
-  class name a test or script finds an element by stays on it, unstyled, listed in
-  `eslint.config.js`'s `HOOK_CLASSES`.
-- **Unit tests live in `src/__tests__/`** (Vitest + React Testing Library, jsdom; a file that needs no DOM starts with `// @vitest-environment node`, which saves about 0.4 s of setup each), a CI
-  helper's or a script's beside it (here instead when it needs the DOM's types, and the eval's,
-  with its other tests), all in one suite and gate. They are pure logic or RTL: no real network,
-  no real browser. Shared fakes are in `src/__tests__/helpers/` (`collection`, the seed's
-  collection through the page's adapter; `wishlist`, the seed's wishlist and the games query's
-  answer; `GamesFixture`, that answer already in, which a component reading the collection
-  needs, as the context's default is empty; `rows`; `testDb`, a fresh migrated database per
-  test; `stubMatchMedia`; `api`, the whole GraphQL API in process over fakes; `graphqlFetch`, a
-  fetch answering the client's operations by name).
-- **End-to-end tests live in `e2e/`** (Playwright, the production build): a real browser,
-  still no real network. Import `test` and `expect` from `./fixtures`, which stubs every
-  `/api/*` call (`stubOperation`, the rules chat as an event stream) and fails a test making an
-  unstubbed one. Wait with web-first assertions, never a timer; a spec may import `src/data`,
-  nothing else from the app. A new user-facing flow gets a test here, a phone flow in
-  `e2e/phone.spec.ts`, and a new page or state a visual scenario (`e2e/visual.ts` says how).
-- **Pure utilities stay pure.** `src/utils/` and `src/context/filterReducer.ts` have no side
-  effects (no network, storage or clock), so they test directly; dependency-cruiser checks only
-  what they import.
-- **A module only a command-line caller loads is an `entry` in `knip.jsonc`** (as the GIF
-  scenarios are), never tagged `@public`.
+- **Phone first.** Design a change for a phone (402px, the newest iPhone Pro) before widening it.
+  Show a UI change at phone size in the PR first.
+  - Touch targets are 44px. Put an invisible tap area around a smaller control rather than a bigger
+    box (`tapTargetClass` in `sharedClasses.ts`).
+  - Keep the main actions in reach of a thumb, and as much on a screen as reads well.
+  - Unprefixed classes are the phone's, and wider screens add breakpoint variants (in
+    `src/index.css`). `sm:` is from 769px, the phone-to-desktop switch, and they go up to `2xl:`
+    from 1081px.
+  - The `max-*` variants carried over from the old `max-width` blocks convert when next touched.
+- **Every style is a Tailwind class** (v4), written on the element. There is no other stylesheet.
+  - `src/index.css` holds the `@theme`, the dark theme's overrides, and only what no class can
+    reach. Tailwind's own colours, fonts, type scale and the like are dropped, so a class reaches
+    only the `@theme`'s. They are all in px, spacing a 4px step.
+  - Text sizes are px in the class (`text-[13px]`). Shadows are `:root` variables the dark theme
+    changes (`shadow-(--shadow-md)`).
+  - Class strings components share live in a module beside them (`sharedClasses.ts`,
+    `formClasses.ts`, …). Their variables are named `…Class` so lint reads them.
+  - A child styled by where it sits takes a prop (`small`, `inRow`) or its parent's variant.
+  - A class name a test or script finds an element by stays on it, unstyled, listed in
+    `eslint.config.js`'s `HOOK_CLASSES`.
+- **Unit tests live in `src/__tests__/`** (Vitest + React Testing Library, jsdom), all in one suite
+  and gate. They are pure logic or RTL: no real network, no real browser.
+  - A file that needs no DOM starts with `// @vitest-environment node`, which saves about 0.4 s of
+    setup each.
+  - A CI helper's or a script's test is beside it. It is here instead when it needs the DOM's types.
+    The eval's is here too, with its other tests.
+  - Shared fakes are in `src/__tests__/helpers/`:
+    - `collection`: the seed's collection through the page's adapter;
+    - `wishlist`: the seed's wishlist and the games query's answer;
+    - `GamesFixture`: that answer already in. A component reading the collection needs it, as the
+      context's default is empty;
+    - `rows`;
+    - `testDb`: a fresh migrated database per test;
+    - `stubMatchMedia`;
+    - `api`: the whole GraphQL API in process over fakes;
+    - `graphqlFetch`: a fetch answering the client's operations by name.
+- **End-to-end tests live in `e2e/`** (Playwright, the production build): a real browser, still no
+  real network.
+  - Import `test` and `expect` from `./fixtures`. It stubs every `/api/*` call (`stubOperation`, the
+    rules chat as an event stream). It fails a test making an unstubbed one.
+  - Wait with web-first assertions, never a timer. A spec may import `src/data`, nothing else from
+    the app.
+  - A new user-facing flow gets a test here, and a phone flow gets one in `e2e/phone.spec.ts`. A new
+    page or state gets a visual scenario (`e2e/visual.ts` says how).
+- **Pure utilities stay pure.** `src/utils/` and `src/context/filterReducer.ts` have no side effects
+  (no network, storage or clock), so they test directly. Only what they import is checked, by
+  dependency-cruiser.
+- **A module only a command-line caller loads is an `entry` in `knip.jsonc`** (as the GIF scenarios
+  are), never tagged `@public`.
