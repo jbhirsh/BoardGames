@@ -1,35 +1,32 @@
-// What the crawl finds beyond pop-ups (ci#362): a panel a control reveals, the
-// tabs inside it, and short flows (Start, then See results). Synced into each
-// app beside crawl.ts, which calls it as pass 4 and hands it what it needs
-// (`Core`), so the two files import nothing from each other at run time.
+// What the crawl finds beyond pop-ups (ci#362): panels, their tabs, and short flows. It is synced
+// beside crawl.ts, which calls it as pass 4 and passes `Core`. So neither imports the other at run
+// time.
 //
-//   Panels. A click that leaves a new visible named `section` or `region`
-//   (an `aria-label` on it) is a panel, recorded as `region:<name>`. Only the
-//   difference from before the click counts, so a page's own regions never
-//   stand for one.
-//   Tabs. Inside a panel only, every button that is not selected in a named
-//   `tablist`, `radiogroup` or group of `aria-pressed` buttons is clicked
-//   once, and counts when its selected state flips: `tab:<name>`.
-//   Flows. A button on the page that opens nothing but changes it, and whose
-//   name says it moves a flow on (FLOW), is clicked after every empty number
-//   field got one sample value: `step:<name>`, up to FLOW_DEPTH deep.
-//   More pages. A route with a panel, tab or flow is visited on up to
-//   MAX_PAGES_PER_ROUTE pages, each key starting `page:<last path segment>`
-//   after the first, so each game's own page gets its own shots.
-//
-// A control named like UNSAFE (crawl.ts) is never clicked. Nothing here waits
-// for a time: a click waits for the page's own change (a condition wait whose
-// limit only decides "nothing changed").
+// No timers: a click waits for the page's own change.
 
 import { keyOf } from './keys.ts';
 import type { Offered, Open, Page, Step } from './keys.ts';
 
+/**
+ * A panel is a new visible `section` or `region` with an `aria-label` (`region:<name>`); only the
+ * difference counts. A control named like crawl.ts's UNSAFE is never clicked.
+ */
 const PANELS = 'section[aria-label], [role="region"][aria-label]';
+/**
+ * Tabs, only inside panels: unselected buttons in a `tablist`, `radiogroup` or `aria-pressed`
+ * group, counted when selected: `tab:<name>`.
+ */
 const TABS = `[role="tab"], [role="radiogroup"][aria-label] [role="radio"], [role="group"][aria-label] button[aria-pressed]`;
-/** Buttons that move a flow on: a name, never an app's setting. */
+/**
+ * Buttons that move a flow on: a name, never an app's setting. Flows only change the page, after
+ * filling empty number fields: `step:<name>`, to FLOW_DEPTH.
+ */
 const FLOW = /^(start|begin|see results|finish)$/i;
 const FLOW_DEPTH = 3;
-/** Pages of one route visited when the route has a panel, a tab or a flow. */
+/**
+ * Pages of one route visited when the route has a panel, a tab or a flow. `everyPage` visits all;
+ * keys get `page:<segment>` after the first.
+ */
 export const MAX_PAGES_PER_ROUTE = 12;
 /** How long a click waits for the page to change: a limit, never the success path. */
 const CHANGE_LIMIT_MS = 1500;
@@ -81,7 +78,7 @@ const SHAPE = `(() => {
   ]);
 })()`;
 
-/** The page's enabled buttons that move a flow on, each once by name: its name and its place among the visible buttons. */
+/** The page's enabled flow buttons, each once by name, with its place among visible buttons. */
 const flowButtons = (): string => `(() => {
   const visible = ${VISIBLE};
   const label = ${LABEL};
@@ -154,7 +151,7 @@ export interface Core {
   /** puts the page where `steps` lead from a fresh load of the path */
   replayTo(steps: Step[]): Promise<void>;
   /** the page's visible controls that open something: name and look-alike signature, in locator order */
-  triggers(): Promise<{ name: string }[]>;
+  triggers(): Promise<{ name: string; sig: string }[]>;
   /** clicks the nth of them */
   clickTrigger(nth: number): Promise<void>;
   /** the same-origin paths linked from the page as it is */
@@ -168,7 +165,10 @@ export interface Where {
   path: string;
   /** opens before anything the pass finds, outermost first (an extra page's `page:` entry) */
   base: Open[];
-  /** the body triggers to click: the ones the pop-up pass, which has already skipped the unsafe, saw open nothing */
+  /**
+   * the body triggers to click, by place in `Core.triggers`. On a route's first page, those the pop-up
+   * pass saw open nothing; it already skipped the unsafe.
+   */
   only: Set<number>;
 }
 
@@ -176,19 +176,18 @@ export interface Where {
 const fresh = (before: string[], now: string[]): string[] => [...new Set(now)].filter((n) => !before.includes(n));
 
 /**
- * Pass 4 on one page: the panels its controls open, each panel's tabs, and
- * the page's flows. Returns the paths it found linked inside a panel or a
- * tab, for the crawl to load, and whether it found anything.
+ * Pass 4 on one page: panels, their tabs and flows. Returns paths linked inside a panel or tab, for
+ * the crawl, and whether it found anything.
  *
- * @param page the page
+ * @param page
  * @param core what crawl.ts gives
- * @param at the page and what to look at
+ * @param at page and targets
  */
 export async function panelPass(
   page: Page,
   core: Core,
   at: Where,
-): Promise<{ found: boolean; links: string[]; openers: Set<number> }> {
+): Promise<{ found: boolean; links: string[]; openers: Set<number>; triggers: { name: string; sig: string }[] }> {
   const links: string[] = [];
   const openers = new Set<number>();
   let found = false;
@@ -211,7 +210,7 @@ export async function panelPass(
     try {
       await core.clickTrigger(nth);
     } catch {
-      // Another page of the route may lack the control, or have it covered: the page is put back as it was.
+      // Another route page may lack or cover the control: the page is restored.
       await core.replayTo([]);
       continue;
     }
@@ -263,7 +262,7 @@ export async function panelPass(
     await core.replayTo([]);
   }
   await flows(page, core, [], [], 0, mark);
-  return { found, links, openers };
+  return { found, links, openers, triggers: all };
 }
 
 /** Walks the buttons that move a flow on, from the state `steps` lead to. */
