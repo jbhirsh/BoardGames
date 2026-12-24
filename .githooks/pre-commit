@@ -1,11 +1,9 @@
 #!/bin/sh
-# Fast local sensors before a commit — the static half of CI, so failures
-# surface here instead of after a push. eslint is cached (under node_modules,
-# already gitignored) so unchanged-file runs are near-instant.
+# Fast local checks before a commit, the static half of CI. eslint is cached under node_modules,
+# so unchanged files are near-instant.
 #
-# No-op in CI: the CI jobs run these as explicit steps, and the semgrep/claude
-# autofix agents (which `npm ci`, then commit) do their own validation — the
-# hook must not fire inside their commits.
+# No-op in CI: CI runs these as steps, and the semgrep/claude autofix agents validate their
+# own commits. The hook must not fire inside them.
 [ -n "$CI" ] && exit 0
 
 set -e
