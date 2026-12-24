@@ -7,12 +7,13 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { CARD_KINDS, gameCards, games, rulebooks, subGames } from '../_db/schema.js';
 import { WRITE_UP_PLACES, sourceOf } from '../_db/writeUpStore.js';
 import { cardsFrom, type DraftKind, type Dropped } from '../_lib/cardDraft.js';
+import { longLines, type LongLine } from '../_lib/cardWriting.js';
 import { storedCard } from '../_lib/storedCard.js';
 import { ApiError } from './errors.js';
 import { asApiError, writeUpGame, type WriteUpDeps } from './writeUps.js';
 
-/** The most a card's JSON may hold: a setup card of 40 lines with quotes is about 10 000. */
-export const MAX_CARD_CHARS = 30_000;
+/** The most a card's JSON may hold. 80 lines and quotes of 400 characters are about 70 000. */
+export const MAX_CARD_CHARS = 80_000;
 
 /** A card as the owner's sheet reads it. */
 export interface CardAnswer {
@@ -22,6 +23,8 @@ export interface CardAnswer {
   status: 'draft' | 'approved';
   /** The card as JSON text. */
   body: string;
+  /** The lines over a writing limit (cardWriting.ts). Found on each read, so an edited line counts. */
+  tooLong: LongLine[];
   updatedAt: number;
 }
 
@@ -30,6 +33,7 @@ const answerOf = (row: typeof gameCards.$inferSelect): CardAnswer => ({
   kind: row.kind,
   status: row.status,
   body: JSON.stringify(row.body),
+  tooLong: longLines(row.kind, row.body),
   updatedAt: row.updatedAt,
 });
 
@@ -71,7 +75,7 @@ async function partOf(db: LibSQLDatabase, gameId: string, part: unknown): Promis
 
 /** `text` parsed, if it is a JSON object within MAX_CARD_CHARS, or INVALID_CARD. */
 function bodyOf(text: string): object {
-  const refused = new ApiError(400, 'The card must be a JSON object of at most 30 000 characters.', {
+  const refused = new ApiError(400, 'The card must be a JSON object of at most 80 000 characters.', {
     code: 'INVALID_CARD',
   });
   if (text.length > MAX_CARD_CHARS) throw refused;

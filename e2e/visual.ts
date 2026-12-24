@@ -26,6 +26,8 @@ import {
   SCOREBOARD,
   SCORING,
   SCORING_LAID_OUT,
+  LONG_MARK,
+  SCORING_LONG,
   SCORING_QUOTES,
   SETUP,
   SETUP_LAID_OUT,
@@ -1823,17 +1825,22 @@ async function cardsReview(page: Page, calculator: unknown, open?: string) {
   await settle(page);
 }
 
-/** The review sheet with a rule citing four quotes: the second beside it, the other two folded (#594). */
+/** The review sheet: a rule citing four quotes, two of them folded (#594), then one marked too long (#696). */
 async function cardsReviewQuotes(page: Page) {
-  const parts = allParts(SCOREBOARD, 'draft').map((c) =>
-    c.kind === 'scoring' ? owned('scoring', SCORING_QUOTES, 'draft') : c,
-  );
+  const rules = [
+    SCORING_QUOTES.rules[0]!,
+    { ...SCORING_LONG.rules[0]!, id: 'r2' },
+    { ...SCORING_QUOTES.rules[1]!, id: 'r3' },
+  ];
+  const scoring = { ...owned('scoring', { rules }, 'draft'), tooLong: [{ ...LONG_MARK[0]!, line: 'r2' }] };
+  const parts = allParts(SCOREBOARD, 'draft').map((c) => (c.kind === 'scoring' ? scoring : c));
   const sheet = await cardsEdit(page, parts);
   await sheet.getByRole('button', { name: 'Review', exact: true }).click();
   const review = page.getByRole('dialog', { name: 'Review cards for Lost Cities' });
   await expect(review).toBeVisible();
   await review.getByRole('button', { name: /^Scoring Rules/ }).click();
   await expect(review.getByText('2 more quotes')).toBeVisible();
+  await expect(review.getByText(LONG_MARK[0]!.note)).toBeVisible();
   await settle(page);
 }
 

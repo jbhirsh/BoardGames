@@ -52,6 +52,25 @@ describe('partStatus', () => {
     });
   });
 
+  it('says how many lines are too long, in amber, unless a quote was not found', () => {
+    expect(partStatus('scoring', part('scoring', 'draft', scoring(12)), 0, 3)).toEqual({
+      tone: 'warn',
+      mark: 'alert',
+      text: 'Draft: 12 rules, 3 too long',
+    });
+    expect(partStatus('scoring', part('scoring', 'draft', scoring(12)), 1, 3).text).toBe(
+      'Draft: 12 rules, 1 quote not found',
+    );
+  });
+
+  it('says nothing of the long lines of an approved part, which the owner kept', () => {
+    expect(partStatus('scoring', part('scoring', 'approved', scoring(12)), 0, 3)).toEqual({
+      tone: 'ok',
+      mark: 'check',
+      text: 'Approved: 12 rules',
+    });
+  });
+
   it('says a draft was written and every quote found, with an amber dot', () => {
     expect(partStatus('setup', part('setup', 'draft', setup(7)), 0)).toEqual({
       tone: 'warn',

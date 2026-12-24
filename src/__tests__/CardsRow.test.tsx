@@ -33,7 +33,13 @@ const HOWTO = JSON.stringify({
   lines: [{ id: 'h', section: 'goal', text: 'Win.', counts: null, level: null, ...SRC }],
 });
 const CUSTOM = JSON.stringify({ type: 'needs-custom', reason: 'Sets are scored each round.', sources: [] });
-const card = (kind: string, status: 'draft' | 'approved', body: string) => ({ kind, status, body, updatedAt: 1 });
+const card = (kind: string, status: 'draft' | 'approved', body: string) => ({
+  kind,
+  status,
+  body,
+  tooLong: [],
+  updatedAt: 1,
+});
 
 const target = {
   ...fromWishlist({

@@ -44,7 +44,7 @@ const BOARD = {
 
 const owner = (kind: CardKind, status: 'draft' | 'approved', body: object | string): OwnerCard => {
   const text = typeof body === 'string' ? body : JSON.stringify(body);
-  return { kind, status, body: text, card: readCard(kind, text) };
+  return { kind, status, body: text, card: readCard(kind, text), tooLong: [] };
 };
 const drafts = (calculator: object = BOARD) => [
   owner('setup', 'draft', SETUP),

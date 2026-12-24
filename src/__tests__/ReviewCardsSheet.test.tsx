@@ -104,7 +104,7 @@ const CUSTOM = { type: 'needs-custom', reason: 'Scores multiply per color.', ...
 
 const owner = (kind: CardKind, status: 'draft' | 'approved', body: object | string): OwnerCard => {
   const text = typeof body === 'string' ? body : JSON.stringify(body);
-  return { kind, status, body: text, card: readCard(kind, text) };
+  return { kind, status, body: text, card: readCard(kind, text), tooLong: [] };
 };
 const all = (calculator: object, status: 'draft' | 'approved' = 'draft') => [
   owner('setup', status, SETUP),
@@ -197,6 +197,81 @@ describe('what each part says under its name', () => {
     const line = within(part(sheet, 'Setup')).getByText('Approved: 1 step');
     expect(line.closest('span.flex')).toHaveClass('text-ok-fg');
     expect(within(part(sheet, 'Score Calculator')).getByText('Approved: Scoreboard')).toBeVisible();
+  });
+});
+
+describe('a sentence that is too long', () => {
+  const FACTS = {
+    ...SETUP,
+    starter: { text: 'The youngest player goes first.', ...SRC },
+    startingTeam: { text: 'The oldest team goes first.', ...SRC },
+  };
+  const NOTE = '28 words, over 20';
+  const long = (kind: CardKind, body: object, lines: string[]) => ({
+    ...owner(kind, 'draft', body),
+    tooLong: lines.map((line) => ({ line, note: NOTE })),
+  });
+  /** The words of the line each mark is under. */
+  const marked = (region: HTMLElement) =>
+    within(region)
+      .queryAllByText(NOTE)
+      .map((mark) => mark.parentElement!.textContent.split(NOTE)[0]);
+
+  it('is marked in amber under its own line, in each part', () => {
+    const cards = [
+      long('setup', FACTS, ['a', 'starter', 'startingTeam']),
+      long('scoring', SCORING, ['r']),
+      owner('calculator', 'draft', BOARD),
+      long('howto', HOWTO, ['h2']),
+    ];
+    const sheet = review(cards);
+    for (const [name, lines] of [
+      ['Setup', ['Deal 5 tiles.', 'The youngest player goes first.', 'Starting teamThe oldest team goes first.']],
+      ['Scoring Rules', ['A row is 2 points']],
+      ['How to play', ['Take tiles from one factory.']],
+    ] as const) {
+      open(sheet, name);
+      expect(marked(part(sheet, name)), name).toEqual(lines);
+    }
+    for (const mark of within(sheet).getAllByText(NOTE)) expect(mark).toHaveClass('text-warn-fg');
+  });
+
+  it('counts the lines under the part’s name, a line with two problems once', () => {
+    const two = long('howto', HOWTO, ['h1', 'h2']);
+    two.tooLong.push({ line: 'h2', note: 'An aside of 9 words, over 8, interrupts it' });
+    const sheet = review([owner('setup', 'draft', SETUP), two]);
+    const line = within(part(sheet, 'How to play')).getByText('Draft: 4 lines, 2 too long');
+    expect(line.closest('span.flex')).toHaveClass('text-warn-fg');
+    expect(within(part(sheet, 'Setup')).getByText('Draft: 1 step')).toBeInTheDocument();
+    open(sheet, 'How to play');
+    // The second note of a line stands a little off the first.
+    const aside = within(sheet).getByText('An aside of 9 words, over 8, interrupts it');
+    expect(aside).toBeVisible();
+    expect(aside).toHaveClass('mt-1');
+    expect(aside.previousElementSibling).toHaveTextContent(NOTE);
+    expect(aside.previousElementSibling).not.toHaveClass('mt-1');
+  });
+
+  it('is in sight when the part opens, when it is for some player counts or for experienced players only', () => {
+    const line = SETUP.lines[0]!;
+    const setup = {
+      ...SETUP,
+      levels: true,
+      lines: [line, { ...line, id: 'b', counts: [3], level: 'experienced' }],
+    };
+    const scoring = { rules: [SCORING.rules[0]!, { ...SCORING.rules[0]!, id: 'r2', counts: [3] }] };
+    const howto = { lines: [HOWTO.lines[0]!, { ...HOWTO.lines[1]!, counts: [3] }] };
+    const sheet = review([long('setup', setup, ['b']), long('scoring', scoring, ['r2']), long('howto', howto, ['h2'])]);
+    for (const name of ['Setup', 'Scoring Rules', 'How to play']) {
+      open(sheet, name);
+      expect(within(part(sheet, name)).getByText(NOTE), name).toBeVisible();
+    }
+  });
+
+  it('does not stop the part from being approved', () => {
+    const sheet = review([long('scoring', SCORING, ['r'])]);
+    open(sheet, 'Scoring Rules');
+    expect(within(sheet).getByRole('button', { name: 'Approve rules' })).toBeEnabled();
   });
 });
 

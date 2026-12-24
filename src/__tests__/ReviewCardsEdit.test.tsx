@@ -44,6 +44,7 @@ const owner = (kind: CardKind, status: 'draft' | 'approved', body: object): Owne
   status,
   body: JSON.stringify(body),
   card: readCard(kind, JSON.stringify(body)),
+  tooLong: [],
 });
 /** The card the first save sent. */
 const sent = () => JSON.parse(String(api.saveCard.mock.calls[0]![2])) as { lines: object[]; rules: { id: string }[] };

@@ -12,6 +12,12 @@ import {
 } from '../data/gameCards';
 import { rateNote } from './generatedPads';
 
+/** A line of a card with a sentence over a writing limit: its id, and what is over ("28 words, over 20"). */
+export interface LongLine {
+  line: string;
+  note: string;
+}
+
 /** One saved part, as these helpers need it. */
 export interface PartView {
   kind: CardKind;
@@ -89,10 +95,10 @@ export interface PartStatus {
 }
 
 /**
- * The folded line under a part's name: written or not, size, lines dropped for unfound quotes
- * (`left`, drafting run only). Or needs a custom calculator.
+ * The folded line under a part's name: written or not, size, or needs a custom
+ * calculator. Counts lines dropped for unfound quotes (`left`, drafting run only) and too long (`long`).
  */
-export function partStatus(kind: CardKind, part: PartView | undefined, left: number): PartStatus {
+export function partStatus(kind: CardKind, part: PartView | undefined, left: number, long = 0): PartStatus {
   if (!part) return { tone: 'warn', mark: 'alert', text: 'Not written' };
   if (!part.card) return { tone: 'warn', mark: 'alert', text: 'Not written: unreadable, discard it' };
   const summary = partSummary(kind, part.card);
@@ -107,6 +113,8 @@ export function partStatus(kind: CardKind, part: PartView | undefined, left: num
   }
   if (left > 0)
     return { tone: 'warn', mark: 'alert', text: `${label}: ${summary}, ${plural(left, 'quote')} not found` };
+  // An approved part's long lines were the owner's to keep.
+  if (long > 0 && !approved) return { tone: 'warn', mark: 'alert', text: `${label}: ${summary}, ${long} too long` };
   return { ...state, text: `${label}: ${summary}` };
 }
 

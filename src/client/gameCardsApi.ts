@@ -9,6 +9,7 @@ import {
   type OwnerCardFragment,
 } from '../gql/graphql';
 import { CARD_KINDS, readCard, type CardKind } from '../data/gameCards';
+import type { LongLine } from '../utils/cardsRow';
 import { request, type Result } from './graphql';
 
 /** What a call comes to: its data, or the API's message and code for why not. */
@@ -28,13 +29,15 @@ export interface OwnerCard {
   body: string;
   /** The card read as its kind; null when the stored text isn't that part's shape. */
   card: ReturnType<typeof readCard>;
+  /** The lines over a writing limit, by their id in the card, and what is over in each. */
+  tooLong: readonly LongLine[];
 }
 
 const cardsOf = (list: readonly OwnerCardFragment[]): OwnerCard[] =>
   list.flatMap((c) => {
     const kind = CARD_KINDS.find((k) => k === c.kind);
     return kind && (c.status === 'draft' || c.status === 'approved')
-      ? [{ kind, status: c.status, body: c.body, card: readCard(kind, c.body) }]
+      ? [{ kind, status: c.status, body: c.body, card: readCard(kind, c.body), tooLong: c.tooLong }]
       : [];
   });
 
