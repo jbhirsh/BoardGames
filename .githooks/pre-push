@@ -1,33 +1,19 @@
 #!/bin/sh
-# Pre-flight before code leaves the machine: the tests that touch what this
-# push changes, plus the production build. `vite build` can fail where
-# `tsc -b` passes (see the #26 extensionless-ESM-import incident that broke
-# production), so building here closes that gap before it reaches CI.
+# Pre-flight before code leaves the machine: tests for what this push changes, plus the production
+# build. `vite build` can fail where `tsc -b` passes (#26 broke production that way).
 #
-# The whole suite under the coverage thresholds is CI's job: run here it took
-# minutes on every push, and a per-file threshold can't be judged on a subset.
-# `vitest related` runs the test files that import a changed code file,
-# directly or not, and any changed test file itself. Files no test reads
-# (docs, workflows, hooks, the e2e suite, the data scripts) need no tests.
-# Anything else runs the whole suite, still without coverage: dependencies
-# and config, but also the files tests read rather than import (the rules
-# text, PDFs and word lists, index.css's theme tokens, vercel.json, the
-# Stryker config, the eval's golden set, the PR template, test fixtures, and
-# the README's screenshot links and e2e/readme.shots.ts, which
-# src/__tests__/readmeShots.test.ts holds equal, and test-fixtures/game-room.fixture.json, the
-# wishlist and collection the tests render).
+# Coverage thresholds are CI's job: the whole suite took minutes here. A per-file threshold
+# can't be judged on a subset.
 #
-# Type coverage (`npm run typecov`, 100%, a CI gate) runs beside the tests and
-# the build, not after them: it only reads the tsconfig projects, so it overlaps
-# them rather than adding to them. It runs on every push, as a type can lose coverage
-# from any code file or config.
+# Type coverage (`npm run typecov`, 100%, a CI gate) runs beside the tests and build. Any code
+# file or config can lower it.
 #
 # No-op in CI (see pre-commit).
 [ -n "$CI" ] && exit 0
 
-# A push of only claude/local-run-* branches (the owner's live review on her Mac: no PR, no CI)
-# skips the slow checks below: pre-commit already ran lint and the type check, and any other
-# branch keeps the full run, so nothing reaches a PR without it. Same lines in all three apps.
+# A push of only claude/local-run-* branches (the owner's live review: no PR, no CI) skips
+# the slow checks. pre-commit already ran lint and type check. Other branches run all, so
+# no PR skips them. Same in all apps.
 refs=$(cat)
 slow=
 for ref in $(printf '%s\n' "$refs" | awk '{print $3}'); do
@@ -42,9 +28,8 @@ typecov_log=$(mktemp)
 typecov_pid=
 trap 'rm -f "$changed" "$typecov_log"; [ -n "$typecov_pid" ] && kill "$typecov_pid" 2>/dev/null || true' EXIT
 
-# Git passes one line per ref being pushed. What changed is what the remote
-# hasn't seen: since its tip when the push builds on it, else (a new branch,
-# or a rebase, whose old tip would bring in all of main's news) since main.
+# Git passes one line per pushed ref. Changes count from the remote tip when the push builds
+# on it. Otherwise (new branch or rebase) from main: the old tip would add main's news.
 pushed=
 while read -r _local_ref local_sha _remote_ref remote_sha; do
   [ "$local_sha" = "$zero" ] && continue # a branch deletion pushes no code
@@ -67,10 +52,8 @@ EOF
 # Only branch deletions: nothing to test or build.
 [ -n "$pushed" ] || exit 0
 
-# Git runs this hook with GIT_DIR and the like pointing at this repository.
-# A test that runs git in a scratch repository would inherit them and act on
-# this one instead (an `init --bare` there once set core.bare on it), so
-# they are cleared before any test runs.
+# Git sets GIT_DIR and the like for this hook. A test's scratch-repo git would act on this repo
+# instead (`init --bare` once set core.bare). So clear them before any test.
 # shellcheck disable=SC2046 # one variable name per word, by design
 unset $(git rev-parse --local-env-vars)
 
@@ -79,6 +62,9 @@ echo "▶ pre-push: type coverage (in parallel)"
 npm run typecov >"$typecov_log" 2>&1 &
 typecov_pid=$!
 
+# `vitest related` runs tests reaching a changed code file. `untested` files need none. Others run
+# the whole suite, as tests read some (rules text, theme CSS, vercel.json, fixtures) without
+# importing. `read`: README links and readme.shots.ts, held equal by a test.
 code='^(src|api|eval|scripts|\.github/scripts)/.+\.(ts|tsx|mts|mjs|js)$'
 untested='^([^/]+\.md|docs/.*|\.github/workflows/.*|\.github/dependabot\.yml|\.githooks/.*|e2e/.*|playwright\.config\.ts|scripts/.*\.(json|md)|index\.html|\.gitignore|\.env\.example)$'
 read='^(README\.md|e2e/readme\.shots\.ts|src/data/(games|wishlist)\.ts)$'
