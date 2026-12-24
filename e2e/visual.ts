@@ -1485,15 +1485,6 @@ async function fillingIn(page: Page) {
  * line ticked, when the card has closed and the button says so.
  */
 group('SETUP', [
-  {
-    name: 'rules-setup-dominion',
-    open: async (page) => {
-      await page.goto('/rules/dominion?p=3');
-      await openSetup(page);
-      await expect(page.getByRole('region', { name: 'Setup for Dominion' })).toBeVisible();
-      await firstPageDrawn(page);
-    },
-  },
   { name: 'rules-setup-dominion-kingdom', open: (page) => openKingdom(page) },
   { name: 'rules-setup-dominion-kingdom-short', open: (page) => openKingdom(page, { short: true }) },
   { name: 'rules-setup-dominion-intrigue-kingdom', open: (page) => openKingdom(page, { intrigue: true }) },

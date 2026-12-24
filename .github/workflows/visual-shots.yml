@@ -4,10 +4,9 @@
 # its own, so a pull request waits for the slower of the two rather than for
 # both in turn.
 #
-# The suite is split across six machines, as one took half an hour or more.
-# The generated shots' crawls have three of their own (the matrix says which),
-# and Playwright's --shard shares the hand-written shots among the other
-# three. Each `part` job uploads its shots, and `shots`, the required check,
+# The suite is split across ten machines, as the generated shots cover every
+# page. Their crawls have seven of their own (the matrix says which), and
+# Playwright's --shard shares the hand-written shots among the other three. Each `part` job uploads its shots, and `shots`, the required check,
 # fails if any part did, joins them (jbhirsh/ci's visual-shots/join), checks
 # the coverage over all of them and uploads them as one run's. The number of
 # parts is written in the matrix, the part's name and the join's `parts`, and
@@ -145,32 +144,44 @@ jobs:
     if: >-
       !cancelled() && needs.scope.result == 'success' &&
       needs.scope.outputs.ui != 'false' && needs.reuse.outputs.reused != 'true'
-    name: Visual Shots part ${{ matrix.part }} of 6
+    name: Visual Shots part ${{ matrix.part }} of 10
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       # Every part runs to its end, so one run shows every failing shot.
       fail-fast: false
       # The generated shots (e2e/coverage/) are one test a project, which
-      # --shard can't divide, so they have parts of their own: the desktop's,
-      # the longest, on two machines (each crawls everything and takes its
-      # slice of the shots), and the phone's on a third. The other three share
-      # the hand-written shots.
+      # --shard can't divide, so they have parts of their own: four for the
+      # desktop's and three for the phone's (each crawls everything and takes
+      # its slice of the shots). The other three share the hand-written shots.
       matrix:
         include:
           - part: 1
             shots: --project=visual-webkit e2e/coverage
-            slice: 1/2
+            slice: 1/4
           - part: 2
             shots: --project=visual-webkit e2e/coverage
-            slice: 2/2
+            slice: 2/4
           - part: 3
-            shots: --project=visual-phone-webkit e2e/coverage
+            shots: --project=visual-webkit e2e/coverage
+            slice: 3/4
           - part: 4
-            shots: --project='visual-*' --grep-invert='generated shots' --shard=1/3
+            shots: --project=visual-webkit e2e/coverage
+            slice: 4/4
           - part: 5
-            shots: --project='visual-*' --grep-invert='generated shots' --shard=2/3
+            shots: --project=visual-phone-webkit e2e/coverage
+            slice: 1/3
           - part: 6
+            shots: --project=visual-phone-webkit e2e/coverage
+            slice: 2/3
+          - part: 7
+            shots: --project=visual-phone-webkit e2e/coverage
+            slice: 3/3
+          - part: 8
+            shots: --project='visual-*' --grep-invert='generated shots' --shard=1/3
+          - part: 9
+            shots: --project='visual-*' --grep-invert='generated shots' --shard=2/3
+          - part: 10
             shots: --project='visual-*' --grep-invert='generated shots' --shard=3/3
     env:
       # 'true' for a mockup: the steps below that aren't the shots skip.
@@ -300,7 +311,7 @@ jobs:
       - name: Join the parts' shots
         uses: jbhirsh/ci/visual-shots/join@main
         with:
-          parts: 6
+          parts: 10
 
       # Does the run shoot everything the app offers (jbhirsh/ci's
       # visual-coverage, ci#317)? It reads what the crawl found and which

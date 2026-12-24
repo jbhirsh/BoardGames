@@ -734,6 +734,7 @@ function RulesPageFor() {
             <button
               className={`${headerButtonClass} ${headerButtonLiveClass}`}
               onClick={() => setWordCheckerOpen((o) => !o)}
+              aria-expanded={wordCheckerOpen}
             >
               {wordCheckerOpen ? 'Close Word Checker' : 'Word Checker'}
             </button>

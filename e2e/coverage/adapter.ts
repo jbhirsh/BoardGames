@@ -63,6 +63,8 @@ export const adapter: Adapter<Page> & { test: typeof test } = {
     await holdTimerClock(page);
   },
   ready,
+  // Every game's page, not a sample of each route (the owner's choice).
+  everyPage: true,
   shoot: async (page, name) => shoot(page, name),
   saved,
 };
