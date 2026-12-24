@@ -1,13 +1,9 @@
-// Opens the rules text the eval answers from (#384): the preview database's
-// `rulebook_text`, read with a read-only token (GitHub secrets
-// TURSO_DATABASE_URL and TURSO_READ_TOKEN), so the eval grades the text the
-// last indexing run wrote there (re-run it by hand after one). The database
-// must record `preview` (api/_db/environment.ts): that check only reads, so
-// it works with a token that cannot write. Locally, DEV_DB_PATH names a
-// development database instead.
+// Opens the eval's rules text (#384): preview's `rulebook_text`, via a
+// read-only token. The eval grades the last indexing run's text, so
+// re-index by hand after changes. Locally, DEV_DB_PATH names a development
+// database.
 //
-// Loads only connection.ts, environment.ts and rulesText.ts, which import
-// nothing of the app's own and no Sentry (the eval runs under plain Node).
+// It loads no app modules or Sentry, since the eval runs under plain Node.
 
 import { connection, open, recordedEnvironment, type Env } from '../api/_db/connection.ts';
 import { checkEnvironment } from '../api/_db/environment.ts';
@@ -22,6 +18,8 @@ export interface OpenedRulesText {
 
 /** Opens the database the environment names, checking it is the preview one, and reads the rules text from it. */
 export async function openRulesText(env: Env): Promise<OpenedRulesText> {
+  // The token is in GitHub secrets TURSO_DATABASE_URL and TURSO_READ_TOKEN. The database must record
+  // `preview` (api/_db/environment.ts). That check only reads, so a read-only token works.
   const conn = connection({
     TURSO_DATABASE_URL: env.TURSO_DATABASE_URL,
     TURSO_AUTH_TOKEN: env.TURSO_READ_TOKEN,

@@ -1,31 +1,13 @@
-// RAG evaluation harness for the AI rules assistant (GitHub issue #23).
-//
-// Runs every entry of a golden set through the real ask-a-question pipeline
-// (eval/ask.ts, on api/_lib/rulesAssistant.ts) once, as production asks it
-// (no temperature), grades each answer (judge entries by Claude,
-// eval/judge.ts), prints a scorecard, writes eval/results.json, and exits
-// nonzero when the pass rate falls below the threshold. An entry whose call
-// or judge failed is an error, counted apart from a fail. One run is the
-// owner's decision: an entry that fails by chance is a question to sharpen.
+// RAG eval for the rules assistant (GitHub issue #23). Runs each golden-set entry once
+// through production's pipeline (ask.ts), no temperature. Exits nonzero below the pass
+// threshold. Errors count apart from fails. One run is the owner's decision: chance failures
+// mean sharpening the question.
 //
 // Usage:
 //   npm run eval                                       # eval/golden-set.json, threshold 0.9
 //   npm run eval -- --file path/to/set.json --threshold 0.8
 //
-// Claude is the owner's plan first (plan.ts). The API, for the answers and the
-// judge alike once the plan is at its limit, is signed in from the
-// environment or .env.local at the repo root: the eval's own
-// ANTHROPIC_API_KEY locally, or in CI workload identity federation
-// (eval.yml), with no key. One client serves the whole run, as a federated
-// sign-in trades the job's token once: the Console refuses the same token
-// twice. It also needs the rules text's database: the preview database's,
-// read with a read-only token (TURSO_DATABASE_URL and TURSO_READ_TOKEN,
-// eval/rulesDb.ts), or DEV_DB_PATH. It first checks that every entry's
-// `sourceQuote` is in that text word for word (eval/quotes.ts), and fails
-// before any model call if not.
-//
-// The run happens only when this file is executed (`node eval/run-eval.ts`);
-// importing it, as its test does, runs nothing.
+// Runs only when executed (`node eval/run-eval.ts`).
 
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'fs';
 import { isAbsolute, resolve } from 'path';
@@ -161,6 +143,8 @@ export async function main(argv: string[], deps: EvalDeps = {}): Promise<number>
     return 1;
   }
 
+  // Judge entries are graded by Claude (judge.ts). Rules text: preview (TURSO_DATABASE_URL, TURSO_READ_TOKEN)
+  // or DEV_DB_PATH.
   const rules = await (deps.openRulesText ?? openRulesText)(process.env);
   try {
     return await grade(options, golden, goldenPath, signIn, rules.reader, deps.plan);
@@ -189,15 +173,13 @@ async function grade(
     `Model: ${RULES_ASSISTANT_MODEL}, judge ${JUDGE_MODEL} (${plan ? 'the plan first' : `signed in by ${signIn}`}), pass threshold ${options.threshold}`,
   );
 
-  // No key passed: the SDK signs in from the environment, by the key or by
-  // workload identity, and keeps the token it gets for every call, the
-  // answers' and the judge's.
+  // The plan (plan.ts) goes first, then the API: ANTHROPIC_API_KEY (.env.local)
+  // or federation (eval.yml). No key passed: the SDK signs in from the
+  // environment and keeps that token. A federated token works only once.
   const api = signIn ? new Anthropic({ maxRetries: CLAUDE_MAX_RETRIES }) : null;
-  // Sign in now, before any answer: a federated sign-in trades the job's
-  // identity token, which lasts only minutes, and a run whose plan reaches its
-  // limit needs the API later. Reading the judge's model (no tokens, no cost)
-  // makes the trade; a failure here stops the run, saying why, rather than
-  // turning every entry into an error.
+  // Sign in now: the identity token lasts minutes, and a capped plan needs the
+  // API later. Reading the judge's model (free) trades it. Failure stops the
+  // run rather than erroring every entry.
   try {
     await api?.models.retrieve(JUDGE_MODEL);
   } catch (err) {
@@ -230,8 +212,7 @@ async function grade(
 
   const summary = summarize(results, options.threshold);
   console.log(`\n${formatScorecard(summary, results)}`);
-  // On the plan, the answers' tokens hold Claude Code's own prompt too, so the tally, which says who
-  // paid, is the line a run prints.
+  // On the plan, tokens include Claude Code's prompt, so print the tally, which says who paid.
   console.log(`\n${plan ? formatTally(plan.tally) : formatUsage(used)}`);
 
   const report = {

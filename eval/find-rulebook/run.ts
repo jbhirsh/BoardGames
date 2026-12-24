@@ -1,23 +1,10 @@
-// The blind rulebook eval (#391): for each game whose rulebook is already
-// indexed, searches as if it were missing (this site and the Blob store's host
-// are blocked as in a real search, scripts/rulebook-sources.json), fetches the
-// copy the search would put up for approval, and compares its text with the
-// stored `rulebook_text`. It counts each game's outcome: found the same
-// rulebook, found the same game's rules in another printing (a short Claude
-// call says so, eval/find-rulebook/sameGame.ts), found none, found a wrong one
-// (eval/find-rulebook/overlap.ts says where the line is), and reports the hit
-// rate: the same file or the same game, which the owner would approve. No gate on the first run: it is the baseline.
+// The blind rulebook eval (#391): searches for each already-indexed rulebook as if missing. It compares the found
+// copy with stored `rulebook_text` and reports the hit rate (same file or game). No gate yet: it is the baseline.
+// Real, paid API calls, about $18 for sixty games: run only by hand with the owner's yes.
 //
-// Real Claude calls with web search, about 30 cents a find and about $18
-// for the sixty games the site holds, so it is run once before the rulebook
-// jobs merge and then only by hand, with the owner's yes: `npm run
-// eval:find-rulebook` (add `--limit 5` for a few games, or `--games catan,uno` for named ones). Calls the API
-// directly, on paid credits, not the owner's plan as the graded evals do: signed
-// in by the eval's own ANTHROPIC_API_KEY locally, or workload identity. Reads
-// the preview database with its read-only token (TURSO_DATABASE_URL and
-// TURSO_READ_TOKEN), or DEV_DB_PATH.
+//   npm run eval:find-rulebook [-- --limit 5 | --games catan,uno]
 //
-// Writes eval/find-rulebook/results.json. Runs only when executed.
+// Runs only when executed.
 
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -92,6 +79,8 @@ export async function blindSearch(
   game: Wanted & { id: string },
   stored: string,
 ): Promise<GameOutcome> {
+  // Outcomes: same rulebook, same game in another printing (sameGame.ts), none, or wrong (overlap.ts). Meant
+  // to run once before the rulebook jobs merged.
   const reported = await deps.search(game);
   const ranked = rank(reported, sources);
   const best = pick(ranked);
@@ -114,10 +103,10 @@ export async function blindSearch(
 }
 
 /**
- * The real search, fetch, extractor and judge. Search and judge share one
- * client: it trades the job's identity token for a Claude token once, and the
- * Console refuses the same token twice, so a second client's calls all fail
- * with a 401.
+ * Search and judge share one client. It trades the job's identity token once,
+ * and the Console refuses reuse. A second client's calls would all 401. Signs
+ * in with ANTHROPIC_API_KEY or workload identity, on paid credits (about 30
+ * cents a find).
  */
 export function realDeps(client = new Anthropic({ maxRetries: CLAUDE_MAX_RETRIES })): BlindDeps {
   return {
@@ -130,7 +119,11 @@ export function realDeps(client = new Anthropic({ maxRetries: CLAUDE_MAX_RETRIES
 
 const RESULTS_FILE = fileURLToPath(new URL('./results.json', import.meta.url));
 
-/** The eval: every indexed game searched blind, its outcome logged, the tally written to `out`. */
+/**
+ * The eval: every indexed game searched blind, its outcome logged, the tally
+ * written to `out`. Reads preview (TURSO_DATABASE_URL, TURSO_READ_TOKEN) or
+ * DEV_DB_PATH. This site and Blob are blocked, as in a real search.
+ */
 export async function main(env: Env, argv: string[], deps: BlindDeps = realDeps(), out = RESULTS_FILE): Promise<void> {
   const { limit, games: only } = parseSelection(argv);
   const conn = connection({

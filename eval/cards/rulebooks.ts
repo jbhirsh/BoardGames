@@ -1,8 +1,8 @@
-// The cards eval's rulebooks (#517): short ones for made-up games, so a run reads a few hundred words each
-// rather than whole rulebooks, and each number a check holds a draft to is written here, beside grading.ts.
-// Each is a book's text as `rulebook_text` holds it: a page under its `[Page n]` marker.
+// The cards eval's rulebooks (#517), short and made up, so a run reads few words. Each number a check holds
+// a draft to is written here, beside grading.ts. Each is as `rulebook_text` holds it: pages under
+// `[Page n]` markers.
 
-/** A target for each player count, and on pages 2 to 3 a sentence cut by the page break, under running headers. */
+/** A target per player count. Pages 2 to 3 cut a sentence, under running headers. */
 export const LANTERN_WALK = `[Page 1]
 LANTERN WALK
 Lantern Walk is a game for 2 to 4 players.

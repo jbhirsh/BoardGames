@@ -1,18 +1,9 @@
-// The cards eval (#517): has Generate (api/_lib/cardDraft.ts, through the real
-// calls: the draft, its review and the quote check) draft the scoring rules and the Score Calculator for a few made-up
-// games (rulebooks.ts), and one game's setup card, and checks them against what
-// those rulebooks say (grading.ts). It saves nothing and reads no database.
-// Exits nonzero unless every game was answered and came out right, and a
-// game's scoring rules hold the rule that ends the game.
+// The cards eval (#517). Generate (api/_lib/cardDraft.ts, real calls) drafts scoring rules, Score Calculator and one
+// setup card. They are checked against made-up rulebooks (grading.ts). Nothing is saved, and no database read. Exits
+// nonzero unless every game is answered and right, with an end-game rule.
 //
-// Usage: `npm run eval:cards`. Claude is the owner's plan (../plan.ts): it needs
-// Claude Code on the PATH, signed in by CLAUDE_CODE_OAUTH_TOKEN or the
-// machine's own login. Only once the plan is at its usage limit does it go to
-// the API, on paid credits, signed in as the other evals are. CI runs it in
-// eval.yml's required job when a ready PR changes what it asks or is given.
-//
-// The run happens only when this file is executed; importing it, as its test
-// does, runs nothing.
+// Usage: `npm run eval:cards`. Runs on the owner's plan (../plan.ts), then paid API credits past its limit. Runs only
+// when executed.
 
 import type Anthropic from '@anthropic-ai/sdk';
 import { requestBacks } from '../../api/_lib/cardBacks.ts';
@@ -62,10 +53,12 @@ async function draftAndCheck(client: Anthropic, game: CardsGame): Promise<CardsR
   return result;
 }
 
+// The plan needs Claude Code on the PATH, signed in by CLAUDE_CODE_OAUTH_TOKEN or the machine's login. CI
+// runs this in eval.yml's required job when a ready PR changes its inputs.
 /** One eval run; resolves to the exit code. */
 export async function main(argv: string[], run: RunClaude = runClaude, api?: () => Anthropic): Promise<number> {
   const tally = newTally();
-  // Signs in to the API now, though only a plan at its limit uses it: the job's identity token lasts minutes.
+  // Signs in to the API now, though only a capped plan uses it. The job's identity token lasts minutes.
   const signedIn = await signedInClient('eval:cards', argv, CARD_MODEL, api, { run, tally });
   if (signedIn === 1) return 1;
   const { client } = signedIn;

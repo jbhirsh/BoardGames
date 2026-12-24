@@ -1,7 +1,6 @@
-// The cards eval's games and what each must come out as (#517): the calculator and the scoring rules Generate
-// (api/_lib/cardDraft.ts) drafts from a short made-up rulebook (rulebooks.ts), and for one game the setup card,
-// whose sentence cut by a page break must be cited across both pages (#594). The games are the fewest that reach
-// each calculator type and each thing a calculator holds. The checks are exact (no judge).
+// The cards eval's games and expected results (#517). Generate (api/_lib/cardDraft.ts) drafts from short made-up
+// rulebooks (rulebooks.ts). One game's setup card must cite a sentence cut by a page break across both pages
+// (#594). The fewest games reach every calculator type and feature. Checks are exact: no judge.
 
 import { FOUR_JARS, FULL_PLATE, LANTERN_WALK, MUD_STOMP, SHOUT_IT_OUT, TIDE_TRICKS } from './rulebooks.ts';
 

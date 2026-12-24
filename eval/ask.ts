@@ -1,11 +1,7 @@
-// The complete ask-a-question pipeline, for the eval: the grounding text, read
-// from the database as the chat reads it, and the prompt production sends
-// (api/_lib/rulesAssistant.ts), on the run's one
-// client (run-eval.ts builds it: plan.ts's, on the owner's plan first, the
-// API's sign-in used only past its limit, with the SDK's retries off), with the reply collected
-// into one string. A failure on Anthropic's side gets one immediate retry, as
-// in the chat. A refusal throws, so the eval counts it as an error, not a
-// wrong answer.
+// The eval's whole ask-a-question pipeline. It reads grounding text from the database, as the
+// chat does. It sends production's prompt (api/_lib/rulesAssistant.ts) on the run's one client,
+// built by run-eval.ts, with SDK retries off. An Anthropic failure gets one immediate retry, as
+// in chat. A refusal throws, counting as an error, not a wrong answer.
 
 import type Anthropic from '@anthropic-ai/sdk';
 import { onceMore } from '../api/_lib/claude.ts';
@@ -25,7 +21,7 @@ export interface AskRulesAssistantOptions {
   reader: RulesTextReader;
   message: string;
   history?: ChatHistoryEntry[];
-  /** Told the tokens the answer used (as the API counted them), once it is in: how the eval learns what a run cost and whether the cache was read. */
+  /** Told the answer's tokens, as the API counted them: how the eval learns cost and cache reads. */
   onUsage?: (usage: TokenUsage) => void;
 }
 

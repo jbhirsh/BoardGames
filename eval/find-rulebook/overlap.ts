@@ -1,8 +1,6 @@
-// How the blind rulebook eval (eval/find-rulebook/run.ts, #391) tells what the
-// search found: the share of the stored rulebook's word runs (shingles of
-// five words) that the found PDF's text holds too, which is near 1 for the
-// same file, lower for another printing or edition, and near 0 for another
-// book. Pure.
+// How the blind rulebook eval (run.ts, #391) scores a find: the share of the
+// stored text's five-word runs it holds. Near 1 is the same file, lower
+// another printing or edition, near 0 another book. Pure.
 
 /** Lower-case words of a text: letters and digits only, the `[Page N]` markers dropped. */
 function words(text: string): string[] {
@@ -39,7 +37,7 @@ export type Outcome = 'same' | 'different-edition' | 'none' | 'wrong';
 /** Overlap at or over which the found rulebook is the stored one. Under it, the game is judged (sameGame.ts). */
 const SAME_MIN = 0.6;
 
-/** The outcome for a pick's overlap with the stored text: same, or null for no pick at all; anything between is for the game's judge. */
+/** An overlap's outcome: same, or null for no pick. Anything between goes to the game's judge. */
 export function classify(found: number | null): 'same' | 'none' | 'unsure' {
   if (found === null) return 'none';
   return found >= SAME_MIN ? 'same' : 'unsure';
