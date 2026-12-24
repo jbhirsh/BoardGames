@@ -435,10 +435,10 @@ export function withCards(...parts: Array<[Part, unknown]>) {
   };
 }
 
-/** SETUP with its last step's quote cut by a page break, so its chip names both pages (#594). */
+/** SETUP_LAID_OUT with its last step's quote cut by a page break, so its chip names both pages (#594). */
 const SETUP_CUT = {
-  ...SETUP,
-  lines: SETUP.lines.map((l) => {
+  ...SETUP_LAID_OUT,
+  lines: SETUP_LAID_OUT.lines.map((l) => {
     if (l.id !== 's3') return l;
     const { book, page, quote, ...line } = l;
     return { ...line, sources: [{ book, page, endPage: page + 1, quote }] };
@@ -446,14 +446,14 @@ const SETUP_CUT = {
 };
 
 /**
- * Stored cards (ci#362): each calculator kind and ending, so the coverage crawl (first twelve
- * pages per route) reaches each. A new card or calculator kind needs a game here, or coverage
- * fails. Quotes are made up.
+ * Stored cards (ci#362), so the coverage crawl (a route's first twelve pages) reaches each calculator
+ * kind and ending. Cranium's hold a list and a table (#696). A new kind needs a game here. Quotes are
+ * made up.
  */
 const DEFAULT_CARDS: Array<[string, unknown, unknown]> = [
   ['azul', SHEET, SCORING_ENDS],
   ['codenames', SCOREBOARD, SCORING],
-  ['cranium', TEAMS, SCORING],
+  ['cranium', TEAMS, SCORING_LAID_OUT],
   ['bananagrams', NONE, SCORING],
   ['exploding-kittens', CUSTOM, SCORING],
 ];
