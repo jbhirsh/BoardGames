@@ -44,11 +44,7 @@ function atRest(row: Locator): Promise<boolean> {
   });
 }
 
-/**
- * Wound to where the first copy of the covers is on screen (the reel glides
- * right from one copy's width left of there) and held, so the covers stay
- * where they are measured.
- */
+/** Winds the reel to where the first copy of covers is on screen and holds it, so measurements stay put. */
 async function windToCovers(row: Locator): Promise<void> {
   // The reel's animation is there only once the covers have rendered.
   await expect.poll(() => playState(row)).toBeDefined();
@@ -89,8 +85,7 @@ test('the row holds still under the pointer', async ({ page }) => {
   await page.goto('/');
   const row = track(page);
   await windToCovers(row);
-  // The pointer moved over a cover by hand: hover() waits for it to stop
-  // moving, which only the hover itself would do.
+  // Move the pointer by hand: hover() waits for motion to stop, which only hovering does.
   const box = (await page.getByRole('button', { name: 'Show Azul in the list' }).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await expect.poll(() => playState(row)).toBe('paused');
@@ -161,12 +156,8 @@ test('pulled left, the row turns to glide left, coming round its loop', async ({
     row.evaluate((el, t) => {
       el.parentElement!.getAnimations()[0].currentTime = t;
     }, ms);
-  // The animation's time, once the row is drawn where that time puts it.
-  // Between finishing and being wound round, the row has no animation for
-  // a frame: no time. And for the frame after it is wound, its time is
-  // already the lap's end while the row is still drawn at the start of
-  // the lap (a transform the poll would take as the row's place to move
-  // on from): NaN for both, which the poll waits out.
+  // Read the animation time once the row is drawn there. Around a wrap, time is missing or ahead
+  // of the drawing for a frame. That is NaN, which the poll waits out.
   const time = () =>
     row.evaluate((el) => {
       const track = el.parentElement!;
@@ -210,8 +201,7 @@ test('pulled left, the row turns to glide left, coming round its loop', async ({
   const left = await pull(lap / 3, -150);
   await expect.poll(() => slid(row)).toBeLessThan(left - 1);
 
-  // Played back to the start of its first lap, it comes round to the end
-  // of the lap and carries on, rather than finishing there.
+  // From the first lap's start, it wraps and carries on rather than finishing.
   await at(50);
   await expect.poll(time).toBeGreaterThan(lap / 2);
   expect(await playState(row)).toBe('running');
@@ -253,7 +243,7 @@ test("a cover Tabbed to and pressed brings its game's card into view", async ({ 
   const cover = page.getByRole('button', { name: 'Show Codenames in the list' });
   await cover.focus();
   await expect.poll(() => playState(track(page))).toBe('paused');
-  // The row glides right, so the cover's own copy can be the one off the left edge; its twin then shows.
+  // The row glides right, so the cover's copy can be off the left edge; its twin shows.
   await expect
     .poll(() =>
       page.evaluate(() =>
@@ -315,8 +305,7 @@ test('the cover the keyboard is on shows its ring on screen, at the start of the
   await page.getByRole('button', { name: 'Pause cover carousel' }).focus();
   await page.keyboard.press('Tab');
   await ringOn(0);
-  // The first few can't themselves be brought to the middle (the row only
-  // slides left), so their twins are, and wear the ring; those after can.
+  // The first few can't be centered (the row slides left only), so their twins wear the ring.
   for (let i = 1; i < 6; i++) {
     await page.keyboard.press('ArrowRight');
     await ringOn(i);

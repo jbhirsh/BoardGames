@@ -111,9 +111,7 @@ test('a negative military score can be typed and the game survives a reload', as
   await expect(page.getByText('5 VP', { exact: true })).toBeVisible();
 });
 
-// A score with a unit reads as one line of text, "107 VP": the digits sit
-// dead centre up and down in the box, and digits and unit together are
-// centred across it. A science box holds only its digits.
+// "107 VP" reads as one line, centered vertically and across. Science boxes hold only digits.
 test('a score sits dead centre in its box', async ({ page }) => {
   await openStarted(page);
   // 7, 1 and 0 have no lopsided curve past the cap line or the baseline.
@@ -134,8 +132,7 @@ test('a score sits dead centre in its box', async ({ page }) => {
       const unit = el.querySelector('.sc-unit');
       return unit ? unit.getBoundingClientRect().left - left : width;
     });
-    // The ink's bounding box inside the 2px border, against the middle of
-    // the box: the digits' up and down, and everything's across.
+    // Ink bounds inside the 2px border against the box's middle.
     const off = await page.evaluate(
       async ({ png, digitsEnd }) => {
         const img = new Image();
@@ -175,10 +172,8 @@ test('a score sits dead centre in its box', async ({ page }) => {
 });
 
 /**
- * The boxes of several elements read in one go. The page scrolls smoothly
- * after a fill, so boxes read one call apart can come from different scroll
- * positions. A score box with a unit is drawn by the wrapper round its
- * input (the input reaches past it, clipped), so that is the one measured.
+ * Reads boxes in one go, as smooth scrolling could split positions. A unit box is measured by
+ * its wrapper, which the input overflows, clipped.
  */
 async function boxesOf(...locators: Locator[]) {
   const handles = await Promise.all(locators.map((l) => l.elementHandle()));
@@ -238,7 +233,7 @@ for (const [width, height] of [
     expect(coinsVP.x).toBeGreaterThanOrEqual(coinsBox.x + coinsBox.width);
     // Science is its three symbols' boxes on the left and its points at the right edge, on their line.
     const [scienceVP, gears] = await boxesOf(page.getByText('21 VP', { exact: true }), field('gears'));
-    // The points end at the boxes' right edge or beyond it: on the row's right, or on the narrowest phones under the boxes.
+    // Points end at or past the boxes' right edge, or under them on the narrowest phones.
     expect(scienceVP.x + scienceVP.width, 'the science points at the right edge').toBeGreaterThan(
       gears.x + gears.width - 2,
     );
@@ -261,12 +256,7 @@ const LONG_SCORES: [name: string, value: string][] = [
 // Their icons say which symbol; the unit is on the label line.
 const SCIENCE_SCORES: [name: string, value: string][] = ['tablets', 'compasses', 'gears'].map((name) => [name, '12']);
 
-/**
- * A score box as drawn, read in one go (the page scrolls smoothly after a
- * fill): its inside edges, the score's text (its width measured in the
- * input's font, set centred in the input's content box), and the unit
- * beside it, if the box shows one.
- */
+/** A score box in one read: inner edges, the text's measured width and its unit. */
 async function scoreBox(field: Locator) {
   return field.evaluate((el: HTMLInputElement) => {
     const box = el.closest('.sc-field') ?? el;

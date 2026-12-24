@@ -35,15 +35,9 @@ import {
 import { saveTable } from './table';
 
 /**
- * Visual regression's pages and states, and how each is shot, all in WebKit,
- * Safari's engine. Every scenario in a `group` below is shot by one spec,
- * visual.spec.ts, in both themes (dark first), in both visual-* projects of
- * playwright.config.ts: the desktop and the iPhone. So a new page or state
- * goes in a group here, and is on both viewports with nothing else to write.
- *
- * CI takes every shot fresh into /visual-shots, which git ignores
- * (playwright.config.ts), and visual review compares a PR's with main's
- * (visual-review.yml): nothing is committed, and merging accepts a change.
+ * Visual regression's pages and states, in WebKit. Every scenario in a `group` is shot by
+ * visual.spec.ts in both themes on desktop and iPhone. CI shoots into /visual-shots and visual
+ * review compares with main's; merging accepts.
  */
 
 /** Bananagrams' rules page with its word checker open. */
@@ -84,7 +78,7 @@ async function openAcross(page: Page): Promise<void> {
   await firstPageDrawn(page);
 }
 
-/** Dominion's setup card, then its Choose cards pop-up with ten cards picked: the base game's, or on Intrigue's page both sets' (long descriptions, the way it opens, or short). */
+/** Dominion's setup card, then Choose cards with ten picked (on Intrigue, both sets'). */
 async function openKingdom(page: Page, { short = false, intrigue = false } = {}): Promise<void> {
   await page.goto(intrigue ? '/rules/dominion/intrigue?p=3' : '/rules/dominion?p=3');
   await openSetup(page);
@@ -136,11 +130,7 @@ async function openLoveLetter(page: Page, taps: string[]): Promise<void> {
   for (const tap of taps) await page.getByRole('button', { name: tap }).click();
 }
 
-/**
- * The owner on a score pad (#627): a browser that was hers (useAuth's flag),
- * the session saying so, LogPlay answered with `logged`, and the clock under
- * the test's hand (winHeld).
- */
+/** The owner on a score pad (#627): her browser and session, LogPlay answering `logged`, the clock held. */
 async function ownerPad(page: Page, logged: unknown): Promise<void> {
   await page.addInitScript(() => localStorage.setItem('gameroom:owner', '1'));
   await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
@@ -192,13 +182,7 @@ async function playTaboo(page: Page, won: boolean): Promise<void> {
 
 export type Theme = 'light' | 'dark';
 
-/**
- * Why a handwritten scenario exists beside the generated shots (the visual
- * coverage check, ci#317): the crawl shoots every route and pop-up it can
- * open, so a scenario is here for a state it can't reach, which its name
- * says (loading, failed, empty), or else for one that needs data or a run of
- * taps first ("filled").
- */
+/** Why a handwritten scenario exists (ci#317): a state the crawl can't reach (loading, failed, empty) or needs taps. */
 export function whyOf(name: string): 'error' | 'empty' | 'loading' | 'filled' {
   if (name.includes('loading')) return 'loading';
   if (/failed|error/.test(name)) return 'error';
@@ -211,10 +195,8 @@ export interface Scenario {
   name: string;
   open: (page: Page) => Promise<void>;
   /**
-   * Set only for a state that exists on one viewport alone (the Filters
-   * sheet's button is a phone's). Every other scenario is shot on both, and
-   * there is no `desktop` value: visual review refuses a new desktop shot
-   * with no phone one beside it.
+   * Only for one-viewport states (the phone's Filters button). No `desktop`: visual review refuses
+   * an unpaired desktop shot.
    */
   only?: 'phone';
 }
@@ -222,11 +204,8 @@ export interface Scenario {
 const registered = new Map<string, string>();
 
 /**
- * Declares a group of scenarios. Every one in the file goes through here,
- * and visual.spec.ts shoots all of them: a list that skipped `group` would
- * never be shot, and no screen is left to one viewport. A shot's file name
- * carries only the scenario's name and the project, so a name used twice
- * would have one shot overwrite the other: it throws instead.
+ * Declares a group of scenarios, which visual.spec.ts shoots, on both viewports. A repeated name
+ * throws, as its shots would overwrite.
  */
 function group(label: string, scenarios: Scenario[]): Scenario[] {
   for (const { name } of scenarios) {
@@ -249,37 +228,27 @@ export async function prepare(page: Page, theme: Theme): Promise<void> {
   });
 }
 
-/**
- * Shoots the window, or the whole page, once it has stopped changing: the
- * hero warmed up, every image loaded (lazy ones too, which a full-page shot
- * never scrolls to) and the fonts in. The projects' reduced motion holds the hero's row still.
- */
+/** Shoots once stable: hero warmed, images (lazy too) and fonts loaded. Reduced motion holds the reel. */
 export async function shoot(page: Page, name: string, fullPage = false): Promise<void> {
-  // A page still on its loading header (PageHeader's sr-only status) is no screen to shoot, unless the state is the loading one.
+  // No loading header in shots, unless the state is loading.
   if (!name.includes('-loading')) await expect(page.getByRole('status').filter({ hasText: 'Loading…' })).toHaveCount(0);
   await settle(page);
-  // On a page barely taller than the window, the click that reached a state (a score pad's Start)
-  // can leave it a few px down, and not every run does: the Golf pad was shot at 0 once and 3px
-  // down the next, shifting the whole shot. Too small a scroll to be any state of its own, so
-  // shoot from the top.
+  // A click can leave a barely taller page a few px down, not every run (Golf pad, 3px). Shoot
+  // from the top.
   await page.evaluate(() => {
     if (window.scrollY > 0 && window.scrollY < 8) window.scrollTo({ top: 0, behavior: 'instant' });
   });
-  // Two shots in a row must match before one counts; a slow engine needs
-  // longer than the default 5 s to get there.
+  // Two shots must match; a slow engine needs more than 5 s.
   await expect(page).toHaveScreenshot(`${name}.png`, { fullPage, timeout: 15_000 });
 }
 
 /** Waits until the page has stopped changing on its own (see shoot), for any screenshot. */
 export async function settle(page: Page): Promise<void> {
-  // The hero asks for its later covers once the page has settled, and says
-  // so on its list (data-warm, CoverCarousel); past that, nothing new
-  // starts on its own. Pages without the hero have no such list.
+  // The hero marks its list `data-warm` once later covers are asked for; then nothing new starts.
   const reel = page.getByRole('list', { name: /^(Collection|Wishlist) covers$/ });
   if ((await reel.count()) > 0) await expect(reel).toHaveAttribute('data-warm', 'true');
-  // A rulebook below the fold is fetched and drawn on its own schedule: a shot cut off at
-  // the fold caught its first page half in (cards-rules-quotes), and a longer page caught its
-  // note, so wait for the note to go and the first page's text to be laid over the drawing.
+  // A rulebook below the fold draws on its own schedule; wait for the note to go and first page's
+  // text.
   await expect(page.getByText('Loading the rulebook…')).toHaveCount(0);
   const drawn = page.getByRole('group', { name: /^Page 1 of \d+$/ });
   if ((await drawn.count()) > 0) await expectFirstPageText(drawn);
@@ -287,10 +256,8 @@ export async function settle(page: Page): Promise<void> {
     for (const img of document.querySelectorAll('img')) img.loading = 'eager';
     await Promise.all([...document.images].map((img) => img.decode().catch(() => undefined)));
     await document.fonts.ready;
-    // A transition a click or hover started (a button's colour) must reach its end: the
-    // shot's `animations: 'disabled'` cancels a running one at its start, so a shot taken
-    // mid-transition differed by a few pixels from main's (a pencil's edge). Looping
-    // animations never finish, so they aren't waited for.
+    // Let click or hover transitions end: `animations: 'disabled'` cancels them at start, shifting
+    // pixels. Loops never end.
     await Promise.all(
       document
         .getAnimations()
@@ -305,18 +272,11 @@ async function firstPageDrawn(page: Page): Promise<void> {
   const first = page.getByRole('group', { name: /^Page 1 of \d+$/ });
   await expect(first).toBeVisible();
   await expect(page.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();
-  // Its text is laid over the drawing once that is done (the canvas is
-  // hidden from the accessibility tree, so the text is all the page holds).
-  // WebKit draws Catan's first page in about 3 s, but past 15 s on a busy
-  // runner (two workers shooting at once).
+  // Text overlays once drawn. WebKit draws Catan's page in about 3 s, over 15 s on a busy runner.
   await expectFirstPageText(first);
 }
 
-/**
- * Waits for the text of a rulebook's first page, if the page is near enough the screen to be
- * drawn: the reader draws no page further than 1000px off it (PdfReader's `NEAR`), as a long
- * setup card pushes the first one.
- */
+/** Waits for the first page's text if near enough to be drawn (within 1000px, PdfReader's `NEAR`). */
 async function expectFirstPageText(first: Locator): Promise<void> {
   if (await first.evaluate((el) => el.getBoundingClientRect().top < window.innerHeight + 1000))
     await expect(first.getByText(/\S/).first()).toBeAttached({ timeout: 30_000 });
@@ -365,7 +325,7 @@ group('CORE', [
     },
   },
   {
-    // Its table saved on a version of its own: the title, line and rulebook are the version's, the picker gone for a Change line.
+    // The table saved on a version: title, line and rulebook are its, the picker gone.
     name: 'rules-version-saved',
     open: async (page) => {
       await saveTable(page, 'catan', 4);
@@ -380,11 +340,7 @@ group('CORE', [
   },
 ]);
 
-/**
- * The collection's grid of cards, and one card's award list open, which a
- * desktop and a phone lay out their own way (a phone opens on its lines, so
- * these ask for the grid).
- */
+/** The collection's card grid and one award list, asked as a grid since phones open on lines. */
 group('GRID', [
   {
     name: 'home-grid',
@@ -436,7 +392,7 @@ group('GRID', [
 /** Answers every call of one operation with the same data. */
 const answer = (page: Page, operation: string, data: unknown) => stubOperation(page, operation, () => data);
 
-/** What BoardGameGeek has for the links' game, with box art from the preview origin (off-site requests are aborted): the e2e art stand-in (fixtures/files.ts). */
+/** BGG's data for the links' game, art from the preview origin (fixtures/files.ts). */
 const CASCADIA_PREVIEW = {
   outcome: 'FOUND',
   details: {
@@ -659,11 +615,7 @@ const wingspanSearch = (page: Page) =>
 /** The table timer's start, which each of its states is shot a known time after (page.clock). */
 const TIMER_START = new Date('2026-12-01T12:00:00Z');
 
-/**
- * Opens the Poetry for Neanderthals timer with its clock stopped, and, for a
- * number of seconds, starts a turn and lets exactly that many pass. Stopped
- * before the tap, so how long the tap takes can't move the time shown.
- */
+/** Poetry's timer with the clock stopped before tapping, then exactly N seconds run. */
 async function timerAt(page: Page, secondsIn: number | null): Promise<void> {
   await page.clock.install({ time: TIMER_START });
   await page.goto('/timer/poetry-for-neanderthals');
@@ -675,7 +627,7 @@ async function timerAt(page: Page, secondsIn: number | null): Promise<void> {
   }
 }
 
-/** Opens Who goes first (Poetry's page, with its rule and the timer link), and chooses a way from its first dropdown. */
+/** Opens Who goes first and picks a way from its first dropdown. */
 async function pickerWay(page: Page, way?: string, path = '/first/poetry-for-neanderthals'): Promise<void> {
   await page.goto(path);
   await expect(page.getByRole('button', { name: /Way to pick/ })).toBeVisible();
@@ -758,7 +710,7 @@ group('TOOLS', [
     },
   },
   {
-    // The names this phone remembers (#626), under a half-width box in the players menu: the list keeps its 224px, so a long name's × stays on screen.
+    // Remembered names (#626) under a half-width box: the list keeps 224px, so long names' × stays on screen.
     name: 'picker-players-remembered-names',
     open: async (page) => {
       await saveNames(page, ['Priya', 'Leo', 'Maya', 'Ben', 'Maximiliana Okonkwo-Reed']);
@@ -784,8 +736,7 @@ group('TOOLS', [
   {
     name: 'picker-fingers',
     open: async (page) => {
-      // The clock stopped before the touches, so the 3-second hold can't end
-      // and pick a winner while the keyboard walk reads the page.
+      // Clock stopped, so the 3-second hold can't pick a winner mid keyboard walk.
       await page.clock.install({ time: TIMER_START });
       await pickerWay(page, 'Fingers');
       await page.clock.pauseAt(new Date(TIMER_START.getTime() + 60_000));
@@ -947,14 +898,8 @@ export const REGISTER_OPTIONS = {
 };
 
 /**
- * The owner, signed in, adding a passkey on a device that makes one: the
- * WebAuthn prompt answered at once, in every engine (a stand-in for Face
- * ID that only these shots need; e2e/phone.spec.ts uses Playwright's virtual
- * authenticator). An engine that offers no WebAuthn to the page (a
- * headless one, or an address it won't trust) gets the PublicKeyCredential
- * and navigator.credentials the passkey client checks for and calls. With
- * `refuse`, the device says it already holds a passkey for the account, as
- * WebAuthn does for a credential the options exclude.
+ * The owner adding a passkey, WebAuthn answered at once (a shot-only stand-in; phone.spec.ts uses
+ * the virtual authenticator). `refuse` says one is already held.
  */
 async function addPasskeyAnswered(page: Page, refuse = false): Promise<void> {
   await page.addInitScript((refuse) => {
@@ -1071,19 +1016,13 @@ group('SIGN_IN', [
       await page.goto('/sign-in');
       await page.getByRole('button', { name: 'Add a passkey on this device' }).click();
       await expect(page.getByText(/Adding a passkey needs a sign-in from today/)).toBeVisible();
-      // The click leaves the pointer where the button was; the notice then pushes the
-      // button down, and WebKit un-hovers it only after a delay of its own, so the shot
-      // raced it. Move the pointer clear of the page's content.
+      // Move the pointer away: the notice moves the button, and WebKit un-hovers late, racing the shot.
       await page.mouse.move(0, 0);
     },
   },
 ]);
 
-/**
- * Holds the games query out for good, as a first visit's slow network does
- * before the service worker has an answer saved: the collection and the
- * wishlist show their grey cards or rows, the pages their grey headers.
- */
+/** Holds the games query forever, showing grey placeholders. */
 async function gamesNeverAnswer(page: Page): Promise<void> {
   await page.route(
     (url) => url.pathname === '/api/graphql',
@@ -1110,10 +1049,8 @@ export async function collectionIn(page: Page): Promise<void> {
 }
 
 /**
- * Waits until every card name has been fitted to two lines and nothing about the names moves any more:
- * the fonts are in, then two frames in a row show the same size and box for every name. CollectionCard
- * fits a name a frame after its box changes and again on the fonts' `loadingdone`, so a name that fits
- * for a moment is not yet a name that stays. Takes a frame to read, never a timer.
+ * Waits until card names are fitted: fonts in, then two frames with equal size and box.
+ * CollectionCard refits after changes and `loadingdone`. No timer.
  */
 async function namesFitted(page: Page): Promise<void> {
   await page.evaluate(async () => {
@@ -1207,7 +1144,7 @@ group('GAMES_STATES', [
     },
   },
   {
-    // The one edit sheet (#456) on a wishlist game: the cover, name, players and minutes, Where, a short line, the rows.
+    // The edit sheet (#456) on a wishlist game.
     name: 'wishlist-owner-edit',
     open: async (page) => {
       await ownerEdit(page);
@@ -1242,7 +1179,7 @@ group('GAMES_STATES', [
     // A link or id BoardGameGeek has no game for, in a Notice.
     name: 'wishlist-owner-edit-link-error',
     open: async (page) => {
-      // The name's own search, which the sheet makes as it opens, lists the game; the id typed over it has none.
+      // The name's search lists the game; the id typed over it finds none.
       await answer(page, 'PreviewBggId', {
         previewBggId: { outcome: 'NO_MATCH', details: null, matches: null },
       });
@@ -1304,7 +1241,7 @@ group('GAMES_STATES', [
     },
   },
   {
-    // Its pencil open: the same sheet, Where on Coming soon with the date, the wishlist no longer there to go back to.
+    // Pencil open: Where on Coming soon with a date, no way back to the wishlist.
     name: 'coming-soon-details-owner',
     open: async (page) => {
       await answer(page, 'Session', { session: { admin: true } });
@@ -1316,7 +1253,7 @@ group('GAMES_STATES', [
     },
   },
   {
-    // In the collection, signed in: the game's card has the pencil and bin and a Rules button that searches the web.
+    // Signed in, the collection card has pencil, bin and a web-searching Rules button.
     name: 'collection-moved-owner',
     open: async (page) => {
       await answer(page, 'Session', { session: { admin: true } });
@@ -1342,7 +1279,7 @@ group('GAMES_STATES', [
     },
   },
   {
-    // The tools Claude suggested, in their own sheet from the edit sheet's Ideas for tools row (#391): each with Open in GitHub and Dismiss.
+    // The tool ideas sheet (#391), each with Open in GitHub and Dismiss.
     name: 'write-up-ideas',
     open: async (page) => {
       await answer(page, 'DraftWriteUp', { draftWriteUp: { sections: LOST_CITIES_DRAFT } });
@@ -1466,7 +1403,7 @@ async function ownerEdit(page: Page) {
   return sheet;
 }
 
-/** The owner, signed in, with the edit sheet open on Lost Cities on the shelf, with no write-up yet (#391, #456). */
+/** The owner's edit sheet on Lost Cities with no write-up yet (#391, #456). */
 async function fillingIn(page: Page) {
   await answer(page, 'Session', { session: { admin: true } });
   await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
@@ -1479,11 +1416,7 @@ async function fillingIn(page: Page) {
   return sheet;
 }
 
-/**
- * A game's setup card (#424): open for the filter's count (Catan at five, the
- * longest, with the extension's lines and the tabs above the title), and every
- * line ticked, when the card has closed and the button says so.
- */
+/** A game's setup card (#424): Catan at five (the longest), and every line ticked. */
 group('SETUP', [
   {
     name: 'rules-setup-dominion',
@@ -1549,8 +1482,7 @@ group('MORE', [
     open: async (page) => {
       await page.goto('/?d=60&k=strategy');
       await collectionIn(page);
-      // The desktop's Keywords menu is the phone's Filters sheet, which lists the
-      // keywords itself, so each opens what its screen has.
+      // The desktop's Keywords menu is the phone's Filters sheet.
       const phone = (page.viewportSize()?.width ?? 0) <= 520;
       if (phone) {
         await page.getByRole('button', { name: /^Filters/ }).click();
@@ -1564,8 +1496,7 @@ group('MORE', [
     },
   },
   {
-    // The desktop's Players pill with its number pad open; the phone has no pad of ours (iOS's own keypad types the
-    // count), so its shot is the Filters sheet with the Players box focused.
+    // The phone has no number pad of ours (iOS's), so its shot is Filters with Players focused.
     name: 'players-pad',
     open: async (page) => {
       await page.goto('/');
@@ -1612,7 +1543,7 @@ group('MORE', [
     open: async (page) => {
       await page.goto('/rules/card-deck/hearts');
       await expect(page.getByRole('dialog', { name: 'How many are playing?' })).toBeVisible();
-      // The rulebook behind the pop-up is part of the shot: wait for its first page, which the pop-up hides from the accessibility tree.
+      // Wait for the rulebook behind the pop-up, hidden from the accessibility tree.
       await expect(
         page
           .getByRole('group', { name: /^Page 1 of \d+$/, includeHidden: true })
@@ -1818,10 +1749,7 @@ group('MORE', [
       await page.getByRole('spinbutton', { name: 'Cy' }).fill('4');
       await page.getByRole('button', { name: /^Add hand/ }).click();
       await expect(page.getByRole('table', { name: 'Scores by hand' })).toBeVisible();
-      // Playwright scrolls Add hand into view before the click only when it
-      // is off-screen, which turns on when the fonts land, so the window
-      // came to rest at either end. The shot is of the pad's foot, the sheet
-      // and New game, every time.
+      // Scrolling into view depends on when fonts land; the shot is always the pad's foot.
       await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
       await page.waitForFunction(() => innerHeight + scrollY >= document.documentElement.scrollHeight - 1);
     },
@@ -1845,7 +1773,7 @@ group('MORE', [
   },
 ]);
 
-/** The owner, signed in, with the edit sheet open on Lost Cities, whose cards are `parts` (#517), the Setup and score row in view. */
+/** The owner's edit sheet on Lost Cities with cards `parts` (#517), Setup and score row in view. */
 async function cardsEdit(page: Page, parts: ReturnType<typeof allParts>) {
   await answer(page, 'GameCards', { gameCards: parts });
   const sheet = await fillingIn(page);
@@ -1902,16 +1830,13 @@ async function helperOpen(page: Page, ...parts: Parameters<typeof withCards>) {
   // Off the button that was just clicked, so the shot has no hover tint.
   await page.mouse.move(0, 0);
   await expect(page.getByRole('button', { name: 'Close Rule Helper' })).toBeVisible();
-  // The rulebook under the helper draws its first page after the helper opens, and the page
-  // font loads with it: a shot before that differed from main's (the pane blank, the text in
-  // a fallback font), so wait for the page the way the rulebook shots do.
+  // Wait for the rulebook's first page and font, or shots differ from main's.
   await firstPageDrawn(page);
 }
 
 /**
- * A game's cards (#517): the edit sheet's Setup and score row in its four
- * states, the review sheet folded and open and previewing each calculator
- * type, and the Score Calculators drawn from an approved card.
+ * Cards (#517): the Setup and score row's four states and the review sheet folded and open.
+ * Also each calculator type, and calculators from an approved card.
  */
 group('CARDS', [
   { name: 'cards-row-none', open: async (page) => void (await cardsEdit(page, [])) },
@@ -1994,7 +1919,7 @@ group('CARDS', [
   },
 ]);
 
-/** The log's plays, the day the clock is held at (PLAY_DAY) and before it: as the review page's mockups drew them. */
+/** The log's plays at and before the held day (PLAY_DAY), as the mockups drew them. */
 const PLAY_DAY = new Date('2026-12-21T20:00:00Z');
 function loggedPlays() {
   const day = (ago: number) => new Date(PLAY_DAY.getTime() - ago * 86_400_000).toISOString().slice(0, 10);
@@ -2109,11 +2034,7 @@ group('PLAY_LOG', [
   },
 ]);
 
-/**
- * The foot of each long page, one screen like every other shot (the top of
- * each is in CORE and GRID; a whole-page capture runs 3800px tall, ci#247),
- * and the phone's Filters sheet.
- */
+/** The foot of each long page, and Filters. Tops are in CORE and GRID; whole pages run 3800px (ci#247). */
 group('PAGES', [
   ...(
     [
@@ -2135,7 +2056,7 @@ group('PAGES', [
 ]);
 
 /** Every state to shoot, from every group above, in the order they were declared. */
-/** Scrolls `target` to the top of the window at once, without waiting for it to hold still (a smooth scroll is still moving when it is judged). */
+/** Scrolls `target` to the top instantly, without waiting for stability. */
 const scrollToStart = (target: Locator) =>
   target.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
 

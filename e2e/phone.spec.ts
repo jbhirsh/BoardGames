@@ -92,8 +92,7 @@ test("a card's trophy sits on its art's top left corner, and the cover pages to 
   // On the art's top edge, at its left corner.
   expect(sticker.y + sticker.height / 2).toBeLessThan(art.y + art.height / 2);
   expect(sticker.x + sticker.width / 2).toBeLessThan(art.x + art.width / 2);
-  // The cover pages to the add-ons; Play is the arrow after the description,
-  // and the video lives on the game's page.
+  // The cover pages to add-ons; Play follows the description, the video is on the game's page.
   await expect(page.getByRole('button', { name: /^Next: / }).first()).toBeAttached();
   await expect(page.getByRole('link', { name: 'Play Ticket to Ride' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Watch Ticket to Ride tutorial on YouTube' })).toHaveCount(0);
@@ -160,8 +159,7 @@ test('the bar along the bottom stays on screen, its buttons centred in it, and s
 
 test('what takes focus scrolls clear of the bar', async ({ page }) => {
   await page.goto('/');
-  // Pandemic's line just above the screen's bottom edge, under the bar,
-  // and focus on the line before it (its Play arrow, the line's last control): Tab moves on to Pandemic's.
+  // Pandemic's line just above the bottom edge, focus on the line before, so Tab moves to Pandemic's.
   const next = page.getByRole('button', { name: 'More about Pandemic' });
   await next.evaluate((el) => {
     window.scrollBy({ top: el.getBoundingClientRect().bottom - window.innerHeight + 20, behavior: 'instant' });
@@ -182,10 +180,8 @@ test('what takes focus scrolls clear of the bar', async ({ page }) => {
 test('the heading keeps one line from 360px, and the bar its one-line labels at 320px', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/');
-  // The heading's line is final once the count has joined it and the display
-  // font has swapped in; measured before, a slow font or load wrapped the
-  // switch onto a second line and failed this on main (the README screenshots'
-  // commit, whose run then uploaded no pictures for visual review).
+  // Wait for the count and display font: a slow load wrapped the switch and failed main,
+  // losing the README pictures.
   await expect(page.getByText(/^\d+ games?$/).first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const title = (await page.getByRole('heading', { level: 2, name: 'Our Collection' }).boundingBox())!;
@@ -216,11 +212,7 @@ test('the bar steps aside while the keyboard is up for the search', async ({ pag
   await expect(bar(page)).toBeVisible();
 });
 
-/**
- * How far a control takes taps each way: its own box, and the invisible
- * area a smaller one carries around it (tapTargetClass). Probes out from its
- * centre, a pixel at a time, for the element a tap there would reach.
- */
+/** A control's tap reach each way, including any invisible area (tapTargetClass), probed pixel by pixel. */
 const tapArea = (control: Locator) =>
   control.evaluate((el: Element) => {
     const r = el.getBoundingClientRect();
@@ -237,13 +229,7 @@ const tapArea = (control: Locator) =>
     return { width: reach(-1, 0) + reach(1, 0) + 1, height: reach(0, -1) + reach(0, 1) + 1 };
   });
 
-/**
- * Waits until nothing on the page is still moving: a row's expand (a
- * grid-template-rows and padding transition) or a sheet's `animate-sheet-up`
- * that the click just started shifts the control under the probe, so it
- * would measure a tap area cut short. Looping animations (a loading pulse,
- * the hero's reel) never finish, so they aren't waited for.
- */
+/** Waits until finite animations end, as a moving row or sheet would cut a tap area short. */
 const atRest = (page: Page) =>
   expect
     .poll(() =>
@@ -258,7 +244,7 @@ const atRest = (page: Page) =>
 
 const takesTaps44 = async (controls: Locator[]) => {
   for (const control of controls) {
-    // Centred, not just in view: a control scrolled to the very edge has its tap area cut off by it.
+    // Centered: at the edge, the tap area gets cut off.
     await control.evaluate((el: Element) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await atRest(control.page());
     const area = await tapArea(control);
@@ -280,8 +266,7 @@ test('the top of the page leaves room for four games: the title, small covers un
   expect(box.y + box.height).toBeLessThan(row.y + row.height);
   await page.mouse.click(box.x - 5, box.y + box.height / 2);
   await expect(page.getByRole('button', { name: /^Play/ })).toBeVisible();
-  // Under Safari's bars (the project's 681px window), the fourth line's name
-  // shows above the bar along the bottom (its 80px picture runs a little under it).
+  // Under Safari's bars (681px window), the fourth line's name shows above the bottom bar.
   const fourth = (await page
     .getByRole('listitem')
     .filter({ has: page.getByRole('heading', { level: 3, name: 'Bananagrams' }) })
@@ -447,9 +432,7 @@ test('a wishlist family is one line to turn through, and its page chooses betwee
   await expect(page.getByRole('button', { name: 'Wingspan', exact: true })).toHaveAttribute('aria-current', 'true');
 });
 
-// The phone's wishlist with a line open (ci#317): the collection's open line is in the generated
-// shots of the About pop-up, which axe scans in both themes (ci#400), so only the state they never
-// shoot is held here.
+// The phone's wishlist with a line open (ci#317): the only state generated shots miss (ci#400).
 for (const scheme of ['light', 'dark'] as const) {
   test(`the wishlist's bar and open line keep a readable contrast in the ${scheme} theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
@@ -459,16 +442,13 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page.getByRole('button', { name: `More about ${open}` })).toBeVisible();
       // Measured at rest: the row's expand shifts what sits under each line while it runs.
       await atRest(page);
-      // axe scrolls each line it measures into view, and the root scrolls
-      // smoothly: it measured a line mid-glide, over a hero cover, one run
-      // in a few dozen (#f2eadf under the text). Jump instead.
+      // Jump instead of smooth scroll: axe measured a line mid-glide over a hero cover (flaky).
       await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
       await page.addScriptTag({ content: axe.source });
       const failures = await page.evaluate(async () => {
         const { axe: injected } = window as unknown as { axe: Axe };
         const result = await injected.run(document, { runOnly: ['color-contrast'] });
-        // The colours axe measured go with each target: a failure that
-        // can't be repeated is read from what it saw, not guessed at.
+        // Include the measured colors, so unrepeatable failures can be read.
         return result.violations.flatMap((v) =>
           v.nodes.map((n) => {
             const data = (
@@ -549,8 +529,7 @@ test('sign-in starts with Google and comes back to the page, which says what wen
   page,
 }) => {
   const asked: AuthRequest[] = [];
-  // Google, as far as the page can see it: the sign-in's address, here the
-  // page itself, as Better Auth sends it back after the person cancelled.
+  // Google, as the page sees it: back to this page, as after cancelling.
   await stubAuth(page, '/sign-in/social', (request) => {
     asked.push(request);
     return { url: '/sign-in?error=access_denied&error_description=Something%20from%20Google', redirect: true };
@@ -608,18 +587,13 @@ test('a session over a day old is asked for Google again before it adds a passke
   await expect.poll(() => asked.length).toBe(1);
 });
 
-// A passkey needs a domain, not an IP address: these load the site as
-// localhost (the preview server's own address otherwise), with Playwright's
-// virtual authenticator (context.credentials, in every engine) standing in
-// for Face ID: it answers navigator.credentials, so the real ceremonies run.
+// Passkeys need a domain, so load as localhost, with Playwright's virtual authenticator for Face ID.
 test.describe('with a passkey', () => {
   test.use({ baseURL: 'http://localhost:4174' });
 
   test('the owner adds one, signs out, and signs back in with it with no Google step', async ({ page }) => {
-    // The passkey client checks for a PublicKeyCredential class, which a
-    // headless WebKit lacks (Playwright stands in a plain object there): a
-    // stand-in class, with the platform authenticator the virtual one is.
-    // Only the class: navigator.credentials is the authenticator's.
+    // Headless WebKit lacks PublicKeyCredential; stand in the class only (navigator.credentials is
+    // the virtual authenticator's).
     await page.addInitScript(() => {
       if (typeof window.PublicKeyCredential === 'function') return;
       const StandIn = class {
@@ -674,9 +648,7 @@ test.describe('with a passkey', () => {
     await expect(page.getByText('This device has a passkey. Next time, sign in with Face ID.')).toBeVisible();
     await expect(add).toHaveCount(0);
 
-    // Forgotten (site data cleared), the button is back; the device refuses a
-    // second passkey, as the server excludes the one it holds, and the page
-    // takes that as news, not a failure.
+    // After clearing site data the button returns; a second passkey is refused as news, not failure.
     await page.evaluate(() => localStorage.clear());
     options = { ...REGISTER_OPTIONS, excludeCredentials: [{ id: credentials[0]!, type: 'public-key' }] };
     await page.reload();
@@ -973,7 +945,7 @@ test('the owner starts a poll from a sheet, and a friend ticks, adds a game and 
     return { addPollGame: current() };
   });
 
-  // The owner: the pill beside the heading opens a sheet whose two buttons are equal halves, 32px tall and 44px to tap.
+  // Owner: the pill opens a sheet with two equal buttons, 32px tall, 44px tap.
   await page.goto('/?d=60');
   const pill = page.getByRole('button', { name: 'Poll', exact: true });
   await takesTaps44([pill]);
@@ -1048,16 +1020,14 @@ test("a poll's link says so when it has closed, and its page tells search engine
   expect(metas).toEqual(['noindex', 'no-referrer']);
 });
 
-// The table timer and who goes first (#422), on a phone: the page's clock is
-// Playwright's (page.clock), so a 90-second turn runs in no time at all.
+// The timer and who goes first (#422) with Playwright's clock, so a 90 s turn runs instantly.
 const POETRY = '/timer/poetry-for-neanderthals';
 const CLOCK_START = new Date('2026-12-01T12:00:00Z');
 
 test('the table timer counts down, flashes Time’s up with Next team on it, and the next team starts fresh', async ({
   page,
 }) => {
-  // The clock stands still between the test's steps, so how long a tap takes
-  // can't move the time shown: it moves only by runFor.
+  // The clock moves only by runFor, so tap duration can't change the time shown.
   await page.clock.install({ time: CLOCK_START });
   await page.goto(POETRY);
   await page.clock.pauseAt(new Date(CLOCK_START.getTime() + 60_000));

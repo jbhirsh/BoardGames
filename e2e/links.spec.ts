@@ -1,9 +1,8 @@
 import type { Page } from '@playwright/test';
 import { test, expect, nextOperation, operationOf, stubOperation } from './fixtures';
 
-// The pages the owner's emails link to. Opening one only reads (a query),
-// and only for the signed-in owner; nothing changes until its button is
-// pressed, as a mail scanner's visit must change nothing.
+// Pages the owner's emails link to only read, signed in, until a button is pressed. Mail
+// scanners visit them.
 
 /** Signs the page in as the owner. */
 const asOwner = (page: Page) => stubOperation(page, 'Session', () => ({ session: { admin: true } }));

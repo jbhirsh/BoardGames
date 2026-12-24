@@ -2,10 +2,10 @@ import { test, expect, nextOperation, refusal, stubOperation } from './fixtures'
 import { GAMES_ANSWER, movedAnswer } from './games';
 import { coverUrl, serveCovers } from './covers';
 
-// The owner's one edit sheet (#456): Edit and Remove on a game once written
-// into the site's code (SETI), which every wishlist game now has; moving Lost
-// Cities from the wishlist to Coming soon and on to the collection by its
-// Where switch; and the same sheet on every collection game, imported or moved.
+// The owner's one edit sheet (#456). Every wishlist game now has Edit and
+// Remove, as SETI, once written into the code, did. Its Where switch moves Lost
+// Cities from the wishlist to Coming soon, then the collection. Every
+// collection game, imported or moved, has the same sheet.
 
 const SETI = 'SETI: Search for Extraterrestrial Intelligence';
 const LOST = 'Lost Cities';

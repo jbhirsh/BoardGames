@@ -9,30 +9,18 @@ import { SCENARIOS, prepare, settle, shoot, whyOf } from './visual';
 motionAfterEach(test);
 layoutAfterEach(test);
 
-// Every screen, in both themes (dark first), on the desktop and on the
-// iPhone: the visual-* projects in playwright.config.ts both run this one
-// file, so no state can be shot on one viewport alone unless its scenario
-// says `only` (see visual.ts).
-//
-// Each state is opened once: shot in dark, then in light after the open page's
-// colour scheme is switched (the app follows the system's setting live), which
-// saves running a scenario's clicks twice. Both shots come first and axe's
-// scans after (e2e/axe-check.ts): a scan moves sticky bars out of place to
-// measure them, so one before the light shot would change it. The light scan
-// runs in the test; the dark one, and the keyboard walk, in axeAfterEach, on
-// the page the test ends on.
+// Every screen, dark then light, desktop and iPhone, unless a scenario says `only` (visual.ts).
+// Both shots come before axe's scans, which move sticky bars. Dark scan and keyboard walk run
+// in axeAfterEach.
 
 /**
- * Switches the open page's colour scheme and waits until its colours have arrived: frames pass until two
- * in a row have no colour transition running, which the page starts on the frame after the switch and
- * keeps starting while its parts catch up. A shot or a scan taken sooner read the old colours (a light
- * shot on a loaded runner, dark text on the dark page).
+ * Switches color scheme and waits for two frames without color transitions, or a shot or scan
+ * reads old colors.
  */
 async function switchTheme(page: Page, colorScheme: 'light' | 'dark'): Promise<void> {
   await page.emulateMedia({ colorScheme });
   await page.evaluate(async () => {
-    // A frame is one short animation on the document's timeline, which keeps running where a test has
-    // stopped the page's clock (the table timer's) and requestAnimationFrame never comes.
+    // Uses a timeline animation as a frame, since a stopped clock never fires requestAnimationFrame.
     const ours = new Set<Animation>();
     const frame = async () => {
       const tick = document.documentElement.animate([], 1);

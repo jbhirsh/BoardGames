@@ -4,12 +4,8 @@ import { collectionIn, settle } from './visual';
 import { saveTable } from './table';
 
 /**
- * The README's screenshots (docs/screenshots/), taken by the "readme"
- * project, which playwright.config.ts adds only when README_SHOTS is set:
- * readme-screenshots.yml runs it after a UI change reaches main, and
- * jbhirsh/ci's readme-screenshots actions replace the ones that changed.
- * Same names, sizes and framing as the README shows; every /api call and
- * the dictionary stubbed (the README says so), the rest the real build.
+ * README screenshots (docs/screenshots/), in the "readme" project (only with README_SHOTS),
+ * replaced by jbhirsh/ci's actions when changed. API and dictionary stubbed; real build.
  */
 
 const OUT = 'readme-shots';

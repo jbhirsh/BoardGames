@@ -82,20 +82,16 @@ test('players and time filters narrow the list and survive a reload', async ({ p
 test('a full reload scrolled down the list loads the collection again, keeping its filters', async ({ page }) => {
   await page.goto('/?p=4');
   await expect(page.getByRole('button', { name: 'More about Catan' })).toBeVisible();
-  // The root scrolls smoothly, so a plain scrollTo glides: reading scrollY at
-  // once, or reloading, catches it part way (1784 of 7115 in WebKit), and the
-  // reload then restores the position the glide had saved, below `before`.
-  // Jump instead, and read the position once the jump has landed.
+  // Smooth scrolling would catch scrollTo midway (WebKit read 1784 of 7115), and a reload would
+  // restore that. Jump instead.
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
   await page.waitForFunction(() => innerHeight + scrollY >= document.documentElement.scrollHeight - 1);
   const before = await page.evaluate(() => window.scrollY);
   expect(before).toBeGreaterThan(0);
 
   await page.reload();
-  // The list is empty on the first render, until the games query answers,
-  // so the browser's restore can't reach as far down as it was: the page
-  // lands no lower (#376's plan accepts this for a reload; in-app Back keeps
-  // its place). What the address and its history entry hold is kept.
+  // The list is empty until the games query answers, so restore can't reach that far (#376
+  // accepts this on reload). The history entry is kept.
   await expect(page).toHaveURL(/\/\?p=4$/);
   await expect(page.getByRole('button', { name: 'More about Catan' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^4 players/ })).toBeVisible();
@@ -329,7 +325,7 @@ test("an open pop-up turns to a game's add-ons with the dots in its foot, no arr
   await expect(dots).toHaveCount(3);
   // The panel scales in on a wide screen, so the width settles to its full 44px.
   await expect.poll(async () => (await dots.first().boundingBox())!.width).toBeGreaterThanOrEqual(44);
-  // The dots sit in the pop-up's footer, on its own colour and below the 176px hero (each with a 44px tap area); no list of add-ons below.
+  // Dots sit in the footer, below the 176px hero (44px tap areas); no add-on list below.
   const top = (await popup.boundingBox())!.y;
   const pill = (await popup.getByRole('group', { name: 'Versions' }).boundingBox())!;
   expect(pill.y).toBeGreaterThanOrEqual(top + 176);
@@ -353,8 +349,7 @@ test("on a wider screen, an open game's awards sit side by side", async ({ page 
     .first()
     .getByRole('listitem');
   await expect(wins.nth(1)).toBeVisible();
-  // Both boxes from one frame: the row is still opening, so two separate
-  // reads can land a frame apart and see it at different heights.
+  // Both boxes from one frame: the row is still opening.
   const [first, second] = await wins.evaluateAll((items) =>
     items.slice(0, 2).map((item) => {
       const { x, y, width } = item.getBoundingClientRect();
@@ -366,9 +361,8 @@ test("on a wider screen, an open game's awards sit side by side", async ({ page 
 });
 
 test("the list's table fits its box at the narrowest width of each layout, a long name wrapping", async ({ page }) => {
-  // 901px is the narrowest with the description and tags, 1081px with the
-  // collection's difficulty: past its box, the clipped corners cut off the
-  // columns at the end (the wishlist's votes, the chevron).
+  // 901px is the narrowest with description and tags, 1081px with difficulty; clipped corners
+  // would cut off the last columns.
   for (const width of [901, 1081]) {
     await page.setViewportSize({ width, height: 900 });
     for (const url of ['/', '/?c=want']) {
@@ -385,8 +379,7 @@ test("the list's table fits its box at the narrowest width of each layout, a lon
 });
 
 test("a card's Play arrow and pager stay on the grid's narrowest cards, and under a filter", async ({ page }) => {
-  // Four 290px cards: Dominion's Play arrow ends its description, its cover
-  // pages to the add-on, and there is no other action.
+  // Four 290px cards: Dominion's Play arrow ends its description, its cover pages to the add-on.
   await page.setViewportSize({ width: 1304, height: 900 });
   for (const url of ['/?v=grid', '/?v=grid&p=2']) {
     await page.goto(url);
@@ -428,7 +421,7 @@ test("in the list the owner's pencil never covers the art pager's arrows", async
   await row.scrollIntoViewIfNeeded();
   const next = row.getByRole('button', { name: /^Next: Daybreak/ });
   const box = (await next.boundingBox())!;
-  // A real click on the arrow's centre, as a mouse does it: the pencil's tap area must not be on top of it.
+  // A real click on the arrow's center: the pencil's tap area mustn't cover it.
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(row.getByRole('button', { name: 'More about Daybreak' })).toBeVisible();
   await expect(row.getByRole('button', { name: /^Previous: One Night Werewolf/ })).toBeVisible();

@@ -2,10 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, nextOperation, stubOperation } from './fixtures';
 import { coverUrl, serveCovers } from './covers';
 
-// The owner's tools, signed in. These stubs go in after the fixture's, so
-// Playwright tries them first: the session says admin, the queue holds what
-// the test gives it (nothing by default), and a preview answers whatever the
-// test gives it, for every name or name by name.
+// The owner's tools, signed in. These stubs follow the fixture's, so Playwright tries them first.
 
 const FOUND = {
   bggId: 385761,
@@ -154,9 +151,8 @@ test('the owner corrects a misspelt suggestion, sees what BoardGameGeek has for 
   await expect(queue.getByText('Nothing waiting.')).toBeVisible();
 });
 
-// The owner's box art picker (#408): the English editions BoardGameGeek lists
-// for a game, one picked and framed in a square, sent with the add or the
-// approval. The thumbnails are stand-ins served from the preview's own origin.
+// The box art picker (#408): pick an edition, frame it, send with add or approval. Thumbnails
+// are same-origin stand-ins.
 const EDITIONS = [
   { imageId: 11, thumbnail: coverUrl('wide', 0), name: 'Faraway', year: 2023, main: true },
   { imageId: 12, thumbnail: coverUrl('tall', 1), name: 'Faraway, second printing', year: 2024, main: false },

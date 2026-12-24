@@ -3,10 +3,7 @@ import { test, expect, refusal, stubOperation } from './fixtures';
 import type { Page } from '@playwright/test';
 import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, movedAnswer } from './games';
 
-// The hero's row of covers is held still, as in the visual suite: it redraws on
-// every frame, and on a runner with no GPU that made each frame several times
-// longer, until a sheet opened on a click could miss its wait. Colours are all
-// this file measures.
+// The hero reel is held still: on GPU-less runners its redraws made clicks miss waits.
 test.use({ reducedMotion: 'reduce' });
 
 /** axe-core's API, as its script, added to the page, defines `window.axe`. */
@@ -17,7 +14,7 @@ const background = (page: Page) => page.evaluate(() => getComputedStyle(document
 const LIGHT = 'rgb(251, 251, 253)';
 const DARK = 'rgb(17, 17, 19)';
 
-// The body's colour waits on the page's first paint and its theme script; a loaded runner took over the default 5 s once, so the limit that only ends a hang is longer.
+// A loaded runner once took over 5 s to paint; this limit only ends a hang.
 const PAINTED = { timeout: 15_000 };
 
 test("follows the system's dark setting", async ({ page }) => {
@@ -32,16 +29,10 @@ test("follows the system's light setting", async ({ page }) => {
   await expect.poll(() => background(page), PAINTED).toBe(LIGHT);
 });
 
-// The text contrast of whole pages is no longer checked here (ci#317): the visual run scans every
-// state it shoots in both themes with axe's full rule set, colour-contrast included. What stays
-// below is stricter than that scan: each test also fails on text axe could not measure
-// (`unmeasured`), which the scan lets pass, or reaches a state the visual run never opens.
+// Text contrast is checked by the visual run (ci#317). Here tests also fail on text axe couldn't
+// measure, or reach states that run never opens.
 
-/**
- * axe's colour-contrast results inside `selector`, measured at rest as above:
- * the text that fails, and the text it couldn't measure (on a gradient or an
- * image, say), which would otherwise pass unchecked.
- */
+/** axe color-contrast inside `selector` at rest: failures and unmeasured text (gradients, images). */
 async function contrastResults(page: Page, selector: string): Promise<{ failing: string[]; unmeasured: string[] }> {
   await page.addScriptTag({ content: axe.source });
   return page.evaluate(async (include) => {
@@ -58,8 +49,7 @@ async function contrastResults(page: Page, selector: string): Promise<{ failing:
   }, selector);
 }
 
-// The table timer (#422): the time's-up screen, white on red, and the picker's
-// four ways, in both themes (the pages above are measured at rest).
+// The table timer (#422): time's-up screen and picker's four ways, both themes.
 for (const scheme of ['light', 'dark'] as const) {
   test(`the table timer's Time's up and the picker's panels keep a readable contrast in the ${scheme} theme`, async ({
     page,
@@ -77,9 +67,7 @@ for (const scheme of ['light', 'dark'] as const) {
     // The pulse never ends; axe reads the screen at its resting colour (the file's reduced motion holds it).
     const up = await contrastResults(page, '[role="alertdialog"]');
     expect(up.failing, 'Time’s up').toEqual([]);
-    // axe can't read the big digits and the "Time's up" line, which sit over
-    // the dial's ring: they are --color-on-fill on --color-danger-fill (5.6:1,
-    // and more as the pulse darkens).
+    // axe can't read the digits over the dial: --color-on-fill on --color-danger-fill (5.6:1 or more).
     await page.getByRole('alertdialog').getByRole('button', { name: 'Reset' }).click();
 
     await page.goto('/first/poetry-for-neanderthals');
@@ -92,9 +80,8 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-// The owner's edit sheet (#456), whose rows hold the write-up sheet (#405) and
-// the rulebook review: the sheet with a draft waiting, the draft's check and a
-// refused Publish, then the sheet with a found rulebook and its review.
+// The owner's edit sheet (#456, #405): with a draft waiting, a refused Publish, and a found
+// rulebook's review.
 for (const scheme of ['light', 'dark'] as const) {
   test(`the edit sheet and the write-up sheet keep a readable contrast in the ${scheme} theme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
@@ -120,7 +107,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
     await review.click();
     const sheet = page.getByRole('dialog', { name: 'Write-up: Lost Cities' });
-    // A paragraph (or the banner's line) holding a marked word has two backgrounds, which axe leaves unmeasured; the mark itself is measured.
+    // Lines with a marked word have two backgrounds axe skips; the mark is measured.
     const text = await contrastResults(page, '[aria-label="Write-up: Lost Cities"]');
     expect(text.failing, 'the text view').toEqual([]);
     expect(
@@ -131,8 +118,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await sheet.getByRole('button', { name: 'Publish' }).click();
     await expect(sheet.getByRole('alert')).toBeVisible();
     await expect(sheet.getByText(/^Check:/)).toBeVisible();
-    // The fields' own text and colours are measured; axe leaves the intro line, each section's name and its
-    // counts unmeasured, as the Remove button's 44px tap area lies over their row.
+    // axe leaves the intro, section names and counts unmeasured: Remove's tap area covers their row.
     const fields = await contrastResults(page, '[aria-label="Write-up: Lost Cities"]');
     expect(fields.failing, 'the write-up sheet').toEqual([]);
     expect(
@@ -154,8 +140,7 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-// The rows' run states (#391): the outlined Find, a failed search's Notice, and
-// the line saying searching is only on the live site.
+// Run states (#391): outlined Find, failed search's Notice, live-site-only line.
 for (const scheme of ['light', 'dark'] as const) {
   for (const [name, run] of [
     ['no run', { available: true, state: 'NONE', url: null, jobs: [] }],
@@ -179,12 +164,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.goto('/?q=lost%20cities');
       await page.getByRole('button', { name: 'Edit Lost Cities' }).click();
       await expect(page.getByRole('button', { name: 'Find' })).toBeVisible();
-      // axe compares the whole stack of elements under each part of a word, the page behind the
-      // sheet's opaque panel included, so a card or the hero reel that ends under a word leaves it
-      // "partially obscured" (axe's `elmPartiallyObscuring`). Nothing shows through: the panel is
-      // opaque (opacity 1, a solid background in both themes), and a screenshot of the sheet with the
-      // page behind visible and hidden is pixel-identical inside it (only the transparent rounded
-      // corners differ). So the page is hidden here, and the sheet's own colours are measured.
+      // axe compares the whole stack, so cards behind the opaque panel read "partially obscured".
+      // Screenshots are pixel-identical (bar corners), so hide the page.
       await page.evaluate(() => {
         document.getElementById('root')!.style.visibility = 'hidden';
       });
