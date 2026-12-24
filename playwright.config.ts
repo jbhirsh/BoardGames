@@ -1,13 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Not vite preview's default 4173, so a `npm run preview` left running on a
-// stale build is never mistaken for the server these tests started.
+// Not vite preview's 4173, so tests never hit a stale `npm run preview`.
 const PORT = 4174;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 const CI = !!process.env.CI;
-// Visual regression (e2e/visual.spec.ts): every state, in both themes, on the
-// desktop and on the phone, and the shots the coverage check generates of
-// everything the app offers (e2e/coverage/coverage.spec.ts).
+// Visual regression (e2e/visual.spec.ts): every state, both themes, desktop
+// and phone. Plus the coverage check's shots of everything offered
+// (e2e/coverage/coverage.spec.ts).
 const VISUAL = /(visual|coverage)\.spec\.ts$/;
 // The phone project's own spec, e2e/phone.spec.ts.
 const PHONE = /(^|[\\/])phone\.spec\.ts$/;
@@ -19,27 +18,23 @@ const DESKTOP = { viewport: { width: 1470, height: 956 }, reducedMotion: 'reduce
 const IPHONE = devices['iPhone 17 Pro'];
 
 /**
- * End-to-end tests: the production build, served by `vite preview`, driven
- * in WebKit, Safari's engine, on a desktop and on an iPhone, as the site's
- * people use Safari; the visual suite likewise. Linux's WebKit is Safari's
- * engine but not Apple's build: fonts (no SF Pro: `-apple-system` falls back)
- * and safe-area insets still differ from a real iPhone. Locally, WebKit
- * needs `npx playwright install --with-deps webkit` (Linux's system
- * libraries for it too). Every `/api/*` call is stubbed with fixtures
- * (e2e/fixtures.ts), which abort any request off the preview origin, and a
- * spec that needs the dictionary API stubs it itself, so a run needs no
- * network and no secrets.
+ * End-to-end tests: the production build via `vite preview`, in WebKit
+ * (Safari's engine) on desktop and iPhone. The visual suite likewise. All
+ * `/api/*` calls are stubbed (e2e/fixtures.ts), so no network or secrets are
+ * needed.
  */
 export default defineConfig({
+  // Linux's WebKit isn't Apple's build: fonts (no SF Pro, so `-apple-system` falls back) and safe-area insets
+  // differ. Locally, run `npx playwright install --with-deps webkit`. Fixtures abort off-origin requests. A
+  // spec needing the dictionary API stubs it itself.
   testDir: './e2e',
   fullyParallel: true,
   forbidOnly: CI,
   // No retries, in CI too: a flaky test is a bug, found and fixed rather
   // than tried again (jbhirsh/ci#58).
   retries: 0,
-  // In CI, JUnit too, for the job summary (jbhirsh/ci's job-summary, in
-  // e2e.yml, visual-shots.yml): each test named with its project, since the visual suite runs
-  // the same tests in several.
+  // In CI, also JUnit for the job summary (e2e.yml, visual-shots.yml). Tests carry their
+  // project, as projects repeat.
   reporter: CI
     ? [
         ['github'],
@@ -62,22 +57,19 @@ export default defineConfig({
     // which tests it, lets it run.
     serviceWorkers: 'block',
   },
-  // Visual review's shots (e2e/visual.ts), into /visual-shots, which git
-  // ignores: CI takes them fresh with --update-snapshots=all (visual-shots.yml) and
-  // jbhirsh/ci's visual-review compares them with main's. File names stay
-  // Playwright's own, which `visual-review.columns` pairs into rows.
+  // Visual review's shots go to git-ignored /visual-shots. CI retakes and compares
+  // them with main's. Playwright's file names pair into rows via
+  // `visual-review.columns`.
   snapshotPathTemplate: 'visual-shots/{testFileName}-snapshots/{arg}{-projectName}{-platform}{ext}',
-  // Locally, the first run writes the shots and fails each visual test
-  // ("A snapshot doesn't exist"); later runs compare with your last ones,
-  // ignoring diffs under 1% of a shot's pixels (CI compares nothing here:
-  // visual review's `ratio` is its default 0).
+  // Locally, the first run writes shots and fails ("A snapshot doesn't
+  // exist"). Later runs ignore diffs under 1% of pixels. CI compares
+  // nothing here (`ratio` defaults 0).
   expect: {
     toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled', caret: 'hide' },
   },
-  // The site is designed phone first, so a phone is a project of its own:
-  // e2e/phone.spec.ts runs in the iPhone's window, every other spec on a
-  // desktop (Safari's 1280 by 720, 2x). A spec there may still set a
-  // phone's width for a check beside its desktop one.
+  // Phone first, so the phone is its own project: e2e/phone.spec.ts runs
+  // on iPhone, other specs on desktop (1280x720, 2x). A desktop spec may
+  // set phone width too.
   projects: [
     {
       name: 'desktop',
