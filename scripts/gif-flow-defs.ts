@@ -1,5 +1,5 @@
-// The flows scripts/gif-scenarios/flow-*-{phone,desktop}.ts record: each is the same taps on both screens, so they
-// are written once here, and a scenario file names its flow and its screen (`flowFor('score', 'phone')`).
+// Flows for the scripts/gif-scenarios/flow-* files. Phone and desktop share taps, written once here. Files name
+// flow and screen (`flowFor('score', 'phone')`).
 import { flow, toGame, type Pick, type Step, SCREENS } from './gif-flow.ts';
 import type { Scenario } from './gif-types.ts';
 
@@ -11,8 +11,8 @@ const showCards: Step = {
 };
 
 /**
- * A game's Setup: the Rule Helper button, if the card is closed (a card that asks for a count opens by itself), then
- * its Setup tab. The old page had a Setup button and its player count, which the same picks reach.
+ * A game's Setup: Rule Helper if closed (count-asking cards self-open), then Setup tab. Old page: Setup button, then
+ * count.
  */
 const openSetup: Step[] = [
   {

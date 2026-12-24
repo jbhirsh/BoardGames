@@ -1,20 +1,11 @@
-// The quality check on a rulebook's extracted text, run by the indexing run
-// (scripts/index-files.ts) before any text is written, so a garbled
-// extraction fails the run and never reaches the rules assistant (#188,
-// #384). A bad rulebook PDF gets past every other check: the text exists and
-// has its page markers, and the assistant answers confidently from whatever
-// is in it. Two did, and their texts are kept in
-// src/__tests__/fixtures/rules-text/ to show the check still catches them:
-// - Dominion's base and Intrigue files were both pages of the same fan-made
-//   compendium of every expansion. The shared-text measure catches that.
-// - Cranium's was the scan's own OCR: lines of two columns run together, with
-//   letters split off their words. Words per page and stray letters catch it;
-//   most of its words are still real, so the dictionary measure doesn't.
-// The dictionary measure is for text with few real words at all, such as a
-// font whose letters extract as the wrong ones, or OCR of pictures.
+// Checks extracted rulebook text before indexing writes it, so garbled
+// extraction never reaches the assistant (#188, #384). Bad PDFs pass other
+// checks and get confident answers. Fixtures in
+// src/__tests__/fixtures/rules-text/ show two caught: a fan compendium and
+// Cranium's OCR.
 //
-// Pure: the dictionary (public/words/enable.txt and additions.txt, the word
-// checker's lists) is passed in, as a Set of lowercase words.
+// Pure: the dictionary (public/words/enable.txt, additions.txt) is passed as
+// a lowercase Set.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,9 +13,9 @@ import { join } from 'node:path';
 /** Words compared in runs of this many, so shared text means shared sentences, not shared vocabulary. */
 const SHINGLE = 5;
 /**
- * At most this share of the smaller text's runs may also be in another text.
- * Ticket to Ride - Europe, which restates the base rules, is the closest real
- * pair at 34%; the two compendium extracts shared 67% (66% in the fixtures).
+ * Max share of the smaller text's runs found in another. Closest real pair:
+ * 34% (Ticket to Ride - Europe). The compendium extracts shared 67% (66% in
+ * fixtures).
  */
 export const MAX_SHARED = 0.5;
 /**
@@ -33,15 +24,15 @@ export const MAX_SHARED = 0.5;
  */
 const MIN_WORDS_PER_PAGE = 80;
 /**
- * Lone letters other than "a" and "I" are what OCR leaves when it splits a
- * word ("b a e t"). Cranium's OCR was 9.5% of them. The most in a text
- * kept here is 4.2%, Poetry for Neanderthals: OCR of an illustrated scan,
- * with some noise around readable rules.
+ * Lone letters but "a" and "I" come from OCR splitting words ("b a e t").
+ * Cranium had 9.5%. Highest kept: 4.2% (Poetry for Neanderthals, noisy
+ * illustrated scan).
  */
 const MAX_STRAY_LETTERS = 0.06;
 /**
- * The real rulebooks score 82% dictionary words and up, OCR'd scans
- * included; One Night Ultimate Vampire's OCR, 71%, is the one below.
+ * Real rulebooks score 82%+ dictionary words; One Night Ultimate
+ * Vampire's OCR (71%) is below. This catches wrong-letter fonts and
+ * picture OCR.
  */
 const MIN_DICTIONARY_RATIO = 0.75;
 
@@ -54,20 +45,18 @@ export const FEW_WORDS_OK: Readonly<Record<string, string>> = {
   'taco-vs-burrito': 'a printed web page, mostly pictures',
 };
 export const NOISE_OK: Readonly<Record<string, string>> = {
-  // The 2025 booklet's printed sheets carry layered text behind their pictures, which extracts as
-  // fragments ("cicccitycittyt") and repeated printer marks; its rules text reads in full.
+  // The 2025 booklet's hidden layers extract as fragments ("cicccitycittyt") and printer marks;
+  // rules read fully.
   'catan.5-6-player-extension': 'layered text behind pictures; the rules read in full',
-  // One Night Ultimate Vampire's scan, once listed here, has a text layer in its PDF (npm run
-  // rules-text-layer) whose words pass. A rulebook whose text is noisy around readable rules goes
-  // here, with the reason, or gets a hand transcription as Cranium has.
+  // One Night Ultimate Vampire's scan now has a passing text layer (rules-text-layer). Noisy but
+  // readable texts go here with reasons, or get hand transcriptions, like Cranium.
 };
 
-// Two different rulebooks that really restate most of the same sentences, by
-// their keys in sorted order joined with "|", with the reason. The check fails
-// for a pair that no longer needs it, as for the lists above.
+// Rulebooks that truly restate each other: sorted keys joined by "|", with
+// reason. Unneeded entries fail.
 export const SHARED_OK: Readonly<Record<string, string>> = {
-  // Pandemic Legacy Season 1 is its own book (the campaign, with its own
-  // pages and rules) that restates Pandemic's base rules: 54% shared.
+  // Pandemic Legacy Season 1 is its own campaign book restating
+  // Pandemic's base rules: 54% shared.
   'pandemic|pandemic-legacy-season-1': "a campaign book that restates the base game's rules",
 };
 
@@ -187,10 +176,8 @@ export function textProblems(
 }
 
 /**
- * Every text (by key) held to the checks, and no two sharing most of their
- * text: one problem per line. `others` are texts already checked (the
- * stored text of the rulebooks a one-game run leaves alone): each of
- * `texts` must share little with them too, and they aren't checked again.
+ * Checks each text and pairwise sharing: a problem per line. `others` are
+ * stored texts of unread rulebooks: compared with, not rechecked.
  */
 export function qualityProblems(
   texts: Iterable<readonly [string, string]>,

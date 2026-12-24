@@ -1,52 +1,8 @@
-// `npm run bench:cold`: the API's cold start, measured on demand (#368).
-// It builds the API as Vercel deploys it, then runs jbhirsh/ci's node driver
-// (probe/node) on the built function: nine fresh processes each serving one
-// games request, read from their own Server-Timing, and three profiled
-// load-only runs naming the slowest imports. The driver's settings are the
-// `probe-node` key of .github/ci.json; probe/node/run.ts in jbhirsh/ci says
-// what it does with them.
-//
-// The build is Vercel's own, `vercel build`, offline and with no token:
-//   - .vercel/project.json is written with made-up ids and a `settings`
-//     object (the framework, production's Node version, and no install
-//     command): with ids alone the CLI asks Vercel for the project's
-//     settings.
-//   - It installs nothing: the checkout's own `npm ci` has. `vercel build`
-//     would run an install of its own twice, for the project and for the
-//     function, which under another npm than the checkout's rewrites
-//     package-lock.json and node_modules and runs the install scripts. The
-//     project's is skipped by the settings' empty `installCommand`, the
-//     function's by the same in its `functions` entry, in a copy of
-//     vercel.json the build reads instead (BENCH_CONFIG, `--local-config`).
-//     A CLI that installs all the same fails the bench, as
-//     node_modules/.package-lock.json changed.
-//   - The CLI is pinned exactly (VERCEL_CLI) and run through npx, rather than
-//     a devDependency every job would install.
-//   - vercel.json's whole buildCommand runs with VERCEL_ENV=development and
-//     DEV_DB_PATH on the bench's own database (BENCH_DB): the sign-in check
-//     says "not a deploy", the migration migrates that file, and bgg-refresh
-//     skips. TURSO_* and the Sentry settings are set to empty strings, not
-//     left unset, as db:migrate reads .env.local with --env-file-if-exists,
-//     which fills only a name that's unset; so are Vercel's link and token
-//     names. Vercel's telemetry is off, and Sentry's build plugin is off
-//     altogether (SENTRY_BUILD_PLUGIN, read by vite.config.ts): it would
-//     otherwise read a token from .env.sentry-build-plugin, whatever the
-//     environment says, and upload the maps.
-//
-// Safe on a laptop: it refuses to build when .vercel/ holds a real project
-// link (one `vercel link` wrote) or any .env.* file (`vercel pull` writes a
-// deployment's variables there, a preview's Turso URL and token among them,
-// and `vercel build` loads them). The repo root's .env.local is allowed. The
-// database's own environment check (api/_db/environment.ts) refuses a
-// preview's or production's database anyway.
-//
-// The runs get only DEV_DB_PATH (the driver passes on nothing but the names
-// `probe-node.env` lists), so they send nothing to Sentry.
-//
-// Locally it runs the driver from a checkout of jbhirsh/ci beside this one,
-// ../ci (CI_TOOLING_DIR names another), as it is, and says so if there's
-// none. CI (bench.yml) runs only the build here (`--build-only`), then the
-// driver's own action, jbhirsh/ci/probe/node@main.
+// `npm run bench:cold` measures the API's cold start (#368). It builds as
+// Vercel deploys, then runs jbhirsh/ci's probe/node driver: nine fresh games
+// requests and three profiled loads. Safe on laptops: it refuses real Vercel
+// links and .env.* files. Locally it uses ../ci (or CI_TOOLING_DIR). CI's
+// bench.yml runs `--build-only`, then probe/node itself.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -58,14 +14,18 @@ export type Env = Record<string, string | undefined>;
 /** The Vercel CLI the build runs, pinned exactly. */
 export const VERCEL_CLI = 'vercel@68.0.0';
 
-/** The link `vercel build` needs offline: made-up ids, and the project's settings. */
+/** The link `vercel build` needs offline: made-up ids, and settings, without which the CLI asks Vercel for them. */
 export const PROJECT = {
   projectId: 'prj_bench_cold_offline',
   orgId: 'team_bench_cold_offline',
   settings: { framework: 'vite', nodeVersion: '24.x', installCommand: '' },
 };
 
-/** The copy of vercel.json the build reads: the function's install skipped too. */
+/**
+ * The copy of vercel.json the build reads, skipping the function's install
+ * (PROJECT skips the project's). `npm ci` already ran, and another npm would
+ * rewrite package-lock.json and node_modules.
+ */
 export const BENCH_CONFIG = '.vercel/bench.vercel.json';
 
 /** The bench's own database, in .vercel/ (ignored, as `*.db` is), made afresh each run. */
@@ -74,10 +34,13 @@ export const BENCH_DB = '.vercel/bench.db';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
- * Why `.vercel/` (at `dir`) can't be built in, or null: a project link that
- * isn't this script's own, or any `.env*` file.
+ * Why `.vercel/` at `dir` blocks building, or null: a foreign project link
+ * or `.env*` file.
  */
 export function vercelDirProblem(dir: string): string | null {
+  // `vercel pull` writes deployment variables, a preview's Turso token included, into .env.* files that
+  // `vercel build` loads. The root .env.local is allowed. api/_db/environment.ts refuses preview or
+  // production databases anyway.
   if (!existsSync(dir)) return null;
   const files = readdirSync(dir);
   const envFile = files.find((file) => file.startsWith('.env'));
@@ -105,6 +68,9 @@ export function vercelDirProblem(dir: string): string | null {
 /** The build's environment: `env`, with the settings that keep it offline and on the bench's database. */
 export function buildEnv(env: Env, db: string): Env {
   return {
+    // VERCEL_ENV=development and BENCH_DB make sign-in checks and bgg-refresh skip. TURSO_*, Sentry and
+    // Vercel names are empty, not unset, or db:migrate fills them from .env.local. Sentry's plugin is off,
+    // lest it upload maps.
     ...env,
     VERCEL_ENV: 'development',
     DEV_DB_PATH: db,
@@ -132,6 +98,7 @@ export function benchConfig(vercelJson: string): string {
 
 /** What npm last installed in `root`'s node_modules, or null when it has none. */
 function installed(root: string): string | null {
+  // A changed .package-lock.json fails the bench. The CLI is pinned, run via npx, not a devDependency.
   const file = path.join(root, 'node_modules', '.package-lock.json');
   return existsSync(file) ? readFileSync(file, 'utf8') : null;
 }
@@ -163,6 +130,7 @@ export function build(root: string, env: Env): void {
  * throws, saying what to do, when it isn't there.
  */
 export function driverPath(root: string, env: Env): string {
+  // The driver's settings are .github/ci.json's `probe-node` key (probe/node/run.ts).
   const given = env.CI_TOOLING_DIR;
   const tooling = given ? path.resolve(given) : path.resolve(root, '..', 'ci');
   const driver = path.join(tooling, 'probe', 'node', 'run.ts');
@@ -179,6 +147,7 @@ export function probe(root: string, env: Env, driver: string): number {
   return (
     spawnSync(process.execPath, [driver], {
       cwd: root,
+      // Runs get only DEV_DB_PATH (the driver passes only `probe-node.env` names), so send nothing to Sentry.
       env: { ...env, APP_ROOT: root, DEV_DB_PATH: path.join(root, BENCH_DB) },
       stdio: 'inherit',
     }).status ?? 1
@@ -186,8 +155,8 @@ export function probe(root: string, env: Env, driver: string): number {
 }
 
 /**
- * The command: builds, then probes unless `--build-only` (the driver found
- * first, so a missing one doesn't wait for the build); its exit code.
+ * Builds, then probes unless `--build-only`; finds the driver first.
+ * Returns the exit code.
  */
 export function run(args: string[], env: Env = process.env, root: string = ROOT): number {
   try {

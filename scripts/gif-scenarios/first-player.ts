@@ -1,11 +1,9 @@
-// Who goes first (#422), Poetry for Neanderthals' own page: the wheel spun,
-// then, with the pick made, "Start the timer" tapped, which opens the
-// game's timer, started.
+// Who goes first (#422) for Poetry for Neanderthals: spin the wheel, then
+// "Start the timer".
 //
 //   npm run pr-gif -- scripts/gif-scenarios/first-player.ts
 //
-// It needs this change's page, so main's recording ("before") fails and PR
-// GIFs leaves it out.
+// main lacks this page, so "before" is left out.
 import { clickInShot } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
 

@@ -55,7 +55,7 @@ afterEach(() => {
   vi.mocked(getDocument).mockClear();
 });
 
-/** Writes a PDF of 300x400pt pages to the rules dir, each with the given text drawn on it ('' for a blank scan). */
+/** Writes a PDF of 300x400pt pages, each with its text ('' for a blank scan). */
 async function writePdf(name, pageTexts) {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -68,7 +68,7 @@ async function writePdf(name, pageTexts) {
   return bytes;
 }
 
-/** The text pdf.js finds on each page of a PDF, with where it starts and how wide it is, in points. */
+/** Each page's text from pdf.js, with start and width in points. */
 async function textOf(bytes) {
   const actual = await vi.importActual('pdfjs-dist/legacy/build/pdf.mjs');
   const doc = await actual.getDocument({ data: new Uint8Array(bytes), verbosity: 0 }).promise;
@@ -138,8 +138,8 @@ describe('addTextLayer', () => {
 
     await addTextLayer('scan.pdf', worker, dir);
 
-    // Each page is read once for how it sits (the page has too few words to
-    // be sure, so at all four turns) and once to place its words.
+    // Each page is read once to find how it sits (all four turns: few
+    // words). Once more places words.
     expect(worker.recognize).toHaveBeenCalledTimes(10);
     expect(worker.recognize).toHaveBeenCalledWith('image/png 1800x2400', {}, { blocks: true });
     const written = readFileSync(join(dir, 'scan.pdf'));

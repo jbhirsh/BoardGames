@@ -1,13 +1,10 @@
-// An example scenario for `npm run pr-gif` (scripts/gif.mjs): the hero's
-// cover carousel, dragged right and let go, then a search typed in under it.
+// An example `npm run pr-gif` scenario: drag the cover carousel, then search.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/example.ts --side-by-side
 //
-// Copy it for a PR's own recording, committed on the PR's branch: each push
-// that leaves the PR changing it records it (pr-gif.yml) and attaches the
-// GIFs to the PR (pr-gif-attach.yml). Delete it before merging if it was only
-// for the PR: a scenario left on main is recorded again by every later PR
-// that touches it.
+// Copy it onto a PR branch; pushes record and attach GIFs (pr-gif.yml,
+// pr-gif-attach.yml). Delete PR-only copies before merging, or every later PR
+// touching them records again.
 import type { Scenario } from '../gif-types.ts';
 
 export default {

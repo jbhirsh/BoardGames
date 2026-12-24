@@ -1,5 +1,5 @@
-// The table timer (#422), Poetry for Neanderthals' 1:30: started, run for a
-// few seconds, then Next team, which hands the turn to the other team.
+// The table timer (#422), Poetry for Neanderthals' 1:30: start, run, Next
+// team.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/timer.ts
 import { clickInShot } from '../gif-shots.ts';

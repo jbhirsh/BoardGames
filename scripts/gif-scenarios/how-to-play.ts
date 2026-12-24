@@ -1,10 +1,8 @@
-// A game's How to play card (#426): its rules page, the Rule Helper opens, How to play is chosen, a count picked there
-// leaves only the lines for it (and carries into the Setup card), then the Ask AI pill opens the chat.
+// A game's How to play card (#426): Rule Helper, How to play, a count filtering lines and Setup, Ask AI.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/how-to-play.ts
 //
-// The API's answers are the e2e stubs' (e2e/cards.ts). It needs this change's panel, so main's recording
-// ("before") fails and PR GIFs leaves it out.
+// Uses e2e stubs. main lacks the panel, so "before" is left out.
 import { HOWTO, QUEST, SETUP, withCards } from '../../e2e/cards.ts';
 import { answerGames } from '../gif-setup.ts';
 import type { Scenario } from '../gif-types.ts';

@@ -1,9 +1,7 @@
-// The shapes jbhirsh/ci's GIF tool hands this app's scenarios and setup
-// module (gif/scenario.mjs there says what each part does). Written here so
-// they type-check with no ../ci checkout; scripts/gif.mjs says why, and how
-// the tool's self-test keeps them honest. A shape is exported once a
-// scenario, the setup module or a test imports it; until then a scenario
-// reaches it through one that is (`Scenario['clip']`).
+// Shapes jbhirsh/ci's GIF tool hands scenarios and setup (see its
+// gif/scenario.ts). Written here so they type-check without ../ci (see
+// scripts/gif.mjs). Exported only once imported; others are reached through
+// exported ones (`Scenario['clip']`).
 import type { Locator, Page } from '@playwright/test';
 
 /** The part of the window recorded, in CSS pixels. */
@@ -23,9 +21,8 @@ export interface Point {
 export type Target = Pick<Locator, 'boundingBox'> | Point;
 
 /**
- * What a scenario's functions get as `gif`: the moves, which go at a
- * person's pace (never page.mouse or locator.click alone), and which build
- * is playing.
+ * The `gif` passed to scenarios: human-paced moves (never bare page.mouse
+ * or locator.click), and which build plays.
  */
 export interface Gif {
   glide(page: Page, target: Target, ms?: number): Promise<Point>;

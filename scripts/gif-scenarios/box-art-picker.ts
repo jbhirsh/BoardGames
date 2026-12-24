@@ -1,12 +1,10 @@
-// The box art picker (#408): the owner looks up a new game, picks a cover from
-// its English editions, zooms in, drags the cover to frame it, and closes the sheet.
+// The box art picker (#408): the owner looks up a game, picks an English-edition
+// cover, zooms and frames it.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/box-art-picker.ts
 //
-// The page is signed in as the owner; the preview, the editions and the add
-// are stubbed, the covers drawn pictures from the page's own origin
-// (e2e/covers.ts). It needs this change's picker, so main's recording
-// ("before") fails and PR GIFs leaves it out.
+// Owner-signed-in, stubbed, with drawn covers (e2e/covers.ts). main lacks the
+// picker, so "before" is left out.
 import { coverUrl, serveCovers } from '../../e2e/covers.ts';
 import { asOwner, clickInShot } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
@@ -81,8 +79,8 @@ export default {
     await gif.drag(page, middle, { x: middle.x - 18, y: middle.y + 24 });
     await page.waitForTimeout(1200);
     await clickInShot(page, gif, sheet.getByRole('button', { name: 'Done' }));
-    // Stop with the sheet closed on the framed cover: the add that followed
-    // scrolled the page behind the picker, which read as the picker scrolling.
+    // Stop on the framed cover: the add scrolled the page, looking like the
+    // picker scrolling.
     await page.waitForTimeout(1500);
   },
 } satisfies Scenario;

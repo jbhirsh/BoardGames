@@ -4,8 +4,8 @@ import type { Page } from '@playwright/test';
 import type { Gif, Point, Target } from './gif-types.ts';
 import comingSoonView from './gif-scenarios/coming-soon-view.ts';
 
-// The Coming Soon view scenario (#428) against a fake page: what it waits
-// for, and the taps it makes, in order.
+// The Coming Soon view scenario (#428) on a fake page: waits and taps, in
+// order.
 
 const WINDOW = { width: 402, height: 874 };
 const IN_VIEW = { x: 20, y: 400, width: 100, height: 40 };

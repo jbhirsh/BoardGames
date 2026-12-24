@@ -1,15 +1,10 @@
-// The owner's write-up sheet (#391, #456): on a game in the collection with no
-// write-up yet, the owner opens its pencil and taps Generate on the Long
-// description row, the draft opens in the sheet, the owner renames its first
-// section, turns a suggested tool away under the sections (Dismiss), and
-// publishes it, and the row says it is written.
+// The owner's write-up sheet (#391, #456): Generate, rename a section, dismiss
+// a tool, publish.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/write-up.ts
 //
-// The page is signed in as the owner, and the API's answers are the e2e
-// stubs' (e2e/games.ts): the games query answers with Lost Cities on the
-// shelf, its write-up the published one once it is. It needs this change's
-// sheet, so main's recording ("before") fails and PR GIFs leaves it out.
+// Owner-signed-in, e2e stubs, Lost Cities without a write-up. main lacks the
+// sheet, so "before" is left out.
 import { LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, movedAnswer, withWriteUp } from '../../e2e/games.ts';
 import { asOwner, clickInShot } from '../gif-shots.ts';
 import { openEditSheet, waitForEditButton } from '../gif-steps.ts';

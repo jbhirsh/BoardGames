@@ -15,9 +15,8 @@ import { recordEnvironment } from './db.ts';
 import { indexFiles, LEFT_OVER, parseArgs, run, type IndexDeps } from './index-files.ts';
 import { loadDictionary, NOISE_OK } from './rules-text-quality.ts';
 
-// The indexing run over a migrated test database, an in-memory store and a
-// made-up extractor: a few of the seed's games, whose rulebooks and art the
-// store is given.
+// Indexing over a test database, in-memory store and fake extractor, with a
+// few seed games.
 
 const dictionary = loadDictionary(join(import.meta.dirname, '..', 'public', 'words'));
 const COLLECTION = (seed.collection as CollectionGame[]).filter((g) => ['azul', 'catan', 'bananagrams'].includes(g.id));
@@ -42,8 +41,7 @@ beforeEach(async () => {
 afterEach(() => db.close());
 
 /**
- * Each key's own made-up text, from its own seed, so no two share anything. A key the quality
- * check lists as noisy reads as noisy (broken words between the real ones), as in the store.
+ * Each key's own seeded text, so none share. Noisy-listed keys read noisy, as in the store.
  */
 const textOf = (key: string) => {
   const text = prose(2, 120, KEYS.indexOf(key) + 1);
@@ -128,8 +126,8 @@ describe('indexFiles', () => {
   });
 
   it('leaves a site rulebook no row here names to the environment whose it is, and lists it', async () => {
-    // A game moved on the site is in production's database alone, but its
-    // rulebook is in the store both environments share: a preview run passes.
+    // A site-moved game is only in production, but its rulebook is in the
+    // shared store: preview passes.
     store.files.set('site/rules/sprawl.pdf', { bytes: bytes('pdf of sprawl'), uploadedAt: 5 });
 
     expect(await indexFiles(deps())).toEqual({ rulebooks: KEYS.length, art: COLLECTION.length });

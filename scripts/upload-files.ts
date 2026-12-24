@@ -1,47 +1,10 @@
-// Puts rulebook PDFs and box art into the site's Vercel Blob store (#384):
-// each PDF at `rules/<key>.pdf`, each picture at `art/<game id>-<hash>.webp`
-// (api/_lib/blobFiles.ts), reading them from folders. It writes nothing
-// until every file has been checked, and it never overwrites a file with
-// different bytes by accident:
-//
-//   - a rulebook already at its path with the same bytes is left alone (the
-//     store's file is never downloaded to find out: a different size is a
-//     different file, and the same size is compared with the hash the
-//     database records for it, `--db preview|production`; only a rulebook
-//     the database has no hash for is downloaded, as every read counts
-//     against the store's 10 GB monthly transfer); with
-//     different bytes the whole run is refused, naming each, unless
-//     `--replace` says the change is meant (a PDF given a text layer, a
-//     corrected edition). Saved copies on visitors' devices follow the new
-//     hash the next indexing run writes;
-//   - a picture's path holds its contents' hash, so a different picture is a
-//     different path and nothing is ever overwritten; one already there is
-//     left alone.
-//
-// WARNING about --replace: the store is shared by production, previews and
-// every environment, and a rulebook's path is stable, so a replaced PDF is
-// what the live site serves at once, with the old size and hash in its games
-// answer until `index files` runs for production (and preview) again. Run it
-// straight after, and only for a file you mean to change. A new picture is
-// never this: its path is new.
+// Uploads rulebooks to `rules/<key>.pdf` and art to `art/<game id>-<hash>.webp` in Blob (#384). Checks everything
+// first; run `npm run index-files` after. WARNING: the store is shared by all environments, so `--replace` changes the
+// live site at once.
 //
 //   BLOB_READ_WRITE_TOKEN=... node scripts/upload-files.ts --rules <folder> --art <folder> [--replace] [--db preview|production]
 //
-// Past STORE_LIMIT_BYTES in the store (the free plan holds 1 GB) a run that
-// would add files is refused, as is one whose files would take it past.
-//
-// The art folder holds `<game id>.webp` files, and may hold a `wishlist/`
-// folder of the same (where the repository kept the wishlist's, so a game
-// in both takes its collection picture). Either folder may be left out.
-// Run `npm run index-files` after, which records what is there.
-//
-// It puts each PDF at rules/<key>.pdf, the imported rulebooks' place. A
-// rulebook the site found itself goes up at site/rules/<key>.pdf with its
-// row (`rulebooks.in_site`), by the site's own run (#391), never by this
-// script: one put here for such a row is refused by the next indexing run
-// as no rulebook's.
-//
-// Safe to run again: it is how a half-done upload is finished.
+// Safe to rerun; that finishes a half-done upload.
 
 import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -63,13 +26,15 @@ import { databaseFor } from './db.ts';
 /** What a run may leave in the store: the free plan's 1 GB, less some room. */
 export const STORE_LIMIT_BYTES = 900_000_000;
 
-/** How long a rulebook may be kept by browsers and the edge: short, as it can be replaced at its path. */
+/** Browser and edge cache for a rulebook: short, as it can be replaced. */
 const RULEBOOK_MAX_AGE = 300;
 
 /** Said whenever a run overwrites a rulebook: what it does to the live site, and what to do next. */
 export const REPLACE_WARNING =
   'WARNING: --replace overwrites a rulebook the live site serves at once (the store is shared by every environment and the path is stable). Its size and hash in the games answer are stale until you run `index files` for production (and preview) straight away.';
 
+// Different bytes at a rulebook's path are refused without --replace; saved copies follow the next indexed
+// hash. The art folder may hold `wishlist/`; collection pictures win. site/rules/ is only the site's (#391).
 export interface UploadOptions {
   /** A folder of `<key>.pdf` files. */
   rulesDir?: string;
@@ -108,10 +73,8 @@ async function filesIn(dir: string | undefined, ext: string): Promise<string[]> 
 const bytesOf = async (path: string): Promise<Uint8Array> => new Uint8Array(await readFile(path));
 
 /**
- * Whether the store's file is these bytes, without downloading it where it
- * can be told otherwise: a different size is a different file; the same size
- * is checked against the hash the database records, and only a file with none
- * recorded is read.
+ * Whether the store's file matches these bytes: sizes first, then the
+ * database's hash, downloading only without one.
  */
 async function sameAsStored(
   store: BlobStore,

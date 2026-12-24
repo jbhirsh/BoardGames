@@ -1,9 +1,6 @@
-// The PR GIFs that show how to get to a feature: from the home page, by taps, to the feature, on a phone and on a
-// 13-inch desktop (scripts/gif-scenarios/flow-*.ts, one line each). A flow ends by waiting for something only its
-// feature shows, so a recording that never gets there fails instead of passing as a GIF of the wrong page.
-//
-// A step names every way to reach its control, the new page's first and main's after it, so main's recording
-// ("before") plays the same flow on the old page where it can, and PR GIFs leaves it out where it can't.
+// PR GIFs showing how to reach a feature by taps from home, on phone and 13-inch desktop. Ending waits on
+// something only the feature shows, so a wrong page fails. Steps name the new control first, then main's, so
+// "before" replays where possible.
 import type { Locator, Page } from '@playwright/test';
 import type { Gif, Scenario } from './gif-types.ts';
 
@@ -42,7 +39,7 @@ async function move(page: Page, gif: Gif, step: Step): Promise<void> {
   await page.waitForTimeout(1200);
 }
 
-/** A flow's scenario: the home page, the steps, the feature's own element on screen, then an optional last move (closing it). */
+/** Home, the steps, the feature's element, then an optional closing move. */
 export function flow(
   name: string,
   screen: keyof typeof SCREENS,

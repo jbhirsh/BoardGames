@@ -16,8 +16,8 @@ type Fetch = typeof fetch;
 /** A game as the script reads it. */
 const game = (slug: string, name: string, bgg?: number): Game => ({ slug, name, bgg });
 
-// Slugs that are COVERS' own, but for the two that are not in it, and Lost
-// Cities, which is in COVERS and was on the wishlist.
+// COVERS' own slugs, but two not in it and Lost Cities (in COVERS,
+// formerly wishlist).
 const GAMES: Game[] = [
   game('catan', 'Catan', 13),
   game('azul', 'Azul', 230802),
@@ -49,9 +49,8 @@ function fakeFetch(answers: Record<string, () => Response | Promise<Response>>) 
 }
 
 /**
- * The cutter (api/_lib/coverArt.ts's cutCover, tested there), faked: it
- * records each download's bytes and the cut asked for, and answers `webp`
- * as the picture cut from a `size` one.
+ * A fake cutCover (api/_lib/coverArt.ts, tested there): records downloads
+ * and cuts; answers `webp` from `size`.
  */
 function fakeConvert(size: [number, number] = [1000, 800]) {
   const cuts: { bytes: string; cut: CoverCut }[] = [];

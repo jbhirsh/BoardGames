@@ -1,5 +1,5 @@
-// The Dungeon Crawler Carl campaign sheet (#547): a floor recorded as cleared
-// with two achievements and a boss, then saved so the next floor is up.
+// The Dungeon Crawler Carl campaign sheet (#547): record a cleared floor with
+// achievements and boss, then save.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/campaign-sheet.ts
 import type { Scenario } from '../gif-types.ts';

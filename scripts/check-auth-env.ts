@@ -1,17 +1,15 @@
-// Fails a Vercel build whose sign-in settings (api/_auth.ts) are wrong,
-// naming what to fix, rather than deploying a site whose sign-in fails at
-// its first use, or locks the owner out. vercel.json's buildCommand runs it
-// after the build, before the migration. Off Vercel (a laptop, CI) it
-// checks nothing: sign-in isn't tried there.
+// Fails a Vercel build with wrong sign-in settings (api/_auth.ts), before
+// broken or locked-out sign-in ships. Runs after build, before migration.
+// Off Vercel, checks nothing.
 //
-//   BETTER_AUTH_SECRET    signs the session cookie; each environment its own
-//   GOOGLE_CLIENT_ID      the Google OAuth client
-//   OAUTH_PROXY_SECRET    production's and every preview's, the same value
-//   GOOGLE_CLIENT_SECRET  production's alone: only production exchanges a
-//                         code, and a preview builds any PR's code, so a
-//                         preview build holding it fails too
+//   BETTER_AUTH_SECRET    signs the session cookie; each environment its own.
+//   GOOGLE_CLIENT_ID      the Google OAuth client.
+//   OAUTH_PROXY_SECRET    production's and every preview's, the same value.
+//   GOOGLE_CLIENT_SECRET  production's alone, as only it exchanges codes.
+//                         Previews build any PR's code, so one holding it
+//                         fails.
 //   SUGGESTIONS_TO        production's: the owner's Google account, without
-//                         which no one can be the owner
+//                         which no one can be the owner.
 
 import { pathToFileURL } from 'node:url';
 

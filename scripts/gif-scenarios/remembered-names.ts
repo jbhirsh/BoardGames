@@ -1,10 +1,8 @@
-// The names a phone remembers (#626): on 7 Wonders' setup, a tap on each box opens the list under it, a tap on
-// a name fills that box, and typing narrows the list.
+// Names a phone remembers (#626): on 7 Wonders' setup, box lists, a tap fills, typing narrows.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/remembered-names.ts
 //
-// The names are saved before the page opens, as a game night's would be. main has no list, so its recording
-// ("before") fails and PR GIFs leaves it out.
+// Names are saved beforehand. main has no list, so "before" is left out.
 import type { Scenario } from '../gif-types.ts';
 
 const NAMES = ['Priya', 'Leo', 'Maya', 'Ben', 'Sam'];

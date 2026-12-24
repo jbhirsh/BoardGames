@@ -1,16 +1,12 @@
-// Lists the odd drafts among stored cards (#517, api/_lib/cardOdd.ts): run it after a bulk Generate.
+// Lists odd stored drafts (#517, api/_lib/cardOdd.ts): run after a bulk Generate.
 //
 //   node scripts/odd-cards.ts rows.json
 //
-// `rows.json` is the rows of `game_cards` (status draft and approved alike) with their game's name,
-// as the database's own pipeline answers them:
+// `rows.json` is `game_cards` rows with game names:
 //
 //   [{ "game": "Azul", "part": "", "kind": "scoring", "body": { … } }, …]
 //
-// It prints one block for each game and part with something odd, and exits 1 when any has. What a
-// Generate left out is not stored, so only the response of the Generate itself lists those.
-//
-// Imports only what Node loads as it stands.
+// Exits 1 on anything odd. Omissions aren't stored. Imports only what Node loads as-is.
 
 import { readFileSync } from 'node:fs';
 import { oddDrafts } from '../api/_lib/cardOdd.ts';

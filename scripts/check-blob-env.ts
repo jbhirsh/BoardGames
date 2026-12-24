@@ -1,22 +1,20 @@
-// Fails a Vercel production or preview build whose Blob token is missing or
-// isn't shaped as Vercel's are, rather than deploying a site that shows no
-// rulebooks and no box art without a word (#384): the API reads the store's
-// public address from BLOB_READ_WRITE_TOKEN (api/_lib/blobFiles.ts), and
-// answers the games query with no files when it can't. vercel.json's
-// buildCommand runs it after the build and the sign-in check. Off Vercel
-// (a laptop, CI) and in development it checks nothing.
+// Fails a Vercel production or preview build with a missing or misshapen Blob
+// token (#384). Otherwise the site would silently show no rulebooks or box art.
+// Runs after build and sign-in check.
 //
 //   BLOB_READ_WRITE_TOKEN  vercel_blob_rw_<store id>_<secret>, set for
 //                          production and preview (the store is connected to both)
 //
-// The token's value is never printed.
+// Never prints the token.
 
 import { pathToFileURL } from 'node:url';
 import { blobBaseUrl } from '../api/_lib/blobFiles.ts';
 
 export type Env = Record<string, string | undefined>;
 
-/** What's wrong with this build's Blob token, a sentence; none when all is well or it isn't a production or preview deploy. */
+// api/_lib/blobFiles.ts reads the store address from the token, else answers games with no files. Off Vercel
+// and in development nothing is checked.
+/** One sentence on this build's token problem, or none if fine or not a deploy. */
 export function blobTokenProblem(env: Env): string | undefined {
   const deploy = env.VERCEL_ENV;
   if (deploy !== 'production' && deploy !== 'preview') return undefined;

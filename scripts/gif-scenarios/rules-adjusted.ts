@@ -1,9 +1,9 @@
-// What differs from our box (#663): on Catan's rules page, the Rule Helper's
-// "Adjusted for our box" row opens the two-column list, which is closed again.
+// What differs from our box (#663): Catan's "Adjusted for our box" row opens
+// and closes.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/rules-adjusted.ts
 //
-// main has neither, so its recording ("before") only holds the page.
+// main has neither, so "before" holds still.
 import { GAMES_ADJUSTED } from '../../e2e/cards.ts';
 import { answerGames } from '../gif-setup.ts';
 import { openRuleHelper } from '../gif-shots.ts';

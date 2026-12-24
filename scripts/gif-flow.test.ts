@@ -5,8 +5,7 @@ import type { Locator, Page } from '@playwright/test';
 import { SCREENS, flow, toGame } from './gif-flow.ts';
 import type { Gif, Point, Scenario } from './gif-types.ts';
 
-// The flows (scripts/gif-scenarios/flow-*.ts) against a fake page: each starts at the home page, makes its
-// taps in order and ends by waiting for its feature.
+// The flows on a fake page: home, taps in order, then a wait for the feature.
 
 /** A locator that says how it was found, and whether it is on the page. */
 function locator(log: string[], name: string, shown: (name: string) => boolean): Locator {

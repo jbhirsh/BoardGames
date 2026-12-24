@@ -10,7 +10,7 @@ interface Box {
   width: number;
   height: number;
 }
-/** Where each target is on the page, by how it was found; a target not named is well inside the window. */
+/** Where each target is, by how found; unnamed ones are well in-window. */
 type Layout = Record<string, { box?: Box; fixed?: boolean }>;
 const WINDOW = { width: 402, height: 874 };
 const IN_VIEW: Box = { x: 20, y: 400, width: 100, height: 40 };

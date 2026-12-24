@@ -1,9 +1,8 @@
-// Motion: on a phone the pop-up's version dots sit in its footer over a fade, and tapping one turns the page.
+// Motion: phone pop-up version dots sit in the footer over a fade; tapping turns the page.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/motion-popup-dots-phone.ts
 //
-// main's recording ("before") plays the same taps with the dots on the art, where they are not found, so it only
-// opens the pop-up.
+// On main the dots are on the art, unfound, so "before" only opens the pop-up.
 import { popupEnd, toCatanPopup } from '../gif-flow-defs.ts';
 import { flow } from '../gif-flow.ts';
 

@@ -1,10 +1,8 @@
-// A game inside a game keeps its own cards (#575): the owner turns Card Deck's card to Euchre with the art's arrow,
-// taps the pencil, which opens the cards of Euchre rather than the deck's, and Generate drafts them for Euchre alone.
+// A game inside a game keeps its own cards (#575): the owner Generates Euchre's from Card Deck.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/cards-part.ts
 //
-// The page is signed in as the owner, and the API's answers are the e2e stubs' (e2e/cards.ts), with nothing paid.
-// It needs this change's part-aware sheet and arrow, so main's recording ("before") fails and PR GIFs leaves it out.
+// Owner-signed-in, e2e stubs, nothing paid. main lacks the part-aware sheet, so "before" is left out.
 import { SCOREBOARD, allParts } from '../../e2e/cards.ts';
 import { IDLE_SHEET, asOwner } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';

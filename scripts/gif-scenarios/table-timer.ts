@@ -1,12 +1,9 @@
-// The table timer (#422): Start on a 5-second turn, the dial draining, then
-// the full-screen red "Time's up" with Next team on it, and the next
-// team's turn ready to start.
+// The table timer (#422): a 5-second turn, draining dial, red "Time's up",
+// next team.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/table-timer.ts
 //
-// The turn is set to 5 seconds before the page opens (what the settings
-// would save), so the recording is short. It needs this change's page, so
-// main's recording ("before") fails and PR GIFs leaves it out.
+// The turn is preset short, as settings would save. "before" is left out.
 import { clickInShot } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
 

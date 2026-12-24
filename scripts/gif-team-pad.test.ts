@@ -4,8 +4,7 @@ import type { Page } from '@playwright/test';
 import type { Gif } from './gif-types.ts';
 import teamPad from './gif-scenarios/team-pad.ts';
 
-// The team pad scenario (#423) against a fake page: what it opens and waits
-// for, and the taps it makes, in order.
+// The team pad scenario (#423) on a fake page: openings, waits, taps.
 
 const clicked = vi.hoisted(() => [] as string[]);
 vi.mock('./gif-shots.ts', () => ({

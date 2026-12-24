@@ -1,5 +1,4 @@
-// The redesigned collection (#481) on a 13-inch desktop: the card grid with its pictures on the left, a card's
-// pop-up, then the list.
+// The redesigned collection (#481) on desktop: card grid, a pop-up, the list.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/redesign-browse-desktop.ts
 import type { Scenario } from '../gif-types.ts';

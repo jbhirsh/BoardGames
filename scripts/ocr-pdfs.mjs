@@ -1,12 +1,9 @@
-// OCRs image-only rulebooks to <key>.txt files, for the ones
-// ./extract-rules-text.mjs found no text in: it runs this in a child process
-// (tesseract.js and pdf-to-img's pdf.js apart from its own unpdf), passing
-// the folder the PDFs are in, the folder to write to, and the files' names.
-// With none, it writes nothing.
+// OCRs image-only rulebooks to <key>.txt. extract-rules-text.mjs runs it in a
+// child, isolating pdf.js copies.
 //
 //   node scripts/ocr-pdfs.mjs <pdf folder> <text folder> azul.pdf suspicion.pdf
 //
-// A file that fails is reported and skipped; the rest still run.
+// Failed files are reported and skipped.
 import { writeFile, mkdir } from 'node:fs/promises';
 import { join, basename, resolve } from 'node:path';
 import { createWorker } from 'tesseract.js';

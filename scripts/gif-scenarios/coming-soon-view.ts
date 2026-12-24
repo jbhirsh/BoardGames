@@ -1,11 +1,9 @@
-// Coming Soon follows the collection's view (#428): the list view's rows
-// (a phone's lines) with the blue Arriving pill, then the cards, and a card's add-ons opening
-// in its own column with the cards beside it unmoved.
+// Coming Soon follows the collection's view (#428): list rows with an Arriving pill, then
+// cards with add-ons.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/coming-soon-view.ts
 //
-// The API's answers are the e2e stubs' (e2e/games.ts). On main, Coming Soon
-// is cards whichever view is chosen, and a card's add-ons span the row.
+// Uses e2e stubs. On main it is always cards, and add-ons span the row.
 import { clickInShot } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
 

@@ -1,64 +1,12 @@
-// Records what Vercel Blob holds in the database (#384): for each rulebook
-// its PDF's size, hash and extracted text (`rulebooks`, `rulebook_text`), and
-// for each game the path and hash of its box art (`games`). The games answer
-// carries the sizes and hashes to the page and the service worker; the rules
-// assistant and the eval read the text. Nothing is written until every file
-// has been read and checked:
-//
-//   - a rulebook the database names must be in the store at its path
-//     (site/rules/<key>.pdf where `rulebooks.in_site`, else rules/<key>.pdf),
-//     and a PDF under rules/ no rulebook names is refused (a renamed one that
-//     left its old file behind). One under site/rules/, where the site puts
-//     the rulebooks it finds itself (#391), is refused only in production,
-//     whose database every site run writes: preview and production share the
-//     store, but a game moved on the site is in production's database alone,
-//     so in preview's (or a development one) it is listed and left alone;
-//   - every game on the shelf or on its way must have box art (a move on the
-//     site fetches it, api/_resolvers/moves.ts, so only a game imported or
-//     moved some other way can lack it; the refusal names it and the
-//     commands that put its art there), and a picture under art/ no game
-//     owns is refused (a game's Remove deletes its files, so one is left by
-//     a delete that failed, which Sentry names; the refusal, as a stray
-//     PDF's, says how to delete it); where a game has several (a replaced
-//     picture), the newest is the one, and its contents must hash to the
-//     hash in its name;
-//   - each text must pass the quality check (scripts/rules-text-quality.mjs):
-//     pages marked in order, real words, no stray OCR letters, and no two
-//     rulebooks sharing most of their text. A garbled extraction fails the
-//     run here, naming it, and no row is written.
-//
-// Then each rulebook is written in a batch of its own and each game's art in
-// a statement of its own, so a run is safe to run again (it is how a changed
-// file is picked up), and one stopped halfway leaves rows that are each whole.
+// Records Blob's contents in the database (#384): rulebook sizes, hashes and text, and
+// game art. The games answer, assistant and eval use them. Nothing is written until every
+// file passes.
 //
 //   node scripts/index-files.ts preview|production [preview|production] [--game <id>]
 //
-// A full run reads a file only when the database doesn't already hold what
-// it would write: a rulebook whose size in the store is the size recorded
-// (with its hash and text), and a picture whose path and hash are the ones
-// its game records (a picture's path holds its hash, so it never changes
-// under that name), are left alone, so a run with nothing new downloads
-// nothing. The Blob store's free transfer is 10 GB a month and every read
-// counts (the Dec 19 pause came from reading all of it on each run), so a
-// run is also held to MAX_READ_BYTES of reads, and naming both environments
-// reads each file once for both. `--dry-run` lists what a run would read
-// (a rulebook with its size, a picture) and reads and writes nothing, so a
-// run can be checked before it costs any transfer. `--game` always reads its game's rulebooks
-// (it is how a replaced file is picked up).
-//
-// With `--game`, only that game's rulebooks are read and written (no art,
-// and no other file is checked): the site's own run, once a rulebook it
-// found is approved. Their text still passes the quality check, and is
-// compared with every other rulebook's text as stored in `rulebook_text`,
-// without reading their PDFs again.
-//
-// Run by the Index files workflow (index-files.yml), which holds the Blob
-// token and the databases' write tokens. The database named must record that
-// same environment (api/_db/environment.ts). Without a name, it takes the
-// development database (DEV_DB_PATH).
-//
-// Imports only what Node loads as it stands (the schema, the connection,
-// the store, the quality check).
+// Run by index-files.yml with the Blob and database write tokens. The database must record
+// the named environment (api/_db/environment.ts); unnamed means DEV_DB_PATH. Imports only
+// what Node loads as-is.
 
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -89,7 +37,7 @@ export interface IndexDeps {
   log?: (line: string) => void;
 }
 
-/** What a run may be asked beside its game: `dryRun` lists the files it would read and reads and writes nothing. */
+/** Extra run options: `dryRun` lists files to read, reading and writing nothing. */
 export interface IndexOptions {
   game?: string;
   dryRun?: boolean;
@@ -102,9 +50,8 @@ export interface Indexed {
 }
 
 /**
- * What to do about a file no row names, said after each: a game's Remove
- * deletes its files (api/_resolvers/removal.ts), so one is a delete that
- * failed (Sentry names its files), or something put there by hand.
+ * Advice after each unnamed file: Remove deletes its files (removal.ts),
+ * so this is a failed delete or hand upload.
  */
 export const LEFT_OVER =
   "if no environment's database names it (preview and production share the store), delete it in Vercel's dashboard (Storage, the board-games-files store), then index again";
@@ -147,12 +94,9 @@ function booksAt(keyAt: ReadonlyMap<string, string>, files: readonly BlobFile[],
 }
 
 /**
- * The rulebook PDFs no row names. Under rules/, the imported rulebooks'
- * folder, each is refused. Under site/rules/, where the site puts the
- * rulebooks it finds itself, one is refused in production, as every site
- * run writes production's database; elsewhere it is production's: the
- * store is shared, but a game moved on the site is in production's
- * database alone, so it is listed and left alone.
+ * Rulebook PDFs no row names, refused under rules/. Under site/rules/
+ * (site-found), refused only in production. The store is shared, but
+ * site-moved games exist only there.
  */
 function strayPdfs(
   pdfs: readonly BlobFile[],
@@ -175,9 +119,8 @@ function strayPdfs(
 }
 
 /**
- * Each game's newest picture under art/, checked against the hash in its
- * name. A game on the shelf or on its way with none is refused, naming the
- * commands that put its art there.
+ * Each game's newest art/ picture, hash-checked. Shelved or arriving games
+ * without one are refused, naming the fix.
  */
 async function artToWrite(
   store: BlobStore,
@@ -237,12 +180,11 @@ async function artToWrite(
 }
 
 /**
- * Reads the store and the database's rows, checks every file, and writes
- * what it found; throws, writing nothing, listing each rule broken.
+ * Checks every file and writes findings; on any broken rule, writes nothing
+ * and throws.
  *
- * With `game`, only that game's rulebooks are read and written, and no art:
- * their text is still held to the quality check, and compared with every
- * other rulebook's stored text (`rulebook_text`) rather than their PDFs.
+ * With `game`, only its rulebooks, no art; text is compared with others'
+ * stored `rulebook_text`.
  */
 export async function indexFiles(deps: IndexDeps, { game, dryRun }: IndexOptions = {}): Promise<Indexed> {
   const { db, store, dictionary } = deps;
@@ -250,6 +192,8 @@ export async function indexFiles(deps: IndexDeps, { game, dryRun }: IndexOptions
   checkEnvironment(await recordedEnvironment(db), deps.expected);
   const problems: string[] = [];
 
+  // Writes are per rulebook and art row, so stopped runs rerun safely. Full runs skip unchanged files: Blob
+  // allows 10 GB a month (the Dec 19 pause). `--game` always reads.
   let books: Book[];
   let art: Array<{ id: string; path: string; hash: string; edge: string }> = [];
   let insideSubs: Array<{ gameId: string; slug: string }> = [];
@@ -395,8 +339,8 @@ export function parseArgs(args: readonly string[]): { names: string[]; game?: st
 }
 
 /**
- * The command: indexes the store into each environment's database named (one
- * run of reads shared by all, held to MAX_READ_BYTES), and returns its log lines.
+ * Indexes into each named environment (shared reads, held to MAX_READ_BYTES);
+ * returns log lines.
  */
 export async function run(env: Env, args: string[], log: (line: string) => void = console.log): Promise<string> {
   const { names, game, dryRun } = parseArgs(args);

@@ -16,9 +16,8 @@ import { isPdf } from '../api/_lib/rulebookPreview.ts';
 import { publishRulebook } from '../api/_lib/rulebookPublish.ts';
 import { findRulebook, type FindDeps } from '../api/_lib/rulebookSearch.ts';
 
-// The rulebook half of the fill-in run (#391): ranking what Claude reports,
-// the search over a fake model, the download of its pick over a fake fetch
-// and store, and the publish over a fake store, on a migrated test database.
+// The fill-in run's rulebook half (#391): ranking, search, download and
+// publish, over fakes and a test database.
 
 const sources: Sources = { publishers: { cmon: ['cmon.com'] }, blocked: ['blocked.test'] };
 const ok = { ok: true, note: 'fine' };

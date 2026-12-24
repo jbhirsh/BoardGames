@@ -1,42 +1,14 @@
-// Reads what a rulebook prints only as pictures (point icons, tables on art,
-// numbers on cards) and writes it into the PDF as invisible text over each
-// picture (#615). Generate and the rules chat read a PDF's text layer, which
-// lacks those values, so cards miss them or guess; with the words in the PDF,
-// the reader's highlight, search and annotation treat them like any other text.
-//
-// For each page: the page is drawn as an image and sent to Claude beside the
-// page's own text, which is asked for the facts the pictures show that the text
-// lacks, each with a box around its picture. A box is snapped to the nearest
-// picture the PDF itself holds when the model's box only half agrees with it.
-// The words are then written as invisible text filling that box: split into as
-// many lines as the box is tall, each stretched to the box's width, so a
-// highlight of the whole reading covers the whole picture. Each line ends in a
-// space, as a viewer that joins lines without one would run the words together.
-// The page looks the same afterwards. A reading Claude could not read is not
-// written (it is told to leave it out, never to guess).
+// Writes picture-only rulebook content (point icons, tables) into the PDF as
+// invisible text (#615), which Generate and chat read. Claude reads each page
+// image against its text; boxes snap to PDF pictures; unreadable values are
+// omitted, never guessed. `--pages` then `--readings` let a Claude session read
+// instead of the API key. Check the boxed pages before replacing anything.
 //
 //   npm run read-pictures -- <rulebook.pdf> <out folder> [first-last]
-//
-// writes `<out folder>/<name>.pdf`, the readings as JSON, and each page with its
-// boxes drawn on it, to look at before the PDF replaces anything. A page with no
-// picture but its background is not read, as it has nothing to read.
-//
-// The readings can also be made elsewhere, as in a Claude session on the
-// owner's subscription rather than on the API key, in two steps:
-//
 //   npm run read-pictures -- <rulebook.pdf> <out folder> [first-last] --pages
-//
-// writes each page that has pictures as `<name>-p<n>.page.png`, and
-// `<name>.pages.json` with each page's request (the same text the API is sent)
-// and its pictures' boxes, for whoever reads them; then
-//
 //   npm run read-pictures -- <rulebook.pdf> <out folder> --readings <file.json>
 //
-// writes the PDF from a file shaped as `<name>.readings.json` is (each page's
-// number and its readings), with the same checks, box snapping and pictures of
-// the boxes as the API's readings get.
-//
-// It runs only when executed directly; the tests import its functions.
+// Runs only when executed directly; tests import it.
 
 import Anthropic from '@anthropic-ai/sdk';
 import { createCanvas, type Canvas } from '@napi-rs/canvas';
@@ -60,10 +32,9 @@ import {
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 /**
- * Where pdf.js finds its decoders and the standard fonts, which a page needs
- * drawn: without them a JPEG 2000 picture (common in rulebooks) or a font the
- * PDF doesn't embed draws blank, and the reader sees nothing to read there.
- * The site passes the same two for the reader (src/pdfjs/documents.ts).
+ * Where pdf.js finds decoders and standard fonts. Without them JPEG 2000
+ * pictures and unembedded fonts draw blank. The reader passes the same
+ * (src/pdfjs/documents.ts).
  */
 const PDFJS = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'));
 export const PDFJS_ASSETS = {
@@ -86,7 +57,7 @@ export interface Reading {
 /** The longest a reading may be: a card quotes at most 300 characters. */
 export const READING_MAX = 300;
 
-/** How much of the model's box and a picture must overlap for the picture to replace it, and how much is already agreement. */
+/** Overlap for a PDF picture to replace the model's box, and for agreement. */
 export const SNAP_MIN = 0.2;
 export const SNAP_MAX = 0.4;
 
@@ -96,7 +67,7 @@ const BACKGROUND_SHARE = 0.12;
 /** Most lines one reading is split into, so a tall narrow box does not make hundreds. */
 const LINES_MAX = 40;
 
-/** The model: a smaller one skipped tables and numbers in some pages (a deal table by player count), which a bigger one reads. */
+/** A smaller model skipped tables and numbers on some pages (a per-player deal table). */
 const MODEL = 'claude-sonnet-5-6';
 
 /** The scale a page is drawn at for the model: small print is lost at less. */
@@ -112,7 +83,7 @@ export const askFor = (pageText: string): string => `${ASK}\n\n<text>\n${pageTex
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const clamp = (v: number): number => Math.min(1, Math.max(0, v));
 
-/** The readings in a model's answer: those with words, a box and nothing past the page; anything else in the answer is ignored. */
+/** A model answer's readings: with words and an on-page box; the rest ignored. */
 export function parseReadings(raw: string): Reading[] {
   const from = raw.indexOf('[');
   const to = raw.lastIndexOf(']');
@@ -157,10 +128,9 @@ export function overlap(a: Box, b: Box): number {
 }
 
 /**
- * The box a reading is written in: the picture of the PDF that overlaps the
- * model's box the most when the two only partly agree (SNAP_MIN up to SNAP_MAX),
- * else the model's own. Two that agree well keep the model's tighter box, and
- * ones that barely meet are not the same picture.
+ * The box for a reading: the PDF picture overlapping the model's most, if
+ * between SNAP_MIN and SNAP_MAX. Else the model's: close agreement is tighter,
+ * barely meeting is another picture.
  */
 export function snapBox(box: Box, pictures: readonly Box[]): Box {
   let best: Box | null = null;
@@ -192,7 +162,7 @@ const multiply = (a: Matrix, b: Matrix): Matrix => [
   a[4] * b[1] + a[5] * b[3] + b[5],
 ];
 
-/** The pictures drawn on a page (not its background), as boxes in fractions of the page: pdf.js's coordinates start at the bottom left. */
+/** A page's pictures (not background), as page fractions. pdf.js's origin is bottom left. */
 export function pictureBoxes(ops: Operations, width: number, height: number): Box[] {
   let ctm: Matrix = [1, 0, 0, 1, 0, 0];
   const saved: Matrix[] = [];
@@ -233,9 +203,8 @@ export interface Line {
 }
 
 /**
- * A reading split into as many lines as its box is tall, each as tall as the
- * box over their number and stretched to its width. `widthOf(text, size)` is the
- * font's width of a string. Every line but the last ends in a space.
+ * Splits a reading into lines filling its box's height, each stretched to width.
+ * `widthOf(text, size)` is the font's width. All but the last end in a space.
  */
 export function layout(
   text: string,
@@ -352,10 +321,8 @@ export function pagesOf(range: string | undefined, total: number): number[] {
 }
 
 /**
- * The readings file of `--readings`, by page: each key a page number of a book
- * of `total` pages, each value a list as the model answers it. A page outside
- * the book, or a value that is not a list, is refused rather than skipped, so a
- * slip in the file never writes a PDF with a page's readings missing.
+ * Parses `--readings`: page numbers (within `total`) to lists, as the model
+ * answers. Bad entries are refused, so a slip never drops a page's readings.
  */
 export function readingsFile(raw: string, total: number): Map<number, Reading[]> {
   const parsed: unknown = JSON.parse(raw);
@@ -422,7 +389,7 @@ async function finish(bytes: Uint8Array, out: string, name: string, byPage: Read
   await writeFile(join(out, `${name}.readings.json`), JSON.stringify(Object.fromEntries(byPage), null, 2));
 }
 
-/** Reads the pages of one PDF that have pictures and writes the new PDF, its readings, and each page read with its boxes drawn, into `out`. */
+/** Reads a PDF's picture pages; writes the new PDF, readings and boxed pages to `out`. */
 export async function run(file: string, out: string, range: string | undefined, ask: Ask): Promise<void> {
   const { bytes, doc, name } = await open(file, out);
   const byPage = new Map<number, Reading[]>();
@@ -447,7 +414,7 @@ export interface PageToRead {
   pictures: Box[];
 }
 
-/** Writes each page of one PDF that has pictures, and `<name>.pages.json` with each one's request and pictures, into `out`, for reading elsewhere. */
+/** Writes each picture page and `<name>.pages.json` (requests, pictures) to `out`, for reading elsewhere. */
 export async function writePages(file: string, out: string, range: string | undefined): Promise<void> {
   const { doc, name } = await open(file, out);
   const pages: Record<number, PageToRead> = {};
@@ -461,7 +428,7 @@ export async function writePages(file: string, out: string, range: string | unde
   console.log(`${name}: ${Object.keys(pages).length} of ${doc.numPages} pages have pictures`);
 }
 
-/** Writes the new PDF from readings made elsewhere, each box snapped to the page's pictures, its readings, and each page read with its boxes drawn, into `out`. */
+/** Writes the PDF from outside readings, snapped to pictures, plus readings and boxed pages. */
 export async function runFromReadings(file: string, out: string, readings: string): Promise<void> {
   const { bytes, doc, name } = await open(file, out);
   const given = readingsFile(await readFile(readings, 'utf8'), doc.numPages);

@@ -17,10 +17,9 @@ import {
 } from './rules-text-quality.ts';
 import { prose } from '../src/__tests__/helpers/rulesProse.ts';
 
-// The check on the rulebooks' text, run by the indexing run. Its two failure
-// fixtures are the texts it was written for; the real rulebooks' text is in
-// the database and is checked when it is indexed, so the good text here is
-// made up, from a few sentences of the word checker's own vocabulary.
+// The indexing run's text check. Failure fixtures are its original targets.
+// Real text is checked at indexing, so good text here is made up from the
+// word checker's vocabulary.
 
 const FIXTURES = join(import.meta.dirname, '..', 'src', '__tests__', 'fixtures', 'rules-text');
 const fixture = (name: string) => readFileSync(join(FIXTURES, name), 'utf8');

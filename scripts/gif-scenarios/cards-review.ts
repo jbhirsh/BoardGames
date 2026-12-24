@@ -1,12 +1,9 @@
-// A game's drafted cards, reviewed (#517): the owner opens Lost Cities' edit sheet, taps Generate setup and score,
-// the review sheet opens on the drafts, expands Scoring Rules and approves it alone, then taps Approve all, and
-// the sheet's row says Approved.
+// Reviewing drafted cards (#517): the owner Generates Lost Cities' setup and score, approves Scoring Rules, then
+// all.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/cards-review.ts
 //
-// The page is signed in as the owner, and the API's answers are the e2e stubs' (e2e/cards.ts): Generate drafts the
-// three parts and each Approve stores them, with nothing paid. It needs this change's sheet, so main's recording
-// ("before") fails and PR GIFs leaves it out.
+// Owner-signed-in with e2e stubs, nothing paid. main lacks the sheet, so "before" is left out.
 import { movedAnswer } from '../../e2e/games.ts';
 import { SCOREBOARD, owned, allParts } from '../../e2e/cards.ts';
 import { IDLE_SHEET, asOwner } from '../gif-shots.ts';

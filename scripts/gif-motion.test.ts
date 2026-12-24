@@ -7,10 +7,9 @@ import popupDotsPhone from './gif-scenarios/motion-popup-dots-phone.ts';
 import popupWheelClose from './gif-scenarios/motion-popup-wheel-close.ts';
 import firstPlayerWheel from './gif-scenarios/motion-first-player-wheel.ts';
 
-// The motion scenarios (scripts/gif-scenarios/motion-*.ts) against a fake page: each gets to its feature from the
-// home page, then does the moves that show the motion.
+// Motion scenarios on a fake page: from home to the feature, then the motion.
 
-/** A locator that says how it was found; `later` is how many of its next buttons are still on the page. */
+/** A locator saying how it was found; `later` counts next buttons left. */
 function locator(log: string[], name: string, nextsLeft: { count: number }): Locator {
   const self: Record<string, unknown> = {
     waitFor: () => Promise.resolve(),

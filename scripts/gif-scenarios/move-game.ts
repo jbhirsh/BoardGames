@@ -1,14 +1,10 @@
-// Moving a game in the one edit sheet (#456): the owner opens a wishlist
-// game's pencil, switches Where to Coming soon, sets its date and saves, looks
-// at it under Coming Soon, then opens its pencil again, switches Where to
-// Collection and saves, and it joins the collection.
+// Moving a game in the edit sheet (#456): wishlist to Coming soon with a date,
+// then to Collection.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/move-game.ts
 //
-// The page is signed in as the owner, and the API's answers are the e2e
-// stubs' (e2e/games.ts): the games query answers by where the stub holds
-// Lost Cities, which the two moves change. It needs this change's sheet, so
-// main's recording ("before") fails and PR GIFs leaves it out.
+// Owner-signed-in, e2e stubs tracking Lost Cities. main lacks the sheet, so
+// "before" is left out.
 import { GAMES_ANSWER, movedAnswer } from '../../e2e/games.ts';
 import { asOwner, clickInShot } from '../gif-shots.ts';
 import { openEditSheet, waitForEditButton } from '../gif-steps.ts';
@@ -47,7 +43,7 @@ export default {
   play: async (page, gif) => {
     const sheet = await openEditSheet(page, gif, GAME);
     await page.waitForTimeout(1200);
-    // Where, then the date it arrives, set on the date field behind the Arrives row (a tap on it opens the system's date picker, which would cover Save).
+    // Where, then the date, set on the field directly: tapping Arrives opens a picker covering Save.
     await gif.click(page, sheet.getByRole('radio', { name: 'Coming soon' }));
     await page.waitForTimeout(800);
     await sheet.getByLabel('Arrives').fill('2026-12-24');

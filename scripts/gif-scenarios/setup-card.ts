@@ -1,10 +1,8 @@
-// The setup card (#424): Catan's rules page at five players, the Rule Helper opened on its Setup tab,
-// the count changed on the card, the Experienced setup chosen, then every line ticked.
+// The setup card (#424): Catan at five players, change count, Experienced setup, tick every line.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/setup-card.ts
 //
-// It needs this change's Rule Helper, so main's recording ("before") fails and PR
-// GIFs leaves it out.
+// main lacks the Rule Helper, so "before" is left out.
 import type { Scenario } from '../gif-types.ts';
 
 export default {

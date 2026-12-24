@@ -1,10 +1,8 @@
-// The redesigned collection (#481), on a phone: the list, the grid it switches
-// to, a swipe across a card's picture, then a tap on the card opening its
-// pop-up, which turns a page of the game and closes again.
+// The redesigned collection (#481) on a phone: list, grid, picture swipe, pop-up page turn.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/redesign-browse.ts
 //
-// It needs this change's cards, so main's recording ("before") may fail and PR GIFs leaves it out.
+// It needs this change's cards, so "before" may fail and be left out.
 import { showCardsView } from '../gif-steps.ts';
 import type { Scenario } from '../gif-types.ts';
 

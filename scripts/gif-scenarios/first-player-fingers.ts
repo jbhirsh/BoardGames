@@ -1,6 +1,5 @@
-// Who goes first (#422): Fingers, the four players' fingers going down one
-// at a time, then held still: the highlight ticks round them and lands on the
-// pick. The touches are sent as pointer events, as a touch screen sends them.
+// Who goes first (#422), Fingers: four fingers go down and hold; the
+// highlight ticks to a pick. Touches are pointer events.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/first-player-fingers.ts
 import { pickWay } from '../gif-steps.ts';

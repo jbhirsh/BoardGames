@@ -1,5 +1,4 @@
-// The wishlist (#481): the same card as the collection's, a vote heart on it, and a tap on the card opening its
-// pop-up.
+// The wishlist (#481): the collection's card plus a vote heart, and its pop-up.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/redesign-wishlist.ts
 import { showCardsView } from '../gif-steps.ts';
