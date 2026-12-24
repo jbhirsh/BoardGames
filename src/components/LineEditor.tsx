@@ -244,7 +244,6 @@ export default function LineEditor({
         {kind === 'setup' && rows.length > 0 && (
           <button
             type="button"
-            aria-label="Pick a player link"
             className={`${sheetQuietClass} flex items-center justify-center gap-2 whitespace-nowrap`}
             onClick={() => {
               // At the cursor of the line last typed in, else the end of the last line.

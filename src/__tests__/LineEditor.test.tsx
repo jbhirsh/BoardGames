@@ -142,7 +142,7 @@ describe('LineEditor', () => {
     const box = screen.getByRole('textbox', { name: 'Step 1' }) as HTMLTextAreaElement;
     box.setSelectionRange(5, 5);
     fireEvent.focusOut(box);
-    fireEvent.click(screen.getByRole('button', { name: 'Pick a player link' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pick link' }));
     expect(box).toHaveValue('Deal {pick}{5} tiles.');
   });
 
@@ -154,7 +154,7 @@ describe('LineEditor', () => {
     ];
     const heldSteps = () => render(<Held kind="setup" start={steps()} fresh={null} />);
     const box = (n: number) => screen.getByRole('textbox', { name: `Step ${n}` }) as HTMLTextAreaElement;
-    const pick = () => fireEvent.click(screen.getByRole('button', { name: 'Pick a player link' }));
+    const pick = () => fireEvent.click(screen.getByRole('button', { name: 'Pick link' }));
     const values = (n = 3) => Array.from({ length: n }, (_, i) => box(i + 1).value);
 
     it('ends the last line when nothing was typed in yet', () => {
@@ -198,7 +198,7 @@ describe('LineEditor', () => {
 
     it('is not offered when the part has no lines', () => {
       render(<Held kind="setup" start={[]} fresh={null} />);
-      expect(screen.queryByRole('button', { name: 'Pick a player link' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Pick link' })).toBeNull();
       expect(screen.getByRole('button', { name: 'Add step' })).toBeInTheDocument();
     });
   });
@@ -282,7 +282,7 @@ describe('LineEditor', () => {
 
   it('offers the pick link for setup steps only', () => {
     render(scoring());
-    expect(screen.queryByRole('button', { name: 'Pick a player link' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pick link' })).toBeNull();
   });
 
   it('draws six dots on each handle', () => {
