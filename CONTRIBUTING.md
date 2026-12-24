@@ -84,7 +84,7 @@ Both do nothing when `$CI` is set.
 
 | Check (workflow) | What it runs |
 | --- | --- |
-| Lint, Test, Build and Audit (`ci.yml`, job `ci`) | commit messages, pins, lint, Prettier, layering, type-check, type coverage, and drift in the GraphQL codegen and database migrations. Then unit tests with coverage (the axe suite included), unmeasured source files, build and `npm audit --omit=dev` (critical only) |
+| Lint, Test, Build and Audit (`ci.yml`, job `ci`) | commit messages, pins, writing, lint, Prettier, layering, type-check, type coverage, and drift in the GraphQL codegen and database migrations. Then unit tests with coverage (the axe suite included), unmeasured source files, build and `npm audit --omit=dev` (critical only) |
 | Claude Review (`claude-review.yml`) | jbhirsh/ci's AI review. It is skipped (and passes) on a draft until the `claude-review` label is added. It then runs on every push of a ready PR. This repo's guide is `.github/claude-review.md` |
 | StrykerJS (`mutation.yml`) | mutation testing of the lines a PR changed; the monthly full sweep (`mutation-sweep.yml`) isn't a PR check |
 | E2E Tests (Playwright) (`e2e.yml`) | the e2e suite in WebKit, on a desktop and an iPhone |

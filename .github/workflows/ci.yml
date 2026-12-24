@@ -64,6 +64,11 @@ jobs:
         # A version held below its major needs a reason beside it (see jbhirsh/ci's pins/check.mjs).
         uses: jbhirsh/ci/pins@main
 
+      - name: Prose
+        # Short sentences in the docs, the code comments and the app's words.
+        # jbhirsh/ci's prose/rules.ts says what counts and why.
+        uses: jbhirsh/ci/prose@main
+
       - name: Lint (includes jsx-a11y static a11y checks)
         run: npm run lint
 
