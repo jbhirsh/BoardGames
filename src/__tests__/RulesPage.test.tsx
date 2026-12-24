@@ -2364,8 +2364,17 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     expect(screen.queryByRole('button', { name: 'Game end' })).not.toBeInTheDocument();
   });
 
-  it('tells a visitor no points are kept where there is no calculator, as the first of the Scoring Rules', () => {
-    renderBare({ type: 'none', why: 'A co-op: you win or lose together.', sources: [] });
+  const coop = { ...bare, kw: ['cooperative' as const] };
+
+  it('tells a visitor no points are kept in a co-op with no calculator, as the first of the Scoring Rules', () => {
+    renderBare(
+      { type: 'none', why: 'A co-op: you win or lose together.', sources: [] },
+      true,
+      [],
+      undefined,
+      undefined,
+      coop,
+    );
     openGameEnd();
     expect(screen.getByText('No points are kept. You win or lose together.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Open issue/ })).not.toBeInTheDocument();
@@ -2390,8 +2399,28 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     expect(screen.queryByText(/No points are kept/)).toBeNull();
   });
 
-  it('has a Game end tab for a game with a calculator note even when no rule line is its own', () => {
-    renderBare({ type: 'none', why: 'A co-op.', sources: [] }, false);
+  it('never says a game that is not a co-op is won or lost together, and gives it no empty Game end tab', () => {
+    const none = { type: 'none', why: 'Win or lose.', sources: [] };
+    const { unmount } = renderBare(none);
+    openGameEnd();
+    expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
+    expect(screen.queryByText(/No points are kept/)).toBeNull();
+    unmount();
+    renderBare(none, false);
+    fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+    expect(screen.queryByRole('button', { name: 'Game end' })).not.toBeInTheDocument();
+  });
+
+  it('asks for a calculator a co-op still needs, and never says it keeps no points', () => {
+    renderBare({ type: 'needs-custom', reason: 'Draws a track.', sources: [] }, false, [], undefined, undefined, coop);
+    fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Game end' }));
+    expect(screen.getByRole('link', { name: /Open issue/ })).toBeInTheDocument();
+    expect(screen.queryByText(/No points are kept/)).toBeNull();
+  });
+
+  it('has a Game end tab for a co-op’s calculator note even when no rule line is its own', () => {
+    renderBare({ type: 'none', why: 'A co-op.', sources: [] }, false, [], undefined, undefined, coop);
     fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
     fireEvent.click(
       within(screen.getByRole('group', { name: 'Rule Helper' })).getByRole('button', { name: 'Game end' }),
