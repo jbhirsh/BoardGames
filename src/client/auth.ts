@@ -53,8 +53,8 @@ export function signInWithPasskey(): Promise<AuthOutcome> {
 
 /**
  * Adds this device's passkey (Face ID, Touch ID, Windows Hello only, so
- * results concern this device). Needs a sign-in within a day, else
- * SESSION_NOT_FRESH (client/passkeyHere.ts).
+ * results concern this device: client/passkeyHere.ts). Needs a sign-in
+ * within a day, else SESSION_NOT_FRESH.
  */
 export function addPasskey(): Promise<AuthOutcome> {
   return attempt(() => client.passkey.addPasskey({ authenticatorAttachment: 'platform' }));

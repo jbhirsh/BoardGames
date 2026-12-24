@@ -24,8 +24,8 @@ interface Ask {
 
 /**
  * The app-wide games query: wishlist, collection and BGG info. `reload()` after owner changes;
- * again on `controllerchange`, so first visits save offline. Failure or a collection-less saved
- * answer is `failed`, never no games.
+ * again on `controllerchange`, so first visits save offline. A failed first ask or collection-less
+ * answer is `failed`, never no games. Failed later asks keep what's shown.
  */
 export function GamesProvider({ children }: { children: ReactNode }) {
   const [answer, setAnswer] = useState<{ data: Answer | null; loaded: boolean }>({ data: null, loaded: false });

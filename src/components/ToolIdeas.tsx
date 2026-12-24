@@ -41,9 +41,9 @@ function nothing(note: string | null): string {
 }
 
 /**
- * The owner's tool ideas (#391) in the write-up sheet. Open in GitHub prefills an issue; the site
+ * The owner's tool ideas (#391), in their own sheet. Open in GitHub prefills an issue; the site
  * never writes to GitHub. Dismiss hides for good, refocusing the heading. Suggest more runs the
- * tools job (`tools_only`), shown on reopen.
+ * tools job (`toolsOnly`), shown on reopen.
  */
 export default function ToolIdeas({ gameId, name, note, onCount }: Props) {
   // None until read; a failed read leaves the list empty and says why.

@@ -43,10 +43,10 @@ type Decide = (item: PendingSuggestion, decision: 'approve' | 'deny', choice?: A
 type InTurn = <T>(task: () => Promise<T>) => Promise<T>;
 
 /**
- * A pending suggestion: editable name, BGG's match and approve/deny. The
- * spelling is looked up in turn, to avoid bursts; another name on request
- * or before approving. Without details, the server looks up itself.
- * Unannounced, as rows load together.
+ * A pending suggestion: editable name, BGG's match, approve/deny. The
+ * spelling is looked up in turn, to avoid bursts; other names on request
+ * or before approving. Approved mid-lookup or after outage, the server
+ * looks up. Unannounced, as rows load together.
  */
 function QueueRow({
   item,

@@ -6,8 +6,8 @@ import GameLine from './GameLine';
 import { groupHeadingClass, linesClass } from './sharedClasses';
 
 /**
- * The phone collection list, GameLines by group; one open line persists in
- * history.
+ * The phone collection list, GameLines by group; one line's pop-up opens at
+ * a time.
  */
 export default function PhoneListView() {
   const { filteredGames, gameGroups } = useFilterResults();

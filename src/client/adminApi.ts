@@ -44,8 +44,8 @@ function map<T, U>(result: Result<T>, shape: (data: T) => U): Outcome<U> {
 const done = () => undefined;
 
 /**
- * The preview fields an entry keeps, inferred section included; BGG's
- * name, summary and honors the server refetches.
+ * The preview fields an entry keeps, inferred section included. The server
+ * asks BGG by id for its name, summary and honors.
  */
 const storedDetails = (d: PreviewDetails) => ({
   bggId: d.rpg ? undefined : d.bggId,

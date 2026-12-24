@@ -37,10 +37,10 @@ import {
 } from './sharedClasses';
 
 /**
- * The "Wishlist" view: static wishlist plus approved suggestions, filtered like the collection. The
- * body mounts once suggestions load, as the votes hook's ids are fixed; the header count is
- * pre-filtered. Stays mounted, hidden, on toggles. Adds "Most votes" sort (wishlist-only), vote
- * hint, Suggest a game, and on phones ViewFlip and PhoneNav (/?c=want).
+ * The "Wishlist" view (/?c=want): the wishlist plus approved suggestions, filtered like the
+ * collection. The body mounts once suggestions load, as the votes hook's ids are fixed; the header
+ * count is pre-filtered. Stays mounted, hidden, on toggles. Adds "Most votes" sort, vote hint,
+ * Suggest a game, and on phones ViewFlip and PhoneNav.
  */
 export default function Wishlist({ hidden = false }: { hidden?: boolean }) {
   const { items, loaded, failed, reload } = useWishlistItems();

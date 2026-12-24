@@ -2,7 +2,7 @@
 // spend the subscription's usage, no API credits, until its limit, then paid API. Other failures are the
 // run's. Tokens and cost go to a printed Tally.
 //
-// So runs don't test that the API accepts strict tools, or its other request settings.
+// Claude Code sends requests its own way, so runs don't test that the API accepts strict tools.
 
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';

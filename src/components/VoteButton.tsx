@@ -9,10 +9,6 @@ interface Props {
   disabled?: boolean;
   /** A phone's line, short of room: the heart and the count, the verb left to the accessible name. */
   compact?: boolean;
-  /**
-   * A card footer too narrow for pencil, bin and full Vote (#324): heart and count, footer-button
-   * height.
-   */
   /** In a list row's vote column, where it takes no tap area beyond its box. */
   inTable?: boolean;
 }

@@ -2,8 +2,8 @@ import * as Sentry from './sentry';
 import { isMissingPage, readDefinitions } from '../utils/wiktionary';
 import type { Meaning } from '../utils/wiktionary';
 
-// Wiktionary's keyless REST definition API; past this wait stop, as it only
-// adds meanings.
+// Wiktionary's keyless REST definition API. The checker stops waiting after
+// this timeout, as the dictionary only adds meanings or a second opinion.
 const DICTIONARY_URL = 'https://en.wiktionary.org/api/rest_v1/page/definition/';
 const DICTIONARY_TIMEOUT_MS = 5000;
 

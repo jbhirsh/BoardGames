@@ -40,8 +40,8 @@ describe('the seed wishlist', () => {
   });
 
   it('gives every entry a name no other entry matches', () => {
-    // The API refuses duplicate normalized names, or each would block
-    // the other's edits.
+    // The API refuses duplicate normalized names, so two sharing one
+    // would block each other's edits.
     const keys = WISHLIST.map((w) => normalizeName(w.name));
     expect(new Set(keys).size).toBe(keys.length);
   });

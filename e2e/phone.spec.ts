@@ -159,7 +159,7 @@ test('the bar along the bottom stays on screen, its buttons centred in it, and s
 
 test('what takes focus scrolls clear of the bar', async ({ page }) => {
   await page.goto('/');
-  // Pandemic's line just above the bottom edge, focus on the line before, so Tab moves to Pandemic's.
+  // Pandemic's line at the bottom edge, under the bar, focus on the line before: Tab moves to it.
   const next = page.getByRole('button', { name: 'More about Pandemic' });
   await next.evaluate((el) => {
     window.scrollBy({ top: el.getBoundingClientRect().bottom - window.innerHeight + 20, behavior: 'instant' });

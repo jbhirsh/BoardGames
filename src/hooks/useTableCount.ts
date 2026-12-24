@@ -22,8 +22,8 @@ function saveTableCount(key: string, n: number) {
 }
 
 /**
- * A table's player count: saved for `key`, or `seed` (filter, saved), else null. Null `key` is no
- * table. Read once on open.
+ * A table's player count: `seed` (the filter's, which wins and is saved), else the one saved for
+ * `key`, else null. Null `key` is no table. Read once on open.
  */
 export function useTableCount(key: string | null, seed: number | null = null) {
   const [count, setCount] = useState<number | null>(() => (key === null ? null : (seed ?? readCount(key))));

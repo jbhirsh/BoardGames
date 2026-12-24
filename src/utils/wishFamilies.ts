@@ -4,8 +4,8 @@ import type { WishlistItem } from '../data/types';
 const MOST_HOPS = 5;
 
 /**
- * A family's name: the base game followed up wished expansions (Dragon Academy, Wyrmspan,
- * Wingspan). It may be in the collection (Dominion) without an entry.
+ * A family's name: the expanded game, followed up while itself a wished expansion (Dragon Academy
+ * of Wyrmspan of Wingspan). It may be in the collection (Dominion) without an entry.
  */
 function familyName(item: WishlistItem, byName: ReadonlyMap<string, WishlistItem>): string {
   let name = item.expands ?? item.name;

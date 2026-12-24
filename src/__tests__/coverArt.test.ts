@@ -268,7 +268,7 @@ describe('cutCover as framed by the owner', () => {
 
   it('cuts the part of an overflowing cover that shows, at the place it frames', async () => {
     const webp = await framed({ zoom: 1, x: 0.25, y: 0.25 });
-    // 800 x 1200 cover: 100 px in, 200 down is green to its 30th px, then blue.
+    // 800 x 1200 cover, cut from 100 px in, 200 down: green to source row 30, then blue.
     expect(near(await at(webp, 5, 100), GREEN)).toBe(true);
     expect(near(await at(webp, 395, 100), GREEN)).toBe(true);
     expect(near(await at(webp, 5, 300), BLUE)).toBe(true);

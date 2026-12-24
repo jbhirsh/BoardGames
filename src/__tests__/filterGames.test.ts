@@ -197,8 +197,8 @@ describe('filterGames', () => {
       short: 'Shed your hand.',
       yt: 'how to play president',
     };
-    // The deck's summary fits one long-game player, but only its games
-    // may keep it.
+    // The deck's summary fits one player and a long game. It isn't a
+    // game of its own, so only its games may keep it.
     const deck: Game = { ...longGame, name: 'Deck', slug: 'deck', min: 1, max: 1, subgames: [speed, president] };
     // A base game with an add-on is a game in its own right.
     const island: Game = {

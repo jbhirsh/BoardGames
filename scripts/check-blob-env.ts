@@ -12,8 +12,8 @@ import { blobBaseUrl } from '../api/_lib/blobFiles.ts';
 
 export type Env = Record<string, string | undefined>;
 
-// api/_lib/blobFiles.ts reads the store address from the token, else answers games with no files. Off Vercel
-// and in development nothing is checked.
+// api/_lib/blobFiles.ts reads the store address from the token. Without one, the games answer names no files.
+// Off Vercel and in development nothing is checked.
 /** One sentence on this build's token problem, or none if fine or not a deploy. */
 export function blobTokenProblem(env: Env): string | undefined {
   const deploy = env.VERCEL_ENV;

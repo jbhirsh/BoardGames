@@ -38,9 +38,9 @@ const WAS_IN_CODE: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * /score/:slug/:part?: a coded pad (data/scoreCalculators.ts), the owner's approved calculator, or
- * an inner game's pad (data/gameCards.ts); else not-found. Pads persist in localStorage. Coded pads
- * need no games answer.
+ * /score/:slug/:part?: a coded pad (data/scoreCalculators.ts), else the owner's approved calculator
+ * (the game's, or a `part`'s); else not-found. Pads persist in localStorage. Coded pads need no
+ * games answer.
  */
 export default function ScoreCalculatorPage() {
   const { slug = '', part } = useParams<{ slug: string; part?: string }>();

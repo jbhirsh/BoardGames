@@ -30,7 +30,7 @@ initSentry();
 // The one Vercel function: GraphQL (Yoga) and sign-in (_auth.ts). This file only wires in real
 // services; api/graphql.ts re-exports it bundled.
 //
-// vercel.json allows 60 s for the rules chat; other resolvers keep tighter limits.
+// vercel.json allows the function 300 s; slow outside calls set their own, shorter limits.
 
 // Per IP, failing open: votes (so loops can't inflate them), suggestions (each
 // sends an email) and the rules chat (paid).
@@ -40,8 +40,8 @@ const limiters = {
 };
 const chatLimiter = getLimiter('chat', 10, 60);
 
-// One shared daily budget, as per-IP limits don't cap spend. Alone fails closed, so it guarantees
-// spend: no database answer in 2 s, or none in production, refuses. Resets at midnight UTC.
+// One daily budget for all callers, as per-IP limits don't cap spend. It fails closed: no database
+// answer in 2 s, or no database in production, refuses. Resets at midnight UTC.
 // Hard-coded: env changes need a redeploy anyway.
 const chatDailyLimiter = getLimiter('chat-global', CHAT_DAILY_LIMIT, 86400, { timeoutMs: 2000, failClosed: true });
 
@@ -82,9 +82,9 @@ const blobCode = onFirstUse('blob.load', () => import('@vercel/blob'));
 const BLOB_PUT_MS = 4000;
 
 /**
- * Fetches a moved game's box art into the store; null without a token. Retries are off (the
- * client's pause longer each time), so failures answer at once. Overwriting is safe: the path
- * names the content's hash.
+ * Fetches a moved game's box art into the store; null without a token. The client's retries are
+ * off, as their pauses grow, so failures answer at once. Overwriting is safe: the path names the
+ * content's hash.
  */
 function boxArtDeps(token: string | undefined): ArtDeps | null {
   if (!token) return null;

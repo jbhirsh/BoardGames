@@ -1,6 +1,6 @@
 // The fill-in run's tools job (#391, #503): Claude suggests tools (toolIdeas.ts) for a coming
 // or shelf game, saved in `tool_ideas`. Reads public GitHub issues, read only. Refusals are
-// results. Given names go to Claude, so none repeats.
+// results. Earlier ideas' names go to Claude, so none repeats.
 //
 // Imports only what Node loads.
 

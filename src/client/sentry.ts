@@ -9,7 +9,8 @@ type Report = (sdk: Sdk) => void;
 
 // How long the SDK waits for the browser to be idle before loading anyway.
 const IDLE_WAIT_MS = 3000;
-// After a failed fetch of the SDK (offline, redeployed), so a repeating error doesn't fetch every time.
+// Wait after a failed SDK fetch (offline, redeployed) before retrying, so repeating errors don't
+// refetch.
 const RETRY_MS = 10_000;
 // The most reports kept while the SDK isn't in.
 const MAX_QUEUED = 20;

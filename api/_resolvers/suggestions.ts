@@ -987,7 +987,7 @@ export async function suggestGame(deps: SuggestionsDeps, input: SuggestInput): P
   try {
     await mailer.send(approvalMail(item, link('approve'), link('deny')));
   } catch (err) {
-    // The owner may decide while the send retries, so only a pending record becomes unsent.
+    // The owner may decide while the send is still trying, so only a pending record becomes unsent.
     await db
       .update(suggestions)
       .set({ status: 'unsent' })

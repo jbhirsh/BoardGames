@@ -47,5 +47,5 @@ if (typeof window !== 'undefined') {
   globalThis.fetch = graphqlFetch({ Games: () => gamesAnswer() });
 }
 
-// jsdom's Range lacks getBoundingClientRect: an empty box, which measuring tests stub.
+// jsdom's Range lacks getBoundingClientRect: return an empty box, which measuring tests stub.
 if (typeof Range !== 'undefined') Range.prototype.getBoundingClientRect = () => new DOMRect();

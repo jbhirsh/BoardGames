@@ -93,9 +93,9 @@ export function rulebooks(game: Game): Rulebook[] {
 }
 
 /**
- * Extra rulebooks for the assistant, only what the tab needs (thousands of tokens each). moreRules
- * send own and earlier. Only the shown inner game, as all expansions crowd answers. Add-on tabs get
- * all moreRules.
+ * Extra rulebooks for the assistant, only what the tab needs (thousands of tokens each). A moreRules
+ * tab sends itself and earlier ones. Only the shown inner game, as all expansions crowd answers.
+ * Add-on tabs get all moreRules.
  */
 export function chatParts(game: Game, shown: Rulebook): string[] {
   const own = (game.moreRules ?? []).map((r) => r.slug);

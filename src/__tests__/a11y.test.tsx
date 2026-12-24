@@ -277,7 +277,7 @@ describe('accessibility', () => {
   );
 });
 
-// Each list alone: both exceed a minute under coverage. afterEach removes
+// Each list alone: under coverage they are slow. afterEach removes
 // the stub even on timeout.
 describe('accessibility on a phone', () => {
   beforeEach(() => {

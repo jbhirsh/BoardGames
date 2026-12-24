@@ -4,8 +4,8 @@ import fc from 'fast-check';
 import { moved, placement, zoomed } from '../utils/boxArtPlacement';
 import { placement as serverPlacement } from '../../api/_lib/coverArt';
 
-// For any cover size, drag or zoom: framing has no gaps, values stay in
-// range, picker and server agree.
+// Any size, drag or zoom: no gap on an axis where the cover is larger.
+// Values stay in range; picker and server agree.
 
 const dim = fc.integer({ min: 40, max: 4000 });
 const unit = fc.double({ min: 0, max: 1, noNaN: true });

@@ -29,9 +29,9 @@ function readFresh(stored: unknown): TimerState | null {
 }
 
 /**
- * The table timer's component state (#422): utils/tableTimer in localStorage (`storageKey`). Read
- * four times a second and on return, so hidden tabs show "Time's up" at once. `onEnd` fires once on
- * reaching zero here.
+ * The table timer's component state (#422): utils/tableTimer in localStorage (`storageKey`). While
+ * running, reads the clock four times a second and on return, so "Time's up" shows at once. `onEnd`
+ * fires once on reaching zero here.
  */
 export function useTableTimer(storageKey: string, length: number, onEnd: () => void) {
   const [timer, setTimer] = useSavedState<TimerState>(storageKey, idle(length), readFresh);

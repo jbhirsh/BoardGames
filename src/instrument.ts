@@ -49,7 +49,7 @@ const REPLAY_IDLE_MS = 15 * 60 * 1000;
 const REPLAY_MAX_MS = 60 * 60 * 1000;
 
 /**
- * Replay (src/sentryReplay.ts), loaded on the first error. flush() records the whole session;
+ * Replay (src/sentryReplay.ts), loaded on the first error. flush() records the rest of the session;
  * start() does nothing while buffering. No lead-up, as early loading puts rrweb in every visit.
  * Nothing without a DSN.
  */

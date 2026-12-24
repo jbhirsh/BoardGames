@@ -119,7 +119,8 @@ function Results({ kingdom, players }: { kingdom: ReadonlySet<KingdomCard>; play
 /**
  * Dominion's pad: Kingdom cards picked on setup; scoring ones (Gardens,
  * Duke, Harem, Mill, Nobles) get boxes. Players count Estates, Duchies,
- * Provinces, Curses and deck size; ties are left to the table (turns).
+ * Provinces and Curses, plus deck size with Gardens. Ties are left to the
+ * table (turns).
  */
 export default function DominionPad() {
   const [picked, setPicked] = useKingdomPicks();

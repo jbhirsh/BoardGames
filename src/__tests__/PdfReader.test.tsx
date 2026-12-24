@@ -3,8 +3,8 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { startTransition } from 'react';
 import { createRoot } from 'react-dom/client';
 
-// A pdf.js stand-in (needs a real browser): text items and one span each
-// in the text layer.
+// A stand-in for pdf.js (which needs a real browser): text items, one span
+// each in the text layer.
 const pdf = vi.hoisted(() => ({
   pages: [] as string[][],
   fail: false,

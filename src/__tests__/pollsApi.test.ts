@@ -460,7 +460,7 @@ describe('the resolvers, handed what the schema would never let through', () => 
     const { a, deps } = await direct();
     await openPoll(a);
     const real = await a.db();
-    // The clock reads earlier after closing, so only the write's guard notices.
+    // Closes as the ballot's games are read. Later clock reads are earlier, so only the write notices.
     const tampered = Object.create(real, {
       select: {
         value: (fields: Record<string, unknown>) => {

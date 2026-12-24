@@ -39,7 +39,7 @@ const unit: Box = [0, 0, 1, 1];
 const reading = (text: string, box: Box = [0.1, 0.1, 0.5, 0.3]): Reading => ({ near: 'x', text, box });
 const wide = (t: string, s: number) => t.length * s * 0.5;
 
-/** 400x600 pages; `withPicture` pages have a 100x60 picture at x 40, y 40. */
+/** 400x600 pages; `withPicture` pages have a 100x60 picture 40 from left and top. */
 async function samplePdf(pages = 2, withPicture: readonly number[] = []): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);

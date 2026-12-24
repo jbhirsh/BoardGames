@@ -11,7 +11,7 @@ import { fakeLog } from './helpers/padLog';
 import { SHELF } from './helpers/collection';
 
 // The owner's log page (#627): plays by month, one game's, unsent ones, and
-// nobody else.
+// no way in for others.
 
 const P = (name: string, score: number | null, won = false) => ({ name, score, won });
 const play = (id: string, gameId: string, playedOn: string, players: ShownPlay['players'], part = ''): ShownPlay => ({

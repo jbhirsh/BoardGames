@@ -68,9 +68,9 @@ export function vercelDirProblem(dir: string): string | null {
 /** The build's environment: `env`, with the settings that keep it offline and on the bench's database. */
 export function buildEnv(env: Env, db: string): Env {
   return {
-    // VERCEL_ENV=development and BENCH_DB make sign-in checks and bgg-refresh skip. TURSO_*, Sentry and
-    // Vercel names are empty, not unset, or db:migrate fills them from .env.local. Sentry's plugin is off,
-    // lest it upload maps.
+    // VERCEL_ENV=development makes the sign-in check and bgg-refresh skip; migrations go to the bench's database.
+    // TURSO_*, Sentry and Vercel names are empty, not unset, or db:migrate fills them from .env.local. Sentry's
+    // plugin is off, lest it upload maps.
     ...env,
     VERCEL_ENV: 'development',
     DEV_DB_PATH: db,

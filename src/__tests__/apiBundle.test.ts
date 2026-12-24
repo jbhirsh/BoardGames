@@ -185,7 +185,7 @@ describe('the API bundle', () => {
   });
 
   it('traces what it answers, as the unbundled API does: the request, GraphQL, its fields, the database, the phases', async () => {
-    // Spans bundling would lose from load-time patching; the handler
+    // Spans that load-time patching would lose once bundled; the handler
     // sends them before resolving.
     await vi.waitFor(
       () =>

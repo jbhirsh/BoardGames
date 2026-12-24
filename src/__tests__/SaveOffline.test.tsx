@@ -222,7 +222,7 @@ describe('SaveOffline', () => {
   it('does not pull focus back from an element that has it, though the item thinks it does', () => {
     const { update } = renderItem({ state: 'unsaved' });
     const button = screen.getByRole('button', { name: 'Save for offline' });
-    // The item was told of focus elsewhere, as when its blur goes unseen.
+    // The item was told of focus, but it's elsewhere, as when a blur goes unseen.
     fireEvent.focus(button);
     const other = document.createElement('input');
     document.body.append(other);

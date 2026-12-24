@@ -9,8 +9,8 @@ const GAP = 8;
 const EDGE = 12;
 
 /**
- * A keyword's meaning card, above or below the tile. Fixed on body (z-1000) like Popover, unclipped
- * and pointer-less, never covering a tile.
+ * A keyword's meaning card, above or below the tile. Fixed on body like Popover, above the sheet (z-1000),
+ * unclipped and pointer-less, never covering a tile.
  */
 export default function KeywordTip({ id, anchor, tipId }: { id: KeywordId; anchor: HTMLElement; tipId: string }) {
   const ref = useRef<HTMLDivElement>(null);
