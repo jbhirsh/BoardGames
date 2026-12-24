@@ -546,8 +546,18 @@ type GameCard {
   status: String!
   "The card as JSON text."
   body: String!
+  "The lines with a sentence over the writing limits, for the owner to shorten or keep."
+  tooLong: [LongLine!]!
   "When it was saved, in ms."
   updatedAt: Float!
+}
+
+"A line of a card with a sentence over a writing limit."
+type LongLine {
+  "The line's id in the card, or the setup fact it is: starter or startingTeam."
+  line: String!
+  "What is over: '28 words, over 20'."
+  note: String!
 }
 
 "What Generate came to: the parts saved as drafts, and what it left out."

@@ -3,6 +3,7 @@ import type { SetupCardJson, SetupFact } from '../data/gameCards';
 import { longerTurn, shorterTurn, type Facts } from '../utils/cardEdit';
 import { Chip, MoreEvidence, noteClass, Quote } from './CardEvidence';
 import { fieldClass } from './formClasses';
+import LongNotes from './LongNotes';
 import { Field } from './LineEditor';
 import Segmented from './Segmented';
 import Stepper from './Stepper';
@@ -24,13 +25,14 @@ function Row({ label, id, children }: { label: string; id?: string; children: Re
 const value = (words: string) => <span className="text-right text-text2">{words}</span>;
 
 /** A sentence about who starts, with the rulebook's words and page where it has them. */
-function Sentence({ label, fact }: { label?: string; fact: SetupFact }) {
+function Sentence({ label, fact, notes }: { label?: string; fact: SetupFact; notes: readonly string[] }) {
   const source = fact.sources[0];
   return (
     <div className={`${blockClass} text-text`}>
       <span className="min-w-0 flex-1">
         {label && <span className="block">{label}</span>}
         <span className="block text-text2">{fact.text}</span>
+        <LongNotes notes={notes} />
         {source && <Quote quote={source.quote} line={fact.text} />}
       </span>
       {source && <Chip page={source.page} endPage={source.endPage} />}
@@ -42,18 +44,24 @@ function Sentence({ label, fact }: { label?: string; fact: SetupFact }) {
 const headClass = 'border-t border-border bg-bg2 px-4 py-2 text-[12px] leading-4 font-semibold text-text2';
 
 /** A setup card's facts about who starts and the timer, under its steps: read only, as visitors' pages use them. */
-export function SetupFactsView({ card }: { card: SetupCardJson }) {
+export function SetupFactsView({
+  card,
+  notesOf,
+}: {
+  card: SetupCardJson;
+  notesOf: (line: string) => readonly string[];
+}) {
   const onOff = (on: boolean | undefined) => value(on ? 'On' : 'Off');
   return (
     <section aria-label="Start and timer">
       <p className={headClass}>Start and timer</p>
       <Row label="Who starts">{value(card.starter ? 'Rules say' : card.nobodyStarts ? 'Nobody' : 'Pick a player')}</Row>
-      {card.starter && <Sentence fact={card.starter} />}
+      {card.starter && <Sentence fact={card.starter} notes={notesOf('starter')} />}
       <Row label="Teams in Pick a player">{onOff(card.teams)}</Row>
       <Row label="Two-team timer">{onOff(card.teamTimer)}</Row>
       <Row label="Turn length">{value(card.turnSeconds === undefined ? 'None' : `${card.turnSeconds} s`)}</Row>
       {card.teamNames && <Row label="Team names">{value(card.teamNames.join(', '))}</Row>}
-      {card.startingTeam && <Sentence label="Starting team" fact={card.startingTeam} />}
+      {card.startingTeam && <Sentence label="Starting team" fact={card.startingTeam} notes={notesOf('startingTeam')} />}
     </section>
   );
 }

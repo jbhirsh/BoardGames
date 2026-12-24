@@ -44,6 +44,7 @@ import { Chip, MoreEvidence, noteClass, Quote } from './CardEvidence';
 import { SetupFactsEditor, SetupFactsView } from './SetupFacts';
 import LineEditor from './LineEditor';
 import LineText from './LineText';
+import LongNotes from './LongNotes';
 import Notice from './Notice';
 import Segmented from './Segmented';
 import SheetFrame from './SheetFrame';
@@ -122,13 +123,24 @@ function LevelPicker({ experienced, onChange }: { experienced: boolean; onChange
 const plainText = (l: { text: readonly (string | { n: string } | { pick: string })[] }) =>
   l.text.map((t) => (typeof t === 'string' ? t : 'n' in t ? t.n : t.pick)).join('');
 
-function SetupBody({ card }: { card: SetupCardJson }) {
+/** What is over a writing limit in a line of the part, by the line's id. */
+type NotesOf = (line: string) => readonly string[];
+
+/** The first line with something over a limit, which the part opens on: the pickers may hide it otherwise. */
+const firstLong = <L extends { id: string }>(lines: readonly L[], notesOf: NotesOf) =>
+  lines.find((l) => notesOf(l.id).length > 0);
+/** The player count a part opens on: the lowest, or the lowest `line` is for. */
+const openingCount = (counts: readonly number[], line: { counts: readonly number[] | null } | undefined) =>
+  counts.find((n) => line?.counts?.includes(n)) ?? counts[0]!;
+
+function SetupBody({ card, notesOf }: { card: SetupCardJson; notesOf: NotesOf }) {
   // The app setup card's picker: player count, and New players or Experienced where lines differ.
   const counts = [...card.counts].sort((x, y) => x - y);
   // Lines for some counts only are what the picker changes; with none, it would change nothing.
   const byCount = card.lines.some((l) => l.counts !== null) && counts.length > 1;
-  const [players, setPlayers] = useState(counts[0]!);
-  const [experienced, setExperienced] = useState(false);
+  const long = firstLong(card.lines, notesOf);
+  const [players, setPlayers] = useState(openingCount(counts, long));
+  const [experienced, setExperienced] = useState(long?.level === 'experienced');
   const shown = card.lines.filter(
     (l) =>
       (l.counts === null || l.counts.includes(players)) &&
@@ -148,6 +160,7 @@ function SetupBody({ card }: { card: SetupCardJson }) {
             <div className="min-w-0 flex-1">
               {/* Blue marks what the player picker changes: a number in a line for some counts only. */}
               <LineText text={l.counts === null ? plainRule(plainText(l)) : setupToText(l.text)} />
+              <LongNotes notes={notesOf(l.id)} />
               {l.sources[0] && <Quote quote={l.sources[0].quote} line={plainText(l)} />}
             </div>
             {l.sources[0] && <Chip page={l.sources[0].page} endPage={l.sources[0].endPage} />}
@@ -155,7 +168,7 @@ function SetupBody({ card }: { card: SetupCardJson }) {
           </li>
         ))}
       </ul>
-      <SetupFactsView card={card} />
+      <SetupFactsView card={card} notesOf={notesOf} />
     </>
   );
 }
@@ -164,13 +177,21 @@ function SetupBody({ card }: { card: SetupCardJson }) {
  * Scoring Rules, with a count picker when some rule is count-specific (counts from rules and setup
  * card). Blue numbers mark only those rules.
  */
-function ScoringBody({ card, setupCounts }: { card: ScoringJson; setupCounts: readonly number[] }) {
+function ScoringBody({
+  card,
+  setupCounts,
+  notesOf,
+}: {
+  card: ScoringJson;
+  setupCounts: readonly number[];
+  notesOf: NotesOf;
+}) {
   const counts = useMemo(
     () => [...new Set([...setupCounts, ...card.rules.flatMap((r) => r.counts ?? [])])].sort((x, y) => x - y),
     [setupCounts, card.rules],
   );
   const byCount = card.rules.some((r) => r.counts !== null);
-  const [players, setPlayers] = useState(counts[0]!);
+  const [players, setPlayers] = useState(openingCount(counts, firstLong(card.rules, notesOf)));
   const shown = card.rules.filter((r) => r.counts === null || r.counts.includes(players));
   return (
     <>
@@ -185,6 +206,7 @@ function ScoringBody({ card, setupCounts }: { card: ScoringJson; setupCounts: re
             <div className="min-w-0 flex-1">
               <LineText text={plainRule(r.text, r.counts)} />
               {outcomeNote(r) && <span className={noteClass}>{outcomeNote(r)}</span>}
+              <LongNotes notes={notesOf(r.id)} />
               {r.sources[0] && <Quote quote={r.sources[0].quote} line={r.text} />}
             </div>
             {r.sources[0] && <Chip page={r.sources[0].page} endPage={r.sources[0].endPage} />}
@@ -200,10 +222,18 @@ function ScoringBody({ card, setupCounts }: { card: ScoringJson; setupCounts: re
  * How to play lines by section, with a count picker when some line is count-specific (blue numbers
  * only there).
  */
-function HowtoBody({ card, setupCounts }: { card: HowtoJson; setupCounts: readonly number[] }) {
+function HowtoBody({
+  card,
+  setupCounts,
+  notesOf,
+}: {
+  card: HowtoJson;
+  setupCounts: readonly number[];
+  notesOf: NotesOf;
+}) {
   const counts = [...new Set([...setupCounts, ...card.lines.flatMap((l) => l.counts ?? [])])].sort((x, y) => x - y);
   const byCount = card.lines.some((l) => l.counts !== null);
-  const [players, setPlayers] = useState(counts[0]!);
+  const [players, setPlayers] = useState(openingCount(counts, firstLong(card.lines, notesOf)));
   const shown = card.lines.filter((l) => l.counts === null || l.counts.includes(players));
   return (
     <>
@@ -226,6 +256,7 @@ function HowtoBody({ card, setupCounts }: { card: HowtoJson; setupCounts: readon
                   >
                     <div className="min-w-0 flex-1">
                       <LineText text={plainRule(l.text, l.counts)} />
+                      <LongNotes notes={notesOf(l.id)} />
                       {l.sources[0] && <Quote quote={l.sources[0].quote} line={l.text} />}
                     </div>
                     {l.sources[0] && <Chip page={l.sources[0].page} endPage={l.sources[0].endPage} />}
@@ -303,8 +334,8 @@ function CalculatorBody({
 
 /**
  * The review sheet (#517): folded parts, each approved or discarded alone. Lines carry
- * server-checked pages; unfound quotes were dropped (`unsourced`). Custom calculators open a
- * prefilled GitHub issue. Visitors see nothing until approved.
+ * server-checked pages; unfound quotes were dropped (`unsourced`). A line over a writing limit
+ * says so. Custom calculators open a prefilled GitHub issue. Visitors see nothing until approved.
  */
 export default function ReviewCardsSheet({
   gameId,
@@ -523,9 +554,12 @@ export default function ReviewCardsSheet({
           {facts && <SetupFactsEditor facts={facts} card={part.card as SetupCardJson} onChange={setFacts} />}
         </>
       );
-    if (kind === 'setup') return <SetupBody key={part.body} card={card as SetupCardJson} />;
-    if (kind === 'scoring') return <ScoringBody key={part.body} card={card as ScoringJson} setupCounts={setupCounts} />;
-    if (kind === 'howto') return <HowtoBody key={part.body} card={card as HowtoJson} setupCounts={setupCounts} />;
+    const notesOf: NotesOf = (line) => part.tooLong.filter((l) => l.line === line).map((l) => l.note);
+    if (kind === 'setup') return <SetupBody key={part.body} card={card as SetupCardJson} notesOf={notesOf} />;
+    if (kind === 'scoring')
+      return <ScoringBody key={part.body} card={card as ScoringJson} setupCounts={setupCounts} notesOf={notesOf} />;
+    if (kind === 'howto')
+      return <HowtoBody key={part.body} card={card as HowtoJson} setupCounts={setupCounts} notesOf={notesOf} />;
     return <CalculatorBody card={card as CalculatorJson} name={name} seats={seats} />;
   };
 
@@ -593,7 +627,7 @@ export default function ReviewCardsSheet({
             const status: PartStatus =
               part?.status === 'approved' && part.card !== null && !reaches(kind)
                 ? { tone: 'warn', mark: 'dot', text: 'Approved · not on the pad' }
-                : partStatus(kind, part, left.length);
+                : partStatus(kind, part, left.length, new Set(part?.tooLong.map((l) => l.line)).size);
             const unfolded = open === kind && part !== undefined;
             const custom = part ? customOf([part]) : null;
             // A draft can be drafted again; an approved part is never replaced (discard it first).

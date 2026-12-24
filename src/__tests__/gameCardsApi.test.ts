@@ -85,6 +85,27 @@ describe('saveGameCard and gameCards', () => {
     expect(codeOf(await asOwner(SAVE_PART, intrigue))).toBe('NEEDS_KINGDOM');
   });
 
+  it('names each line with a sentence over the limits, in a saved card and a listed one, until it is shortened', async () => {
+    await start();
+    const id = 'dungeon-crawler-carl-rpg-starter-set';
+    const saving = `mutation($id: String!, $kind: String!, $body: String!, $approve: Boolean!) {
+      saveGameCard(id: $id, kind: $kind, body: $body, approve: $approve) { tooLong { line note } }
+    }`;
+    const listing = 'query($id: String!) { gameCards(id: $id) { tooLong { line note } } }';
+    const rules = (text: string) => ({
+      id,
+      kind: 'scoring',
+      body: json({ rules: [{ ...SCORING.rules[0]!, text }] }),
+      approve: false,
+    });
+    const tooLong = [{ line: 'r1', note: '23 words, over 20' }];
+    const saved = await asOwner(saving, rules(`A coin${' and a coin'.repeat(6)} is a point.`));
+    expect(saved.data).toEqual({ saveGameCard: { tooLong } });
+    expect((await asOwner(listing, { id })).data).toEqual({ gameCards: [{ tooLong }] });
+    await asOwner(saving, rules('A coin is a point.'));
+    expect((await asOwner(listing, { id })).data).toEqual({ gameCards: [{ tooLong: [] }] });
+  });
+
   it('stamps the time of the save from the API’s clock', async () => {
     await start();
     const res = await save('scoring', json(SCORING));
@@ -107,7 +128,7 @@ describe('saveGameCard and gameCards', () => {
   it('says the JSON rule for text that is too long or no object, and the part’s own rule for an object that fits', async () => {
     await start();
     const message = async (body: string) => (await save('setup', body)).errors[0]?.message;
-    const JSON_RULE = 'The card must be a JSON object of at most 30 000 characters.';
+    const JSON_RULE = 'The card must be a JSON object of at most 80 000 characters.';
     const wrapped = (n: number) => `{"a":"${'x'.repeat(n - 8)}"}`;
     for (const body of ['nope', '[1]', '3', '"text"', 'null', wrapped(MAX_CARD_CHARS + 1)])
       expect(await message(body), body.slice(0, 20)).toBe(JSON_RULE);

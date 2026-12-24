@@ -21,7 +21,9 @@ import {
   NONE,
   SCOREBOARD,
   SCORING,
+  LONG_MARK,
   SCORING_LAID_OUT,
+  SCORING_LONG,
   SCORING_QUOTES,
   GAMES_ACROSS,
   SCORING_SIX,
@@ -152,6 +154,31 @@ test('the review sheet approves one part on its own, then the rest with Approve 
   // Every part has a card, so nothing is left to generate: the pill reviews.
   await expect(sheet(page).getByRole('button', { name: /generate setup and score/i })).toHaveCount(0);
   await expect(sheet(page).getByRole('button', { name: 'Review', exact: true })).toBeVisible();
+});
+
+test('a rule that is too long is marked, and shortening it with the pencil clears the mark', async ({ page }) => {
+  const long = { ...owned('scoring', SCORING_LONG, 'draft'), tooLong: LONG_MARK };
+  const stored = { cards: allParts(SCOREBOARD, 'draft').map((c) => (c.kind === 'scoring' ? long : c)) };
+  await open(page, stored);
+  await stubOperation(page, 'SaveGameCard', ({ kind, body, approve }) => {
+    const saved = owned(kind as 'setup', JSON.parse(String(body)), approve ? 'approved' : 'draft');
+    stored.cards = stored.cards.map((c) => (c.kind === kind ? saved : c));
+    return { saveGameCard: saved };
+  });
+  await sheet(page).getByRole('button', { name: 'Review', exact: true }).click();
+  const scoring = review(page).getByRole('button', { name: /^Scoring Rules/ });
+  await expect(scoring).toContainText('Draft: 2 rules, 1 too long');
+  await scoring.click();
+  const mark = review(page).getByText(LONG_MARK[0]!.note);
+  await expect(mark).toBeVisible();
+  await review(page).getByRole('button', { name: 'Edit rules' }).click();
+  await review(page)
+    .getByRole('textbox', { name: 'Rule 1' })
+    .fill('Take an army for every three territories you hold.');
+  await review(page).getByRole('button', { name: 'Save' }).click();
+  await expect(mark).toHaveCount(0);
+  await expect(scoring).toContainText('Draft: 2 rules');
+  await expect(scoring).not.toContainText('too long');
 });
 
 test('the review sheet edits the rules: change one, add one, drag them into order, and Done saves the draft', async ({

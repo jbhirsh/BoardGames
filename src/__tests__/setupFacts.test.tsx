@@ -165,7 +165,7 @@ describe('editing the facts', () => {
 });
 
 const owner = (card: SetupCardJson, status: OwnerCard['status'] = 'draft') =>
-  ({ kind: 'setup', status, body: JSON.stringify(card), card }) as OwnerCard;
+  ({ kind: 'setup', status, body: JSON.stringify(card), card, tooLong: [] }) as OwnerCard;
 
 function sheet(card: SetupCardJson, status?: OwnerCard['status']) {
   const onChange = vi.fn();
@@ -313,6 +313,7 @@ describe('the review sheet', () => {
               kind: 'scoring',
               status: 'draft',
               body: '{}',
+              tooLong: [],
               card: { rules: [{ id: 'r1', text: 'Win.', counts: null, outcome: null, sources: [] }] },
             } as unknown as OwnerCard,
           ]}
@@ -336,7 +337,9 @@ describe('the review sheet', () => {
         <ReviewCardsSheet
           gameId="poetry"
           name="Poetry"
-          cards={[{ kind: 'howto', status: 'approved', body: '{}', card: { lines: [] } } as unknown as OwnerCard]}
+          cards={[
+            { kind: 'howto', status: 'approved', body: '{}', card: { lines: [] }, tooLong: [] } as unknown as OwnerCard,
+          ]}
           unsourced={[]}
           drafting={[]}
           generating={false}

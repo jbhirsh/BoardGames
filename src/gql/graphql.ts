@@ -281,7 +281,7 @@ export type GameCardsQueryVariables = Exact<{
 }>;
 
 
-export type GameCardsQuery = { gameCards: Array<{ kind: string, status: string, body: string, updatedAt: number }> };
+export type GameCardsQuery = { gameCards: Array<{ kind: string, status: string, body: string, updatedAt: number, tooLong: Array<{ line: string, note: string }> }> };
 
 export type GenerateGameCardsMutationVariables = Exact<{
   id: string;
@@ -290,7 +290,7 @@ export type GenerateGameCardsMutationVariables = Exact<{
 }>;
 
 
-export type GenerateGameCardsMutation = { generateGameCards: { kept: Array<string>, notStored: Array<string>, cards: Array<{ kind: string, status: string, body: string, updatedAt: number }>, unsourced: Array<{ kind: string, text: string, reason: string }> } };
+export type GenerateGameCardsMutation = { generateGameCards: { kept: Array<string>, notStored: Array<string>, cards: Array<{ kind: string, status: string, body: string, updatedAt: number, tooLong: Array<{ line: string, note: string }> }>, unsourced: Array<{ kind: string, text: string, reason: string }> } };
 
 export type SaveGameCardMutationVariables = Exact<{
   id: string;
@@ -301,7 +301,7 @@ export type SaveGameCardMutationVariables = Exact<{
 }>;
 
 
-export type SaveGameCardMutation = { saveGameCard: { kind: string, status: string, body: string, updatedAt: number } };
+export type SaveGameCardMutation = { saveGameCard: { kind: string, status: string, body: string, updatedAt: number, tooLong: Array<{ line: string, note: string }> } };
 
 export type DiscardGameCardMutationVariables = Exact<{
   id: string;
@@ -312,7 +312,7 @@ export type DiscardGameCardMutationVariables = Exact<{
 
 export type DiscardGameCardMutation = { discardGameCard: boolean };
 
-export type OwnerCardFragment = { kind: string, status: string, body: string, updatedAt: number };
+export type OwnerCardFragment = { kind: string, status: string, body: string, updatedAt: number, tooLong: Array<{ line: string, note: string }> };
 
 export type EmailedSuggestionQueryVariables = Exact<{
   id: string;
@@ -583,6 +583,10 @@ export const OwnerCardFragmentDoc = new TypedDocumentString(`
   kind
   status
   body
+  tooLong {
+    line
+    note
+  }
   updatedAt
 }
     `, {"fragmentName":"OwnerCard"}) as unknown as TypedDocumentString<OwnerCardFragment, unknown>;
@@ -896,6 +900,10 @@ export const GameCardsDocument = new TypedDocumentString(`
   kind
   status
   body
+  tooLong {
+    line
+    note
+  }
   updatedAt
 }`) as unknown as TypedDocumentString<GameCardsQuery, GameCardsQueryVariables>;
 export const GenerateGameCardsDocument = new TypedDocumentString(`
@@ -917,6 +925,10 @@ export const GenerateGameCardsDocument = new TypedDocumentString(`
   kind
   status
   body
+  tooLong {
+    line
+    note
+  }
   updatedAt
 }`) as unknown as TypedDocumentString<GenerateGameCardsMutation, GenerateGameCardsMutationVariables>;
 export const SaveGameCardDocument = new TypedDocumentString(`
@@ -929,6 +941,10 @@ export const SaveGameCardDocument = new TypedDocumentString(`
   kind
   status
   body
+  tooLong {
+    line
+    note
+  }
   updatedAt
 }`) as unknown as TypedDocumentString<SaveGameCardMutation, SaveGameCardMutationVariables>;
 export const DiscardGameCardDocument = new TypedDocumentString(`

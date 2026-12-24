@@ -96,6 +96,27 @@ export const SCORING_LAID_OUT = {
   ],
 };
 
+/** Scoring rules, one with a sentence over the writing limit (#696), and the mark the API puts on it. */
+export const SCORING_LONG = {
+  rules: [
+    {
+      id: 'r1',
+      text: 'At the start of your turn, count the territories you hold, divide by three, round down, and take that many armies, but never fewer than **3**.',
+      outcome: null,
+      counts: null,
+      ...source(5, 'Count your territories, divide by three and take that many armies.'),
+    },
+    {
+      id: 'r2',
+      text: 'The game ends when a player holds every territory',
+      outcome: 'win',
+      counts: null,
+      ...source(6, 'The game ends when a player holds every territory.'),
+    },
+  ],
+};
+export const LONG_MARK = [{ line: 'r1', note: '26 words, over 20' }];
+
 /** Scoring rules, the first citing four rulebook quotes (#594): the second shows beside it, the other two fold. */
 export const SCORING_QUOTES = {
   rules: [
@@ -387,6 +408,7 @@ export const owned = (kind: Part, body: unknown, status: 'draft' | 'approved') =
   kind,
   status,
   body: JSON.stringify(body),
+  tooLong: [] as { line: string; note: string }[],
   updatedAt: 1_700_000_000_000,
 });
 

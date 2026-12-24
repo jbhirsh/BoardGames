@@ -28,4 +28,7 @@
     // The README's screenshots, a Playwright project only when README_SHOTS is set.
     "e2e/readme.shots.ts",
   ],
+  // A copy of jbhirsh/ci's prose/rules.ts. Its other exports are for ci's own
+  // check of documents.
+  "ignoreIssues": { "api/_lib/proseRules.ts": ["exports", "types"] },
 }
