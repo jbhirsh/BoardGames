@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect, nextOperation, refusal, stubOperation } from './fixtures';
 import { LOST_CITIES_DRAFT, LOST_CITIES_REVIEW, movedAnswer } from './games';
 
@@ -22,6 +22,9 @@ const PREVIEWED = {
     { name: 'preview', state: 'SUCCEEDED', summary: 'Ready to review: www.example-publisher.test' },
   ],
 };
+
+/** The review's pages are drawn one at a time and the sheet grows with them, moving its buttons: wait for the last. */
+const allDrawn = (panel: Locator) => expect(panel).toContainText('1 / 3');
 
 const sheet = (page: Page) => page.getByRole('dialog', { name: `Edit ${GAME}` });
 const writeUp = (page: Page) => page.getByRole('dialog', { name: `Write-up: ${GAME}` });
@@ -186,6 +189,7 @@ test('Approve publishes the rulebook, Turn down only closes the review', async (
   await open(page, { run: PREVIEWED });
   const panel = page.getByRole('group', { name: `Rulebook found for ${GAME}` });
   await sheet(page).getByRole('button', { name: 'Review', exact: true }).last().click();
+  await allDrawn(panel);
   const turning = nextOperation(page, 'TurnDownRulebook');
   await panel.getByRole('button', { name: 'Turn down' }).click();
   expect(await turning).toEqual({ id: ID, hash: LOST_CITIES_REVIEW.hash });
@@ -198,6 +202,7 @@ test('a review that has gone is refused in words, with the review left to read',
   await open(page, { run: PREVIEWED });
   await sheet(page).getByRole('button', { name: 'Review', exact: true }).last().click();
   const panel = page.getByRole('group', { name: `Rulebook found for ${GAME}` });
+  await allDrawn(panel);
   await panel.getByRole('button', { name: 'Approve' }).click();
   await expect(sheet(page).getByRole('alert')).toHaveText(message);
 });
