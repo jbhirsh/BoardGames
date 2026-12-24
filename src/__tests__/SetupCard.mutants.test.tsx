@@ -121,6 +121,13 @@ describe('SetupCard a line with Pick a player', () => {
     expect(setup.tick).toHaveBeenCalledTimes(2);
   });
 
+  it('gives the link the words its line has for it', () => {
+    const setup = state({ lines: [line('p', [{ pick: 'Decide which team' }, ' goes first.'])] });
+    view({ setup, whoStarts: { to: '/first', state: null } });
+    expect(screen.getByRole('checkbox', { name: 'Decide which team goes first.' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Decide which team' })).toBeInTheDocument();
+  });
+
   it('keeps the link from reaching the card behind it', () => {
     const setup = picky();
     const behind = vi.fn();
@@ -262,5 +269,38 @@ describe('SetupCard, a step with no source', () => {
     expect(within(items[0]!).queryByRole('link')).toBeNull();
     expect(items[0]!.querySelector('.flex-col')).toBeNull();
     expect(within(items[1]!).getByRole('link')).toHaveTextContent('Ext p.3');
+  });
+});
+
+describe('SetupCard a line with a list', () => {
+  const listed = (over: Partial<SetupCardState> = {}) =>
+    state({ lines: [line('l', ['**First round.** Place:\n- ', { n: '1' }, ' road\n- 1 city'])], ...over });
+
+  it('draws the list beside a box that is its own button, named by the whole step', () => {
+    const setup = listed();
+    view({ setup });
+    const box = screen.getByRole('checkbox', { name: 'First round. Place: 1 road, 1 city' });
+    expect(within(box).queryByRole('list')).toBeNull();
+    expect(screen.getAllByRole('listitem').map((l) => l.textContent)).toEqual([
+      expect.stringContaining('First round. Place:'),
+      '1 road',
+      '1 city',
+    ]);
+    expect(screen.getByText('First round.')).toHaveClass('font-semibold', 'text-text');
+    fireEvent.click(box);
+    fireEvent.click(screen.getByText('1 city'));
+    expect(setup.tick).toHaveBeenCalledTimes(2);
+    expect(setup.tick).toHaveBeenLastCalledWith('l');
+  });
+
+  it('dims all of it once ticked, bold words included', () => {
+    view({ setup: listed({ ticked: new Set(['l']) }) });
+    expect(screen.getByText('First round.')).not.toHaveClass('text-text');
+    expect(screen.getByText('1 city').closest('.line-through')).toHaveClass('text-text3');
+  });
+
+  it('keeps a line with only bold words a plain checkbox', () => {
+    view({ setup: state({ lines: [line('b', ['**First round.** Place 1 road.'])] }) });
+    expect(screen.getByRole('checkbox')).toHaveTextContent('First round. Place 1 road.');
   });
 });

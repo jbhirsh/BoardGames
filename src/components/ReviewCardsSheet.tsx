@@ -24,6 +24,7 @@ import {
   type Facts,
   type Row,
 } from '../utils/cardEdit';
+import { setupToText } from '../data/lineMarks';
 import { calculatorInputs, customOf, PART_NAMES, partStatus, type PartStatus } from '../utils/cardsRow';
 import CalculatorNote from './CalculatorNote';
 import OpenIssueLink from './OpenIssueLink';
@@ -42,6 +43,7 @@ import { BinIcon, ChevronIcon, PencilIcon } from './Icons';
 import { Chip, MoreEvidence, noteClass, Quote } from './CardEvidence';
 import { SetupFactsEditor, SetupFactsView } from './SetupFacts';
 import LineEditor from './LineEditor';
+import LineText from './LineText';
 import Notice from './Notice';
 import Segmented from './Segmented';
 import SheetFrame from './SheetFrame';
@@ -120,19 +122,6 @@ function LevelPicker({ experienced, onChange }: { experienced: boolean; onChange
 const plainText = (l: { text: readonly (string | { n: string } | { pick: string })[] }) =>
   l.text.map((t) => (typeof t === 'string' ? t : 'n' in t ? t.n : t.pick)).join('');
 
-/** Markup as words: `**4**` blue, a number the player picker changes. */
-function Marked({ text }: { text: string }) {
-  return text.split(/\*\*(.+?)\*\*/).map((bit, i) =>
-    i % 2 ? (
-      <b key={i} className="font-semibold text-blue">
-        {bit}
-      </b>
-    ) : (
-      bit
-    ),
-  );
-}
-
 function SetupBody({ card }: { card: SetupCardJson }) {
   // The app setup card's picker: player count, and New players or Experienced where lines differ.
   const counts = [...card.counts].sort((x, y) => x - y);
@@ -156,23 +145,11 @@ function SetupBody({ card }: { card: SetupCardJson }) {
       <ul>
         {shown.map((l) => (
           <li key={l.id} className={lineClass}>
-            <span className="min-w-0 flex-1">
-              {l.text.map((t, i) =>
-                typeof t === 'string' ? (
-                  t
-                ) : 'pick' in t ? (
-                  t.pick
-                ) : l.counts !== null ? (
-                  // Blue marks what the player picker changes: a number in a line for some counts only.
-                  <b key={i} className="font-semibold text-blue">
-                    {t.n}
-                  </b>
-                ) : (
-                  t.n
-                ),
-              )}
+            <div className="min-w-0 flex-1">
+              {/* Blue marks what the player picker changes: a number in a line for some counts only. */}
+              <LineText text={l.counts === null ? plainRule(plainText(l)) : setupToText(l.text)} />
               {l.sources[0] && <Quote quote={l.sources[0].quote} line={plainText(l)} />}
-            </span>
+            </div>
             {l.sources[0] && <Chip page={l.sources[0].page} endPage={l.sources[0].endPage} />}
             <MoreEvidence sources={l.sources} line={plainText(l)} />
           </li>
@@ -205,11 +182,11 @@ function ScoringBody({ card, setupCounts }: { card: ScoringJson; setupCounts: re
       <ul>
         {shown.map((r) => (
           <li key={r.id} className={lineClass}>
-            <span className="min-w-0 flex-1">
-              {r.counts === null ? plainRule(r.text) : <Marked text={r.text} />}
+            <div className="min-w-0 flex-1">
+              <LineText text={plainRule(r.text, r.counts)} />
               {outcomeNote(r) && <span className={noteClass}>{outcomeNote(r)}</span>}
               {r.sources[0] && <Quote quote={r.sources[0].quote} line={r.text} />}
-            </span>
+            </div>
             {r.sources[0] && <Chip page={r.sources[0].page} endPage={r.sources[0].endPage} />}
             <MoreEvidence sources={r.sources} line={r.text} />
           </li>
@@ -247,10 +224,10 @@ function HowtoBody({ card, setupCounts }: { card: HowtoJson; setupCounts: readon
                     key={l.id}
                     className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-[14px] leading-5 text-text"
                   >
-                    <span className="min-w-0 flex-1">
-                      {l.counts === null ? plainRule(l.text) : <Marked text={l.text} />}
+                    <div className="min-w-0 flex-1">
+                      <LineText text={plainRule(l.text, l.counts)} />
                       {l.sources[0] && <Quote quote={l.sources[0].quote} line={l.text} />}
-                    </span>
+                    </div>
                     {l.sources[0] && <Chip page={l.sources[0].page} endPage={l.sources[0].endPage} />}
                     <MoreEvidence sources={l.sources} line={l.text} />
                   </li>

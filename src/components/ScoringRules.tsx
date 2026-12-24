@@ -1,3 +1,4 @@
+import LineText from './LineText';
 import { useId, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { cameFromPage } from '../utils/fromList';
@@ -73,17 +74,9 @@ export default function ScoringRules({
         {grouped(lines).map(([line, heading]) => (
           <li key={line.text} className="flex flex-wrap items-center border-t border-border first:border-t-0">
             {heading && <p className="w-full px-4 pt-3 text-[14px] font-semibold text-text2">{heading}</p>}
-            <span className="min-w-0 flex-1 py-3 pr-2 pl-4 text-[16px] leading-[1.4] text-text">
-              {line.text.split(/\*\*(.+?)\*\*/).map((part, i) =>
-                i % 2 ? (
-                  <b key={i} className="font-semibold text-blue">
-                    {part}
-                  </b>
-                ) : (
-                  part
-                ),
-              )}
-            </span>
+            <div className="min-w-0 flex-1 py-3 pr-2 pl-4 text-[16px] leading-[1.4] text-text">
+              <LineText text={line.text} />
+            </div>
             {slug && citesIn(line).length > 0 && (
               <div className="flex shrink-0 flex-col">
                 {citesIn(line).map((c, i) => (

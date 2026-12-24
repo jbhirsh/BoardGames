@@ -21,6 +21,14 @@ describe('the Scoring Rules card', () => {
     expect(screen.getByText(/players, at least/)).toHaveTextContent('With 12 players, at least 3 right');
   });
 
+  it('draws a rule’s table and its bold words', () => {
+    open('**Majority.** Most tiles scores:\n| Place | Points |\n| 1st | 10 |');
+    expect(screen.getByText('Majority.')).not.toHaveClass('text-blue');
+    const table = within(screen.getByRole('table'));
+    expect(table.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Place', 'Points']);
+    expect(table.getAllByRole('cell').map((c) => c.textContent)).toEqual(['1st', '10']);
+  });
+
   it('shows a line with no stars as it is', () => {
     open('Most cards wins');
     expect(screen.getByText('Most cards wins')).toBeInTheDocument();

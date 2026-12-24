@@ -13,14 +13,12 @@ import {
   removeRow,
   rowsOf,
   insertPick,
-  ruleToText,
   setRowCounts,
   setRowText,
-  setupToText,
-  textToRule,
   textToSetup,
   toggleCount,
 } from '../utils/cardEdit';
+import { ruleToText, setupToText, textToRule } from '../data/lineMarks';
 
 const SRC = { sources: [{ book: 1, page: 4, quote: 'Deal five tiles' }] };
 const SETUP: SetupCardJson = {

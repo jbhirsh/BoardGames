@@ -4,9 +4,9 @@ import HowToPlay from '../components/HowToPlay';
 import type { HowtoLine } from '../data/gameCards';
 
 const LINES: HowtoLine[] = [
-  { id: 'a', section: 'goal', text: 'Reach 10 points first.', counted: false },
-  { id: 'b', section: 'turn', text: 'Roll the dice.', counted: false, page: 3, quote: 'Roll.' },
-  { id: 'c', section: 'turn', text: 'With **4** players, pair up.', counted: true, page: 4 },
+  { id: 'a', section: 'goal', text: 'Reach 10 points first.' },
+  { id: 'b', section: 'turn', text: 'Roll the dice.', page: 3, quote: 'Roll.' },
+  { id: 'c', section: 'turn', text: 'With **4** players, pair up.', page: 4 },
 ];
 
 function setup(over: Partial<React.ComponentProps<typeof HowToPlay>> = {}) {
@@ -29,8 +29,8 @@ describe('HowToPlay, a line with several sources', () => {
   it('draws a chip for each, 44px tall, and opens the reader on the one pressed', () => {
     const more = [{ page: 5, quote: 'Second.' }];
     const lines: HowtoLine[] = [
-      { id: 'a', section: 'turn', text: 'Roll.', counted: false, page: 3, quote: 'First.', more },
-      { id: 'b', section: 'turn', text: 'Move.', counted: false, page: 8 },
+      { id: 'a', section: 'turn', text: 'Roll.', page: 3, quote: 'First.', more },
+      { id: 'b', section: 'turn', text: 'Move.', page: 8 },
     ];
     const { onOpen } = setup({ lines });
     const [first, second] = screen.getAllByRole('link', { name: /^Rulebook, p\.[35]$/ });
@@ -119,15 +119,16 @@ describe('HowToPlay', () => {
 });
 
 describe('HowToPlay details', () => {
-  it('draws only a counted line’s numbers blue, whole, however many digits', () => {
+  it('draws a changing number blue, whole, however many digits, and bold words in the line’s own colour', () => {
     setup({
       lines: [
-        { id: 'p', section: 'goal', text: 'Plain **7** stays.', counted: false },
-        { id: 'q', section: 'goal', text: 'Take **12** cards and **3** more.', counted: true },
+        { id: 'p', section: 'goal', text: '**First round.** Take 7.' },
+        { id: 'q', section: 'goal', text: 'Take **12** cards and **3** more.' },
       ],
     });
-    expect(screen.getByText('Plain **7** stays.')).toBeInTheDocument();
-    expect([...document.querySelectorAll('b')].map((b) => b.textContent)).toEqual(['12', '3']);
+    const marks = [...document.querySelectorAll('b')];
+    expect(marks.map((b) => b.textContent)).toEqual(['First round.', '12', '3']);
+    expect(marks.map((b) => b.classList.contains('text-blue'))).toEqual([false, true, true]);
   });
 
   it('numbers only the steps of a turn, and a chip only for a line with a page', () => {
@@ -156,10 +157,10 @@ describe('HowToPlay, phases and lists', () => {
   it('heads a turn’s lines with their phase and numbers each phase from 1', () => {
     setup({
       lines: [
-        { id: 'a', section: 'turn', text: 'Each round has two phases.', counted: false },
-        { id: 'b', section: 'turn', text: 'Ready your cards.', counted: false, phase: 'Upkeep' },
-        { id: 'c', section: 'turn', text: 'Gain focus.', counted: false, phase: 'Upkeep' },
-        { id: 'd', section: 'turn', text: 'Draw a Mythos card.', counted: false, phase: 'Mythos' },
+        { id: 'a', section: 'turn', text: 'Each round has two phases.' },
+        { id: 'b', section: 'turn', text: 'Ready your cards.', phase: 'Upkeep' },
+        { id: 'c', section: 'turn', text: 'Gain focus.', phase: 'Upkeep' },
+        { id: 'd', section: 'turn', text: 'Draw a Mythos card.', phase: 'Mythos' },
       ],
     });
     const turn = within(screen.getByRole('region', { name: 'A turn' }));
@@ -175,12 +176,11 @@ describe('HowToPlay, phases and lists', () => {
   it('draws a line’s steps numbered, its labels as a table of terms, and a counted number in them blue', () => {
     setup({
       lines: [
-        { id: 'a', section: 'turn', text: 'Spawn a gate:\n1. Draw a gate.\n2. Advance doom.', counted: false },
+        { id: 'a', section: 'turn', text: 'Spawn a gate:\n1. Draw a gate.\n2. Advance doom.' },
         {
           id: 'b',
           section: 'forget',
           text: 'Monster types:\n- Normal: move 1 space.\n- Fast: move **2** spaces.',
-          counted: true,
         },
       ],
     });
@@ -191,13 +191,13 @@ describe('HowToPlay, phases and lists', () => {
   });
 
   it('rules a line between the rows of a table of labels, not above the first', () => {
-    setup({ lines: [{ id: 'a', section: 'forget', text: 'Cases:\n- Pass: keep.\n- Fail: lose.', counted: false }] });
+    setup({ lines: [{ id: 'a', section: 'forget', text: 'Cases:\n- Pass: keep.\n- Fail: lose.' }] });
     const rows = [...document.querySelectorAll('dl > div')];
     expect(rows.map((r) => r.classList.contains('border-t'))).toEqual([false, true]);
   });
 
   it('draws the lines of a line that is no list as paragraphs under its first', () => {
-    setup({ lines: [{ id: 'a', section: 'forget', text: 'First.\nSecond.\nThird.', counted: false }] });
+    setup({ lines: [{ id: 'a', section: 'forget', text: 'First.\nSecond.\nThird.' }] });
     expect([...document.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['Second.', 'Third.']);
     expect(document.querySelector('table')).toBeNull();
   });
@@ -205,8 +205,8 @@ describe('HowToPlay, phases and lists', () => {
   it('draws a "|" table with its headings, and bullets for a plain list', () => {
     setup({
       lines: [
-        { id: 'a', section: 'forget', text: 'Outskirts limit:\n| Players | Limit |\n| 1 | 7 |', counted: false },
-        { id: 'b', section: 'forget', text: 'Discard:\n- every Rumor\n- every Environment', counted: false },
+        { id: 'a', section: 'forget', text: 'Outskirts limit:\n| Players | Limit |\n| 1 | 7 |' },
+        { id: 'b', section: 'forget', text: 'Discard:\n- every Rumor\n- every Environment' },
       ],
     });
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Players', 'Limit']);

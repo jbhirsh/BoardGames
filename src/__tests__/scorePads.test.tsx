@@ -480,7 +480,7 @@ describe('Ticket to Ride, the details', () => {
   });
 
   it('says how a tie is settled, on the map played', () => {
-    const rule = (re: RegExp) => screen.getByText(re, { selector: 'li > span' }).textContent;
+    const rule = (re: RegExp) => screen.getByText(re, { selector: 'li > :first-child' }).textContent;
     const { unmount } = renderPage('/score/ticket-to-ride');
     showResults();
     expect(rule(/^If players tie for the most points/)).toContain('completed the most Destination Tickets');

@@ -4,21 +4,9 @@ import type { RuleLine } from '../data/scoreCalculators';
 import { citesIn, type Cite } from '../data/setupTypes';
 import { CalculatorIcon } from './Icons';
 import LineChips from './LineChips';
+import LineText from './LineText';
 import { CountChips } from './SetupCard';
 import { headerButtonClass, headerButtonLiveClass } from './sharedClasses';
-
-/** A line's text with a `**number**` drawn blue, the numbers a count changes. */
-function Words({ text }: { text: string }) {
-  return text.split(/\*\*(.+?)\*\*/).map((part, i) =>
-    i % 2 ? (
-      <b key={i} className="font-semibold text-blue">
-        {part}
-      </b>
-    ) : (
-      part
-    ),
-  );
-}
 
 const WIN = (
   <svg
@@ -54,9 +42,9 @@ const GROUPS = [
 /** A win or lose line's condition alone: "The players lose if 8 outbreaks occur" reads "8 outbreaks occur". */
 function conditionOf(line: RuleLine): string {
   // How a card drafted before the prompt asked for the condition alone opens a win or lose line.
-  const LEAD = /^(?:the players?|you|players?)\s+(?:win|lose)\s+(?:together\s+)?(?:if|when|as soon as)\s+/i;
-  const rest = line.outcome === 'win' || line.outcome === 'lose' ? line.text.replace(LEAD, '') : line.text;
-  return rest.charAt(0).toUpperCase() + rest.slice(1);
+  const LEAD = /^(\*\*)?(?:the players?|you|players?)\s+(?:win|lose)\s+(?:together\s+)?(?:if|when|as soon as)\s+/i;
+  const rest = line.outcome === 'win' || line.outcome === 'lose' ? line.text.replace(LEAD, '$1') : line.text;
+  return rest.replace(/(?:\*\*)?./su, (first) => first.toUpperCase());
 }
 
 /** A group line: condition and rulebook page chips. */
@@ -75,9 +63,9 @@ function Line({
 }) {
   return (
     <li className="flex items-center border-t border-border pl-4 first:border-t-0">
-      <span className="min-w-0 flex-1 py-3 pr-2 text-[14px] leading-[1.4] text-text">
-        <Words text={conditionOf(line)} />
-      </span>
+      <div className="min-w-0 flex-1 py-3 pr-2 text-[14px] leading-[1.4] text-text">
+        <LineText text={conditionOf(line)} />
+      </div>
       <LineChips cites={citesIn(line)} pdf={pdf} label={label} readerFailed={readerFailed} onOpen={onOpen} />
     </li>
   );

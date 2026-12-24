@@ -1,5 +1,5 @@
 /**
- * How to play line layout from plain text prefixes:
+ * Rule card line layout (setup, scoring, How to play) from plain text prefixes:
  *
  * - `1.` numbered steps;
  * - `- Label: text` a label table, bare `- ` bullets;
@@ -25,8 +25,14 @@ export interface HowtoLayout {
 const STEP = /^\d{1,2}[.)]\s+(.+)/;
 const ITEM = /^[-•]\s+(.+)/;
 const ROW = /^\|(.+)\|$/;
-// A table label is short (≤40 characters), not its own sentence.
-const LABEL = /^([^:.!?]{1,40}):\s+(.+)/;
+// A table label is short (≤40 characters), not its own sentence. Braced words (`{pick: …}`) count as one.
+const LABEL = /^((?:\{[^{}]*\}|[^:.!?{}]){1,40}):\s+(.+)/;
+
+/** An item's label and text. Null when it has none, or when its colon is inside bold words. */
+function labelOf(item: string): { label: string; text: string } | null {
+  const m = LABEL.exec(item);
+  return m && m[1].split('**').length % 2 === 1 ? { label: m[1].trim(), text: m[2] } : null;
+}
 
 const cellsOf = (row: string) => row.split('|').map((c) => c.trim());
 
@@ -35,10 +41,8 @@ function blockOf(lines: readonly string[]): HowtoBlock {
   if (steps.every((s) => s !== undefined)) return { kind: 'steps', items: steps as string[] };
   const items = lines.map((l) => ITEM.exec(l)?.[1]);
   if (items.every((s) => s !== undefined)) {
-    const labelled = (items as string[]).map((i) => LABEL.exec(i));
-    return labelled.every((m) => m !== null)
-      ? { kind: 'labels', rows: labelled.map((m) => ({ label: m![1].trim(), text: m![2] })) }
-      : { kind: 'bullets', items: items as string[] };
+    const rows = (items as string[]).map(labelOf);
+    return rows.every((r) => r !== null) ? { kind: 'labels', rows } : { kind: 'bullets', items: items as string[] };
   }
   const rows = lines.map((l) => ROW.exec(l)?.[1]);
   if (rows.every((r) => r !== undefined)) {
