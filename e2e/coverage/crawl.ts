@@ -293,8 +293,13 @@ async function load(page: Page, origin: string, path: string, seams: Seams, save
   const url = new URL(path, origin).href;
   await goto(page, url);
   // Storage is the origin's, so it is set from the page itself, and the page loaded again to read it.
-  if (savesAny(seams) && ((await page.evaluate(storeExpression(seams.saved!, saved))) as boolean))
+  if (savesAny(seams)) {
+    // Ready first. Leaving code half loaded cancels it, and an app can reload on that, mid-load.
+    // And an app still loading can write over the entries.
+    await seams.ready?.(page);
+    if (!((await page.evaluate(storeExpression(seams.saved!, saved))) as boolean)) return;
     await goto(page, url);
+  }
   await seams.ready?.(page);
 }
 
@@ -512,9 +517,9 @@ export async function crawl(page: Page, origin: string, seams: Seams = {}): Prom
     );
   if (seams.owner)
     await ownerPass(
-      page,
       {
-        replayTo: (path, steps) => replay(page, origin, path, steps, seams),
+        each: (items, task) => onPages(pages, items, task),
+        replayTo: (path, steps, on) => replay(on, origin, path, steps, seams),
         add,
         skipped,
         routeOf: (path) => {
