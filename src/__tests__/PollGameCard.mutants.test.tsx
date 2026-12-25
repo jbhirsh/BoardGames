@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import PollAddedCard from '../components/PollAddedCard';
 import PollGameCard from '../components/PollGameCard';
 import { FilterProvider } from '../context/FilterContext';
 import { deckGame } from './testData';
@@ -27,6 +28,29 @@ const card = () =>
       </FilterProvider>
     </MemoryRouter>,
   );
+
+describe('PollGameCard vote button', () => {
+  it("is the card's footer, filling its width", () => {
+    card();
+    const vote = screen.getByRole('button', { name: /^Vote for / });
+    expect(vote).toHaveClass('w-full');
+    expect(vote.parentElement).toHaveClass('w-full');
+    expect(vote.parentElement?.parentElement).toHaveClass('mt-auto');
+  });
+
+  it("is an added game's card footer too", () => {
+    render(
+      <MemoryRouter>
+        <FilterProvider>
+          <PollAddedCard entry={entry} voters={[]} ticked={false} onTick={() => {}} />
+        </FilterProvider>
+      </MemoryRouter>,
+    );
+    const vote = screen.getByRole('button', { name: /^Vote for / });
+    expect(vote).toHaveClass('w-full');
+    expect(vote.parentElement?.parentElement).toHaveClass('mt-auto');
+  });
+});
 
 describe('PollGameCard difficulty', () => {
   it("shows the game's own on its first page and none on a version's page", () => {

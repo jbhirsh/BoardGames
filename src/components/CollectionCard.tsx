@@ -14,6 +14,8 @@ import {
   cardArtLayoutClass,
   cardAwardCornerClass,
   cardBodyClass,
+  cardBodyFooterClass,
+  cardFooterActionsClass,
   cardClass,
   cardDescClass,
   cardHeadClass,
@@ -52,6 +54,8 @@ interface Props {
   short: string;
   /** The row under the description (Play, heart, calendar); none without actions. */
   actions?: ReactNode;
+  /** The actions are the card's footer: full width, at its foot. */
+  footerActions?: boolean;
   /** The pop-up while open; games with nothing more (friends' adds) open nothing. */
   popup?: (close: () => void) => ReactNode;
   /** Extra attributes of the root (a test id). */
@@ -82,6 +86,7 @@ export default function CollectionCard({
   editTarget,
   short,
   actions,
+  footerActions,
   popup,
   rootProps,
 }: Props) {
@@ -180,7 +185,7 @@ export default function CollectionCard({
           {editTarget && <CardEditButton name={name} target={editTarget} />}
         </div>
       </div>
-      <div className={cardBodyClass}>
+      <div className={`${cardBodyClass} ${footerActions ? cardBodyFooterClass : 'pb-2'}`}>
         <p className={cardDescClass}>
           {shortLead} {shortTail}
           {/* The keyboard and screen reader control; background taps open too. */}
@@ -195,7 +200,7 @@ export default function CollectionCard({
             </button>
           )}
         </p>
-        {actions && <span className={cardActionsClass}>{actions}</span>}
+        {actions && <span className={footerActions ? cardFooterActionsClass : cardActionsClass}>{actions}</span>}
       </div>
       {popup && moreOpen && popup(() => setMoreOpen(false))}
     </div>
