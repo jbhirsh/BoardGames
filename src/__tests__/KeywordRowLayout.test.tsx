@@ -48,6 +48,8 @@ function stub(l: Layout) {
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
     const kw = this.dataset.kw;
     if (kw) return this.parentElement?.hasAttribute('data-natural') ? ((layout.widths ?? WIDTHS)[kw] ?? 0) : 0;
+    const folded = this.dataset.folded;
+    if (folded) return (layout.widths ?? WIDTHS)[folded] ?? 0;
     return this.hasAttribute('data-bubble') ? (layout.bubble ?? 0) : 0;
   });
   vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
@@ -101,6 +103,33 @@ const rowEl = () => document.querySelector('.card-kw') as HTMLElement;
 const nextFrame = () => act(() => new Promise((done) => requestAnimationFrame(done)));
 
 describe('KeywordRow fitting', () => {
+  it('unfolds again when the pills it folded shrink back, as after a smaller text size', async () => {
+    stub({ client: 138 });
+    row();
+    expect(pills()).toHaveLength(3);
+    // Larger text: only one pill fits beside "+N".
+    layout.widths = { 'quick-play': 60, 'card-game': 80, cooperative: 100 };
+    act(() => observers[0].cb());
+    await nextFrame();
+    expect(pills()).toHaveLength(1);
+    // And back: the folded pills' old, wide widths are not kept.
+    layout.widths = WIDTHS;
+    act(() => observers[0].cb());
+    await nextFrame();
+    expect(pills()).toHaveLength(3);
+  });
+
+  it('keeps a folded pill’s last width while the bubble is not laid out', async () => {
+    stub({ client: 138, widths: { 'quick-play': 60, 'card-game': 80, cooperative: 100 } });
+    row();
+    expect(pills()).toHaveLength(1);
+    // Only the pill on the row can be measured: the folded ones read 0.
+    layout.widths = { 'quick-play': 60 };
+    act(() => observers[0].cb());
+    await nextFrame();
+    expect(pills()).toHaveLength(1);
+  });
+
   it('keeps pills out of sight until there is room to measure, and while there is none', () => {
     stub({ client: 0 });
     row();
