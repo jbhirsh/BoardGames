@@ -57,6 +57,8 @@ jobs:
           client-id: ${{ vars.CI_APP_CLIENT_ID }}
           private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
           permission-actions: write
+          # visual-shots/start posts the row with this token once the branch rule names the app.
+          permission-statuses: write
 
       - name: Start the screenshot run
         id: start
