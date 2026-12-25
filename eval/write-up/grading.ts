@@ -69,7 +69,7 @@ export function buildJudgePrompt(
     "- style: good, fair or poor, for how close the draft's voice, length and shape are to the reference's.",
     '- summary: true when the draft is a summary that sells the game, false when it mostly restates the rules (setup steps, scoring tables, edge cases).',
     '- repeats: true when two sections of the draft, or a section and the one-line description, make the same point (for instance one section says the game is cooperative and another says it is fully cooperative); false when each makes its own.',
-    '- reason: one sentence.',
+    '- reason: one sentence; when repeats is true, name the point made twice.',
   ].join('\n\n');
 }
 
@@ -148,7 +148,7 @@ export function summarize(results: readonly GameResult[]): Summary {
   };
 }
 
-/** The scorecard: a line a game, then the totals. */
+/** The scorecard: a line a game, a repeating draft's reason and text under its line, then the totals. */
 export function formatScorecard(summary: Summary, results: readonly GameResult[]): string {
   const lines = results.map((r) => {
     if (r.error || !r.verdict) return `  ${r.game}: ERROR ${r.error ?? 'no verdict'}`;
@@ -160,7 +160,11 @@ export function formatScorecard(summary: Summary, results: readonly GameResult[]
     const flags = r.flagged.length ? `, flagged ${JSON.stringify(r.flagged)}` : '';
     const { rulebooks, description } = r.sourceChars;
     const from = `from rulebooks of [${rulebooks.join(', ')}] and a description of ${description} characters`;
-    return `  ${r.game}: ${claims}, style ${r.verdict.style}, ${r.verdict.summary ? 'a summary' : 'restates the rules'}${flags}, ${r.ms} ms, ${from}`;
+    const line = `  ${r.game}: ${claims}, style ${r.verdict.style}, ${r.verdict.summary ? 'a summary' : 'restates the rules'}${flags}, ${r.ms} ms, ${from}`;
+    if (!r.verdict.repeats) return line;
+    // The text behind a repeated point, so a failed run can be read without paying for another.
+    const draft = JSON.stringify({ short: r.short, sections: r.sections });
+    return `${line}\n    repeats a point: ${JSON.stringify(r.verdict.reason)}\n    draft: ${draft}`;
   });
   const s = summary;
   lines.push(
