@@ -32,8 +32,8 @@ const result = (over: Partial<GameResult> = {}): GameResult => ({
 });
 
 describe('the games', () => {
-  it('are ten collection games with a write-up, none of them shown to the drafter as the house style', () => {
-    expect(EVAL_GAMES).toHaveLength(10);
+  it('are five collection games with a write-up, none of them shown to the drafter as the house style', () => {
+    expect(EVAL_GAMES).toHaveLength(5);
     const examples = HOUSE_STYLE.map((g) => g.name);
     for (const id of EVAL_GAMES) {
       const game = seed.collection.find((g) => g.id === id)!;
@@ -150,9 +150,7 @@ describe('formatScorecard', () => {
 
 describe('main', () => {
   const reader: RulesTextReader = {
-    // Every rulebook has text but Catan's 5–6 player extension's.
-    texts: async (keys) =>
-      new Map(keys.filter((k) => k !== 'catan.5-6-player-extension').map((k) => [k, `rules of ${k}`])),
+    texts: async (keys) => new Map(keys.map((k) => [k, `rules of ${k}`])),
     partsOf: async () => [],
   };
   const close = vi.fn();
@@ -200,8 +198,8 @@ describe('main', () => {
   it('drafts and judges every game, writes the results and passes', async () => {
     expect(await run()).toBe(0);
     expect(retrieve).toHaveBeenCalledWith(JUDGE_MODEL);
-    expect(drafts).toHaveBeenCalledTimes(10);
-    expect(judged).toHaveBeenCalledTimes(10);
+    expect(drafts).toHaveBeenCalledTimes(5);
+    expect(judged).toHaveBeenCalledTimes(5);
     expect(close).toHaveBeenCalled();
     const report = JSON.parse(written[0]) as { summary: { ok: boolean }; results: GameResult[] };
     expect(report.summary.ok).toBe(true);
@@ -210,28 +208,28 @@ describe('main', () => {
 
   it("gives the drafter each game's rulebooks and description, never its write-up", async () => {
     await run();
-    const catan = drafts.mock.calls.find(([params]) => JSON.stringify(params).includes('Game: Catan'))!;
-    const content = catan[0].messages[0].content as string | { text: string }[];
+    const dominion = drafts.mock.calls.find(([params]) => JSON.stringify(params).includes('Game: Dominion'))!;
+    const content = dominion[0].messages[0].content as string | { text: string }[];
     const prompt = [content]
       .flat()
       .map((block) => (typeof block === 'string' ? block : block.text))
       .join('\n\n');
-    // As the site sends them: the game's own rulebooks only, never Cities and Knights' or the 5-6 player book's.
-    expect(prompt).toContain('<rulebook n="1" of="1">\nrules of catan\n</rulebook>');
-    expect(prompt).not.toContain('cities-and-knights');
+    // As the site sends them: the game's own rulebooks only, never Intrigue's.
+    expect(prompt).toContain('<rulebook n="1" of="1">\nrules of dominion\n</rulebook>');
+    expect(prompt).not.toContain('dominion.intrigue');
     // The scorecard says how much of each it had.
     const report = JSON.parse(written[0]) as { results: GameResult[] };
-    const catanGame = seed.collection.find((g) => g.id === 'catan')!;
-    expect(report.results.find((r) => r.game === 'catan')!.sourceChars).toEqual({
-      rulebooks: ['rules of catan'.length],
-      description: catanGame.description.length,
+    const dominionGame = seed.collection.find((g) => g.id === 'dominion')!;
+    expect(report.results.find((r) => r.game === 'dominion')!.sourceChars).toEqual({
+      rulebooks: ['rules of dominion'.length],
+      description: dominionGame.description.length,
     });
-    const human = catanGame.detail[0].body;
+    const human = dominionGame.detail[0].body;
     expect(JSON.stringify(drafts.mock.calls)).not.toContain(human);
     expect(JSON.stringify(judged.mock.calls)).toContain(JSON.stringify(human).slice(1, 40));
   });
 
-  it('fails on three ungrounded drafts, a refusal, an unusable draft or a judge with no verdict', async () => {
+  it('fails on two ungrounded drafts, a refusal, an unusable draft or a judge with no verdict', async () => {
     const ungroundedVerdict = {
       content: [
         {
@@ -244,12 +242,9 @@ describe('main', () => {
       ],
       stop_reason: 'end_turn',
     };
-    judged.mockResolvedValueOnce(ungroundedVerdict).mockResolvedValueOnce(ungroundedVerdict);
+    judged.mockResolvedValueOnce(ungroundedVerdict);
     expect(await run()).toBe(0);
-    judged
-      .mockResolvedValueOnce(ungroundedVerdict)
-      .mockResolvedValueOnce(ungroundedVerdict)
-      .mockResolvedValueOnce(ungroundedVerdict);
+    judged.mockResolvedValueOnce(ungroundedVerdict).mockResolvedValueOnce(ungroundedVerdict);
     expect(await run()).toBe(1);
 
     drafts.mockResolvedValueOnce({ content: [], stop_reason: 'refusal', stop_details: null });

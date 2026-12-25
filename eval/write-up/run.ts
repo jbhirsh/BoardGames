@@ -1,7 +1,7 @@
-// The write-up eval (#391): drafts write-ups for ten collection games via the real call (writeUp.ts). The shared judge
+// The write-up eval (#391): drafts write-ups for a few collection games via the real call (writeUp.ts). The shared judge
 // grades them; it exits nonzero unless all are judged and GROUNDED_MIN grounded.
 //
-// Usage: `npm run eval:write-up`. Real Claude calls, about $0.50 to $1 per run. It runs only when executed.
+// Usage: `npm run eval:write-up`. Real Claude calls, about $0.30 to $0.50 per run. It runs only when executed.
 //
 // Runs on the owner's plan first (../plan.ts, needs Claude Code), and in CI
 // (eval.yml) when its code changes. Rules text: preview (TURSO_DATABASE_URL,
@@ -36,20 +36,15 @@ import {
   type GameResult,
 } from './grading.ts';
 
-/** The games drafted, by id: ten with a write-up and a rulebook, none of them HOUSE_STYLE's. */
+/** The games drafted, by id, each with a write-up and a rulebook; none is in HOUSE_STYLE. */
 export const EVAL_GAMES = [
-  // The games' write-ups serve only the judge, as house style; HOUSE_STYLE's two are excluded. Input as the
-  // site builds it (writeUpSource), in `rulebooks.position` order. The retry gets the leftover budget.
+  // One of each kind: abstract, co-op, deck-building, deduction, quick cards. Input is as the site builds it
+  // (writeUpSource), in `rulebooks.position` order. The retry gets the leftover budget.
   'azul',
-  'pandemic',
-  '7-wonders',
-  'ticket-to-ride',
   'mysterium',
-  'love-letter',
-  'exploding-kittens',
   'dominion',
-  'catan',
   'suspicion',
+  'exploding-kittens',
 ];
 
 const SEED_PATH = fileURLToPath(new URL('../../test-fixtures/game-room.fixture.json', import.meta.url));

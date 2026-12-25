@@ -214,7 +214,7 @@ jobs:
           TURSO_READ_TOKEN: ${{ secrets.TURSO_READ_TOKEN }}
         run: npm run eval
 
-      # Runs even if the rules eval failed, so one run grades all. Its gate (8 of 10 drafts grounded,
+      # Runs even if the rules eval failed, so one run grades all. Its gate (80% of drafts grounded,
       # no errors) fails the job.
       - name: Fetch an identity token for the write-up eval
         if: ${{ !cancelled() && steps.gate.outputs.available == 'true' && steps.writeup.outputs.run == 'true' }}
@@ -224,7 +224,7 @@ jobs:
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fapi.anthropic.com" \
             | jq -er .value > "$RUNNER_TEMP/anthropic-identity.jwt"
 
-      - name: Draft and judge ten write-ups
+      - name: Draft and judge the write-ups
         if: ${{ !cancelled() && steps.gate.outputs.available == 'true' && steps.writeup.outputs.run == 'true' }}
         env:
           # Workload identity rule boardgames-eval trusts this repo's Actions runs, billing the evals' own
@@ -248,7 +248,7 @@ jobs:
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fapi.anthropic.com" \
             | jq -er .value > "$RUNNER_TEMP/anthropic-identity.jwt"
 
-      - name: Suggest and judge tools for ten games
+      - name: Suggest and judge tools
         if: ${{ !cancelled() && steps.gate.outputs.available == 'true' && steps.tools.outputs.run == 'true' }}
         env:
           # Workload identity federation, as above. These IDs aren't secret.

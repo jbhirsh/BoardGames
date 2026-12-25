@@ -11,7 +11,7 @@ import type { Section } from '../../api/_lib/writeUp.ts';
 
 // The judge quotes the source for each doubted claim; only real ones count. The bar is the owner's, as
 // requiring all drafts clean failed at random.
-/** The share of drafts that must be judged grounded for the run to pass: 8 of 10. */
+/** The share of drafts that must be judged grounded for the run to pass: 4 of 5 games. */
 const GROUNDED_MIN = 0.8;
 
 /** The judge's answer's shape, as the API holds it to it (structured outputs). */

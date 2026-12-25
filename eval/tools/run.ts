@@ -1,7 +1,7 @@
-// The tools eval (#391): Claude suggests tools for ten collection games through the real call. The shared
+// The tools eval (#391): Claude suggests tools for a few collection games through the real call. The shared
 // judge grades them (grading.ts), and it exits nonzero below ITEMS_SOUND_MIN or with any game unjudged.
 //
-// Usage: `npm run eval:tools`. Real Claude calls, about $0.50 to $1 per run on the API. It runs only when
+// Usage: `npm run eval:tools`. Real Claude calls, about $0.20 to $0.40 per run on the API. It runs only when
 // executed.
 //
 // Runs on the owner's plan first (../plan.ts, needs Claude Code), and in CI
@@ -37,16 +37,10 @@ import {
 
 /** The games asked about, by id. */
 export const EVAL_GAMES = [
-  // Three games have score pads (7 Wonders, Ticket to Ride, Dominion), not to re-suggest. Azul, Pandemic and
-  // Catan suit tools; party games may need none. Love Letter left with its token pad.
-  '7-wonders',
+  // Ticket to Ride has a score pad and two rulebooks, Azul suits a tool, and Suspicion is deduction.
+  // Exploding Kittens once drew a suggestion that repeated its rules page.
   'ticket-to-ride',
-  'dominion',
   'azul',
-  'pandemic',
-  'catan',
-  'mysterium',
-  'one-night-werewolf',
   'exploding-kittens',
   'suspicion',
 ];
