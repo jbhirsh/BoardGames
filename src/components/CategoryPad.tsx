@@ -11,7 +11,7 @@ import WinBanner from './WinBanner';
 import { useJustWon } from '../hooks/useWin';
 import { useNewPlay } from '../hooks/useSaveToLog';
 import PlayersSetup from './PlayersSetup';
-import { finishedNewGameClass, panelClass, quietButtonClass } from './scorePadClasses';
+import { finishedNewGameClass, panelClass, quietButtonClass, winFootClass, winGrowClass } from './scorePadClasses';
 import { choiceChipClass } from './sharedClasses';
 import { TEAM_TEXT } from './timerClasses';
 
@@ -173,20 +173,24 @@ export default function CategoryPad({
             </li>
           ))}
         </ul>
-        {over && (
-          <div className="mt-3">
-            <WinBanner
-              celebrate={celebrate}
-              headline={`${list} ${winners.length > 1 ? 'win' : 'wins'}.`}
-              detail="A card from every category"
-              result={shown.map((name, i) => ({ name, score: categoriesWon(won[i]), won: winners.includes(i) }))}
-            />
-          </div>
-        )}
       </section>
 
+      {/* Third, where the setup's rules are: an open one stays open through Start. */}
       {!over && <ScoringRules lines={ruleLines} slug={game} />}
-      <div className="mt-3 flex gap-3 max-sm:mt-6 max-sm:pb-[env(safe-area-inset-bottom,0px)]">
+      {over && (
+        <div className={`mt-3 max-sm:mt-10 max-sm:mb-4 ${winGrowClass}`} data-win>
+          <WinBanner
+            celebrate={celebrate}
+            headline={`${list} ${winners.length > 1 ? 'win' : 'wins'}.`}
+            detail="A card from every category"
+            result={shown.map((name, i) => ({ name, score: categoriesWon(won[i]), won: winners.includes(i) }))}
+          />
+        </div>
+      )}
+
+      <div
+        className={`flex gap-3 max-sm:pb-[env(safe-area-inset-bottom,0px)] ${over ? winFootClass : 'mt-3 max-sm:mt-6'}`}
+      >
         <button type="button" className={over ? finishedNewGameClass : `${quietButtonClass} flex-1`} onClick={newGame}>
           New game
         </button>

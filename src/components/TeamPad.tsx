@@ -28,7 +28,14 @@ import { useJustWon } from '../hooks/useWin';
 import { useNewPlay } from '../hooks/useSaveToLog';
 import { TEAM_TEXT } from './timerClasses';
 import ScoreCards from './ScoreCards';
-import { finishedNewGameClass, panelClass, quietButtonClass, wideNextClass } from './scorePadClasses';
+import {
+  finishedNewGameClass,
+  panelClass,
+  quietButtonClass,
+  wideNextClass,
+  winFootClass,
+  winGrowClass,
+} from './scorePadClasses';
 
 /** Seconds left at which the timer pill turns amber and blinks. */
 const WARN_SECONDS = 10;
@@ -172,7 +179,9 @@ export default function TeamPad({
   };
 
   const margin = Math.abs(standing.scores[0] - standing.scores[1]);
-  const winLine = `${shown[standing.winner]} won by ${margin} ${noun(margin)}.`;
+  // "won" reads right for any name, plural or not.
+  const winLine = `${shown[standing.winner]} won.`;
+  const marginLine = `by ${margin} ${noun(margin)}`;
   // The rulebook's ratings name the team; the two-player way names the player instead.
   const band = rules.bands ? bandFor(rules.bands, standing.total) : '';
   const rating = save.two ? band.replace(/^(?:This )?Team /, `${shown[0]} `) : band;
@@ -192,11 +201,19 @@ export default function TeamPad({
       />
 
       {standing.over ? (
-        <section aria-label="Result">
+        <section aria-label="Result" className={`max-sm:mt-9 max-sm:mb-6 ${winGrowClass}`} data-win>
           <WinBanner
+            silent={preview}
             celebrate={celebrate}
             headline={save.two ? rating : winLine}
-            detail={save.two || !rules.bands ? undefined : rating}
+            detail={
+              save.two ? undefined : (
+                <>
+                  <span className="block">{marginLine}</span>
+                  {rules.bands && <span className="block">{rating}</span>}
+                </>
+              )
+            }
             // Two players play as one team, and share its rating: both are its winners.
             result={[0, 1].map((i) => ({
               name: shown[i],
@@ -289,7 +306,9 @@ export default function TeamPad({
       )}
 
       {!standing.over && !preview && <ScoringRules lines={lines} slug={game} part={part} />}
-      <div className="mt-3 flex gap-3 max-sm:pb-[env(safe-area-inset-bottom,0px)]">
+      <div
+        className={`flex gap-3 max-sm:pb-[env(safe-area-inset-bottom,0px)] ${standing.over ? winFootClass : 'mt-3'}`}
+      >
         {save.log.length > 0 && (
           <button type="button" className={`${quietButtonClass} flex-1`} onClick={undoTurn}>
             Undo last turn

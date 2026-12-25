@@ -103,6 +103,40 @@ describe('tableSound', () => {
     expect(oscillators).toHaveLength(0);
   });
 
+  it('plays the fanfare a tap asks for once a suspended context has resumed', async () => {
+    const { oscillators, resume } = stubAudio('suspended');
+    let running = () => {};
+    resume.mockImplementation(function (this: { state: AudioContextState }) {
+      return new Promise<void>((done) => {
+        running = () => {
+          this.state = 'running';
+          done();
+        };
+      });
+    });
+    const sound = await import('../client/tableSound');
+    sound.tapFanfare();
+    expect(oscillators).toHaveLength(0);
+    running();
+    await vi.waitFor(() => expect(oscillators).toHaveLength(18));
+  });
+
+  it('plays the fanfare a tap asks for at once when the context is running, and stays quiet if it cannot resume', async () => {
+    const running = stubAudio();
+    let sound = await import('../client/tableSound');
+    sound.tapFanfare();
+    expect(running.oscillators).toHaveLength(18);
+    vi.resetModules();
+    const refused = stubAudio('suspended');
+    refused.resume.mockImplementation(async () => {
+      throw new Error('not allowed');
+    });
+    sound = await import('../client/tableSound');
+    sound.tapFanfare();
+    await Promise.resolve();
+    expect(refused.oscillators).toHaveLength(0);
+  });
+
   it('is quiet and never throws where Web Audio is missing', async () => {
     vi.stubGlobal('AudioContext', undefined);
     const sound = await import('../client/tableSound');
@@ -110,6 +144,7 @@ describe('tableSound', () => {
     expect(() => {
       sound.playEnd();
       sound.playFanfare();
+      sound.tapFanfare();
     }).not.toThrow();
   });
 });

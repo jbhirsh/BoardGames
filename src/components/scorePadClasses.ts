@@ -76,6 +76,13 @@ export const totalClass =
 export const nextClass = `${padNextClass} ${tapTargetClass}`;
 /** Save and a finished game's New game: nextClass, the full width of the pad on every screen. */
 export const wideNextClass = `${nextClass} sm:w-full`;
+/**
+ * A finished pad on a phone fills the screen. The winner panel grows, and New game sits at the foot,
+ * so it is never left floating (ci#399). Every wrapper round the panel takes winGrowClass.
+ */
+export const winGrowClass = 'max-sm:flex max-sm:flex-1 max-sm:flex-col';
+/** The footer of a finished pad: at the foot of the screen, at least 24px below what's above. */
+export const winFootClass = 'mt-3 max-sm:mt-auto max-sm:pt-6';
 /** New game, and a round's Delete and Cancel: quiet. */
 export const quietButtonClass =
   'min-h-11 cursor-pointer rounded-control border border-border bg-bg2 px-4 py-2 text-[14px] font-semibold text-text2 hover:bg-bg3 hover:text-text';

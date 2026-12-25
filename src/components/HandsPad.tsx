@@ -23,6 +23,7 @@ import {
   playerLabelClass,
   rowClass,
   sheetSubClass,
+  winGrowClass,
 } from './scorePadClasses';
 
 /** A hand's inputs as typed, hand-wide and per seat (pick "0"/"1", tick "1"). */
@@ -252,7 +253,7 @@ export default function HandsPad({
   return (
     <>
       {dialog}
-      <section aria-label="Standings">
+      <section aria-label="Standings" className={finished ? winGrowClass : undefined}>
         <ScoreCards
           label="Standings"
           cards={sides.map((name, i) => ({
@@ -268,7 +269,7 @@ export default function HandsPad({
           }))}
         />
         {finished && (
-          <div className="mb-3">
+          <div className={`mb-3 max-sm:mt-9 max-sm:mb-6 ${winGrowClass}`} data-win>
             <WinBanner
               celebrate={celebrate}
               headline={`${leaders.map((i) => sides[i]).join(' and ')} ${leaders.length > 1 ? 'tie for the win' : 'wins'}.`}

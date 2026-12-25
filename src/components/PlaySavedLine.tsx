@@ -13,7 +13,7 @@ export const SAVED_LINE_MS = 3000;
 const FADE_MS = 300;
 
 const lineClass = 'mt-1 flex flex-wrap items-center justify-center gap-x-2 text-[14px] font-normal text-text2';
-const actionClass = `${tapTargetClass} cursor-pointer font-semibold text-blue focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue`;
+const actionClass = `${tapTargetClass} -my-1 cursor-pointer py-1 font-semibold text-blue focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue`;
 
 const Check = () => (
   <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-4 flex-none">

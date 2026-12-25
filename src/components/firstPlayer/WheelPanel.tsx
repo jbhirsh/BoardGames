@@ -173,7 +173,11 @@ export default function WheelPanel({
             {spinning ? 'Spinning…' : afterPick ? 'Spin again' : 'Spin'}
           </button>
           {afterPick && (
-            <Link to={timerHref} className={compactMainClass}>
+            <Link
+              to={timerHref}
+              className={compactMainClass}
+              data-lint-ok="thumb-zone: kept as it is. Jess replied Approved to this exception (jbhirsh/ci#399)"
+            >
               <ClockIcon /> Start the timer
             </Link>
           )}

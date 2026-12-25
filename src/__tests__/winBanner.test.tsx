@@ -6,7 +6,8 @@ import WinBanner from '../components/WinBanner';
 import { useCelebrateOnMount, useJustWon } from '../hooks/useWin';
 
 const playFanfare = vi.hoisted(() => vi.fn());
-vi.mock('../client/tableSound', () => ({ playFanfare }));
+const tapFanfare = vi.hoisted(() => vi.fn());
+vi.mock('../client/tableSound', () => ({ playFanfare, tapFanfare }));
 
 beforeEach(() => playFanfare.mockClear());
 
@@ -14,14 +15,36 @@ describe('WinBanner', () => {
   it('says the result and the detail beneath it, with confetti only when celebrating', () => {
     const { container, rerender } = render(<WinBanner headline="Ana wins." detail="6 tokens" />);
     expect(screen.getByRole('status')).toHaveTextContent('Ana wins.6 tokens');
-    expect(container.querySelector('[aria-hidden]')).toBeNull();
+    // The detail is its own smaller line, under the headline.
+    expect(screen.getByText('6 tokens')).toHaveClass('block', 'text-text2');
+    expect(container.querySelector('.animate-confetti')).toBeNull();
     rerender(<WinBanner headline="Ana wins." detail="6 tokens" celebrate />);
-    expect(container.querySelector('[aria-hidden]')).not.toBeNull();
+    expect(container.querySelector('.animate-confetti')).not.toBeNull();
   });
 
   it('leaves out the detail when there is none', () => {
-    const { container } = render(<WinBanner headline="Tie for the win." />);
-    expect(container.querySelector('span')).toBeNull();
+    render(<WinBanner headline="Tie for the win." />);
+    expect(screen.getByRole('status')).toHaveTextContent(/^Tie for the win\.$/);
+  });
+
+  it('drops the crown again on a tap, with confetti behind the words and the fanfare', () => {
+    const { container } = render(<WinBanner headline="Ana wins." />);
+    const crown = () => container.querySelector('.animate-crown-drop');
+    const first = crown();
+    fireEvent.click(screen.getByRole('button', { name: 'Celebrate again' }));
+    expect(crown()).not.toBe(first);
+    expect(container.querySelector('.animate-confetti')!.closest('.-z-10')).not.toBeNull();
+    expect(tapFanfare).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a silent WinBanner', () => {
+  it('celebrates a tap with no sound', () => {
+    tapFanfare.mockClear();
+    const { container } = render(<WinBanner headline="Ana wins." silent />);
+    fireEvent.click(screen.getByRole('button', { name: 'Celebrate again' }));
+    expect(container.querySelector('.animate-confetti')).not.toBeNull();
+    expect(tapFanfare).not.toHaveBeenCalled();
   });
 });
 

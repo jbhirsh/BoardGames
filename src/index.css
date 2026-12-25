@@ -219,10 +219,48 @@
   --animate-time-warn: time-warn 1s ease-in-out infinite;
   /* Hot potato's slow swelling ring, showing something is going on. */
   --animate-potato-ring: potato-ring 1.6s ease-in-out infinite;
+  /* A winner's crown falling onto the banner, bouncing once and settling. */
+  --animate-crown-drop: crown-drop 2s linear;
   /* Picker confetti: burst up and out, falling and fading, with a spreading ring. */
   --animate-confetti: confetti 2.2s linear forwards;
   --animate-confetti-ring: confetti-ring 0.7s ease-out forwards;
 
+  @keyframes crown-drop {
+    0% {
+      opacity: 0;
+      transform: translateY(-90px);
+      animation-timing-function: ease-in;
+    }
+    7% {
+      opacity: 1;
+    }
+    25% {
+      transform: translateY(0);
+      animation-timing-function: ease-out;
+    }
+    32% {
+      transform: translateY(-14px);
+      animation-timing-function: ease-in;
+    }
+    40% {
+      transform: translateY(0) rotate(0);
+    }
+    47% {
+      transform: rotate(12deg);
+    }
+    58% {
+      transform: rotate(-7deg);
+    }
+    69% {
+      transform: rotate(4deg);
+    }
+    82% {
+      transform: rotate(-2deg);
+    }
+    100% {
+      transform: rotate(0);
+    }
+  }
   @keyframes confetti {
     0% {
       opacity: 1;

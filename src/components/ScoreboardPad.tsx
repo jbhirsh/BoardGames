@@ -26,7 +26,7 @@ import ScoringRules from './ScoringRules';
 import TokenHearts from './TokenHearts';
 import WinBanner from './WinBanner';
 import { TEAM_TEXT } from './timerClasses';
-import { hintClass, panelClass, playerLabelClass, rowClass } from './scorePadClasses';
+import { hintClass, panelClass, playerLabelClass, rowClass, winGrowClass } from './scorePadClasses';
 
 type Scoreboard = Extract<CalculatorJson, { type: 'scoreboard' }>;
 
@@ -191,7 +191,7 @@ export default function ScoreboardPad({
   return (
     <>
       {dialog}
-      <section aria-label="Standings">
+      <section aria-label="Standings" className={finished ? winGrowClass : undefined}>
         {hearts ? (
           <div className={`${panelClass} mb-3`}>
             <TokenHearts names={shown} tokens={totals} target={target} winners={heartWinners} onSet={setHearts} />
@@ -207,7 +207,7 @@ export default function ScoreboardPad({
           />
         )}
         {finished ? (
-          <div className="mb-3">
+          <div className={`mb-3 max-sm:mt-9 max-sm:mb-6 ${winGrowClass}`} data-win>
             <WinBanner
               celebrate={celebrate}
               headline={`${winners.join(' and ')} ${winners.length > 1 ? 'tie for the win' : 'wins'}.`}

@@ -741,7 +741,7 @@ describe('the team pad', () => {
     more('Cards guessed');
     endTurn();
     endTurn();
-    expect(screen.getByRole('status')).toHaveTextContent('Owls won by 1 point.');
+    expect(screen.getByRole('status')).toHaveTextContent('Owls won.by 1 point');
   });
 
   it('keeps the game over a reload, and New game goes back to the setup', () => {
