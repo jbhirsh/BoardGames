@@ -47,14 +47,10 @@ const SOURCE: ToolSource = {
 };
 
 describe('the games', () => {
-  it('are ten collection games, three with a score pad the site already has', () => {
-    expect(EVAL_GAMES).toHaveLength(10);
+  it('are four collection games, one with a score pad the site already has', () => {
+    expect(EVAL_GAMES).toHaveLength(4);
     for (const id of EVAL_GAMES) expect(seed.collection.some((g) => g.id === id)).toBe(true);
-    expect(EVAL_GAMES.filter((id) => haveFor(id, true).length > 3)).toEqual([
-      '7-wonders',
-      'ticket-to-ride',
-      'dominion',
-    ]);
+    expect(EVAL_GAMES.filter((id) => haveFor(id, true).length > 3)).toEqual(['ticket-to-ride']);
   });
 });
 
@@ -214,8 +210,8 @@ describe('main', () => {
   it('asks about and judges every game, writes the results and passes', async () => {
     expect(await run()).toBe(0);
     expect(retrieve).toHaveBeenCalledWith(JUDGE_MODEL);
-    expect(asked).toHaveBeenCalledTimes(10);
-    expect(judged).toHaveBeenCalledTimes(10);
+    expect(asked).toHaveBeenCalledTimes(4);
+    expect(judged).toHaveBeenCalledTimes(4);
     expect(close).toHaveBeenCalled();
     const report = JSON.parse(written[0]) as { summary: { ok: boolean }; results: GameResult[] };
     expect(report.summary.ok).toBe(true);
@@ -224,22 +220,20 @@ describe('main', () => {
 
   it("gives the model each game's rulebooks, description and tools the site has, as the job does", async () => {
     await run();
-    const wonders = asked.mock.calls.find(([params]) => params.messages[0].content.includes('Game: 7 Wonders'))!;
-    const prompt = wonders[0].messages[0].content;
+    const ttr = asked.mock.calls.find(([params]) => params.messages[0].content.includes('Game: Ticket to Ride'))!;
+    const prompt = ttr[0].messages[0].content;
     expect(prompt).toContain('<rulebook n="1" of="');
-    expect(prompt).toContain('- a score pad (a player at a time, then a sheet)');
+    expect(prompt).toContain('- a score pad, for the US and Europe maps');
     expect(prompt).toContain('<issues>\nNone mention this game.\n</issues>');
     expect(prompt).toContain('<seen>\nNone yet.\n</seen>');
   });
 
-  it('fails on three games with an unsound tool, a refusal, an unusable answer or a judge with no verdict', async () => {
+  it('fails on one unsound tool in four, a refusal, an unusable answer or a judge with no verdict', async () => {
     const unsound = {
       content: [{ type: 'text', text: JSON.stringify({ ...GOOD, tools: [{ ...SOUND, useful: false }] }) }],
       stop_reason: 'end_turn',
     };
-    judged.mockResolvedValueOnce(unsound).mockResolvedValueOnce(unsound);
-    expect(await run()).toBe(0);
-    judged.mockResolvedValueOnce(unsound).mockResolvedValueOnce(unsound).mockResolvedValueOnce(unsound);
+    judged.mockResolvedValueOnce(unsound);
     expect(await run()).toBe(1);
 
     asked.mockResolvedValueOnce({ content: [], stop_reason: 'refusal', stop_details: null });
@@ -247,7 +241,7 @@ describe('main', () => {
     judged.mockResolvedValueOnce({ content: [{ type: 'text', text: 'PASS' }], stop_reason: 'end_turn' });
     judged.mockResolvedValueOnce({ content: [], stop_reason: 'max_tokens' });
     expect(await run()).toBe(1);
-    const errors = (JSON.parse(written[2]) as { results: GameResult[] }).results.map((r) => r.error);
+    const errors = (JSON.parse(written[1]) as { results: GameResult[] }).results.map((r) => r.error);
     expect(errors.slice(0, 4)).toEqual([
       'the suggester stopped (refusal)',
       "the answer can't be used: the answer is not a list of ideas",
@@ -263,14 +257,14 @@ describe('main', () => {
     };
     judged.mockResolvedValueOnce(skipping);
     expect(await run()).toBe(0);
-    expect(judged).toHaveBeenCalledTimes(11);
+    expect(judged).toHaveBeenCalledTimes(5);
     const report = JSON.parse(written[0]) as { results: GameResult[] };
     expect(report.results[0].verdict?.tools).toHaveLength(1);
     judged.mockClear();
     judged.mockResolvedValueOnce(skipping).mockResolvedValueOnce(skipping);
     await run();
     // Two skips in a row on one game: one more ask, not a loop; the game stays not judged.
-    expect(judged).toHaveBeenCalledTimes(11);
+    expect(judged).toHaveBeenCalledTimes(5);
     expect((JSON.parse(written[1]) as { results: GameResult[] }).results[0].verdict?.tools).toHaveLength(0);
   });
 

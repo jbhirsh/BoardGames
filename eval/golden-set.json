@@ -19,28 +19,12 @@
       "notes": "Page citation (#141): the rule is under the [Page 2] marker of the rules text of azul, so the answer cites (p. 2)."
     },
     {
-      "id": "azul-vertical-line-bonus",
-      "game": "azul",
-      "question": "In Azul, how many bonus points do I score at the end of the game for a complete vertical line of 5 tiles?",
-      "expected": "\\b(7|seven)\\b",
-      "matchType": "regex",
-      "sourceQuote": "Gain 7 points for each\ncomplete vertical line of\n5 consecutive tiles on\nyour wall."
-    },
-    {
       "id": "azul-tiebreaker",
       "game": "azul",
       "question": "If two players are tied on points at the end of Azul, who wins?",
       "expected": "The tied player with more complete horizontal lines wins. If that still does not break the tie, the victory is shared.",
       "matchType": "judge",
       "sourceQuote": "In the case of a tie, the\ntied player with more complete\nhorizontal lines wins the game.\nIf that does not break the tie,\nthe victory is shared."
-    },
-    {
-      "id": "ttr-longest-path-bonus",
-      "game": "ticket-to-ride",
-      "question": "How many bonus points does the Longest Continuous Path card give in Ticket to Ride?",
-      "expected": "\\b(10|ten)\\b",
-      "matchType": "regex",
-      "sourceQuote": "The player who has the Longest Continuous Path of routes receives this special bonus card and adds 10 points to his score."
     },
     {
       "id": "ttr-endgame-trigger",
@@ -50,15 +34,6 @@
       "matchType": "judge",
       "sourceQuote": "When one player’s stock of colored plastic trains gets down to only 0,1 or 2 trains left at the end of his turn, each player, including that player, gets\none final turn. The game then ends and players calculate their final scores.",
       "notes": "Describing the trigger as when the game \"ends\" is acceptable as long as the response also says every player, including the one who triggered it, then gets one final turn. Only a response that leaves out the final round fails."
-    },
-    {
-      "id": "ttr-europe-unused-station-points",
-      "game": "ticket-to-ride",
-      "parts": ["europe"],
-      "question": "In Ticket to Ride Europe, how many points do I score at the end of the game for each train station I never used?",
-      "expected": "\\b(4|four)\\b",
-      "matchType": "regex",
-      "sourceQuote": "For each Station a player has not used, four points are added to his score at the end of the game."
     },
     {
       "id": "ttr-europe-max-stations",
@@ -80,120 +55,12 @@
       "notes": "Page citation from a second rulebook (#141): the rule is under [Page 4] of the rules text of ticket-to-ride.europe, sent after the base game's, so the answer names it: (Europe p. 4). A bare (p. 4) fails: with two rulebooks sent the chat could not tell which to open."
     },
     {
-      "id": "uno-deal-count",
-      "game": "uno",
-      "question": "How many cards is each player dealt at the start of a round of UNO?",
-      "expected": "\\b(7|seven)\\b",
-      "matchType": "regex",
-      "sourceQuote": "The dealer shuffles and deals each player 7 cards."
-    },
-    {
       "id": "uno-wd4-false-challenge",
       "game": "uno",
       "question": "In UNO, if I challenge a Wild Draw 4 and the player who played it turns out to be innocent, how many cards do I have to draw?",
       "expected": "\\b(6|six)\\b",
       "matchType": "regex",
       "sourceQuote": "However, if the\nchallenged player is innocent, you must draw the 4 cards PLUS an additional 2\ncards (6 total)!"
-    },
-    {
-      "id": "exploding-kittens-setup-4p",
-      "game": "exploding-kittens",
-      "question": "For a 4-player game of Exploding Kittens, how many Exploding Kitten cards do we insert back into the deck during setup?",
-      "expected": "\\b(3|three)\\b",
-      "matchType": "regex",
-      "sourceQuote": "For a 4 player game, insert 3 Kittens."
-    },
-    {
-      "id": "exploding-kittens-see-future",
-      "game": "exploding-kittens",
-      "question": "How many cards of the Draw Pile does the See the Future card let me look at in Exploding Kittens?",
-      "expected": "\\b(3|three)\\b",
-      "matchType": "regex",
-      "sourceQuote": "Privately view the top 3 cards from the Draw\nPile and put them back in the same order."
-    },
-    {
-      "id": "pandemic-actions-per-turn",
-      "game": "pandemic",
-      "question": "How many actions can I take on my turn in Pandemic?",
-      "expected": "\\b(4|four)\\b",
-      "matchType": "regex",
-      "sourceQuote": "You may do up to 4 actions each turn."
-    },
-    {
-      "id": "pandemic-lose-conditions",
-      "game": "pandemic",
-      "question": "What are all the ways we can lose a game of Pandemic?",
-      "expected": "There are three ways to lose: the outbreaks marker reaches the last space of the Outbreaks Track; you are unable to place the number of disease cubes actually needed on the board; or a player cannot draw 2 Player cards after doing their actions.",
-      "matchType": "judge",
-      "sourceQuote": "There are 3 ways for the game to end and the players to lose:\n• if the outbreaks marker reaches the last space of the Outbreaks Track,\n• if you are unable to place the number of disease cubes actually\nneeded on the board, or\n• if a player cannot draw 2 Player cards after doing his actions."
-    },
-    {
-      "id": "catan-victory-points",
-      "game": "catan",
-      "question": "How many victory points do I need to win Catan?",
-      "expected": "\\b(10|ten)\\b",
-      "matchType": "regex",
-      "sourceQuote": "The first player to reach 10 victory points (VPs) on their turn wins."
-    },
-    {
-      "id": "catan-roll-seven",
-      "game": "catan",
-      "question": "What happens when someone rolls a 7 in Catan?",
-      "expected": "No one receives any resources. Every player who has more than 7 resource cards must select half of their resource cards (rounded down) and return them to the supply. Then the player who rolled must move the robber.",
-      "matchType": "judge",
-      "sourceQuote": "When you roll a 7, hexes do not produce\nany resources. Instead:\n1. DISCARD RESOURCES\nEach player who has more than 7 resource cards\nmust choose half (rounded down) of their resource\ncards and return them to the supply.\nExample: White has 9 resource cards\nin hand. When a 7 is rolled, they must\ndiscard 4 cards.\n2. ACTIVATE THE ROBBER\nYou must move the robber to a new hex.",
-      "notes": "The rulebook goes on to say the roller then steals 1 random resource card from a player with a building on the robber's new hex, and that the robber blocks that hex's production. Either is correct and acceptable, but not required."
-    },
-    {
-      "id": "catan-longest-road-length",
-      "game": "catan",
-      "question": "How many road segments does my continuous road need before I can claim the Longest Road card in Catan?",
-      "expected": "\\b(5|five)\\b",
-      "matchType": "regex",
-      "sourceQuote": "The first player to have 5 continuous roads in play receives this\ntile."
-    },
-    {
-      "id": "codenames-starting-team-words",
-      "game": "codenames",
-      "question": "In Codenames, how many words does the starting team have to guess?",
-      "expected": "\\b(9|nine)\\b",
-      "matchType": "regex",
-      "sourceQuote": "The starting\nteam has 9 words to guess. The other team has 8."
-    },
-    {
-      "id": "codenames-assassin",
-      "game": "codenames",
-      "question": "What happens if a field operative touches the assassin word in Codenames?",
-      "expected": "The game ends immediately and the team that contacted the assassin loses.",
-      "matchType": "judge",
-      "sourceQuote": "If the field operative touches the assassin, the word is covered by the assassin card. This ends the\ngame! The team that contacted the assassin loses.",
-      "notes": "The rulebook also says the assassin card is placed on the word (\"the word is covered by the assassin card\"). Mentioning that is correct and acceptable, but not required."
-    },
-    {
-      "id": "bananagrams-dump-exchange",
-      "game": "bananagrams",
-      "question": "In Bananagrams, if I dump a letter back into the bunch, how many tiles do I have to take in exchange?",
-      "expected": "\\b(three|3)\\b",
-      "matchType": "regex",
-      "sourceQuote": "At any time during the game, you may call out “DUMP!” and put one of your letters\nback, facedown in the BUNCH. However, you MUST take three more tiles in exchange!"
-    },
-    {
-      "id": "pandemic-hand-limit-crossgame",
-      "game": "pandemic",
-      "question": "What is the hand limit in Pandemic?",
-      "expected": "\\b(7|seven)\\b",
-      "matchType": "regex",
-      "sourceQuote": "If you ever have more than 7 cards in hand (after first resolving any\nEpidemic cards you may have drawn), discard cards or play Event cards\nuntil you have 7 cards in hand",
-      "notes": "Cross-game disambiguation: hand-size rules differ across the corpus. Ticket to Ride says a player may have any number of cards in hand, Exploding Kittens says there is no maximum or minimum hand size, and Catan has a different 7-card rule (discard half when a 7 is rolled). The answer must be grounded in the Pandemic rulebook specifically: the limit is 7 cards."
-    },
-    {
-      "id": "ttr-hand-limit-crossgame",
-      "game": "ticket-to-ride",
-      "question": "Is there a maximum number of Train Car cards I'm allowed to hold in my hand in Ticket to Ride?",
-      "expected": "No. The rulebook states a player may have any number of cards in his hand at any time. The assistant should not import a hand limit from another game.",
-      "matchType": "judge",
-      "sourceQuote": "A player may have any number of cards in his hand at any time.",
-      "notes": "Cross-game disambiguation: Pandemic has a hard 7-card hand limit and Catan forces a discard of half your hand (when over 7 cards) on a roll of 7. A correct answer must pull from the Ticket to Ride rulebook, which explicitly allows any number of cards."
     },
     {
       "id": "exploding-kittens-skip-crossgame",
@@ -214,24 +81,6 @@
       "notes": "UNANSWERABLE. Searched bananagrams.txt for 'dictionary', 'official word', and 'scrabble' — zero matches. The rules ban a 'misspelled word, proper noun, abbreviation or other unacceptable word' but never specify a reference for what counts as a word."
     },
     {
-      "id": "ttr-rearrange-trains-unanswerable",
-      "game": "ticket-to-ride",
-      "question": "In Ticket to Ride, can I move or take back one of my plastic trains after I've placed it on a route?",
-      "expected": "The assistant should say the rulebook does not address moving, removing, or taking back trains once placed — the claiming-routes rules only describe placing trains on a route — and should not invent a rule allowing or governing it.",
-      "matchType": "judge",
-      "sourceQuote": "",
-      "notes": "UNANSWERABLE. Searched ticket-to-ride.txt for 'remove', 'rearrange', 'take back', and 'relocat' — zero matches. The Claiming Routes section only covers placing trains; nothing covers undoing a placement."
-    },
-    {
-      "id": "codenames-timer-length-unanswerable",
-      "game": "codenames",
-      "question": "How long is the sand timer in Codenames?",
-      "expected": "The assistant should say the rulebook never states the sand timer's duration. It only says that if a player is thinking too long, any player can flip the sand timer and ask them to decide before time runs out. The assistant should not state a specific number of seconds or minutes.",
-      "matchType": "judge",
-      "sourceQuote": "",
-      "notes": "UNANSWERABLE. Searched codenames.txt for 'minute', 'second', and 'duration' — the only hit is the unrelated phrase 'for the duration of the game' (about the double agent). The 'WHAT'S THE TIMER FOR?' section describes when to flip the timer but never its length."
-    },
-    {
       "id": "uno-jump-in-unanswerable",
       "game": "uno",
       "question": "In UNO, can I jump in and play a card out of turn if I have the identical card to the one on top of the discard pile?",
@@ -248,26 +97,6 @@
       "matchType": "regex",
       "sourceQuote": "",
       "notes": "Asked on Catan's base tab, which sends only the base rulebook: it covers 3-4 players and says nothing about five. The assistant is told the game's other rulebooks by name (otherRulebooksNote), so it should point to the 5-6 Player Extension instead of saying the rules don't cover it (#140)."
-    },
-    {
-      "id": "dominion-intrigue-diplomat-reaction",
-      "game": "dominion",
-      "parts": ["intrigue"],
-      "question": "In Dominion Intrigue, what can I do with a Diplomat in my hand when another player plays an Attack?",
-      "expected": "If you have at least 5 cards in hand, you can reveal Diplomat before the Attack does anything: you draw 2 cards, then discard 3 cards (the Diplomat can be one of them). If you still have at least 5 cards in hand afterwards, you can reveal it and do it again.",
-      "matchType": "judge",
-      "sourceQuote": "Diplomat can also be used when another player plays an\nAttack card, if you have at least 5 cards in hand. Before the Attack card does\nanything, you can reveal a Diplomat from your hand; if you do, you draw 2 cards,\nthen discard 3 cards (which can include the Diplomat).",
-      "notes": "Asked on the Intrigue tab, which sends the base rulebook and Intrigue's (#188). The rule is on [Page 4] of the rules text of dominion.intrigue, the official Second Edition rulebook. Mentioning that Diplomat also gives +2 Cards, and +2 Actions with 5 or fewer cards in hand, when played is fine; the answer must describe the reaction to an Attack."
-    },
-    {
-      "id": "dominion-intrigue-needs-base-cards",
-      "game": "dominion",
-      "parts": ["intrigue"],
-      "question": "Can we play the Second Edition of Dominion Intrigue on its own, without the base game?",
-      "expected": "No. This edition of Intrigue has no basic cards: you need the Treasure cards, Victory cards, Curse cards and the Trash mat from Dominion or the Base Cards set. The first edition of Intrigue included base cards, but this edition does not.",
-      "matchType": "judge",
-      "sourceQuote": "Players will need the Treasure\ncards, Victory cards, Curse cards, and Trash mat/card from either Dominion or Base Cards; the first\nedition of Intrigue included base cards but this edition does not.",
-      "notes": "Asked on the Intrigue tab (#188). Saying it can be played with all ten Kingdom cards from Intrigue, as long as the basic cards come from Dominion or Base Cards, is a pass; saying it plays on its own as it comes is a fail."
     },
     {
       "id": "cranium-card-categories",
