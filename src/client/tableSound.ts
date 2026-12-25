@@ -1,7 +1,7 @@
 /**
  * Timer and first-player sounds (#422) in Web Audio, no downloads. Phones
- * need a tap, so `unlockSound()` runs in it; otherwise sounds are skipped,
- * and the screen says it.
+ * need a tap, so `unlockSound()` or `tapFanfare()` runs in it. Otherwise
+ * sounds are skipped, and the screen says it.
  */
 
 type AudioContextCtor = typeof AudioContext;
@@ -27,6 +27,17 @@ export function unlockSound(): boolean {
   if (!ctx) return false;
   if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
   return ctx.state !== 'closed';
+}
+
+/**
+ * Call from a tap to play the fanfare. A context the tap has only just started
+ * isn't running yet, so the fanfare waits for it.
+ */
+export function tapFanfare(): void {
+  const ctx = make();
+  if (!ctx) return;
+  if (ctx.state === 'suspended') void ctx.resume().then(playFanfare, () => {});
+  else playFanfare();
 }
 
 /** One short tone at `hz` for `ms`, starting `at` ms from now. */

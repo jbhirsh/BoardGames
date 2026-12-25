@@ -1731,7 +1731,7 @@ group('MORE', [
     name: 'score-taboo-won',
     open: async (page) => {
       await playTaboo(page, true);
-      await expect(page.getByRole('status')).toContainText('Owls won by 4 points.');
+      await expect(page.getByRole('status')).toContainText('Owls won.by 4 points');
     },
   },
   {

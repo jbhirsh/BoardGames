@@ -558,7 +558,7 @@ describe('the result', () => {
     const pill = (name: string) => screen.getByLabelText((label) => label.startsWith(`${name}: `)).parentElement!;
     expect(pill('Cats').querySelector('svg')).not.toBeNull();
     expect(pill('Owls').querySelector('svg')).toBeNull();
-    expect(screen.getByRole('status')).toHaveTextContent('Cats won by 2 points.');
+    expect(screen.getByRole('status')).toHaveTextContent('Cats won.by 2 points');
     expect(pill('Cats')).not.toHaveClass('border-blue');
     expect(pill('Owls')).not.toHaveClass('border-blue');
   });
@@ -585,7 +585,7 @@ describe('the result', () => {
       ],
     });
     renderPad();
-    expect(screen.getByRole('status')).toHaveTextContent('Team 1 won by 1 point.');
+    expect(screen.getByRole('status')).toHaveTextContent('Team 1 won.by 1 point');
     cleanup();
     localStorage.clear();
     over('taboo', {
@@ -596,17 +596,17 @@ describe('the result', () => {
       ],
     });
     renderPad();
-    expect(screen.getByRole('status')).toHaveTextContent('Team 1 won by 4 points.');
+    expect(screen.getByRole('status')).toHaveTextContent('Team 1 won.by 4 points');
     cleanup();
     localStorage.clear();
     over('caroling-charades', { turns: 1, log: [[2], [1]] });
     renderPad('caroling-charades');
-    expect(screen.getByRole('status')).toHaveTextContent('Team 1 won by 1 card.');
+    expect(screen.getByRole('status')).toHaveTextContent('Team 1 won.by 1 card');
     cleanup();
     localStorage.clear();
     over('caroling-charades', { turns: 1, log: [[4], [1]] });
     renderPad('caroling-charades');
-    expect(screen.getByRole('status')).toHaveTextContent('Team 1 won by 3 cards.');
+    expect(screen.getByRole('status')).toHaveTextContent('Team 1 won.by 3 cards');
   });
 
   it("rates Poetry's winning team under the headline, and Taboo has no rating", () => {
@@ -618,7 +618,7 @@ describe('the result', () => {
       ],
     });
     renderPad('poetry-for-neanderthals');
-    expect(screen.getByRole('status')).toHaveTextContent('Team 1 won by 2 points.This Team Bad');
+    expect(screen.getByRole('status')).toHaveTextContent('Team 1 won.by 2 pointsThis Team Bad');
     cleanup();
     localStorage.clear();
     over('taboo', {
@@ -629,7 +629,7 @@ describe('the result', () => {
       ],
     });
     renderPad();
-    expect(screen.getByRole('status')).toHaveTextContent(/^Team 1 won by 2 points\.$/);
+    expect(screen.getByRole('status')).toHaveTextContent(/^Team 1 won\.by 2 points$/);
   });
 
   it("names the Poet in a two-player rating, whichever of Poetry's ratings it is", () => {
@@ -696,13 +696,13 @@ describe('the result', () => {
     expect(sounds.playFanfare).not.toHaveBeenCalled();
     endTurn();
     expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
-    expect(container.querySelector('[aria-hidden="true"].pointer-events-none')).not.toBeNull();
+    expect(container.querySelector('.animate-confetti')).not.toBeNull();
     unmount();
     sounds.playFanfare.mockClear();
     const reloaded = renderPad();
     expect(screen.getByRole('status')).toBeInTheDocument();
     expect(sounds.playFanfare).not.toHaveBeenCalled();
-    expect(reloaded.container.querySelector('.pointer-events-none')).toBeNull();
+    expect(reloaded.container.querySelector('.animate-confetti')).toBeNull();
   });
 });
 

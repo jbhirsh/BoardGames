@@ -19,6 +19,7 @@ import {
   sheetTotalCellClass,
   sheetTotalHeadClass,
   sheetWrapClass,
+  winFootClass,
 } from './scorePadClasses';
 
 // Parts the round pads (ScoreboardPad, HandsPad) share: the entry panel, its buttons, the rounds table, the footer.
@@ -220,7 +221,9 @@ export function RoundsFooter({
   onNewGame: () => void;
 }) {
   return (
-    <div className="mt-3 flex gap-3 max-sm:mt-6 max-sm:pb-[env(safe-area-inset-bottom,0px)]">
+    <div
+      className={`flex gap-3 max-sm:pb-[env(safe-area-inset-bottom,0px)] ${finished ? winFootClass : 'mt-3 max-sm:mt-6'}`}
+    >
       {undoLabel && (
         <button type="button" className={`${quietButtonClass} flex-1`} onClick={onUndo}>
           {undoLabel}

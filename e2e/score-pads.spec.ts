@@ -165,6 +165,12 @@ test('Love Letter sets the players, saves them, counts favor tokens and ends the
   await expect(page.getByRole('status').filter({ hasText: 'Ana wins.' })).toContainText('6 tokens');
   await page.reload();
   await expect(page.getByRole('status').filter({ hasText: 'Ana wins.' })).toBeVisible();
+  // A finished game opens without confetti; a tap on the winner panel brings it.
+  const confetti = () =>
+    page.evaluate(() => document.getAnimations().some((a) => (a as CSSAnimation).animationName === 'confetti'));
+  expect(await confetti()).toBe(false);
+  await page.getByRole('button', { name: 'Celebrate again' }).click();
+  await expect.poll(confetti).toBe(true);
   // New game asks first, then goes back to the setup with the players kept.
   await page.getByRole('button', { name: 'New game' }).click();
   await page.getByRole('dialog', { name: 'Start a new game?' }).getByRole('button', { name: 'Start over' }).click();
@@ -237,7 +243,7 @@ test('the team pad scores a turn at a time with the timer, ends on equal turns, 
   await expect(page.getByLabel('Owls: 4')).toBeVisible();
   await page.getByRole('button', { name: 'More Guessed' }).click();
   await page.getByRole('button', { name: /^End turn/ }).click();
-  await expect(page.getByRole('status')).toContainText('Owls won by 2 points.');
+  await expect(page.getByRole('status')).toContainText('Owls won.by 2 points');
 });
 
 test("Poetry's two-player way adds both players' turns and rates the total", async ({ page }) => {

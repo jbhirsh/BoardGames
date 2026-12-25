@@ -59,7 +59,11 @@ export default function ScorePadFrame({
       {/* 720px at most: across the page's whole 960px a row's label sat
           some 870px from its box. A phone's pads are narrower anyway. */}
       <div
-        className={wide ? undefined : 'mx-auto max-w-180'}
+        className={
+          wide
+            ? undefined
+            : 'mx-auto w-full max-w-180 max-sm:has-data-win:flex max-sm:has-data-win:flex-1 max-sm:has-data-win:flex-col'
+        }
         style={{ '--digit-nudge': `${nudge}px` } as CSSProperties}
       >
         <PadGameContext.Provider value={padGame ?? null}>{children}</PadGameContext.Provider>

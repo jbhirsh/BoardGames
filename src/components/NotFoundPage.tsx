@@ -27,7 +27,11 @@ export default function NotFoundPage({
       <h1 className={heroTitleClass}>{title ?? 'This box is empty'}</h1>
       <p className={heroSubClass}>{message}</p>
       <div className="relative flex flex-wrap justify-center gap-3 max-sm:col-span-full max-sm:mt-6 max-sm:justify-start">
-        <Link to="/" className={`${pickButtonClass} h-12 gap-2 rounded-xl px-6 text-[14px]`}>
+        <Link
+          data-lint-ok="thumb-zone: kept as it is. Jess replied Approved to this exception (jbhirsh/ci#399)"
+          to="/"
+          className={`${pickButtonClass} h-12 gap-2 rounded-xl px-6 text-[14px]`}
+        >
           Browse the collection
         </Link>
       </div>
