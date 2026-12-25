@@ -195,6 +195,19 @@ describe('SignInPage', () => {
     expect(client.signedInEmail).not.toHaveBeenCalled();
   });
 
+  it("trims a line of text at the panel's edge, so the room around it looks even", async () => {
+    renderPage();
+    await googleButton();
+    expect(screen.getByText(/^These controls are the owner's/)).toHaveClass('last:-mb-1.25');
+    cleanup();
+    client.signedInEmail.mockResolvedValue('sam.rivera@gmail.com');
+    renderPage();
+    expect(await screen.findByRole('status')).toHaveClass('first:-mt-1.25');
+    cleanup();
+    renderPage({ admin: true });
+    expect(screen.getByRole('status')).toHaveClass('first:-mt-1.25');
+  });
+
   it('adds a passkey, then says Face ID is next and offers no second one', async () => {
     let resolve: (o: AuthOutcome) => void = () => {};
     client.addPasskey.mockReturnValue(new Promise((r) => (resolve = r)));
