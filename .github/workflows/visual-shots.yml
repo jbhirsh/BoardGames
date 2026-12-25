@@ -105,6 +105,11 @@ jobs:
     name: Visual Shots part ${{ matrix.part }} of 6
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # statuses: write, for the live count in the PR's row (ci#435). The PR's code can read this
+    # token. The branch rule takes both screenshot statuses only from the CI app, never from it.
+    permissions:
+      contents: read
+      statuses: write
     strategy:
       # Every part runs to its end, so one run shows every failing shot.
       fail-fast: false
@@ -177,6 +182,11 @@ jobs:
       # the visual suite alone.
       - name: Run Playwright tests
         env:
+          # The reporter e2e/coverage/progress.ts writes this part's count in the row. Only a PR's
+          # run gets a token.
+          ROW_CONTEXT: Visual Shots (Playwright)
+          ROW_PART: ${{ matrix.part }}
+          ROW_TOKEN: ${{ inputs.pr && github.token || '' }}
           VISUAL_CRAWL_SLICE: ${{ matrix.slice }}
           PWTEST_SHARD_WEIGHTS: ${{ matrix.weights }}
           # empty for a mockup: e2e/layout-check.ts then does nothing
@@ -285,8 +295,8 @@ jobs:
           mockup-issue: ${{ env.MOCKUP == 'true' && inputs.mockup_issue || '' }}
           pr: ${{ inputs.pr }}
 
-  # The PR's one row. It checks nothing out and runs none of the PR's code, so
-  # it alone may write a status.
+  # How the PR's one row ends. It checks nothing out and runs none of the PR's
+  # code, so it can hold the CI app's key.
   status:
     needs: [scope, part, shots]
     if: ${{ always() && inputs.pr != '' }}
