@@ -29,7 +29,8 @@ export default function PollAddedCard({
       awards={entry.awards}
       Heading="h2"
       short={entry.addedBy ? `Added by ${entry.addedBy}` : ''}
-      actions={<PollVote name={entry.name} voters={voters} ticked={ticked} onTick={onTick} />}
+      footerActions
+      actions={<PollVote name={entry.name} voters={voters} ticked={ticked} onTick={onTick} wide />}
     />
   );
 }

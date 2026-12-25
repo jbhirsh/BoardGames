@@ -39,7 +39,8 @@ export default function PollGameCard({
       pager={pager}
       editTarget={() => fromGame(game)}
       short={shown.short}
-      actions={<PollVote name={entry.name} voters={voters} ticked={ticked} onTick={onTick} />}
+      footerActions
+      actions={<PollVote name={entry.name} voters={voters} ticked={ticked} onTick={onTick} wide />}
       popup={(close) => <GamePopup game={game} shown={shown} onClose={close} />}
     />
   );

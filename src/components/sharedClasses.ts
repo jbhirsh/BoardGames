@@ -115,7 +115,11 @@ export const cardArtLayoutClass = 'group/art relative col-start-1 row-span-2 row
 /** The award trophy, on the art's top-left corner. */
 export const cardAwardCornerClass = 'absolute -top-2 -left-1.5 z-20 rounded-full bg-surface empty:hidden';
 
-export const cardBodyClass = 'row-2 px-4.5 pt-3 pb-2';
+export const cardBodyClass = 'row-2 px-4.5 pt-3';
+/** A body whose actions are its footer, with 16px under them. */
+export const cardBodyFooterClass = 'flex flex-col pb-4';
+/** Footer actions: one full-width row at the card's foot, level across a grid row. */
+export const cardFooterActionsClass = 'relative z-10 mt-auto flex pt-3';
 /** A card's description. */
 export const cardDescClass = 'card-desc text-[14px] leading-[1.56] text-text2';
 /** The More or Less link that closes a card's description. */
