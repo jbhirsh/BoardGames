@@ -88,10 +88,10 @@ Both do nothing when `$CI` is set.
 | Claude Review (`claude-review.yml`) | jbhirsh/ci's AI review. It is skipped (and passes) on a draft until the `claude-review` label is added. It then runs on every push of a ready PR. This repo's guide is `.github/claude-review.md` |
 | StrykerJS (`mutation.yml`) | mutation testing of the lines a PR changed; the monthly full sweep (`mutation-sweep.yml`) isn't a PR check |
 | E2E Tests (Playwright) (`e2e.yml`) | the e2e suite in WebKit, on a desktop and an iPhone |
-| Visual Shots (Playwright) (`visual-shots.yml`) | the screenshots visual review compares, of every page on a desktop and an iPhone in both themes. It is a commit status, set by a run that E2E's first job starts. So the six machines that take them show no rows on the PR. It also fails on a layout lint finding on a screen `e2e/visual.spec.ts` shoots. A desktop screen is held to early wraps only (`e2e/layout-check.ts`) |
+| Visual Shots (Playwright) (`visual-shots.yml`) | the screenshots visual review compares, of every page on a desktop and an iPhone in both themes. It is a commit status, set by a run that E2E's first job starts. So the six machines that take them show no rows on the PR. While they run, its description counts each part's progress. It also fails on a layout lint finding on a screen `e2e/visual.spec.ts` shoots. A desktop screen is held to early wraps only (`e2e/layout-check.ts`) |
 | Answer-Quality Eval (`eval.yml`) | four evals, each when its own code changes. One is the rules assistant against the golden set. One is the write-up drafts against ten games' sources (at least 8 of 10 grounded). One is the tool suggestions for ten games (at least 80% of the tools sound). One is the generated cards for a few made-up games (every one right) |
 | `Description Check` (`pr-description.yml`, the row `PR / Description Check`) | the PR's description held to the shared shape (jbhirsh/ci's `pr-template`) |
-| `Visual changes` (`pr-screens.yml`'s `PR / Screens Check` and `visual-review.yml`) | visual review: this PR's screenshots against main's, with the before/after table in its description. It is a commit status from GitHub Actions, not a check run |
+| `Visual changes` (`pr-screens.yml`'s `PR / Screens Check` and `visual-review.yml`) | visual review: this PR's screenshots against main's, with the before/after table in its description. It is a commit status from the CI app, not a check run |
 | `Gitleaks` and `Semgrep` (`code-security.yml`, the rows `Code Security / Gitleaks` and `Code Security / Semgrep`), Vercel, API smoke test | secrets, static analysis (Semgrep's free CLI, no account), the deploy, and its live API (`smoke.yml`) |
 
 E2E and Visual Shots skip, and so pass, on a PR whose every changed file is one no browser loads.
@@ -187,9 +187,11 @@ The CI tooling is shared with fog-and-frontier and sift from
   secrets. The evals and each Claude Review pass sign in with it first. A pass stopped at its limit,
   or whose token is refused, runs once more on the API. Without it, every pass runs on the API alone
   (jbhirsh/ci#57).
-- **The branch rule** (Settings, Rules) requires each check above by name. `Visual changes` is a
-  commit status, not a check run. Add it by that name, with its integration on any source (or GitHub
-  Actions).
+- **The branch rule** (Settings, Rules) requires each check above by name. `Visual changes` and
+  `Visual Shots (Playwright)` are commit statuses, not check runs. Their source is the CI app, as
+  the screenshot jobs run the PR's code with `statuses: write`. `Vercel`'s source is Vercel.
+  GitHub's source menu doesn't list the CI app, so set it through the rulesets REST API, with the
+  app's ID.
 - **Pages:** Settings, Pages: Deploy from a branch, `job-reports`, `/ (root)`, for each job's
   report. `job-reports.yml` publishes them when CI, E2E or the smoke test finishes. So a PR's checks
   list shows no row for it.
