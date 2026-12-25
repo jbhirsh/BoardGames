@@ -169,7 +169,7 @@ export default function PlayerNames({
           type="button"
           aria-label="Add player"
           onClick={onAdd}
-          className={`${nameInputClass} flex w-full cursor-pointer items-center justify-center border-dashed text-[16px] text-text2 can-hover:hover:border-blue can-hover:hover:text-blue`}
+          className={`${nameInputClass} flex w-full cursor-pointer items-center justify-center border-dashed text-[16px] text-text2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue focus-visible:outline-solid can-hover:hover:border-blue can-hover:hover:text-blue`}
         >
           +
         </button>

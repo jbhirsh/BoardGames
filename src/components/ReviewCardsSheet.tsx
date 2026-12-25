@@ -237,6 +237,8 @@ function HowtoBody({
   const shown = card.lines.filter((l) => l.counts === null || l.counts.includes(players));
   return (
     <>
+      {/* The level between the sheet's title and the sections', for a screen reader. */}
+      <h3 className="sr-only">Preview</h3>
       {byCount && (
         <div className="px-4 py-3">
           <CountPicker counts={counts} value={players} onChange={setPlayers} />

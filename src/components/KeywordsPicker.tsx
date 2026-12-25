@@ -37,7 +37,7 @@ export default function KeywordsPicker({ value, onToggle }: Props) {
           <div className="flex flex-col gap-4">
             {KEYWORD_GROUPS.map((group) => (
               <section key={group.title} aria-label={group.title}>
-                <h4 className="mb-1 text-[12px] font-medium text-text2">{group.title}</h4>
+                <h3 className="mb-1 text-[12px] font-medium text-text2">{group.title}</h3>
                 <ul className="grid grid-cols-3 gap-2">
                   {group.keywords.map((id) => {
                     const on = value.has(id);

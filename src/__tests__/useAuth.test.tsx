@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
-import { OWNER_KEY, useAuthState, wasOwner } from '../hooks/useAuth';
+import { OWNER_KEY, SESSION_CHANGED, useAuthState, wasOwner } from '../hooks/useAuth';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 
 const session = (admin: boolean) => () => ({ session: { admin } });
@@ -58,6 +58,25 @@ describe('useAuthState', () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('offline'));
     await act(() => result.current.refresh());
     expect(result.current).toMatchObject({ admin: true, loaded: true });
+  });
+
+  it('asks again when told the session changed, and says it heard, until the page goes', async () => {
+    let admin = false;
+    const spy = stubGraphql({ Session: () => ({ session: { admin } }) });
+    const { result, unmount } = renderHook(() => useAuthState({ remembered: true }));
+    const tell = () => window.dispatchEvent(new Event(SESSION_CHANGED, { cancelable: true }));
+    admin = true;
+    let unheard = true;
+    act(() => {
+      unheard = tell();
+    });
+    expect(unheard).toBe(false);
+    await waitFor(() => expect(result.current.admin).toBe(true));
+    expect(operations(spy).map((o) => o.operationName)).toEqual(['Session']);
+
+    unmount();
+    expect(tell()).toBe(true);
+    expect(operations(spy)).toHaveLength(1);
   });
 
   it('remembers the owner from each answer, and only an answer clears it', async () => {

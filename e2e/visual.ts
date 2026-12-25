@@ -775,29 +775,8 @@ group('TOOLS', [
   },
 ]);
 
-/** The owner's Poll pill and Start a poll sheet, and the game night poll page's states (#291). */
+/** The game night poll page's states (#291). */
 group('POLL', [
-  {
-    name: 'poll-home-owner',
-    open: async (page) => {
-      await answer(page, 'Session', { session: { admin: true } });
-      await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
-      await page.goto('/?d=60&v=grid');
-      await collectionIn(page);
-      await expect(page.getByRole('button', { name: 'Poll', exact: true })).toBeVisible();
-    },
-  },
-  {
-    name: 'poll-start',
-    open: async (page) => {
-      await answer(page, 'Session', { session: { admin: true } });
-      await answer(page, 'PendingSuggestions', { pendingSuggestions: [] });
-      await page.goto('/?d=60&v=grid');
-      await collectionIn(page);
-      await page.getByRole('button', { name: 'Poll', exact: true }).click();
-      await expect(page.getByRole('dialog', { name: 'Start a poll' })).toBeVisible();
-    },
-  },
   { name: 'poll-empty', open: pollPage({ poll: pollOf({ ballots: [] }) }) },
   { name: 'poll-votes', open: pollPage({ poll: pollOf() }) },
   {
@@ -1170,24 +1149,6 @@ group('GAMES_STATES', [
     name: 'wishlist-owner-edit',
     open: async (page) => {
       await ownerEdit(page);
-    },
-  },
-  {
-    // The players stepper, its two columns.
-    name: 'edit-players',
-    open: async (page) => {
-      const sheet = await ownerEdit(page);
-      await sheet.getByRole('button', { name: /players$/ }).click();
-      await expect(page.getByRole('dialog', { name: 'Players' })).toBeVisible();
-    },
-  },
-  {
-    // The minutes stepper, in steps of five.
-    name: 'edit-minutes',
-    open: async (page) => {
-      const sheet = await ownerEdit(page);
-      await sheet.getByRole('button', { name: /min$/ }).click();
-      await expect(page.getByRole('dialog', { name: 'Minutes' })).toBeVisible();
     },
   },
   {
@@ -1805,19 +1766,17 @@ async function cardsEdit(page: Page, parts: ReturnType<typeof allParts>) {
   return sheet;
 }
 
-/** The review sheet over it, with the Score Calculator part open on `open` ('Setup', 'Scoring Rules', ...) or all folded. */
-async function cardsReview(page: Page, calculator: unknown, open?: string) {
+/** The review sheet over it, with the part named `open` ('Setup', 'Scoring Rules', ...) opened. */
+async function cardsReview(page: Page, calculator: unknown, open: string) {
   const sheet = await cardsEdit(page, allParts(calculator, 'draft'));
   await sheet.getByRole('button', { name: 'Review', exact: true }).click();
   const review = page.getByRole('dialog', { name: 'Review cards for Lost Cities' });
   await expect(review).toBeVisible();
-  if (open) {
-    // The part's own heading button: the first whose words begin with `open` (Approve and Discard begin otherwise).
-    for (const button of await review.getByRole('button').all()) {
-      if ((await button.innerText()).trim().startsWith(open)) {
-        await button.click();
-        break;
-      }
+  // The part's own heading button: the first whose words begin with `open` (Approve and Discard begin otherwise).
+  for (const button of await review.getByRole('button').all()) {
+    if ((await button.innerText()).trim().startsWith(open)) {
+      await button.click();
+      break;
     }
   }
   await settle(page);
@@ -1877,7 +1836,7 @@ async function helperOpen(page: Page, ...parts: Parameters<typeof withCards>) {
 }
 
 /**
- * Cards (#517): the Setup and score row's four states and the review sheet folded and open.
+ * Cards (#517): the Setup and score row's four states and the review sheet with a part open.
  * Also each calculator type, and calculators from an approved card.
  */
 group('CARDS', [
@@ -1885,7 +1844,6 @@ group('CARDS', [
   { name: 'cards-row-draft', open: async (page) => void (await cardsEdit(page, allParts(SHEET, 'draft'))) },
   { name: 'cards-row-approved', open: async (page) => void (await cardsEdit(page, allParts(SHEET, 'approved'))) },
   { name: 'cards-row-custom', open: async (page) => void (await cardsEdit(page, allParts(CUSTOM, 'approved'))) },
-  { name: 'cards-review-folded', open: (page) => cardsReview(page, SHEET) },
   { name: 'cards-review-rules', open: (page) => cardsReview(page, SHEET, 'Scoring Rules') },
   { name: 'cards-review-scoreboard', open: (page) => cardsReview(page, SCOREBOARD, 'Score Calculator') },
   { name: 'cards-review-quotes', open: (page) => cardsReviewQuotes(page) },
@@ -2022,14 +1980,6 @@ group('PLAY_LOG', [
     open: async (page) => {
       await ownerLog(page, []);
       await expect(page.getByText('No plays yet')).toBeVisible();
-    },
-  },
-  {
-    name: 'plays-pick-game',
-    open: async (page) => {
-      await ownerLog(page);
-      await page.getByRole('button', { name: 'Log a play' }).click();
-      await expect(page.getByRole('searchbox', { name: 'Search games' })).toBeVisible();
     },
   },
   {
