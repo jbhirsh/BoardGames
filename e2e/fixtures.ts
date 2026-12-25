@@ -1,4 +1,12 @@
-import { test as base, expect, type Page, type Request, type Route } from '@playwright/test';
+import {
+  test as base,
+  expect,
+  type BrowserContext,
+  type BrowserContextOptions,
+  type Page,
+  type Request,
+  type Route,
+} from '@playwright/test';
 
 /**
  * Shared spec setup: deterministic stubs, nothing leaves the machine. GraphQL stubs answer by
@@ -236,6 +244,42 @@ function OVERLAY_SCROLLBARS() {
     }).observe(document, { childList: true });
 }
 
+/** What a test holds its pages to, and the contexts of the further pages it made. */
+interface Strays {
+  unexpected: string[];
+  pageErrors: string[];
+  baseURL: string;
+  options: BrowserContextOptions;
+  contexts: BrowserContext[];
+}
+
+const STRAYS = new WeakMap<Page, Strays>();
+
+/** Stubs a page's backend and records what it strays into. */
+async function stubPage(page: Page, { baseURL, unexpected, pageErrors }: Strays): Promise<void> {
+  page.on('pageerror', (err) => {
+    if (!WEBKIT_LOAD_FAILURE.test(err.name)) pageErrors.push(err.message);
+  });
+  await page.addInitScript((id) => {
+    window.localStorage.setItem('wishlist:anonId', id);
+  }, ANON_ID);
+  await page.addInitScript(OVERLAY_SCROLLBARS);
+  await stubBackend(page, baseURL, unexpected);
+}
+
+/**
+ * One more page for a test's `page`, in a context of its own (storage is a context's) and stubbed
+ * alike. What it strays into fails the same test.
+ */
+export async function anotherPage(first: Page): Promise<Page> {
+  const strays = STRAYS.get(first)!;
+  const context = await first.context().browser()!.newContext(strays.options);
+  strays.contexts.push(context);
+  const page = await context.newPage();
+  await stubPage(page, strays);
+  return page;
+}
+
 export const test = base.extend<{ api: ApiStubs; _coverage: void }>({
   // The coverage check's record of each shot (e2e/coverage/record.ts).
   _coverage: [
@@ -247,22 +291,22 @@ export const test = base.extend<{ api: ApiStubs; _coverage: void }>({
     { auto: true },
   ],
   api: [
-    async ({ page, baseURL }, use) => {
-      const unexpected: string[] = [];
-      const pageErrors: string[] = [];
-      page.on('pageerror', (err) => {
-        if (!WEBKIT_LOAD_FAILURE.test(err.name)) pageErrors.push(err.message);
-      });
-      await page.addInitScript((id) => {
-        window.localStorage.setItem('wishlist:anonId', id);
-      }, ANON_ID);
-      await page.addInitScript(OVERLAY_SCROLLBARS);
-      await stubBackend(page, baseURL!, unexpected);
+    async ({ page, baseURL }, use, info) => {
+      const strays: Strays = {
+        unexpected: [],
+        pageErrors: [],
+        baseURL: baseURL!,
+        options: info.project.use as BrowserContextOptions,
+        contexts: [],
+      };
+      STRAYS.set(page, strays);
+      await stubPage(page, strays);
 
-      await use({ unexpected });
+      await use({ unexpected: strays.unexpected });
 
-      expect(unexpected, 'every /api call and operation is stubbed').toEqual([]);
-      expect(pageErrors, 'no uncaught errors in the page').toEqual([]);
+      await Promise.all(strays.contexts.map((c) => c.close()));
+      expect(strays.unexpected, 'every /api call and operation is stubbed').toEqual([]);
+      expect(strays.pageErrors, 'no uncaught errors in the page').toEqual([]);
     },
     { auto: true },
   ],
