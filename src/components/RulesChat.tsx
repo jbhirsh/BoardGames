@@ -524,12 +524,12 @@ export function RulesChatPanel({
           </div>
         ))}
         {fresh && starters.length > 0 && (
-          <div className="flex flex-wrap gap-x-2 gap-y-3" role="group" aria-label="Try asking">
+          <div className="flex flex-col gap-3" role="group" aria-label="Try asking">
             {starters.map((q) => (
               <button
                 key={q}
                 type="button"
-                className={`cursor-pointer rounded-[999px] border border-blue-tint/30 bg-surface px-3 py-1.75 text-left text-[14px] font-medium text-blue hover:not-disabled:bg-blue-bg disabled:cursor-not-allowed disabled:opacity-50 ${tapTargetClass}`}
+                className={`cursor-pointer rounded-[999px] border border-blue-tint/30 bg-surface px-3 py-1.75 text-center text-[14px] font-medium text-blue hover:not-disabled:bg-blue-bg disabled:cursor-not-allowed disabled:opacity-50 ${tapTargetClass}`}
                 onClick={() => void ask(q, false)}
                 disabled={!online}
                 aria-describedby={online ? undefined : statusId}

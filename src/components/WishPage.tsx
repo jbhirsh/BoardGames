@@ -96,7 +96,7 @@ function WishPageFor({ item, pages }: { item: WishlistItem; pages: readonly Wish
                 : 'cursor-pointer border-vote/60 bg-blue-bg text-text hover:bg-blue-tint/12'
             }`}
           >
-            <span className={voted ? 'text-on-fill' : 'text-vote'}>
+            <span className={`flex translate-y-[-0.5px] ${voted ? 'text-on-fill' : 'text-vote'}`}>
               <VoteHeartIcon filled={voted} />
             </span>
             <span className="tabular-nums">

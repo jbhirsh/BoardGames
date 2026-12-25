@@ -17,7 +17,7 @@ import { choiceChipClass, tapTargetClass } from './sharedClasses';
 const boxClass = (on: boolean) =>
   `grid size-6 shrink-0 place-items-center rounded-control border-2 [transition:background_0.15s,border-color_0.15s] [&_svg]:size-2.75 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2 ${on ? 'border-blue-fill bg-blue-fill text-on-fill' : 'border-text3 bg-surface text-transparent'}`;
 const textClass = (on: boolean) =>
-  `min-w-0 text-[14px] leading-[1.4] wrap-break-word ${on ? 'text-text3 line-through' : 'text-text'}`;
+  `relative top-[-0.5px] min-w-0 text-[14px] leading-[1.4] wrap-break-word ${on ? 'text-text3 line-through' : 'text-text'}`;
 
 /** The row of player counts, one chip each: the card's own, or a Card Deck game's. */
 export function CountChips({
