@@ -211,8 +211,8 @@ export default function CardPopup({
           </TintedHeader>
           <div key={name} className={`flex flex-col gap-3 p-5 ${slideClass(turn)}`}>
             <div className="empty:hidden">{extra}</div>
-            <p className="text-[14px] leading-[1.56] text-text2 sm:pr-22">{short}</p>
-            <div className="[&>.detail-section]:mb-3 [&>.detail-section:last-child]:mb-0 sm:[&>.detail-section>:is(p,div)]:pr-22">
+            <p className="text-[14px] leading-[1.56] text-text2 sm:pr-28">{short}</p>
+            <div className="[&>.detail-section]:mb-3 [&>.detail-section:last-child]:mb-0 sm:[&>.detail-section>:is(p,div)]:pr-28">
               <GameDetail sections={detail ?? []} />
               <AwardsSection awards={awards} />
               {children}

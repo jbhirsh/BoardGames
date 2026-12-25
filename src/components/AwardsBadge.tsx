@@ -99,7 +99,7 @@ function AwardTile({ award, win }: { award: Award; win: boolean }) {
         )}
       </span>
       <span className="min-w-0">
-        <span ref={name} className="block overflow-hidden text-[14px] font-bold whitespace-nowrap text-text">
+        <span ref={name} className="block overflow-hidden text-[14px] font-semibold whitespace-nowrap text-text">
           {label}
         </span>
         {!win && <span className="block text-[12px]">{award.result}</span>}

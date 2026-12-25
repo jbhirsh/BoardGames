@@ -55,7 +55,7 @@ const art = (id: string) => ({ url: artPath(id), hash: artFile(id).hash });
 const LAID_OUT: Record<string, string> = {
   'analyze-me':
     'Every round asks one question.\n1. The reader draws a card and reads it aloud.\n2. Everyone writes an answer in secret.\n3. The group votes on who wrote each one.',
-  azul: 'On your turn you take tiles of one colour. Where you take them matters.\n- Factory: The rest go to the centre\n- Centre: The first to take there loses a point',
+  azul: 'On your turn you take tiles of one color. Where you take them matters.\n- Factory: The rest go to the center\n- Center: The first to take there loses a point',
   'ticket-to-ride':
     'On your turn you do **one** thing.\n- Draw train cards\n- Claim a route with matching cards\n- Draw new destination tickets',
   '7-wonders':
