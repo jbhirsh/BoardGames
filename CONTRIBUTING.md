@@ -175,8 +175,8 @@ The CI tooling is shared with fog-and-frontier and sift from
   - PR GIFs, to attach GIFs, from `pr-gif-attach.yml` and from a run by hand. GitHub refuses the
     Actions token for attachments.
 - **The CI app** is a GitHub App on the owner's account, installed here. It has Actions, Pull
-  requests and Issues read and write. It writes the PR's description, and starts the screenshot run.
-  It needs the variable `CI_APP_CLIENT_ID`, and the secret `CI_APP_PRIVATE_KEY` in both the Actions
+  requests, Issues and Commit statuses read and write. It writes the PR's description, starts the
+  screenshot run, and posts the screenshot statuses when the branch rule names it. It needs the variable `CI_APP_CLIENT_ID`, and the secret `CI_APP_PRIVATE_KEY` in both the Actions
   and the Dependabot secrets.
 - **Claude Review, the autofix workflows and the weekly Semgrep autofix** run on the Agent SDK. They
   sign in to the API by workload identity federation. They pass the IDs of a rule in the Anthropic
