@@ -88,7 +88,12 @@ export default function GameEnd({
 }: {
   lines: readonly RuleLine[];
   /** The player count to pick, where the Scoring Rules differ by it: the same choice as the other tabs'. */
-  picker?: { counts: readonly number[]; players: number | null; onChoose: (n: number) => void };
+  picker?: {
+    counts: readonly number[];
+    players: number | null;
+    onChoose: (n: number) => void;
+    lintOk?: string;
+  };
   /** The first Scoring Rules line, from a card that says no points are kept. */
   intro?: string;
   /** What follows the Scoring Rules (the link to open an issue for a calculator a game needs). */
@@ -110,7 +115,7 @@ export default function GameEnd({
       {picker && (
         <div>
           {picker.players === null && <p className="mb-2 text-[14px] text-text2">How many are playing?</p>}
-          <CountChips counts={picker.counts} players={picker.players} onChoose={picker.onChoose} />
+          <CountChips {...picker} />
         </div>
       )}
       {GROUPS.map(({ outcome, title, badge, icon }) => {

@@ -10,6 +10,8 @@ interface Item<K extends string> {
   disabled?: boolean;
   /** The element focus is handed to (`data-focus-target`). */
   focusTarget?: string;
+  /** The layout lint's approved exception for this button, as its `data-lint-ok` mark. */
+  lintOk?: string;
 }
 
 /**
@@ -57,6 +59,7 @@ export default function Segmented<K extends string>({
             aria-label={it.name}
             disabled={it.disabled}
             data-focus-target={it.focusTarget}
+            data-lint-ok={it.lintOk}
             onClick={() => onChange(it.key)}
             className={`relative grid h-7 min-w-8 cursor-pointer place-items-center rounded-md px-2.5 text-[12px] font-semibold [transition:background_0.15s,color_0.15s] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-40 ${tapTargetClass} ${on ? 'active bg-surface text-dark shadow-(--shadow-sm)' : 'text-text3 can-hover:hover:text-text'}`}
           >

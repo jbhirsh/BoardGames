@@ -770,7 +770,16 @@ function RulesPageFor() {
                   lines={rulesHere}
                   picker={
                     ruleCounts?.differ
-                      ? { counts: ruleCounts.counts, players: rulesPlayers, onChoose: choosePlayers }
+                      ? {
+                          counts: ruleCounts.counts,
+                          players: rulesPlayers,
+                          onChoose: choosePlayers,
+                          // Its eight counts share one row, a little under a tap target each.
+                          lintOk:
+                            game.slug === 'analyze-me'
+                              ? 'tap-area: Jess 2026-12-25 kept the player buttons in one row'
+                              : undefined,
+                        }
                       : undefined
                   }
                   score={scorePath ? { to: scorePath, state: cameFromPage(pathname) } : undefined}

@@ -24,10 +24,13 @@ export function CountChips({
   counts,
   players,
   onChoose,
+  lintOk,
 }: {
   counts: readonly number[];
   players: number | null;
   onChoose: (n: number) => void;
+  /** The layout lint's approved exception, as its `data-lint-ok` mark. */
+  lintOk?: string;
 }) {
   return (
     <Segmented
@@ -35,7 +38,7 @@ export function CountChips({
       label="Players"
       value={String(players)}
       onChange={(k) => onChoose(Number(k))}
-      items={counts.map((n) => ({ key: String(n), label: n }))}
+      items={counts.map((n) => ({ key: String(n), label: n, lintOk }))}
     />
   );
 }
