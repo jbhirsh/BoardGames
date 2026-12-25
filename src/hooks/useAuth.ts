@@ -24,6 +24,12 @@ export interface Auth extends AuthState {
  */
 export const OWNER_KEY = 'gameroom:owner';
 
+/**
+ * A window event: the session changed outside this hook, so ask again. The screenshot run's switch
+ * sends it. A hook that heard it cancels it, so the sender knows an answer is coming.
+ */
+export const SESSION_CHANGED = 'gameroom:session-changed';
+
 /** Whether this browser was the owner's at the last check that answered. */
 export const wasOwner = (): boolean => safeStorage.get(OWNER_KEY) === '1';
 
@@ -60,6 +66,15 @@ export function useAuthState({ remembered = false }: { remembered?: boolean } = 
   const refresh = useCallback(async () => {
     setState({ admin: (await readAdmin()) === true, loaded: true });
   }, []);
+
+  useEffect(() => {
+    const again = (event: Event) => {
+      event.preventDefault();
+      void refresh();
+    };
+    window.addEventListener(SESSION_CHANGED, again);
+    return () => window.removeEventListener(SESSION_CHANGED, again);
+  }, [refresh]);
 
   return { ...state, refresh };
 }
