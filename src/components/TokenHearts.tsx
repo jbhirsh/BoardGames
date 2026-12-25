@@ -37,21 +37,26 @@ export default function TokenHearts({
   onSet: (player: number, n: number) => void;
 }) {
   return (
-    <ul className="flex list-none flex-col">
+    <ul className="flex list-none flex-col divide-y divide-border">
       {names.map((name, i) => (
-        <li key={i} className="flex flex-wrap items-center gap-x-2">
-          <span
-            className={`min-w-12 flex-1 text-[16px] font-semibold wrap-anywhere ${TEAM_TEXT[i % TEAM_TEXT.length]}`}
-            data-lint-input
-          >
-            {name}
+        <li key={i} className="flex flex-wrap items-center gap-x-2 py-0.5 first:pt-0 last:pb-0">
+          {/* A name too long to sit beside the hearts moves them to their own line */}
+          <span className="flex max-w-full flex-1 items-center gap-2">
+            {/* One slot on every row once someone has won, so the names stay in line */}
+            {winners.length > 0 && (
+              <span className="flex w-4.5 flex-none translate-y-[0.5px] justify-center">
+                {winners.includes(i) && <ScoreIcon kind="winner" className="size-4.5 text-award-fg" />}
+              </span>
+            )}
+            <span
+              className={`min-w-0 text-[16px] font-semibold wrap-break-word ${TEAM_TEXT[i % TEAM_TEXT.length]}`}
+              data-lint-input
+            >
+              {name}
+            </span>
           </span>
-          {/* The crown's ink sits about half a pixel above its box's middle */}
-          <span className="inline-flex size-4.5 flex-none translate-y-[0.5px] items-center justify-center">
-            {winners.includes(i) && <ScoreIcon kind="winner" className="size-4.5 text-award-fg" />}
-          </span>
           <span
-            className="ml-auto flex max-w-full flex-none flex-wrap justify-end"
+            className="-mr-3 ml-auto flex max-w-full flex-none flex-wrap justify-end"
             role="group"
             aria-label={`${name} has ${tokens[i]} of ${target} tokens`}
           >

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import TokenHearts from '../components/TokenHearts';
 
 // components/TokenHearts.tsx: a row of hearts a player, tapped to set their tokens.
@@ -84,6 +84,16 @@ describe('TokenHearts', () => {
     expect(items[0]!.querySelector('svg.text-award-fg')).not.toBeNull();
     expect(items[1]!.querySelector('svg.text-award-fg')).toBeNull();
     expect(items[2]!.querySelector('svg.text-award-fg')).not.toBeNull();
+  });
+
+  it('keeps a crown slot before every name once someone has won, and none before that', () => {
+    const slot = (name: string) => screen.getByText(name).previousElementSibling;
+    show();
+    expect([slot('Ann'), slot('Bo')]).toEqual([null, null]);
+    cleanup();
+    show({ tokens: [4, 0], winners: [0] });
+    expect(slot('Ann')!.querySelector('svg')).not.toBeNull();
+    expect(slot('Bo')).toBeEmptyDOMElement();
   });
 
   it('colours each name by its place, round again after six', () => {
