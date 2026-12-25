@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router';
 import GameRow from '../components/GameRow';
 import { FilterProvider } from '../context/FilterContext';
 import { AuthContext } from '../context/authContextValue';
-import { quickGame } from './testData';
+import { deckGame, quickGame } from './testData';
 import { stubGraphql } from './helpers/graphqlFetch';
 
 afterEach(() => vi.restoreAllMocks());
@@ -34,5 +34,32 @@ describe('GameRow, for the owner', () => {
     const sheet = await screen.findByRole('dialog', { name: `Edit ${quickGame.name}` });
     expect(within(sheet).getByRole('textbox', { name: 'Name' })).toHaveValue(quickGame.name);
     expect(onToggle).not.toHaveBeenCalled();
+  });
+});
+
+describe('GameRow, the layout lint exception for dots over its cover', () => {
+  const cover = (game: typeof quickGame) => {
+    render(
+      <MemoryRouter>
+        <FilterProvider>
+          <table>
+            <tbody>
+              <GameRow game={game} isOpen={false} onToggle={() => {}} />
+            </tbody>
+          </table>
+        </FilterProvider>
+      </MemoryRouter>,
+    );
+    return document.querySelector('img')!;
+  };
+
+  it('marks the cover when it has pages, as its dots sit over it', () => {
+    expect(cover(deckGame).getAttribute('data-lint-ok')).toBe(
+      'buried: Jess 2026-12-24 kept the page dots sitting over the box art and its arrows',
+    );
+  });
+
+  it('leaves a cover with one page unmarked', () => {
+    expect(cover(quickGame)).not.toHaveAttribute('data-lint-ok');
   });
 });

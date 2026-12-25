@@ -245,7 +245,7 @@ export default function LineEditor({
       <div className="flex gap-2 border-t border-border px-4 py-3">
         <button
           type="button"
-          className={`${sheetQuietClass} flex items-center justify-center gap-2`}
+          className={`${sheetQuietClass} flex items-center justify-center gap-2 [&>svg]:-ml-0.5`}
           aria-label={`Add ${word.toLowerCase()}`}
           onClick={onAdd}
         >

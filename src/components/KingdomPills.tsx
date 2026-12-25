@@ -77,7 +77,7 @@ function Icon({ name, size }: { name: Exclude<IconName, 'card' | 'vp'>; size: nu
       );
     case 'people':
       return (
-        <svg width="18" height="12" viewBox="0 0 24 16" aria-hidden="true" className="block flex-none text-text2">
+        <svg width="18" height="12" viewBox="0 0.6 24 16" aria-hidden="true" className="block flex-none text-text2">
           <circle cx="8" cy="5" r="3" fill="currentColor" />
           <path d="M2 15c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5z" fill="currentColor" />
           <circle cx="17" cy="5.5" r="2.5" fill="currentColor" opacity=".7" />

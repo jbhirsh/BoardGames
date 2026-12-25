@@ -58,6 +58,7 @@ function WishlistRow({
           name={item.name}
           img={item.img}
           artOverlay={<ArtPager pager={pager} />}
+          paged={pager.pages > 1}
           edit={<CardEditButton name={item.name} target={() => fromWishlist(item)} />}
           players={item.players}
           dur={item.dur}

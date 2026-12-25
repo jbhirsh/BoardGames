@@ -26,6 +26,7 @@ export default function PopupPager({ pager, footDots = false }: { pager: PagerCo
         <button
           type="button"
           className={`${arrowClass} left-3`}
+          data-lint-ok="buried: Jess 2026-12-24 kept the page dots sitting over the box art and its arrows"
           aria-label={`Previous: ${label(pager, at - 1)}`}
           onClick={() => go(at - 1)}
         >
@@ -48,6 +49,7 @@ export default function PopupPager({ pager, footDots = false }: { pager: PagerCo
         <button
           type="button"
           className={`${arrowClass} right-3`}
+          data-lint-ok="buried: Jess 2026-12-24 kept the page dots sitting over the box art and its arrows"
           aria-label={`Next: ${label(pager, at + 1)}`}
           onClick={() => go(at + 1)}
         >

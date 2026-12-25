@@ -227,8 +227,7 @@ export default function WriteUpSheet({
           </div>
           <div className={sheetBodyClass} role="region" aria-label="Sections">
             <p className={sheetIntroClass}>
-              Drafted from the rulebook and the description. Only you see it: check every line, then publish it to show
-              it on the card.
+              Drafted from the rulebook and description. Check every line, then publish it.
             </p>
             {sections.map((section, i) => (
               <fieldset key={i} className={sectionBoxClass} disabled={busy !== null}>

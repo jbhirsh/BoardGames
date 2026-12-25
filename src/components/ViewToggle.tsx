@@ -9,6 +9,7 @@ export default function ViewToggle() {
   return (
     <Segmented
       label="View"
+      lintOk="same-size: Jess 2026-12-24 kept the grid and list toggle narrower than the switch beside it"
       value={view}
       onChange={(v) => dispatch({ type: 'SET_VIEW', payload: v })}
       items={[

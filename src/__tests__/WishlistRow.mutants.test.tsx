@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import WishlistRow from '../components/WishlistRow';
 import { FilterProvider } from '../context/FilterContext';
 import { GamesFixture } from './helpers/GamesFixture';
+import type { WishFamily } from '../hooks/useWishPager';
 import type { WishlistItem } from '../data/types';
 
 const base: WishlistItem = {
@@ -24,7 +25,7 @@ const base: WishlistItem = {
   awards: [],
 };
 
-function renderRow(item: WishlistItem) {
+function renderRow(item: WishlistItem, family?: WishFamily) {
   return render(
     <MemoryRouter>
       <GamesFixture>
@@ -33,6 +34,7 @@ function renderRow(item: WishlistItem) {
             <tbody>
               <WishlistRow
                 item={item}
+                family={family}
                 voteCount={0}
                 voted={false}
                 onVote={() => {}}
@@ -65,5 +67,22 @@ describe('WishlistRow, the base game it needs', () => {
     renderRow({ ...base, expands: 'Catan', expandsKind: 'version' });
     expect(rowText()).not.toContain('Needs');
     expect(rowText()).toContain('More of it.');
+  });
+});
+
+describe('WishlistRow, the layout lint exception for dots over its cover', () => {
+  const item = { ...base, img: '/images/dice-row.webp' };
+  const cover = () => document.querySelector('img')!;
+
+  it('marks the cover when its family has pages, as its dots sit over it', () => {
+    renderRow(item, { pages: [item, { ...item, id: 'more', name: 'More Dice' }], counts: {}, myVotes: new Set() });
+    expect(cover().getAttribute('data-lint-ok')).toBe(
+      'buried: Jess 2026-12-24 kept the page dots sitting over the box art and its arrows',
+    );
+  });
+
+  it('leaves a cover with one page unmarked', () => {
+    renderRow(item);
+    expect(cover()).not.toHaveAttribute('data-lint-ok');
   });
 });
