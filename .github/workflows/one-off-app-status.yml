@@ -1,0 +1,33 @@
+# One-off for jbhirsh/ci#435, never for main. The CI app posts both screenshot statuses once,
+# on this branch's commit. The branch rule then offers the app as their source.
+name: One-off app status
+
+on:
+  push:
+    branches: [claude/ci-435-app-first-status]
+
+permissions: {}
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Sign in to the CI app
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+          permission-statuses: write
+
+      - name: Post the two statuses
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP: ${{ steps.app.outputs.app-slug }}
+        run: |
+          echo "App: $APP"
+          for context in "Visual Shots (Playwright)" "Visual changes"; do
+            gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=success \
+              -f context="$context" -f description="One-off: lists the CI app as a source" --silent
+          done
