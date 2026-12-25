@@ -48,10 +48,25 @@ const BOOKS = new Map(
 /** A game's art as the answer names it. */
 const art = (id: string) => ({ url: artPath(id), hash: artFile(id).hash });
 
+/**
+ * First sections that hold what a description can draw (#697): steps, labels, bullets and bold words, and a table.
+ * They are on the games whose pop-ups the coverage crawl opens, so its shots show each. Made up.
+ */
+const LAID_OUT: Record<string, string> = {
+  'analyze-me':
+    'Every round asks one question.\n1. The reader draws a card and reads it aloud.\n2. Everyone writes an answer in secret.\n3. The group votes on who wrote each one.',
+  azul: 'On your turn you take tiles of one colour. Where you take them matters.\n- Factory: The rest go to the centre\n- Centre: The first to take there loses a point',
+  'ticket-to-ride':
+    'On your turn you do **one** thing.\n- Draw train cards\n- Claim a route with matching cards\n- Draw new destination tickets',
+  '7-wonders':
+    'Three ages play the same way.\n| Age | Pass | Victory |\n| I | Left | 1 |\n| II | Right | 3 |\n| III | Left | 5 |',
+};
+
 /** The seed's collection, as the API answers it, with its files. Its group and kind are plain strings to TypeScript; the API holds them to the app's lists. */
 const COLLECTION: AnsweredGame[] = (seed.collection as AnsweredGame[]).map((g) => ({
   ...g,
   art: art(g.id),
+  detail: g.detail.map((s, i) => (i === 0 && LAID_OUT[g.id] ? { ...s, body: LAID_OUT[g.id] } : s)),
   // The seed's games inside one have no keywords of their own: they take their game's.
   subgames: g.subgames.map((s) => ({ ...s, keywords: s.keywords ?? [] })),
   rulebooks: g.rulebooks.map((r) => {

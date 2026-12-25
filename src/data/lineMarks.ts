@@ -1,13 +1,13 @@
 /**
- * The marks in a rule card line (#696), as the page, the review sheet and the editor read them. A
- * line is plain text, never run as HTML.
+ * The marks in a rule card line (#696) or a description's section (#697). Plain text, never run
+ * as HTML. The page, the review sheet and the editor read them.
  *
  * - `**First round.**` is bold.
  * - `**5**` or `**6th**` changes with the player count, so it is blue. A setup line stores
  *   `{ n: '5' }`, and the editor shows `{5}`.
  * - `{pick}` links to the first-player picker. `{pick: Choose a Hero}` gives the link its own words.
  *
- * A line for every count loses its number marks first (`plainRule`, `setupCardOf`). Pure.
+ * A line for every count loses its number marks first (`plainRule`, `setupCardOf`).
  */
 
 /** A number alone, as a mark holds it: 5, 6th, 1,000, 2–3, +2, $5, 4+, 50%. */

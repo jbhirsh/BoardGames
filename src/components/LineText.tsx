@@ -7,6 +7,22 @@ interface Look {
   strong: string;
   /** What draws `{pick}`: the page's link to the first-player picker, else its words. */
   pick?: (words: string) => ReactNode;
+  /** Words to mark in the plain text, for the owner to check. */
+  flags?: readonly string[];
+}
+
+/** Plain words with each flagged one in a mark. */
+function Marked({ text, flags }: { text: string; flags: readonly string[] }) {
+  const escaped = flags.map((f) => f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return text.split(new RegExp(`(${escaped.join('|')})`)).map((part, i) =>
+    flags.includes(part) ? (
+      <mark key={i} className="inline-block rounded-sm bg-warn-bg px-1 text-warn-fg">
+        {part}
+      </mark>
+    ) : (
+      part
+    ),
+  );
 }
 
 /** Words with their marks drawn: bold, and in blue a number the player count changes. */
@@ -19,13 +35,13 @@ function Words({ text, look }: { text: string; look: Look }) {
         </b>
       );
     const words = run.kind === 'pick' && look.pick ? <Fragment key={i}>{look.pick(run.text)}</Fragment> : run.text;
-    return run.bold ? (
-      <b key={i} className={look.strong}>
-        {words}
-      </b>
-    ) : (
-      words
-    );
+    if (run.bold)
+      return (
+        <b key={i} className={look.strong}>
+          {words}
+        </b>
+      );
+    return look.flags?.length && run.kind === 'plain' ? <Marked key={i} text={run.text} flags={look.flags} /> : words;
   });
 }
 
@@ -98,12 +114,17 @@ function Block({ lead, block, look }: { lead: string; block: HowtoBlock; look: L
 }
 
 /**
- * A rule card line as every card draws it (#696). It uses `howtoLayout` for its layout and
- * `lineMarks` for its marks. A list is a block, so never put one in a `span`, `p` or button.
+ * A rule card line (#696) or a section of a game's description (#697). `howtoLayout` gives its
+ * layout and `lineMarks` its marks. A list is a block, so never put one in a `span`, `p` or button.
  */
-export default function LineText({ text, dim, pick }: { text: string; dim?: boolean; pick?: Look['pick'] }) {
+export default function LineText({
+  text,
+  dim,
+  pick,
+  flags,
+}: { text: string; dim?: boolean } & Pick<Look, 'pick' | 'flags'>) {
   const { lead, block } = howtoLayout(text);
-  const look = { strong: dim ? 'font-semibold' : 'font-semibold text-text', pick };
+  const look = { strong: dim ? 'font-semibold' : 'font-semibold text-text', pick, flags };
   return (
     <>
       <Words text={lead} look={look} />

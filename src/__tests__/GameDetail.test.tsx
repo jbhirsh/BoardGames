@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import GameDetail from '../components/GameDetail';
 
 const sections = [
@@ -26,6 +26,40 @@ describe('GameDetail', () => {
       'Everyone gets a secret role.',
       'Ten minutes, then play again.',
     ]);
+  });
+
+  it('draws bold words, a list, steps and a table in a section, as the rule cards do', () => {
+    const body = (heading: string, text: string) => ({ heading, body: text });
+    render(
+      <GameDetail
+        sections={[
+          body('Bold', 'You **score** at the end.'),
+          body('List', 'On a turn:\n- Draw a card\n- Play a card'),
+          body('Labels', '- Forest: Gain food\n- Wetland: Draw cards'),
+          body('Steps', '1. Give a clue\n2. Guess'),
+          body('Lines', 'First thing.\nSecond thing.'),
+          body('Table', 'Two ages:\n| Age | Points |\n| I | 1 |'),
+        ]}
+      />,
+    );
+    const section = (name: string) => within(screen.getByRole('heading', { name }).parentElement!);
+    expect(section('Bold').getByText('score').tagName).toBe('B');
+    expect(section('List').getByText('On a turn:')).toHaveClass('text-[14px]', 'leading-[1.62]');
+    expect(
+      section('List')
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Draw a card', 'Play a card']);
+    expect(
+      section('Labels')
+        .getAllByRole('term')
+        .map((t) => t.textContent),
+    ).toEqual(['Forest', 'Wetland']);
+    expect(section('Steps').getByRole('list').tagName).toBe('OL');
+    expect(section('Table').getByRole('table', { name: 'Two ages:' })).toBeInTheDocument();
+    expect(section('Lines').getByText('Second thing.').tagName).toBe('P');
+    // A list, a table or a second paragraph can't sit in a paragraph.
+    expect(document.querySelector('p :is(p, ul, ol, dl, table)')).toBeNull();
   });
 
   it('shows the words as text, never as markup', () => {

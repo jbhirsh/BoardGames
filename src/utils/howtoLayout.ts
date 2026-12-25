@@ -1,5 +1,6 @@
 /**
- * Rule card line layout (setup, scoring, How to play) from plain text prefixes:
+ * Layout of a rule card line (setup, scoring, How to play) or a description's section, from plain
+ * text prefixes:
  *
  * - `1.` numbered steps;
  * - `- Label: text` a label table, bare `- ` bullets;

@@ -52,7 +52,7 @@ interface HouseRule {
   text: string;
 }
 
-/** A long write-up (`detail`) section: heading and plain paragraph, shown by More and open rows. */
+/** A long write-up (`detail`) section: heading and body, shown by More and open rows. `LineText` draws the body's marks. */
 export interface DetailSection {
   heading: string;
   body: string;

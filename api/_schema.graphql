@@ -458,7 +458,7 @@ type SubGame {
   art: Art
 }
 
-"One section of a write-up: a heading over a paragraph of plain text."
+"One section of a write-up: a heading over its body, plain text that can end in a list."
 type DetailSection {
   heading: String!
   body: String!
