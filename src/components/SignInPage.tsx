@@ -169,7 +169,7 @@ export default function SignInPage() {
     panel = (
       <>
         {error}
-        <p className={signInStatusClass} role="status">
+        <p className={`first:-mt-1.25 ${signInStatusClass}`} role="status">
           You're signed in as the owner on this browser.
         </p>
         <div className={`mt-3 ${stackClass}`}>
@@ -204,7 +204,7 @@ export default function SignInPage() {
     panel = (
       <>
         {error}
-        <p className={signInStatusClass} role="status">
+        <p className={`first:-mt-1.25 ${signInStatusClass}`} role="status">
           You're signed in as {email}, which isn't the owner's account, so the site works as it does for everyone. To
           sign in as the owner, sign out and choose the owner's Google account.
         </p>
@@ -227,7 +227,7 @@ export default function SignInPage() {
             {busy === 'passkey' ? 'Signing in…' : 'Sign in with a passkey'}
           </button>
         </div>
-        <p className={`mt-3 ${signInStatusClass}`}>
+        <p className={`mt-3 last:-mb-1.25 ${signInStatusClass}`}>
           These controls are the owner's: any other account signs in to nothing extra. A passkey works once you've added
           one on this device.
         </p>
