@@ -27,6 +27,15 @@ export default function PollAddedCard({
       keywords={[]}
       art={entry.img}
       awards={entry.awards}
+      // The awards sticker leaves less room above the card's contents than below them.
+      rootProps={
+        entry.awards.length
+          ? {
+              'data-lint-ok':
+                'padded: Jess 2026-12-25 chose "Keep it there" for the awards sticker overlapping a game night card corner',
+            }
+          : undefined
+      }
       Heading="h2"
       short={entry.addedBy ? `Added by ${entry.addedBy}` : ''}
       footerActions

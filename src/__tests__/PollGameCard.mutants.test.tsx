@@ -52,6 +52,25 @@ describe('PollGameCard vote button', () => {
   });
 });
 
+describe("an added game's awards sticker", () => {
+  const added = (awards: PollEntry['awards']) =>
+    render(
+      <MemoryRouter>
+        <FilterProvider>
+          <PollAddedCard entry={{ ...entry, awards }} voters={[]} ticked={false} onTick={() => {}} />
+        </FilterProvider>
+      </MemoryRouter>,
+    ).container.querySelector('.game-card');
+
+  it("carries the layout lint's approved exception only where there is a sticker", () => {
+    expect(added([{ name: 'Kennerspiel', result: 'Winner' }])).toHaveAttribute(
+      'data-lint-ok',
+      expect.stringMatching(/^padded: /),
+    );
+    expect(added([])).not.toHaveAttribute('data-lint-ok');
+  });
+});
+
 describe('PollGameCard difficulty', () => {
   it("shows the game's own on its first page and none on a version's page", () => {
     card();
