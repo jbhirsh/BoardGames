@@ -51,7 +51,7 @@ export default function PotatoPanel({ sound, random, timerHref, onPicked }: Pane
           >
             {ended ? 'Boom!' : state === 'running' ? 'The potato is baking…' : 'Start'}
           </button>
-          <div className="absolute inset-x-0 top-[calc(50%+112px)] bottom-0 flex flex-col items-center justify-center gap-1 pt-[14.5px] text-center">
+          <div className="absolute inset-x-0 top-[calc(50%+99px)] bottom-0 flex flex-col items-center gap-1 text-center">
             <b className="text-[16px]" role="status">
               {state === 'idle' ? 'Ready when you are' : ended ? 'Time’s up' : 'Timer is running…'}
             </b>

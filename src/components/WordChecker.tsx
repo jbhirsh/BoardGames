@@ -50,7 +50,7 @@ const verdictClasses: Record<Verdict['status'], string> = {
 // A line under the badge.
 const noteClass = 'mx-0.5 mt-2 text-[12px] leading-normal text-text2';
 // What the box says before there is an answer, and while it comes.
-const emptyClass = 'px-5 py-10 text-center text-[14px] text-text3';
+const emptyClass = 'px-5 py-8 text-center text-[14px] text-text3';
 
 export default function WordChecker() {
   const [input, setInput] = useState('');
