@@ -59,6 +59,8 @@ const answers = (over: Handlers = {}) => stubGraphql({ Poll: () => ({ poll: poll
 
 const header = () => document.querySelector('header') as HTMLElement;
 const lead = () => header().querySelector('.text-award-fg');
+// The loading rows are a status too, a busy one.
+const findLeader = () => screen.findByRole('status', { busy: false });
 
 describe('the poll page, exactly', () => {
   it('writes the leader into the header, tied or not, in the singular for one vote', async () => {
@@ -73,19 +75,19 @@ describe('the poll page, exactly', () => {
       }),
     });
     renderPage();
-    await screen.findByRole('status');
+    await findLeader();
     expect(lead()?.textContent).toBe(`🏆 ${second.name} · ${third.name} tied with 1 vote`);
     expect(screen.getByRole('status').textContent).toBe(`🏆${second.name} · ${third.name} tied with 1 vote`);
     cleanup();
     answers({ Poll: () => ({ poll: poll({ ballots: [{ name: 'Sam', picks: [second.slug] }] }) }) });
     renderPage();
-    await screen.findByRole('status');
+    await findLeader();
     expect(lead()?.textContent).toBe(`🏆 ${second.name} leads with 1 vote`);
     expect(screen.getByRole('status').textContent).toBe(`🏆${second.name} leads with 1 vote`);
     cleanup();
     answers();
     renderPage();
-    await screen.findByRole('status');
+    await findLeader();
     expect(lead()?.textContent).toBe(`🏆 ${second.name} leads with 2 votes`);
     expect(screen.getByRole('status').textContent).toBe(`🏆${second.name} leads with 2 votes`);
   });
