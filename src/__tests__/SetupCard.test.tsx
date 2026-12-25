@@ -312,6 +312,13 @@ describe('the setup card on the rules page', () => {
     expect(document.body).toHaveFocus();
   });
 
+  it('hands focus to the Rule Helper button when picking the count takes the picker away', () => {
+    // Catan's card asks for a count, so the helper opens on the picker.
+    renderRules('/rules/catan');
+    fireEvent.click(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '3' }));
+    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toHaveFocus();
+  });
+
   it('leaves focus alone when something else has it as the count is picked', () => {
     renderRules('/rules/bananagrams?p=4');
     fireEvent.click(setupButton());
