@@ -23,6 +23,7 @@ export default function Segmented<K extends string>({
   label,
   fill = false,
   radio = false,
+  lintOk,
 }: {
   items: readonly Item<K>[];
   /** The chosen one; a list is independent toggles, `onChange` getting the flipped key. */
@@ -33,11 +34,14 @@ export default function Segmented<K extends string>({
   fill?: boolean;
   /** A choice that is exactly one of several (radio roles) rather than a set of toggles. */
   radio?: boolean;
+  /** The layout lint's approved exception, as its `data-lint-ok` mark. */
+  lintOk?: string;
 }) {
   return (
     <div
       role={radio ? 'radiogroup' : 'group'}
       aria-label={label}
+      data-lint-ok={lintOk}
       className={`gap-1 rounded-control border border-border bg-bg2 p-0.5 ${fill ? 'grid' : 'flex w-max'}`}
       style={fill ? { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` } : undefined}
     >

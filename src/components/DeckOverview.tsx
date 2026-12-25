@@ -17,7 +17,7 @@ export default function DeckOverview({ game, arrival }: { game: Game; arrival: u
       <title>{`${game.name} · The Game Room`}</title>
       <PageHeader
         title={game.name}
-        desc={game.short}
+        desc={<span data-lint-ok="line-length: Jess 2026-12-24 kept the long lines on Card Deck">{game.short}</span>}
         art={game}
         pills={
           <FactPills players={game.players} dur={game.dur} difficulty={<DifficultyMeta item={game} bars labelled />} />
@@ -34,7 +34,12 @@ export default function DeckOverview({ game, arrival }: { game: Game; arrival: u
             >
               <span className="min-w-0 flex-1">
                 <span className="block text-[16px] leading-[1.3] font-bold text-dark">{g.name}</span>
-                <span className="mt-0.5 line-clamp-2 block text-[14px] leading-[1.3] text-text2">{g.short}</span>
+                <span
+                  className="mt-0.5 line-clamp-2 block text-[14px] leading-[1.3] text-text2"
+                  data-lint-ok="line-length: Jess 2026-12-24 kept the long lines on Card Deck"
+                >
+                  {g.short}
+                </span>
                 <span className="mt-1 block text-[12px] text-text3">
                   {g.players} players · {g.dur}
                 </span>

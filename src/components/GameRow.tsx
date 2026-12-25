@@ -43,6 +43,7 @@ function GameRow({ game, isOpen, onToggle: toggleRow }: Props) {
           name={shown.name}
           img={pageArt(game, cur)}
           artOverlay={<ArtPager pager={pager} />}
+          paged={pager.pages > 1}
           edit={<CardEditButton name={game.name} target={() => fromGame(game, cur)} />}
           players={shown.players}
           dur={shown.dur}

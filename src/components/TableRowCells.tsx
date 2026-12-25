@@ -17,6 +17,8 @@ interface CellsProps {
   name: string;
   /** Controls over the art (a game's version pager). */
   artOverlay?: ReactNode;
+  /** Whether the cover has pages, so its dots and arrows sit over it. */
+  paged?: boolean;
   /** The box art, 52px left of the name, with the honours' mark on its corner; a wishlist entry has none. */
   img?: string;
   /** The owner's pencil, over the art's corner. */
@@ -57,6 +59,7 @@ export default function TableRowCells({
   name,
   img,
   artOverlay,
+  paged,
   edit,
   players,
   dur,
@@ -93,6 +96,11 @@ export default function TableRowCells({
                 src={img}
                 alt=""
                 loading="lazy"
+                data-lint-ok={
+                  paged
+                    ? 'buried: Jess 2026-12-24 kept the page dots sitting over the box art and its arrows'
+                    : undefined
+                }
               />
               <ListBadge itemName={name} awards={awards} onOpen={onToggle} />
               {edit}

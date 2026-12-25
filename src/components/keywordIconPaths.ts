@@ -18,7 +18,7 @@ export const KEYWORD_ICON_PATHS: Record<KeywordId, string> = {
   cooperative: '<circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/>',
   team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14c2 .6 3.3 2.5 3.5 6"/>',
   party: '<path d="m4 20 4-11 7 7zM13 4v2M18 7l-1.5 1.5M20 12h-2M9 4v0"/>',
-  adult: '<path d="M8 3h8l-1 7a3 3 0 0 1-6 0zM12 13v8M8 21h8"/>',
+  adult: '<path d="M5 3h14l-1 5a6 6 0 0 1-12 0zM12 14v7M8 21h8"/>',
   active: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
   creative:
     '<path d="M12 3a9 9 0 0 0 0 18c1.500 0 2-1 2-2 0-1.500-1-2-1-3s1-2 2.500-2H18a3 3 0 0 0 3-3 9 9 0 0 0-9-8zM7.500 11h.01M10 7.500h.01M14.500 7.500h.01"/>',
