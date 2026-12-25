@@ -159,7 +159,7 @@ export default function WheelPanel({
           </svg>
         </div>
         {/* The result's line is always there, so a winner never pushes the buttons down. */}
-        <b className="flex h-6 items-center justify-center text-center text-[16px]" role="status">
+        <b className="-my-1 flex h-6 items-center justify-center text-center text-[16px]" role="status">
           {words}
         </b>
         {/* Before a pick, Spin is full-size; after, timer games get the compact pair. */}
