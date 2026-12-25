@@ -40,7 +40,7 @@ const item: WishlistItem = {
 };
 const target = (over: Partial<EditTarget> = {}): EditTarget => ({ ...fromWishlist(item), ...over });
 
-const sections = [{ heading: 'The Idea', body: 'Tiles.', unsourced: [] }];
+const sections = [{ heading: 'The Idea', body: 'Tiles.', unsourced: [], tooLong: [] }];
 const draftAnswer = { writeUpDraft: { gameId: 'azul', createdAt: 1, sections } };
 const run = (state: string, jobs: { name: string; state: string; summary?: string }[] = []) => ({
   available: true,

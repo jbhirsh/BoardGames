@@ -13,8 +13,8 @@ import { gqlError, operations, stubGraphql, type Handlers } from './helpers/grap
 expect.extend(matchers);
 
 const DRAFT: DraftSection[] = [
-  { heading: 'The Idea', body: 'You are a jewel thief at a masquerade.', unsourced: [] },
-  { heading: 'How It Plays', body: 'Move guests, pick up gems, in 7 rounds.', unsourced: ['gems', '7'] },
+  { heading: 'The Idea', body: 'You are a jewel thief at a masquerade.', unsourced: [], tooLong: [] },
+  { heading: 'How It Plays', body: 'Move guests, pick up gems, in 7 rounds.', unsourced: ['gems', '7'], tooLong: [] },
 ];
 
 function renderSheet(handlers: Handlers = {}, { edit = true }: { edit?: boolean } = {}) {
@@ -198,7 +198,7 @@ describe('WriteUpSheet', () => {
   });
 
   it('drafts again in place, keeping the sheet open, and passes the new draft on', async () => {
-    const next = [{ heading: 'Again', body: 'A second go.', unsourced: [] }];
+    const next = [{ heading: 'Again', body: 'A second go.', unsourced: [], tooLong: [] }];
     let finish: (() => void) | undefined;
     const { onRedrafted } = renderSheet({
       DraftWriteUp: () =>
@@ -347,8 +347,15 @@ describe('WriteUpSheet, the text as the card shows it', () => {
     render(<WriteUpSheet gameId="suspicion" name="Suspicion" draft={sections} {...props} {...callbacks} />);
     return { spy, ...callbacks, body: within(sheet()).getByRole('heading', { level: 3 }).parentElement! };
   }
-  const one = (body: string, unsourced: string[] = []): DraftSection[] => [{ heading: 'Rules', body, unsourced }];
+  const one = (body: string, unsourced: string[] = []): DraftSection[] => [
+    { heading: 'Rules', body, unsourced, tooLong: [] },
+  ];
   const section = () => within(sheet()).getByRole('heading', { level: 3 }).parentElement as HTMLElement;
+
+  it('says what in a section is over a writing limit', () => {
+    read([{ heading: 'Rules', body: 'Text.', unsourced: [], tooLong: ['23 words, over 20'] }]);
+    expect(within(sheet()).getByText('23 words, over 20')).toBeInTheDocument();
+  });
 
   it('draws a section as the pop-up will: bold words, a list and a table', () => {
     const body = 'On a turn you **draw** once:\n- Card: from the deck\n- Tile: from the bag';

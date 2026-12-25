@@ -179,11 +179,13 @@ export const LOST_CITIES_DRAFT = [
     heading: 'The Expeditions',
     body: 'Two players race to fund expeditions to five lost cities, laying cards in rising order. Every card you play is one your rival can no longer use, and every card you hold back may never come again.',
     unsourced: [],
+    tooLong: ['23 words, over 20'],
   },
   {
     heading: 'Commit or Hold Back',
     body: 'An expedition costs points before it pays them, so starting one late can sink you. Reiner Knizia’s tension builds to the last card: it is quick, tense and endlessly replayable.',
     unsourced: ['Reiner', 'Knizia'],
+    tooLong: [],
   },
 ];
 

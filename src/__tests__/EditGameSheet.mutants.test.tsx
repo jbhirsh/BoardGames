@@ -136,7 +136,7 @@ describe('EditGameSheet generated short line', () => {
         draftWriteUp: {
           gameId: 'root',
           createdAt: 1,
-          sections: [{ heading: 'The Idea', body: 'War.', unsourced: [] }],
+          sections: [{ heading: 'The Idea', body: 'War.', unsourced: [], tooLong: [] }],
           short: line,
           shortNote: null,
         },

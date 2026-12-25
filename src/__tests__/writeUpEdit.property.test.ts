@@ -15,7 +15,12 @@ const typed = fc.oneof(
   fc.stringMatching(/^[a-z ]{995,1005}$/),
 );
 const sections = fc.array(
-  fc.record({ heading: typed, body: typed, unsourced: fc.array(fc.string(), { maxLength: 2 }) }),
+  fc.record({
+    heading: typed,
+    body: typed,
+    unsourced: fc.array(fc.string(), { maxLength: 2 }),
+    tooLong: fc.array(fc.string(), { maxLength: 0 }),
+  }),
   { maxLength: 7 },
 );
 
@@ -37,7 +42,7 @@ describe('flagsStillThere, for any section and flags', () => {
   it('never throws, and keeps exactly the flags still in the section, in their order', () => {
     fc.assert(
       fc.property(fc.string(), fc.string(), fc.array(fc.string(), { maxLength: 6 }), (heading, body, unsourced) => {
-        const kept = flagsStillThere({ heading, body, unsourced });
+        const kept = flagsStillThere({ heading, body, unsourced, tooLong: [] });
         const text = `${heading}\n${body}`;
         expect(kept).toEqual(unsourced.filter((word) => text.includes(word)));
         for (const word of kept) expect(text).toContain(word);
@@ -54,7 +59,9 @@ describe('flagsStillThere, for any section and flags', () => {
         fc.string(),
         fc.string(),
         (before, word, after, heading) => {
-          expect(flagsStillThere({ heading, body: `${before}${word}${after}`, unsourced: [word] })).toEqual([word]);
+          expect(
+            flagsStillThere({ heading, body: `${before}${word}${after}`, unsourced: [word], tooLong: [] }),
+          ).toEqual([word]);
         },
       ),
     );

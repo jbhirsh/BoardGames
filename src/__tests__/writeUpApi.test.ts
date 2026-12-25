@@ -393,10 +393,19 @@ describe('the write-up operations called on their own', () => {
       gameId: 'azul',
       createdAt: 7,
       sections: [
-        { ...SECTIONS[0], unsourced: ['2018'] },
-        { ...SECTIONS[1], unsourced: [] },
+        { ...SECTIONS[0], unsourced: ['2018'], tooLong: [] },
+        { ...SECTIONS[1], unsourced: [], tooLong: [] },
       ],
     });
+  });
+
+  it('notes what in a stored draft is over a writing limit', async () => {
+    await withCollection();
+    const db = await api.db();
+    const long = [{ heading: 'Long', body: `${'Go '.repeat(20)}go.` }];
+    await db.insert(writeUpDrafts).values({ gameId: 'azul', sections: long, unsourced: [[]], createdAt: 7 });
+    const draft = await writeUpDraft({ db: async () => db }, 'azul');
+    expect(draft!.sections[0]!.tooLong).toEqual(['21 words, over 20']);
   });
 
   it('publish answers 409, changing nothing, when the game is moved after it was read', async () => {

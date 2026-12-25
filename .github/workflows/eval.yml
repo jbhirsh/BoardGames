@@ -89,8 +89,8 @@ jobs:
           api/_lib/rulesAssistant.ts api/_db/rulesText.ts eval/ask.ts eval/grading.ts eval/golden-set.json eval/judge.ts eval/plan.ts
           >> "$GITHUB_OUTPUT"
 
-      # The write-up drafts: the drafting module, the prompt inputs (rulebook text, rows, write-ups,
-      # rulebook choice), judge prompt and settings.
+      # The write-up drafts: the drafting module and its writing check. Also the prompt inputs (rulebook
+      # text, rows, write-ups, rulebook choice), judge prompt and settings.
       - name: Decide whether the write-up eval is relevant
         id: writeup
         env:
@@ -106,8 +106,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           node .github/scripts/eval-should-grade.mjs
-          eval/write-up eval/judge.ts eval/plan.ts api/_lib/writeUp.ts api/_db/rulesText.ts
-          test-fixtures/game-room.fixture.json
+          eval/write-up eval/judge.ts eval/plan.ts api/_lib/writeUp.ts api/_lib/writingCheck.ts api/_lib/proseRules.ts
+          api/_db/rulesText.ts test-fixtures/game-room.fixture.json
           >> "$GITHUB_OUTPUT"
 
       # Tool suggestions: the asking module, writeUp.ts (its source base), prompt inputs, judge.
@@ -150,7 +150,7 @@ jobs:
           node .github/scripts/eval-should-grade.mjs
           eval/cards api/_lib/cardDraft.ts api/_lib/cardSentences.ts api/_lib/cardCoverage.ts api/_lib/cardSources.ts
           api/_lib/cardBacks.ts api/_lib/cardBodies.ts api/_lib/cardNumbers.ts api/_lib/cardText.ts
-          api/_lib/cardWriting.ts api/_lib/proseRules.ts api/_lib/writeUp.ts eval/plan.ts
+          api/_lib/writingCheck.ts api/_lib/proseRules.ts api/_lib/writeUp.ts eval/plan.ts
           >> "$GITHUB_OUTPUT"
 
       # Claude runs on the owner's plan first (eval/plan.ts). Past that, the API uses the evals' own

@@ -20,10 +20,10 @@ import { COVERAGE_PROMPT_TOKENS, coverageBlock, tokensOf, uncitedSentences, type
 import { figuresOfText, missingFigure } from './cardNumbers.ts';
 import { numberedBook, pageChunks, QUOTE_CHARS_MAX, quoteAcross, quoteOf, sentencePages } from './cardSentences.ts';
 import { SOURCES_MAX } from './cardSources.ts';
-import { textProblem, TIMEOUT_ERROR } from './cardText.ts';
-import { writingProblems } from './cardWriting.ts';
-import { isTimedOut, replyOf, type DraftReply, type WriteUpSource } from './writeUp.ts';
+import { textProblem } from './cardText.ts';
+import { isTimedOut, replyOf, timeBudget, type DraftReply, type WriteUpSource } from './writeUp.ts';
 import { DraftRefused } from './writeUpRun.ts';
+import { afterChecks, checkTool, CHECKS_MAX, writingReport } from './writingCheck.ts';
 import {
   DRAFT_KINDS,
   HOWTO_SECTIONS,
@@ -310,45 +310,13 @@ export const CARD_TOOLS: Anthropic.Tool[] = (Object.keys(SCHEMAS) as DraftKind[]
   strict: true,
 }));
 
-/** How many times Claude may have a part's lines checked before it saves the part. */
-const CHECKS_MAX = 2;
-
 /**
  * The writing check as a tool (#696), so Claude can test a line it shortened. Sent every time, as
  * other tools would miss the rulebooks' cache. Only a review's ask names it.
  */
-export const CHECK_TOOL: Anthropic.Tool = {
-  name: 'check_writing',
-  description:
-    'Says which of the lines given have a sentence over the writing limits, and what to do about each. Only for checking the lines you rewrote while going over a first draft, before you save the part.',
-  input_schema: {
-    type: 'object',
-    properties: { lines: { type: 'array', items: { type: 'string' } } },
-    required: ['lines'],
-    additionalProperties: false,
-  },
-  strict: true,
-};
-
-const checkShape = z.object({ lines: z.array(z.string()) });
-
-/** Each line over a writing limit and what is wrong with it, as Claude reads it; '' for none. */
-const writingReport = (lines: readonly string[]): string =>
-  lines.flatMap((line) => writingProblems(line).map((problem) => `- "${line}": ${problem}`)).join('\n');
-
-/** The answer to one call of `CHECK_TOOL`, the `nth` round of them (from 1). */
-function checked(call: Anthropic.ToolUseBlock, nth: number): Anthropic.ToolResultBlockParam {
-  const { data } = checkShape.safeParse(call.input);
-  const said = data
-    ? writingReport(data.lines) || 'Every sentence is inside the limits.'
-    : 'Give the lines as a list of texts.';
-  const left = CHECKS_MAX - nth;
-  return {
-    type: 'tool_result',
-    tool_use_id: call.id,
-    content: `${said}\n\n${left > 0 ? 'You can check once more, or save the part.' : 'That was the last check: save the part now.'}`,
-  };
-}
+export const CHECK_TOOL = checkTool(
+  'Only for checking the lines you rewrote while going over a first draft, before you save the part.',
+);
 
 /** The answer as `parseCards` reads it: the called tool's input, under its name. */
 export function cardAnswerOf(response: Anthropic.Message, kinds: readonly DraftKind[]): DraftReply {
@@ -424,18 +392,18 @@ export async function requestCards(
   kinds: readonly DraftKind[],
   { timeoutMs, draft, coverage }: { timeoutMs: number; draft?: string; coverage?: string },
 ): Promise<DraftReply> {
-  const timeout = Math.floor(timeoutMs);
-  if (timeout < 1) throw Object.assign(new Error('no time left to draft'), { name: TIMEOUT_ERROR });
+  const timeLeft = timeBudget(timeoutMs);
   const [shared, ask] = cardBlocks(src, kinds, draft, coverage);
-  const started = Date.now();
-  const opening: Anthropic.MessageParam = {
-    role: 'user',
-    content: [
-      { type: 'text', text: shared, cache_control: { type: 'ephemeral' } },
-      { type: 'text', text: ask },
-    ],
-  };
-  const send = (messages: Anthropic.MessageParam[], limit: number) =>
+  const messages: Anthropic.MessageParam[] = [
+    {
+      role: 'user',
+      content: [
+        { type: 'text', text: shared, cache_control: { type: 'ephemeral' } },
+        { type: 'text', text: ask },
+      ],
+    },
+  ];
+  const send = async () =>
     client.messages.create(
       {
         model: CARD_MODEL,
@@ -445,29 +413,12 @@ export async function requestCards(
         tool_choice: { type: 'auto', disable_parallel_tool_use: kinds.length === 1 },
         messages,
       },
-      { timeout: limit },
+      { timeout: timeLeft() },
     );
-  // Every request after the first gets what is left of the budget, not a fresh one.
-  const timeLeft = () => {
-    const left = Math.floor(timeout - (Date.now() - started));
-    if (left < 1) throw Object.assign(new Error('no time left to draft'), { name: TIMEOUT_ERROR });
-    return left;
-  };
-  // The conversation only grows, as Claude's own turns (its thinking too) must go back as they came.
-  const messages: Anthropic.MessageParam[] = [opening];
-  let response = await send(messages, timeout);
-  for (let nth = 1; nth <= CHECKS_MAX; nth += 1) {
-    const calls = response.content.filter((block) => block.type === 'tool_use');
-    if (response.stop_reason !== 'tool_use' || calls.some((call) => call.name !== CHECK_TOOL.name)) break;
-    messages.push(
-      { role: 'assistant', content: response.content },
-      { role: 'user', content: calls.map((call) => checked(call, nth)) },
-    );
-    response = await send(messages, timeLeft());
-  }
+  const response = await afterChecks(messages, send, 'save the part');
   const answer = cardAnswerOf(response, kinds);
   // With tool_choice auto, a reply calling no tool (or cut off) is resent once at once.
-  return answer.stop === NO_CALL ? cardAnswerOf(await send(messages, timeLeft()), kinds) : answer;
+  return answer.stop === NO_CALL ? cardAnswerOf(await send(), kinds) : answer;
 }
 
 // ---------------------------------------------------------------------------

@@ -1,26 +1,9 @@
-// The writing check of a game's rule cards (#696): which lines hold a sentence over our limits.
-// The limits are proseRules.ts, part of jbhirsh/ci's own file. Generate's second pass gives this to
-// Claude as a tool (cardDraft.ts). The owner's review sheet marks the lines it finds
-// (api/_resolvers/gameCards.ts). A long line is marked, never refused or dropped.
+// Which lines of a stored rule card hold a sentence over our limits (#696), by writingCheck.ts. The
+// owner's review sheet marks them (api/_resolvers/gameCards.ts), and never refuses or drops one.
 
 import { z } from 'zod';
 import type { DraftKind } from './cardBodies.ts';
-import { paragraphFindings } from './proseRules.ts';
-
-/** What a row opens with to be a step or a bullet (src/utils/howtoLayout.ts reads the same marks). */
-const ROW_MARK = /^(?:\d{1,2}[.)]|[-•])\s/;
-
-/** The pieces of a line read alone: opening words, steps, bullets and table cells, without marks. */
-const piecesOf = (text: string): string[] =>
-  text
-    .split('\n')
-    .map((row) => row.trim())
-    .flatMap((row) => (row.startsWith('|') ? row.split('|') : [row.replace(ROW_MARK, '')]))
-    .map((piece) => piece.replace(/\*\*|[{}]/g, ''));
-
-/** What is wrong with a line's writing, in the rule's words, and what to do. Empty when nothing is. */
-export const writingProblems = (text: string): string[] =>
-  piecesOf(text).flatMap((piece) => paragraphFindings(piece, { doc: false }).map((found) => found.problem));
+import { writingNotes } from './writingCheck.ts';
 
 /** A stored line that is over a limit, as the owner's sheet marks it. */
 export interface LongLine {
@@ -62,9 +45,5 @@ export function longLines(kind: DraftKind, card: unknown): LongLine[] {
     ...[...lines, ...rules].map(({ id, text }) => ({ line: id, text })),
     ...Object.entries({ starter, startingTeam }).flatMap(([line, fact]) => (fact ? [{ line, text: fact.text }] : [])),
   ];
-  return said.flatMap(({ line, text }) => {
-    // The rule says what is over, then, past the colon, what a writer does about it.
-    const notes = writingProblems(text).map((problem) => problem.replace(/:.*/s, ''));
-    return [...new Set(notes)].map((note) => ({ line, note: note.charAt(0).toUpperCase() + note.slice(1) }));
-  });
+  return said.flatMap(({ line, text }) => writingNotes(text).map((note) => ({ line, note })));
 }

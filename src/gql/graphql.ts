@@ -466,14 +466,14 @@ export type WriteUpDraftQueryVariables = Exact<{
 }>;
 
 
-export type WriteUpDraftQuery = { writeUpDraft: { sections: Array<{ heading: string, body: string, unsourced: Array<string> }> } | null };
+export type WriteUpDraftQuery = { writeUpDraft: { sections: Array<{ heading: string, body: string, unsourced: Array<string>, tooLong: Array<string> }> } | null };
 
 export type DraftWriteUpMutationVariables = Exact<{
   id: string;
 }>;
 
 
-export type DraftWriteUpMutation = { draftWriteUp: { short: string | null, shortNote: string | null, sections: Array<{ heading: string, body: string, unsourced: Array<string> }> } };
+export type DraftWriteUpMutation = { draftWriteUp: { short: string | null, shortNote: string | null, sections: Array<{ heading: string, body: string, unsourced: Array<string>, tooLong: Array<string> }> } };
 
 export type PublishWriteUpMutationVariables = Exact<{
   id: string;
@@ -490,9 +490,9 @@ export type DiscardWriteUpMutationVariables = Exact<{
 
 export type DiscardWriteUpMutation = { discardWriteUp: boolean };
 
-export type DraftFragment = { sections: Array<{ heading: string, body: string, unsourced: Array<string> }> };
+export type DraftFragment = { sections: Array<{ heading: string, body: string, unsourced: Array<string>, tooLong: Array<string> }> };
 
-export type DraftedSectionFragment = { heading: string, body: string, unsourced: Array<string> };
+export type DraftedSectionFragment = { heading: string, body: string, unsourced: Array<string>, tooLong: Array<string> };
 
 export class TypedDocumentString<TResult, TVariables>
   extends String
@@ -633,6 +633,7 @@ export const DraftedSectionFragmentDoc = new TypedDocumentString(`
   heading
   body
   unsourced
+  tooLong
 }
     `, {"fragmentName":"DraftedSection"}) as unknown as TypedDocumentString<DraftedSectionFragment, unknown>;
 export const DraftFragmentDoc = new TypedDocumentString(`
@@ -645,6 +646,7 @@ export const DraftFragmentDoc = new TypedDocumentString(`
   heading
   body
   unsourced
+  tooLong
 }`, {"fragmentName":"Draft"}) as unknown as TypedDocumentString<DraftFragment, unknown>;
 export const PendingSuggestionsDocument = new TypedDocumentString(`
     query PendingSuggestions {
@@ -1363,6 +1365,7 @@ fragment DraftedSection on DraftSection {
   heading
   body
   unsourced
+  tooLong
 }`) as unknown as TypedDocumentString<WriteUpDraftQuery, WriteUpDraftQueryVariables>;
 export const DraftWriteUpDocument = new TypedDocumentString(`
     mutation DraftWriteUp($id: String!) {
@@ -1378,6 +1381,7 @@ export const DraftWriteUpDocument = new TypedDocumentString(`
   heading
   body
   unsourced
+  tooLong
 }`) as unknown as TypedDocumentString<DraftWriteUpMutation, DraftWriteUpMutationVariables>;
 export const PublishWriteUpDocument = new TypedDocumentString(`
     mutation PublishWriteUp($id: String!, $sections: [SectionInput!]!) {

@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { longLines, writingProblems } from '../../api/_lib/cardWriting';
+import { longLines } from '../../api/_lib/cardWriting';
+import { writingProblems } from '../../api/_lib/writingCheck';
 
 // The writing check of a card's lines (#696): what is over a limit, layout marks aside.
 
