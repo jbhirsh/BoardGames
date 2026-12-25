@@ -69,19 +69,49 @@ jobs:
         # jbhirsh/ci's prose/rules.ts says what counts and why.
         uses: jbhirsh/ci/prose@main
 
-      - name: Lint (includes jsx-a11y static a11y checks)
-        run: npm run lint
+      # These only read the tree, so they run side by side (#676), each with its own log and result.
+      # A step that writes files stays outside the block.
+      - parallel:
+          - name: Lint (includes jsx-a11y static a11y checks)
+            run: npm run lint
 
-      # Prettier owns layout (.prettierrc.json, .prettierignore); a file it
-      # would rewrite fails here. `npm run format` fixes it.
-      - name: Formatting (Prettier)
-        run: npm run format:check
+          # Prettier owns layout (.prettierrc.json, .prettierignore); a file it
+          # would rewrite fails here. `npm run format` fixes it.
+          - name: Formatting (Prettier)
+            run: npm run format:check
 
-      - name: Architecture rules (dependency-cruiser)
-        run: npm run depcruise
+          - name: Architecture rules (dependency-cruiser)
+            run: npm run depcruise
 
-      - name: Type check
-        run: npm run typecheck
+          - name: Type check
+            run: npm run typecheck
+
+          # No `any`: type-coverage at 100%. To fix, type the value where it enters. Annotate JSON.parse,
+          # res.json() or req.body `unknown` and narrow, or type the library field.
+          - name: Type coverage
+            run: |
+              npm run typecov || {
+                echo "::error title=Type coverage::An identifier is typed any. Give it its type where it enters (annotate a JSON.parse, res.json() or req.body result unknown and narrow it); npx type-coverage -p <the project's tsconfig, from npm run typecov's list> --detail --ignore-files 'src/gql/**' lists them."
+                exit 1
+              }
+
+          # Strict mode also counts an `any` inside a type argument (Promise<any>,
+          # a library's any[]). Shown in the run's summary, never gating.
+          - name: Strict type coverage (information only)
+            if: ${{ !cancelled() }}
+            continue-on-error: true
+            shell: bash
+            run: |
+              set -o pipefail
+              {
+                echo '### Strict type coverage (information only)'
+                echo
+                echo '| Project | Typed identifiers |'
+                echo '| --- | --- |'
+                for p in tsconfig.app.json api/tsconfig.json tsconfig.node.json tsconfig.eval.json tsconfig.sw.json tsconfig.e2e.json; do
+                  echo "| $p | $(npx type-coverage -p "$p" --strict | grep '%') |"
+                done
+              } >> "$GITHUB_STEP_SUMMARY"
 
       # The client's typed GraphQL documents (src/gql/, committed) come from
       # api/_schema.graphql and src/client/operations/. Regenerate and fail if
@@ -107,39 +137,14 @@ jobs:
           test -z "$(git status --porcelain drizzle/)"
           node -e "const { entries } = require('./drizzle/meta/_journal.json'); entries.forEach((e, i) => { if (i > 0 && e.when <= entries[i - 1].when) throw new Error(e.tag + ' is older than ' + entries[i - 1].tag + ': delete it and run npm run db:generate again'); });"
 
-      # No `any`: type-coverage at 100%. To fix, type the value where it enters. Annotate JSON.parse,
-      # res.json() or req.body `unknown` and narrow, or type the library field.
-      - name: Type coverage
-        run: |
-          npm run typecov || {
-            echo "::error title=Type coverage::An identifier is typed any. Give it its type where it enters (annotate a JSON.parse, res.json() or req.body result unknown and narrow it); npx type-coverage -p <the project's tsconfig, from npm run typecov's list> --detail --ignore-files 'src/gql/**' lists them."
-            exit 1
-          }
-
-      # Strict mode also counts an `any` inside a type argument (Promise<any>,
-      # a library's any[]). Shown in the run's summary, never gating.
-      - name: Strict type coverage (information only)
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        shell: bash
-        run: |
-          set -o pipefail
-          {
-            echo '### Strict type coverage (information only)'
-            echo
-            echo '| Project | Typed identifiers |'
-            echo '| --- | --- |'
-            for p in tsconfig.app.json api/tsconfig.json tsconfig.node.json tsconfig.eval.json tsconfig.sw.json tsconfig.e2e.json; do
-              echo "| $p | $(npx type-coverage -p "$p" --strict | grep '%') |"
-            done
-          } >> "$GITHUB_STEP_SUMMARY"
-
       # Includes the axe-core accessibility suite (src/__tests__/a11y.test.tsx).
+      #
+      # A worker for each of the runner's 4 cores, where Vitest's default is 3 (#676).
       #
       # JUnit feeds the job summary; `default` and `github-actions` keep the log and annotations,
       # which naming any reporter would drop.
       - name: Unit tests with coverage
-        run: npx vitest run --coverage --reporter=default --reporter=github-actions --reporter=junit --outputFile.junit=reports/junit.xml
+        run: npx vitest run --coverage --maxWorkers=4 --reporter=default --reporter=github-actions --reporter=junit --outputFile.junit=reports/junit.xml
 
       # Fails a source file the coverage run above didn't measure, unless
       # .github/ci.json's unmeasured.files gives its reason (jbhirsh/ci#35).
