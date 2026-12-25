@@ -2070,6 +2070,43 @@ describe("RulesPage's pieces", () => {
       expect(screen.getByRole('region', { name: 'Setup for Card Deck' })).toBeInTheDocument();
     });
 
+    it.each([
+      ['analyze-me', 'tap-area: Jess 2026-12-25 kept the player buttons in one row'],
+      ['uno', null],
+    ])('marks only %s’s approved row of player buttons for the layout lint', (slug, mark) => {
+      const rule = (id: string, counts: number[]) => ({
+        id,
+        text: `${id} score.`,
+        counts,
+        outcome: null,
+        sources: [{ book: 1, page: 2, quote: 'The player with the most points wins' }],
+      });
+      render(
+        <CollectionFixture
+          collection={SHELF}
+          cards={readCards([
+            { gameId: slug, kind: 'scoring', body: JSON.stringify({ rules: [rule('Three', [3]), rule('Four', [4])] }) },
+          ])}
+        >
+          <MemoryRouter initialEntries={[`/rules/${slug}`]}>
+            <Routes>
+              <Route
+                path="/rules/:slug"
+                element={
+                  <FilterProvider>
+                    <RulesPage />
+                  </FilterProvider>
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </CollectionFixture>,
+      );
+      openGameEnd();
+      const buttons = within(screen.getByRole('group', { name: 'Players' })).getAllByRole('button');
+      expect(buttons.map((b) => b.getAttribute('data-lint-ok'))).toEqual(buttons.map(() => mark));
+    });
+
     it('sets the table’s count from Game end too', () => {
       localStorage.setItem('gameroom:players:card-deck.hearts', JSON.stringify({ players: 3, part: null }));
       const rule = (id: string, counts: number[]) => ({
