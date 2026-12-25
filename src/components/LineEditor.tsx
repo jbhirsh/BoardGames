@@ -21,7 +21,7 @@ import { tapTargetClass } from './sharedClasses';
 const WORD: Record<EditKind, string> = { setup: 'Step', scoring: 'Rule', howto: 'Line' };
 
 /** The text box's own type, which the blue layer behind it repeats so the two line up letter for letter. */
-const FIELD_TEXT = 'px-3 py-2 text-[16px] leading-6 whitespace-pre-wrap break-words';
+const FIELD_TEXT = 'px-3 text-[16px] leading-6 whitespace-pre-wrap break-words';
 
 /** A line's words with everything in braces in blue: what changes with the player picker, and the pick link. */
 function Blue({ text }: { text: string }) {
@@ -69,13 +69,13 @@ export function Field({
     // A textarea over a layer. The layer draws braced words blue under transparent text; `plain` only sizes the box.
     <div className="relative">
       {plain ? (
-        <div aria-hidden="true" className={`invisible min-h-11 border border-transparent ${FIELD_TEXT}`}>
+        <div aria-hidden="true" className={`invisible min-h-11 border border-transparent py-2.25 ${FIELD_TEXT}`}>
           {`${value}\u200b`}
         </div>
       ) : (
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 rounded-lg border border-transparent text-text ${FIELD_TEXT}`}
+          className={`pointer-events-none absolute inset-0 rounded-lg border border-transparent py-2 text-text ${FIELD_TEXT}`}
         >
           <Blue text={value} />
           {value.endsWith('\n') ? '\u200b' : ''}
@@ -88,7 +88,7 @@ export function Field({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onBlur={(e) => onCursor?.(e.currentTarget.selectionStart)}
-        className={`${plain ? 'absolute inset-0 h-full' : 'relative block min-h-10'} w-full resize-none overflow-hidden rounded-lg border border-field bg-bg caret-text placeholder:text-text3 focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)] focus:outline-none ${FIELD_TEXT} ${plain ? 'text-text' : 'text-transparent'}`}
+        className={`${plain ? 'absolute inset-0 h-full' : 'relative block min-h-10'} w-full resize-none overflow-hidden rounded-lg border border-field bg-bg caret-text placeholder:text-text3 focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)] focus:outline-none ${FIELD_TEXT} ${plain ? 'py-2.25 text-text' : 'py-2 text-transparent'}`}
         style={plain ? undefined : { backgroundColor: 'transparent' }}
       />
     </div>

@@ -20,16 +20,16 @@ const NAME_CARDS = {
   duchy: 'border-duchy-edge bg-duchy',
   estate: 'border-estate-edge bg-estate',
   curse: 'border-curse-edge bg-curse',
-  copper: 'border-copper-edge bg-copper',
-  silver: 'border-silver-edge bg-silver',
-  gold: 'border-gold-edge bg-gold-card',
+  copper: 'border-copper-edge bg-copper sm:min-w-16',
+  silver: 'border-silver-edge bg-silver sm:min-w-16',
+  gold: 'border-gold-edge bg-gold-card sm:min-w-16',
 } as const;
 
-/** Our Estate, Duchy, Curse and treasure cards: color and name, instead of art. */
+/** Our Estate, Duchy, Curse and treasure cards: color and name, instead of art. On a desktop the three coins share one width. */
 function NameCard({ band }: { band: keyof typeof NAME_CARDS }) {
   return (
     <span
-      className={`inline-flex h-4 items-center rounded-[3px] border px-1.5 text-[14px] leading-4 font-semibold text-band-ink ${NAME_CARDS[band]}`}
+      className={`inline-flex h-4 items-center justify-center rounded-[3px] border px-1.5 text-[14px] leading-4 font-semibold text-band-ink ${NAME_CARDS[band]}`}
     >
       {band[0]!.toUpperCase() + band.slice(1)}
     </span>
