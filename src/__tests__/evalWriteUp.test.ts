@@ -80,6 +80,14 @@ describe('summarize', () => {
     expect(card).toContain('azul: grounded, doubted but fine ["a pocket-sized box (\\"fits in a pocket\\")"]');
   });
 
+  it('prints the text and the reason only for a draft that repeats a point', () => {
+    const twice = result({ verdict: { ...GOOD, repeats: true, reason: 'Says twice it is cooperative.' } });
+    const card = formatScorecard(summarize([twice]), [twice]);
+    expect(card).toContain('repeats a point: "Says twice it is cooperative."');
+    expect(card).toContain(`draft: ${JSON.stringify({ short: twice.short, sections: twice.sections })}`);
+    expect(formatScorecard(summarize([result()]), [result()])).not.toContain('draft:');
+  });
+
   it('passes with 8 of 10 drafts grounded, and fails with 7, on an error, and on no games', () => {
     const flagged = result({
       verdict: { ...GOOD, unsupported: [{ claim: 'won an award', evidence: 'not in the sources', real: true }] },
