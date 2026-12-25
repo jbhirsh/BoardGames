@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { timeLabel } from '../utils/timeLabel';
 import { timeLabel as apiTimeLabel } from '../../api/_lib/timeLabel';
 
@@ -37,8 +37,8 @@ describe('timeLabel', () => {
     expect(timeLabel(90, 60)).toBe('1 hr');
   });
 
-  it('is said the same way by the API and the app, for any times', () => {
-    fc.assert(
+  it('is said the same way by the API and the app, for any times', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: -5, max: 700 }), fc.integer({ min: -5, max: 700 }), (from, mins) => {
         expect(apiTimeLabel(from, mins)).toBe(timeLabel(from, mins));
       }),

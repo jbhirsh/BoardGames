@@ -1,5 +1,5 @@
 // @vitest-environment node
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import seed from '../test-fixtures/game-room.fixture.json';
@@ -103,13 +103,13 @@ describe('rank', () => {
     expect(c?.edition.note).toBe('click rm');
   });
 
-  it('never throws, and keeps only https links without links in text, for any input', () => {
-    fc.assert(
+  it('never throws, and keeps only https links without links in text, for any input', async () => {
+    await fc.assert(
       fc.property(fc.anything(), (input) => {
         for (const c of rank(input, sources)) expect(httpsHost(c.url)).not.toBeNull();
       }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.string(), (text) => {
         const t = plain(text);
         expect(t.length).toBeLessThanOrEqual(240);

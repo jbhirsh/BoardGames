@@ -1,5 +1,5 @@
 // @vitest-environment node
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { CARD_BOUNDS as SERVER } from '../../api/_lib/cardDraft';
 import { parseCards, verifyCards, type DraftKind } from '../../api/_lib/cardDraft';
@@ -53,9 +53,9 @@ describe('the card bounds', () => {
     expect(readsBack('calculator', card)).toBe(true);
   });
 
-  it('store only a calculator the page reads, for any number the model gives', () => {
+  it('store only a calculator the page reads, for any number the model gives', async () => {
     const n = fc.option(fc.integer({ min: -200000, max: 200000 }), { nil: null });
-    fc.assert(
+    await fc.assert(
       fc.property(n, n, n, n, (rounds, turn, count, points) => {
         for (const answer of [
           { ...CALC, rounds },
@@ -67,7 +67,7 @@ describe('the card bounds', () => {
     );
   });
 
-  it('store only a setup line the page reads, for any braces and counts the model gives', () => {
+  it('store only a setup line the page reads, for any braces and counts the model gives', async () => {
     const word = fc.string({ maxLength: 30 }).map((s) => s.replace(/[{}]/g, ''));
     const text = fc
       .array(
@@ -78,7 +78,7 @@ describe('the card bounds', () => {
         { maxLength: 80 },
       )
       .map((parts) => `Take ${parts.join('')} tiles`);
-    fc.assert(
+    await fc.assert(
       fc.property(text, fc.array(fc.integer({ min: -3, max: 40 }), { maxLength: 30 }), (line, counts) => {
         const card = stored('setup', {
           counts,

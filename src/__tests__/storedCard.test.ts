@@ -1,5 +1,5 @@
 // @vitest-environment node
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { storedCard } from '../../api/_lib/storedCard';
 import { readCard, type CardKind } from '../data/gameCards';
@@ -265,12 +265,12 @@ describe('storedCard', () => {
     );
   });
 
-  it('agrees with the page’s readers about a card with one value changed', () => {
+  it('agrees with the page’s readers about a card with one value changed', async () => {
     const value = fc.oneof(
       fc.integer({ min: -3, max: 200000 }),
       fc.constantFrom(null, true, false, 'x', '', [], {}, 'high', 'low', 'new'),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.constantFrom(...cases), fc.nat(), value, ([kind, card], at, replacement) => {
         // Change the value at one path of the card, found by walking its keys.
         const paths: (string | number)[][] = [];

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import type { WishlistItem } from '../data/types';
 import { collapseFamilies } from '../utils/wishFamilies';
 
@@ -39,8 +39,8 @@ const wishlists = fc
   );
 
 describe('collapseFamilies, for any wishlist', () => {
-  it('never throws, and shows every game once: as an entry or as a page of one', () => {
-    fc.assert(
+  it('never throws, and shows every game once: as an entry or as a page of one', async () => {
+    await fc.assert(
       fc.property(wishlists, (all) => {
         const { items, pagesOf } = collapseFamilies(all, all);
         const seen = items.flatMap((w) => (pagesOf.get(w.id) ?? [w]).map((p) => p.id));
@@ -50,8 +50,8 @@ describe('collapseFamilies, for any wishlist', () => {
     );
   });
 
-  it('keeps every page of a family however few of its games the filters leave', () => {
-    fc.assert(
+  it('keeps every page of a family however few of its games the filters leave', async () => {
+    await fc.assert(
       fc.property(wishlists, fc.nat(), (all, cut) => {
         const shown = all.slice(cut % all.length);
         const whole = collapseFamilies(all, all);

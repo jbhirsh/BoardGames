@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { sectionsProblem, trimmed } from '../../api/_lib/writeUp';
 import { flagsStillThere, publishProblem, type EditSection } from '../utils/writeUpEdit';
 
@@ -20,8 +20,8 @@ const sections = fc.array(
 );
 
 describe('publishProblem, for anything typed', () => {
-  it('never throws, and passes exactly what the API would', () => {
-    fc.assert(
+  it('never throws, and passes exactly what the API would', async () => {
+    await fc.assert(
       fc.property(sections, (typedSections: EditSection[]) => {
         const sheet = publishProblem(typedSections);
         // The API takes no sections at all as clearing the write-up (publishWriteUp), and judges the rest.
@@ -34,8 +34,8 @@ describe('publishProblem, for anything typed', () => {
 });
 
 describe('flagsStillThere, for any section and flags', () => {
-  it('never throws, and keeps exactly the flags still in the section, in their order', () => {
-    fc.assert(
+  it('never throws, and keeps exactly the flags still in the section, in their order', async () => {
+    await fc.assert(
       fc.property(fc.string(), fc.string(), fc.array(fc.string(), { maxLength: 6 }), (heading, body, unsourced) => {
         const kept = flagsStillThere({ heading, body, unsourced });
         const text = `${heading}\n${body}`;
@@ -46,8 +46,8 @@ describe('flagsStillThere, for any section and flags', () => {
     );
   });
 
-  it('keeps a flag whose word is still there, whatever else the owner changed', () => {
-    fc.assert(
+  it('keeps a flag whose word is still there, whatever else the owner changed', async () => {
+    await fc.assert(
       fc.property(
         fc.string(),
         fc.string({ minLength: 1 }),

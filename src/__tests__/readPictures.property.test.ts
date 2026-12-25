@@ -1,5 +1,5 @@
 // @vitest-environment node
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { READING_MAX, layout, overlap, parseReadings, snapBox, type Box } from '../../scripts/read-pictures';
 
@@ -20,8 +20,8 @@ const box = fc
   ]);
 
 describe('parseReadings (property)', () => {
-  it('never throws and keeps only readings with words and a box on the page', () => {
-    fc.assert(
+  it('never throws and keeps only readings with words and a box on the page', async () => {
+    await fc.assert(
       fc.property(fc.string(), (raw) => {
         for (const r of parseReadings(raw)) {
           expect(r.text.length).toBeGreaterThan(0);
@@ -34,8 +34,8 @@ describe('parseReadings (property)', () => {
       }),
     );
   });
-  it('reads back what a model wrote when it is well formed', () => {
-    fc.assert(
+  it('reads back what a model wrote when it is well formed', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.record({ near: fc.string(), text: fc.stringMatching(/^[a-z0-9]{1,40}$/), box })),
         (items) => {
@@ -49,8 +49,8 @@ describe('parseReadings (property)', () => {
 });
 
 describe('overlap and snapBox (property)', () => {
-  it('overlap is symmetric and within 0 to 1', () => {
-    fc.assert(
+  it('overlap is symmetric and within 0 to 1', async () => {
+    await fc.assert(
       fc.property(box, box, (a, b) => {
         const share = overlap(a, b);
         expect(share).toBeGreaterThanOrEqual(0);
@@ -59,8 +59,8 @@ describe('overlap and snapBox (property)', () => {
       }),
     );
   });
-  it('snapBox answers the box itself or one of the pictures', () => {
-    fc.assert(
+  it('snapBox answers the box itself or one of the pictures', async () => {
+    await fc.assert(
       fc.property(box, fc.array(box), (a, pictures) => {
         const got = snapBox(a, pictures);
         expect(got === a || pictures.includes(got)).toBe(true);
@@ -70,8 +70,8 @@ describe('overlap and snapBox (property)', () => {
 });
 
 describe('layout (property)', () => {
-  it('keeps every word in order and every line but the last ends in a space', () => {
-    fc.assert(
+  it('keeps every word in order and every line but the last ends in a space', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.stringMatching(/^[a-z0-9]{1,8}$/), { maxLength: 60 }),
         fc.double({ min: 1, max: 500, noNaN: true }),

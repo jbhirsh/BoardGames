@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { startTransition } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -842,6 +842,12 @@ describe('PdfReader', () => {
     afterEach(() => {
       delete (Element.prototype as Partial<Element>).scrollIntoView;
       vi.restoreAllMocks();
+      // Changing the DOM with something focused starts jsdom's frame timer (setTimeout), and one left on a
+      // fake clock stops every later frame. So unmount, then run it, while the clock is still there.
+      if (vi.isFakeTimers()) {
+        cleanup();
+        vi.runOnlyPendingTimers();
+      }
       vi.useRealTimers();
     });
 

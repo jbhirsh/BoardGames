@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { collectionGame, type AnsweredGame, type AnsweredRulebook, type AnsweredSubGame } from '../data/collection';
 import { GROUPS, KW } from '../data/keywords';
 import { readCollection, type UncheckedGame } from '../utils/collectionAnswer';
@@ -96,8 +96,8 @@ const pdfsOf = (g: Game) =>
   [g, ...(g.subgames ?? [])].flatMap((t) => [...(t.rules ? [t.rules] : []), ...(t.moreRules ?? []).map((r) => r.pdf)]);
 
 describe('collectionGame, for any answered game', () => {
-  it('never throws, and keeps its name, text, write-up and status', () => {
-    fc.assert(
+  it('never throws, and keeps its name, text, write-up and status', async () => {
+    await fc.assert(
       fc.property(game, (g) => {
         const out = collectionGame(g);
         expect([out.slug, out.name, out.short, out.desc, out.detail]).toEqual([
@@ -113,8 +113,8 @@ describe('collectionGame, for any answered game', () => {
     );
   });
 
-  it('opens each rulebook the answer has a file for, once, at that address, under the game it is for, and no other', () => {
-    fc.assert(
+  it('opens each rulebook the answer has a file for, once, at that address, under the game it is for, and no other', async () => {
+    await fc.assert(
       fc.property(game, (g) => {
         const out = collectionGame(g);
         const given = (books: AnsweredRulebook[]) => books.flatMap((r) => (r.url ? [r.url] : []));
@@ -127,24 +127,24 @@ describe('collectionGame, for any answered game', () => {
     );
   });
 
-  it('shows the art the answer gives, and none for a game it has none for', () => {
-    fc.assert(
+  it('shows the art the answer gives, and none for a game it has none for', async () => {
+    await fc.assert(
       fc.property(game, (g) => {
         expect(collectionGame(g).img).toBe(g.art?.url);
       }),
     );
   });
 
-  it("keeps only the keywords this build knows, in the answer's order", () => {
-    fc.assert(
+  it("keeps only the keywords this build knows, in the answer's order", async () => {
+    await fc.assert(
       fc.property(game, (g) => {
         expect(collectionGame(g).kw).toEqual(g.keywords.filter((k) => KNOWN.includes(k)));
       }),
     );
   });
 
-  it("keeps a game inside one's own known keywords, and none when it has no known one", () => {
-    fc.assert(
+  it("keeps a game inside one's own known keywords, and none when it has no known one", async () => {
+    await fc.assert(
       fc.property(game, (g) => {
         (collectionGame(g).subgames ?? []).forEach((out, i) => {
           const known = g.subgames[i]!.keywords.filter((k) => KNOWN.includes(k));
@@ -169,8 +169,8 @@ const unchecked: fc.Arbitrary<UncheckedGame> = fc
   }));
 
 describe('readCollection, for any answered collection', () => {
-  it("never throws, keeps the answer's order, and shows only files the answer names", () => {
-    fc.assert(
+  it("never throws, keeps the answer's order, and shows only files the answer names", async () => {
+    await fc.assert(
       fc.property(fc.array(unchecked, { maxLength: 6 }), (answered) => {
         const { shelf, comingSoon } = readCollection(answered);
         const known = answered.filter((g) => Object.hasOwn(GROUPS, g.group));
