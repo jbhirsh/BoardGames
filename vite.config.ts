@@ -527,7 +527,7 @@ const config: UserConfig = {
         '.github/scripts/**/*.mjs',
       ],
       // Excluded: test helpers, generated src/gql, api/graphql.ts's re-export, and proseRules.ts, a
-      // copy of jbhirsh/ci's file, whose tests are there.
+      // part of jbhirsh/ci's file, whose tests are there.
       exclude: ['src/__tests__/**', 'src/gql/**', 'api/graphql.ts', 'api/_lib/proseRules.ts'],
       thresholds: {
         perFile: true,

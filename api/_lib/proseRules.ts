@@ -2,12 +2,14 @@
  * The writing rules a script can judge (ci#406): text in, findings out, pure. The guide in
  * `claude-rules/CLAUDE.md` holds the rest. All text gets sentence and aside limits. Docs (`doc`)
  * also get paragraph, filler and stock phrase limits. "actually" and "completely" carry meaning, so
- * aren't filler. Code and quotes are hidden.
+ * aren't filler. Quotes are hidden.
+ *
+ * This is the part of jbhirsh/ci's prose/rules.ts that Generate uses: change a rule there first.
  */
 
-export const MAX_WORDS = 20;
-export const MAX_ASIDE = 8;
-export const MAX_SENTENCES = 6;
+const MAX_WORDS = 20;
+const MAX_ASIDE = 8;
+const MAX_SENTENCES = 6;
 
 // "Not quite" and "absolutely positioned" carry meaning.
 const FILLER = /\b(?:absolutely(?! position)|(?<!(?:\bnot|n['’]t) )quite|really|totally|very)\b/i;
@@ -18,7 +20,7 @@ const STOCK = [
   /\b(?:delv(?:e|es|ing)|tapestry|testament to|pivotal|seamless(?:ly)?|game[- ]chang(?:er|ing)|groundbreaking)\b/i,
 ];
 
-export interface Finding {
+interface Finding {
   /** the sentence, or the whole paragraph, that breaks a rule */
   text: string;
   /** what is wrong, and how to fix it */
@@ -27,12 +29,12 @@ export interface Finding {
 
 const splitter = new Intl.Segmenter('en', { granularity: 'sentence' });
 
-// Code and quotes go through masked behind a capital C, so a sentence opening with them still starts
-// anew. Characters move into Unicode's private range.
+// Quotes go through masked behind a capital C, so a sentence opening with one still starts anew.
+// Characters move into Unicode's private range.
 const PRIVATE = 0xf0000;
 
-/** A text as one word that `shown` turns back. A character past Unicode's first plane becomes "□". */
-export function masked(text: string): string {
+/** A text as one word. A character past Unicode's first plane becomes "□". */
+function masked(text: string): string {
   const moved = [...text].map((c) => {
     const at = c.codePointAt(0) as number;
     return String.fromCodePoint(PRIVATE + (at < 0xffff ? at : 0x25a1));
@@ -40,18 +42,11 @@ export function masked(text: string): string {
   return `C${moved.join('')}`;
 }
 
-/** A text with what `masked` hid back in it. */
-export function shown(text: string): string {
-  return text.replace(/C([\u{f0000}-\u{fffff}]+)/gu, (_m, moved: string) =>
-    [...moved].map((c) => String.fromCodePoint((c.codePointAt(0) as number) - PRIVATE)).join(''),
-  );
-}
-
 /**
  * Quoted words are someone else's: up to three count as themselves, more as one. The closing mark
  * stays, as a stop before it ends the sentence.
  */
-export function quoted(text: string): string {
+function quoted(text: string): string {
   return text.replace(/“[^“”]*”|(?<![\p{L}\p{N}])"[^"]*"(?![\p{L}\p{N}])/gu, (q) => {
     const [end] = /[.!?]?["”]$/.exec(q) as RegExpExecArray;
     const inside = q.slice(0, q.length - end.length);
@@ -61,7 +56,7 @@ export function quoted(text: string): string {
 }
 
 /** How many words a text has: runs between spaces that hold a letter or a digit. A dash parts two words. */
-export function wordsIn(text: string): number {
+function wordsIn(text: string): number {
   return text.split(/[\s—]/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 }
 
@@ -69,7 +64,7 @@ export function wordsIn(text: string): number {
 const LOWER_START = /(?<=(?:[\p{L}\p{N}]{2}|[)\u{f0000}-\u{fffff}])\.) (?=[\p{Ll}\p{N}])/u;
 
 /** A paragraph's sentences. */
-export function sentencesOf(text: string): string[] {
+function sentencesOf(text: string): string[] {
   // A full stop in an abbreviation ends no sentence, but "etc." can also be a sentence's last word.
   const flat = text.replace(/\s+/g, ' ').replace(/\b(e\.g|i\.e|vs|approx|etc(?!\. \p{Lu}))\.(?=[ ,)])/gu, '$1');
   return [...splitter.segment(flat)]
@@ -117,15 +112,4 @@ export function paragraphFindings(paragraph: string, { doc }: { doc: boolean }):
     });
   }
   return out;
-}
-
-/** What is wrong in each paragraph, in order. */
-export function findings(paragraphs: string[], kind: { doc: boolean }): Finding[] {
-  return paragraphs.flatMap((p) => paragraphFindings(p, kind));
-}
-
-/** A finding as one line: the text, cut at 160 characters, then what to do. */
-export function lineOf({ text, problem }: Finding): string {
-  const flat = shown(text).replace(/\s+/g, ' ');
-  return `"${flat.length > 160 ? `${flat.slice(0, 159)}…` : flat}": ${problem}`;
 }
