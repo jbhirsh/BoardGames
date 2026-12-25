@@ -1,4 +1,4 @@
-import { anotherPage, expect, test } from '../fixtures';
+import { expect, test } from '../fixtures';
 import { prepare, settle, shoot } from '../visual';
 import type { Adapter } from './generate.ts';
 import type { Page } from '@playwright/test';
@@ -52,7 +52,6 @@ export const adapter: Adapter<Page> & { test: typeof test } = {
     await holdTimerClock(page);
   },
   ready,
-  another: anotherPage,
   shoot: async (page, name) => shoot(page, name),
   saved,
 };
