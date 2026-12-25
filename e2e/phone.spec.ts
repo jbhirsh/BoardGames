@@ -330,6 +330,17 @@ test("a score pad's and the rules page's small controls take taps 44px each way"
   ]);
 });
 
+test("a name too long for Love Letter's hearts row breaks inside its card", async ({ page }) => {
+  await page.goto('/score/love-letter');
+  await page.getByRole('textbox').first().fill('W'.repeat(24));
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByText('W'.repeat(24))).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  const name = (await page.getByText('W'.repeat(24)).boundingBox())!;
+  const hearts = (await page.getByRole('group', { name: /^W+ has/ }).boundingBox())!;
+  expect(name.x + name.width).toBeLessThanOrEqual(hearts.x + hearts.width);
+});
+
 test("the rules page's setup card takes taps 44px each way", async ({ page }) => {
   await saveTable(page, 'catan', 5);
   await page.goto('/rules/catan?p=5');
