@@ -16,6 +16,12 @@ const DESKTOP = { viewport: { width: 1470, height: 956 }, reducedMotion: 'reduce
 // touch. The 18 Pro's screen is the same size; switch when Playwright ships
 // its descriptor.
 const IPHONE = devices['iPhone 17 Pro'];
+// What a failed test of the flows leaves (#676). Its trace has page snapshots and one screenshot.
+// Recording a screenshot strip on every test made the run about 8% slower.
+const ON_FAILURE = {
+  trace: { mode: 'retain-on-failure', screenshots: false },
+  screenshot: 'only-on-failure',
+} as const;
 
 /**
  * End-to-end tests: the production build via `vite preview`, in WebKit
@@ -76,9 +82,9 @@ export default defineConfig({
     {
       name: 'desktop',
       testIgnore: [VISUAL, PHONE],
-      use: { ...devices['Desktop Safari'] },
+      use: { ...devices['Desktop Safari'], ...ON_FAILURE },
     },
-    { name: 'phone', testMatch: PHONE, use: { ...IPHONE } },
+    { name: 'phone', testMatch: PHONE, use: { ...IPHONE, ...ON_FAILURE } },
     // The visual suite: every state in both themes, on the desktop and on the
     // iPhone (the same spec, e2e/visual.spec.ts). Reduced motion holds the
     // hero's row of covers still.
