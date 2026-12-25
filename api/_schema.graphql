@@ -483,11 +483,14 @@ type DraftedWriteUp {
   shortNote: String
 }
 
-"A drafted section, with the numbers and names in it that are in none of its sources, for the owner to check."
+"A drafted section, with what the owner should check in it."
 type DraftSection {
   heading: String!
   body: String!
+  "The numbers and names in it that are in none of its sources."
   unsourced: [String!]!
+  "What in its text is over a writing limit: '28 words, over 20'."
+  tooLong: [String!]!
 }
 
 "A play of a collection game the owner logged (#627)."

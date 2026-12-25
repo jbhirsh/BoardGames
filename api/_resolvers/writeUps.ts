@@ -13,14 +13,15 @@ import type { AskBacks, DraftKind } from '../_lib/cardDraft.js';
 import { SLUG_RE } from '../_lib/slug.js';
 import { sectionsProblem, trimmed, type DraftReply, type Section, type WriteUpSource } from '../_lib/writeUp.js';
 import { draftFrom, DraftRefused } from '../_lib/writeUpRun.js';
+import { writingNotes } from '../_lib/writingCheck.js';
 import { ApiError } from './errors.js';
 import { PLACES } from './suggestions.js';
 
 export interface WriteUpDeps {
   db: () => Promise<LibSQLDatabase>;
-  /** One draft request, on a client the API builds (api/_api.ts), timing out after `timeoutMs`. */
+  /** One draft and its writing checks, on a client the API builds (api/_api.ts). They share `timeoutMs`. */
   draft: (source: WriteUpSource, timeoutMs: number) => Promise<DraftReply>;
-  /** One request for a game's cards (api/_lib/cardDraft.ts), on a client the API builds, timing out after `timeoutMs`. */
+  /** A game's cards (api/_lib/cardDraft.ts), on a client the API builds, within `timeoutMs`. */
   draftCards: (
     source: WriteUpSource,
     kinds: readonly DraftKind[],
@@ -36,14 +37,14 @@ export interface WriteUpDeps {
   budgetMs?: number;
 }
 
-/** A draft as the owner's sheet reads it: each section with what in it is in none of the sources. */
+/** A draft as the owner's sheet reads it: each section with what to check in it. */
 export interface DraftAnswer {
   gameId: string;
   /** Claude's one-line description, if within rules; never stored, shown before Save. */
   short?: string | null;
   /** Why there is none, when Claude gave one that was refused. */
   shortNote?: string | null;
-  sections: (Section & { unsourced: string[] })[];
+  sections: (Section & { unsourced: string[]; tooLong: string[] })[];
   createdAt: number;
 }
 
@@ -77,7 +78,7 @@ export async function collectionGame(db: LibSQLDatabase, id: unknown): Promise<G
 
 const answerOf = (row: typeof writeUpDrafts.$inferSelect): DraftAnswer => ({
   gameId: row.gameId,
-  sections: row.sections.map((s, i) => ({ ...s, unsourced: row.unsourced[i] ?? [] })),
+  sections: row.sections.map((s, i) => ({ ...s, unsourced: row.unsourced[i] ?? [], tooLong: writingNotes(s.body) })),
   createdAt: row.createdAt,
 });
 

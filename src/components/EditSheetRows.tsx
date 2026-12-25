@@ -73,7 +73,9 @@ export function DescriptionsRow({
   const [reviewing, setReviewing] = useState(false);
   const [published, setPublished] = useState(target.hasWriteUp);
   // The published sections the row opens: the game's, until the owner publishes new ones here.
-  const [writeUp, setWriteUp] = useState<DraftSection[]>(() => target.writeUp.map((s) => ({ ...s, unsourced: [] })));
+  const [writeUp, setWriteUp] = useState<DraftSection[]>(() =>
+    target.writeUp.map((s) => ({ ...s, unsourced: [], tooLong: [] })),
+  );
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 

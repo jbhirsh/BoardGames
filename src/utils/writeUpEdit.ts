@@ -9,11 +9,16 @@ export interface EditSection {
   body: string;
   /** Numbers and names in the drafted section that none of its sources hold; none in one the owner added. */
   unsourced: string[];
+  /** What in the drafted text is over a writing limit, until the owner changes the text. */
+  tooLong: string[];
 }
 
-/** `sections` with the one at `index` changed by `patch`. */
-export const withSection = (sections: readonly EditSection[], index: number, patch: Partial<EditSection>) =>
-  sections.map((s, i) => (i === index ? { ...s, ...patch } : s));
+/** `sections` with the one at `index` changed by `patch`. New text drops what was over a limit in the old. */
+export const withSection = (
+  sections: readonly EditSection[],
+  index: number,
+  patch: Partial<Pick<EditSection, 'heading' | 'body'>>,
+) => sections.map((s, i) => (i === index ? { ...s, ...patch, tooLong: patch.body === undefined ? s.tooLong : [] } : s));
 
 /** `sections` without the one at `index`. */
 export const withoutSection = (sections: readonly EditSection[], index: number) =>
@@ -21,7 +26,7 @@ export const withoutSection = (sections: readonly EditSection[], index: number) 
 
 /** `sections` with an empty one at the end, while there is room for one. */
 export const withNewSection = (sections: readonly EditSection[]): EditSection[] =>
-  sections.length < SECTIONS_MAX ? [...sections, { heading: '', body: '', unsourced: [] }] : [...sections];
+  sections.length < SECTIONS_MAX ? [...sections, { heading: '', body: '', unsourced: [], tooLong: [] }] : [...sections];
 
 /**
  * Why `sections` can't publish, or null: up to 5 (none clears), filled, within length, unique

@@ -38,4 +38,5 @@ fragment DraftedSection on DraftSection {
   heading
   body
   unsourced
+  tooLong
 }

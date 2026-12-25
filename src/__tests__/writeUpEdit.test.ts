@@ -15,6 +15,7 @@ const s = (heading: string, body = 'Some text.', unsourced: string[] = []): Edit
   heading,
   body,
   unsourced,
+  tooLong: [],
 });
 
 describe('editing the sections', () => {
@@ -23,6 +24,12 @@ describe('editing the sections', () => {
     expect(withSection(sections, 1, { body: 'b' })).toEqual([s('A', 'a', ['7']), s('B', 'b')]);
     expect(withoutSection(sections, 0)).toEqual([s('B')]);
     expect(withNewSection(sections)).toEqual([...sections, s('', '')]);
+  });
+
+  it("keeps a section's long notes when its heading changes, and drops them when its text does", () => {
+    const sections = [{ ...s('A'), tooLong: ['23 words, over 20'] }];
+    expect(withSection(sections, 0, { heading: 'B' })[0]!.tooLong).toEqual(['23 words, over 20']);
+    expect(withSection(sections, 0, { body: 'Short.' })[0]!.tooLong).toEqual([]);
   });
 
   it('adds none past the most a write-up takes', () => {

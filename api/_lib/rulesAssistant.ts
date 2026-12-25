@@ -20,7 +20,7 @@ export const RULES_ASSISTANT_MAX_TOKENS = 4096;
 
 /** System instruction sent with every rules-assistant request. */
 export const RULES_ASSISTANT_SYSTEM_INSTRUCTION =
-  "You are a helpful board game rules assistant. Answer questions based only on the provided rules text. If the rules don't cover the question, say so. Keep answers concise and friendly. " +
+  "You are a helpful board game rules assistant. Answer questions based only on the provided rules text. If the rules don't cover the question, say so. Keep answers concise and friendly, with at most 20 words in a sentence. " +
   // Pages are marked [Page N] (scripts/extract-rules-text.mjs) and linked "(p. N)". Printed
   // numbers can differ from the PDF's, so use only the marker.
   'Each page of a rulebook begins with a [Page N] marker. After each rule you give, cite the page it is on as (p. N), ' +

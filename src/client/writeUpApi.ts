@@ -10,11 +10,12 @@ import {
 import type { DraftFragment } from '../gql/graphql';
 import { request, type Result } from './graphql';
 
-/** A drafted section, with numbers and names absent from sources, to check. */
+/** A drafted section, with numbers and names absent from sources, and what is over a writing limit, to check. */
 export interface DraftSection {
   heading: string;
   body: string;
   unsourced: string[];
+  tooLong: string[];
 }
 
 /** What a call comes to: its data, or the API's message and code for why not. */
@@ -27,7 +28,7 @@ export const failed = (result: Extract<Result<unknown>, { ok: false }>): WriteUp
 });
 
 const sectionsOf = (draft: DraftFragment): DraftSection[] =>
-  draft.sections.map(({ heading, body, unsourced }) => ({ heading, body, unsourced }));
+  draft.sections.map(({ heading, body, unsourced, tooLong }) => ({ heading, body, unsourced, tooLong }));
 
 /** The game's saved draft, or null when it has none. */
 export async function loadDraft(id: string, signal?: AbortSignal): Promise<WriteUpResult<DraftSection[] | null>> {
@@ -52,7 +53,7 @@ export async function draftWriteUp(id: string): Promise<WriteUpResult<NewDraft>>
   return {
     ok: true,
     data: {
-      sections: sections.map(({ heading, body, unsourced }) => ({ heading, body, unsourced })),
+      sections: sectionsOf({ sections }),
       short: short ?? null,
       shortNote: shortNote ?? null,
     },

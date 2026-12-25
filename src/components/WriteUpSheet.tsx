@@ -12,6 +12,7 @@ import {
 } from '../utils/writeUpEdit';
 import SheetFrame, { SheetClose } from './SheetFrame';
 import LineText from './LineText';
+import LongNotes from './LongNotes';
 import Notice from './Notice';
 import { PencilIcon, PlusIcon, WarningIcon } from './Icons';
 import { tapTargetClass } from './sharedClasses';
@@ -221,6 +222,7 @@ export default function WriteUpSheet({
                   value={section.body}
                   onChange={(e) => setSections((s) => withSection(s, i, { body: e.target.value }))}
                 />
+                <LongNotes notes={section.tooLong} />
                 {flagsStillThere(section).length > 0 && (
                   <Notice tone="warning" live={false}>
                     {checkMessage(flagsStillThere(section))}
@@ -322,6 +324,7 @@ export default function WriteUpSheet({
                   <div className="text-[16px] leading-normal text-dark">
                     <LineText text={section.body} flags={flagsStillThere(section)} />
                   </div>
+                  <LongNotes notes={section.tooLong} />
                 </section>
               ))}
             </div>

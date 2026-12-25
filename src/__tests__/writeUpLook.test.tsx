@@ -8,8 +8,8 @@ import { stubGraphql } from './helpers/graphqlFetch';
 // section names read once.
 
 const DRAFT: DraftSection[] = [
-  { heading: 'The Idea', body: 'You are a jewel thief at a masquerade.', unsourced: [] },
-  { heading: 'How It Plays', body: 'Move guests, pick up gems, in 7 rounds.', unsourced: [] },
+  { heading: 'The Idea', body: 'You are a jewel thief at a masquerade.', unsourced: [], tooLong: [] },
+  { heading: 'How It Plays', body: 'Move guests, pick up gems, in 7 rounds.', unsourced: [], tooLong: [] },
 ];
 const ART = '/art/suspicion-0123456789ab.webp';
 

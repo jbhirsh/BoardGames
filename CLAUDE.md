@@ -153,10 +153,10 @@ the module.
   questions a day and its spend in dollars (`api/_lib/spend.ts`, per month with a daily ceiling).
   Every other rate limiter fails open. The owner's write-up drafts (`api/_resolvers/writeUps.ts`)
   have no cap in the app, by the owner's decision. The Console's spend cap is theirs.
-- **`api/_lib/rulesAssistant.ts` and `api/_lib/writeUp.ts` import no module of their own but
-  types.** The evals and scripts run them as TypeScript under Node, which doesn't map a `.js` import
-  to its `.ts` file. So `writeUp.ts` writes the section rules again. A property test holds them to
-  `collectionRules.ts`'s.
+- **`api/_lib/rulesAssistant.ts` and `api/_lib/writeUp.ts` import our own modules only as types or
+  by their `.ts` name.** The evals and scripts run them as TypeScript under Node, which doesn't map a
+  `.js` import to its `.ts` file. So `writeUp.ts` takes the writing check (`writingCheck.ts`) by that
+  name. It writes the section rules again, and a property test holds them to `collectionRules.ts`'s.
 - **`eval.yml`'s one required job grades four evals**: the rules chat's, the write-up drafts', the
   tool suggestions' and the generated cards'. It grades each only when its own paths change, which
   its `eval-should-grade.mjs` step lists. A new input to any prompt goes on its list, or a change to
