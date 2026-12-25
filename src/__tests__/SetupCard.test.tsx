@@ -286,6 +286,32 @@ describe('the setup card on the rules page', () => {
     expect(document.body).toHaveFocus();
   });
 
+  it('takes no focus when the games arrive after the page does', () => {
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/rules/:slug',
+          element: (
+            <FilterProvider>
+              <RulesPage />
+            </FilterProvider>
+          ),
+        },
+      ],
+      { initialEntries: ['/rules/bananagrams?p=4'] },
+    );
+    const page = (over: Partial<Parameters<typeof CollectionFixture>[0]>) => (
+      <CollectionFixture collection={TABBED} {...over}>
+        <RouterProvider router={router} />
+      </CollectionFixture>
+    );
+    const { rerender } = render(page({ collection: [], cards: new Map(), loaded: false, collectionStatus: 'loading' }));
+    expect(screen.queryByRole('button', { name: 'Rule Helper' })).toBeNull();
+    rerender(page({}));
+    expect(screen.getByRole('button', { name: 'Rule Helper' })).not.toHaveFocus();
+    expect(document.body).toHaveFocus();
+  });
+
   it('leaves focus alone when something else has it as the count is picked', () => {
     renderRules('/rules/bananagrams?p=4');
     fireEvent.click(setupButton());

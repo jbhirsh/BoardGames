@@ -303,8 +303,10 @@ function RulesPageFor() {
   const setupShape = setup ? `${setup.picking}` : null;
   const lastShape = useRef(setupShape);
   useEffect(() => {
-    if (lastShape.current === setupShape) return;
+    const was = lastShape.current;
     lastShape.current = setupShape;
+    // From no card at all the page is only arriving: nothing was swapped out from under the reader.
+    if (was === null || was === setupShape) return;
     if (document.activeElement === document.body) focusTarget(document, 'setup');
   }, [setupShape]);
   // The players pop-up opens with the page, so closing it focuses the Rule Helper button.
