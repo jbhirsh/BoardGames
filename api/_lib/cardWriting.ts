@@ -1,5 +1,5 @@
 // The writing check of a game's rule cards (#696): which lines hold a sentence over our limits.
-// The limits are proseRules.ts, a copy of jbhirsh/ci's own file. Generate's second pass gives this to
+// The limits are proseRules.ts, part of jbhirsh/ci's own file. Generate's second pass gives this to
 // Claude as a tool (cardDraft.ts). The owner's review sheet marks the lines it finds
 // (api/_resolvers/gameCards.ts). A long line is marked, never refused or dropped.
 
