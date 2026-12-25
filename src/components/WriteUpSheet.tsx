@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { discardWriteUp, draftWriteUp, publishWriteUp, type DraftSection } from '../client/writeUpApi';
 import { BODY_MAX, HEADING_MAX, SECTIONS_MAX } from '../data/writeUpLimits';
 import {
@@ -11,6 +11,7 @@ import {
   type EditSection,
 } from '../utils/writeUpEdit';
 import SheetFrame, { SheetClose } from './SheetFrame';
+import LineText from './LineText';
 import Notice from './Notice';
 import { PencilIcon, PlusIcon, WarningIcon } from './Icons';
 import { tapTargetClass } from './sharedClasses';
@@ -57,57 +58,6 @@ interface Props {
   onDiscarded: () => void;
   /** Closed with the draft kept (Close, Escape, the backdrop). */
   onClose: () => void;
-}
-
-/** A body's text as the card shows it: paragraphs and "- " lists, **bold** and *italic*, the draft's flagged words marked. */
-function Rendered({ body, flags }: { body: string; flags: readonly string[] }) {
-  const inline = (text: string, key: string) => {
-    const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/);
-    return parts.map((part, i) => {
-      let node: ReactNode = part;
-      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) node = <b key={i}>{part.slice(2, -2)}</b>;
-      else if (part.startsWith('*') && part.endsWith('*') && part.length > 2) node = <i key={i}>{part.slice(1, -1)}</i>;
-      return <Marked key={`${key}${i}`} node={node} flags={flags} />;
-    });
-  };
-  const blocks = body.split(/\n{2,}/).map((block) => block.split('\n'));
-  return (
-    <>
-      {blocks.map((lines, b) =>
-        lines.every((l) => /^[-*] /.test(l)) ? (
-          <ul key={b} className="list-disc space-y-1.5 pl-6 text-[16px] leading-normal text-dark">
-            {lines.map((l, i) => (
-              <li key={i}>{inline(l.slice(2), `${b}-${i}`)}</li>
-            ))}
-          </ul>
-        ) : (
-          <p key={b} className="text-[16px] leading-normal text-dark">
-            {inline(lines.join(' '), String(b))}
-          </p>
-        ),
-      )}
-    </>
-  );
-}
-
-/** `node`, a string with any flagged word in it wrapped in a mark. */
-function Marked({ node, flags }: { node: ReactNode; flags: readonly string[] }) {
-  if (typeof node !== 'string' || flags.length === 0) return <>{node}</>;
-  const escaped = flags.map((f) => f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const parts = node.split(new RegExp(`(${escaped.join('|')})`));
-  return (
-    <>
-      {parts.map((part, i) =>
-        flags.includes(part) ? (
-          <mark key={i} className="inline-block rounded-sm bg-warn-bg px-1 text-warn-fg">
-            {part}
-          </mark>
-        ) : (
-          part
-        ),
-      )}
-    </>
-  );
 }
 
 /** What the sheet is waiting on, if anything. */
@@ -369,7 +319,9 @@ export default function WriteUpSheet({
               {sections.map((section, i) => (
                 <section key={i} className="flex flex-col gap-2">
                   <h3 className="mt-2 text-[22px] font-bold text-dark">{section.heading}</h3>
-                  <Rendered body={section.body} flags={flagsStillThere(section)} />
+                  <div className="text-[16px] leading-normal text-dark">
+                    <LineText text={section.body} flags={flagsStillThere(section)} />
+                  </div>
                 </section>
               ))}
             </div>

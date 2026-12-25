@@ -136,15 +136,15 @@ export const actionButtonClass = `inline-flex h-8 shrink-0 items-center justify-
 export const rowFootClass =
   'row-expand-foot relative z-1 mt-1 flex items-center justify-end gap-2 border-t border-border px-1 pt-3 pb-1';
 
-/** A section of an open card, row or line: a heading over its paragraph. */
+/** A section of an open card, row or line: a heading over its text. */
 export const detailSectionClass = 'detail-section mb-4.5';
 /** A detail section's heading. */
 export const detailHeadingClass = 'mb-2 text-[14px] font-bold tracking-[-0.2px] text-dark';
 /** A detail section's heading in an add-on's More, a size down. */
 export const smallDetailHeadingClass = 'mb-0.75 text-[12px] font-bold tracking-[-0.2px] text-dark';
-/** A detail section's paragraph. */
+/** A detail section's text. */
 export const detailTextClass = 'text-[14px] leading-[1.62] text-text2';
-/** A detail section's paragraph in an add-on's More, a size down. */
+/** A detail section's text in an add-on's More, a size down. */
 export const smallDetailTextClass = 'text-[14px] leading-[1.6] text-text2';
 
 /** The rounded panel of a phone's list, unclipped, for a poll's: a row's who-voted bubble may reach past it. */

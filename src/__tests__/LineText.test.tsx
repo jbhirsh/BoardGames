@@ -21,4 +21,16 @@ describe('a rule card line', () => {
     rerender(<LineText text="**Deal** 5 cards." dim />);
     expect(screen.getByText('Deal')).not.toHaveClass('text-text');
   });
+
+  it('marks flagged words in plain text, and leaves a pick its link', () => {
+    render(
+      <LineText
+        text="{pick: Choose a Hero}, then Choose a card."
+        pick={(words) => <a href="/pick">{words}</a>}
+        flags={['Choose']}
+      />,
+    );
+    expect(screen.getByRole('link').textContent).toBe('Choose a Hero');
+    expect(screen.getAllByText('Choose').map((el) => el.tagName)).toEqual(['MARK']);
+  });
 });

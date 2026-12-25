@@ -36,7 +36,7 @@ interface StoredHonour {
   result: string;
 }
 
-/** One section of a collection game's long write-up: a heading over a paragraph of plain text. */
+/** One section of a game's long write-up: a heading over its body, plain text with `LineText`'s marks. */
 interface StoredSection {
   heading: string;
   body: string;

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { axe } from 'vitest-axe';
 import * as matchers from 'vitest-axe/matchers';
+import GameDetail from '../components/GameDetail';
 import WriteUpSheet from '../components/WriteUpSheet';
 import type { DraftSection } from '../client/writeUpApi';
 import { gqlError, operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
@@ -349,57 +350,29 @@ describe('WriteUpSheet, the text as the card shows it', () => {
   const one = (body: string, unsourced: string[] = []): DraftSection[] => [{ heading: 'Rules', body, unsourced }];
   const section = () => within(sheet()).getByRole('heading', { level: 3 }).parentElement as HTMLElement;
 
-  it('shows **bold** and *italic* words as such, and nothing that only looks like them', () => {
-    read(one('A **bold move** and *quiet ones*, 2 x 3 and a **dangling'));
-    const p = section().querySelector('p')!;
-    expect(p.querySelector('b')).toHaveTextContent(/^bold move$/);
-    expect(p.querySelector('i')).toHaveTextContent(/^quiet ones$/);
-    expect(p).toHaveTextContent('A bold move and quiet ones, 2 x 3 and a **dangling');
+  it('draws a section as the pop-up will: bold words, a list and a table', () => {
+    const body = 'On a turn you **draw** once:\n- Card: from the deck\n- Tile: from the bag';
+    read(one(body));
+    expect(section().querySelector('b')).toHaveTextContent(/^draw$/);
+    expect(
+      within(section())
+        .getAllByRole('term')
+        .map((t) => t.textContent),
+    ).toEqual(['Card', 'Tile']);
+    const { container } = render(<GameDetail sections={[{ heading: 'Rules', body }]} />);
+    // The same words and tags under the heading: only the text size differs.
+    expect(section().lastElementChild!.innerHTML).toBe(
+      container.querySelector('.detail-section')!.lastElementChild!.innerHTML,
+    );
   });
 
-  it('shows a lone run of stars as plain text, or as italic when there are three or more', () => {
-    const shown: [string, string, 'i' | null][] = [
-      ['****', '**', 'i'],
-      ['***', '*', 'i'],
-      ['**', '**', null],
-      ['*', '*', null],
-      ['**x', '**x', null],
-      ['x**', 'x**', null],
-      ['*x', '*x', null],
-      ['x*', 'x*', null],
-      ['**dangling', '**dangling', null],
-      ['dangling**', 'dangling**', null],
-      ['*dangling', '*dangling', null],
-      ['dangling*', 'dangling*', null],
-    ];
-    for (const [body, text, tag] of shown) {
+  it('shows stars that close no bold words as they are typed', () => {
+    for (const body of ['a **dangling', 'dangling**', '2 x 3', '*one star*', '***', '*']) {
       cleanup();
       read(one(body));
-      const p = section().querySelector('p')!;
-      expect(p.textContent).toBe(text);
-      expect(p.querySelector('b')).toBeNull();
-      expect(p.querySelector('i') === null).toBe(tag === null);
+      expect(section().lastElementChild!.textContent).toBe(body);
+      expect(section().querySelector('b, i')).toBeNull();
     }
-  });
-
-  it('keeps a single newline in a paragraph and starts a new one at a blank line', () => {
-    read(one('First line\nsecond line\n\nNext paragraph'));
-    const paragraphs = section().querySelectorAll('p');
-    expect([...paragraphs].map((p) => p.textContent)).toEqual(['First line second line', 'Next paragraph']);
-  });
-
-  it('shows lines that all start with "- " or "* " as a list, and any other as a paragraph', () => {
-    read(one('- one\n* **two**\n\n- one\nplain\n\nsay a - b\n\n-x\n- y'));
-    const lists = section().querySelectorAll('ul');
-    expect(lists).toHaveLength(1);
-    const items = [...lists[0].querySelectorAll('li')];
-    expect(items.map((li) => li.textContent)).toEqual(['one', 'two']);
-    expect(items[1].querySelector('b')).toHaveTextContent('two');
-    expect([...section().querySelectorAll('p')].map((p) => p.textContent)).toEqual([
-      '- one plain',
-      'say a - b',
-      '-x - y',
-    ]);
   });
 
   it('marks the flagged words, whatever characters they hold, and only in plain text', () => {
@@ -410,9 +383,20 @@ describe('WriteUpSheet, the text as the card shows it', () => {
     expect(section().querySelector('b mark')).toBeNull();
   });
 
+  it('marks a flagged word in a list and in a table, where the section holds one', () => {
+    read(one('Take gems:\n- one gem\n- two gems', ['gems']));
+    expect([...section().querySelectorAll('mark')].map((m) => m.closest('li')?.textContent ?? 'lead')).toEqual([
+      'lead',
+      'two gems',
+    ]);
+    cleanup();
+    read(one('| Round | Take |\n| 1 | gems |', ['gems']));
+    expect(within(section()).getByRole('cell', { name: 'gems' }).querySelector('mark')).not.toBeNull();
+  });
+
   it('leaves a paragraph with nothing flagged as one piece of text', () => {
     read(one('Nothing flagged here.'));
-    expect(section().querySelector('p')!.childNodes).toHaveLength(1);
+    expect(section().lastElementChild!.childNodes).toHaveLength(1);
     expect(section().querySelector('mark')).toBeNull();
   });
 

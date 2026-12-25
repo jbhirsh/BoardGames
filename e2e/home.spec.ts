@@ -346,7 +346,7 @@ test("on a wider screen, an open game's awards sit side by side", async ({ page 
   const wins = page
     .getByRole('dialog', { name: 'About Ticket to Ride' })
     .getByRole('list')
-    .first()
+    .filter({ hasText: 'Spiel des Jahres' })
     .getByRole('listitem');
   await expect(wins.nth(1)).toBeVisible();
   // Both boxes from one frame: the row is still opening.
