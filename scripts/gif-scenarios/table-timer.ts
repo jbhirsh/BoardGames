@@ -28,7 +28,7 @@ export default {
     await up.waitFor();
     await page.waitForTimeout(2500);
     await clickInShot(page, gif, up.getByRole('button', { name: 'Next team' }));
-    await page.getByRole('button', { name: /Team 2's turn/ }).waitFor();
+    await page.getByRole('button', { name: /Team Mad's turn/ }).waitFor();
     await page.waitForTimeout(1500);
   },
 } satisfies Scenario;

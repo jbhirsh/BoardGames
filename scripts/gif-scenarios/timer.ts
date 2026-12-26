@@ -1,5 +1,5 @@
-// The table timer (#422), Poetry for Neanderthals' 1:30: start, run, Next
-// team.
+// The table timer (#422), Poetry for Neanderthals' 1:30: start, pause, then
+// Next team from the turn order.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/timer.ts
 import { clickInShot } from '../gif-shots.ts';
@@ -19,7 +19,12 @@ export default {
     await page.waitForTimeout(4000);
     await clickInShot(page, gif, page.getByRole('button', { name: 'Pause' }));
     await page.waitForTimeout(1200);
-    await clickInShot(page, gif, page.getByRole('button', { name: 'Next team' }));
+    // A paused turn passes on from the turn order, which the team's name opens.
+    await clickInShot(page, gif, page.getByRole('button', { name: /turn\. Show the turn order/ }));
+    await page.waitForTimeout(1500);
+    const order = page.getByRole('dialog', { name: 'Turn order' });
+    await clickInShot(page, gif, order.getByRole('button', { name: 'Next team' }));
+    await order.waitFor({ state: 'hidden' });
     await page.waitForTimeout(1800);
   },
 } satisfies Scenario;

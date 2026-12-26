@@ -119,11 +119,12 @@ describe('the write-up scenario', () => {
     expect((await answerOf(handle, 'WishlistVotes')).fallback).toHaveBeenCalledOnce();
   });
 
-  it('opens the sheet, drafts, renames the first section, publishes, and shows the row written', async () => {
+  it('opens the sheet, drafts, renames a section, publishes, then dismisses a tool idea', async () => {
     const { page, gif, log } = fakes();
     await writeUp.play(page, gif);
     const sheet = 'dialog Write-up: Lost Cities';
     const edit = 'dialog Edit Lost Cities';
+    const dismiss = 'dialog Ideas for tools > button Dismiss: Expedition tracker';
     expect(log.filter(([what]) => what !== 'wait')).toEqual([
       ['waitFor', 'button Edit Lost Cities', undefined],
       ['glide', 'button Edit Lost Cities'],
@@ -135,12 +136,17 @@ describe('the write-up scenario', () => {
       ['click', `${sheet} > group Section 1 > label Heading`],
       ['press', 'ControlOrMeta+A'],
       ['type', 'Five Expeditions', { delay: 150 }],
-      ['waitFor', `${sheet} > button Dismiss: Expedition tracker`, undefined],
-      ['glide', `${sheet} > button Dismiss: Expedition tracker`],
-      ['click', `${sheet} > button Dismiss: Expedition tracker`],
       ['click', `${sheet} > button Publish`],
       ['waitFor', sheet, { state: 'hidden' }],
       ['waitFor', `${edit} > text Written`, undefined],
+      ['waitFor', `${edit} > button Open the tool ideas for Lost Cities`, undefined],
+      ['glide', `${edit} > button Open the tool ideas for Lost Cities`],
+      ['click', `${edit} > button Open the tool ideas for Lost Cities`],
+      ['waitFor', dismiss, undefined],
+      ['waitFor', dismiss, undefined],
+      ['glide', dismiss],
+      ['click', dismiss],
+      ['waitFor', dismiss, { state: 'hidden' }],
     ]);
   });
 });

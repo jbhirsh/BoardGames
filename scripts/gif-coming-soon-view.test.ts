@@ -68,13 +68,14 @@ describe('the Coming Soon view scenario', () => {
     ]);
   });
 
-  it('switches to cards, opens Arkham’s add-ons in its card, and goes back to rows', async () => {
+  it('switches to cards, pages Arkham’s card to its expansion, and goes back to rows', async () => {
     const { page, gif, log } = fakes();
     await comingSoonView.play(page, gif);
     expect(log.filter(([what]) => what === 'click').map(([, name]) => name)).toEqual([
       'button Show as cards',
-      'region Coming Soon > button /^Arkham Horror: Remastered: \\+1 expansion/',
+      'region Coming Soon > button Next: Dunwich Horror',
       'button Show as rows',
     ]);
+    expect(log).toContainEqual(['waitFor', 'region Coming Soon > button Next: Arkham Horror: Remastered']);
   });
 });

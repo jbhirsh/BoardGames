@@ -73,7 +73,7 @@ describe('the table timer scenario', () => {
     const { page, gif, log } = fakes();
     await tableTimer.play(page, gif);
     expect(clicked).toEqual(['button Start', "alertdialog Time's up > button Next team"]);
-    expect(log).toEqual(["waitFor alertdialog Time's up", "waitFor button /Team 2's turn/"]);
+    expect(log).toEqual(["waitFor alertdialog Time's up", "waitFor button /Team Mad's turn/"]);
   });
 });
 
@@ -94,11 +94,17 @@ describe('the first-player scenario', () => {
 });
 
 describe('the picker and timer GIF scenarios', () => {
-  it('runs the timer: Start, Pause, then Next team', async () => {
-    const { page, gif } = fakes();
+  it('runs the timer: Start, Pause, then Next team from the turn order', async () => {
+    const { page, gif, log } = fakes();
     await timer.ready!(page);
     await timer.play(page, gif);
-    expect(clicked).toEqual(['button Start', 'button Pause', 'button Next team']);
+    expect(clicked).toEqual([
+      'button Start',
+      'button Pause',
+      'button /turn\\. Show the turn order/',
+      'dialog Turn order > button Next team',
+    ]);
+    expect(log).toContain('waitFor dialog Turn order');
   });
 
   it('flips the cards after picking the way', async () => {
