@@ -79,9 +79,17 @@ function AwardTile({ award, win }: { award: Award; win: boolean }) {
       el.classList.replace('whitespace-nowrap', 'whitespace-normal');
     };
     fit();
-    const ro = new ResizeObserver(fit);
+    // Fitting can resize the watched grid, so next frame, avoiding "ResizeObserver loop" errors.
+    let frame = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
     ro.observe(li.parentElement ?? li);
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
   }, [label]);
   return (
     <li
