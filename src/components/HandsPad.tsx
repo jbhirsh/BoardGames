@@ -154,7 +154,11 @@ export default function HandsPad({
   // Each seat's numbers in one row a seat, under column heads, where there are several (a bid and tricks).
   const columns = rules.inputs.filter((i) => i.per === 'seat' && i.kind === 'number');
   const table = columns.length > 1;
-  const rowStyle = { gridTemplateColumns: `minmax(0,1fr) repeat(${columns.length},80px)` };
+  // A column whose numbers stay under three digits is one tap wide (44px), the rest 80px.
+  const narrow = (input: Hands['inputs'][number]) => input.max < 100;
+  const rowStyle = {
+    gridTemplateColumns: `minmax(0,1fr) ${columns.map((i) => (narrow(i) ? '44px' : '80px')).join(' ')}`,
+  };
   // What a hand's numbers should add to, said once they are all in.
   const issues = complete
     ? rules.inputs.flatMap((input) => {
@@ -206,10 +210,12 @@ export default function HandsPad({
     onChange: (text: string) => void,
     input: Hands['inputs'][number],
     label?: string,
+    width?: string,
   ) => (
     <ScoreInput
       id={id}
       label={label}
+      width={width}
       value={text}
       onChange={(e) => onChange(cleanInput(e.target.value, false, Math.min(SCORE_MAX, input.max)))}
     />
@@ -329,6 +335,7 @@ export default function HandsPad({
                         (t) => setSeat(seat, input.id, t),
                         input,
                         `${shown[seat]} ${input.label.toLowerCase()}`,
+                        narrow(input) ? 'w-11' : undefined,
                       )}
                     </div>
                   ))}

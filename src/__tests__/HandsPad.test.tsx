@@ -136,6 +136,7 @@ describe('Spades, a game with four seats and bags', () => {
     expect(screen.getAllByRole('textbox')).toHaveLength(4);
     press('Start');
     expect(screen.getAllByRole('spinbutton')).toHaveLength(8);
+    for (const box of screen.getAllByRole('spinbutton')) expect(box).toHaveClass('w-11');
   });
 
   it('scores each partnership from its seats and shows its bags', () => {
@@ -159,6 +160,7 @@ describe('Spades, a game with four seats and bags', () => {
     localStorage.setItem('gameroom:score:card:euchre', '{"names":"x"}');
     start();
     expect(screen.getAllByRole('spinbutton')).toHaveLength(8);
+    for (const box of screen.getAllByRole('spinbutton')) expect(box).toHaveClass('w-11');
   });
 });
 
@@ -336,8 +338,9 @@ describe('what a card’s inputs look like', () => {
       inputs: [...SPADES.inputs, { id: 'blind', kind: 'tick', label: 'Blind', per: 'seat', min: 0, max: 1 }],
     });
     press('Start');
-    expect(screen.getByText('Bid').parentElement).toHaveStyle({ gridTemplateColumns: 'minmax(0,1fr) repeat(2,80px)' });
+    expect(screen.getByText('Bid').parentElement).toHaveStyle({ gridTemplateColumns: 'minmax(0,1fr) 44px 44px' });
     expect(screen.getAllByRole('checkbox', { name: /: blind$/ })).toHaveLength(4);
     expect(screen.getAllByRole('spinbutton')).toHaveLength(8);
+    for (const box of screen.getAllByRole('spinbutton')) expect(box).toHaveClass('w-11');
   });
 });
