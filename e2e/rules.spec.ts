@@ -73,6 +73,25 @@ test('a rules page opened before the games query answers waits behind its grey h
   ).toBeEnabled();
 });
 
+test('the Rule Helper opens on its count picker when the games arrive after the page does', async ({ page }) => {
+  const release = await holdGames(page);
+  let load!: () => void;
+  const held = new Promise<void>((resolve) => (load = resolve));
+  await page.route('**/assets/RulesPage-*.js', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/rules/catan');
+  // The code's grey header first; the page's own replaces it, still waiting for the games.
+  const header = await page.getByTestId('page-header').elementHandle();
+  load();
+  await expect.poll(() => header!.evaluate((node) => node.isConnected)).toBe(false);
+  release();
+  // Catan's setup card needs a count, so the Rule Helper opens on its picker.
+  await expect(page.getByRole('button', { name: 'Close Rule Helper' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Players' })).toBeVisible();
+});
+
 test("a game's house rules open above its rulebook, on every tab", async ({ page }) => {
   const rules = GAMES.find((g) => g.slug === 'hogwarts-battle')!.houseRules!;
   await page.goto('/rules/hogwarts-battle');
