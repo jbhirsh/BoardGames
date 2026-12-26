@@ -24,8 +24,8 @@ import {
 import type { RulesTextReader } from '../../api/_lib/rulesAssistant.ts';
 import { openRulesText } from '../rulesDb.ts';
 import { askJudge, JUDGE_MODEL } from '../judge.ts';
-import { errorMessage, exitWith, runEach, signedInClient, writeReport } from '../shared.ts';
-import { formatTally, onThePlan, type Plan } from '../plan.ts';
+import { errorMessage, exitWith, finishRun, runEach, signedInClient } from '../shared.ts';
+import { onThePlan, type Plan } from '../plan.ts';
 import {
   buildJudgePrompt,
   contentBreaks,
@@ -149,16 +149,7 @@ export async function main(argv: string[], deps: WriteUpEvalDeps = {}): Promise<
 
   const summary = summarize(results);
   console.log(`\n${formatScorecard(summary, results)}`);
-  const report = {
-    generatedAt: new Date().toISOString(),
-    model: WRITE_UP_MODEL,
-    judge: JUDGE_MODEL,
-    summary,
-    results,
-  };
-  if (deps.plan) console.log(`\n${formatTally(deps.plan.tally)}`);
-  writeReport(report, RESULTS_PATH, deps.writeResults);
-  return summary.ok ? 0 : 1;
+  return finishRun({ model: WRITE_UP_MODEL, judge: JUDGE_MODEL, summary, results }, RESULTS_PATH, deps);
 }
 
 if (import.meta.main) exitWith(() => main(process.argv.slice(2), { plan: onThePlan() }));
