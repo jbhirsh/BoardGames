@@ -4,24 +4,10 @@ import type { Page } from '@playwright/test';
 import type { Gif, Point, Target } from './gif-types.ts';
 import bought from './gif-scenarios/move-game.ts';
 
-interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-/** Where each target is, by how found; unnamed ones are well in-window. */
-type Layout = Record<string, { box?: Box; fixed?: boolean }>;
-const WINDOW = { width: 402, height: 874 };
-const IN_VIEW: Box = { x: 20, y: 400, width: 100, height: 40 };
-
 /** A locator that logs what is done to it, named by how it was found. */
-function locator(log: unknown[][], name: string, layout: Layout): Record<string, unknown> {
+function locator(log: unknown[][], name: string): Record<string, unknown> {
   const fake: Record<string, unknown> = {
     name,
-    boundingBox: () => Promise.resolve(layout[name]?.box ?? IN_VIEW),
-    evaluate: () => Promise.resolve(layout[name]?.fixed ?? false),
-    elementHandle: () => Promise.resolve({ handle: name }),
     waitFor: (options?: unknown) => {
       log.push(['waitFor', name, options]);
       return Promise.resolve();
@@ -30,14 +16,14 @@ function locator(log: unknown[][], name: string, layout: Layout): Record<string,
       log.push(['fill', name, value]);
       return Promise.resolve();
     },
-    getByLabel: (label: string) => locator(log, `${name} > label ${label}`, layout),
-    getByText: (text: string) => locator(log, `${name} > text ${text}`, layout),
-    getByRole: (role: string, options: { name: string }) => locator(log, `${name} > ${role} ${options.name}`, layout),
+    getByLabel: (label: string) => locator(log, `${name} > label ${label}`),
+    getByText: (text: string) => locator(log, `${name} > text ${text}`),
+    getByRole: (role: string, options: { name: string }) => locator(log, `${name} > ${role} ${options.name}`),
   };
   return fake;
 }
 
-function fakes(layout: Layout = {}) {
+function fakes() {
   const log: unknown[][] = [];
   let handler!: (route: unknown) => unknown;
   const page = {
@@ -45,20 +31,19 @@ function fakes(layout: Layout = {}) {
       handler = h;
       return Promise.resolve();
     }),
-    viewportSize: () => WINDOW,
-    getByRole: (role: string, options: { name: string }) => locator(log, `${role} ${options.name}`, layout),
-    getByText: (text: string) => locator(log, `text ${text}`, layout),
-    locator: (css: string) => locator(log, `css ${css}`, layout),
-    waitForFunction: vi.fn((_fn: string, arg: unknown, options: unknown) => {
-      log.push(['settled', arg, options]);
-      return Promise.resolve();
-    }),
+    getByRole: (role: string, options: { name: string }) => locator(log, `${role} ${options.name}`),
+    getByText: (text: string) => locator(log, `text ${text}`),
+    locator: (css: string) => locator(log, `css ${css}`),
     waitForTimeout: (ms: number) => {
       log.push(['wait', ms]);
       return Promise.resolve();
     },
   };
   const gif = {
+    clickInShot: vi.fn((_page: Page, target: Target) => {
+      log.push(['tap', (target as unknown as { name: string }).name]);
+      return Promise.resolve();
+    }),
     glide: vi.fn((_page: Page, target: Target): Promise<Point> => {
       log.push(['glide', 'name' in target ? (target as unknown as { name: string }).name : target]);
       return Promise.resolve({ x: 0, y: 0 });
@@ -126,26 +111,20 @@ describe('the move-game scenario', () => {
     expect(log).toEqual([['waitFor', 'button Edit Lost Cities', undefined]]);
   });
 
-  it('moves the game to Coming soon with its date, looks at Coming Soon, then moves it to the collection, scrolling nowhere when all is in view', async () => {
+  it('moves the game to Coming soon with its date, looks at Coming Soon, then moves it to the collection', async () => {
     const { page, gif, log } = fakes();
     await bought.play(page, gif);
     const sheet = 'dialog Edit Lost Cities';
-    expect(log.filter(([what]) => what !== 'wait' && what !== 'settled')).toEqual([
-      ['waitFor', 'button Edit Lost Cities', undefined],
-      ['glide', 'button Edit Lost Cities'],
-      ['click', 'button Edit Lost Cities'],
+    expect(log.filter(([what]) => what !== 'wait')).toEqual([
+      ['tap', 'button Edit Lost Cities'],
       ['waitFor', sheet, undefined],
       ['click', `${sheet} > radio Coming soon`],
       ['fill', `${sheet} > label Arrives`, '2026-12-24'],
       ['click', `${sheet} > button Save`],
       ['waitFor', sheet, { state: 'hidden' }],
-      ['waitFor', 'button Collection', undefined],
-      ['glide', 'button Collection'],
-      ['click', 'button Collection'],
+      ['tap', 'button Collection'],
       ['waitFor', 'region Coming Soon > button Lost Cities: arriving Dec 24', undefined],
-      ['waitFor', 'button Edit Lost Cities', undefined],
-      ['glide', 'button Edit Lost Cities'],
-      ['click', 'button Edit Lost Cities'],
+      ['tap', 'button Edit Lost Cities'],
       ['waitFor', sheet, undefined],
       ['click', `${sheet} > radio Collection`],
       ['click', `${sheet} > button Save`],
@@ -153,97 +132,5 @@ describe('the move-game scenario', () => {
     ]);
     expect(log.filter(([what]) => what === 'wait').length).toBeGreaterThan(0);
     expect(vi.mocked(gif.click).mock.calls.every(([on]) => on === page)).toBe(true);
-    // The page's three taps are re-aimed and instant; dialog taps go normal pace.
-    const aimed = vi.mocked(gif.click).mock.calls.filter(([, , options]) => options !== undefined);
-    expect(aimed.map(([, , options]) => options)).toEqual([{ ms: 0 }, { ms: 0 }, { ms: 0 }]);
-  });
-
-  describe('keeps every pointer target in the window', () => {
-    const BUY = 'button Edit Lost Cities';
-    const own = 'button Collection';
-    const edit = BUY;
-    /** The scrolls and clicks, in order, with the glides that aim a scroll. */
-    const moves = (log: unknown[][]) => log.filter(([what]) => ['scroll', 'click', 'glide'].includes(String(what)));
-
-    it('scrolls to a button below the fold, over the middle of the screen, before clicking it', async () => {
-      // Its middle is 990 + 20 = 1010px down a 874px window: 573px to bring it to 437.
-      const { page, gif, log } = fakes({ [BUY]: { box: { x: 20, y: 990, width: 60, height: 40 } } });
-      await bought.play(page, gif);
-      expect(moves(log).slice(0, 4)).toEqual([
-        ['glide', { x: 201, y: 437 }],
-        ['scroll', 573],
-        ['glide', BUY],
-        ['click', BUY],
-      ]);
-      // The same pencil is tapped again under Coming Soon, and is as far down there.
-      expect(vi.mocked(gif.scroll)).toHaveBeenCalledTimes(2);
-    });
-
-    it('waits, frame by frame, for the page to stop moving after a scroll and again after the glide, before it taps', async () => {
-      const { page, gif, log } = fakes({ [BUY]: { box: { x: 20, y: 990, width: 60, height: 40 } } });
-      await bought.play(page, gif);
-      const order = log.map(([what, on]) =>
-        what === 'click' ? on : what === 'glide' && typeof on === 'string' ? `glide ${on}` : what,
-      );
-      const at = order.indexOf('scroll');
-      expect(order.slice(at, at + 5)).toEqual(['scroll', 'settled', `glide ${BUY}`, 'settled', BUY]);
-      expect(log.find(([what]) => what === 'settled')?.[2]).toEqual({ polling: 'raf' });
-    });
-
-    it('waits once for each tap that needs no scroll, between its glide and the tap', async () => {
-      const { page, gif, log } = fakes();
-      await bought.play(page, gif);
-      const order = log.map(([what, on]) =>
-        what === 'click' ? on : what === 'glide' && typeof on === 'string' ? `glide ${on}` : what,
-      );
-      expect(order.filter((what) => what === 'settled')).toHaveLength(3);
-      expect(order.slice(order.indexOf(`glide ${BUY}`), order.indexOf(`glide ${BUY}`) + 3)).toEqual([
-        `glide ${BUY}`,
-        'settled',
-        BUY,
-      ]);
-      expect(gif.scroll).not.toHaveBeenCalled();
-    });
-
-    it('scrolls back up to a toggle the page left above the window, and down to a card below it', async () => {
-      const { page, gif, log } = fakes({
-        [own]: { box: { x: 20, y: -200, width: 80, height: 40 } },
-        [edit]: { box: { x: 20, y: 800, width: 90, height: 30 } },
-      });
-      await bought.play(page, gif);
-      expect(vi.mocked(gif.scroll).mock.calls.map(([, dy]) => dy)).toEqual([378, -617, 378]);
-      const order = moves(log).map(([what, on]) =>
-        what === 'click' ? on : what === 'glide' && typeof on === 'string' ? `glide ${on}` : what,
-      );
-      const sheet = 'dialog Edit Lost Cities';
-      expect(order.slice(-10)).toEqual([
-        'glide',
-        'scroll',
-        `glide ${own}`,
-        own,
-        'glide',
-        'scroll',
-        `glide ${edit}`,
-        edit,
-        `${sheet} > radio Collection`,
-        `${sheet} > button Save`,
-      ]);
-    });
-
-    it('does not scroll for the phone’s bar along the bottom, which stays put and is in the window', async () => {
-      const { page, gif } = fakes({ [own]: { box: { x: 20, y: 810, width: 90, height: 44 }, fixed: true } });
-      await bought.play(page, gif);
-      expect(gif.scroll).not.toHaveBeenCalled();
-    });
-
-    it('scrolls for a fixed target that is not in the window, and leaves a target with no box to its click', async () => {
-      const off = fakes({ [own]: { box: { x: 20, y: 900, width: 90, height: 44 }, fixed: true } });
-      await bought.play(off.page, off.gif);
-      expect(off.gif.scroll).toHaveBeenCalledTimes(1);
-      const hidden = fakes({ [own]: { box: undefined } });
-      hidden.page.viewportSize = () => WINDOW;
-      await bought.play(hidden.page, hidden.gif);
-      expect(hidden.gif.scroll).not.toHaveBeenCalled();
-    });
   });
 });

@@ -37,6 +37,9 @@ function fakes(side: 'before' | 'after') {
     waitForTimeout: vi.fn(() => Promise.resolve()),
   };
   const gif: Gif = {
+    clickInShot: async (on: Page, target: Target) => {
+      await gif.click(on, target);
+    },
     glide: vi.fn(),
     click: vi.fn((_page: Page, target: Target): Promise<Point> => {
       taps.push((target as unknown as { name: string }).name);

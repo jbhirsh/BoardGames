@@ -13,19 +13,12 @@ import potato from './gif-scenarios/first-player-potato.ts';
 // waits, taps.
 
 const clicked = vi.hoisted(() => [] as string[]);
-vi.mock('./gif-shots.ts', () => ({
-  clickInShot: (_page: unknown, _gif: unknown, target: { name: string }) => {
-    clicked.push(target.name);
-    return Promise.resolve();
-  },
-}));
-
 /** A locator that logs what is waited for, named by how it was found. */
 function locator(log: string[], name: string): Record<string, unknown> {
   return {
     name,
-    waitFor: () => {
-      log.push(`waitFor ${name}`);
+    waitFor: (options?: { state?: string; timeout?: number }) => {
+      log.push(`waitFor ${name}${options?.state ? ` ${options.state}` : ''}`);
       return Promise.resolve();
     },
     isEnabled: () => Promise.resolve(true),
@@ -56,7 +49,16 @@ function fakes() {
       return Promise.resolve();
     },
   };
-  return { page: page as unknown as Page, gif: {} as Gif, log };
+  return {
+    page: page as unknown as Page,
+    gif: {
+      clickInShot: (_page: unknown, target: { name: string }) => {
+        clicked.push(target.name);
+        return Promise.resolve();
+      },
+    } as unknown as Gif,
+    log,
+  };
 }
 
 describe('the table timer scenario', () => {
@@ -104,7 +106,7 @@ describe('the picker and timer GIF scenarios', () => {
       'button /turn\\. Show the turn order/',
       'dialog Turn order > button Next team',
     ]);
-    expect(log).toContain('waitFor dialog Turn order');
+    expect(log).toContain('waitFor dialog Turn order hidden');
   });
 
   it('flips the cards after picking the way', async () => {

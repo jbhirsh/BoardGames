@@ -9,10 +9,6 @@ import scenario from './gif-scenarios/play-log.ts';
 
 const shots = vi.hoisted(() => ({ clicked: [] as string[], answers: {} as Record<string, (v: object) => unknown> }));
 vi.mock('./gif-shots.ts', () => ({
-  clickInShot: (_page: unknown, _gif: unknown, target: { name: string }) => {
-    shots.clicked.push(target.name);
-    return Promise.resolve();
-  },
   asOwner: (_page: unknown, answers: Record<string, (v: object) => unknown>) => {
     shots.answers = answers;
     return Promise.resolve();
@@ -49,7 +45,17 @@ function fakes() {
       return Promise.resolve();
     },
   };
-  return { page: page as unknown as Page, gif: {} as Gif, log, scripts };
+  return {
+    page: page as unknown as Page,
+    gif: {
+      clickInShot: (_page: unknown, target: { name: string }) => {
+        shots.clicked.push(target.name);
+        return Promise.resolve();
+      },
+    } as unknown as Gif,
+    log,
+    scripts,
+  };
 }
 
 type Play = { id: string; gameId: string; playedOn: string; createdAt: number; players: unknown[] };

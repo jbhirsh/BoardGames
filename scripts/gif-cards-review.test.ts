@@ -35,6 +35,10 @@ function fakes() {
     waitForTimeout: () => Promise.resolve(),
   };
   const gif = {
+    clickInShot: (_page: unknown, target: unknown) => {
+      log.push(['tap', (target as { name: string }).name]);
+      return Promise.resolve();
+    },
     glide: vi.fn((): Promise<Point> => Promise.resolve({ x: 0, y: 0 })),
     click: vi.fn((_page: Page, target: Target): Promise<Point> => {
       log.push(['click', (target as unknown as { name: string }).name]);
@@ -97,7 +101,7 @@ describe('the cards-review scenario', () => {
     await review.play(page, gif);
     const sheet = 'dialog Edit Lost Cities';
     const cards = 'dialog Review cards for Lost Cities';
-    expect(log.filter(([what]) => what === 'click').map(([, name]) => name)).toEqual([
+    expect(log.filter(([what]) => ['click', 'tap'].includes(String(what))).map(([, name]) => name)).toEqual([
       'button Edit Lost Cities',
       `${sheet} > button Generate setup and score`,
       `${cards} > button ${String(/^Scoring Rules/)}`,

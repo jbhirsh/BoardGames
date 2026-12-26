@@ -6,7 +6,7 @@
 // Owner-signed-in, e2e stubs tracking Lost Cities. main lacks the sheet, so
 // "before" is left out.
 import { GAMES_ANSWER, movedAnswer } from '../../e2e/games.ts';
-import { asOwner, clickInShot } from '../gif-shots.ts';
+import { asOwner } from '../gif-shots.ts';
 import { openEditSheet, waitForEditButton } from '../gif-steps.ts';
 import type { Scenario } from '../gif-types.ts';
 
@@ -52,13 +52,13 @@ export default {
     await sheet.waitFor({ state: 'hidden' });
     await page.waitForTimeout(1000);
     // Off the wishlist, and under Coming Soon in the collection.
-    await clickInShot(page, gif, page.getByRole('button', { name: 'Collection', exact: true }));
+    await gif.clickInShot(page, page.getByRole('button', { name: 'Collection', exact: true }));
     await page
       .getByRole('region', { name: 'Coming Soon' })
       .getByRole('button', { name: `${GAME}: arriving Dec 24` })
       .waitFor();
     await page.waitForTimeout(1500);
-    await clickInShot(page, gif, page.getByRole('button', { name: `Edit ${GAME}` }));
+    await gif.clickInShot(page, page.getByRole('button', { name: `Edit ${GAME}` }));
     const here = page.getByRole('dialog', { name: `Edit ${GAME}` });
     await here.waitFor();
     await page.waitForTimeout(1000);

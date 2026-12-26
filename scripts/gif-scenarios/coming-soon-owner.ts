@@ -4,7 +4,7 @@
 //
 // Owner-signed-in, e2e stubs, Lost Cities arriving. main lacks the sheet, so "before" is left out.
 import { movedAnswer } from '../../e2e/games.ts';
-import { IDLE_SHEET, asOwner, clickInShot } from '../gif-shots.ts';
+import { IDLE_SHEET, asOwner } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
 
 const GAME = 'Lost Cities';
@@ -23,7 +23,7 @@ export default {
   },
   play: async (page, gif) => {
     await page.waitForTimeout(1200);
-    await clickInShot(page, gif, page.getByRole('button', { name: `Edit ${GAME}` }));
+    await gif.clickInShot(page, page.getByRole('button', { name: `Edit ${GAME}` }));
     const sheet = page.getByRole('dialog', { name: `Edit ${GAME}` });
     await sheet.getByLabel('Arrives').waitFor();
     await page.waitForTimeout(2500);

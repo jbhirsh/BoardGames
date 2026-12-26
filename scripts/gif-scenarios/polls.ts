@@ -4,7 +4,7 @@
 //
 // Owner-signed-in, stubbed; the poll keeps ticks. main lacks the page, so "before" is left out.
 import { GAMES_ANSWER } from '../../e2e/games.ts';
-import { asOwner, clickInShot } from '../gif-shots.ts';
+import { asOwner } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
 
 const SLUGS = GAMES_ANSWER.games.collection.slice(0, 3).map((g) => g.id);
@@ -38,7 +38,7 @@ export default {
   },
   play: async (page, gif) => {
     await page.waitForTimeout(1200);
-    await clickInShot(page, gif, page.getByRole('button', { name: 'Poll', exact: true }));
+    await gif.clickInShot(page, page.getByRole('button', { name: 'Poll', exact: true }));
     const start = page.getByRole('dialog', { name: 'Start a poll' });
     await start.waitFor();
     await page.waitForTimeout(1500);
@@ -47,7 +47,7 @@ export default {
     await page.waitForTimeout(1800);
     // A friend's first tick asks a first name; the second needs no question.
     const first = page.getByRole('button', { name: /^Vote for / }).first();
-    await clickInShot(page, gif, first);
+    await gif.clickInShot(page, first);
     const who = page.getByRole('dialog', { name: "Who's voting?" });
     await who.waitFor();
     await gif.click(page, who.getByLabel(/first name/));
@@ -55,7 +55,7 @@ export default {
     await gif.click(page, who.getByRole('button', { name: 'Vote' }));
     await who.waitFor({ state: 'hidden' });
     await page.waitForTimeout(1200);
-    await clickInShot(page, gif, page.getByRole('button', { name: /^Vote for / }).nth(2));
+    await gif.clickInShot(page, page.getByRole('button', { name: /^Vote for / }).nth(2));
     await page.waitForTimeout(1800);
   },
 } satisfies Scenario;

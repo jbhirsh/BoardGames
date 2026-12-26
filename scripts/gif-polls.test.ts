@@ -4,24 +4,10 @@ import type { Page } from '@playwright/test';
 import type { Gif, Point, Target } from './gif-types.ts';
 import polls from './gif-scenarios/polls.ts';
 
-interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-/** Where each target is, by how found; unnamed ones are well in-window. */
-type Layout = Record<string, { box?: Box; fixed?: boolean }>;
-const WINDOW = { width: 402, height: 874 };
-const IN_VIEW: Box = { x: 20, y: 400, width: 100, height: 40 };
-
 /** A locator that logs what is done to it, named by how it was found. */
-function locator(log: unknown[][], name: string, layout: Layout): Record<string, unknown> {
+function locator(log: unknown[][], name: string): Record<string, unknown> {
   const fake: Record<string, unknown> = {
     name,
-    boundingBox: () => Promise.resolve(layout[name]?.box ?? IN_VIEW),
-    evaluate: () => Promise.resolve(layout[name]?.fixed ?? false),
-    elementHandle: () => Promise.resolve({ handle: name }),
     waitFor: (options?: unknown) => {
       log.push(['waitFor', name, options]);
       return Promise.resolve();
@@ -30,17 +16,17 @@ function locator(log: unknown[][], name: string, layout: Layout): Record<string,
       log.push(['fill', name, value]);
       return Promise.resolve();
     },
-    getByLabel: (label: string | RegExp) => locator(log, `${name} > label ${String(label)}`, layout),
-    getByText: (text: string) => locator(log, `${name} > text ${text}`, layout),
+    getByLabel: (label: string | RegExp) => locator(log, `${name} > label ${String(label)}`),
+    getByText: (text: string) => locator(log, `${name} > text ${text}`),
     getByRole: (role: string, options: { name: string | RegExp }) =>
-      locator(log, `${name} > ${role} ${String(options.name)}`, layout),
-    first: () => locator(log, `${name} first`, layout),
-    nth: (n: number) => locator(log, `${name} nth ${n}`, layout),
+      locator(log, `${name} > ${role} ${String(options.name)}`),
+    first: () => locator(log, `${name} first`),
+    nth: (n: number) => locator(log, `${name} nth ${n}`),
   };
   return fake;
 }
 
-function fakes(layout: Layout = {}) {
+function fakes() {
   const log: unknown[][] = [];
   let handler!: (route: unknown) => unknown;
   const page = {
@@ -48,22 +34,20 @@ function fakes(layout: Layout = {}) {
       handler = h;
       return Promise.resolve();
     }),
-    viewportSize: () => WINDOW,
     keyboard: { type: (text: string) => Promise.resolve(void log.push(['type', text])) },
-    getByRole: (role: string, options: { name: string | RegExp }) =>
-      locator(log, `${role} ${String(options.name)}`, layout),
-    getByText: (text: string) => locator(log, `text ${text}`, layout),
-    locator: (css: string) => locator(log, `css ${css}`, layout),
-    waitForFunction: vi.fn((_fn: string, arg: unknown, options: unknown) => {
-      log.push(['settled', arg, options]);
-      return Promise.resolve();
-    }),
+    getByRole: (role: string, options: { name: string | RegExp }) => locator(log, `${role} ${String(options.name)}`),
+    getByText: (text: string) => locator(log, `text ${text}`),
+    locator: (css: string) => locator(log, `css ${css}`),
     waitForTimeout: (ms: number) => {
       log.push(['wait', ms]);
       return Promise.resolve();
     },
   };
   const gif = {
+    clickInShot: vi.fn((_page: Page, target: Target) => {
+      log.push(['tap', (target as unknown as { name: string }).name]);
+      return Promise.resolve();
+    }),
     glide: vi.fn((_page: Page, target: Target): Promise<Point> => {
       log.push(['glide', 'name' in target ? (target as unknown as { name: string }).name : target]);
       return Promise.resolve({ x: 0, y: 0 });
@@ -123,14 +107,14 @@ describe('the polls scenario', () => {
   it('starts the poll, ticks a game as Jordan, then ticks another', async () => {
     const { page, gif, log } = fakes();
     await polls.play(page, gif);
-    expect(log.filter(([what]) => what === 'click' || what === 'type')).toEqual([
-      ['click', 'button Poll'],
+    expect(log.filter(([what]) => ['click', 'tap', 'type'].includes(String(what)))).toEqual([
+      ['tap', 'button Poll'],
       ['click', 'dialog Start a poll > button Create poll'],
-      ['click', 'button /^Vote for / first'],
+      ['tap', 'button /^Vote for / first'],
       ['click', "dialog Who's voting? > label /first name/"],
       ['type', 'Jordan'],
       ['click', "dialog Who's voting? > button Vote"],
-      ['click', 'button /^Vote for / nth 2'],
+      ['tap', 'button /^Vote for / nth 2'],
     ]);
   });
 });

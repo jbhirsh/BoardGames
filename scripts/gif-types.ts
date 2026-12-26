@@ -27,6 +27,8 @@ export type Target = Pick<Locator, 'boundingBox'> | Point;
 export interface Gif {
   glide(page: Page, target: Target, ms?: number): Promise<Point>;
   click(page: Page, target: Target, options?: { ms?: number; holdMs?: number }): Promise<Point>;
+  /** Scrolls to a control if it needs to, waits for it to stop, and clicks it. */
+  clickInShot(page: Page, target: Locator): Promise<void>;
   drag(page: Page, from: Target, to: Target, ms?: number): Promise<void>;
   scroll(page: Page, dy: number, ms?: number): Promise<void>;
   side: 'before' | 'after';

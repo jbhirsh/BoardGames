@@ -7,16 +7,10 @@ import writeUp from './gif-scenarios/write-up.ts';
 // The write-up scenario (#391) against a fake page: what its routes answer,
 // and the moves it makes, in order.
 
-const WINDOW = { width: 402, height: 874 };
-const IN_VIEW = { x: 20, y: 400, width: 100, height: 40 };
-
 /** A locator that logs what is done to it, named by how it was found. */
 function locator(log: unknown[][], name: string): Record<string, unknown> {
   return {
     name,
-    boundingBox: () => Promise.resolve(IN_VIEW),
-    evaluate: () => Promise.resolve(false),
-    elementHandle: () => Promise.resolve({ handle: name }),
     waitFor: (options?: unknown) => {
       log.push(['waitFor', name, options]);
       return Promise.resolve();
@@ -35,10 +29,8 @@ function fakes() {
       handler = h;
       return Promise.resolve();
     }),
-    viewportSize: () => WINDOW,
     getByRole: (role: string, options: { name: string }) => locator(log, `${role} ${options.name}`),
     getByText: (text: string) => locator(log, `text ${text}`),
-    waitForFunction: vi.fn(() => Promise.resolve()),
     waitForTimeout: (ms: number) => {
       log.push(['wait', ms]);
       return Promise.resolve();
@@ -55,6 +47,10 @@ function fakes() {
     },
   };
   const gif = {
+    clickInShot: vi.fn((_page: Page, target: Target) => {
+      log.push(['tap', (target as unknown as { name: string }).name]);
+      return Promise.resolve();
+    }),
     glide: vi.fn((_page: Page, target: Target): Promise<Point> => {
       log.push(['glide', 'name' in target ? (target as unknown as { name: string }).name : target]);
       return Promise.resolve({ x: 0, y: 0 });
@@ -126,9 +122,7 @@ describe('the write-up scenario', () => {
     const edit = 'dialog Edit Lost Cities';
     const dismiss = 'dialog Ideas for tools > button Dismiss: Expedition tracker';
     expect(log.filter(([what]) => what !== 'wait')).toEqual([
-      ['waitFor', 'button Edit Lost Cities', undefined],
-      ['glide', 'button Edit Lost Cities'],
-      ['click', 'button Edit Lost Cities'],
+      ['tap', 'button Edit Lost Cities'],
       ['waitFor', edit, undefined],
       ['click', `${edit} > button Generate`],
       ['waitFor', sheet, undefined],
@@ -139,13 +133,9 @@ describe('the write-up scenario', () => {
       ['click', `${sheet} > button Publish`],
       ['waitFor', sheet, { state: 'hidden' }],
       ['waitFor', `${edit} > text Written`, undefined],
-      ['waitFor', `${edit} > button Open the tool ideas for Lost Cities`, undefined],
-      ['glide', `${edit} > button Open the tool ideas for Lost Cities`],
-      ['click', `${edit} > button Open the tool ideas for Lost Cities`],
+      ['tap', `${edit} > button Open the tool ideas for Lost Cities`],
       ['waitFor', dismiss, undefined],
-      ['waitFor', dismiss, undefined],
-      ['glide', dismiss],
-      ['click', dismiss],
+      ['tap', dismiss],
       ['waitFor', dismiss, { state: 'hidden' }],
     ]);
   });
