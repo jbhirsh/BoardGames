@@ -29,7 +29,7 @@ interface Props {
 /** The order places come in: a game only moves on. */
 const ORDER: Place[] = ['wanted', 'arriving', 'owned'];
 
-const chipClass = `h-8 cursor-pointer rounded-control border border-border2 bg-bg px-3 pt-[0.5px] text-[14px] leading-none text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-bg3 ${tapTargetClass}`;
+const chipClass = `h-8 cursor-pointer rounded-control border border-border2 bg-bg px-3 text-[14px] leading-none text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-bg3 ${tapTargetClass}`;
 
 const LinkIcon = () => (
   <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-4.5">

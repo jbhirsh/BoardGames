@@ -49,8 +49,11 @@ interface Props {
 
 const headButtonClass = `${tapTargetClass} absolute! top-3 z-10 grid size-8 cursor-pointer place-items-center rounded-full border border-border bg-bg2 text-text2 hover:bg-bg3 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue`;
 const closeClass = `${headButtonClass} right-3`;
-/** A button beside the ✕ (CardPopup's `action`): the same round button, 8px to its left. */
-export const popupHeadButtonClass = `${headButtonClass} right-13`;
+/**
+ * A button beside the ✕ (CardPopup's `action`): the same round button, 8px to its left. The ✕'s tap area covers 4px of a
+ * centred one, so its own sits 4px further left.
+ */
+export const popupHeadButtonClass = `${headButtonClass} right-13 max-sm:after:-translate-x-1`;
 
 /** The custom scroll indicator's gap from the sheet's top and bottom, and above the foot bar. */
 const SCROLL_INSET = 20;

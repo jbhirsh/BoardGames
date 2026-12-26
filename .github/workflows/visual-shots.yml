@@ -106,7 +106,8 @@ jobs:
       needs.scope.outputs.ui != 'false' && needs.reuse.outputs.reused != 'true'
     name: Visual Shots part ${{ matrix.part }} of 7
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # The layout lint on generated shots takes a part near 40 minutes (jbhirsh/ci#461).
+    timeout-minutes: 60
     # statuses: write, for the live count in the PR's row (ci#435). The PR's code can read this
     # token. The branch rule takes both screenshot statuses only from the CI app, never from it.
     permissions:

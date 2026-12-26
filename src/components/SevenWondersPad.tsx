@@ -66,7 +66,7 @@ const COLORS: Record<keyof Omit<Breakdown, 'total'>, string> = {
   treasury: '#c90',
   wonder: '#a87b4f',
   civilian: '#3b82f6',
-  science: '#22c55e',
+  science: 'var(--color-science)',
   commercial: '#ca8a04',
   guilds: '#8b5cf6',
 };

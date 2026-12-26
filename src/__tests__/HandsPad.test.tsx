@@ -343,4 +343,13 @@ describe('what a card’s inputs look like', () => {
     expect(screen.getAllByRole('spinbutton')).toHaveLength(8);
     for (const box of screen.getAllByRole('spinbutton')) expect(box).toHaveClass('w-11');
   });
+
+  it('keeps a column wide once its numbers reach three digits', () => {
+    const limits: Record<string, number> = { bid: 99, tricks: 100 };
+    show({ ...SPADES, inputs: SPADES.inputs.map((i) => ({ ...i, max: limits[i.id] ?? i.max })) });
+    press('Start');
+    expect(screen.getByText('Bid').parentElement).toHaveStyle({ gridTemplateColumns: 'minmax(0,1fr) 44px 80px' });
+    expect(screen.getByRole('spinbutton', { name: 'Player 1 bid' })).toHaveClass('w-11');
+    expect(screen.getByRole('spinbutton', { name: 'Player 1 tricks' })).toHaveClass('w-20');
+  });
 });

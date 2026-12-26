@@ -19,7 +19,6 @@ import {
   checkClass,
   checkboxClass,
   inputWrapClass,
-  labelClass,
   playerLabelClass,
   rowClass,
   sheetSubClass,
@@ -36,6 +35,8 @@ const SCORE_MAX = 9999;
 const round = 'Hand';
 /** A seat's row where each seat enters several numbers: the player, then a box under each column's head. */
 const colHeadClass = 'text-center text-[12px] font-semibold text-text2';
+// A seat's name in the table labels the number boxes beside it, so it takes their 16px.
+const seatNameClass = 'flex items-center gap-2 text-[16px] font-medium text-text';
 const toneOf = (i: number) => TEAM_TEXT[i % TEAM_TEXT.length];
 /** A counter as said: "2 bags", "1 bag". */
 const countOf = (n: number, label: string) =>
@@ -324,7 +325,7 @@ export default function HandsPad({
               </div>
               {draft.seats.map((values, seat) => (
                 <div key={seat} className="grid items-center gap-2" style={rowStyle}>
-                  <span className={`${labelClass} wrap-anywhere`} data-lint-input>
+                  <span className={`${seatNameClass} wrap-anywhere`} data-lint-input>
                     {shown[seat]}
                   </span>
                   {columns.map((input) => (

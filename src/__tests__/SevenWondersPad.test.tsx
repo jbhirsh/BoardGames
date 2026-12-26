@@ -45,9 +45,9 @@ describe('SevenWondersPad', () => {
     const mix = (id: string) => box(id).style.getPropertyValue('--box-color');
     expect(mix('sc-military')).toBe('color-mix(in srgb, #d44 60%, var(--color-field))');
     expect(mix('sc-coins')).toBe('color-mix(in srgb, #c90 40%, var(--color-field))');
-    expect(mix('sc-tablets')).toBe('color-mix(in srgb, #22c55e 40%, var(--color-field))');
+    expect(mix('sc-tablets')).toBe('color-mix(in srgb, var(--color-science) 40%, var(--color-field))');
     expect(mix('sc-coins-vp')).toBe('color-mix(in srgb, #c90 60%, var(--color-field))');
-    expect(mix('sc-science-vp')).toBe('color-mix(in srgb, #22c55e 60%, var(--color-field))');
+    expect(mix('sc-science-vp')).toBe('color-mix(in srgb, var(--color-science) 60%, var(--color-field))');
   });
 
   it('works out points in a box of its own for Treasury and Science only', () => {
@@ -91,7 +91,7 @@ describe('SevenWondersPad', () => {
     const science = screen.getByRole('group', { name: 'Science (Green)' });
     expect(within(science).queryByText('symbols')).toBeNull();
     for (const id of ['sc-tablets', 'sc-compasses', 'sc-gears']) {
-      expect(labelOf(id)).toHaveStyle({ color: '#22c55e' });
+      expect(labelOf(id).style.color).toBe('var(--color-science)');
       expect(labelOf(id).querySelector('svg')!.children.length).toBeGreaterThan(0);
     }
     type('sc-tablets', '2');
@@ -141,7 +141,7 @@ describe('SevenWondersPad', () => {
       Treasury: '#c90',
       Wonder: '#a87b4f',
       Civilian: '#3b82f6',
-      Science: '#22c55e',
+      Science: 'var(--color-science)',
       Commercial: '#ca8a04',
       Guilds: '#8b5cf6',
     };
@@ -149,7 +149,10 @@ describe('SevenWondersPad', () => {
     expect(labelled.map((r) => r.textContent!.trim())).toEqual(Object.keys(colours));
     for (const row of labelled) {
       const icon = row.querySelector('span.inline-flex') as HTMLElement;
-      expect(icon).toHaveStyle({ color: colours[row.textContent!.trim()] });
+      const colour = colours[row.textContent!.trim()]!;
+      // jsdom resolves no var(), so a token is read as written.
+      if (colour.startsWith('var(')) expect(icon.style.color).toBe(colour);
+      else expect(icon).toHaveStyle({ color: colour });
       expect(icon.querySelector('svg')!.children.length).toBeGreaterThan(0);
     }
   });

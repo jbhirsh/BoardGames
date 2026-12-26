@@ -321,7 +321,8 @@ export default function WriteUpSheet({
               {sections.map((section, i) => (
                 <section key={i} className="flex flex-col gap-2">
                   <h3 className="mt-2 text-[22px] font-bold text-dark">{section.heading}</h3>
-                  <div className="text-[16px] leading-normal text-dark">
+                  {/* The right padding holds a line to 80 characters in the 640px sheet. */}
+                  <div className="text-[16px] leading-normal text-dark sm:pr-4">
                     <LineText text={section.body} flags={flagsStillThere(section)} />
                   </div>
                   <LongNotes notes={section.tooLong} />

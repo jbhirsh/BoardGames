@@ -98,6 +98,8 @@
   --color-version-fg: #0058b0;
   /* 4.5:1 or better on the word checker's green verdict tint; #2D8A4E was 3.9:1. */
   --color-ok-fg: #247743;
+  /* 7 Wonders' science green on the score pad: 3:1 or better on the page for its icons (WCAG 1.4.11). */
+  --color-science: #16a34a;
   /* Word verdict tints by modifier: green word, red none, grey unchecked; both themes. */
   --color-ok-tint: rgb(52 199 89);
   --color-bad-tint: rgb(255 59 48);
@@ -481,6 +483,7 @@
     --color-extension-fg: #5fd39a;
     --color-version-fg: #6cb4ff;
     --color-ok-fg: #4ade80;
+    --color-science: #22c55e;
     --color-gold-text: #c9a227;
     --color-bad-fg: #ff6b6b;
     --color-error-fg: #ff6b6b;

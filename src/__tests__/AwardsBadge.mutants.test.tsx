@@ -207,13 +207,16 @@ describe('AwardsSection fitting a name on its line', () => {
     expect(nameEl().className).not.toContain('whitespace-nowrap');
   });
 
-  it('measures again from scratch as the list resizes', () => {
+  it('measures again from scratch, a frame after the list resizes', async () => {
     stubObserver();
     metrics({ '14': 300, '12': 200 });
     section();
     expect(nameEl().className).toContain('whitespace-normal');
     metrics({ '14': 100, '12': 100 });
     act(() => observers.forEach((o) => o.cb()));
+    // Not inside the observer's callback, where resizing the list again is a browser error.
+    expect(nameEl().className).toContain('whitespace-normal');
+    await act(() => new Promise((done) => requestAnimationFrame(done)));
     expect(nameEl().className).toContain('text-[14px]');
     expect(nameEl().className).not.toContain('text-[12px]');
     expect(nameEl().className).toContain('whitespace-nowrap');
@@ -227,5 +230,25 @@ describe('AwardsSection fitting a name on its line', () => {
     expect(observers[0]?.target).toBe(screen.getByRole('list'));
     unmount();
     expect(observers[0]?.disconnect).toHaveBeenCalled();
+  });
+
+  it('fits once for several resizes in a frame, and not after it goes', () => {
+    stubObserver();
+    metrics({ '14': 100, '12': 100 });
+    let id = 0;
+    const waiting = new Set<number>();
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => {
+      waiting.add(++id);
+      return id;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((frame) => {
+      waiting.delete(frame);
+    });
+    const { unmount } = section();
+    observers[0]?.cb();
+    observers[0]?.cb();
+    expect(waiting.size).toBe(1);
+    unmount();
+    expect(waiting.size).toBe(0);
   });
 });
