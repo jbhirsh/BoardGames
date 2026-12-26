@@ -45,7 +45,7 @@ test.beforeEach(async ({ context, page }) => {
   await workerWith(context);
   seen.length = 0;
   await context.addInitScript(() => {
-    new BroadcastChannel('dbg').onmessage = (e) => console.log(`DBG ${e.data}`);
+    new BroadcastChannel('dbg').onmessage = (e: MessageEvent<string>) => console.log(`DBG ${e.data}`);
   });
   page.on('console', (m) => seen.push(`${Date.now() % 100000} ${m.text().slice(0, 200)}`));
   page.on('load', () => seen.push(`${Date.now() % 100000} -- load`));
