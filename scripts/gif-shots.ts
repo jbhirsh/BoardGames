@@ -40,6 +40,14 @@ export async function asOwner(
   );
 }
 
+/** What the checks run in the page read: this file is type-checked without the browser's types. */
+type InPage = {
+  parentElement: InPage | null;
+  getBoundingClientRect: () => { top: number; bottom: number };
+  __shotTop?: number;
+};
+type InPageWindow = { getComputedStyle: (el: InPage) => { position: string }; innerHeight: number };
+
 /** Room above and below a target (phone bar) for pointer and reading. */
 const TOP = 60;
 const BOTTOM = 120;
@@ -55,14 +63,14 @@ async function scrollIntoShot(page: Page, gif: Gif, target: Locator) {
   const { width, height } = page.viewportSize()!;
   if (!box) return;
   if (box.y >= TOP && box.y + box.height <= height - BOTTOM) return;
-  // As a string: this file is type-checked without the browser's types.
-  const fixed = await target.evaluate<boolean, undefined>(`(el) => {
-    for (let at = el; at; at = at.parentElement) {
+  const fixed = await target.evaluate((el) => {
+    const { getComputedStyle } = globalThis as unknown as InPageWindow;
+    for (let at: InPage | null = el as unknown as InPage; at; at = at.parentElement) {
       const { position } = getComputedStyle(at);
       if (position === 'fixed' || position === 'sticky') return true;
     }
     return false;
-  }`);
+  });
   if (fixed && box.y >= 0 && box.y + box.height <= height) return;
   let dy = Math.round(box.y + box.height / 2 - height / 2);
   // The recorder draws an arrow for any wheel, so an in-window target moves only as far as the page can.
@@ -82,17 +90,18 @@ async function scrollIntoShot(page: Page, gif: Gif, target: Locator) {
 
 /**
  * Waits frame by frame until `target` stops and is in-window. A still-settling
- * page would make clicks land beside it. (A string, as above.)
+ * page would make clicks land beside it.
  */
 async function stopsMoving(page: Page, target: Locator) {
   const handle = await target.elementHandle();
   await page.waitForFunction(
-    `(el) => {
-      const { top, bottom } = el.getBoundingClientRect();
-      const still = top === el.__shotTop;
-      el.__shotTop = top;
-      return still && top >= 0 && bottom <= window.innerHeight;
-    }`,
+    (el) => {
+      const at = el as unknown as InPage;
+      const { top, bottom } = at.getBoundingClientRect();
+      const still = top === at.__shotTop;
+      at.__shotTop = top;
+      return still && top >= 0 && bottom <= (globalThis as unknown as InPageWindow).innerHeight;
+    },
     handle,
     { polling: 'raf' },
   );
