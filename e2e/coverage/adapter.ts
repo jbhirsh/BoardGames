@@ -1,4 +1,4 @@
-import { anotherPage, expect, test } from '../fixtures';
+import { anotherPage, expect, strayed, test } from '../fixtures';
 import { prepare, settle, shoot } from '../visual';
 import type { Adapter } from './generate.ts';
 import type { Page } from '@playwright/test';
@@ -58,7 +58,7 @@ async function blankStorage(page: Page): Promise<void> {
  * What coverage.spec.ts's generated shots need: this app's test, themes and helpers. Also a
  * used phone's remembered names (#626), so name lists open.
  */
-export const adapter: Adapter<Page> & { test: typeof test } = {
+export const adapter: Adapter<Page> & { test: typeof test; strays?(page: Page): readonly string[] } = {
   test,
   themes: ['dark', 'light'],
   prepare: async (page, theme) => {
@@ -71,6 +71,8 @@ export const adapter: Adapter<Page> & { test: typeof test } = {
   },
   ready,
   another: anotherPage,
+  // A screen that strays is replayed for a trace (generate.ts).
+  strays: strayed,
   shoot: async (page, name) => shoot(page, name),
   saved,
   owner: {
