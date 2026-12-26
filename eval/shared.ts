@@ -7,7 +7,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { CLAUDE_MAX_RETRIES } from '../api/_lib/claude.ts';
 import type { z } from 'zod';
 import { claudeSignIn } from './cli.ts';
-import { planClient, type Plan } from './plan.ts';
+import { formatTally, planClient, type Plan } from './plan.ts';
 
 export const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -45,8 +45,19 @@ export async function signedInClient(
 }
 
 /** Writes a run's report (to `path`, or to the test's `write`) as JSON. */
-export function writeReport(report: unknown, path: string, write?: (json: string) => void) {
+function writeReport(report: unknown, path: string, write?: (json: string) => void) {
   (write ?? ((json) => writeFileSync(path, json)))(`${JSON.stringify(report, null, 2)}\n`);
+}
+
+/** Ends a graded run: prints the plan's tally, writes the report, and returns the exit code. */
+export function finishRun(
+  run: { model: string; judge: string; summary: { ok: boolean }; results: unknown },
+  path: string,
+  { plan, writeResults }: { plan?: Plan; writeResults?: (json: string) => void },
+): number {
+  if (plan) console.log(`\n${formatTally(plan.tally)}`);
+  writeReport({ generatedAt: new Date().toISOString(), ...run }, path, writeResults);
+  return run.summary.ok ? 0 : 1;
 }
 
 /** Runs `main` as the file's own entry point, setting the exit code. */
