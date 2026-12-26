@@ -31,6 +31,11 @@ export async function openEditSheet(page: Page, gif: Gif, game: string, pause = 
   return sheet;
 }
 
+/** A score page's Start button, which is what its scenarios wait for first. */
+export async function startButtonReady(page: Page) {
+  await page.getByRole('button', { name: 'Start', exact: true }).waitFor();
+}
+
 /** The home page's cards view: switches to it, waits for the first card (by its class), and returns it. */
 export async function showCardsView(page: Page, gif: Gif, cardClass: string): Promise<Locator> {
   await page.waitForTimeout(1200);

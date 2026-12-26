@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import type { Page } from '@playwright/test';
-import { editButtonReady, openEditSheet } from './gif-steps.ts';
+import { editButtonReady, openEditSheet, startButtonReady } from './gif-steps.ts';
 import type { Gif } from './gif-types.ts';
 
 /** A page that logs each wait, naming locators by how they were found. */
@@ -57,5 +57,13 @@ describe('editButtonReady', () => {
     const { page, log } = fakes();
     await editButtonReady('Lost Cities')(page);
     expect(log).toEqual([['waitFor', 'button Edit Lost Cities']]);
+  });
+});
+
+describe('startButtonReady', () => {
+  it('waits for Start', async () => {
+    const { page, log } = fakes();
+    await startButtonReady(page);
+    expect(log).toEqual([['waitFor', 'button Start']]);
   });
 });

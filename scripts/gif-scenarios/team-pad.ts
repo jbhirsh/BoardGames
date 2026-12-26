@@ -4,6 +4,7 @@
 //
 // main lacks this page, so "before" is left out.
 import { clickInShot } from '../gif-shots.ts';
+import { startButtonReady } from '../gif-steps.ts';
 import type { Scenario } from '../gif-types.ts';
 
 export default {
@@ -11,9 +12,7 @@ export default {
   path: '/score/taboo',
   viewport: { width: 402, height: 874 },
   colorScheme: 'dark',
-  ready: async (page) => {
-    await page.getByRole('button', { name: 'Start', exact: true }).waitFor();
-  },
+  ready: startButtonReady,
   play: async (page, gif) => {
     await clickInShot(page, gif, page.getByRole('button', { name: 'Start', exact: true }));
     await clickInShot(page, gif, page.getByRole('button', { name: 'Start the timer' }));

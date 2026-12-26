@@ -3,6 +3,7 @@
 //
 //   npm run pr-gif -- scripts/gif-scenarios/score-celebrate.ts
 import { clickInShot } from '../gif-shots.ts';
+import { startButtonReady } from '../gif-steps.ts';
 import type { Scenario } from '../gif-types.ts';
 
 export default {
@@ -10,9 +11,7 @@ export default {
   path: '/score/love-letter',
   viewport: { width: 402, height: 681 },
   colorScheme: 'dark',
-  ready: async (page) => {
-    await page.getByRole('button', { name: 'Start', exact: true }).waitFor();
-  },
+  ready: startButtonReady,
   play: async (page, gif) => {
     await clickInShot(page, gif, page.getByRole('button', { name: 'Start', exact: true }));
     await clickInShot(page, gif, page.getByRole('button', { name: /^Set Player 1 to \d+ tokens$/ }).last());
