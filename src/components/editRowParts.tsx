@@ -30,7 +30,8 @@ export const wayInClass = `min-w-0 flex-1 cursor-pointer text-left focus-visible
 
 export const labelClass = 'text-[14px] text-text';
 
-export const stateClass = 'block truncate text-[12px] text-text2';
+/** Wraps rather than cuts short on a narrow phone or at a large text size. */
+export const stateClass = 'block text-[12px] wrap-break-word text-text2';
 
 export const docIcon = (
   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={iconClass}>
