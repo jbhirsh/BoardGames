@@ -13,14 +13,17 @@ import { pathToFileURL } from 'node:url';
 
 export type Env = Record<string, string | undefined>;
 
-// Left out: smoke workflows (changes need smoke tests), scripts/ (the build runs some), e2e/fixtures/
-// (vite.config.ts imports files.ts). Config files too.
+// Left out, so they build: smoke workflows, the rest of scripts/, e2e/fixtures/ and config files.
+// The build or a smoke test needs them. A test fails if the build imports a listed file.
 const IGNORABLE: RegExp[] = [
   /\.md$/, // docs, CLAUDE.md, the PR template
   /^docs\//, // the README's screenshots
   /^\.github\/(?!workflows\/smoke)/, // workflows and CI settings, but not the smoke workflows: a change to them is smoke-tested
   /^eval\//, // the answer-quality evals
-  /^e2e\/[^/]+\.(spec|shots)\.ts$/, // Playwright specs; not e2e/fixtures/
+  /^e2e\/(?!fixtures\/)/, // Playwright specs, screenshot scenarios and their helpers
+  /^playwright\.config\.ts$/,
+  /^test-fixtures\//, // the tests' data
+  /^scripts\/gif[-./]/, // PR GIFs: the recorder, its setup and its scenarios
   /(^|\/)__tests__\//, // unit tests and their helpers
   /\.test\.(ts|tsx|mjs)$/, // a test beside its module
 ];
@@ -117,7 +120,9 @@ export async function shouldBuild(
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const build = await shouldBuild(process.env);
   console.log(
-    build ? 'vercel-ignore: building.' : 'vercel-ignore: only tests, docs, CI or evals changed, skipping the build.',
+    build
+      ? 'vercel-ignore: building.'
+      : 'vercel-ignore: only tests, GIFs, docs, CI or evals changed, skipping the build.',
   );
   process.exit(build ? 1 : 0);
 }
