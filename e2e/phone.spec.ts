@@ -105,7 +105,7 @@ test("a card's trophy sits on its art's top left corner, and the cover pages to 
   await edit.scrollIntoViewIfNeeded();
   await expect(page.getByRole('button', { name: /^Blood on the Clocktower: \d+ honors \(/ })).toBeVisible();
   const entryArt = (await page.getByRole('img', { name: 'Blood on the Clocktower box art' }).boundingBox())!;
-  expect(await middle(edit)).toBeLessThan(entryArt.y + entryArt.height / 2);
+  await expect.poll(() => middle(edit)).toBeLessThan(entryArt.y + entryArt.height / 2);
   const pencil = (await edit.boundingBox())!;
   expect(pencil.x + pencil.width / 2).toBeGreaterThan(entryArt.x + entryArt.width / 2);
 });
@@ -194,12 +194,13 @@ test('the heading keeps one line from 360px, and the bar its one-line labels at 
     for (const name of ['Collection', 'Wishlist']) {
       const tab = bar(page).getByRole('button', { name });
       // Icon over a one-line label, inside the tab.
-      expect(
-        await tab.evaluate((el) => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth),
-        `${name} on ${mode}`,
-      ).toBe(true);
+      await expect
+        .poll(() => tab.evaluate((el) => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth), {
+          message: `${name} on ${mode}`,
+        })
+        .toBe(true);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   }
 });
 
@@ -335,7 +336,9 @@ test("a name too long for Love Letter's hearts row breaks inside its card", asyn
   await page.getByRole('textbox').first().fill('W'.repeat(24));
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByText('W'.repeat(24))).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
+    .toBeLessThanOrEqual(0);
   const name = (await page.getByText('W'.repeat(24)).boundingBox())!;
   const hearts = (await page.getByRole('group', { name: /^W+ has/ }).boundingBox())!;
   expect(name.x + name.width).toBeLessThanOrEqual(hearts.x + hearts.width);
@@ -779,12 +782,15 @@ test("the owner's write-up sheet rises from the bottom, its header and footer st
   // The sections scroll between the header and the footer, which stay put.
   await sheet.getByRole('button', { name: 'Add a section' }).click();
   const title = sheet.getByRole('heading', { name: 'Write-up: Lost Cities' });
-  const overflows = await sheet.evaluate((el: Element) =>
-    [...el.querySelectorAll('*')].some(
-      (child) => getComputedStyle(child).overflowY === 'auto' && child.scrollHeight > child.clientHeight,
-    ),
-  );
-  expect(overflows).toBe(true);
+  await expect
+    .poll(() =>
+      sheet.evaluate((el: Element) =>
+        [...el.querySelectorAll('*')].some(
+          (child) => getComputedStyle(child).overflowY === 'auto' && child.scrollHeight > child.clientHeight,
+        ),
+      ),
+    )
+    .toBe(true);
   const [titleAt, publishAt] = [(await title.boundingBox())!, (await publish.boundingBox())!];
   await sheet.getByRole('group', { name: 'Section 3' }).getByLabel('Heading').scrollIntoViewIfNeeded();
   await expect(sheet.getByRole('group', { name: 'Section 3' }).getByLabel('Heading')).toBeInViewport();
@@ -815,7 +821,7 @@ test('the tool ideas have their own row and sheet, each Open in GitHub and Dismi
   const [card, shell] = [(await first.boundingBox())!, (await sheet.boundingBox())!];
   expect(card.x).toBeGreaterThanOrEqual(shell.x);
   expect(card.x + card.width).toBeLessThanOrEqual(shell.x + shell.width);
-  expect(await sheet.evaluate((el: Element) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect.poll(() => sheet.evaluate((el: Element) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await first.getByRole('button', { name: 'Dismiss: Expedition tracker' }).click();
   await expect(ideas.getByRole('listitem')).toHaveCount(1);
 });
@@ -1027,10 +1033,15 @@ test("a poll's link says so when it has closed, and its page tells search engine
   await expect(
     page.getByRole('heading', { level: 1, name: 'This poll has closed, or the link is wrong' }),
   ).toBeVisible();
-  const metas = await page.evaluate(() =>
-    ['robots', 'referrer'].map((name) => document.head.querySelector(`meta[name="${name}"]`)?.getAttribute('content')),
-  );
-  expect(metas).toEqual(['noindex', 'no-referrer']);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        ['robots', 'referrer'].map((name) =>
+          document.head.querySelector(`meta[name="${name}"]`)?.getAttribute('content'),
+        ),
+      ),
+    )
+    .toEqual(['noindex', 'no-referrer']);
 });
 
 // The timer and who goes first (#422) with Playwright's clock, so a 90 s turn runs instantly.
@@ -1193,8 +1204,8 @@ test("the owner's box art picker fits a phone: covers in a strip to swipe, a squ
   const strip = sheet.getByRole('radiogroup', { name: 'Box art for Faraway' });
   await strip.scrollIntoViewIfNeeded();
   // More covers than the screen holds: the strip scrolls sideways, the page doesn't.
-  expect(await strip.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await expect.poll(() => strip.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect((await strip.getByRole('radio').first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
   await strip.getByRole('radio', { name: 'Edition 3 (2003)' }).check();
@@ -1211,7 +1222,7 @@ test("the owner's box art picker fits a phone: covers in a strip to swipe, a squ
   // One finger zooms, as a drag would fight the page's scroll.
   await sheet.getByRole('button', { name: 'Zoom in' }).tap();
   await expect(frame).toHaveAttribute('aria-valuetext', /^Zoom 120% /);
-  expect(await frame.evaluate((el) => getComputedStyle(el).touchAction)).toBe('none');
+  await expect(frame).toHaveCSS('touch-action', 'none');
 });
 
 test('the Card Deck lists every game, and each game asks how many are playing in a pop-up and keeps its own count', async ({
@@ -1265,7 +1276,7 @@ test("Dominion's Kingdom: a pop-up from the setup card, cards two across, Deal 1
   await expect(cards).toHaveCount(26);
   // It opens on long descriptions, one to a row on a phone, inside the screen.
   await expect(panel.getByText('Draw until you have 7 cards')).toBeAttached();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(402);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(402);
   await panel.getByRole('button', { name: 'View' }).tap();
   await panel.getByRole('menuitemradio', { name: 'Icons', exact: true }).tap();
   await expect(panel.getByText('Draw until you have 7 cards')).toBeHidden();

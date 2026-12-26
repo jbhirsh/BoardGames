@@ -187,7 +187,7 @@ test('pulled left, the row turns to glide left, coming round its loop', async ({
     await expect.poll(() => atRest(row)).toBe(true);
     const held = await slid(row);
     await page.mouse.move(x + by, y, { steps: 10 });
-    expect(await slid(row)).toBeCloseTo(held + by, 0);
+    await expect.poll(() => slid(row)).toBeCloseTo(held + by, 0);
     const left = await slid(row);
     await page.mouse.up();
     await page.mouse.move(0, 0);
