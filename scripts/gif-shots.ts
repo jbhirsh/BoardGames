@@ -11,9 +11,10 @@ const answer = (data: unknown) => ({
   body: JSON.stringify({ data }),
 });
 
-/** The edit sheet's two reads with nothing in them: no write-up draft, and no Fill in run. */
+/** The edit sheet's reads with nothing in them: no write-up draft, Fill in run or cards. */
 export const IDLE_SHEET = {
   WriteUpDraft: () => ({ writeUpDraft: null }),
+  GameCards: () => ({ gameCards: [] }),
   FillInRun: () => ({ fillInRun: { available: true, state: 'NONE', url: null, jobs: [] } }),
 };
 

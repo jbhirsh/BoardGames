@@ -1,9 +1,9 @@
-// Coming Soon follows the collection's view (#428): list rows with an Arriving pill, then
-// cards with add-ons.
+// Coming Soon follows the collection's view (#428): list rows with an Arriving
+// pill, then cards. Arkham's card pages to its expansion.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/coming-soon-view.ts
 //
-// Uses e2e stubs. On main it is always cards, and add-ons span the row.
+// Uses e2e stubs.
 import { clickInShot } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
 
@@ -20,7 +20,8 @@ export default {
     await page.waitForTimeout(1500);
     await clickInShot(page, gif, page.getByRole('button', { name: 'Show as cards' }));
     await page.waitForTimeout(1500);
-    await clickInShot(page, gif, soon(page).getByRole('button', { name: /^Arkham Horror: Remastered: \+1 expansion/ }));
+    await clickInShot(page, gif, soon(page).getByRole('button', { name: 'Next: Dunwich Horror' }));
+    await soon(page).getByRole('button', { name: 'Next: Arkham Horror: Remastered' }).waitFor();
     await page.waitForTimeout(2000);
     await clickInShot(page, gif, page.getByRole('button', { name: 'Show as rows' }));
     await page.waitForTimeout(1500);
