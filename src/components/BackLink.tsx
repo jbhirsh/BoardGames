@@ -32,7 +32,7 @@ export default function BackLink({ to = '/', label = 'The Game Room' }: { to?: s
     <Link
       to={backTo ?? to}
       state={undefined}
-      className={`back-link mb-6 inline-flex items-center gap-1 text-[14px] font-medium text-blue [transition:opacity_0.15s] hover:opacity-70 ${tapTargetClass}`}
+      className={`back-link mb-6 inline-flex items-center gap-1 text-[14px] font-medium text-blue [transition:opacity_0.15s] hover:opacity-70 ${tapTargetClass} z-31`}
       onClick={(e) => {
         if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         if (to !== '/') {
