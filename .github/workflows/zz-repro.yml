@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -21,7 +21,7 @@ jobs:
       - run: npm ci
       - run: |
           cp .github/zz-dbg.txt src/pdfjs/dbg.ts
-          sed -i "s#^import './polyfills';#import './polyfills';\nimport './dbg';#" src/pdfjs/worker.ts
+          sed -i "s#^import './syncWasm';#import './syncWasm';\nimport './dbg';#" src/pdfjs/worker.ts
           sed -i "s/tsc -b && //; s/npm run typecheck && //" package.json
       - uses: jbhirsh/ci/playwright-install@main
       - run: >-
