@@ -10,7 +10,7 @@ type Sheet = Extract<CalculatorJson, { type: 'sheet' }>;
 export interface BoardStanding {
   totals: number[];
   over: boolean;
-  /** Everyone level on the best total (all of them before a round is in); crowned once the game is over. */
+  /** Everyone level on the best total (all of them before a round is in); shaded once the game is over. */
   leaders: number[];
 }
 

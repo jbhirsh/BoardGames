@@ -169,14 +169,14 @@ describe('SevenWondersPad', () => {
     expect(within(rules).getAllByRole('listitem')).toHaveLength(card.rules.length);
   });
 
-  it('says nothing of ties, and crowns nobody, before anyone has scored', () => {
+  it('says nothing of ties, and marks nobody, before anyone has scored', () => {
     renderPad();
     showResults();
     expect(screen.getByRole('region', { name: 'Results' }).querySelectorAll('p')).toHaveLength(0);
     expect(screen.getByRole('table')).not.toHaveTextContent('1st');
   });
 
-  it('crowns a winner as soon as one player has scored, though another has not', () => {
+  it('marks a winner as soon as one player has scored, though another has not', () => {
     renderPad();
     type('sc-military', '3');
     showResults();

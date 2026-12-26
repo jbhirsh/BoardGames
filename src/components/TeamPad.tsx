@@ -196,7 +196,7 @@ export default function TeamPad({
           name: shown[i],
           score: standing.scores[i],
           active: !standing.over && side === i,
-          crown: standing.over && !save.two && standing.winner === i,
+          leads: standing.winner === i,
         }))}
       />
 

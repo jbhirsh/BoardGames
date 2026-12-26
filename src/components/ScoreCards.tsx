@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { ScoreIcon } from './ScoreIcons';
 import { TEAM_TEXT } from './timerClasses';
 
 interface ScoreCard {
@@ -13,10 +12,8 @@ interface ScoreCard {
   description?: string;
   /** The card whose turn it is, or who is being scored: highlighted. */
   active?: boolean;
-  /** Leads or has won: crowned and shaded. */
+  /** Leads or has won: shaded. */
   leads?: boolean;
-  /** Crowned without the shading (the winner on the finished team pad). */
-  crown?: boolean;
 }
 
 interface Props {
@@ -47,10 +44,7 @@ export default function ScoreCards({ cards, onSelect, label = 'Scores' }: Props)
         const body = (
           <>
             <span className="flex min-w-0 flex-col">
-              <span className="flex min-w-0 items-center gap-2 text-[16px] font-semibold text-text">
-                {(c.leads || c.crown) && <ScoreIcon kind="winner" className="size-4.5 flex-none text-award-fg" />}
-                <span className={`min-w-0 wrap-anywhere ${tone}`}>{c.name}</span>
-              </span>
+              <span className={`min-w-0 text-[16px] font-semibold wrap-anywhere ${tone}`}>{c.name}</span>
               {c.note}
             </span>{' '}
             <span

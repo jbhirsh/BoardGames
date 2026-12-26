@@ -25,14 +25,14 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe('TeamPad crown, exactly', () => {
-  it('crowns nobody while the game is still on, whoever leads', () => {
+describe('TeamPad winner shade, exactly', () => {
+  it('shades nobody while the game is still on, whoever leads', () => {
     renderPad('taboo', { turns: 2, names: ['Owls', 'Cats'], log: [[4, 0]] });
-    expect(pill('Owls').querySelector('svg')).toBeNull();
-    expect(pill('Cats').querySelector('svg')).toBeNull();
+    expect(pill('Owls')).not.toHaveClass('sc-win');
+    expect(pill('Cats')).not.toHaveClass('sc-win');
   });
 
-  it('crowns nobody at the end of a two-player game, which has no winning team', () => {
+  it('shades nobody at the end of a two-player game, which has no winning team', () => {
     renderPad('poetry-for-neanderthals', {
       two: true,
       turns: 1,
@@ -43,7 +43,7 @@ describe('TeamPad crown, exactly', () => {
       ],
     });
     expect(screen.getByRole('status')).toBeInTheDocument();
-    expect(pill('Ann').querySelector('svg')).toBeNull();
-    expect(pill('Bo').querySelector('svg')).toBeNull();
+    expect(pill('Ann')).not.toHaveClass('sc-win');
+    expect(pill('Bo')).not.toHaveClass('sc-win');
   });
 });

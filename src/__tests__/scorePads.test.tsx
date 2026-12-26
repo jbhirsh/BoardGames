@@ -233,7 +233,7 @@ describe('Ticket to Ride', () => {
     expect(cells('Place')).toEqual(['1st', '2nd']);
   });
 
-  it("crowns nobody before anyone has scored, Europe's kept stations aside", () => {
+  it("marks nobody before anyone has scored, Europe's kept stations aside", () => {
     renderPage('/score/ticket-to-ride?map=europe');
     expect(box(/Stations kept/)).toHaveValue(3);
     expect(screen.getByText('12 points')).toBeInTheDocument();
@@ -282,7 +282,7 @@ describe('Ticket to Ride, the details', () => {
     within(screen.getByRole('table'))
       .getAllByRole('columnheader')
       .slice(1)
-      .map((h) => [h.textContent, h.querySelector('svg') !== null]);
+      .map((h) => [h.textContent, h.classList.contains('sc-win')]);
   const rowNames = () =>
     within(screen.getByRole('table'))
       .getAllByRole('rowheader')
@@ -457,7 +457,7 @@ describe('Ticket to Ride, the details', () => {
     ]);
   });
 
-  it('places and crowns a lone scorer, and nobody who has not scored', () => {
+  it('places and marks a lone scorer, and nobody who has not scored', () => {
     renderPage('/score/ticket-to-ride');
     type(/3-train routes/, '1');
     showResults();
@@ -469,7 +469,7 @@ describe('Ticket to Ride, the details', () => {
     expect(screen.queryByText(/^Player .* tie on/)).not.toBeInTheDocument();
   });
 
-  it('crowns neither player of a tie, nor anyone before a score', () => {
+  it('marks neither player of a tie, nor anyone before a score', () => {
     renderPage('/score/ticket-to-ride');
     showResults();
     expect(columns()).toEqual([
@@ -585,7 +585,7 @@ describe('Dominion, the details', () => {
     within(screen.getByRole('table'))
       .getAllByRole('columnheader')
       .slice(1)
-      .map((h) => [h.textContent, h.querySelector('svg') !== null]);
+      .map((h) => [h.textContent, h.classList.contains('sc-win')]);
 
   it('loads a saved game it wrote, and starts fresh from a player it did not', () => {
     localStorage.setItem(
@@ -674,7 +674,7 @@ describe('Dominion, the details', () => {
     expect(box(/Cards in your deck/)).toHaveValue(999);
   });
 
-  it('places and crowns a lone scorer, and nobody before anyone has scored', () => {
+  it('places and marks a lone scorer, and nobody before anyone has scored', () => {
     renderPage('/score/dominion');
     showResults();
     expect(cells('Place')).toEqual(['–', '–']);
@@ -694,7 +694,7 @@ describe('Dominion, the details', () => {
     ]);
   });
 
-  it('crowns both players of a tie', () => {
+  it('marks both players of a tie', () => {
     renderPage('/score/dominion');
     type(/Estates/, '2');
     click('Next: Player 2');

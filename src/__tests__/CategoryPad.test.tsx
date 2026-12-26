@@ -22,11 +22,6 @@ const click = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 const put = (saved: unknown) => localStorage.setItem(KEY, JSON.stringify(saved));
 const no = [false, false, false, false];
 const all = [true, true, true, true];
-/** Whether each player's row carries the crown. */
-const crowned = () =>
-  within(screen.getByRole('region', { name: 'Cards won' }))
-    .getAllByRole('listitem')
-    .map((li) => li.querySelector('svg.text-award-fg') !== null);
 const startedFresh = () => expect(screen.getByLabelText('Player 1 name')).toHaveValue('');
 
 beforeEach(() => {
@@ -131,16 +126,13 @@ describe('the Analyze Me pad in play', () => {
     expect(sounds.unlockSound).toHaveBeenCalledTimes(1);
   });
 
-  it('crowns the winner only once the game is won, and says wins for one and win for two', () => {
+  it('names the winner only once the game is won, and says wins for one and win for two', () => {
     play();
     for (const c of ['Play', 'Work', 'Social']) click(`Ana: ${c}`);
-    expect(crowned()).toEqual([false, false, false]);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     click('Ana: Private');
-    expect(crowned()).toEqual([true, false, false]);
     expect(screen.getByRole('status')).toHaveTextContent('Ana wins.');
     for (const c of ['Play', 'Work', 'Social', 'Private']) click(`Ben: ${c}`);
-    expect(crowned()).toEqual([true, true, false]);
     expect(screen.getByRole('status')).toHaveTextContent('Ana and Ben win.');
   });
 

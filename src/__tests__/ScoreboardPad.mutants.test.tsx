@@ -55,7 +55,6 @@ const names = () => screen.getAllByRole('textbox').map((t) => (t as HTMLInputEle
 const group = (who: string) => screen.getByRole('group', { name: (n) => n.startsWith(`${who} has`) });
 const hearts = (who: string) => within(group(who)).getAllByRole('button');
 const filled = (who: string) => hearts(who).filter((b) => b.getAttribute('aria-pressed') === 'true').length;
-const crowns = () => document.querySelectorAll('section[aria-label="Standings"] svg.text-award-fg').length;
 const tap = (who: string, n: number) => press(`Set ${who} to ${n} ${n === 1 ? 'token' : 'tokens'}`);
 
 beforeEach(() => localStorage.clear());
@@ -138,7 +137,7 @@ describe('who wins', () => {
     press(/^Add round/);
     expect(screen.getByRole('status')).toHaveTextContent('Player 2 wins.11 pts');
   });
-  it('crowns the winners in the standings, and nobody before the end', () => {
+  it('shades the winners in the standings, and nobody before the end', () => {
     show();
     press('Start');
     expect(document.querySelectorAll('.sc-win')).toHaveLength(0);
@@ -257,13 +256,11 @@ describe('the hearts look', () => {
     expect(filled('Player 1')).toBe(0);
   });
 
-  it('shows no winner until a player has every heart, then crowns them and names them', () => {
+  it('shows no winner until a player has every heart, then names them', () => {
     start();
     tap('Player 2', 5);
-    expect(crowns()).toBe(0);
     expect(screen.queryByRole('status')).toBeNull();
     tap('Player 2', 6);
-    expect(crowns()).toBe(1);
     expect(screen.getByRole('status')).toHaveTextContent('Player 2 wins.6 tokens');
     expect(document.querySelectorAll('.sc-win')).toHaveLength(0);
   });
@@ -272,7 +269,6 @@ describe('the hearts look', () => {
     start();
     tap('Player 1', 6);
     tap('Player 2', 6);
-    expect(crowns()).toBe(2);
     expect(screen.getByRole('status')).toHaveTextContent('Player 1 and Player 2 tie for the win.6 tokens');
   });
 
@@ -301,7 +297,6 @@ describe('the hearts look', () => {
     expect(screen.getByRole('status')).toBeInTheDocument();
     press('Undo');
     expect(screen.queryByRole('status')).toBeNull();
-    expect(crowns()).toBe(0);
     expect(filled('Player 1')).toBe(0);
   });
 

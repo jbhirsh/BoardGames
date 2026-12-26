@@ -1,4 +1,3 @@
-import { ScoreIcon } from './ScoreIcons';
 import { TEAM_TEXT } from './timerClasses';
 
 function Heart({ filled }: { filled: boolean }) {
@@ -18,21 +17,18 @@ function Heart({ filled }: { filled: boolean }) {
 }
 
 /**
- * A row per player: name (winner crowned) and token hearts, like Love Letter's (ScoreboardPad,
+ * A row per player: name and token hearts, like Love Letter's (ScoreboardPad,
  * hearts `tokens`). Tapping fills to that heart; tapping the last filled removes it.
  */
 export default function TokenHearts({
   names,
   tokens,
   target,
-  winners,
   onSet,
 }: {
   names: readonly string[];
   tokens: readonly number[];
   target: number;
-  /** The players who have won, crowned. */
-  winners: readonly number[];
   /** A player's tokens set to `n` (the heart tapped, or one fewer for the last filled heart). */
   onSet: (player: number, n: number) => void;
 }) {
@@ -40,20 +36,12 @@ export default function TokenHearts({
     <ul className="flex list-none flex-col divide-y divide-border">
       {names.map((name, i) => (
         <li key={i} className="flex flex-wrap items-center gap-x-2 py-0.5 first:pt-0 last:pb-0">
-          {/* A name too long to sit beside the hearts moves them to their own line */}
-          <span className="flex max-w-full flex-1 items-center gap-2">
-            {/* One slot on every row once someone has won, so the names stay in line */}
-            {winners.length > 0 && (
-              <span className="flex w-4.5 flex-none translate-y-[0.5px] justify-center">
-                {winners.includes(i) && <ScoreIcon kind="winner" className="size-4.5 text-award-fg" />}
-              </span>
-            )}
-            <span
-              className={`min-w-0 text-[16px] font-semibold wrap-break-word ${TEAM_TEXT[i % TEAM_TEXT.length]}`}
-              data-lint-input
-            >
-              {name}
-            </span>
+          {/* A name too long to sit beside the hearts moves them to their own line. The winner banner names who won. */}
+          <span
+            className={`max-w-full flex-1 text-[16px] font-semibold wrap-break-word ${TEAM_TEXT[i % TEAM_TEXT.length]}`}
+            data-lint-input
+          >
+            {name}
           </span>
           <span
             className="-mr-3 ml-auto flex max-w-full flex-none flex-wrap justify-end"

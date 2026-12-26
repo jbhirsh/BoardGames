@@ -174,7 +174,7 @@ describe('the results', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Player 1 and Player 2 win.5 pts');
   });
 
-  it('crowns nobody before anyone has scored, and a score of 0 typed is a score', () => {
+  it('marks nobody before anyone has scored, and a score of 0 typed is a score', () => {
     show();
     press('Start');
     pick(1);

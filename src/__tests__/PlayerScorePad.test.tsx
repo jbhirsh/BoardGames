@@ -426,7 +426,7 @@ describe('PlayerScorePad: a new game', () => {
 });
 
 describe('ScoreSheet', () => {
-  it('crowns the winners and shades their column', () => {
+  it("shades the winners' columns", () => {
     render(
       <ScoreSheet
         players={[
@@ -442,8 +442,7 @@ describe('ScoreSheet', () => {
       />,
     );
     const heads = screen.getAllByRole('columnheader').slice(1);
-    expect(heads.map((h) => h.querySelector('svg') !== null)).toEqual([false, true]);
-    expect(heads[1].querySelector('svg')).toHaveClass('mx-auto', 'mb-0.5', 'size-7', 'text-crown');
+    expect(heads.map((h) => h.classList.contains('sc-win'))).toEqual([false, true]);
     expect(heads[0].className).not.toBe(heads[1].className);
     const cells = screen.getAllByRole('cell');
     expect(cells.map((c) => c.textContent)).toEqual(['1', '2', '1', '2', '2nd', '1st']);
@@ -494,7 +493,7 @@ describe('ScoreSheet', () => {
     expect(fanfare).toHaveBeenCalledTimes(1);
   });
 
-  it('crowns a winner in the first seat', () => {
+  it('names a winner in the first seat', () => {
     fanfare.mockClear();
     render(sheet([true, false]));
     expect(screen.getByText('A wins.')).toBeInTheDocument();
