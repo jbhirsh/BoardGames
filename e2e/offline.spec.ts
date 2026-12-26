@@ -40,7 +40,31 @@ async function workerAnswering(context: BrowserContext, answer: unknown, ...prel
 const workerWith = (context: BrowserContext, ...preludes: string[]) =>
   workerAnswering(context, GAMES_ANSWER, ...preludes);
 
-test.beforeEach(({ context }) => workerWith(context));
+const seen: string[] = [];
+test.beforeEach(async ({ context, page }) => {
+  await workerWith(context);
+  seen.length = 0;
+  await context.addInitScript(() => {
+    new BroadcastChannel('dbg').onmessage = (e) => console.log(`DBG ${e.data}`);
+  });
+  page.on('console', (m) => seen.push(`${Date.now() % 100000} ${m.text().slice(0, 200)}`));
+  page.on('load', () => seen.push(`${Date.now() % 100000} -- load`));
+});
+test.afterEach(async ({ page }, info) => {
+  if (info.status === info.expectedStatus) return;
+  console.log(seen.join('\n'));
+  console.log(
+    await page.evaluate(() =>
+      JSON.stringify(
+        [...document.querySelectorAll('[data-page]')].map((el) => [
+          el.getAttribute('data-page'),
+          el.querySelector('canvas')!.width,
+          el.querySelector('.textLayer')!.childElementCount,
+        ]),
+      ),
+    ),
+  );
+});
 
 /**
  * Waits for the worker to control the page with the games answer saved; going offline earlier

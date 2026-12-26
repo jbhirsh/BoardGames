@@ -1,0 +1,47 @@
+// @ts-nocheck
+const channel = new BroadcastChannel('dbg');
+const t0 = performance.now();
+const log = (m) => channel.postMessage(`${Math.round(performance.now() - t0)} ${m}`);
+log('worker start');
+const realFetch = self.fetch.bind(self);
+self.fetch = async (input, init) => {
+  const u = String(input?.url ?? input);
+  log(`fetch ${u.slice(-50)}`);
+  try {
+    const r = await realFetch(input, init);
+    log(`fetched ${u.slice(-50)} ${r.status}`);
+    return r;
+  } catch (e) {
+    log(`fetch failed ${u.slice(-50)} ${e}`);
+    throw e;
+  }
+};
+for (const [proto, name] of [[Response.prototype, 'bytes'], [Response.prototype, 'arrayBuffer']]) {
+  const real = proto[name];
+  proto[name] = async function () {
+    log(`${name} ${this.url.slice(-50)}`);
+    const out = await real.call(this);
+    log(`${name} done ${this.url.slice(-50)} ${out.byteLength}`);
+    return out;
+  };
+}
+for (const name of ['instantiate', 'compile', 'instantiateStreaming']) {
+  const real = WebAssembly[name];
+  WebAssembly[name] = async (...args) => {
+    log(`wasm ${name}`);
+    try {
+      const out = await real.apply(WebAssembly, args);
+      log(`wasm ${name} done`);
+      return out;
+    } catch (e) {
+      log(`wasm ${name} failed ${e}`);
+      throw e;
+    }
+  };
+}
+for (const name of ['warn', 'log', 'info', 'error']) {
+  console[name] = (...a) => log(`console.${name} ${a.join(' ')}`);
+}
+self.addEventListener('error', (e) => log(`error ${e.message}`));
+self.addEventListener('unhandledrejection', (e) => log(`unhandled ${e.reason}`));
+self.addEventListener('message', (e) => log(`in ${e.data?.action ?? e.data?.data?.action ?? ''} ${e.data?.stream ?? ''} ${e.data?.callback ?? ''} ${e.data?.callbackId ?? ''}`));

@@ -1,0 +1,29 @@
+name: Offline flake repro
+on:
+  push:
+    branches: [claude/offline-flake-repro]
+permissions:
+  contents: read
+jobs:
+  repro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: |
+          cp .github/zz-dbg.txt src/pdfjs/dbg.ts
+          sed -i "s#^import './polyfills';#import './polyfills';\nimport './dbg';#" src/pdfjs/worker.ts
+          sed -i "s/tsc -b && //; s/npm run typecheck && //" package.json
+      - uses: jbhirsh/ci/playwright-install@main
+      - run: >-
+          npx playwright test e2e/offline.spec.ts -g "never opened online|JPEG 2000" --project=desktop
+          --workers=2 --repeat-each=150 --max-failures=3 --reporter=line --trace=off
