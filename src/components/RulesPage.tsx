@@ -297,7 +297,9 @@ function RulesPageFor() {
     deckGame ? (gameCount ?? 0) : filterPlayers,
     storedSetup,
   );
-  const [firstSetupOpen] = useState(setup?.picking ?? false);
+  // Read once the games are in: a cold load mounts the page before its cards.
+  const [firstSetupOpen, setFirstSetupOpen] = useState<boolean | null>(null);
+  if (firstSetupOpen === null && games.collectionStatus === 'loaded') setFirstSetupOpen(setup?.picking ?? false);
   // Swapping count picker for list unmounts the focused control. The Rule Helper button takes focus
   // if nothing else has.
   const setupShape = setup ? `${setup.picking}` : null;
@@ -561,7 +563,7 @@ function RulesPageFor() {
     calculatorNote?.type === 'needs-custom' ||
     scorePath !== null;
   const hasHelper = Boolean(howtoJson || setupHere || gameEnd);
-  const helperOpen = helperChoice ?? firstSetupOpen;
+  const helperOpen = helperChoice ?? firstSetupOpen === true;
   const hasTab: Record<HelperTab, boolean> = { howto: Boolean(howtoJson), setup: Boolean(setupHere), end: gameEnd };
   // A tab picked on another rulebook part may not exist on this one: the card then opens on its first.
   const helperTab: HelperTab =
