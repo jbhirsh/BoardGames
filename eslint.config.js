@@ -5,6 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import jsxA11y from 'eslint-plugin-jsx-a11y-x';
 import tseslint from 'typescript-eslint';
 import playwright from 'eslint-plugin-playwright';
+import playwrightTyped from './eslint.playwright.js';
 import eslintComments from '@eslint-community/eslint-plugin-eslint-comments';
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
 import jsdoc from 'eslint-plugin-jsdoc';
@@ -149,6 +150,8 @@ export default defineConfig([
       'playwright/expect-expect': ['warn', { assertFunctionNames: ['shoot'] }],
     },
   },
+  // Their lint that needs types, synced from jbhirsh/ci: a forgotten `await` fails.
+  playwrightTyped,
   {
     // The coverage check's crawl (e2e/coverage, synced from jbhirsh/ci) finds
     // controls by ARIA attributes (aria-haspopup, aria-expanded). No role or
