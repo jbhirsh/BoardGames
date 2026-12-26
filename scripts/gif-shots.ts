@@ -47,7 +47,7 @@ const BOTTOM = 120;
 /**
  * Wheel-scrolls until `target` is near the middle, unless well in-window.
  * Fixed targets (phone bar, sticky header) already in window are left alone.
- * The recording shows only the window. Dialog controls never come here.
+ * The recording shows only the window.
  */
 async function scrollIntoShot(page: Page, gif: Gif, target: Locator) {
   await target.waitFor();
@@ -64,8 +64,19 @@ async function scrollIntoShot(page: Page, gif: Gif, target: Locator) {
     return false;
   }`);
   if (fixed && box.y >= 0 && box.y + box.height <= height) return;
+  let dy = Math.round(box.y + box.height / 2 - height / 2);
+  // The recorder draws an arrow for any wheel, so an in-window target moves only as far as the page can.
+  // One outside may sit in a sheet's scroller: it gets the whole wheel.
+  if (box.y >= 0 && box.y + box.height <= height) {
+    const room = await page.evaluate<{ up: number; down: number }>(`({
+      up: window.scrollY,
+      down: document.documentElement.scrollHeight - window.innerHeight - window.scrollY,
+    })`);
+    dy = Math.max(-room.up, Math.min(dy, room.down));
+    if (dy === 0) return;
+  }
   await gif.glide(page, { x: width / 2, y: height / 2 });
-  await gif.scroll(page, Math.round(box.y + box.height / 2 - height / 2));
+  await gif.scroll(page, dy);
   await stopsMoving(page, target);
 }
 

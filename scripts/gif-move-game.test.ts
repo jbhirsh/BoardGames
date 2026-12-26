@@ -37,7 +37,7 @@ function locator(log: unknown[][], name: string, layout: Layout): Record<string,
   return fake;
 }
 
-function fakes(layout: Layout = {}) {
+function fakes(layout: Layout = {}, room = { up: 10_000, down: 10_000 }) {
   const log: unknown[][] = [];
   let handler!: (route: unknown) => unknown;
   const page = {
@@ -46,6 +46,8 @@ function fakes(layout: Layout = {}) {
       return Promise.resolve();
     }),
     viewportSize: () => WINDOW,
+    // How far the page can still scroll each way.
+    evaluate: () => Promise.resolve(room),
     getByRole: (role: string, options: { name: string }) => locator(log, `${role} ${options.name}`, layout),
     getByText: (text: string) => locator(log, `text ${text}`, layout),
     locator: (css: string) => locator(log, `css ${css}`, layout),
@@ -244,6 +246,18 @@ describe('the move-game scenario', () => {
       hidden.page.viewportSize = () => WINDOW;
       await bought.play(hidden.page, hidden.gif);
       expect(hidden.gif.scroll).not.toHaveBeenCalled();
+    });
+
+    it('sends no wheel, so draws no arrow, when the page cannot scroll that way', async () => {
+      const { page, gif } = fakes({ [BUY]: { box: { x: 20, y: 800, width: 60, height: 40 } } }, { up: 0, down: 0 });
+      await bought.play(page, gif);
+      expect(gif.scroll).not.toHaveBeenCalled();
+    });
+
+    it('still wheels for a target outside the window, as a sheet may scroll it', async () => {
+      const { page, gif } = fakes({ [BUY]: { box: { x: 20, y: 990, width: 60, height: 40 } } }, { up: 0, down: 0 });
+      await bought.play(page, gif);
+      expect(vi.mocked(gif.scroll).mock.calls[0]?.[1]).toBe(573);
     });
   });
 });
