@@ -456,7 +456,7 @@ describe('ScoreCalculatorPage', () => {
     // A science box is a plain input, coloured itself.
     expect(box('gears')).not.toHaveAttribute('style', expect.stringContaining('--chars'));
     expect(box('gears').style.getPropertyValue('--box-color')).toBe(
-      'color-mix(in srgb, #22c55e 40%, var(--color-field))',
+      'color-mix(in srgb, var(--color-science) 40%, var(--color-field))',
     );
   });
 
