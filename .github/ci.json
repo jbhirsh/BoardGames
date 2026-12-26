@@ -52,7 +52,6 @@
     "instructions": ".github/claude-review.md",
     "skip": ["src/gql/**", "drizzle/meta/*_snapshot.json"],
     "engine": "sdk",
-    "advisor": "opus",
     "skipBots": ["dependabot[bot]"]
   },
   "autofix": {
