@@ -24,16 +24,18 @@ env:
 jobs:
   autofix:
     name: Auto-Fix Unresolved Review Comments
-    # Or a screenshot run a PR's job started, titled with the PR. The action
-    # leaves a person's PR alone, so skip theirs without a runner. Only
-    # Dependabot's and the audit's branches, and bot-started runs, pass.
+    # Also takes dispatched screenshot runs (" · PR #N"). The CI app, a bot,
+    # starts those for every PR. So a bot start doesn't count on claude/ or
+    # bot/ branches, which hold the owner's PRs.
     if: >-
       (github.event.workflow_run.event == 'pull_request' ||
       (github.event.workflow_run.event == 'workflow_dispatch' &&
       contains(github.event.workflow_run.display_title, ' · PR #'))) &&
       (startsWith(github.event.workflow_run.head_branch, 'dependabot/') ||
       startsWith(github.event.workflow_run.head_branch, 'autofix/') ||
-      github.event.workflow_run.actor.type == 'Bot')
+      (github.event.workflow_run.actor.type == 'Bot' &&
+      !startsWith(github.event.workflow_run.head_branch, 'claude/') &&
+      !startsWith(github.event.workflow_run.head_branch, 'bot/')))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
