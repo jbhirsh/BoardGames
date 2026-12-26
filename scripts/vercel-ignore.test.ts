@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { changedFiles, fetchCommit, firstPushBase, isIgnorable, shouldBuild, type Deps } from './vercel-ignore.ts';
 
@@ -25,6 +26,16 @@ describe('isIgnorable', () => {
     'eval/golden-set.json',
     'e2e/admin.spec.ts',
     'e2e/readme.shots.ts',
+    'e2e/visual.ts',
+    'e2e/fixtures.ts',
+    'e2e/games.ts',
+    'e2e/coverage/crawl.ts',
+    'playwright.config.ts',
+    'test-fixtures/game-room.fixture.json',
+    'test-fixtures/setupCards.ts',
+    'scripts/gif.mjs',
+    'scripts/gif-setup.ts',
+    'scripts/gif-scenarios/polls.ts',
     'src/__tests__/helpers/rows.ts',
     'src/__tests__/foo.test.tsx',
     'scripts/vercel-ignore.test.ts',
@@ -47,13 +58,59 @@ describe('isIgnorable', () => {
     'scripts/check-auth-env.ts',
     'e2e/fixtures/files.ts',
     'e2e/fixtures/rules/azul.pdf',
-    'e2e/fixtures.ts',
+    'scripts/index-files.ts',
+    'scripts/rulebook-sources.json',
     'public/robots.txt',
     'index.html',
     'patches/pdfjs.patch',
     'src/index.css',
     'data/seed.json',
   ])('does not ignore %s', (path) => expect(isIgnorable(path)).toBe(false));
+});
+
+// What a preview is built from: the app, the API, Vite's config and the build command's scripts.
+describe('the build', () => {
+  const ROOT = fileURLToPath(new URL('..', import.meta.url));
+  const IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*['"](\.{1,2}\/[^'"?]+)/g;
+  const resolved = (from: string, to: string) => {
+    const path = join(dirname(from), to);
+    const asTs = path.replace(/\.js$/, '.ts');
+    return [path, asTs, `${asTs}x`, `${path}.ts`, `${path}.tsx`, join(path, 'index.ts')].find(
+      (file) => existsSync(join(ROOT, file)) && statSync(join(ROOT, file)).isFile(),
+    );
+  };
+
+  it('imports no file that a preview skips', () => {
+    const vercel = JSON.parse(readFileSync(join(ROOT, 'vercel.json'), 'utf8')) as { buildCommand: string };
+    const { scripts } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+    const run = vercel.buildCommand.replace(/npm run ([\w:-]+)/g, (_, name: string) => scripts[name]!);
+    const commands = [...run.matchAll(/scripts\/[\w-]+\.ts/g)].map(([file]) => file);
+    const sources = ['src', 'api'].flatMap((dir) =>
+      readdirSync(join(ROOT, dir), { recursive: true, encoding: 'utf8' })
+        .map((file) => join(dir, file))
+        .filter(
+          (file) =>
+            /\.tsx?$/.test(file) &&
+            !isIgnorable(file) &&
+            !file.startsWith('api/_bundle') &&
+            file !== 'src/setupTests.ts',
+        ),
+    );
+    const seen = new Set([...sources, ...commands, 'vite.config.ts']);
+    for (const file of seen) {
+      if (!/\.(tsx?|mjs)$/.test(file)) continue;
+      for (const [, to] of readFileSync(join(ROOT, file), 'utf8').matchAll(IMPORT)) {
+        const next = resolved(file, to!);
+        if (next) seen.add(next);
+      }
+    }
+    expect(commands).toEqual(expect.arrayContaining(['scripts/check-blob-env.ts', 'scripts/db-migrate.ts']));
+    expect(seen).toContain('e2e/fixtures/files.ts');
+    expect(seen).toContain('scripts/index-files.ts');
+    expect([...seen].filter(isIgnorable)).toEqual([]);
+  });
 });
 
 describe('shouldBuild', () => {

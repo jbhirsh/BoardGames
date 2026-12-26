@@ -153,9 +153,10 @@ The CI tooling is shared with fog-and-frontier and sift from
   preview pair isn't needed if that token can write.
 - **Previews skip pushes that can't change the site.** Vercel's free plan allows 100 deployments a
   day, production's included. There is nothing to set up.
-  - `vercel.json`'s `ignoreCommand` (`scripts/vercel-ignore.ts`) skips a preview when only tests, CI
-    files, docs or evals changed since the branch's last deployment. On a first push, that is since
-    its PR's base, or main. It builds whenever it can't tell.
+  - `vercel.json`'s `ignoreCommand` (`scripts/vercel-ignore.ts`) skips a preview when nothing the
+    site is built from changed since the branch's last deployment. That is tests and their helpers,
+    GIF scenarios, CI files, docs and evals. On a first push, the comparison is with its PR's base,
+    or main. It builds whenever it can't tell.
   - A skipped push has no preview, so no performance probe. `smoke-skipped.yml` reports the required
     `API smoke test` as passed on it, reading Vercel's "Canceled by Ignored Build Step" status. That
     workflow runs from `main`, so a change to it takes effect once merged.
