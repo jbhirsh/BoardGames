@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { longLines } from '../../api/_lib/cardWriting';
 import { writingProblems } from '../../api/_lib/writingCheck';
 
@@ -44,9 +44,9 @@ describe('writingProblems', () => {
   it('holds a card to no rule of a document', () => {
     expect(writingProblems(`${'It is very good. '.repeat(7)}`)).toEqual([]);
   });
-  it('never throws, and finds nothing in a line of at most 8 words', () => {
-    fc.assert(fc.property(fc.string({ unit: 'binary' }), (text) => Array.isArray(writingProblems(text))));
-    fc.assert(
+  it('never throws, and finds nothing in a line of at most 8 words', async () => {
+    await fc.assert(fc.property(fc.string({ unit: 'binary' }), (text) => Array.isArray(writingProblems(text))));
+    await fc.assert(
       fc.property(fc.array(fc.stringMatching(/^[a-z]{1,9}$/), { maxLength: 8 }), (list) => {
         expect(writingProblems(list.join(' '))).toEqual([]);
       }),
