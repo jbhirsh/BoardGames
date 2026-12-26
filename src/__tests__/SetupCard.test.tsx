@@ -286,7 +286,8 @@ describe('the setup card on the rules page', () => {
     expect(document.body).toHaveFocus();
   });
 
-  it('takes no focus when the games arrive after the page does', () => {
+  /** The page at `path` as a cold load: up first, the games answer after it. */
+  function arriveAt(path: string, ...first: Partial<Parameters<typeof CollectionFixture>[0]>[]) {
     const router = createMemoryRouter(
       [
         {
@@ -298,7 +299,7 @@ describe('the setup card on the rules page', () => {
           ),
         },
       ],
-      { initialEntries: ['/rules/bananagrams?p=4'] },
+      { initialEntries: [path] },
     );
     const page = (over: Partial<Parameters<typeof CollectionFixture>[0]>) => (
       <CollectionFixture collection={TABBED} {...over}>
@@ -306,10 +307,28 @@ describe('the setup card on the rules page', () => {
       </CollectionFixture>
     );
     const { rerender } = render(page({ collection: [], cards: new Map(), loaded: false, collectionStatus: 'loading' }));
-    expect(screen.queryByRole('button', { name: 'Rule Helper' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Rule Helper/ })).toBeNull();
+    for (const answer of first) rerender(page({ collection: [], cards: new Map(), loaded: false, ...answer }));
     rerender(page({}));
+  }
+
+  it('takes no focus when the games arrive after the page does', () => {
+    arriveAt('/rules/bananagrams?p=4');
     expect(screen.getByRole('button', { name: 'Rule Helper' })).not.toHaveFocus();
     expect(document.body).toHaveFocus();
+  });
+
+  it('opens a card that needs a count when the games arrive after the page does', () => {
+    arriveAt('/rules/catan');
+    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toHaveAttribute('aria-expanded', 'true');
+    // Picking the count leaves it open.
+    fireEvent.click(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '3' }));
+    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toBeInTheDocument();
+  });
+
+  it('opens that card when a try after a failed one brings the games', () => {
+    arriveAt('/rules/catan', { collectionStatus: 'failed' });
+    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('hands focus to the Rule Helper button when picking the count takes the picker away', () => {
