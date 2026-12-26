@@ -1041,8 +1041,9 @@ test('the table timer counts down, flashes Time’s up with Next team on it, and
   // The clock moves only by runFor, so tap duration can't change the time shown.
   await page.clock.install({ time: CLOCK_START });
   await page.goto(POETRY);
-  await page.clock.pauseAt(new Date(CLOCK_START.getTime() + 60_000));
+  // Drawn before the clock stops. React shows late-arriving page code on a timer, which a stopped clock holds.
   await expect(page.getByRole('heading', { level: 1, name: 'Table Timer' })).toBeVisible();
+  await page.clock.pauseAt(new Date(CLOCK_START.getTime() + 60_000));
   await expect(page.getByRole('timer')).toHaveAccessibleName('1:30');
   await expect(page.getByRole('button', { name: /Team Glad's turn/ })).toBeVisible();
 
