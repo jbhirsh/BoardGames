@@ -116,9 +116,11 @@ jobs:
     strategy:
       # Every part runs to its end, so one run shows every failing shot.
       fail-fast: false
-      # --shard can't divide generated shots: desktop and phone get two machines each, hand-written
-      # ones three. Changing counts means updating the matrix, part name, join's `parts`, --shard
-      # and `weights`.
+      # --shard can't divide generated shots. Every slice
+      # crawls the whole app. The phone's also run the harder lint conditions, so
+      # they get three machines.
+      # Changing counts means updating the matrix, part name, join's `parts`,
+      # --shard and `weights`.
       matrix:
         include:
           - part: 1
@@ -129,21 +131,22 @@ jobs:
             slice: 2/2
           - part: 3
             shots: --project=visual-phone-webkit e2e/coverage
-            slice: 1/2
+            slice: 1/3
           - part: 4
             shots: --project=visual-phone-webkit e2e/coverage
-            slice: 2/2
-          # `weights` evens these three by time. Playwright doesn't document the variable that
-          # takes it: without it they are equal by count.
+            slice: 2/3
           - part: 5
-            shots: --project='visual-*' --grep-invert='generated shots' --shard=1/3
-            weights: "118:95:81"
+            shots: --project=visual-phone-webkit e2e/coverage
+            slice: 3/3
+          # `weights` evens these two by time: the first takes more, quicker tests.
+          # Playwright doesn't document the variable that takes it: without it they
+          # are equal by count.
           - part: 6
-            shots: --project='visual-*' --grep-invert='generated shots' --shard=2/3
-            weights: "118:95:81"
+            shots: --project='visual-*' --grep-invert='generated shots' --shard=1/2
+            weights: "151:137"
           - part: 7
-            shots: --project='visual-*' --grep-invert='generated shots' --shard=3/3
-            weights: "118:95:81"
+            shots: --project='visual-*' --grep-invert='generated shots' --shard=2/2
+            weights: "151:137"
     env:
       # 'true' for a mockup: the steps below that aren't the shots skip.
       MOCKUP: ${{ github.event_name == 'workflow_dispatch' && inputs.mockup_patch != '' }}
