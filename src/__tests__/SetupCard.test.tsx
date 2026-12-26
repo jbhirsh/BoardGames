@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { cleanup, render, screen, fireEvent, within } from '@testing-library/react';
+import { act, cleanup, render, screen, fireEvent, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import RulesPage from '../components/RulesPage';
 import { FilterProvider } from '../context/FilterContext';
@@ -8,6 +8,7 @@ import { FIRST_GAME } from '../utils/kingdomCards';
 import { TABBED } from './helpers/tabbed';
 import type { Game } from '../data/types';
 import { CollectionFixture } from './helpers/GamesFixture';
+import type { GamesData } from '../context/gamesContextValue';
 
 // A pdf.js stand-in (PdfReader.test.tsx covers the reader): records
 // requests, fails on cue.
@@ -349,6 +350,69 @@ describe('the setup card on the rules page', () => {
   it('opens by itself on the extension’s own page, asking for the count', () => {
     renderRules('/rules/catan/5-6-player-extension');
     expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toBeInTheDocument();
+  });
+
+  it('keeps each part’s saved setup its own when the page turns from one to the other', async () => {
+    const PART = 'gameroom:setup:catan.5-6-player-extension';
+    const stored = (key: string) => JSON.parse(window.localStorage.getItem(key)!) as unknown;
+    window.localStorage.setItem(PART, JSON.stringify(['mine']));
+    window.localStorage.setItem(`${PART}:players`, '6');
+    window.localStorage.setItem('gameroom:setup:catan:players', '4');
+    const router = renderRules('/rules/catan');
+    fireEvent.click(setupButton());
+    fireEvent.click(boxes()[0]!);
+    const main = stored('gameroom:setup:catan');
+
+    await act(() => router.navigate('/rules/catan/5-6-player-extension'));
+    expect(stored(PART)).toEqual(['mine']);
+    expect(stored(`${PART}:players`)).toBe(6);
+    expect(stored(`${PART}:experienced`)).toBe(false);
+    // A tick on the part saves under the part's key alone.
+    fireEvent.click(boxes()[0]!);
+    expect(stored(PART)).toHaveLength(1);
+    expect(stored('gameroom:setup:catan')).toEqual(main);
+
+    await act(() => router.navigate('/rules/catan'));
+    expect(stored('gameroom:setup:catan')).toEqual(main);
+    expect(stored('gameroom:setup:catan:players')).toBe(4);
+    expect(boxes()[0]).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('keeps a part’s saved setup when its card arrives after the page', () => {
+    const PART = 'gameroom:setup:catan.5-6-player-extension';
+    window.localStorage.setItem(PART, JSON.stringify(['mine']));
+    window.localStorage.setItem(`${PART}:experienced`, 'true');
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/rules/:slug/:part?',
+          element: (
+            <FilterProvider>
+              <RulesPage />
+            </FilterProvider>
+          ),
+        },
+      ],
+      { initialEntries: ['/rules/catan/5-6-player-extension'] },
+    );
+    const page = (over: Pick<Partial<GamesData>, 'cards'>) => (
+      <CollectionFixture collection={TABBED} {...over}>
+        <RouterProvider router={router} />
+      </CollectionFixture>
+    );
+    // Until the cards arrive, the page reads and writes the game's own keys.
+    const { rerender } = render(page({ cards: new Map() }));
+    rerender(page({}));
+    expect(JSON.parse(window.localStorage.getItem(PART)!)).toEqual(['mine']);
+    expect(window.localStorage.getItem(`${PART}:experienced`)).toBe('true');
+  });
+
+  it('asks for the part’s own count after a count the part doesn’t cover was tapped on the game’s card', async () => {
+    const router = renderRules('/rules/catan?p=4');
+    fireEvent.click(setupButton());
+    fireEvent.click(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '3' }));
+    await act(() => router.navigate('/rules/catan/5-6-player-extension'));
+    expect(screen.getByText('How many are playing?')).toBeInTheDocument();
   });
 
   it('opens a line’s rulebook at its page with the rulebook’s words to mark, as a citation does', () => {

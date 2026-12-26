@@ -204,7 +204,7 @@ function scrollToChosenTab(strip: HTMLElement) {
   if (tab) strip.scrollLeft = Math.max(0, tab.offsetLeft - strip.offsetLeft - STRIP_FADE);
 }
 
-/** The page, kept per game: the setup card's saved state is read once, so another game's page starts it afresh. */
+/** The page, kept per game, so another game's page starts its choices afresh. */
 export default function RulesPage() {
   const { slug, part } = useParams<{ slug: string; part?: string }>();
   // A deck's games are pages of their own (each with its own count and setup), the deck's overview another.
