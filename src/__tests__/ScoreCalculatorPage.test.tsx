@@ -193,11 +193,9 @@ describe('ScoreCalculatorPage', () => {
     expect(cells('Science')).toEqual(['0', '4']);
     expect(cells('Total')).toEqual(['12', '29']);
     expect(cells('Place')).toEqual(['2nd', '1st']);
-    // The winner's column is marked, with the crown on their name.
+    // The winner's column is shaded.
     expect(within(sheet).getByRole('columnheader', { name: 'Player 2' })).toHaveClass('sc-win');
     expect(within(sheet).getByRole('columnheader', { name: 'Player 1' })).not.toHaveClass('sc-win');
-    expect(within(sheet).getByRole('columnheader', { name: 'Player 2' }).querySelector('svg')).not.toBeNull();
-    expect(within(sheet).getByRole('columnheader', { name: 'Player 1' }).querySelector('svg')).toBeNull();
     expect(screen.queryByText(/tie on \d+ VP/)).not.toBeInTheDocument();
     expect(
       screen.getByText(
@@ -269,7 +267,7 @@ describe('ScoreCalculatorPage', () => {
     expect(screen.getByRole('button', { name: /^Player 2 / })).toBeInTheDocument();
   });
 
-  it('crowns nobody before anyone has scored', () => {
+  it('marks nobody before anyone has scored', () => {
     renderPage();
     showResults();
     const sheet = screen.getByRole('table', { name: 'Scores by category' });

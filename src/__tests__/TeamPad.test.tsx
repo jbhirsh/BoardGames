@@ -545,7 +545,7 @@ describe('New game', () => {
 describe('the result', () => {
   const over = (game: TeamGameId, extra: Partial<TeamSave>) => saveGame(game, extra);
 
-  it('crowns the team that won, and no one at a two-player slate', () => {
+  it('names the team that won', () => {
     over('taboo', {
       turns: 1,
       names: ['Owls', 'Cats'],
@@ -556,14 +556,14 @@ describe('the result', () => {
     });
     renderPad();
     const pill = (name: string) => screen.getByLabelText((label) => label.startsWith(`${name}: `)).parentElement!;
-    expect(pill('Cats').querySelector('svg')).not.toBeNull();
-    expect(pill('Owls').querySelector('svg')).toBeNull();
     expect(screen.getByRole('status')).toHaveTextContent('Cats won.by 2 points');
+    expect(pill('Cats')).toHaveClass('sc-win');
+    expect(pill('Owls')).not.toHaveClass('sc-win');
     expect(pill('Cats')).not.toHaveClass('border-blue');
     expect(pill('Owls')).not.toHaveClass('border-blue');
   });
 
-  it('crowns the first team when it is ahead', () => {
+  it('names the first team when it is ahead', () => {
     over('taboo', {
       turns: 1,
       log: [
@@ -572,8 +572,10 @@ describe('the result', () => {
       ],
     });
     renderPad();
-    expect(screen.getByLabelText('Team 1: 4').parentElement!.querySelector('svg')).not.toBeNull();
-    expect(screen.getByLabelText('Team 2: 1').parentElement!.querySelector('svg')).toBeNull();
+    const pill = (name: string) => screen.getByLabelText((label) => label.startsWith(`${name}: `)).parentElement!;
+    expect(screen.getByRole('status')).toHaveTextContent('Team 1 won.');
+    expect(pill('Team 1')).toHaveClass('sc-win');
+    expect(pill('Team 2')).not.toHaveClass('sc-win');
   });
 
   it('writes one point and one card in the singular, any other count in the plural', () => {
@@ -670,7 +672,6 @@ describe('the result', () => {
     });
     renderPad('poetry-for-neanderthals');
     expect(screen.getByRole('status')).toHaveTextContent(/^A Stunning Evolutionary Exemplar$/);
-    expect(screen.queryByLabelText(/^Player 1: /)?.parentElement?.querySelector('svg') ?? null).toBeNull();
   });
 
   it('hides the turn and the Scoring Rules once the game is over', () => {

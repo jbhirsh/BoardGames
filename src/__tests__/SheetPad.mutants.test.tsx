@@ -320,7 +320,7 @@ describe('the results with a held category', () => {
     expect(screen.getByRole('status')).toHaveTextContent('P6 wins.1 pts');
   });
 
-  it('crowns nobody when nothing is held or typed', () => {
+  it('marks nobody when nothing is held or typed', () => {
     show();
     pick(1);
     press('See results');

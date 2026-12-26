@@ -300,7 +300,7 @@ describe('the end of a game', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('crowns the leader only once the game is over, naming one winner with their total', () => {
+  it('marks the leader only once the game is over, naming one winner with their total', () => {
     show();
     press('Start');
     play('4', '3');
@@ -462,7 +462,7 @@ describe('the play log (#627)', () => {
     expect(log.log.mock.calls[1][0].id).not.toBe(log.log.mock.calls[0][0].id);
   });
 
-  it('crowns those who reach the hearts on a hearts card', () => {
+  it('marks those who reach the hearts on a hearts card', () => {
     const log = fakeLog();
     render(withPadLog(pad({ tokens: 'heart', target: 3 }), log));
     press('Start');

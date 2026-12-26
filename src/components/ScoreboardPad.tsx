@@ -194,7 +194,7 @@ export default function ScoreboardPad({
       <section aria-label="Standings" className={finished ? winGrowClass : undefined}>
         {hearts ? (
           <div className={`${panelClass} mb-3`}>
-            <TokenHearts names={shown} tokens={totals} target={target} winners={heartWinners} onSet={setHearts} />
+            <TokenHearts names={shown} tokens={totals} target={target} onSet={setHearts} />
           </div>
         ) : (
           <ScoreCards

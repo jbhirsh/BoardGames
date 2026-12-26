@@ -9,7 +9,6 @@ import ScoreCards from './ScoreCards';
 import WinBanner from './WinBanner';
 import { useCelebrateOnMount } from '../hooks/useWin';
 import { useNewPlay } from '../hooks/useSaveToLog';
-import { ScoreIcon } from './ScoreIcons';
 import {
   formClass,
   wideNextClass,
@@ -335,7 +334,7 @@ interface SheetProps {
   scores: readonly number[];
   /** Each player's place as shown ("1st"), or "–" before anyone has scored. */
   places: readonly string[];
-  /** Who won, crowned and shaded: nobody before anyone has scored. */
+  /** Who won, shaded: nobody before anyone has scored. */
   won: readonly boolean[];
   /** What the totals count: "VP", "points". */
   unit: string;
@@ -373,7 +372,6 @@ export function ScoreSheet({ players, rows, totals, scores, places, won, unit }:
               </th>
               {players.map((p, i) => (
                 <th key={p.id} scope="col" className={`${sheetHeadClass} ${win(i)}`}>
-                  {won[i] && <ScoreIcon kind="winner" className="mx-auto mb-0.5 size-7 text-crown" />}
                   <span data-lint-input>{p.name}</span>
                 </th>
               ))}

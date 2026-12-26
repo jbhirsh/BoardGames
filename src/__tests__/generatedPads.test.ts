@@ -94,7 +94,7 @@ describe('boardStanding', () => {
 });
 
 describe('boardStanding, at its edges', () => {
-  it('crowns the lowest total where the card says low, and the highest otherwise', () => {
+  it('marks the lowest total where the card says low, and the highest otherwise', () => {
     const rounds = [[4, 9, 6]];
     expect(boardStanding(board({ direction: 'low' }), rounds, 3).leaders).toEqual([0]);
     expect(boardStanding(board({ direction: 'high' }), rounds, 3).leaders).toEqual([1]);

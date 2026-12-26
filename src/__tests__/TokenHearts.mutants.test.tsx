@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import TokenHearts from '../components/TokenHearts';
 
 // components/TokenHearts.tsx: a row of hearts a player, tapped to set their tokens.
 
 const show = (over: Partial<Parameters<typeof TokenHearts>[0]> = {}) => {
   const onSet = vi.fn();
-  render(<TokenHearts names={['Ann', 'Bo']} tokens={[2, 0]} target={4} winners={[]} onSet={onSet} {...over} />);
+  render(<TokenHearts names={['Ann', 'Bo']} tokens={[2, 0]} target={4} onSet={onSet} {...over} />);
   return onSet;
 };
 const hearts = (who: string) =>
@@ -64,41 +64,16 @@ describe('TokenHearts', () => {
     expect(onSet).toHaveBeenCalledWith(0, 0);
   });
 
-  it('crowns the winners only', () => {
-    const crowns = () => document.querySelectorAll('svg.text-award-fg');
-    const { unmount } = render(
-      <TokenHearts names={['Ann', 'Bo']} tokens={[4, 0]} target={4} winners={[]} onSet={() => undefined} />,
-    );
-    expect(crowns()).toHaveLength(0);
-    unmount();
-    const second = render(
-      <TokenHearts
-        names={['Ann', 'Bo', 'Cy']}
-        tokens={[4, 0, 4]}
-        target={4}
-        winners={[0, 2]}
-        onSet={() => undefined}
-      />,
-    );
-    const items = within(second.container).getAllByRole('listitem');
-    expect(items[0]!.querySelector('svg.text-award-fg')).not.toBeNull();
-    expect(items[1]!.querySelector('svg.text-award-fg')).toBeNull();
-    expect(items[2]!.querySelector('svg.text-award-fg')).not.toBeNull();
-  });
-
-  it('keeps a crown slot before every name once someone has won, and none before that', () => {
-    const slot = (name: string) => screen.getByText(name).previousElementSibling;
-    show();
-    expect([slot('Ann'), slot('Bo')]).toEqual([null, null]);
-    cleanup();
-    show({ tokens: [4, 0], winners: [0] });
-    expect(slot('Ann')!.querySelector('svg')).not.toBeNull();
-    expect(slot('Bo')).toBeEmptyDOMElement();
+  it('draws nothing beside a name, so a win moves no row', () => {
+    show({ tokens: [4, 0] });
+    for (const name of ['Ann', 'Bo']) {
+      expect(screen.getByText(name).previousElementSibling).toBeNull();
+    }
   });
 
   it('colours each name by its place, round again after six', () => {
     const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
-    render(<TokenHearts names={names} tokens={names.map(() => 0)} target={1} winners={[]} onSet={() => undefined} />);
+    render(<TokenHearts names={names} tokens={names.map(() => 0)} target={1} onSet={() => undefined} />);
     const tone = (n: string) => screen.getByText(n).className.match(/text-team-text-\d/)![0];
     expect(names.map(tone)).toEqual([1, 2, 3, 4, 5, 6, 1].map((n) => `text-team-text-${n}`));
   });

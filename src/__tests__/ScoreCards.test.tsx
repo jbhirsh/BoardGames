@@ -31,17 +31,14 @@ describe('ScoreCards', () => {
     expect(tone('P6')).toContain(TEAM_TEXT[0]);
   });
 
-  it('shades and crowns a leader, lights the active card, and crowns a winner without shading', () => {
-    render(<ScoreCards cards={[...cards, { name: 'Di', score: 1, crown: true }]} onSelect={undefined} />);
-    const [ana, ben, cy, di] = items().map((li) => li.firstElementChild!);
+  it('shades a leader, lights the active card, and draws no icon beside a name', () => {
+    render(<ScoreCards cards={cards} onSelect={undefined} />);
+    const [ana, ben, cy] = items().map((li) => li.firstElementChild!);
     expect(cy).toHaveClass('sc-win');
     expect(ben).toHaveClass('bg-blue/12');
     expect(ben).not.toHaveClass('sc-win');
     expect(ana).not.toHaveClass('sc-win');
-    expect(ana.querySelector('svg')).toBeNull();
-    expect(cy.querySelector('svg')).not.toBeNull();
-    expect(di.querySelector('svg')).not.toBeNull();
-    expect(di).not.toHaveClass('sc-win');
+    expect(cy.querySelector('svg')).toBeNull();
   });
 
   it('reads as text with no handler: a score is said with its name', () => {

@@ -339,6 +339,8 @@ test("a name too long for Love Letter's hearts row breaks inside its card", asyn
   const name = (await page.getByText('W'.repeat(24)).boundingBox())!;
   const hearts = (await page.getByRole('group', { name: /^W+ has/ }).boundingBox())!;
   expect(name.x + name.width).toBeLessThanOrEqual(hearts.x + hearts.width);
+  // The hearts move to their own line rather than squeeze the name beside them.
+  expect(hearts.y).toBeGreaterThanOrEqual(name.y + name.height);
 });
 
 test("the rules page's setup card takes taps 44px each way", async ({ page }) => {

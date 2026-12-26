@@ -320,7 +320,7 @@ describe('when the game is over', () => {
     press(/^Add hand/);
   };
 
-  it('ends on the hand that reaches the target, crowns the side and saves the hands', () => {
+  it('ends on the hand that reaches the target, marks the side and saves the hands', () => {
     show(card({ ...MIX, target: 5 }), LINES);
     play('Red', '4');
     expect(screen.queryByRole('status')).toBeNull();
@@ -388,13 +388,13 @@ describe('when the game is over', () => {
     expect(screen.getByRole('heading', { name: 'Hand 1' })).toBeInTheDocument();
   });
 
-  it('crowns the lowest total where the lower score wins', () => {
+  it('marks the lowest total where the lower score wins', () => {
     show(card({ ...MIX, rounds: 1, direction: 'low' }));
     play('Red', '3');
     expect(screen.getByRole('status')).toHaveTextContent('Blue wins.0 pts');
   });
 
-  it('crowns the highest total where the higher score wins', () => {
+  it('marks the highest total where the higher score wins', () => {
     show(card({ ...MIX, rounds: 1 }));
     play('Red', '3');
     expect(screen.getByRole('status')).toHaveTextContent('Red wins.3 pts');

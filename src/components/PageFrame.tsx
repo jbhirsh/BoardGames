@@ -35,7 +35,8 @@ export default function PageFrame({ fallback, opens, children }: Props) {
   const deck = game !== undefined && isDeck(game.subgames) ? game : undefined;
   return (
     <div className={pageClass}>
-      {deck ? <BackLink to={`/rules/${deck.slug}`} label={deck.name} /> : <BackLink />}
+      {/* A block of its own. As a flex item on a won pad, the link sat 2px higher. */}
+      <div>{deck ? <BackLink to={`/rules/${deck.slug}`} label={deck.name} /> : <BackLink />}</div>
       <Suspense fallback={fallback}>{children}</Suspense>
     </div>
   );

@@ -5,7 +5,6 @@ import { categoriesWon, categoryStanding, isCategoryTable } from '../utils/categ
 import type { SafeStorage } from '../client/safeStorage';
 import { useStorage } from '../hooks/useStorage';
 import { unlockSound } from '../client/tableSound';
-import { ScoreIcon } from './ScoreIcons';
 import ScoringRules from './ScoringRules';
 import WinBanner from './WinBanner';
 import { useJustWon } from '../hooks/useWin';
@@ -48,7 +47,7 @@ function loadGame(storage: SafeStorage, slug: string, rules: CategoryGameRules, 
 /**
  * The `categories` calculator (Analyze Me's; utils/categoryGame.ts).
  *   - Setup: names, add and remove.
- *   - Rows: name (crown for winner) and category chips; taps toggle, so no Undo.
+ *   - Rows: name and category chips; taps toggle, so no Undo.
  *   - All four wins, with confetti and fanfare.
  * New game keeps players. Saved in localStorage.
  */
@@ -141,17 +140,12 @@ export default function CategoryPad({
         <ul className="flex list-none flex-col gap-4">
           {names.map((_, i) => (
             <li key={i} className="flex flex-col gap-2">
-              <div className="flex items-center gap-2">
-                {over && winners.includes(i) && (
-                  <ScoreIcon kind="winner" className="size-4.5 flex-none text-award-fg" />
-                )}
-                <span
-                  className={`min-w-0 flex-1 text-[16px] font-semibold wrap-anywhere ${TEAM_TEXT[i % TEAM_TEXT.length]}`}
-                  data-lint-input
-                >
-                  {shown[i]}
-                </span>
-              </div>
+              <span
+                className={`text-[16px] font-semibold wrap-anywhere ${TEAM_TEXT[i % TEAM_TEXT.length]}`}
+                data-lint-input
+              >
+                {shown[i]}
+              </span>
               <div
                 className="grid grid-cols-4 gap-2"
                 role="group"

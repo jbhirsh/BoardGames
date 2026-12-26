@@ -170,7 +170,7 @@ export const kindClasses: Readonly<Record<string, string>> = {
  * width.
  */
 export const pageClass =
-  'rules-page mx-auto max-w-240 px-[min(var(--spacing-gutter),24px)] pt-8 pb-16 max-sm:has-data-win:flex max-sm:has-data-win:min-h-[calc(100svh-env(safe-area-inset-top,0px))] max-sm:has-data-win:flex-col max-sm:has-data-win:pb-4 max-sm:has-data-win:*:first:self-start';
+  'rules-page mx-auto max-w-240 px-[min(var(--spacing-gutter),24px)] pt-8 pb-16 max-sm:has-data-win:flex max-sm:has-data-win:min-h-[calc(100svh-env(safe-area-inset-top,0px))] max-sm:has-data-win:flex-col max-sm:has-data-win:pb-4';
 /** A page's header, under the Back link its frame draws (PageFrame): the title and what sits beside it. */
 export const pageHeaderClass = 'rules-header mb-8';
 /** The same header with less room under it, where a card follows that belongs to it (the setup card). */

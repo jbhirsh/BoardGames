@@ -194,7 +194,7 @@ function Results({ players }: { players: PlayerScores[] }) {
   const sheet = players.map((p) => breakdown(tally(p)));
   const places = standings(players.map((p, i) => ({ total: sheet[i].total, coins: num(p.coins) })));
   const placeOf = new Map(places.map((s) => [s.player, s.place]));
-  // Before anyone has scored, everyone ties on 0: crown nobody yet.
+  // Before anyone has scored, everyone ties on 0: nobody has won yet.
   const scored = players.some(hasScores);
   const notes = !scored
     ? []

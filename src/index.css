@@ -87,7 +87,7 @@
   --color-gold-card: #e4d49a;
   --color-gold-edge: #b39f5e;
   --color-band-ink: #1d1d1f;
-  /* The score sheet's winner: the crown over their column, and the
+  /* A winner's crown in the play log, and the score sheet's winning
      column's tint, by modifier (bg-win/10). The same in both themes. */
   --color-crown: #ca8a04;
   --color-win: rgb(234 179 8);
