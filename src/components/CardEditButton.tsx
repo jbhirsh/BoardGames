@@ -40,7 +40,7 @@ export default function CardEditButton({
         className={`absolute z-30 grid cursor-pointer place-items-center rounded-full border border-white/20 bg-black/80 text-on-fill shadow-(--shadow-md) after:absolute after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-black ${
           large
             ? '-top-2.5 -right-2.5 size-7 after:-inset-2.25'
-            : '-top-2 -right-1.5 size-6 after:-inset-x-3.5 after:-top-2.25 after:-bottom-5'
+            : '-top-2 -right-1.5 size-6 after:-inset-x-3.5 after:-top-0.5 after:-bottom-5'
         }`}
         aria-label={`Edit ${name}`}
         title={`Edit ${name}`}
