@@ -63,7 +63,7 @@ export default {
   },
   play: async (page, gif) => {
     // Held for the viewer to read the log.
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
     await gif.clickInShot(page, page.getByRole('button', { name: 'Log a play' }));
     await page.getByRole('searchbox', { name: 'Search games' }).fill('Azul');
     await gif.clickInShot(page, page.getByRole('button', { name: 'Azul', exact: true }));
@@ -75,6 +75,6 @@ export default {
     await gif.clickInShot(page, players.getByRole('button', { name: 'Done' }));
     await gif.clickInShot(page, page.getByRole('button', { name: 'Save' }));
     await page.getByText('Today').waitFor();
-    await page.waitForTimeout(3000);
+    await gif.hold(3000);
   },
 } satisfies Scenario;

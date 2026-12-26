@@ -15,14 +15,14 @@ export default {
     await page.getByRole('button', { name: 'Spin' }).waitFor();
   },
   play: async (page, gif) => {
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.clickInShot(page, page.getByRole('button', { name: 'Spin' }));
     await page.getByRole('status').filter({ hasText: 'goes first' }).waitFor();
-    await page.waitForTimeout(2200);
+    await gif.hold(2200);
     await gif.clickInShot(page, page.getByRole('link', { name: 'Start the timer' }));
     await page.getByRole('button', { name: 'Start' }).waitFor();
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.clickInShot(page, page.getByRole('button', { name: 'Start' }));
-    await page.waitForTimeout(2500);
+    await gif.hold(2500);
   },
 } satisfies Scenario;

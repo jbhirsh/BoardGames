@@ -12,7 +12,7 @@ export default {
     await page.getByRole('button', { name: 'Rule Helper', exact: true }).waitFor();
   },
   play: async (page, gif) => {
-    await page.waitForTimeout(800);
+    await gif.hold(800);
     await gif.click(page, page.getByRole('button', { name: 'Rule Helper', exact: true }));
     await gif.click(
       page,
@@ -20,19 +20,19 @@ export default {
     );
     const card = page.getByRole('region', { name: 'Setup for Catan' });
     await card.waitFor();
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     // Another count, for the card alone.
     await gif.click(page, page.getByRole('group', { name: 'Players' }).getByRole('button', { name: '4', exact: true }));
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     // The other way to set up: the board laid out at random.
     await gif.click(page, card.getByRole('button', { name: 'Experienced' }));
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     // Tick every line.
     for (const box of await card.getByRole('checkbox').all()) {
       await box.scrollIntoViewIfNeeded();
       await gif.click(page, box);
-      await page.waitForTimeout(300);
+      await gif.hold(300);
     }
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
   },
 } satisfies Scenario;

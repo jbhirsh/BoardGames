@@ -14,13 +14,13 @@ export default {
   },
   play: async (page, gif) => {
     await pickWay(page, gif, 'Cards');
-    await page.waitForTimeout(1000);
+    await gif.hold(1000);
     for (let card = 1; card <= 4; card++) {
       const face = page.getByRole('button', { name: `Card ${card}, face down` });
       if (!(await face.isEnabled().catch(() => false))) break;
       await gif.clickInShot(page, face);
-      await page.waitForTimeout(900);
+      await gif.hold(900);
     }
-    await page.waitForTimeout(2000);
+    await gif.hold(2000);
   },
 } satisfies Scenario;

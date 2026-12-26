@@ -37,29 +37,29 @@ export default {
   ready: editButtonReady(GAME),
   play: async (page, gif) => {
     const sheet = await openEditSheet(page, gif, GAME, 1200);
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.click(page, sheet.getByRole('button', { name: 'Generate setup and score' }));
     const review = page.getByRole('dialog', { name: `Review cards for ${GAME}` });
     await review.waitFor();
-    await page.waitForTimeout(1800);
+    await gif.hold(1800);
     await gif.click(page, review.getByRole('button', { name: /^Scoring Rules/ }));
     await review.getByRole('button', { name: 'Approve rules' }).waitFor();
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
     await gif.click(page, review.getByRole('button', { name: 'Approve rules' }));
     await review
       .getByRole('button', { name: /^Scoring Rules/ })
       .getByText(/Approved/)
       .waitFor();
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.click(page, review.getByRole('button', { name: 'Approve all' }));
     await review.getByText(/Saved. Visitors now see/).waitFor();
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
     await gif.click(page, review.getByRole('button', { name: 'Close' }));
     await review.waitFor({ state: 'hidden' });
     await sheet
       .getByRole('status')
       .filter({ hasText: /Approved/ })
       .waitFor();
-    await page.waitForTimeout(2000);
+    await gif.hold(2000);
   },
 } satisfies Scenario;

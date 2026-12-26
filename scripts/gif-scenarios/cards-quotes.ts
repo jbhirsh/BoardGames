@@ -26,16 +26,16 @@ export default {
   ready: editButtonReady(GAME),
   play: async (page, gif) => {
     const sheet = await openEditSheet(page, gif, GAME, 1200);
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.click(page, sheet.getByRole('button', { name: 'Review', exact: true }));
     const review = page.getByRole('dialog', { name: `Review cards for ${GAME}` });
     await review.waitFor();
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
     await gif.click(page, review.getByRole('button', { name: /^Scoring Rules/ }));
     await review.getByText('2 more quotes').waitFor();
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
     await gif.click(page, review.getByText('2 more quotes'));
     await review.getByText('Points are counted at the start of your turn.').waitFor();
-    await page.waitForTimeout(2000);
+    await gif.hold(2000);
   },
 } satisfies Scenario;

@@ -31,10 +31,10 @@ function fakes(shown: (name: string) => boolean = () => true) {
     getByPlaceholder: (text: string) => locator(log, `placeholder ${text}`, shown),
     locator: (css: string) => locator(log, css, shown),
     url: () => 'http://x/',
-    waitForTimeout: () => Promise.resolve(),
     keyboard: { type: (text: string) => Promise.resolve(void log.push(`type ${text}`)) },
   };
   const gif = {
+    hold: () => Promise.resolve(),
     drag: vi.fn((_page: Page, from: unknown, to: unknown): Promise<void> => {
       log.push(`drag ${JSON.stringify(from)} ${JSON.stringify(to)}`);
       return Promise.resolve();

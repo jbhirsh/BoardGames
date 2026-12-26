@@ -21,7 +21,7 @@ export default {
     await page.getByRole('button', { name: /Rule Helper/ }).waitFor();
   },
   play: async (page, gif) => {
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
     // A card that asks for a count opens by itself, on Setup: How to play is the tab beside it.
     const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
     if (await toggle.isVisible()) await gif.click(page, toggle);
@@ -31,14 +31,14 @@ export default {
     );
     const card = page.getByLabel('How to play', { exact: true });
     await card.waitFor();
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
     const players = card.getByRole('group', { name: 'Players' });
     await gif.click(page, players.getByRole('button', { name: '3', exact: true }));
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.click(page, players.getByRole('button', { name: '4', exact: true }));
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
     await gif.click(page, page.getByRole('button', { name: 'Ask AI', exact: true }));
     await page.getByPlaceholder('Ask a question').waitFor();
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
   },
 } satisfies Scenario;

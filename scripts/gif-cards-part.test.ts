@@ -30,9 +30,9 @@ function fakes() {
     getByRole: (role: string, options?: { name: string }) => locator(log, options ? `${role} ${options.name}` : role),
     viewportSize: () => ({ width: 402, height: 874 }),
     waitForFunction: () => Promise.resolve(),
-    waitForTimeout: () => Promise.resolve(),
   };
   const gif = {
+    hold: () => Promise.resolve(),
     glide: vi.fn((): Promise<Point> => Promise.resolve({ x: 0, y: 0 })),
     click: vi.fn((_page: Page, target: Target): Promise<Point> => {
       log.push(['click', (target as unknown as { name: string }).name]);

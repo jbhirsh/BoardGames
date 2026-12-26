@@ -29,15 +29,12 @@ export interface Gif {
   click(page: Page, target: Target, options?: { ms?: number; holdMs?: number }): Promise<Point>;
   /** Scrolls to a control if it needs to, waits for it to stop, and clicks it. */
   clickInShot(page: Page, target: Locator): Promise<void>;
+  /** Holds the picture for whoever watches. It waits for nothing. */
+  hold(ms: number): Promise<void>;
   drag(page: Page, from: Target, to: Target, ms?: number): Promise<void>;
   scroll(page: Page, dy: number, ms?: number): Promise<void>;
   side: 'before' | 'after';
   origin: string;
-}
-
-/** `gif`, for a scenario that holds the picture for viewers. */
-export interface HoldingGif extends Gif {
-  hold(ms: number): Promise<void>;
 }
 
 /** A scenario module's default export. */

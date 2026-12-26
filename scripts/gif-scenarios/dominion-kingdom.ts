@@ -19,34 +19,34 @@ export default {
   },
   play: async (page, gif) => {
     // main's setup card has no Choose Kingdom cards button: its side holds the card.
-    if (gif.side === 'before') return page.waitForTimeout(3000);
+    if (gif.side === 'before') return gif.hold(3000);
     await gif.click(page, page.getByRole('button', { name: 'Experienced' }));
     // The line sits below the fold of a phone: scroll it into the clip, then tap it.
     const choose = page.getByRole('button', { name: /^Choose Kingdom cards/ });
     await choose.scrollIntoViewIfNeeded();
     await gif.click(page, choose);
     const panel = page.getByRole('dialog', { name: 'Kingdom cards' });
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.click(page, panel.getByRole('button', { name: 'View' }));
     await gif.click(page, panel.getByRole('menuitemradio', { name: 'Icons', exact: true }));
     await gif.click(page, panel.getByRole('button', { name: 'Deal 10' }));
     await gif.click(page, panel.getByRole('menuitem', { name: /^Even costs/ }));
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.click(page, panel.getByRole('button', { name: 'Sort' }));
     await gif.click(page, panel.getByRole('menuitemradio', { name: 'Cost, low to high' }));
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.click(page, panel.getByRole('button', { name: 'View' }));
     await gif.click(page, panel.getByRole('menuitemradio', { name: 'Descriptions', exact: true }));
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
     await gif.click(page, panel.getByRole('button', { name: 'View' }));
     await gif.click(page, panel.getByRole('menuitemradio', { name: 'Icons + descriptions' }));
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
     await gif.click(page, panel.getByRole('button', { name: /^Cellar/ }));
-    await page.waitForTimeout(1000);
+    await gif.hold(1000);
     await gif.click(page, panel.getByRole('button', { name: 'Show only chosen cards' }));
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.click(page, panel.getByRole('button', { name: 'Show only chosen cards' }));
     await gif.click(page, panel.getByRole('button', { name: 'Clear choices' }));
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
   },
 } satisfies Scenario;

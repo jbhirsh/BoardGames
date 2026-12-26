@@ -12,18 +12,18 @@ export default {
     await page.getByRole('button', { name: /Floor 1\s*Record/ }).waitFor();
   },
   play: async (page, gif) => {
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.click(page, page.getByRole('button', { name: /Floor 1\s*Record/ }));
     const sheet = page.getByRole('dialog');
     await sheet.waitFor();
-    await page.waitForTimeout(1000);
+    await gif.hold(1000);
     await gif.click(page, sheet.getByRole('button', { name: 'Yes' }));
     await gif.click(page, sheet.getByRole('button', { name: 'HI ZEV!, 1 XP' }));
     await gif.click(page, sheet.getByRole('button', { name: 'What Big Muscles You Have!, 2 XP' }));
     await gif.click(page, sheet.getByRole('button', { name: 'Medusadon, 2 XP' }));
-    await page.waitForTimeout(1000);
+    await gif.hold(1000);
     await gif.click(page, sheet.getByRole('button', { name: 'Save floor' }));
     await page.getByText('Floor 2 is next').waitFor();
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
   },
 } satisfies Scenario;

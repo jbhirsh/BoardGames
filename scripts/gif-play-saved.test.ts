@@ -40,14 +40,14 @@ function fakes() {
     getByRole: (role: string, options?: { name: string | RegExp }) => locator(`${role} ${options?.name}`),
     getByLabel: (label: string) => locator(`label ${label}`),
     getByText: (text: string) => locator(`text ${text}`),
-    waitForTimeout: (ms: number) => {
-      log.push(`wait ${ms}`);
-      return Promise.resolve();
-    },
   };
   return {
     page: page as unknown as Page,
     gif: {
+      hold: (ms: number) => {
+        log.push(`wait ${ms}`);
+        return Promise.resolve();
+      },
       clickInShot: (_page: unknown, target: { name: string }) => {
         shots.clicked.push(target.name);
         return Promise.resolve();

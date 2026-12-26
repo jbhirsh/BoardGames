@@ -15,7 +15,7 @@ export default {
       .waitFor();
   },
   play: async (page, gif) => {
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
     if (await toggle.isVisible()) await gif.click(page, toggle);
     await gif.click(
@@ -24,16 +24,16 @@ export default {
     );
     const card = page.getByRole('region', { name: /^Setup for/ });
     await card.waitFor();
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
     // Another game of the series: the setup and the rulebook change with it.
     const picks = card.getByRole('button', { name: /^Game \d/ });
     await gif.click(page, picks.nth(1));
-    await page.waitForTimeout(1800);
+    await gif.hold(1800);
     // A step that lets the table choose is a link to the first-player picker.
     const pick = card.getByRole('button', { name: /Pick a player/ }).first();
     if (await pick.count()) {
       await gif.click(page, pick);
-      await page.waitForTimeout(2200);
+      await gif.hold(2200);
     }
   },
 } satisfies Scenario;

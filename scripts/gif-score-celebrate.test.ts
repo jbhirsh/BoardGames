@@ -18,9 +18,9 @@ function fakes(side: 'before' | 'after') {
   const page = {
     getByRole: (_role: string, options: { name: string | RegExp }) => locator(String(options.name)),
     getByText: (text: string) => locator(text),
-    waitForTimeout: vi.fn(async () => {}),
   } as unknown as Page;
   const gif = {
+    hold: vi.fn(async () => {}),
     clickInShot: async (on: Page, target: Target) => {
       await gif.click(on, target);
     },

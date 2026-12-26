@@ -14,10 +14,10 @@ describe('the cards-across scenario', () => {
   });
 
   it('only holds the page on main, which has no such chip', async () => {
-    const waitForTimeout = vi.fn(() => Promise.resolve());
+    const hold = vi.fn(() => Promise.resolve());
     const click = vi.fn();
-    await across.play({ waitForTimeout } as unknown as Page, { side: 'before', click } as unknown as Gif);
-    expect(waitForTimeout).toHaveBeenCalledWith(2000);
+    await across.play({} as Page, { side: 'before', click, hold } as unknown as Gif);
+    expect(hold).toHaveBeenCalledWith(2000);
     expect(click).not.toHaveBeenCalled();
   });
 
@@ -27,10 +27,10 @@ describe('the cards-across scenario', () => {
         ...found(),
         name: `${role} ${String(options.name)}`,
       }),
-      waitForTimeout: () => Promise.resolve(),
     };
     const click = vi.fn((): Promise<Point> => Promise.resolve({ x: 0, y: 0 }));
-    await across.play(page as unknown as Page, { side: 'after', click } as unknown as Gif);
+    const hold = () => Promise.resolve();
+    await across.play(page as unknown as Page, { side: 'after', click, hold } as unknown as Gif);
     expect(click).toHaveBeenCalledExactlyOnceWith(
       page,
       expect.objectContaining({ name: `link ${String(/pages 5 to 6/)}` }),

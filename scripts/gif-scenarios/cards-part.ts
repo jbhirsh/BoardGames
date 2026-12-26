@@ -27,17 +27,17 @@ export default {
     await page.getByRole('button', { name: 'Next: Euchre' }).waitFor();
   },
   play: async (page, gif) => {
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.click(page, page.getByRole('button', { name: 'Next: Euchre' }));
     await page.getByRole('button', { name: 'Edit Euchre' }).waitFor();
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.click(page, page.getByRole('button', { name: 'Edit Euchre' }));
     const sheet = page.getByRole('dialog');
     await sheet.waitFor();
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.click(page, sheet.getByRole('button', { name: 'Generate setup and score' }));
     const review = page.getByRole('dialog', { name: 'Review cards for Euchre' });
     await review.waitFor();
-    await page.waitForTimeout(2000);
+    await gif.hold(2000);
   },
 } satisfies Scenario;

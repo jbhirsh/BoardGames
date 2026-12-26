@@ -14,9 +14,9 @@ export default {
   },
   play: async (page, gif) => {
     await pickWay(page, gif, 'Hot potato');
-    await page.waitForTimeout(1000);
+    await gif.hold(1000);
     await gif.clickInShot(page, page.getByRole('button', { name: 'Start' }));
     await page.getByText('Boom!').waitFor({ timeout: 60_000 });
-    await page.waitForTimeout(2500);
+    await gif.hold(2500);
   },
 } satisfies Scenario;

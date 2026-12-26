@@ -42,31 +42,31 @@ export default {
     // A pause holds the first frame for whoever watches; the click below waits for its own target.
     const edit = await openEditSheet(page, gif, GAME);
     // Holds the opened sheet in shot for the viewer; the next click waits for its button itself.
-    await page.waitForTimeout(800);
+    await gif.hold(800);
     await gif.click(page, edit.getByRole('button', { name: 'Generate', exact: true }));
     const sheet = page.getByRole('dialog', { name: `Write-up: ${GAME}` });
     await sheet.waitFor();
     // The draft, and its check under the second section; then the first one's heading, renamed.
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
     await gif.click(page, sheet.getByRole('button', { name: 'Edit' }));
     await gif.click(page, sheet.getByRole('group', { name: 'Section 1' }).getByLabel('Heading'));
     await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.type('Five Expeditions', { delay: 150 });
-    await page.waitForTimeout(800);
+    await gif.hold(800);
     await gif.click(page, sheet.getByRole('button', { name: 'Publish' }));
     await sheet.waitFor({ state: 'hidden' });
-    await page.waitForTimeout(1000);
+    await gif.hold(1000);
     // The sheet's row says it is written.
     await edit.getByText('Written').waitFor();
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
     // The tools Claude suggested, in their own sheet: the first turned away.
     await gif.clickInShot(page, edit.getByRole('button', { name: `Open the tool ideas for ${GAME}` }));
     const ideas = page.getByRole('dialog', { name: 'Ideas for tools' });
     const dismiss = ideas.getByRole('button', { name: 'Dismiss: Expedition tracker' });
     await dismiss.waitFor();
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
     await gif.clickInShot(page, dismiss);
     await dismiss.waitFor({ state: 'hidden' });
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
   },
 } satisfies Scenario;

@@ -21,7 +21,6 @@ function fakes(row = { x: 0, y: 300, width: WIDTH, height: 200 }) {
     getByRole: vi.fn(() => covers),
     getByPlaceholder: vi.fn(() => search),
     viewportSize: () => ({ width: WIDTH, height: 874 }),
-    waitForTimeout: record('wait'),
     keyboard: { type: record('type'), press: record('press') },
   };
   const at =
@@ -31,6 +30,7 @@ function fakes(row = { x: 0, y: 300, width: WIDTH, height: 200 }) {
       return Promise.resolve({ x: 0, y: 0 });
     };
   const gif: Gif = {
+    hold: record('wait') as Gif['hold'],
     clickInShot: async (on: Page, target: Target) => {
       await gif.click(on, target);
     },

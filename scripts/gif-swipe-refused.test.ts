@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import type { Page } from '@playwright/test';
-import type { HoldingGif, Point, Target } from './gif-types.ts';
+import type { Gif, Point, Target } from './gif-types.ts';
 import swipe from './gif-scenarios/swipe-refused.ts';
 
 interface Touched {
@@ -50,7 +50,6 @@ function fakes() {
     getByRole: (role: string, options: { name: string }) => locator(log, touches, `${role} ${options.name}`),
     viewportSize: () => ({ width: 402, height: 874 }),
     waitForFunction: () => Promise.resolve(),
-    waitForTimeout: () => Promise.resolve(),
   };
   const gif = {
     glide: vi.fn((): Promise<Point> => Promise.resolve({ x: 0, y: 0 })),
@@ -63,7 +62,7 @@ function fakes() {
       return Promise.resolve();
     }),
     hold: vi.fn(() => Promise.resolve()),
-  } as unknown as HoldingGif;
+  } as unknown as Gif;
   return { page: page as unknown as Page, gif, log, touches, handle: () => handler };
 }
 

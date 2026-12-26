@@ -16,12 +16,12 @@ function fakes() {
   });
   const page = {
     getByRole: (role: string, options: { name: string }) => locator(`${role} ${options.name}`),
-    waitForTimeout: (ms: number) => {
+  } as unknown as Page;
+  const gif = {
+    hold: (ms: number) => {
       log.push(['pause', ms]);
       return Promise.resolve();
     },
-  } as unknown as Page;
-  const gif = {
     clickInShot: vi.fn((_page: Page, target: unknown) => {
       log.push(['click', (target as { name: string }).name]);
       return Promise.resolve();

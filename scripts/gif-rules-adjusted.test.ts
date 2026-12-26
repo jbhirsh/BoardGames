@@ -31,11 +31,11 @@ function fakes(toggleShown: boolean) {
   });
   const page = {
     getByRole: (role: string, options: Named) => locator(`${role} ${options.name}`),
-    waitForTimeout: () => Promise.resolve(),
   };
   const gif = (side: string) =>
     ({
       side,
+      hold: () => Promise.resolve(),
       click: (_page: Page, target: Target): Promise<Point> => {
         log.push(['click', (target as unknown as Named).name]);
         return Promise.resolve({ x: 0, y: 0 });

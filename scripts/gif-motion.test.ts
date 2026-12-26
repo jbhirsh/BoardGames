@@ -34,7 +34,6 @@ function fakes(nexts = 1) {
     getByPlaceholder: (text: string) => locator(log, `placeholder ${text}`, nextsLeft),
     locator: (css: string) => locator(log, css, nextsLeft),
     url: () => 'http://x/',
-    waitForTimeout: () => Promise.resolve(),
     keyboard: { type: (text: string) => Promise.resolve(void log.push(`type ${text}`)) },
     mouse: {
       move: (x: number, y: number) => Promise.resolve(void log.push(`move ${x} ${y}`)),
@@ -42,6 +41,7 @@ function fakes(nexts = 1) {
     },
   };
   const gif = {
+    hold: () => Promise.resolve(),
     click: vi.fn((_page: Page, target: unknown) => {
       log.push(`click ${String(target)}`);
       return Promise.resolve({ x: 0, y: 0 });

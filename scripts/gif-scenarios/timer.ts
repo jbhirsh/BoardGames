@@ -13,17 +13,17 @@ export default {
     await page.getByRole('button', { name: 'Start' }).waitFor();
   },
   play: async (page, gif) => {
-    await page.waitForTimeout(1000);
+    await gif.hold(1000);
     await gif.clickInShot(page, page.getByRole('button', { name: 'Start' }));
-    await page.waitForTimeout(4000);
+    await gif.hold(4000);
     await gif.clickInShot(page, page.getByRole('button', { name: 'Pause' }));
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     // A paused turn passes on from the turn order, which the team's name opens.
     await gif.clickInShot(page, page.getByRole('button', { name: /turn\. Show the turn order/ }));
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
     const order = page.getByRole('dialog', { name: 'Turn order' });
     await gif.clickInShot(page, order.getByRole('button', { name: 'Next team' }));
     await order.waitFor({ state: 'hidden' });
-    await page.waitForTimeout(1800);
+    await gif.hold(1800);
   },
 } satisfies Scenario;

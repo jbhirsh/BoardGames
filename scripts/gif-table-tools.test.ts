@@ -37,7 +37,6 @@ function fakes() {
   clicked.length = 0;
   const page = {
     getByRole: (role: string, options?: { name: string | RegExp }) => locator(log, `${role} ${options?.name}`),
-    waitForTimeout: () => Promise.resolve(),
     getByText: (text: string) => locator(log, `text ${text}`),
     addInitScript: (fn: () => void) => {
       log.push('init script');
@@ -56,6 +55,7 @@ function fakes() {
         clicked.push(target.name);
         return Promise.resolve();
       },
+      hold: () => Promise.resolve(),
     } as unknown as Gif,
     log,
   };

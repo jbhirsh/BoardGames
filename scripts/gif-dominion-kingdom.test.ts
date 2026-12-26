@@ -34,9 +34,9 @@ function fakes(side: 'before' | 'after') {
           ? panel
           : control(opts.name),
     ),
-    waitForTimeout: vi.fn(() => Promise.resolve()),
   };
   const gif: Gif = {
+    hold: vi.fn(() => Promise.resolve()),
     clickInShot: async (on: Page, target: Target) => {
       await gif.click(on, target);
     },

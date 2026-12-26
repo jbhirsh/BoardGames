@@ -4,9 +4,9 @@ import type { Gif } from './gif-types.ts';
 
 /** Who goes first: "Way to pick", then a way, pausing after each. */
 export async function pickWay(page: Page, gif: Gif, way: string) {
-  await page.waitForTimeout(800);
+  await gif.hold(800);
   await gif.clickInShot(page, page.getByRole('button', { name: /Way to pick/ }));
-  await page.waitForTimeout(800);
+  await gif.hold(800);
   await gif.clickInShot(page, page.getByRole('button', { name: way }));
 }
 
@@ -22,7 +22,7 @@ export function editButtonReady(game: string) {
 
 /** Opens a game's edit sheet from its pencil, `pause` ms after the step before, and returns the sheet. */
 export async function openEditSheet(page: Page, gif: Gif, game: string, pause = 800): Promise<Locator> {
-  await page.waitForTimeout(pause);
+  await gif.hold(pause);
   await gif.clickInShot(page, page.getByRole('button', { name: `Edit ${game}` }));
   const sheet = page.getByRole('dialog', { name: `Edit ${game}` });
   await sheet.waitFor();
@@ -36,10 +36,10 @@ export async function startButtonReady(page: Page) {
 
 /** The home page's cards view: switches to it, waits for the first card (by its class), and returns it. */
 export async function showCardsView(page: Page, gif: Gif, cardClass: string): Promise<Locator> {
-  await page.waitForTimeout(1200);
+  await gif.hold(1200);
   await gif.click(page, page.getByRole('button', { name: 'Show as cards' }));
   const card = page.locator(cardClass).first();
   await card.waitFor();
-  await page.waitForTimeout(1500);
+  await gif.hold(1500);
   return card;
 }

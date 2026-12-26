@@ -23,7 +23,7 @@ export default {
     await page.getByRole('region', { name: 'Partnerships' }).waitFor();
   },
   play: async (page, gif) => {
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.click(page, page.getByRole('button', { name: 'Start' }));
     const trump = page.getByRole('group', { name: 'Who chose trump?' });
     const tricks = page.getByRole('group', { name: 'Tricks they took' });
@@ -33,12 +33,12 @@ export default {
     ] as const) {
       await gif.click(page, trump.getByRole('button', { name: 'Team 1' }));
       await gif.click(page, tricks.getByRole('button', { name: took }));
-      await page.waitForTimeout(800);
+      await gif.hold(800);
       await gif.click(page, page.getByRole('button', { name: `Add hand ${hand}` }));
       // The next hand's form is up once this one is in the totals.
       await page.getByRole('heading', { name: `Hand ${hand + 1}` }).waitFor();
-      await page.waitForTimeout(1200);
+      await gif.hold(1200);
     }
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
   },
 } satisfies Scenario;

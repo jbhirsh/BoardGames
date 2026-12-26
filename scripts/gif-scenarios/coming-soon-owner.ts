@@ -22,12 +22,12 @@ export default {
     await page.getByRole('button', { name: `Edit ${GAME}` }).waitFor();
   },
   play: async (page, gif) => {
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.clickInShot(page, page.getByRole('button', { name: `Edit ${GAME}` }));
     const sheet = page.getByRole('dialog', { name: `Edit ${GAME}` });
     await sheet.getByLabel('Arrives').waitFor();
-    await page.waitForTimeout(2500);
+    await gif.hold(2500);
     await gif.click(page, sheet.getByRole('radio', { name: 'Collection' }));
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
   },
 } satisfies Scenario;

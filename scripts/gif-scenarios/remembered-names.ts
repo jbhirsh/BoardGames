@@ -20,23 +20,23 @@ export default {
   },
   play: async (page, gif) => {
     const list = page.getByRole('group', { name: 'Recent players' });
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.click(page, page.getByLabel('Player 1 name'));
     await list.waitFor();
-    await page.waitForTimeout(900);
+    await gif.hold(900);
     await gif.click(page, list.getByRole('button', { name: 'Priya', exact: true }));
-    await page.waitForTimeout(900);
+    await gif.hold(900);
     await gif.click(page, page.getByLabel('Player 2 name'));
     await list.waitFor();
-    await page.waitForTimeout(900);
+    await gif.hold(900);
     // Typing narrows the list to the names that start with it.
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('M', { delay: 250 });
-    await page.waitForTimeout(900);
+    await gif.hold(900);
     await gif.click(page, list.getByRole('button', { name: 'Maya', exact: true }));
-    await page.waitForTimeout(900);
+    await gif.hold(900);
     await gif.click(page, page.getByRole('button', { name: 'Start' }));
     await page.getByRole('list', { name: 'Players' }).waitFor();
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
   },
 } satisfies Scenario;

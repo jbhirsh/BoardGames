@@ -9,7 +9,7 @@ import { movedAnswer } from '../../e2e/games.ts';
 import { SCOREBOARD, allParts } from '../../e2e/cards.ts';
 import { IDLE_SHEET, asOwner } from '../gif-shots.ts';
 import { editButtonReady, openEditSheet } from '../gif-steps.ts';
-import type { Gif, HoldingGif, Scenario } from '../gif-types.ts';
+import type { Gif, Scenario } from '../gif-types.ts';
 
 const GAME = 'Lost Cities';
 
@@ -50,7 +50,7 @@ export default {
     });
   },
   ready: editButtonReady(GAME),
-  play: async (page, gif: HoldingGif) => {
+  play: async (page, gif) => {
     await gif.hold(1200);
     const sheet = await openEditSheet(page, gif, GAME, 0);
     await gif.hold(800);

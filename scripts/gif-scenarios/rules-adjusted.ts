@@ -19,13 +19,13 @@ export default {
     await openRuleHelper(page);
   },
   play: async (page, gif) => {
-    if (gif.side === 'before') return page.waitForTimeout(2000);
+    if (gif.side === 'before') return gif.hold(2000);
     const open = page.getByRole('button', { name: 'Adjusted for our box' });
     const list = page.getByRole('dialog', { name: 'Our older box' });
-    await page.waitForTimeout(1000);
+    await gif.hold(1000);
     await gif.click(page, open);
     await list.waitFor();
-    await page.waitForTimeout(2500);
+    await gif.hold(2500);
     await gif.click(page, list.getByRole('button', { name: 'Close' }));
     await list.waitFor({ state: 'hidden' });
   },

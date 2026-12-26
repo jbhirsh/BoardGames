@@ -34,10 +34,10 @@ function fakes(hasMatch = true) {
     getByRole: (role: string, options?: { name: string | RegExp }) =>
       locator(log, options ? `${role} ${options.name}` : role, hasMatch),
     locator: (css: string) => locator(log, css, hasMatch),
-    waitForTimeout: () => Promise.resolve(),
     keyboard: { press: (key: string) => Promise.resolve(void log.push(`press ${key}`)) },
   };
   const gif = {
+    hold: () => Promise.resolve(),
     click: vi.fn((_page: Page, target: unknown): Promise<Point> => {
       log.push(`click ${(target as { label: string }).label}`);
       return Promise.resolve({ x: 0, y: 0 });

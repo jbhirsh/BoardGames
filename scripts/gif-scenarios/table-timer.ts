@@ -20,14 +20,14 @@ export default {
     await page.getByRole('button', { name: 'Start' }).waitFor();
   },
   play: async (page, gif) => {
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.clickInShot(page, page.getByRole('button', { name: 'Start' }));
     // The dial drains, then the screen flashes red with its own buttons.
     const up = page.getByRole('alertdialog', { name: "Time's up" });
     await up.waitFor();
-    await page.waitForTimeout(2500);
+    await gif.hold(2500);
     await gif.clickInShot(page, up.getByRole('button', { name: 'Next team' }));
     await page.getByRole('button', { name: /Team Mad's turn/ }).waitFor();
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
   },
 } satisfies Scenario;

@@ -36,7 +36,7 @@ async function move(page: Page, gif: Gif, step: Step): Promise<void> {
     await control.scrollIntoViewIfNeeded();
     await gif.click(page, control);
   }
-  await page.waitForTimeout(1200);
+  await gif.hold(1200);
 }
 
 /** Home, the steps, the feature's element, then an optional closing move. */
@@ -56,10 +56,10 @@ export function flow(
       await page.getByRole('heading', { level: 1 }).first().waitFor();
     },
     play: async (page, gif) => {
-      await page.waitForTimeout(1200);
+      await gif.hold(1200);
       for (const step of steps) await move(page, gif, step);
       await firstShown(page, end);
-      await page.waitForTimeout(2200);
+      await gif.hold(2200);
       await finish?.(page, gif);
     },
   };

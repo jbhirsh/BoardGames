@@ -21,11 +21,11 @@ export default {
     await page.getByRole('link', { name: 'Score', exact: true }).waitFor();
   },
   play: async (page, gif) => {
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
     await gif.click(page, page.getByRole('link', { name: 'Score', exact: true }));
     const players = page.getByRole('region', { name: 'Players' });
     await players.waitFor();
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     for (const [label, name] of [
       ['Player 1 name', 'Ana'],
       ['Player 2 name', 'Ben'],
@@ -37,7 +37,7 @@ export default {
     }
     await gif.click(page, page.getByRole('button', { name: 'Start' }));
     await page.getByRole('spinbutton', { name: 'Ana' }).waitFor();
-    await page.waitForTimeout(1000);
+    await gif.hold(1000);
     for (const [round, ana, ben] of [
       [1, '30', '20'],
       [2, '25', '0'],
@@ -49,9 +49,9 @@ export default {
       await gif.click(page, page.getByRole('button', { name: `Add round ${round}` }));
       // The total row shows the round in; the second one ends the game, which says who won below.
       await page.getByRole('rowheader', { name: 'Total' }).waitFor();
-      await page.waitForTimeout(1000);
+      await gif.hold(1000);
     }
     await page.getByText('Ana wins.').waitFor();
-    await page.waitForTimeout(2200);
+    await gif.hold(2200);
   },
 } satisfies Scenario;

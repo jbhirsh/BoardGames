@@ -31,10 +31,6 @@ function fakes() {
     }),
     getByRole: (role: string, options: { name: string }) => locator(log, `${role} ${options.name}`),
     getByText: (text: string) => locator(log, `text ${text}`),
-    waitForTimeout: (ms: number) => {
-      log.push(['wait', ms]);
-      return Promise.resolve();
-    },
     keyboard: {
       press: (key: string) => {
         log.push(['press', key]);
@@ -47,6 +43,10 @@ function fakes() {
     },
   };
   const gif = {
+    hold: (ms: number) => {
+      log.push(['wait', ms]);
+      return Promise.resolve();
+    },
     clickInShot: vi.fn((_page: Page, target: Target) => {
       log.push(['tap', (target as unknown as { name: string }).name]);
       return Promise.resolve();
