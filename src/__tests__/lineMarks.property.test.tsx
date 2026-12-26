@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { cleanup, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import LineText from '../components/LineText';
@@ -14,8 +14,8 @@ const line = fc.array(piece, { maxLength: 14 }).map((parts) => parts.join(''));
 const letters = (text: string) => text.replace(/[^\p{L}]/gu, '');
 
 describe('any stored line', () => {
-  it('draws every word it holds, as text and never as its own HTML', () => {
-    fc.assert(
+  it('draws every word it holds, as text and never as its own HTML', async () => {
+    await fc.assert(
       fc.property(line, (text) => {
         const { container } = render(<LineText text={text} />);
         expect(container.querySelector('img, script')).toBeNull();
@@ -26,9 +26,9 @@ describe('any stored line', () => {
     );
   });
 
-  it('is stored as it was when it is opened in the editor and saved unchanged', () => {
+  it('is stored as it was when it is opened in the editor and saved unchanged', async () => {
     // Braces are the editor's own mark, so a stored rule never holds one.
-    fc.assert(
+    await fc.assert(
       fc.property(
         line.map((t) => t.replace(/[{}]/g, '')),
         (text) => {
