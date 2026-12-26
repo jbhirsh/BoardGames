@@ -40,7 +40,7 @@ test("a deck's Hearts is scored hand by hand from its rules page, to the end", a
   await page.getByRole('spinbutton', { name: 'Cy' }).fill('14');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(total.getByRole('cell')).toHaveText(['29', '9', '40']);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
 test("Uno's Score Calculator opens its pad, and the first to 500 wins", async ({ page }) => {
@@ -127,7 +127,7 @@ test("Ticket to Ride scores each player's routes and tickets on the map played",
   // Player 2's three stations, never built, are 12 more.
   await expect(row('Total').getByRole('cell')).toHaveText(['67', '52']);
   await expect(row('Place').getByRole('cell')).toHaveText(['1st', '2nd']);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
 test('Dominion counts only the Kingdom cards picked', async ({ page }) => {
@@ -190,7 +190,7 @@ test('Analyze Me names three players, marks the categories won, and ends when on
   await expect(result).toContainText('A card from every category');
   await page.reload();
   await expect(result).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
 test('the Dungeon Crawler Carl sheet records a floor, keeps it across a reload, and starts over only after asking', async ({
@@ -213,7 +213,7 @@ test('the Dungeon Crawler Carl sheet records a floor, keeps it across a reload, 
   await page.getByRole('button', { name: 'New campaign' }).click();
   await page.getByRole('dialog', { name: 'Start a new campaign?' }).getByRole('button').last().click();
   await expect(page.getByText('Floor 1 is next')).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
 test('the team pad scores a turn at a time with the timer, ends on equal turns, and keeps the game', async ({

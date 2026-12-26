@@ -370,8 +370,11 @@ test("the list's table fits its box at the narrowest width of each layout, a lon
       // The collection's (or the wishlist's) table comes first; Coming Soon's follows it.
       const table = page.getByRole('table').first();
       await expect(table.getByRole('row').nth(1)).toBeVisible();
-      const overflow = await table.evaluate((t) => t.getBoundingClientRect().width - t.parentElement!.clientWidth);
-      expect(overflow, `${url} at ${width}px`).toBeLessThanOrEqual(0);
+      await expect
+        .poll(() => table.evaluate((t) => t.getBoundingClientRect().width - t.parentElement!.clientWidth), {
+          message: `${url} at ${width}px`,
+        })
+        .toBeLessThanOrEqual(0);
     }
   }
   const seti = page.getByText('SETI: Search for Extraterrestrial Intelligence', { exact: true });

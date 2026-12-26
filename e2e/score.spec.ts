@@ -64,7 +64,7 @@ test('on a phone the score sheet scrolls sideways with the categories pinned', a
   await expect(sheet.getByRole('columnheader', { name: 'Player 7' })).toBeInViewport();
   const after = (await military.boundingBox())!;
   expect(after.x).toBe(before.x);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
 test('Next passes the phone round the table and ends on the results', async ({ page }) => {
@@ -240,7 +240,7 @@ for (const [width, height] of [
     // Nothing moved as the points grew from 0.
     expect(await rows()).toEqual(before);
     // The page doesn't pan.
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }
 
@@ -352,7 +352,7 @@ for (const width of [1280, 390, 375, 320]) {
       'science boxes as wide as the others',
     ).toBe(width > 520);
     // The page doesn't pan.
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }
 
