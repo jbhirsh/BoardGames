@@ -21,7 +21,7 @@ import { figuresOfText, missingFigure } from './cardNumbers.ts';
 import { numberedBook, pageChunks, QUOTE_CHARS_MAX, quoteAcross, quoteOf, sentencePages } from './cardSentences.ts';
 import { SOURCES_MAX } from './cardSources.ts';
 import { textProblem } from './cardText.ts';
-import { isTimedOut, replyOf, timeBudget, type DraftReply, type WriteUpSource } from './writeUp.ts';
+import { cachedMessages, isTimedOut, replyOf, timeBudget, type DraftReply, type WriteUpSource } from './writeUp.ts';
 import { DraftRefused } from './writeUpRun.ts';
 import { afterChecks, checkTool, CHECKS_MAX, writingReport } from './writingCheck.ts';
 import {
@@ -393,16 +393,7 @@ export async function requestCards(
   { timeoutMs, draft, coverage }: { timeoutMs: number; draft?: string; coverage?: string },
 ): Promise<DraftReply> {
   const timeLeft = timeBudget(timeoutMs);
-  const [shared, ask] = cardBlocks(src, kinds, draft, coverage);
-  const messages: Anthropic.MessageParam[] = [
-    {
-      role: 'user',
-      content: [
-        { type: 'text', text: shared, cache_control: { type: 'ephemeral' } },
-        { type: 'text', text: ask },
-      ],
-    },
-  ];
+  const messages = cachedMessages(cardBlocks(src, kinds, draft, coverage));
   const send = async () =>
     client.messages.create(
       {

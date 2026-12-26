@@ -231,6 +231,17 @@ export function timeBudget(timeoutMs: number): () => number {
   };
 }
 
+/** A request's first messages: the shared block, marked to be cached, then what is asked of it. */
+export const cachedMessages = ([shared, ask]: readonly [string, string]): Anthropic.MessageParam[] => [
+  {
+    role: 'user',
+    content: [
+      { type: 'text', text: shared, cache_control: { type: 'ephemeral' } },
+      { type: 'text', text: ask },
+    ],
+  },
+];
+
 /**
  * Asks `client` for the draft, answering up to two writing checks. All its requests share
  * `timeoutMs`; with none left, none is sent.
@@ -241,16 +252,7 @@ export async function requestDraft(
   { timeoutMs }: { timeoutMs: number },
 ): Promise<DraftReply> {
   const timeLeft = timeBudget(timeoutMs);
-  const [shared, ask] = draftBlocks(source);
-  const messages: Anthropic.MessageParam[] = [
-    {
-      role: 'user',
-      content: [
-        { type: 'text', text: shared, cache_control: { type: 'ephemeral' } },
-        { type: 'text', text: ask },
-      ],
-    },
-  ];
+  const messages = cachedMessages(draftBlocks(source));
   const send = async () =>
     client.messages.create(
       {
