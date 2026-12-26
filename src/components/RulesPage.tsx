@@ -250,7 +250,7 @@ function RulesPageFor() {
   const [dismissed, setDismissed] = useState(false);
   const closePopup = () => setDismissed(true);
   const [chatOpen, setChatOpen] = useState(false);
-  // The Rule Helper card (#624): open when asked, or initially when the setup card needs a count first (Catan).
+  // The Rule Helper card (#624): open when asked, or at first when the setup card needs a count (Catan).
   const [helperChoice, setHelperChoice] = useState<boolean | null>(null);
   const [helperTabChoice, setHelperTab] = useState<HelperTab | null>(null);
   // The setup step the Kingdom pop-up was opened from, while it is open.
@@ -297,7 +297,8 @@ function RulesPageFor() {
     deckGame ? (gameCount ?? 0) : filterPlayers,
     storedSetup,
   );
-  const [firstSetupOpen] = useState(setup?.picking ?? false);
+  // Decided when the game first shows, not on the first render. On a fresh load the games query answers later.
+  if (game && helperChoice === null) setHelperChoice(setup?.picking ?? false);
   // Swapping count picker for list unmounts the focused control. The Rule Helper button takes focus
   // if nothing else has.
   const setupShape = setup ? `${setup.picking}` : null;
@@ -561,7 +562,7 @@ function RulesPageFor() {
     calculatorNote?.type === 'needs-custom' ||
     scorePath !== null;
   const hasHelper = Boolean(howtoJson || setupHere || gameEnd);
-  const helperOpen = helperChoice ?? firstSetupOpen;
+  const helperOpen = helperChoice === true;
   const hasTab: Record<HelperTab, boolean> = { howto: Boolean(howtoJson), setup: Boolean(setupHere), end: gameEnd };
   // A tab picked on another rulebook part may not exist on this one: the card then opens on its first.
   const helperTab: HelperTab =

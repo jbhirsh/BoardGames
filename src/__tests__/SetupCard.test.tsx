@@ -286,7 +286,8 @@ describe('the setup card on the rules page', () => {
     expect(document.body).toHaveFocus();
   });
 
-  it('takes no focus when the games arrive after the page does', () => {
+  /** A page at `path` whose games query has not answered yet, and the answer's arrival. */
+  function renderBeforeGames(path: string) {
     const router = createMemoryRouter(
       [
         {
@@ -298,7 +299,7 @@ describe('the setup card on the rules page', () => {
           ),
         },
       ],
-      { initialEntries: ['/rules/bananagrams?p=4'] },
+      { initialEntries: [path] },
     );
     const page = (over: Partial<Parameters<typeof CollectionFixture>[0]>) => (
       <CollectionFixture collection={TABBED} {...over}>
@@ -306,10 +307,29 @@ describe('the setup card on the rules page', () => {
       </CollectionFixture>
     );
     const { rerender } = render(page({ collection: [], cards: new Map(), loaded: false, collectionStatus: 'loading' }));
+    return () => rerender(page({}));
+  }
+
+  it('takes no focus when the games arrive after the page does', () => {
+    const arrive = renderBeforeGames('/rules/bananagrams?p=4');
     expect(screen.queryByRole('button', { name: 'Rule Helper' })).toBeNull();
-    rerender(page({}));
+    arrive();
     expect(screen.getByRole('button', { name: 'Rule Helper' })).not.toHaveFocus();
     expect(document.body).toHaveFocus();
+  });
+
+  it('opens on the count picker when the games arrive after the page does', () => {
+    const arrive = renderBeforeGames('/rules/catan');
+    arrive();
+    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('group', { name: 'Players' })).toBeInTheDocument();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('stays closed when the games arrive and the count is already known', () => {
+    const arrive = renderBeforeGames('/rules/catan?p=4');
+    arrive();
+    expect(screen.getByRole('button', { name: 'Rule Helper' })).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('hands focus to the Rule Helper button when picking the count takes the picker away', () => {

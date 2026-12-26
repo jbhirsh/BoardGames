@@ -320,10 +320,14 @@ export async function nextOperation(page: Page, name: string): Promise<Record<st
   return operationOf(request)?.variables ?? {};
 }
 
+/** The closed card's button, not the loading header's grey one, which the page replaces with "Close Rule Helper". */
+const ruleHelperToggle = (page: Page) =>
+  page.getByRole('button', { name: 'Rule Helper', exact: true, disabled: false });
+
 /** Opens the Rule Helper's Setup tab (#624); `tap` for the phone project. */
 export async function openSetup(page: Page, tap = false): Promise<void> {
   const press = (button: ReturnType<Page['getByRole']>) => (tap ? button.tap() : button.click());
-  const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
+  const toggle = ruleHelperToggle(page);
   const tab = page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'Setup', exact: true });
   // The toggle says Rule Helper while the card is closed; a card that asks for a count opens by itself.
   await toggle.or(tab).waitFor();
@@ -333,7 +337,7 @@ export async function openSetup(page: Page, tap = false): Promise<void> {
 
 /** Opens the Rule Helper's Game end tab, where padless games' Scoring Rules are (#624). */
 export async function openGameEnd(page: Page): Promise<void> {
-  const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
+  const toggle = ruleHelperToggle(page);
   const tab = page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'Game end', exact: true });
   await toggle.or(tab).waitFor();
   if (await toggle.isVisible()) await toggle.click();
@@ -342,7 +346,7 @@ export async function openGameEnd(page: Page): Promise<void> {
 
 /** Opens the Rule Helper card if it is closed (a card that asks for a count opens by itself). */
 export async function openRuleHelper(page: Page): Promise<void> {
-  const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
+  const toggle = ruleHelperToggle(page);
   const group = page.getByRole('group', { name: 'Rule Helper' });
   await toggle.or(group).waitFor();
   if (await toggle.isVisible()) await toggle.click();
