@@ -24,15 +24,15 @@ export default {
     // Rest under the row, in shot but off the covers, which would hold it.
     const rest = { x: width / 2, y: y + row.height / 2 + 30 };
     await gif.glide(page, rest);
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.drag(page, { x: width * 0.25, y }, { x: width * 0.75, y });
     await gif.glide(page, rest);
-    await page.waitForTimeout(2500);
+    await gif.hold(2500);
     // Into the search box, typed in (the label building up), and Tabbed out of.
     await gif.click(page, page.getByPlaceholder('Search games...'));
     await page.keyboard.type('cat', { delay: 350 });
-    await page.waitForTimeout(900);
+    await gif.hold(900);
     await page.keyboard.press('Tab');
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
   },
 } satisfies Scenario;

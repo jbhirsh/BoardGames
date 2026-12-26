@@ -20,10 +20,10 @@ export default {
     await group.getByRole('button', { name: 'Setup' }).click();
   },
   play: async (page, gif) => {
-    if (gif.side === 'before') return page.waitForTimeout(2000);
-    await page.waitForTimeout(1200);
+    if (gif.side === 'before') return gif.hold(2000);
+    await gif.hold(1200);
     await gif.click(page, page.getByRole('link', { name: /pages 5 to 6/ }));
     await page.getByRole('group', { name: 'Page 6 of 6' }).getByText('and repels barbarian').waitFor();
-    await page.waitForTimeout(3000);
+    await gif.hold(3000);
   },
 } satisfies Scenario;

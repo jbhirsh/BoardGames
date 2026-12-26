@@ -55,7 +55,7 @@ export default {
   },
   play: async (page, gif) => {
     const form = page.getByRole('form', { name: 'Add a game' });
-    await page.waitForTimeout(800);
+    await gif.hold(800);
     await gif.clickInShot(page, form.getByLabel('Game'));
     await page.keyboard.type(GAME, { delay: 150 });
     await gif.clickInShot(page, form.getByRole('button', { name: 'Look up' }));
@@ -63,24 +63,24 @@ export default {
     const sheet = page.getByRole('dialog', { name: 'Box art' });
     const strip = sheet.getByRole('radiogroup', { name: `Box art for ${GAME}` });
     await strip.waitFor();
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     // Pick the tall cover: it fills the square's width and slides up and down.
     await gif.clickInShot(page, strip.getByRole('radio', { name: `${GAME}, second printing (2024)` }));
     const frame = sheet.getByRole('slider', { name: `Frame the box art for ${GAME}` });
     await frame.getByRole('presentation').waitFor();
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.clickInShot(page, sheet.getByRole('button', { name: 'Zoom in' }));
-    await page.waitForTimeout(500);
+    await gif.hold(500);
     await gif.clickInShot(page, sheet.getByRole('button', { name: 'Zoom in' }));
-    await page.waitForTimeout(900);
+    await gif.hold(900);
     // Drag the cover to put its top band and picture where they should be.
     const box = (await frame.boundingBox())!;
     const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     await gif.drag(page, middle, { x: middle.x - 18, y: middle.y + 24 });
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.clickInShot(page, sheet.getByRole('button', { name: 'Done' }));
     // Stop on the framed cover: the add scrolled the page, looking like the
     // picker scrolling.
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
   },
 } satisfies Scenario;

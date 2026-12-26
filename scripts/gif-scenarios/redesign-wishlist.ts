@@ -17,8 +17,8 @@ export default {
     await gif.click(page, card.locator('p').first());
     const popup = page.getByRole('dialog');
     await popup.waitFor();
-    await page.waitForTimeout(2000);
+    await gif.hold(2000);
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
   },
 } satisfies Scenario;

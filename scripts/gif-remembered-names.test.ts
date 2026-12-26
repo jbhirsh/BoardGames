@@ -40,9 +40,9 @@ function fakes() {
         return Promise.resolve();
       },
     },
-    waitForTimeout: () => Promise.resolve(),
   };
   const gif = {
+    hold: () => Promise.resolve(),
     click: vi.fn((_page: Page, target: Target): Promise<Point> => {
       log.push(['click', (target as unknown as Named).name]);
       return Promise.resolve({ x: 0, y: 0 });

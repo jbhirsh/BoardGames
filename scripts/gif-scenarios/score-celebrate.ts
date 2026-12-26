@@ -16,10 +16,10 @@ export default {
     await gif.clickInShot(page, page.getByRole('button', { name: /^Set Player 1 to \d+ tokens$/ }).last());
     await page.getByText('Player 1 wins.').waitFor();
     // main's banner has nothing to tap: hold its still result.
-    if (gif.side === 'before') return page.waitForTimeout(2000);
+    if (gif.side === 'before') return gif.hold(2000);
     // Holds a frame or two for whoever watches: the crown falls, then the confetti.
-    await page.waitForTimeout(2500);
+    await gif.hold(2500);
     await gif.clickInShot(page, page.getByRole('button', { name: 'Celebrate again' }));
-    await page.waitForTimeout(2500);
+    await gif.hold(2500);
   },
 } satisfies Scenario;

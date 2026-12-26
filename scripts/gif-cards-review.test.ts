@@ -32,9 +32,9 @@ function fakes() {
     getByRole: (role: string, options: { name: string }) => locator(log, `${role} ${options.name}`),
     viewportSize: () => ({ width: 402, height: 874 }),
     waitForFunction: () => Promise.resolve(),
-    waitForTimeout: () => Promise.resolve(),
   };
   const gif = {
+    hold: () => Promise.resolve(),
     clickInShot: (_page: unknown, target: unknown) => {
       log.push(['tap', (target as { name: string }).name]);
       return Promise.resolve();

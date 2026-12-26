@@ -28,7 +28,7 @@ export default {
     await gif.clickInShot(page, page.getByRole('button', { name: /^Set Ana to \d+ tokens$/ }).last());
     await page.getByText('Saved to the log').waitFor();
     // Long enough to see it fade.
-    await page.waitForTimeout(4500);
+    await gif.hold(4500);
     await gif.clickInShot(page, page.getByRole('button', { name: 'New game' }));
     await gif.clickInShot(page, page.getByRole('dialog').getByRole('button', { name: 'Start over' }));
     // New game asks for the players again, as they were.
@@ -37,6 +37,6 @@ export default {
     await page.getByText('Saved to the log').waitFor();
     await gif.clickInShot(page, page.getByRole('button', { name: 'Undo saving to the log' }));
     await page.getByText('Taken off the log').waitFor();
-    await page.waitForTimeout(4000);
+    await gif.hold(4000);
   },
 } satisfies Scenario;

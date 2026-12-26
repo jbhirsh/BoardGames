@@ -38,12 +38,12 @@ function fakes() {
     getByRole: (role: string, options: { name: string | RegExp }) => locator(log, `${role} ${String(options.name)}`),
     getByText: (text: string) => locator(log, `text ${text}`),
     locator: (css: string) => locator(log, `css ${css}`),
-    waitForTimeout: (ms: number) => {
+  };
+  const gif = {
+    hold: (ms: number) => {
       log.push(['wait', ms]);
       return Promise.resolve();
     },
-  };
-  const gif = {
     clickInShot: vi.fn((_page: Page, target: Target) => {
       log.push(['tap', (target as unknown as { name: string }).name]);
       return Promise.resolve();

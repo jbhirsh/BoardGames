@@ -28,9 +28,9 @@ function fakes() {
     getByRole: (role: string, options: { name: string }) => locator(log, `${role} ${options.name}`),
     getByLabel: (label: string) => locator(log, `label ${label}`),
     getByPlaceholder: (text: string) => locator(log, `placeholder ${text}`),
-    waitForTimeout: () => Promise.resolve(),
   };
   const gif = {
+    hold: () => Promise.resolve(),
     click: vi.fn((_page: Page, target: Target): Promise<Point> => {
       log.push(['click', (target as unknown as { name: string }).name]);
       return Promise.resolve({ x: 0, y: 0 });

@@ -21,9 +21,9 @@ function fakes() {
   const page = {
     getByRole: named,
     getByText: (text: string) => ({ waitFor: () => record('waitFor')(text) }),
-    waitForTimeout: record('wait'),
   };
   const gif = {
+    hold: record('wait'),
     click: vi.fn((_page: Page, target: Target): Promise<Point> => {
       log.push(['click', (target as unknown as { label: string }).label]);
       return Promise.resolve({ x: 0, y: 0 });

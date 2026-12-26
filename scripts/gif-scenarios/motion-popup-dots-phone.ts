@@ -9,7 +9,7 @@ import { flow } from '../gif-flow.ts';
 export default flow('popup-dots', 'phone', toCatanPopup, popupEnd, async (page, gif) => {
   const dots = page.getByRole('dialog').getByRole('group', { name: 'Versions' }).getByRole('button');
   await gif.click(page, dots.nth(1));
-  await page.waitForTimeout(1500);
+  await gif.hold(1500);
   await gif.click(page, dots.nth(0));
-  await page.waitForTimeout(1800);
+  await gif.hold(1800);
 });

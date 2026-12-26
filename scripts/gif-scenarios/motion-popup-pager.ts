@@ -9,9 +9,9 @@ import { flow } from '../gif-flow.ts';
 export default flow('popup-pager', 'desktop', toCatanPopup, popupEnd, async (page, gif) => {
   const next = page.getByRole('dialog').getByRole('button', { name: /^Next: / });
   await gif.click(page, next.first());
-  await page.waitForTimeout(1500);
+  await gif.hold(1500);
   if (await next.first().isVisible()) await gif.click(page, next.first());
-  await page.waitForTimeout(1500);
+  await gif.hold(1500);
   await gif.click(
     page,
     page
@@ -19,5 +19,5 @@ export default flow('popup-pager', 'desktop', toCatanPopup, popupEnd, async (pag
       .getByRole('button', { name: /^Previous: / })
       .first(),
   );
-  await page.waitForTimeout(1800);
+  await gif.hold(1800);
 });

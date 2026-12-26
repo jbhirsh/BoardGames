@@ -27,12 +27,12 @@ function fakes() {
   const page = {
     getByRole: (role: string, options?: { name: string | RegExp }) =>
       locator(log, options ? `${role} ${options.name}` : role),
-    waitForTimeout: (ms: number) => {
+  };
+  const gif = {
+    hold: (ms: number) => {
       log.push(['wait', ms]);
       return Promise.resolve();
     },
-  };
-  const gif = {
     click: vi.fn((...args: Parameters<Gif['click']>): Promise<Point> => {
       log.push(['click', (args[1] as unknown as { name: string }).name]);
       return Promise.resolve({ x: 0, y: 0 });

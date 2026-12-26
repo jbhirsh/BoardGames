@@ -23,15 +23,15 @@ export default {
       { x: art.x + art.width * 0.8, y: art.y + art.height / 2 },
       { x: art.x + art.width * 0.1, y: art.y + art.height / 2 },
     );
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     // A tap on the card's text opens its pop-up.
     await gif.click(page, card.locator('p').first());
     const popup = page.getByRole('dialog');
     await popup.waitFor();
-    await page.waitForTimeout(1800);
+    await gif.hold(1800);
     await gif.click(page, popup.getByRole('button', { name: /^Close/ }));
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.click(page, page.getByRole('button', { name: 'Show as rows' }));
-    await page.waitForTimeout(1800);
+    await gif.hold(1800);
   },
 } satisfies Scenario;

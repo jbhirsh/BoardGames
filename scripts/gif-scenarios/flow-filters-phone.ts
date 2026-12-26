@@ -17,6 +17,6 @@ export default flow(
     const at = (await grab.boundingBox())!;
     await gif.drag(page, { x: at.x + at.width / 2, y: at.y + at.height / 2 }, { x: at.x + at.width / 2, y: 860 }, 900);
     await sheet.waitFor({ state: 'hidden' });
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
   },
 );

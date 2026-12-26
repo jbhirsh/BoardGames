@@ -14,11 +14,11 @@ export default {
     await page.getByRole('button', { name: /^Filters/ }).waitFor();
   },
   play: async (page, gif) => {
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.click(page, page.getByRole('button', { name: /^Filters/ }));
     const sheet = page.getByRole('dialog', { name: 'Filters' });
     await sheet.waitFor();
-    await page.waitForTimeout(1000);
+    await gif.hold(1000);
     await gif.click(page, sheet.getByRole('button', { name: /^Sort/ }));
     await gif.click(page, sheet.getByRole('radio', { name: 'Quickest First' }));
     await gif.click(page, sheet.getByRole('button', { name: /^Time/ }));
@@ -26,8 +26,8 @@ export default {
     await gif.click(page, sheet.getByRole('textbox', { name: 'Number of players' }));
     await page.keyboard.type('4', { delay: 350 });
     await gif.click(page, sheet.getByRole('button', { name: 'Strategy' }));
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     await gif.click(page, sheet.getByRole('button', { name: /^Show \d+ games?$/ }));
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
   },
 } satisfies Scenario;

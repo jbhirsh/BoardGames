@@ -16,13 +16,13 @@ export default {
     await soon(page).scrollIntoViewIfNeeded();
   },
   play: async (page, gif) => {
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
     await gif.clickInShot(page, page.getByRole('button', { name: 'Show as cards' }));
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
     await gif.clickInShot(page, soon(page).getByRole('button', { name: 'Next: Dunwich Horror' }));
     await soon(page).getByRole('button', { name: 'Next: Arkham Horror: Remastered' }).waitFor();
-    await page.waitForTimeout(2000);
+    await gif.hold(2000);
     await gif.clickInShot(page, page.getByRole('button', { name: 'Show as rows' }));
-    await page.waitForTimeout(1500);
+    await gif.hold(1500);
   },
 } satisfies Scenario;

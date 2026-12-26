@@ -15,7 +15,7 @@ export default {
   },
   play: async (page, gif) => {
     await pickWay(page, gif, 'Fingers');
-    await page.waitForTimeout(1200);
+    await gif.hold(1200);
     const pad = page.getByRole('group', { name: 'Touch area' });
     const touches = [
       { pointerId: 1, clientX: 110, clientY: 470 },
@@ -25,9 +25,9 @@ export default {
     ];
     for (const touch of touches) {
       await pad.dispatchEvent('pointerdown', touch);
-      await page.waitForTimeout(1100);
+      await gif.hold(1100);
     }
     await page.getByRole('status').filter({ hasText: 'goes first' }).waitFor({ timeout: 20_000 });
-    await page.waitForTimeout(2800);
+    await gif.hold(2800);
   },
 } satisfies Scenario;
