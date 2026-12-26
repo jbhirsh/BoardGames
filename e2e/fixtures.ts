@@ -248,6 +248,9 @@ function OVERLAY_SCROLLBARS() {
 interface Strays {
   unexpected: string[];
   pageErrors: string[];
+  /** both lists in the order `strayed` first saw them, and how much of each it has taken */
+  log: string[];
+  seen: [number, number];
   baseURL: string;
   options: BrowserContextOptions;
   contexts: BrowserContext[];
@@ -280,6 +283,19 @@ export async function anotherPage(first: Page): Promise<Page> {
   return page;
 }
 
+/**
+ * What `page` and its further pages have strayed into so far: what fails the test as it ends. It only
+ * grows at its end, as a generated shot reads what was added since it last looked (generate.ts).
+ */
+export function strayed(page: Page): string[] {
+  const strays = STRAYS.get(page);
+  if (!strays) return [];
+  const { log, seen, unexpected, pageErrors } = strays;
+  log.push(...unexpected.slice(seen[0]), ...pageErrors.slice(seen[1]));
+  strays.seen = [unexpected.length, pageErrors.length];
+  return log;
+}
+
 export const test = base.extend<{ api: ApiStubs; _coverage: void }>({
   // The coverage check's record of each shot (e2e/coverage/record.ts).
   _coverage: [
@@ -295,6 +311,8 @@ export const test = base.extend<{ api: ApiStubs; _coverage: void }>({
       const strays: Strays = {
         unexpected: [],
         pageErrors: [],
+        log: [],
+        seen: [0, 0],
         baseURL: baseURL!,
         options: info.project.use as BrowserContextOptions,
         contexts: [],
