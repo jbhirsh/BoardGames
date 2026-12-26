@@ -178,9 +178,10 @@ jobs:
       - name: Install browsers
         uses: jbhirsh/ci/playwright-install@main
 
-      # The layout lint checks the screens e2e/visual.spec.ts shoots
-      # (e2e/layout-check.ts). Its setup also installs the font main's shots use.
-      # So a mockup runs it too, with only the lint off.
+      # The layout lint checks the screens e2e/visual.spec.ts and
+      # e2e/coverage/coverage.spec.ts shoot (e2e/layout-check.ts). Its setup also
+      # installs the font main's shots use. So a mockup runs it too, with only the
+      # lint off.
       - name: Set up the layout lint
         uses: jbhirsh/ci/visual-review/layout-lint/setup@main
 
