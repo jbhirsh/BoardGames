@@ -45,9 +45,12 @@ export const docIcon = (
   </svg>
 );
 
-/** A four-pointed sparkle, drawn round its box's middle (12, 12) so it sits on the words beside it. */
+/**
+ * A four-pointed sparkle, drawn round its box's middle (12, 12) so it sits on the words beside it. The box has more
+ * side room than a letter, so it reaches 2px out. That centres a pill's ink.
+ */
 export const sparkle = (
-  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="size-4">
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="-ml-0.5 size-4">
     <path
       d="M12 5l1.8 5.2L19 12l-5.2 1.8L12 19l-1.8-5.2L5 12l5.2-1.8z"
       stroke="currentColor"
