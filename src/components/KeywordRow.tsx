@@ -78,6 +78,11 @@ export default function KeywordRow({
         const w = el.offsetWidth;
         if (w > 0) widths.current.set(el.dataset.kw as KeywordId, w);
       }
+      // A folded pill is measured in the bubble. It would otherwise keep the width it had at another text size.
+      for (const el of row.querySelectorAll<HTMLElement>('[data-folded]')) {
+        const w = el.offsetWidth;
+        if (w > 0) widths.current.set(el.dataset.folded as KeywordId, w);
+      }
       const style = getComputedStyle(row);
       const room = row.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
       row.removeAttribute('data-natural');
@@ -205,6 +210,7 @@ export default function KeywordRow({
             {hidden.map((k, i) => (
               <span
                 key={k}
+                data-folded={k}
                 style={{ transitionDelay: `${i * 30}ms` }}
                 className="origin-bottom-right translate-y-1 scale-90 rounded-[20px] bg-surface opacity-0 shadow-(--shadow-md) [transition:opacity_0.16s,transform_0.2s_cubic-bezier(.2,.9,.3,1.2)] group-data-open/pinned:translate-y-0 group-data-open/pinned:scale-100 group-data-open/pinned:opacity-100 can-hover:group-hover/more:translate-y-0 can-hover:group-hover/more:scale-100 can-hover:group-hover/more:opacity-100"
               >
