@@ -1,0 +1,12 @@
+{
+  "id": 51526218708,
+  "number": 2444,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/rule-card-lines",
+  "sha": "f7fff8822806b0fd047338ef97f61060d6a63fdd",
+  "created": "2026-12-24T06:24:15Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51526218708",
+  "jobs": [
+    "performance-probe"
+  ]
+}

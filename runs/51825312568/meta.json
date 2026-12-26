@@ -1,0 +1,12 @@
+{
+  "id": 51825312568,
+  "number": 931,
+  "workflow": "Visual shots · PR #743",
+  "branch": "claude/award-sticker-mark",
+  "sha": "99c08eea68a25e7f08ce76920ce7390ac156f218",
+  "created": "2026-12-25T17:56:04Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51825312568",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

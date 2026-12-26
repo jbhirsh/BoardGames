@@ -1,0 +1,12 @@
+{
+  "id": 51287795458,
+  "number": 732,
+  "workflow": "Visual shots · PR #680",
+  "branch": "claude/project-thread-rrgpv4",
+  "sha": "55064567b34ea442afdf75dc44ec4346ea37693f",
+  "created": "2026-12-23T08:33:56Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51287795458",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

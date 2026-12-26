@@ -1,0 +1,12 @@
+{
+  "id": 50354818671,
+  "number": 440,
+  "workflow": "Visual shots",
+  "branch": "claude/american-spelling-317",
+  "sha": "ad948e70ecf2584ca2283744098908db2b65354c",
+  "created": "2026-12-18T17:56:05Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50354818671",
+  "jobs": [
+    "visual-shots-playwright"
+  ]
+}

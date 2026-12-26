@@ -1,0 +1,12 @@
+{
+  "id": 46727869191,
+  "number": 1240,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/poll-291",
+  "sha": "7bd6c493d198fd22b1c5d6f7ac9272bded1690e3",
+  "created": "2026-12-01T19:34:34Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46727869191",
+  "jobs": [
+    "performance-probe"
+  ]
+}

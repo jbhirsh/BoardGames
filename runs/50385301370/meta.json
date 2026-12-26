@@ -1,0 +1,12 @@
+{
+  "id": 50385301370,
+  "number": 1363,
+  "workflow": "E2E",
+  "branch": "claude/reduced-motion",
+  "sha": "ae7e6dcb269818e35031d1395e0b96075958f35f",
+  "created": "2026-12-18T20:48:08Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50385301370",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 47974703825,
+  "number": 880,
+  "workflow": "E2E",
+  "branch": "main",
+  "sha": "0aee4d2088ae59ca8bb2bfedea537b8fd15d94ad",
+  "created": "2026-12-08T02:55:25Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/47974703825",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

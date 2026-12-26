@@ -1,0 +1,12 @@
+{
+  "id": 51208531932,
+  "number": 681,
+  "workflow": "Visual shots · PR #667",
+  "branch": "claude/lint-tap-targets-kzmrya",
+  "sha": "6535bf24ae88e9eb33ba100ed66ecc48ef3bd8bc",
+  "created": "2026-12-23T00:28:49Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51208531932",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

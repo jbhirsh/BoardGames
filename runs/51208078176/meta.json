@@ -1,0 +1,12 @@
+{
+  "id": 51208078176,
+  "number": 1582,
+  "workflow": "E2E",
+  "branch": "claude/lint-tap-targets-kzmrya",
+  "sha": "6535bf24ae88e9eb33ba100ed66ecc48ef3bd8bc",
+  "created": "2026-12-23T00:26:11Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51208078176",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

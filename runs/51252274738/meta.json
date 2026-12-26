@@ -1,0 +1,12 @@
+{
+  "id": 51252274738,
+  "number": 695,
+  "workflow": "Cold-start bench",
+  "branch": "claude/project-thread-hcvrit",
+  "sha": "c02a1bdc8b20986046f76f2866af2668454fd05b",
+  "created": "2026-12-23T05:01:42Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51252274738",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

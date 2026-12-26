@@ -1,0 +1,12 @@
+{
+  "id": 51868116021,
+  "number": 2581,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/coverage-one-page",
+  "sha": "556a110967f4a5660931132577b19001ac8557f8",
+  "created": "2026-12-26T00:03:07Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51868116021",
+  "jobs": [
+    "performance-probe"
+  ]
+}

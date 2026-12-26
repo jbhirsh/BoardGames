@@ -1,0 +1,12 @@
+{
+  "id": 51861830118,
+  "number": 2111,
+  "workflow": "CI",
+  "branch": "claude/crawled-screen-lint",
+  "sha": "5a1253a7c4482d784c3e19e37f5b4740fa9c8d76",
+  "created": "2026-12-25T23:06:40Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51861830118",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

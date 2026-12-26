@@ -1,0 +1,12 @@
+{
+  "id": 49435191299,
+  "number": 421,
+  "workflow": "Cold-start bench",
+  "branch": "autofix/audit-jscpd-49433988105",
+  "sha": "9ba103f187de0cebe29f339f674d8165e76fde05",
+  "created": "2026-12-15T01:06:01Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49435191299",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

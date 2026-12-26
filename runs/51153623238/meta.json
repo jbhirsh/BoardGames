@@ -1,0 +1,12 @@
+{
+  "id": 51153623238,
+  "number": 647,
+  "workflow": "Visual shots",
+  "branch": "claude/project-thread-p95psj-trial",
+  "sha": "b23cf21fc892e94ad486aa3418c0274d9aee89a6",
+  "created": "2026-12-22T19:49:15Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51153623238",
+  "jobs": [
+    "visual-shots-playwright"
+  ]
+}

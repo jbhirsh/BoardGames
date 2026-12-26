@@ -1,0 +1,12 @@
+{
+  "id": 50401387409,
+  "number": 1381,
+  "workflow": "E2E",
+  "branch": "claude/american-spelling-317",
+  "sha": "cccdea81ac1fe111b8ad372b61262021187a252e",
+  "created": "2026-12-18T22:25:58Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50401387409",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

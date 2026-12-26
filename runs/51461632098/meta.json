@@ -1,0 +1,12 @@
+{
+  "id": 51461632098,
+  "number": 2384,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/project-thread-l6lg9m-word-checker",
+  "sha": "adf909b8b343899a4a7b734494ab27b7ccd73edf",
+  "created": "2026-12-23T23:16:14Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51461632098",
+  "jobs": [
+    "performance-probe"
+  ]
+}

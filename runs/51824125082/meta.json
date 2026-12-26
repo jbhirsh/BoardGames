@@ -1,0 +1,12 @@
+{
+  "id": 51824125082,
+  "number": 2073,
+  "workflow": "CI",
+  "branch": "claude/award-sticker-mark",
+  "sha": "f50387d231e4fdfe2e561644e8510c69607236c8",
+  "created": "2026-12-25T17:46:11Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51824125082",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

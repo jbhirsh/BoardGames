@@ -1,0 +1,12 @@
+{
+  "id": 46184679243,
+  "number": 710,
+  "workflow": "CI",
+  "branch": "main",
+  "sha": "c164466e6a35171afae2c6e4daf62707a153b0a8",
+  "created": "2026-11-28T20:07:03Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46184679243",
+  "jobs": [
+    "ci"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 51461531107,
+  "number": 1676,
+  "workflow": "E2E",
+  "branch": "claude/project-thread-l6lg9m-word-checker",
+  "sha": "adf909b8b343899a4a7b734494ab27b7ccd73edf",
+  "created": "2026-12-23T23:15:39Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51461531107",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 49613507651,
+  "number": 1851,
+  "workflow": "Deployment Smoke Test",
+  "branch": "dependabot/npm_and_yarn/blocked-simplewebauthn-ebf3270754",
+  "sha": "d3718b5b0cfc2a2c1d3ef6907f6bcc220aa13e55",
+  "created": "2026-12-15T18:19:52Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49613507651",
+  "jobs": [
+    "performance-probe"
+  ]
+}

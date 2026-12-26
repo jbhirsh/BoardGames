@@ -1,0 +1,12 @@
+{
+  "id": 46566763823,
+  "number": 45,
+  "workflow": "Cold-start bench",
+  "branch": "claude/remove-deletes",
+  "sha": "4a8a6ea104939f02cd0430ad9e9bf002bc61da0e",
+  "created": "2026-12-01T03:12:08Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46566763823",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 50239218914,
+  "number": 533,
+  "workflow": "Cold-start bench",
+  "branch": "claude/cite-sentences-602",
+  "sha": "39efd8536fa58529d0145b26bf3920e49d9fbfe9",
+  "created": "2026-12-18T06:20:45Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50239218914",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

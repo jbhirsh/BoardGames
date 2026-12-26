@@ -1,0 +1,12 @@
+{
+  "id": 51825395462,
+  "number": 932,
+  "workflow": "Visual shots · PR #742",
+  "branch": "claude/generate-writing",
+  "sha": "1db6bac1010e65aef8544f25c414a6f673e203f0",
+  "created": "2026-12-25T17:56:47Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51825395462",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

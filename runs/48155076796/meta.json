@@ -1,0 +1,12 @@
+{
+  "id": 48155076796,
+  "number": 1543,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/team-pad-feedback",
+  "sha": "3f7c4b2a9b12949f0c2671b8637e60d5445a11ea",
+  "created": "2026-12-08T20:33:14Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/48155076796",
+  "jobs": [
+    "performance-probe"
+  ]
+}

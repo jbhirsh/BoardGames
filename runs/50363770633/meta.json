@@ -1,0 +1,12 @@
+{
+  "id": 50363770633,
+  "number": 446,
+  "workflow": "Visual shots",
+  "branch": "claude/reduced-motion",
+  "sha": "377cc18ffb585dce5fafc05d2e9243fcd81c7c45",
+  "created": "2026-12-18T18:44:42Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50363770633",
+  "jobs": [
+    "visual-shots-playwright"
+  ]
+}

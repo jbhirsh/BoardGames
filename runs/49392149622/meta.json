@@ -1,0 +1,12 @@
+{
+  "id": 49392149622,
+  "number": 1128,
+  "workflow": "E2E",
+  "branch": "claude/card-name-fit-shot",
+  "sha": "075c223642566298de67c5d4bf407c9c2fc47dba",
+  "created": "2026-12-14T21:03:11Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49392149622",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

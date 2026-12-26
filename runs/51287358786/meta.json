@@ -1,0 +1,12 @@
+{
+  "id": 51287358786,
+  "number": 1634,
+  "workflow": "E2E",
+  "branch": "claude/project-thread-rrgpv4",
+  "sha": "55064567b34ea442afdf75dc44ec4346ea37693f",
+  "created": "2026-12-23T08:31:33Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51287358786",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

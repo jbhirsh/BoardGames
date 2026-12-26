@@ -1,0 +1,12 @@
+{
+  "id": 51699732652,
+  "number": 2034,
+  "workflow": "CI",
+  "branch": "claude/project-thread-p95psj-balance",
+  "sha": "08d47922061376dcb52c20246d8e5f7ed81ee8db",
+  "created": "2026-12-25T01:11:57Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51699732652",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

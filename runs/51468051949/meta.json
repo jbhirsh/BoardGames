@@ -1,0 +1,12 @@
+{
+  "id": 51468051949,
+  "number": 776,
+  "workflow": "Visual shots · PR #698",
+  "branch": "claude/project-thread-xqpzt5-count-picker",
+  "sha": "617fbd83f5f0c9cb5b626d8c80d036cebcad31f0",
+  "created": "2026-12-23T23:55:34Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51468051949",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 51828093289,
+  "number": 2543,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/sign-in-card-room",
+  "sha": "8aa2095358f3e511a4a3dc9d735097c658bcad6d",
+  "created": "2026-12-25T18:18:50Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51828093289",
+  "jobs": [
+    "performance-probe"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 51475650732,
+  "number": 1691,
+  "workflow": "E2E",
+  "branch": "claude/project-thread-xqpzt5-coop-line",
+  "sha": "7233be2465292248301cdf2b0fef38a12f6169db",
+  "created": "2026-12-24T00:43:27Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51475650732",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

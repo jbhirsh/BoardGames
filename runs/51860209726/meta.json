@@ -1,0 +1,12 @@
+{
+  "id": 51860209726,
+  "number": 2575,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/rules-load-focus",
+  "sha": "3628b53c70fdd36077ea1273d775a6e6088d4d8a",
+  "created": "2026-12-25T22:52:19Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51860209726",
+  "jobs": [
+    "performance-probe"
+  ]
+}

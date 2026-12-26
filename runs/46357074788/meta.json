@@ -1,0 +1,12 @@
+{
+  "id": 46357074788,
+  "number": 749,
+  "workflow": "CI",
+  "branch": "claude/eval-judge-on-claude",
+  "sha": "627fb914b9c71f32a28f17d1fa60f14eb470fee1",
+  "created": "2026-11-30T05:03:29Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46357074788",
+  "jobs": [
+    "ci"
+  ]
+}

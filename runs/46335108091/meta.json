@@ -1,0 +1,12 @@
+{
+  "id": 46335108091,
+  "number": 1164,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/gracious-gates-d1ccwf-passkey-known",
+  "sha": "eb5981b8fd3b55e3162acf75db2cb0e91cf2463b",
+  "created": "2026-11-30T01:28:36Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46335108091",
+  "jobs": [
+    "performance-probe"
+  ]
+}

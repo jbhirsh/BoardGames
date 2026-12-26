@@ -1,0 +1,12 @@
+{
+  "id": 48150459333,
+  "number": 932,
+  "workflow": "E2E",
+  "branch": "claude/team-pad-feedback",
+  "sha": "11acbafc6b746687ac8f6eba42de4b65d3949ae0",
+  "created": "2026-12-08T20:09:27Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/48150459333",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 51638304328,
+  "number": 857,
+  "workflow": "Visual shots · PR #714",
+  "branch": "claude/rule-card-lines",
+  "sha": "7d7d467d112cc8a024773844ca687ec1b61a7ebd",
+  "created": "2026-12-24T17:52:22Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51638304328",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

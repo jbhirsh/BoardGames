@@ -1,0 +1,12 @@
+{
+  "id": 49950341069,
+  "number": 1274,
+  "workflow": "E2E",
+  "branch": "claude/hands-four-players",
+  "sha": "fa78e0ffc84e8f7fa0d2d2335c87eff35729b08e",
+  "created": "2026-12-17T01:24:38Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49950341069",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

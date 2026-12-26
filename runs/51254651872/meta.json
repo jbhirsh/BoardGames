@@ -1,0 +1,12 @@
+{
+  "id": 51254651872,
+  "number": 2324,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/fix-hero-press-flake",
+  "sha": "9cea03b6b396087eee419de37a1910fc417685c9",
+  "created": "2026-12-23T05:16:36Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51254651872",
+  "jobs": [
+    "performance-probe"
+  ]
+}

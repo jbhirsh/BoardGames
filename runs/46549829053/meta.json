@@ -1,0 +1,12 @@
+{
+  "id": 46549829053,
+  "number": 1196,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/art-at-move",
+  "sha": "b6ddf79ab3406d342ca25dd74a7189de00e41eac",
+  "created": "2026-12-01T01:00:23Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46549829053",
+  "jobs": [
+    "performance-probe"
+  ]
+}

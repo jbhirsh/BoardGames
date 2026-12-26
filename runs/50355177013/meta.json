@@ -1,0 +1,12 @@
+{
+  "id": 50355177013,
+  "number": 1345,
+  "workflow": "E2E",
+  "branch": "claude/card-counts-30",
+  "sha": "82f04c19a2aeab665767c3133c7392397b17ae45",
+  "created": "2026-12-18T17:58:06Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50355177013",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

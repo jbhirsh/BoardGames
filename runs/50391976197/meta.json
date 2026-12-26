@@ -1,0 +1,12 @@
+{
+  "id": 50391976197,
+  "number": 549,
+  "workflow": "Cold-start bench",
+  "branch": "claude/reduced-motion",
+  "sha": "6f289f922b2d6f00202d2da3610ea9b290f8e58c",
+  "created": "2026-12-18T21:27:42Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50391976197",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

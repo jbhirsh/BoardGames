@@ -1,0 +1,12 @@
+{
+  "id": 50407247539,
+  "number": 1385,
+  "workflow": "E2E",
+  "branch": "claude/project-thread-i6ytsa-axe-spec",
+  "sha": "9c6919c7119dd496fc850fd2612022cc8f3f9022",
+  "created": "2026-12-18T23:05:20Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50407247539",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

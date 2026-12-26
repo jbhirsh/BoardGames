@@ -1,0 +1,12 @@
+{
+  "id": 51862561245,
+  "number": 967,
+  "workflow": "Visual shots · PR #752",
+  "branch": "claude/rules-load-focus",
+  "sha": "b2d52014fd3a02674527e41c4e4bae04a143567a",
+  "created": "2026-12-25T23:13:02Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51862561245",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

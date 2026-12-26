@@ -1,0 +1,12 @@
+{
+  "id": 51714103990,
+  "number": 2509,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/ci-435-app-first-status",
+  "sha": "3ef8966cf58d6036af72321737ec4576dfcf8c2b",
+  "created": "2026-12-25T03:04:40Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51714103990",
+  "jobs": [
+    "performance-probe"
+  ]
+}

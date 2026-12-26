@@ -1,0 +1,12 @@
+{
+  "id": 46732865468,
+  "number": 1244,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/fill-in-391-pr4",
+  "sha": "9775793963062b5713845aab93403a4062afdd1b",
+  "created": "2026-12-01T20:00:57Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46732865468",
+  "jobs": [
+    "performance-probe"
+  ]
+}

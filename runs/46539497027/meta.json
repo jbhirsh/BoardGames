@@ -1,0 +1,12 @@
+{
+  "id": 46539497027,
+  "number": 508,
+  "workflow": "E2E",
+  "branch": "claude/container-awards-labels-y6p18l",
+  "sha": "eeee1029ba293e3991e3c19b7c2dc5f4e25cb072",
+  "created": "2026-11-30T23:46:01Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46539497027",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 49624473744,
+  "number": 277,
+  "workflow": "Visual shots",
+  "branch": "autofix/audit-jscpd-49623073623",
+  "sha": "b94fd422f4a4ffcb3221e1eb83c62a56610250d4",
+  "created": "2026-12-15T19:13:09Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49624473744",
+  "jobs": [
+    "visual-shots-playwright"
+  ]
+}

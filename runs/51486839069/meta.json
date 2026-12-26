@@ -1,0 +1,12 @@
+{
+  "id": 51486839069,
+  "number": 2413,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/lint-on-kzmrya",
+  "sha": "d73382cb21695bee419b52554b60c57afd16dc1d",
+  "created": "2026-12-24T01:56:03Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51486839069",
+  "jobs": [
+    "performance-probe"
+  ]
+}

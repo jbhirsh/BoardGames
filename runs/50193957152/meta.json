@@ -1,0 +1,12 @@
+{
+  "id": 50193957152,
+  "number": 1311,
+  "workflow": "E2E",
+  "branch": "claude/howto-shot-wait",
+  "sha": "ec01226057150691f3262436205615b865280df4",
+  "created": "2026-12-18T00:37:10Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50193957152",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

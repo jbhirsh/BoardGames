@@ -1,0 +1,12 @@
+{
+  "id": 51510881627,
+  "number": 832,
+  "workflow": "Visual shots · PR #710",
+  "branch": "claude/project-thread-gllkgr-reuse",
+  "sha": "a15443da3d02cd77145f3a8605fab8594b0da056",
+  "created": "2026-12-24T04:39:16Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51510881627",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

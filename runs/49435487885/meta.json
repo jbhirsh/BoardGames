@@ -1,0 +1,12 @@
+{
+  "id": 49435487885,
+  "number": 1821,
+  "workflow": "Deployment Smoke Test",
+  "branch": "autofix/audit-jscpd-49433988105",
+  "sha": "9ba103f187de0cebe29f339f674d8165e76fde05",
+  "created": "2026-12-15T01:08:00Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49435487885",
+  "jobs": [
+    "performance-probe"
+  ]
+}

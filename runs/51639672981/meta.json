@@ -1,0 +1,12 @@
+{
+  "id": 51639672981,
+  "number": 859,
+  "workflow": "Visual shots · PR #713",
+  "branch": "bot/sync-files",
+  "sha": "13f5aee34a7a9827254ae500d3eebdde2142c23e",
+  "created": "2026-12-24T18:01:17Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51639672981",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

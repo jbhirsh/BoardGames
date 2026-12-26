@@ -1,0 +1,12 @@
+{
+  "id": 51768215776,
+  "number": 1831,
+  "workflow": "E2E",
+  "branch": "claude/description-lists",
+  "sha": "15544d84d52e5ce921e729bf00c21d41421c08d3",
+  "created": "2026-12-25T10:09:52Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51768215776",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

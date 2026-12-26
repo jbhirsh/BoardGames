@@ -1,0 +1,12 @@
+{
+  "id": 51449121138,
+  "number": 762,
+  "workflow": "Visual shots · PR #692",
+  "branch": "claude/project-thread-l6lg9m-word-checker",
+  "sha": "e1abf185e36d3ccf3c9e842e0d4e230e89528988",
+  "created": "2026-12-23T22:05:20Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51449121138",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

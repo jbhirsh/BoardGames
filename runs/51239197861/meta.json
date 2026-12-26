@@ -1,0 +1,12 @@
+{
+  "id": 51239197861,
+  "number": 2307,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/fix-art-column",
+  "sha": "0ac38e812f8df39d920cd58c38bb2468375e5a07",
+  "created": "2026-12-23T03:36:26Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51239197861",
+  "jobs": [
+    "performance-probe"
+  ]
+}

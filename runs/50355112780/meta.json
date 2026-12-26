@@ -1,0 +1,12 @@
+{
+  "id": 50355112780,
+  "number": 2064,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/card-counts-30",
+  "sha": "82f04c19a2aeab665767c3133c7392397b17ae45",
+  "created": "2026-12-18T17:57:44Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50355112780",
+  "jobs": [
+    "performance-probe"
+  ]
+}

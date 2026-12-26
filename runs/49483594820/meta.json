@@ -1,0 +1,12 @@
+{
+  "id": 49483594820,
+  "number": 429,
+  "workflow": "Cold-start bench",
+  "branch": "dependabot/npm_and_yarn/blocked-simplewebauthn-ebf3270754",
+  "sha": "e48ca327cae5c4237a7e4f55521829b44a0aaa09",
+  "created": "2026-12-15T06:56:57Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49483594820",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

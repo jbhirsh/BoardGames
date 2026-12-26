@@ -1,0 +1,12 @@
+{
+  "id": 46731079554,
+  "number": 806,
+  "workflow": "CI",
+  "branch": "claude/polish-405",
+  "sha": "31e3d71143d3012f8a2340d73806a9869a4b62be",
+  "created": "2026-12-01T19:51:27Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46731079554",
+  "jobs": [
+    "ci"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 51508618473,
+  "number": 1971,
+  "workflow": "CI",
+  "branch": "claude/project-thread-gllkgr-reuse",
+  "sha": "a15443da3d02cd77145f3a8605fab8594b0da056",
+  "created": "2026-12-24T04:23:30Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51508618473",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

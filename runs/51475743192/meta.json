@@ -1,0 +1,12 @@
+{
+  "id": 51475743192,
+  "number": 2397,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/project-thread-xqpzt5-coop-line",
+  "sha": "7233be2465292248301cdf2b0fef38a12f6169db",
+  "created": "2026-12-24T00:44:02Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51475743192",
+  "jobs": [
+    "performance-probe"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 46225468205,
+  "number": 719,
+  "workflow": "CI",
+  "branch": "dependabot/npm_and_yarn/all-updates-e64f7c94e7",
+  "sha": "d2a3f9f64944e540c2ca790799e262fc33ed5b6f",
+  "created": "2026-11-29T04:35:20Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46225468205",
+  "jobs": [
+    "ci"
+  ]
+}

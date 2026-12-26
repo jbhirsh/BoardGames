@@ -1,0 +1,12 @@
+{
+  "id": 51220513022,
+  "number": 1586,
+  "workflow": "E2E",
+  "branch": "claude/fix-flaky-shots",
+  "sha": "39afb8f9a821c0f42355c7e3482bd0ff49df028b",
+  "created": "2026-12-23T01:39:50Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51220513022",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

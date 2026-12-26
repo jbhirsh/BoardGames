@@ -1,0 +1,12 @@
+{
+  "id": 51493186641,
+  "number": 1722,
+  "workflow": "E2E",
+  "branch": "claude/project-thread-l6lg9m-kept-duplicates",
+  "sha": "28b29222495e29a522547ef77b8c077092ed20db",
+  "created": "2026-12-24T02:38:01Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51493186641",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

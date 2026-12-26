@@ -1,0 +1,12 @@
+{
+  "id": 51209526514,
+  "number": 682,
+  "workflow": "Visual shots · PR #666",
+  "branch": "claude/project-thread-hcvrit",
+  "sha": "28ecb507a522351ffd6dcab0bed9895ad8754245",
+  "created": "2026-12-23T00:34:24Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51209526514",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

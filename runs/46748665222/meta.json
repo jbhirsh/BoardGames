@@ -1,0 +1,12 @@
+{
+  "id": 46748665222,
+  "number": 93,
+  "workflow": "Cold-start bench",
+  "branch": "claude/rulebook-eval-run",
+  "sha": "6a8585bd2b7c58df36f52b592bc209c72a26ceac",
+  "created": "2026-12-01T21:25:27Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46748665222",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

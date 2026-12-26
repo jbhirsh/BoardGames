@@ -1,0 +1,12 @@
+{
+  "id": 51838791912,
+  "number": 945,
+  "workflow": "Visual shots · PR #747",
+  "branch": "claude/three-pages",
+  "sha": "4520817b2335995d8b2801642f6f5627048bf785",
+  "created": "2026-12-25T19:47:44Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51838791912",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

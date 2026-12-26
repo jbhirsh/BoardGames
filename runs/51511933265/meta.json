@@ -1,0 +1,12 @@
+{
+  "id": 51511933265,
+  "number": 1741,
+  "workflow": "E2E",
+  "branch": "claude/project-thread-gllkgr-reuse",
+  "sha": "ffc3a48505515ad635d66bff13320990d3b13cfc",
+  "created": "2026-12-24T04:46:41Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51511933265",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

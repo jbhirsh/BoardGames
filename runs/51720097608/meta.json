@@ -1,0 +1,12 @@
+{
+  "id": 51720097608,
+  "number": 908,
+  "workflow": "Visual shots · PR #734",
+  "branch": "claude/prose-rules-unused",
+  "sha": "9b7f65dc6404c6bedd2504b229e069cba2333d84",
+  "created": "2026-12-25T03:52:11Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51720097608",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}
