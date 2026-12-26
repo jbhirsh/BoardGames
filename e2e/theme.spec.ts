@@ -58,6 +58,8 @@ for (const scheme of ['light', 'dark'] as const) {
     const start = new Date('2026-12-01T12:00:00Z');
     await page.clock.install({ time: start });
     await page.goto('/timer/poetry-for-neanderthals');
+    // Drawn before the clock stops. React shows late-arriving page code on a timer, which a stopped clock holds.
+    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
     await page.clock.pauseAt(new Date(start.getTime() + 60_000));
     await page.getByRole('button', { name: 'Start' }).click();
     await page.clock.runFor(91_000);
