@@ -45,8 +45,8 @@ function idsOf(card: SetupCard | undefined): ReadonlySet<string> {
 }
 
 /**
- * A game's setup card state, or null. Count: card tap this visit, else covered filter count, else
- * last saved (survives lost filter), else asked. Taps don't change the filter. Hooks run
+ * A game's setup card state, or null. Count: a tap this visit, else the filter's, else last saved,
+ * else asked. Each applies only if this card covers it. Taps don't change the filter. Hooks run
  * unconditionally.
  */
 export function useSetupCard(slug: string, filterPlayers: number, card?: SetupCard): SetupCardState | null {
@@ -64,7 +64,9 @@ export function useSetupCard(slug: string, filterPlayers: number, card?: SetupCa
 
   // A card whose steps are the same at every count has none to ask for.
   const players = countMatters(card)
-    ? (chosen ?? supportedCount(card, filterPlayers) ?? (card.counts.includes(lastUsed!) ? lastUsed : null))
+    ? (supportedCount(card, chosen ?? 0) ??
+      supportedCount(card, filterPlayers) ??
+      (card.counts.includes(lastUsed!) ? lastUsed : null))
     : card.counts[0]!;
   const hasLevels = card.levels === true;
   const experienced = hasLevels && level;
