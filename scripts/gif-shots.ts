@@ -1,8 +1,7 @@
 // Shared by the owner's PR GIFs: the owner's session, answers by operation, and
-// human-like taps. Targets out of window are scrolled to mid-screen first.
+// the Rule Helper's opening. Taps in shot are the tool's `gif.clickInShot`.
 import type { Locator, Page } from '@playwright/test';
 import { operation } from './gif-setup.ts';
-import type { Gif } from './gif-types.ts';
 
 /** A GraphQL answer, as the page's fetch reads it. */
 const answer = (data: unknown) => ({
@@ -39,64 +38,6 @@ export async function asOwner(
       return reply ? route.fulfill(answer(reply(op!.variables))) : route.fallback();
     },
   );
-}
-
-/** Room above and below a target (phone bar) for pointer and reading. */
-const TOP = 60;
-const BOTTOM = 120;
-
-/**
- * Wheel-scrolls until `target` is near the middle, unless well in-window.
- * Fixed targets (phone bar, sticky header) already in window are left alone.
- * The recording shows only the window. Dialog controls never come here.
- */
-async function scrollIntoShot(page: Page, gif: Gif, target: Locator) {
-  await target.waitFor();
-  const box = await target.boundingBox();
-  const { width, height } = page.viewportSize()!;
-  if (!box) return;
-  if (box.y >= TOP && box.y + box.height <= height - BOTTOM) return;
-  // As a string: this file is type-checked without the browser's types.
-  const fixed = await target.evaluate<boolean, undefined>(`(el) => {
-    for (let at = el; at; at = at.parentElement) {
-      const { position } = getComputedStyle(at);
-      if (position === 'fixed' || position === 'sticky') return true;
-    }
-    return false;
-  }`);
-  if (fixed && box.y >= 0 && box.y + box.height <= height) return;
-  await gif.glide(page, { x: width / 2, y: height / 2 });
-  await gif.scroll(page, Math.round(box.y + box.height / 2 - height / 2));
-  await stopsMoving(page, target);
-}
-
-/**
- * Waits frame by frame until `target` stops and is in-window. A still-settling
- * page would make clicks land beside it. (A string, as above.)
- */
-async function stopsMoving(page: Page, target: Locator) {
-  const handle = await target.elementHandle();
-  await page.waitForFunction(
-    `(el) => {
-      const { top, bottom } = el.getBoundingClientRect();
-      const still = top === el.__shotTop;
-      el.__shotTop = top;
-      return still && top >= 0 && bottom <= window.innerHeight;
-    }`,
-    handle,
-    { polling: 'raf' },
-  );
-}
-
-/**
- * Glides to `target` once in shot, waits for the page to settle, then taps
- * afresh with no glide.
- */
-export async function clickInShot(page: Page, gif: Gif, target: Locator) {
-  await scrollIntoShot(page, gif, target);
-  await gif.glide(page, target);
-  await stopsMoving(page, target);
-  await gif.click(page, target, { ms: 0 });
 }
 
 /** Opens a rules page's Rule Helper where it is closed, and waits for its tabs. */

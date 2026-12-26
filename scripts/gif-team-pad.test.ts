@@ -7,13 +7,6 @@ import teamPad from './gif-scenarios/team-pad.ts';
 // The team pad scenario (#423) on a fake page: openings, waits, taps.
 
 const clicked = vi.hoisted(() => [] as string[]);
-vi.mock('./gif-shots.ts', () => ({
-  clickInShot: (_page: unknown, _gif: unknown, target: { name: string }) => {
-    clicked.push(target.name);
-    return Promise.resolve();
-  },
-}));
-
 function fakes() {
   const log: string[] = [];
   clicked.length = 0;
@@ -27,7 +20,16 @@ function fakes() {
   const page = {
     getByRole: (role: string, options?: { name: string | RegExp }) => locator(`${role} ${options?.name}`),
   };
-  return { page: page as unknown as Page, gif: {} as Gif, log };
+  return {
+    page: page as unknown as Page,
+    gif: {
+      clickInShot: (_page: unknown, target: { name: string }) => {
+        clicked.push(target.name);
+        return Promise.resolve();
+      },
+    } as unknown as Gif,
+    log,
+  };
 }
 
 describe('the team pad scenario', () => {

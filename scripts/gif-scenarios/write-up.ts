@@ -5,7 +5,7 @@
 //
 // Owner-signed-in, e2e stubs, Lost Cities without a write-up.
 import { LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, movedAnswer, withWriteUp } from '../../e2e/games.ts';
-import { asOwner, clickInShot, IDLE_SHEET } from '../gif-shots.ts';
+import { asOwner, IDLE_SHEET } from '../gif-shots.ts';
 import { openEditSheet, waitForEditButton } from '../gif-steps.ts';
 import type { Scenario } from '../gif-types.ts';
 
@@ -60,12 +60,12 @@ export default {
     await edit.getByText('Written').waitFor();
     await page.waitForTimeout(1500);
     // The tools Claude suggested, in their own sheet: the first turned away.
-    await clickInShot(page, gif, edit.getByRole('button', { name: `Open the tool ideas for ${GAME}` }));
+    await gif.clickInShot(page, edit.getByRole('button', { name: `Open the tool ideas for ${GAME}` }));
     const ideas = page.getByRole('dialog', { name: 'Ideas for tools' });
     const dismiss = ideas.getByRole('button', { name: 'Dismiss: Expedition tracker' });
     await dismiss.waitFor();
     await page.waitForTimeout(1500);
-    await clickInShot(page, gif, dismiss);
+    await gif.clickInShot(page, dismiss);
     await dismiss.waitFor({ state: 'hidden' });
     await page.waitForTimeout(1500);
   },

@@ -7,16 +7,10 @@ import comingSoonView from './gif-scenarios/coming-soon-view.ts';
 // The Coming Soon view scenario (#428) on a fake page: waits and taps, in
 // order.
 
-const WINDOW = { width: 402, height: 874 };
-const IN_VIEW = { x: 20, y: 400, width: 100, height: 40 };
-
 /** A locator that logs what is done to it, named by how it was found. */
 function locator(log: unknown[][], name: string): Record<string, unknown> {
   return {
     name,
-    boundingBox: () => Promise.resolve(IN_VIEW),
-    evaluate: () => Promise.resolve(false),
-    elementHandle: () => Promise.resolve({ handle: name }),
     waitFor: () => {
       log.push(['waitFor', name]);
       return Promise.resolve();
@@ -32,15 +26,17 @@ function locator(log: unknown[][], name: string): Record<string, unknown> {
 function fakes() {
   const log: unknown[][] = [];
   const page = {
-    viewportSize: () => WINDOW,
     getByRole: (role: string, options: { name: string | RegExp }) => locator(log, `${role} ${options.name}`),
-    waitForFunction: vi.fn(() => Promise.resolve()),
     waitForTimeout: (ms: number) => {
       log.push(['wait', ms]);
       return Promise.resolve();
     },
   };
   const gif = {
+    clickInShot: vi.fn((_page: Page, target: Target) => {
+      log.push(['tap', (target as unknown as { name: string }).name]);
+      return Promise.resolve();
+    }),
     glide: vi.fn((_page: Page, target: Target): Promise<Point> => {
       log.push(['glide', (target as unknown as { name: string }).name]);
       return Promise.resolve({ x: 0, y: 0 });
@@ -71,7 +67,7 @@ describe('the Coming Soon view scenario', () => {
   it('switches to cards, pages Arkham’s card to its expansion, and goes back to rows', async () => {
     const { page, gif, log } = fakes();
     await comingSoonView.play(page, gif);
-    expect(log.filter(([what]) => what === 'click').map(([, name]) => name)).toEqual([
+    expect(log.filter(([what]) => what === 'tap').map(([, name]) => name)).toEqual([
       'button Show as cards',
       'region Coming Soon > button Next: Dunwich Horror',
       'button Show as rows',

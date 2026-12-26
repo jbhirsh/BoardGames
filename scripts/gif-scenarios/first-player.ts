@@ -4,7 +4,6 @@
 //   npm run pr-gif -- scripts/gif-scenarios/first-player.ts
 //
 // main lacks this page, so "before" is left out.
-import { clickInShot } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
 
 export default {
@@ -17,13 +16,13 @@ export default {
   },
   play: async (page, gif) => {
     await page.waitForTimeout(1200);
-    await clickInShot(page, gif, page.getByRole('button', { name: 'Spin' }));
+    await gif.clickInShot(page, page.getByRole('button', { name: 'Spin' }));
     await page.getByRole('status').filter({ hasText: 'goes first' }).waitFor();
     await page.waitForTimeout(2200);
-    await clickInShot(page, gif, page.getByRole('link', { name: 'Start the timer' }));
+    await gif.clickInShot(page, page.getByRole('link', { name: 'Start the timer' }));
     await page.getByRole('button', { name: 'Start' }).waitFor();
     await page.waitForTimeout(1200);
-    await clickInShot(page, gif, page.getByRole('button', { name: 'Start' }));
+    await gif.clickInShot(page, page.getByRole('button', { name: 'Start' }));
     await page.waitForTimeout(2500);
   },
 } satisfies Scenario;

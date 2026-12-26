@@ -2,7 +2,6 @@
 //
 //   npm run pr-gif -- scripts/gif-scenarios/first-player-cards.ts
 import { pickWay } from '../gif-steps.ts';
-import { clickInShot } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
 
 export default {
@@ -19,7 +18,7 @@ export default {
     for (let card = 1; card <= 4; card++) {
       const face = page.getByRole('button', { name: `Card ${card}, face down` });
       if (!(await face.isEnabled().catch(() => false))) break;
-      await clickInShot(page, gif, face);
+      await gif.clickInShot(page, face);
       await page.waitForTimeout(900);
     }
     await page.waitForTimeout(2000);

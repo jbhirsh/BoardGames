@@ -9,8 +9,6 @@ function fakes() {
   const log: unknown[][] = [];
   const locator = (name: string) => ({
     name,
-    boundingBox: () => Promise.resolve({ x: 20, y: 400, width: 100, height: 40 }),
-    elementHandle: () => Promise.resolve({ handle: name }),
     waitFor: () => {
       log.push(['waitFor', name]);
       return Promise.resolve();
@@ -18,18 +16,15 @@ function fakes() {
   });
   const page = {
     getByRole: (role: string, options: { name: string }) => locator(`${role} ${options.name}`),
-    viewportSize: () => ({ width: 402, height: 874 }),
-    waitForFunction: () => Promise.resolve(),
     waitForTimeout: (ms: number) => {
       log.push(['pause', ms]);
       return Promise.resolve();
     },
   } as unknown as Page;
   const gif = {
-    glide: vi.fn(() => Promise.resolve({ x: 0, y: 0 })),
-    click: vi.fn((_page: Page, target: unknown) => {
+    clickInShot: vi.fn((_page: Page, target: unknown) => {
       log.push(['click', (target as { name: string }).name]);
-      return Promise.resolve({ x: 0, y: 0 });
+      return Promise.resolve();
     }),
   } as unknown as Gif;
   return { page, gif, log };
@@ -45,7 +40,6 @@ describe('openEditSheet', () => {
     expect((sheet as unknown as { name: string }).name).toBe('dialog Edit Lost Cities');
     expect(log).toEqual([
       ['pause', ms],
-      ['waitFor', 'button Edit Lost Cities'],
       ['click', 'button Edit Lost Cities'],
       ['waitFor', 'dialog Edit Lost Cities'],
     ]);

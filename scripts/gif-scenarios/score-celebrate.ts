@@ -2,7 +2,6 @@
 // A tap on the panel drops it again, with confetti behind the words.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/score-celebrate.ts
-import { clickInShot } from '../gif-shots.ts';
 import { startButtonReady } from '../gif-steps.ts';
 import type { Scenario } from '../gif-types.ts';
 
@@ -13,14 +12,14 @@ export default {
   colorScheme: 'dark',
   ready: startButtonReady,
   play: async (page, gif) => {
-    await clickInShot(page, gif, page.getByRole('button', { name: 'Start', exact: true }));
-    await clickInShot(page, gif, page.getByRole('button', { name: /^Set Player 1 to \d+ tokens$/ }).last());
+    await gif.clickInShot(page, page.getByRole('button', { name: 'Start', exact: true }));
+    await gif.clickInShot(page, page.getByRole('button', { name: /^Set Player 1 to \d+ tokens$/ }).last());
     await page.getByText('Player 1 wins.').waitFor();
     // main's banner has nothing to tap: hold its still result.
     if (gif.side === 'before') return page.waitForTimeout(2000);
     // Holds a frame or two for whoever watches: the crown falls, then the confetti.
     await page.waitForTimeout(2500);
-    await clickInShot(page, gif, page.getByRole('button', { name: 'Celebrate again' }));
+    await gif.clickInShot(page, page.getByRole('button', { name: 'Celebrate again' }));
     await page.waitForTimeout(2500);
   },
 } satisfies Scenario;

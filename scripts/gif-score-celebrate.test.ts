@@ -2,12 +2,7 @@
 import type { Page } from '@playwright/test';
 import { describe, expect, it, vi } from 'vitest';
 import scenario from './gif-scenarios/score-celebrate.ts';
-import type { Gif } from './gif-types.ts';
-
-// The shared tap scrolls, glides and waits for stillness: here it only taps.
-vi.mock('./gif-shots.ts', () => ({
-  clickInShot: (page: Page, gif: Gif, target: unknown) => gif.click(page, target as never),
-}));
+import type { Gif, Target } from './gif-types.ts';
 
 /** A page whose every locator records the names it was asked for. */
 function fakes(side: 'before' | 'after') {
@@ -26,6 +21,9 @@ function fakes(side: 'before' | 'after') {
     waitForTimeout: vi.fn(async () => {}),
   } as unknown as Page;
   const gif = {
+    clickInShot: async (on: Page, target: Target) => {
+      await gif.click(on, target);
+    },
     side,
     click: async (_page: Page, target: { name: string }) => {
       taps.push(target.name);

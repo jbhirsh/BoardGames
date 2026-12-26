@@ -5,7 +5,7 @@
 //
 // Owner-signed-in (useAuth's flag) with stubs. main lacks the log page, so
 // "before" is left out.
-import { asOwner, clickInShot } from '../gif-shots.ts';
+import { asOwner } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
 
 /** A play as the log answers it. */
@@ -64,16 +64,16 @@ export default {
   play: async (page, gif) => {
     // Held for the viewer to read the log.
     await page.waitForTimeout(1500);
-    await clickInShot(page, gif, page.getByRole('button', { name: 'Log a play' }));
+    await gif.clickInShot(page, page.getByRole('button', { name: 'Log a play' }));
     await page.getByRole('searchbox', { name: 'Search games' }).fill('Azul');
-    await clickInShot(page, gif, page.getByRole('button', { name: 'Azul', exact: true }));
-    await clickInShot(page, gif, page.getByRole('button', { name: /^Who played/ }));
+    await gif.clickInShot(page, page.getByRole('button', { name: 'Azul', exact: true }));
+    await gif.clickInShot(page, page.getByRole('button', { name: /^Who played/ }));
     const players = page.getByRole('dialog', { name: 'Who played' });
     await players.getByRole('textbox').first().fill('Jess');
     await players.getByRole('textbox').last().fill('Priya');
-    await clickInShot(page, gif, page.getByRole('checkbox', { name: 'Priya' }));
-    await clickInShot(page, gif, players.getByRole('button', { name: 'Done' }));
-    await clickInShot(page, gif, page.getByRole('button', { name: 'Save' }));
+    await gif.clickInShot(page, page.getByRole('checkbox', { name: 'Priya' }));
+    await gif.clickInShot(page, players.getByRole('button', { name: 'Done' }));
+    await gif.clickInShot(page, page.getByRole('button', { name: 'Save' }));
     await page.getByText('Today').waitFor();
     await page.waitForTimeout(3000);
   },

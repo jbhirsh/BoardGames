@@ -31,6 +31,9 @@ function fakes(row = { x: 0, y: 300, width: WIDTH, height: 200 }) {
       return Promise.resolve({ x: 0, y: 0 });
     };
   const gif: Gif = {
+    clickInShot: async (on: Page, target: Target) => {
+      await gif.click(on, target);
+    },
     glide: vi.fn(at('glide')),
     click: vi.fn(at('click')),
     drag: vi.fn((_page: Page, from: Target, to: Target) => {

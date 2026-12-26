@@ -4,24 +4,10 @@ import type { Page } from '@playwright/test';
 import type { Gif, Point, Target } from './gif-types.ts';
 import soon from './gif-scenarios/coming-soon-owner.ts';
 
-interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-/** Where each target is, by how found; unnamed ones are well in-window. */
-type Layout = Record<string, { box?: Box; fixed?: boolean }>;
-const WINDOW = { width: 402, height: 874 };
-const IN_VIEW: Box = { x: 20, y: 400, width: 100, height: 40 };
-
 /** A locator that logs what is done to it, named by how it was found. */
-function locator(log: unknown[][], name: string, layout: Layout): Record<string, unknown> {
+function locator(log: unknown[][], name: string): Record<string, unknown> {
   const fake: Record<string, unknown> = {
     name,
-    boundingBox: () => Promise.resolve(layout[name]?.box ?? IN_VIEW),
-    evaluate: () => Promise.resolve(layout[name]?.fixed ?? false),
-    elementHandle: () => Promise.resolve({ handle: name }),
     waitFor: (options?: unknown) => {
       log.push(['waitFor', name, options]);
       return Promise.resolve();
@@ -30,14 +16,14 @@ function locator(log: unknown[][], name: string, layout: Layout): Record<string,
       log.push(['fill', name, value]);
       return Promise.resolve();
     },
-    getByLabel: (label: string) => locator(log, `${name} > label ${label}`, layout),
-    getByText: (text: string) => locator(log, `${name} > text ${text}`, layout),
-    getByRole: (role: string, options: { name: string }) => locator(log, `${name} > ${role} ${options.name}`, layout),
+    getByLabel: (label: string) => locator(log, `${name} > label ${label}`),
+    getByText: (text: string) => locator(log, `${name} > text ${text}`),
+    getByRole: (role: string, options: { name: string }) => locator(log, `${name} > ${role} ${options.name}`),
   };
   return fake;
 }
 
-function fakes(layout: Layout = {}) {
+function fakes() {
   const log: unknown[][] = [];
   let handler!: (route: unknown) => unknown;
   const page = {
@@ -45,20 +31,19 @@ function fakes(layout: Layout = {}) {
       handler = h;
       return Promise.resolve();
     }),
-    viewportSize: () => WINDOW,
-    getByRole: (role: string, options: { name: string }) => locator(log, `${role} ${options.name}`, layout),
-    getByText: (text: string) => locator(log, `text ${text}`, layout),
-    locator: (css: string) => locator(log, `css ${css}`, layout),
-    waitForFunction: vi.fn((_fn: string, arg: unknown, options: unknown) => {
-      log.push(['settled', arg, options]);
-      return Promise.resolve();
-    }),
+    getByRole: (role: string, options: { name: string }) => locator(log, `${role} ${options.name}`),
+    getByText: (text: string) => locator(log, `text ${text}`),
+    locator: (css: string) => locator(log, `css ${css}`),
     waitForTimeout: (ms: number) => {
       log.push(['wait', ms]);
       return Promise.resolve();
     },
   };
   const gif = {
+    clickInShot: vi.fn((_page: Page, target: Target) => {
+      log.push(['tap', (target as unknown as { name: string }).name]);
+      return Promise.resolve();
+    }),
     glide: vi.fn((_page: Page, target: Target): Promise<Point> => {
       log.push(['glide', 'name' in target ? (target as unknown as { name: string }).name : target]);
       return Promise.resolve({ x: 0, y: 0 });
@@ -118,9 +103,8 @@ describe('the coming-soon-owner scenario', () => {
     const { page, gif, log } = fakes();
     await soon.play(page, gif);
     const sheet = 'dialog Edit Lost Cities';
-    expect(log.filter(([what]) => ['waitFor', 'click'].includes(String(what)))).toEqual([
-      ['waitFor', 'button Edit Lost Cities', undefined],
-      ['click', 'button Edit Lost Cities'],
+    expect(log.filter(([what]) => ['waitFor', 'click', 'tap'].includes(String(what)))).toEqual([
+      ['tap', 'button Edit Lost Cities'],
       ['waitFor', `${sheet} > label Arrives`, undefined],
       ['click', `${sheet} > radio Collection`],
     ]);

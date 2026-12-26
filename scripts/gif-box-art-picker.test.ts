@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import type { Page } from '@playwright/test';
-import type { Gif, Point } from './gif-types.ts';
+import type { Gif, Point, Target } from './gif-types.ts';
 import picker from './gif-scenarios/box-art-picker.ts';
 
 /** A locator that logs what is done to it, named by how it was found, well inside the window. */
@@ -9,8 +9,6 @@ function locator(log: unknown[][], name: string): Record<string, unknown> {
   return {
     name,
     boundingBox: () => Promise.resolve({ x: 20, y: 400, width: 100, height: 40 }),
-    evaluate: () => Promise.resolve(false),
-    elementHandle: () => Promise.resolve({ handle: name }),
     waitFor: () => {
       log.push(['waitFor', name]);
       return Promise.resolve();
@@ -28,7 +26,6 @@ function fakes() {
       handlers.push(h);
       return Promise.resolve();
     }),
-    viewportSize: () => ({ width: 402, height: 874 }),
     getByRole: (role: string, options?: { name: string }) => locator(log, `${role} ${options?.name ?? ''}`),
     waitForFunction: () => Promise.resolve(),
     waitForTimeout: () => Promise.resolve(),
@@ -40,6 +37,10 @@ function fakes() {
     },
   };
   const gif = {
+    clickInShot: vi.fn((_page: Page, target: Target) => {
+      log.push(['tap', (target as unknown as { name: string }).name]);
+      return Promise.resolve();
+    }),
     glide: vi.fn((): Promise<Point> => Promise.resolve({ x: 0, y: 0 })),
     click: vi.fn((...args: Parameters<Gif['click']>): Promise<Point> => {
       log.push(['click', (args[1] as unknown as { name: string }).name]);
@@ -103,24 +104,17 @@ describe('the box art picker scenario', () => {
     expect(
       log.map(([what, name]) => (what === 'drag' ? 'drag' : `${what} ${String(name).replace(`${form} > `, '')}`)),
     ).toEqual([
-      'waitFor label Game',
-      'click label Game',
+      'tap label Game',
       'type Faraway',
-      'waitFor button Look up',
-      'click button Look up',
-      'waitFor button Change box art for Faraway',
-      'click button Change box art for Faraway',
+      'tap button Look up',
+      'tap button Change box art for Faraway',
       'waitFor dialog Box art > radiogroup Box art for Faraway',
-      'waitFor dialog Box art > radiogroup Box art for Faraway > radio Faraway, second printing (2024)',
-      'click dialog Box art > radiogroup Box art for Faraway > radio Faraway, second printing (2024)',
+      'tap dialog Box art > radiogroup Box art for Faraway > radio Faraway, second printing (2024)',
       'waitFor dialog Box art > slider Frame the box art for Faraway > presentation ',
-      'waitFor dialog Box art > button Zoom in',
-      'click dialog Box art > button Zoom in',
-      'waitFor dialog Box art > button Zoom in',
-      'click dialog Box art > button Zoom in',
+      'tap dialog Box art > button Zoom in',
+      'tap dialog Box art > button Zoom in',
       'drag',
-      'waitFor dialog Box art > button Done',
-      'click dialog Box art > button Done',
+      'tap dialog Box art > button Done',
     ]);
     const [, from, to] = log.find(([what]) => what === 'drag')!;
     expect(to).toEqual({ x: (from as Point).x - 18, y: (from as Point).y + 24 });
