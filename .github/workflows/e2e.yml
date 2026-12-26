@@ -42,8 +42,11 @@ jobs:
     outputs:
       ui: ${{ steps.scope.outputs.ui }}
     steps:
+      # `screens` answers for the screenshot run, so that run doesn't ask again.
       - id: scope
         uses: jbhirsh/ci/ui-scope@main
+        with:
+          screenshots: visual-shots.yml
 
       # Starts visual-shots.yml: one status row. These steps never fail this job, as E2E skips then. An unstarted run leaves that status failing.
       # Needs the CI app's token (Actions-token runs wake nothing). Dependabot reads its own secrets;
@@ -69,6 +72,7 @@ jobs:
           token: ${{ steps.app.outputs.token }}
           workflow: visual-shots.yml
           context: Visual Shots (Playwright)
+          screens: ${{ steps.scope.outputs.screens }}
 
       - name: Say that the screenshot run can't start
         continue-on-error: true

@@ -32,6 +32,10 @@ on:
         description: The PR's merge commit, set with `pr`
         type: string
         default: ""
+      ui:
+        description: Whether the PR can change a screen, when the job that starts its run already asked
+        type: string
+        default: ""
 
 # Only PR runs are superseded here. Each main commit and mockup has its own group, so GitHub
 # cancels and drops none. The `reuse` job cancels an older main run that no open PR compares
@@ -52,10 +56,12 @@ permissions:
 
 # No job may be named `Visual Shots (Playwright)`: that is the commit status the last job sets.
 jobs:
-  # Whether the PR can change a screen (jbhirsh/ci's ui-scope). The skipped job leaves the status
-  # passing. Main pushes and manual runs without a PR always run.
+  # Whether the PR can change a screen (jbhirsh/ci's ui-scope). Skipped shots leave the status
+  # passing. Main pushes and manual runs without a PR always run. A run E2E started with `ui`
+  # doesn't ask again.
   scope:
     name: Does the PR touch the UI
+    if: inputs.ui == '' || inputs.ui == null
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -102,7 +108,7 @@ jobs:
   part:
     needs: [scope, reuse]
     if: >-
-      !cancelled() && needs.scope.result == 'success' &&
+      !cancelled() && needs.scope.result != 'failure' && inputs.ui != 'false' &&
       needs.scope.outputs.ui != 'false' && needs.reuse.outputs.reused != 'true'
     name: Visual Shots part ${{ matrix.part }} of 7
     runs-on: ubuntu-latest
@@ -237,7 +243,7 @@ jobs:
     # Also after a part fails, or a PR's run is cancelled, to fail with it. A cancelled run of
     # main's needs no join, so it takes no machine.
     if: >-
-      (!cancelled() || (inputs.pr != '' && inputs.pr != null)) &&
+      (!cancelled() || (inputs.pr != '' && inputs.pr != null)) && inputs.ui != 'false' &&
       needs.scope.outputs.ui != 'false' && needs.reuse.outputs.reused != 'true'
     name: Join the screenshots
     runs-on: ubuntu-latest
