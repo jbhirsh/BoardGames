@@ -139,15 +139,40 @@ const isNumberRecord = (v: unknown): v is Record<string, number> =>
   !Array.isArray(v) &&
   Object.values(v).every((n: unknown) => Number.isInteger(n));
 
+/** A hand's inputs as typed, hand-wide and per seat (pick "0"/"1", tick "1"). */
+export interface HandsDraft {
+  hand: Record<string, string>;
+  seats: Record<string, string>[];
+}
+
+const hasText = (record: Record<string, string>) => Object.values(record).some((v) => v !== '');
+
+export const isBlankHands = ({ hand, seats }: HandsDraft): boolean => !hasText(hand) && !seats.some(hasText);
+
+const isTextRecord = (v: unknown): v is Record<string, string> =>
+  typeof v === 'object' &&
+  v !== null &&
+  !Array.isArray(v) &&
+  Object.values(v).every((t: unknown) => typeof t === 'string');
+
+/** A saved form for a table of `seatCount`, or null where it isn't one. */
+function readHandsDraft(v: unknown, seatCount: number): HandsDraft | null {
+  if (typeof v !== 'object' || v === null) return null;
+  const { hand, seats } = v as Record<string, unknown>;
+  return isTextRecord(hand) && Array.isArray(seats) && seats.length === seatCount && seats.every(isTextRecord)
+    ? { hand, seats }
+    : null;
+}
+
 /** A saved hands game (names, HandEntry rows, started), else null for fresh. `seats` is what names fill. */
 export function readHandsSave(
   v: unknown,
   seatCount: number,
   /** The names kept: one a seat, or one a side for a game with no seats. */
   nameCount = seatCount || 2,
-): { names: string[]; rounds: HandEntry[]; started: boolean } | null {
+): { names: string[]; rounds: HandEntry[]; started: boolean; draft?: HandsDraft } | null {
   if (typeof v !== 'object' || v === null) return null;
-  const { names, rounds, started } = v as Record<string, unknown>;
+  const { names, rounds, started, draft } = v as Record<string, unknown>;
   if (
     !Array.isArray(names) ||
     names.length !== nameCount ||
@@ -161,5 +186,7 @@ export function readHandsSave(
     const { hand, seats } = r as Record<string, unknown>;
     return isNumberRecord(hand) && Array.isArray(seats) && seats.length === seatCount && seats.every(isNumberRecord);
   };
-  return rounds.every(entry) ? { names, rounds, started } : null;
+  if (!rounds.every(entry)) return null;
+  const form = readHandsDraft(draft, seatCount);
+  return { names, rounds, started, ...(form && { draft: form }) };
 }

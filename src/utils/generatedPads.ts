@@ -108,13 +108,40 @@ export const rateNote = (
   return `${category.rate.count} ${category.rate.count === 1 ? oneOf(label) : label} = ${category.rate.points} ${category.rate.points === 1 ? 'pt' : 'pts'}`;
 };
 
+/** The scoreboard's form as typed: its boxes, who went out or was named, and who shot the moon (-1: none). */
+export interface BoardDraft {
+  boxes: string[];
+  out: number | null;
+  moon: number;
+  named: (number | null)[];
+}
+
+export const isBlankBoard = ({ boxes, out, moon, named }: BoardDraft): boolean =>
+  boxes.every((b) => b === '') && out === null && moon === -1 && named.every((n) => (n ?? null) === null);
+
+/** A saved form for `players`, or null where it isn't one. */
+function readBoardDraft(v: unknown, players: number): BoardDraft | null {
+  if (typeof v !== 'object' || v === null) return null;
+  const { boxes, out, moon, named } = v as Record<string, unknown>;
+  const seat = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < players;
+  return Array.isArray(boxes) &&
+    boxes.length === players &&
+    boxes.every((b: unknown): b is string => typeof b === 'string') &&
+    (out === null || seat(out)) &&
+    (moon === -1 || seat(moon)) &&
+    Array.isArray(named) &&
+    named.every((n: unknown): n is number | null => n === null || seat(n))
+    ? { boxes, out, moon: moon as number, named }
+    : null;
+}
+
 /** Whether saved text is a valid scoreboard game. */
 export function readBoardSave(
   v: unknown,
   seats: { min: number; max: number },
-): { names: string[]; rounds: number[][]; started: boolean; ended?: true } | null {
+): { names: string[]; rounds: number[][]; started: boolean; ended?: true; draft?: BoardDraft } | null {
   if (typeof v !== 'object' || v === null) return null;
-  const { names, rounds, started, ended } = v as Record<string, unknown>;
+  const { names, rounds, started, ended, draft } = v as Record<string, unknown>;
   if (
     !Array.isArray(names) ||
     names.length < seats.min ||
@@ -126,6 +153,8 @@ export function readBoardSave(
     return null;
   const row = (r: unknown): r is number[] =>
     Array.isArray(r) && r.length === names.length && r.every((n: unknown) => Number.isInteger(n));
+  if (!rounds.every(row)) return null;
+  const form = readBoardDraft(draft, names.length);
   // `ended`: the table called a game with no end score over.
-  return rounds.every(row) ? { names, rounds, started, ...(ended === true && { ended }) } : null;
+  return { names, rounds, started, ...(ended === true && { ended }), ...(form && { draft: form }) };
 }
