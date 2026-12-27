@@ -1,6 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { playEnd, unlockSound } from '../client/tableSound';
+import { useDialogFocus } from '../hooks/useDialogFocus';
+import { useScrollLock } from '../hooks/useScrollLock';
 import { useTableTimer } from '../hooks/useTableTimer';
 import { LENGTH_STEP, MAX_LENGTH, MIN_LENGTH, announces, clock, fractionLeft, secondsLeft } from '../utils/tableTimer';
 import { MAX_TEAMS, MIN_TEAMS, turnOrder } from '../utils/turns';
@@ -156,16 +158,29 @@ export default function TableTimer({
   const time = clock(done ? 0 : left);
   const hasTeams = team !== undefined && teams !== undefined;
   const teamName = (n: number) => teamNames?.[n - 1] ?? `Team ${n}`;
+  const main = useRef<HTMLButtonElement>(null);
+  const timeUp = useRef<HTMLDivElement>(null);
+  const doneId = useId();
 
-  // The red screen is modal: the page behind it can't be reached by keyboard or screen reader.
-  useEffect(() => {
+  // The red screen is modal: the page behind is inert. The screen takes the focus, so a screen reader
+  // hears it. This effect is ahead of useDialogFocus, to read what had the focus.
+  useLayoutEffect(() => {
     const root = document.getElementById('root');
     if (!done || !root) return;
+    const opener = document.activeElement!;
+    const button = main.current!;
     root.inert = true;
     return () => {
+      // Usable again first, as nothing inert takes focus. Only a sheet's control is sure to still be
+      // there: the timer's own Reset goes as the turn resets.
       root.inert = false;
+      const back = opener.closest('[role="dialog"]') ? (opener as HTMLElement) : button;
+      back.focus({ preventScroll: true });
     };
   }, [done]);
+  useScrollLock(done);
+  // Escape closes it, as Reset does.
+  useDialogFocus(timeUp, done, reset);
 
   // The screen reader hears the time at the announced steps only.
   let heard = '';
@@ -230,7 +245,7 @@ export default function TableTimer({
           {heard}
         </div>
         <div className="mt-4 flex w-full items-center gap-3">
-          <button type="button" className={`${timerMainClass} w-auto! flex-1 shrink!`} onClick={toggle}>
+          <button ref={main} type="button" className={`${timerMainClass} w-auto! flex-1 shrink!`} onClick={toggle}>
             {running ? <PauseIcon /> : <PlayIcon />}
             {running ? 'Pause' : state.status === 'paused' ? 'Resume' : 'Start'}
           </button>
@@ -245,13 +260,19 @@ export default function TableTimer({
       {done &&
         createPortal(
           <div
+            ref={timeUp}
+            tabIndex={-1}
             role="alertdialog"
             aria-modal="true"
             aria-label="Time's up"
+            aria-describedby={hasTeams ? doneId : undefined}
             className="fixed inset-0 z-1000 flex animate-time-up flex-col gap-4 bg-danger-fill px-5 pt-14 pb-10 text-on-fill"
           >
             {hasTeams && (
-              <span className="inline-flex h-8 items-center gap-2 self-start rounded-full bg-black/25 px-3 text-[14px] font-semibold">
+              <span
+                id={doneId}
+                className="inline-flex h-8 items-center gap-2 self-start rounded-full bg-black/25 px-3 text-[14px] font-semibold"
+              >
                 <TeamDot team={team} />
                 {teamName(team)} is done
               </span>
