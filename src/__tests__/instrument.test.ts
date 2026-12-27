@@ -259,6 +259,32 @@ describe('instrument', () => {
     expect(integration.flush).toHaveBeenCalledOnce();
   });
 
+  it("records no replay on a poll page, whose address is the poll's whole secret", async () => {
+    window.history.replaceState(null, '', '/poll/0123456789abcdef');
+    try {
+      const { beforeSend } = await instrument();
+      await beforeSend({ ...thrown });
+      await settle();
+      expect(lazy.replayIntegration).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  it('stops a replay already running as the page goes to a poll', async () => {
+    const stop = vi.fn(() => Promise.resolve());
+    lazy.replayIntegration.mockReturnValueOnce({ ...integration, stop } as typeof integration);
+    const { beforeSend } = await instrument();
+    await beforeSend({ ...thrown });
+    const onSpan = client.on.mock.calls[0][1] as (span: never) => void;
+    const span = (path: string) =>
+      ({ json: { attributes: { 'sentry.op': 'navigation', 'url.path': path } }, updateName: vi.fn() }) as never;
+    onSpan(span('/sign-in'));
+    expect(stop).not.toHaveBeenCalled();
+    onSpan(span('/poll/0123456789abcdef'));
+    expect(stop).toHaveBeenCalledExactlyOnceWith({ flush: false });
+  });
+
   it('starts replay for a message at error level, but never for a warning', async () => {
     const { beforeSend } = await instrument();
     await expect(beforeSend({ ...warning })).resolves.toEqual(warning);
