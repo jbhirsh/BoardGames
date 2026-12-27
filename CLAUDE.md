@@ -50,7 +50,8 @@ the module.
   - On the site the owner edits, moves and removes games (below).
   - A game's name, write-up, rulebooks and games inside it change by an edit to the live data. "Read
     and edit the live data directly", below, says how. Never use a migration for them.
-  - A development database has no collection until one is imported into it.
+  - `npm run dev` imports it into its own local database (`scripts/dev-data.ts`). No other
+    development database has a collection.
 - **Read and edit the live data directly; a migration is only for the database's shape** (#443). The
   generic rules are in jbhirsh/ci's shared `claude-rules/CLAUDE.md`, "Data (Turso)". They cover the
   `/v2/pipeline` request with no `Authorization` header, preview first, never reading `auth_*`, and
