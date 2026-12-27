@@ -114,9 +114,11 @@ jobs:
     runs-on: ubuntu-latest
     # The layout lint on generated shots takes a part near 40 minutes (jbhirsh/ci#461).
     timeout-minutes: 60
-    # statuses: write, for the live count in the PR's row (ci#435). The PR's code can read this
-    # token. The branch rule takes both screenshot statuses only from the CI app, never from it.
+    # statuses: write, for the live count in the PR's row (ci#435). actions: read, for main's
+    # passed screens (jbhirsh/ci#437). The PR's code can read this token, so the branch rule takes
+    # both screenshot statuses only from the CI app.
     permissions:
+      actions: read
       contents: read
       statuses: write
     strategy:
