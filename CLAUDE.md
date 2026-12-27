@@ -291,7 +291,7 @@ the module.
   - Wait with web-first assertions, never a timer. A spec may import `src/data`, nothing else from
     the app.
   - A new user-facing flow gets a test here, and a phone flow gets one in `e2e/phone.spec.ts`. A new
-    page or state gets a visual scenario (`e2e/visual.ts` says how).
+    page or state gets a visual scenario (`e2e/visual/index.ts` says how).
 - **Pure utilities stay pure.** `src/utils/` and `src/context/filterReducer.ts` have no side effects
   (no network, storage or clock), so they test directly. Only what they import is checked, by
   dependency-cruiser.

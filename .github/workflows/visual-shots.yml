@@ -1,4 +1,4 @@
-# Screenshots of every page (WebKit, both themes; e2e/visual.ts) for visual
+# Screenshots of every page (WebKit, both themes; e2e/visual/) for visual
 # review (jbhirsh/ci#64). Two searches find the screens the app offers, one a project. Six parts
 # shoot; `shots` joins them. E2E's first job starts a PR's run. The run says how it stands on the
 # PR's one row, `PR / Visual changes`, which visual review then passes.

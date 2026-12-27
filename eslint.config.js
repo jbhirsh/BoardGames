@@ -146,7 +146,7 @@ export default defineConfig([
       'playwright/no-wait-for-selector': 'error',
       'playwright/no-force-option': 'error',
       'playwright/prefer-web-first-assertions': 'error',
-      // The visual specs assert through shoot() (e2e/visual.ts), and the phone's tap tests through
+      // The visual specs assert through shoot() (e2e/visual/), and the phone's tap tests through
       // takesTaps44().
       'playwright/expect-expect': ['warn', { assertFunctionNames: ['shoot', 'takesTaps44'] }],
     },
