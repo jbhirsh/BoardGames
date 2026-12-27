@@ -14,16 +14,9 @@ import { Choice, RoundActions, RoundForm, RoundsFooter, RoundsTable } from './Ro
 import ScoreCards from './ScoreCards';
 import ScoreInput from './ScoreInput';
 import ScoringRules from './ScoringRules';
+import TickBox from './TickBox';
 import WinBanner from './WinBanner';
-import {
-  checkClass,
-  checkboxClass,
-  inputWrapClass,
-  playerLabelClass,
-  rowClass,
-  sheetSubClass,
-  winGrowClass,
-} from './scorePadClasses';
+import { checkClass, inputWrapClass, playerLabelClass, rowClass, sheetSubClass, winGrowClass } from './scorePadClasses';
 
 /** A hand's inputs as typed, hand-wide and per seat (pick "0"/"1", tick "1"). */
 interface Draft {
@@ -196,12 +189,7 @@ export default function HandsPad({
 
   const tick = (text: string, onChange: (text: string) => void, label: string) => (
     <label className={checkClass}>
-      <input
-        type="checkbox"
-        className={checkboxClass}
-        checked={text === '1'}
-        onChange={(e) => onChange(e.target.checked ? '1' : '0')}
-      />
+      <TickBox checked={text === '1'} onChange={(on) => onChange(on ? '1' : '0')} />
       <span>{label}</span>
     </label>
   );

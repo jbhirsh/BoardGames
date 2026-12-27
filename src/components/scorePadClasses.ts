@@ -116,8 +116,6 @@ export const addRowClass = `min-h-11 cursor-pointer self-start rounded-control b
 /** A checkbox row: the box, then its text and any note under it. */
 export const checkClass =
   'flex min-h-11 cursor-pointer items-center gap-3 text-[14px] font-medium text-text [&>span]:flex [&>span]:flex-col';
-/** A 22px checkbox in the pad's blue. */
-export const checkboxClass = 'm-0 size-5.5 flex-none accent-blue-fill';
 
 /** The Results sheet's scroller: the players' columns scroll sideways on a phone. */
 export const sheetWrapClass = 'overflow-x-auto';
