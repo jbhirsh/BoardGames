@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 /**
  * A small menu's button state (Dropdown, Kingdom Sort and Deal 10). Escape or outside press closes;
- * a choice refocuses the button. Put `wrap` around button and menu, `button` and `id` on them.
+ * a choice refocuses the button. Its Escape goes no further. Put `wrap` around button and menu, `button` and `id` on them.
  * A dialog opened from the menu keeps it open.
  */
 export function useMenu() {
@@ -31,7 +31,10 @@ export function useMenu() {
       }
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !over(e.target)) setOpen(false);
+      if (e.key !== 'Escape' || over(e.target)) return;
+      // The menu's alone: a sheet it sits in hears Escape on the window, after this, and would close too.
+      e.stopPropagation();
+      setOpen(false);
     };
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', key);

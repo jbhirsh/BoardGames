@@ -183,6 +183,18 @@ describe('Kingdom picker', () => {
     expect(sortChoices()).not.toContain('Game');
   });
 
+  it('moves into an opened menu on the chosen row, and along it with the arrows', () => {
+    render(<Harness />);
+    click(screen.getByRole('button', { name: 'Sort' }));
+    const rows = within(screen.getByRole('menu', { name: 'Sort by' })).getAllByRole('menuitemradio');
+    expect(rows[0]).toHaveFocus();
+    fireEvent.keyDown(rows[0], { key: 'ArrowDown' });
+    expect(rows[1]).toHaveFocus();
+    fireEvent.keyDown(rows[1], { key: 'ArrowUp' });
+    fireEvent.keyDown(rows[0], { key: 'ArrowUp' });
+    expect(rows.at(-1)).toHaveFocus();
+  });
+
   it('offers Game in the Sort menu only while both sets show, and falls back to A–Z when it goes', () => {
     render(<Harness />);
     expect(sortChoices()).toContain('Game');
@@ -272,5 +284,28 @@ describe('Kingdom picker', () => {
     expect(screen.queryByRole('group', { name: 'Sets' })).toBeNull();
     expect(kingdomCards()).toHaveLength(26);
     expect(chosen()).toBe(1);
+  });
+});
+
+describe('Kingdom menus from the keyboard', () => {
+  it('opens on the chosen row, or the first where a menu chooses nothing', () => {
+    render(<Harness />);
+    click(screen.getByRole('button', { name: 'Sort' }));
+    click(screen.getByRole('menuitemradio', { name: 'Cost, low to high' }));
+    click(screen.getByRole('button', { name: 'Sort' }));
+    expect(screen.getByRole('menuitemradio', { name: 'Cost, low to high' })).toHaveFocus();
+    click(screen.getByRole('button', { name: 'Sort' }));
+    click(screen.getByRole('button', { name: 'Deal 10' }));
+    expect(screen.getAllByRole('menuitem')[0]).toHaveFocus();
+  });
+
+  it('takes the arrow keys, and leaves every other key alone', () => {
+    render(<Harness />);
+    click(screen.getByRole('button', { name: 'Sort' }));
+    const rows = screen.getAllByRole('menuitemradio');
+    expect(fireEvent.keyDown(rows[0], { key: 'a' })).toBe(true);
+    expect(rows[0]).toHaveFocus();
+    expect(fireEvent.keyDown(rows[0], { key: 'ArrowDown' })).toBe(false);
+    expect(rows[1]).toHaveFocus();
   });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createPortal } from 'react-dom';
 import { useMenu } from '../hooks/useMenu';
@@ -65,5 +65,21 @@ describe('useMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     pressed('In the sheet');
     expect(screen.queryByText('Open')).not.toBeInTheDocument();
+  });
+});
+
+describe('Escape on a menu inside a sheet', () => {
+  it('closes the menu and goes no further, so the sheet stays', () => {
+    const sheetHeard = vi.fn();
+    window.addEventListener('keydown', sheetHeard);
+    render(<Menu dialog={null} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Menu' }), { key: 'Escape' });
+    expect(screen.queryByText('Open')).not.toBeInTheDocument();
+    expect(sheetHeard).not.toHaveBeenCalled();
+    // With the menu shut, the next Escape is the sheet's.
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Menu' }), { key: 'Escape' });
+    expect(sheetHeard).toHaveBeenCalledTimes(1);
+    window.removeEventListener('keydown', sheetHeard);
   });
 });
