@@ -9,8 +9,10 @@ import type { SetupCardState } from '../hooks/useSetupCard';
 import { countMatters } from '../data/setupLines';
 import { citesIn, type Cite } from '../data/setupTypes';
 import { rulebooks } from '../utils/rulebooks';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { CheckIcon } from './Icons';
+import { ResetIcon } from './TimerIcons';
 import Segmented from './Segmented';
 import { choiceChipClass, tapTargetClass } from './sharedClasses';
 
@@ -89,6 +91,12 @@ export default function SetupCard({
   const books = rulebooks(game);
   const [showSteps, setShowSteps] = useState(false);
   const folded = setup.done && !showSteps;
+  const list = useRef<HTMLUListElement>(null);
+  /** Unticks the card for the next game. The tapped button goes away, so the first step takes focus. */
+  const restart = () => {
+    flushSync(setup.restart);
+    list.current!.querySelector<HTMLElement>('[role="checkbox"]')!.focus();
+  };
   return (
     <section id="setup-card" aria-label={`Setup for ${game.name}`}>
       {bookChoice && bookChoice.items.length > 1 && (
@@ -158,18 +166,28 @@ export default function SetupCard({
                   Show steps
                 </button>
               </div>
-              {onNext && (
+              <div className="flex gap-3">
                 <button
                   type="button"
-                  onClick={onNext}
-                  className="flex min-h-11 items-center justify-center rounded-control border border-blue/35 bg-blue/10 text-[14px] font-semibold text-blue"
+                  onClick={restart}
+                  className="flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-control border border-border bg-surface text-[14px] font-semibold text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
                 >
-                  Go to How to play
+                  <ResetIcon />
+                  Set up again
                 </button>
-              )}
+                {onNext && (
+                  <button
+                    type="button"
+                    onClick={onNext}
+                    className="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-control border border-blue/35 bg-blue/10 text-[14px] font-semibold text-blue"
+                  >
+                    Go to How to play
+                  </button>
+                )}
+              </div>
             </div>
           )}
-          <ul hidden={folded}>
+          <ul ref={list} hidden={folded}>
             {setup.lines.map((l) => {
               const on = setup.ticked.has(l.id);
               const choose = chooseCards?.lineId === l.id;

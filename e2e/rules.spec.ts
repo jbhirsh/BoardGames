@@ -454,6 +454,13 @@ test("a game's setup card follows the player filter, ticks off, and a chip opens
   await expect(card.getByRole('group', { name: 'Setup done' })).toBeVisible();
   await card.getByRole('button', { name: 'Show steps' }).click();
   await expect(card.getByRole('checkbox', { checked: true })).toHaveCount(10);
+
+  // Back on the folded card, Set up again unticks it for the next game night.
+  await page.reload();
+  await openRuleHelper(page);
+  await card.getByRole('button', { name: 'Set up again' }).click();
+  await expect(card.getByRole('checkbox', { checked: false })).toHaveCount(10);
+  await expect(card.getByRole('checkbox').first()).toBeFocused();
 });
 
 // Love Letter has all header buttons. At the narrowest desktop width they must wrap, not squeeze
