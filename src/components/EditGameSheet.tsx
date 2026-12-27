@@ -375,7 +375,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
               id={`${uid}-short`}
               rows={1}
               ref={shortRef}
-              className={`${fieldClass} block min-h-11 w-full resize-none rounded-xl py-2.5 text-[14px]! leading-5 supports-[field-sizing:content]:field-sizing-content`}
+              className={`${fieldClass} block min-h-11 w-full resize-none rounded-xl py-2.5 leading-5 supports-[field-sizing:content]:field-sizing-content`}
               value={short}
               placeholder="Short description"
               maxLength={SHORT_MAX}

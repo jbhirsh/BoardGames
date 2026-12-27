@@ -76,7 +76,8 @@ function fail(kind: FailureKind, path?: string): Promise<void> {
 const saving = saver(
   BUILD,
   caches,
-  (path) => fetch(path),
+  // Asked of the server, as the browser's own copy may be of the file this one replaced.
+  (path) => fetch(path, { cache: 'no-cache' }),
   files,
   self.location.origin,
   () => tellNewer(),

@@ -613,9 +613,13 @@ export default function PdfReader({
   const readerRef = useRef<HTMLElement>(null);
   const barHidden = useScrollHidden(!searchOpen, readerRef);
   const fieldRef = useRef<HTMLInputElement>(null);
-  // Opened by a tap on the magnifier, so the keyboard is wanted.
+  // Opened by a tap on the magnifier, so the keyboard is wanted. Closing gives focus back to it.
+  const magnifierRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
   useEffect(() => {
     if (searchOpen) fieldRef.current!.focus();
+    else if (wasOpen.current) magnifierRef.current?.focus();
+    wasOpen.current = searchOpen;
   }, [searchOpen]);
   const [searched, setSearched] = useState('');
   // The last search's matches, and whether the rulebook had no text to search.
@@ -924,6 +928,7 @@ export default function PdfReader({
           ) : (
             <div className="flex h-11 items-center justify-between gap-2 px-1.5">
               <button
+                ref={magnifierRef}
                 type="button"
                 className={`${toolButtonClass} ${tapTargetClass}`}
                 aria-label="Search the rulebook"
