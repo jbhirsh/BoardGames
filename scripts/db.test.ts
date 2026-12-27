@@ -90,18 +90,27 @@ describe('the environment record', () => {
   });
 });
 
-/** A migrations folder holding one migration newer than any committed, which creates table `later`. */
-function laterMigration() {
+/**
+ * A migrations folder holding one migration dated `when` (newer than any committed, unless told
+ * otherwise), which creates table `later`.
+ */
+function laterMigration(when = Date.now() + 60_000, more: { when: number; tag: string }[] = []) {
   const later = mkdtempSync(join(tmpdir(), 'db-migrations-'));
   dirs.push(later);
   mkdirSync(join(later, 'meta'));
   writeFileSync(join(later, '0000_later.sql'), 'CREATE TABLE later (id integer);');
+  for (const { tag } of more) writeFileSync(join(later, `${tag}.sql`), `CREATE TABLE "${tag}" (id integer);`);
   writeFileSync(
     join(later, 'meta', '_journal.json'),
     JSON.stringify({
       version: '7',
       dialect: 'sqlite',
-      entries: [{ idx: 0, version: '6', when: Date.now() + 60_000, tag: '0000_later', breakpoints: true }],
+      entries: [{ when, tag: '0000_later' }, ...more].map((entry, idx) => ({
+        idx,
+        version: '6',
+        breakpoints: true,
+        ...entry,
+      })),
     }),
   );
   return later;
@@ -199,6 +208,28 @@ describe('db:migrate', () => {
       'migrated',
     );
     expect(await hasLater(path)).toBe(true);
+  });
+
+  it('fails when a migration was skipped as older than one another branch already applied', async () => {
+    const path = freshPath();
+    await claimed(path, 'preview');
+    // Older than every committed one, so Drizzle passes over it.
+    await expect(
+      migrateDatabase({ VERCEL_ENV: 'preview', DEV_DB_PATH: path }, undefined, laterMigration(1)),
+    ).rejects.toThrow(/skipped 0000_later.*npm run db:generate/s);
+    expect(await hasLater(path)).toBe(false);
+  });
+
+  it('names every skipped migration, and none that applied', async () => {
+    const path = freshPath();
+    await claimed(path, 'preview');
+    const folder = laterMigration(undefined, [
+      { when: 1, tag: '0001_old' },
+      { when: 2, tag: '0002_older' },
+    ]);
+    await expect(migrateDatabase({ VERCEL_ENV: 'preview', DEV_DB_PATH: path }, undefined, folder)).rejects.toThrow(
+      'the database skipped 0001_old, 0002_older:',
+    );
   });
 
   it("refuses the other environment's database before changing anything", async () => {

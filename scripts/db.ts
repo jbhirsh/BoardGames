@@ -1,10 +1,13 @@
 // Shared by database scripts and tests: applying drizzle/ migrations and
 // writing the environment record. See api/_db/environment.ts for why.
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { migrate } from 'drizzle-orm/libsql/migrator';
+import { readMigrationFiles } from 'drizzle-orm/migrator';
 import {
   ENVIRONMENT_KEY,
   connection,
@@ -29,9 +32,25 @@ export async function isEmpty(db: LibSQLDatabase): Promise<boolean> {
   return tables.every(({ name }) => /^(sqlite_|libsql_|_)/.test(name));
 }
 
-/** Applies the migrations in `folder` the database doesn't have yet. */
+/**
+ * Applies `folder`'s migrations, and fails if one is still missing. Drizzle silently skips one
+ * dated before the newest recorded, which a shared preview database can cause. Matched by date:
+ * an applied file may since have changed.
+ */
 export async function runMigrations(db: LibSQLDatabase, folder = MIGRATIONS): Promise<void> {
   await migrate(db, { migrationsFolder: folder });
+  const rows = await db.all<{ created_at: number }>(sql`SELECT created_at FROM __drizzle_migrations`);
+  const applied = new Set(rows.map((row) => Number(row.created_at)));
+  const skipped = readMigrationFiles({ migrationsFolder: folder }).filter((m) => !applied.has(m.folderMillis));
+  if (skipped.length === 0) return;
+  const journal = JSON.parse(readFileSync(join(folder, 'meta/_journal.json'), 'utf8')) as {
+    entries: { when: number; tag: string }[];
+  };
+  const tags = journal.entries.filter((e) => skipped.some((m) => m.folderMillis === e.when)).map((e) => e.tag);
+  throw new Error(
+    `the database skipped ${tags.join(', ')}: it already holds a newer migration, from another branch. ` +
+      'Remove each with npx drizzle-kit drop, then run npm run db:generate again, to date it after that one',
+  );
 }
 
 /**
