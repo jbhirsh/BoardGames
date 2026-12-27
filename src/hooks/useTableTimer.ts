@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   clampLength,
   idle,
@@ -28,13 +28,30 @@ function readFresh(stored: unknown): TimerState | null {
   return timer;
 }
 
+/** What's saved: the timer, and the card's turn length it was set up from. */
+type Saved = TimerState & { from?: number };
+
+function readSaved(stored: unknown): Saved | null {
+  const timer = readFresh(stored);
+  if (!timer) return null;
+  const { from } = stored as { from?: unknown };
+  return typeof from === 'number' ? { ...timer, from } : timer;
+}
+
 /**
- * The table timer's component state (#422): utils/tableTimer in localStorage (`storageKey`). While
- * running, reads the clock four times a second and on return, so "Time's up" shows at once. `onEnd`
- * fires once on reaching zero here.
+ * The table timer's state (#422), kept in localStorage (`storageKey`). Running, it re-reads the
+ * clock often and on return. `onEnd` fires once at zero. A card's new `length` applies between
+ * turns.
  */
 export function useTableTimer(storageKey: string, length: number, onEnd: () => void) {
-  const [timer, setTimer] = useSavedState<TimerState>(storageKey, idle(length), readFresh);
+  const card = clampLength(length);
+  const [saved, setSaved] = useSavedState<Saved>(storageKey, { ...idle(card), from: card }, readSaved);
+  const timer = useMemo<Saved>(
+    () => (saved.status === 'idle' && saved.from !== card ? { ...idle(card), from: card } : saved),
+    [saved, card],
+  );
+  const { from } = timer;
+  const setTimer = useCallback((next: TimerState) => setSaved({ ...next, from }), [from, setSaved]);
   const [now, setNow] = useState(() => Date.now());
   const endRef = useRef(onEnd);
   useEffect(() => {
@@ -78,7 +95,10 @@ export function useTableTimer(storageKey: string, length: number, onEnd: () => v
   }, [timer, setTimer]);
   const pause = useCallback(() => setTimer(pauseTimer(timer, Date.now())), [timer, setTimer]);
   const reset = useCallback(() => setTimer(resetTimer(timer)), [timer, setTimer]);
-  const setLength = useCallback((seconds: number) => setTimer(idle(clampLength(seconds))), [setTimer]);
+  const setLength = useCallback(
+    (seconds: number) => setSaved({ ...idle(clampLength(seconds)), from: card }),
+    [card, setSaved],
+  );
 
   return { timer, now, start, pause, reset, setLength };
 }

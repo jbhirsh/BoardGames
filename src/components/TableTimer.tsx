@@ -13,7 +13,7 @@ import { teamClass, teamInkClass } from './firstPlayer/panelTypes';
 import Stepper from './Stepper';
 
 export interface TableTimerProps {
-  /** The turn's length, in seconds, when none is saved. */
+  /** The card's turn length, in seconds. A length set by hand is kept until this changes. */
   seconds: number;
   /** Where the timer's state and settings are kept in localStorage. */
   storageKey: string;
