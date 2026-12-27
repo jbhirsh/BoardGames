@@ -401,7 +401,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
               onPublished={reload}
               onShort={(line) => setShort((cur) => (cur.trim() === opened.short ? line : cur))}
             />
-            <RulebookRow target={target} />
+            <RulebookRow target={target} onPublished={reload} />
             {target.place !== 'wanted' && <ToolIdeasRow target={target} />}
             <CardsRow target={target} />
           </div>

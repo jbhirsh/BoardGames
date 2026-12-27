@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, act, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
 import { DescriptionsRow, RulebookRow, ToolIdeasRow } from '../components/EditSheetRows';
 import { fromWishlist, type EditTarget } from '../utils/editTarget';
 import type { WishlistItem } from '../data/types';
@@ -762,5 +762,100 @@ describe('ToolIdeasRow', () => {
     stubGraphql({ ToolIdeas: () => ({ toolIdeas: [] }) });
     render(<ToolIdeasRow target={target()} />);
     expect(await screen.findByText('None yet')).toBeInTheDocument();
+  });
+});
+
+describe('RulebookRow after Approve', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('keeps the size of a published rulebook when the sheet opens again', async () => {
+    stubGraphql({
+      FillInRun: () => ({
+        fillInRun: run('SUCCEEDED', [{ name: 'publish', state: 'SUCCEEDED', summary: 'Published' }]),
+      }),
+    });
+    render(<RulebookRow target={target({ rules: 'https://x/rules/azul.pdf', rulesBytes: 2097152 })} />);
+    // Once the published run is in, there is no search to offer.
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Find/ })).not.toBeInTheDocument());
+    expect(screen.getByRole('status').textContent).toBe('On the site · 2.0 MB');
+  });
+
+  /** Waits out one look at a running search, which ends as `ended`. */
+  async function lookOnce(ended: ReturnType<typeof run>, onPublished?: () => void) {
+    let looks = 0;
+    stubGraphql({ FillInRun: () => ({ fillInRun: looks++ === 0 ? run('RUNNING') : ended }) });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<RulebookRow target={target()} onPublished={onPublished} />);
+    await screen.findByText('Searching…');
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+  }
+
+  it('tells the sheet of a publish among other jobs, and not of a search alone', async () => {
+    const onPublished = vi.fn();
+    await lookOnce(run('SUCCEEDED', [{ name: 'find', state: 'SUCCEEDED', summary: '' }]), onPublished);
+    expect(onPublished).not.toHaveBeenCalled();
+    cleanup();
+    await lookOnce(
+      run('SUCCEEDED', [
+        { name: 'find', state: 'SUCCEEDED', summary: '' },
+        { name: 'publish', state: 'SUCCEEDED', summary: 'Published' },
+      ]),
+      onPublished,
+    );
+    expect(onPublished).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a publish with no one to tell', async () => {
+    await lookOnce(run('SUCCEEDED', [{ name: 'publish', state: 'SUCCEEDED', summary: 'Published' }]));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('On the site'));
+  });
+
+  it('takes no other job of an approved run for its publish', async () => {
+    await approveThen(run('SUCCEEDED', [{ name: 'find', state: 'SUCCEEDED', summary: '' }]));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Nothing found'));
+  });
+
+  it('says why where the site cut the publish off, leaving no publish job', async () => {
+    await approveThen(run('FAILED', [{ name: 'find', state: 'FAILED', summary: 'The site stopped the run' }]));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Not published'));
+    expect(screen.getByText('The site stopped the run')).toBeInTheDocument();
+  });
+
+  /** Approves the found rulebook, then answers the next look with `ended`. */
+  async function approveThen(ended: ReturnType<typeof run>) {
+    let looks = 0;
+    stubGraphql({
+      FillInRun: () => ({ fillInRun: looks++ === 0 ? previewed : ended }),
+      RulebookReview: () => ({ rulebookReview: review }),
+      ApproveRulebook: () => ({ approveRulebook: run('RUNNING') }),
+    });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onPublished = vi.fn();
+    render(<RulebookRow target={target()} onPublished={onPublished} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Publishing…'));
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    return onPublished;
+  }
+
+  it('says the rulebook is on the site once published, and tells the sheet', async () => {
+    const onPublished = await approveThen(
+      run('SUCCEEDED', [{ name: 'publish', state: 'SUCCEEDED', summary: 'Published: 9 bytes, indexed' }]),
+    );
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('On the site'));
+    expect(onPublished).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /^Find/ })).not.toBeInTheDocument();
+  });
+
+  it('says why it was not published, and offers another search', async () => {
+    const onPublished = await approveThen(
+      run('FAILED', [{ name: 'publish', state: 'FAILED', summary: 'Not published: the PDF was refused (no text)' }]),
+    );
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Not published'));
+    expect(screen.getByRole('alert')).toHaveTextContent('Not published: the PDF was refused (no text)');
+    expect(screen.getByRole('button', { name: 'Find' })).toBeEnabled();
+    expect(onPublished).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toBe('Not published');
   });
 });
