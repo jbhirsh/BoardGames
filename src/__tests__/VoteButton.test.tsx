@@ -98,4 +98,17 @@ describe('VoteButton', () => {
     expect(btn()).not.toHaveClass('max-sm:min-w-[8em]');
     expect(btn()).not.toHaveClass('vote-btn--compact');
   });
+
+  it('leaves the count out of the name only while disabled with none to show', () => {
+    const vote = (voteCount: number, disabled: boolean) => (
+      <VoteButton itemName="Azul" voteCount={voteCount} voted={false} disabled={disabled} onClick={() => {}} />
+    );
+    const { rerender, container } = render(vote(0, true));
+    const name = () => container.querySelector('button')!.getAttribute('aria-label') ?? container.textContent;
+    expect(name()).not.toContain('0');
+    rerender(vote(0, false));
+    expect(name()).toContain('0');
+    rerender(vote(3, true));
+    expect(name()).toContain('3');
+  });
 });

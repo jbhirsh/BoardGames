@@ -46,7 +46,11 @@ export default function VoteHeart({ itemName, voteCount, voted, onClick, disable
       ) : (
         <>
           {/* No count, or one cut to 99: the name says it in full. */}
-          <span className="sr-only">{`${voted ? 'Voted' : 'Vote'} for ${itemName} (${voteCount} ${plural})`}</span>
+          <span className="sr-only">
+            {`${voted ? 'Voted' : 'Vote'} for ${itemName}`}
+            {/* Disabled with no count: the counts are unknown, not zero. */}
+            {!(disabled && voteCount === 0) && ` (${voteCount} ${plural})`}
+          </span>
           {voteCount > 0 ? (
             <span
               aria-hidden="true"

@@ -183,4 +183,45 @@ describe('WishPage', () => {
     expect(await screen.findByRole('heading', { name: 'This box is empty' })).toBeInTheDocument();
     expect(within(document.body).queryByRole('heading', { level: 1, name: item.name })).toBeNull();
   });
+
+  it('says votes did not load, without claiming none were cast, and loads them on Try again', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let up = false;
+    stubGraphql({
+      Games: () => gamesAnswer(),
+      PendingSuggestions: () => ({ pendingSuggestions: [] }),
+      WishlistVotes: () => {
+        if (!up) throw new Error('down');
+        return { wishlistVotes: { counts: [{ id: item.id, count: 3 }], myVotes: [] } };
+      },
+    });
+    renderPage(item.id);
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveTextContent("Votes didn't load.");
+    expect(screen.getByRole('button', { name: `Vote for ${item.name}` })).toBeDisabled();
+    up = true;
+    fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: `Vote · 3 votes for ${item.name}` })).not.toBeDisabled();
+  });
+
+  it('says a vote did not save, and saves it on Try again', async () => {
+    let up = false;
+    stubGraphql({
+      Games: () => gamesAnswer(),
+      PendingSuggestions: () => ({ pendingSuggestions: [] }),
+      WishlistVotes: () => ({ wishlistVotes: { counts: [{ id: item.id, count: 0 }], myVotes: [] } }),
+      Vote: () => {
+        if (!up) throw new Error('down');
+        return { vote: { count: 1 } };
+      },
+    });
+    renderPage(item.id);
+    fireEvent.click(await screen.findByRole('button', { name: `Vote for ${item.name} (0 votes)` }));
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveTextContent("That vote didn't save, so it was undone.");
+    up = true;
+    fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: `Voted · 1 vote for ${item.name}` })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });

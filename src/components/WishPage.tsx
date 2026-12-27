@@ -18,6 +18,7 @@ import TutorialButton from './TutorialButton';
 import ArtPager from './ArtPager';
 import { CartIcon, VoteHeartIcon } from './Icons';
 import RouteFallback from './RouteFallback';
+import VoteNotices from './VoteNotices';
 import {
   creditClass,
   detailSectionClass,
@@ -49,7 +50,7 @@ export default function WishPage() {
 }
 
 function WishPageFor({ item, pages }: { item: WishlistItem; pages: readonly WishlistItem[] }) {
-  const { counts, myVotes, toggle, loaded } = useWishlistVotes([item.id]);
+  const { counts, myVotes, toggle, loaded, loadFailed, reload, failedVote, retryVote } = useWishlistVotes([item.id]);
   const count = counts[item.id] ?? 0;
   const voted = myVotes.has(item.id);
   const pager = useWishPageRoute(pages, item.id);
@@ -89,7 +90,7 @@ function WishPageFor({ item, pages }: { item: WishlistItem; pages: readonly Wish
             onClick={() => void toggle(item.id)}
             disabled={!loaded}
             aria-pressed={voted}
-            aria-label={voteLabel(voted, count, item.name)}
+            aria-label={voteLabel(voted, loaded ? count : undefined, item.name)}
             className={`${headerButtonClass} disabled:cursor-not-allowed disabled:opacity-50 ${
               voted
                 ? 'cursor-pointer border-vote bg-vote text-on-fill'
@@ -106,6 +107,7 @@ function WishPageFor({ item, pages }: { item: WishlistItem; pages: readonly Wish
           </button>
         </div>
       </PageHeader>
+      <VoteNotices loadFailed={loadFailed} onReload={reload} failed={failedVote !== null} onRetry={retryVote} />
       {item.suggestedBy && (
         <div className={detailSectionClass}>
           <p className={creditClass}>Suggested by {item.suggestedBy}</p>

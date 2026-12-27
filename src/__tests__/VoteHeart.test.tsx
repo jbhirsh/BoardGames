@@ -59,4 +59,26 @@ describe('VoteHeart', () => {
     rerender(<VoteHeart {...base} where="line" />);
     expect(screen.getByRole('button')).not.toHaveClass('bg-surface/90');
   });
+
+  it('leaves the count out of the name only while disabled with none to show', () => {
+    const vote = (voteCount: number, disabled: boolean) => (
+      <VoteHeart
+        itemName="Azul"
+        voteCount={voteCount}
+        voted={false}
+        disabled={disabled}
+        onClick={() => {}}
+        where="line"
+      />
+    );
+    const { rerender, container } = render(vote(0, true));
+    const name = () => container.querySelector('button')!.getAttribute('aria-label') ?? container.textContent;
+    expect(name()).not.toContain('0');
+    rerender(vote(0, false));
+    expect(name()).toContain('0');
+    rerender(vote(3, true));
+    expect(name()).toContain('3');
+    rerender(vote(150, true));
+    expect(name()).toContain('150');
+  });
 });
