@@ -124,6 +124,54 @@ describe('RulesChat', () => {
     expect(body.history[0]).toEqual({ role: 'USER', content: `Question ${5 - HISTORY_SENT / 2}?` });
   });
 
+  it('reads a whole answer to a screen reader, once, without its markdown', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => streamResponse(['**4** or more ', 'players.'])),
+    );
+    setup();
+    openPanel();
+    const spoken = screen.getByTestId('rules-chat-spoken');
+    expect(spoken).toHaveAttribute('aria-live', 'polite');
+    expect(spoken).toBeEmptyDOMElement();
+    send('How many players?');
+    await waitFor(() => expect(spoken).toHaveTextContent('Assistant: 4 or more players.'));
+    // Emptied for the next question, so the same answer is read again.
+    send('How many players?');
+    expect(spoken).toBeEmptyDOMElement();
+  });
+
+  it('keeps focus in the box while a question typed there is answered', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => streamResponse(['4 or more players.'])),
+    );
+    setup();
+    openPanel();
+    const box = screen.getByPlaceholderText('Ask a question');
+    box.focus();
+    send('How many players?');
+    expect(box).toHaveAttribute('readonly');
+    expect(box).toHaveFocus();
+    await waitFor(() => expect(box).not.toHaveAttribute('readonly'));
+    expect(box).toHaveFocus();
+  });
+
+  it('moves focus to the box from a Send button that asking turns off', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    setup();
+    openPanel();
+    const box = screen.getByPlaceholderText('Ask a question');
+    fireEvent.change(box, { target: { value: 'How many players?' } });
+    const button = screen.getByRole('button', { name: 'Send' });
+    button.focus();
+    fireEvent.click(button);
+    expect(box).toHaveFocus();
+  });
+
   it('disables Send while the input is empty', () => {
     setup();
     openPanel();
@@ -1470,7 +1518,7 @@ describe("RulesChat when the assistant can't answer", () => {
     const box = screen.getByPlaceholderText('Ask a question');
     box.focus();
     send('How many cards?');
-    expect(box).toBeDisabled();
+    expect(box).toHaveAttribute('readonly');
     focus.mockClear();
     goOnline(false);
     expect(focus).not.toHaveBeenCalled();
