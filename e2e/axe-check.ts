@@ -28,10 +28,19 @@ export function criterion(tag: string): string | null {
   return m ? `${m[1]}.${m[2]}.${m[3]}` : null;
 }
 
-// Both run inside the page as text: a function sent in would carry coverage and mutation
+// These run inside the page as text: a function sent in would carry coverage and mutation
 // instrumentation the page lacks.
 const SETTLE = `Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined)))`;
-const UNSTICK = `document.querySelectorAll('*').forEach((e) => { if (getComputedStyle(e).position === 'sticky') e.style.position = 'static'; })`;
+const UNSTICK = `window.__axeStuck = [...document.querySelectorAll('*')].filter((e) => getComputedStyle(e).position === 'sticky').map((e) => {
+  const was = [e, e.style.getPropertyValue('position'), e.style.getPropertyPriority('position'), e.hasAttribute('style')];
+  e.style.position = 'static';
+  return was;
+})`;
+// Puts back only what UNSTICK set, for a generated shot. Its later checks would otherwise judge another page.
+const RESTICK = `window.__axeStuck?.forEach(([e, value, priority, styled]) => {
+  e.style.setProperty('position', value, priority);
+  if (!styled && !e.getAttribute('style')) e.removeAttribute('style');
+})`;
 /**
  * axe's WCAG A, AA and best-practice rules, plus `target-size` (WCAG 2.5.8's 24px floor). Never
  * switch a rule off here: mark wrong findings in the app, with an owner-approved reason.
@@ -84,13 +93,18 @@ async function steady(page: Page): Promise<void> {
 }
 
 /**
- * Runs axe's whole rule set on the page as it is, and returns what it found. Top frame only.
- * `axe-core` is the app's own devDependency. Scans follow screenshots, never stopping uploads.
+ * Runs axe's whole rule set on the page; top frame only. Sticky bars stay in the flow afterwards,
+ * as a test's layout lint judges it. `restick` puts them back for a generated shot's later checks.
  */
-export async function axeViolations(page: Page): Promise<Violation[]> {
-  await steady(page);
-  await page.addScriptTag({ content: axe.source });
-  const raw = (await page.evaluate(RUN)) as (Omit<Violation, 'wcag'> & { tags: string[] })[];
+export async function axeViolations(page: Page, { restick = false } = {}): Promise<Violation[]> {
+  let raw: (Omit<Violation, 'wcag'> & { tags: string[] })[];
+  try {
+    await steady(page);
+    await page.addScriptTag({ content: axe.source });
+    raw = (await page.evaluate(RUN)) as typeof raw;
+  } finally {
+    if (restick) await page.evaluate(RESTICK);
+  }
   return raw.map(({ tags, ...v }) => ({ ...v, wcag: tags.flatMap((t) => criterion(t) ?? []) }));
 }
 
