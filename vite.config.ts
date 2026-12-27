@@ -11,6 +11,8 @@ import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { servedAt } from './e2e/fixtures/files.ts';
 import { parseRange, rangeHeaders } from './src/utils/offline.ts';
 import { PDFJS_DECODERS, savedWhen } from './src/utils/precache.ts';
+import { queryUrl } from './src/utils/queryUrl.ts';
+import { GamesDocument } from './src/gql/graphql.ts';
 
 // pdf.js loads decoders and fonts by URL, unbundled: serve at /pdfjs/<dir>/ in dev, copy into the
 // build.
@@ -119,6 +121,28 @@ function loadedWith(roots: string[], importsOf: (name: string) => string[] | und
   };
   roots.forEach(visit);
   return loaded;
+}
+
+/** Fills the attributes of the script in the page's head that asks for the games before the app's code. */
+function earlyGames(): Plugin {
+  let dsn = '';
+  return {
+    name: 'early-games',
+    configResolved(config) {
+      dsn = String(config.env['VITE_SENTRY_DSN'] ?? '');
+    },
+    transformIndexHtml(html) {
+      const key = URL.canParse(dsn) ? new URL(dsn).username : '';
+      const values: Record<string, string> = {
+        // Safe in a quoted attribute as it is. URLSearchParams encodes quotes, and HTML reads an `&` before
+        // `name=` as itself (earlyGames.test.ts).
+        GAMES_URL: queryUrl(GamesDocument),
+        SENTRY_KEY: key,
+        SENTRY_ENV: process.env.VERCEL_ENV ?? '',
+      };
+      return html.replace(/%(GAMES_URL|SENTRY_KEY|SENTRY_ENV)%/g, (_, name: string) => values[name]!);
+    },
+  };
 }
 
 /**
@@ -531,6 +555,7 @@ const config: UserConfig = {
       tailwindcss(),
       pdfjsAssets(),
       e2eFiles(),
+      earlyGames(),
       serviceWorker(),
       sentryVitePlugin({
         ...SENTRY_BUILD,

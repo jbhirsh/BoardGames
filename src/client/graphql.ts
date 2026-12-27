@@ -5,6 +5,7 @@
 // Documents are strings, so no GraphQL library ships.
 
 import type { TypedDocumentString } from '../gql/graphql';
+import { operationName, queryUrl } from '../utils/queryUrl';
 
 const ENDPOINT = '/api/graphql';
 const GENERIC_ERROR = 'Something went wrong. Try again in a minute.';
@@ -48,7 +49,8 @@ function beginTrace(): Record<string, string> | undefined {
  * The page's trace until Sentry's SDK takes over: headers and meta tags.
  * Requests precede the SDK, whose page load continues this trace (#354).
  */
-let startupTrace = beginTrace();
+// The page's head may have begun it, asking for the games (index.html).
+let startupTrace = globalThis.window?.startupTrace ?? beginTrace();
 for (const [name, content] of Object.entries(startupTrace ?? {})) {
   const meta = document.createElement('meta');
   meta.name = name;
@@ -85,9 +87,6 @@ export interface Answer<T> {
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 const text = (v: unknown) => (typeof v === 'string' ? v : undefined);
-
-/** The operation's name, which the e2e fixtures route on and Yoga reads from the document anyway. */
-const operationName = (query: string) => /\b(?:query|mutation|subscription)\s+(\w+)/.exec(query)?.[1];
 
 function body<TVariables>(document: TypedDocumentString<unknown, TVariables>, variables: TVariables): string {
   const query = document.toString();
@@ -272,16 +271,19 @@ function failed(document: { toString(): string }, thrown: unknown): { ok: false;
   return { ok: false, error: GENERIC_ERROR };
 }
 
-/**
- * The GET address of a query: its document, operation name and variables
- * in the query string. The service worker recognises the games query's by
- * its operation name (routeFor in utils/offline.ts).
- */
-function queryUrl<TVariables>(document: TypedDocumentString<unknown, TVariables>, variables: TVariables): string {
-  const query = document.toString();
-  const params = new URLSearchParams({ query, operationName: operationName(query) ?? '' });
-  if (variables && Object.keys(variables).length > 0) params.set('variables', JSON.stringify(variables));
-  return `${ENDPOINT}?${params.toString()}`;
+/** A GET query's answer, once it comes. */
+export async function answerOf<TResult>(
+  document: { toString(): string },
+  pending: Promise<Response>,
+): Promise<Result<TResult>> {
+  try {
+    const response = await pending;
+    // The service worker's saved answer, in place of the network's (#360).
+    if (response.headers.get('X-From-Cache')) reporter?.tagVisit('games_from_cache', 'true');
+    return await readResponse<TResult>(response, document);
+  } catch (thrown) {
+    return failed(document, thrown);
+  }
 }
 
 /**
@@ -295,16 +297,12 @@ export async function query<TResult, TVariables>(
   signal?: AbortSignal,
   { fresh = false }: { fresh?: boolean } = {},
 ): Promise<Result<TResult>> {
-  try {
-    const response = await fetch(queryUrl(document, variables), {
+  return answerOf<TResult>(
+    document,
+    fetch(queryUrl(document, variables), {
       headers: { 'x-graphql-yoga-csrf': '1', ...traceHeader() },
       ...(signal ? { signal } : {}),
       ...(fresh ? { cache: 'reload' as const } : {}),
-    });
-    // The service worker's saved answer, in place of the network's (#360).
-    if (response.headers.get('X-From-Cache')) reporter?.tagVisit('games_from_cache', 'true');
-    return await readResponse<TResult>(response, document);
-  } catch (thrown) {
-    return failed(document, thrown);
-  }
+    }),
+  );
 }
