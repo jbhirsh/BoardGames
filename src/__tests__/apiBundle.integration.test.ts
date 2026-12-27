@@ -1,4 +1,5 @@
 // @vitest-environment node
+// @own-worker: Sentry starts once a process, and this file reads the spans of the one the bundle starts.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';

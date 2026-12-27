@@ -1,7 +1,6 @@
-import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll } from 'vitest';
 import { open, type Opened } from '../../../api/_db/connection.ts';
 import { runMigrations } from '../../../scripts/db.ts';
 
@@ -18,14 +17,18 @@ function place() {
   return { dir, path: join(dir, 'test.db') };
 }
 
-/** One migrated, empty database for each test file. Its tests' databases are copies. */
+/**
+ * One migrated, empty database, held as bytes. Each test's database is a copy. Nothing stays on disk. Test files that
+ * share a worker share this module, so one file's clean-up would break the next.
+ */
 const migrated = await (async () => {
   const { dir, path } = place();
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
   const { db, client } = open({ url: `file:${path}` });
   await runMigrations(db);
   client.close();
-  return path;
+  const bytes = readFileSync(path);
+  rmSync(dir, { recursive: true, force: true });
+  return bytes;
 })();
 
 /**
@@ -35,7 +38,7 @@ const migrated = await (async () => {
  */
 export async function testDb(): Promise<TestDb> {
   const { dir, path } = place();
-  copyFileSync(migrated, path);
+  writeFileSync(path, migrated);
   const opened = open({ url: `file:${path}` });
   return {
     ...opened,
