@@ -15,7 +15,7 @@ import { sectionsProblem, trimmed, type DraftReply, type Section, type WriteUpSo
 import { draftFrom, DraftRefused } from '../_lib/writeUpRun.js';
 import { writingNotes } from '../_lib/writingCheck.js';
 import { ApiError } from './errors.js';
-import { PLACES } from './suggestions.js';
+import { PLACES } from './gameDetails.js';
 
 export interface WriteUpDeps {
   db: () => Promise<LibSQLDatabase>;

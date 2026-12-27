@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { SuggestionsDeps } from '../../api/_resolvers/deps';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 
 // The lookup's token reports go through reportError; spied here so a test
@@ -17,18 +18,14 @@ import { eq, ne } from 'drizzle-orm';
 import {
   addGame,
   decideSuggestion,
-  boxArtCovers,
-  editGame,
   openEmailed,
   pendingList,
-  previewBggId,
   previewEmailed,
-  previewGame,
   suggestGame,
   wishlist,
-  type EditInput,
-  type SuggestionsDeps,
 } from '../../api/_resolvers/suggestions';
+import { boxArtCovers, previewBggId, previewGame } from '../../api/_resolvers/lookups';
+import { editGame, type EditInput } from '../../api/_resolvers/editGame';
 import { listGames } from '../../api/_resolvers/games';
 import { ApiError } from '../../api/_resolvers/errors';
 import { bggInfo, games, ownerAwards, rulebooks, suggestions } from '../../api/_db/schema';

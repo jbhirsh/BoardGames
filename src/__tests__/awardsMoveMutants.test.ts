@@ -1,9 +1,10 @@
 // @vitest-environment node
+import type { SuggestionsDeps } from '../../api/_resolvers/deps';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { bggInfo, ownerAwards } from '../../api/_db/schema';
 import type { LookupResult } from '../../api/_lib/bgg';
-import { editGame, type SuggestionsDeps } from '../../api/_resolvers/suggestions';
+import { editGame } from '../../api/_resolvers/editGame';
 import { curated, seed } from './helpers/rows';
 import { testDb, type TestDb } from './helpers/testDb';
 

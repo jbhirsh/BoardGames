@@ -4,13 +4,14 @@
 // third (kingdomPictures), as only its pages show them. Every caller gets the same,
 // cacheable over GET. No rate limit, which would add a write per load.
 
+import type { SuggestionsDeps } from './deps.js';
 import { and, asc, eq, inArray, like, notLike } from 'drizzle-orm';
 import { bggInfo, gameCards, games, ownerAwards, rulebooks, scorePictures, subGames } from '../_db/schema.js';
 import type { CollectionGame } from '../_db/collectionRules.js';
 import type { Honour } from '../_lib/bgg.js';
 import { blobUrl, storedRulebookPath, type BlobBase } from '../_lib/blobFiles.js';
 import { isSafeCard, isSafePicture } from '../_lib/scorePicture.js';
-import { wishlistOf, wishlistReads, type SuggestionsDeps, type WishlistGame } from './suggestions.js';
+import { wishlistOf, wishlistReads, type WishlistGame } from './suggestions.js';
 
 interface BggView {
   bggId: number;
