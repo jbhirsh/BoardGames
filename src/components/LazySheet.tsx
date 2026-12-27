@@ -7,7 +7,7 @@ import SheetFrame from './SheetFrame';
  * A sheet whose code won't load (offline, redeployed) says so; other errors reach the route's error
  * page.
  */
-class LoadBoundary extends Component<{ children: ReactNode; onClose: () => void }, { error: unknown }> {
+class LoadBoundary extends Component<{ children: ReactNode; onClose: () => void; title: string }, { error: unknown }> {
   state: { error: unknown } = { error: null };
   static getDerivedStateFromError(error: unknown) {
     return { error };
@@ -17,7 +17,7 @@ class LoadBoundary extends Component<{ children: ReactNode; onClose: () => void 
     if (error === null) return this.props.children;
     if (!isChunkLoadError(error)) throw error;
     return (
-      <SheetFrame title="Edit" onClose={this.props.onClose}>
+      <SheetFrame title={this.props.title} onClose={this.props.onClose}>
         <Notice tone="error">Couldn’t load. Check your connection, then reload the page.</Notice>
       </SheetFrame>
     );
@@ -25,9 +25,17 @@ class LoadBoundary extends Component<{ children: ReactNode; onClose: () => void 
 }
 
 /** A shell for lazy sheets (React.lazy), keeping them off visitor pages. Nothing shows while loading. */
-export default function LazySheet({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+export default function LazySheet({
+  children,
+  onClose,
+  title = 'Edit',
+}: {
+  children: ReactNode;
+  onClose: () => void;
+  title?: string;
+}) {
   return (
-    <LoadBoundary onClose={onClose}>
+    <LoadBoundary onClose={onClose} title={title}>
       <Suspense fallback={null}>{children}</Suspense>
     </LoadBoundary>
   );

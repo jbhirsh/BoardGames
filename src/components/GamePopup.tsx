@@ -7,7 +7,7 @@ import { PAGE_HUE, shiftHue } from '../utils/tint';
 import { useVersionPager } from '../hooks/useVersionPager';
 import { FROM_LIST } from '../utils/fromList';
 import { hasPlayPage, rulebookPath, rulesPathFor } from '../utils/rulebooks';
-import { useState } from 'react';
+import { lazy, useState } from 'react';
 import CardPopup, { popupHeadButtonClass } from './CardPopup';
 import DifficultyMeta from './DifficultyMeta';
 import { deckIconEdge, pageArt } from '../data/deckIcons';
@@ -16,9 +16,12 @@ import CardEditButton from './CardEditButton';
 import { fromGame } from '../utils/editTarget';
 import { ArrowRightIcon } from './TimerIcons';
 import { useAuth } from '../context/useAuth';
-import LogPlayFlow from './LogPlayFlow';
+import LazySheet from './LazySheet';
 import { coopOf, playGames } from '../utils/playGames';
 import { CalendarPlusIcon } from './PlayLogIcons';
+
+// The owner's play sheets load when she first opens one.
+const LogPlayFlow = lazy(() => import('./LogPlayFlow'));
 
 interface Props {
   game: Game;
@@ -102,11 +105,13 @@ export default function GamePopup({ game, shown, onClose }: Props) {
         onClose={onClose}
       />
       {logging && (
-        <LogPlayFlow
-          // The page it's turned to, or on a box of games' own page, which of the games inside it.
-          games={cur ? [{ gameId: game.slug, part: cur.slug, name, img: art, ...coopOf(game) }] : playGames([game])}
-          onClose={() => setLogging(false)}
-        />
+        <LazySheet title="Log a play" onClose={() => setLogging(false)}>
+          <LogPlayFlow
+            // The page it's turned to, or on a box of games' own page, which of the games inside it.
+            games={cur ? [{ gameId: game.slug, part: cur.slug, name, img: art, ...coopOf(game) }] : playGames([game])}
+            onClose={() => setLogging(false)}
+          />
+        </LazySheet>
       )}
     </>
   );

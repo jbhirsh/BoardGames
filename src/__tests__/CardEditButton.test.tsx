@@ -40,6 +40,8 @@ describe('CardEditButton', () => {
     expect(screen.getByRole('heading', { name: 'Edit cards', hidden: true })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Edit game', hidden: true })).toBeNull();
     expect(await screen.findByText('Not drafted')).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('dialog', { hidden: true }), { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
   });
 
   it('shows nothing to a visitor', () => {

@@ -54,10 +54,10 @@ function popup(game: Game, admin: boolean, shown?: string) {
 }
 
 describe('a game’s pop-up, for the owner', () => {
-  it('logs a play of the game from the calendar beside the ✕', () => {
+  it('logs a play of the game from the calendar beside the ✕', async () => {
     render(popup(AZUL, true));
     fireEvent.click(screen.getByLabelText('Log a play of Azul', { selector: 'button' }));
-    const sheet = screen.getByRole('dialog', { name: 'Log a play of Azul' });
+    const sheet = await screen.findByRole('dialog', { name: 'Log a play of Azul' });
     fireEvent.click(within(sheet).getByRole('button', { name: /^Who played/ }));
     const players = screen.getByRole('dialog', { name: 'Who played' });
     fireEvent.change(within(players).getAllByRole('textbox')[0], { target: { value: 'Jess' } });
@@ -71,10 +71,10 @@ describe('a game’s pop-up, for the owner', () => {
     expect(screen.queryByRole('dialog', { name: 'Log a play of Azul' })).toBeNull();
   });
 
-  it('logs the game inside a box that the pop-up is turned to', () => {
+  it('logs the game inside a box that the pop-up is turned to', async () => {
     render(popup(DECK, true, 'Hearts'));
     fireEvent.click(screen.getByRole('button', { name: 'Log a play of Hearts' }));
-    expect(screen.getByRole('dialog', { name: 'Log a play of Hearts' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Log a play of Hearts' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close Log a play' }));
     expect(screen.queryByRole('dialog', { name: 'Log a play of Hearts' })).toBeNull();
   });
@@ -82,17 +82,17 @@ describe('a game’s pop-up, for the owner', () => {
   it.each([
     ['a co-op game', 'coop', 1],
     ['any other game', 'party', 0],
-  ] as const)('asks how it ended for %s on a turned page', (_what, group, shown) => {
+  ] as const)('asks how it ended for %s on a turned page', async (_what, group, shown) => {
     render(popup({ ...DECK, group }, true, 'Hearts'));
     fireEvent.click(screen.getByRole('button', { name: 'Log a play of Hearts' }));
-    const sheet = screen.getByRole('dialog', { name: 'Log a play of Hearts' });
+    const sheet = await screen.findByRole('dialog', { name: 'Log a play of Hearts' });
     expect(within(sheet).queryAllByRole('radio', { name: 'We lost' })).toHaveLength(shown);
   });
 
-  it('asks which game inside a box of games, on the box’s own page', () => {
+  it('asks which game inside a box of games, on the box’s own page', async () => {
     render(popup(DECK, true));
     fireEvent.click(screen.getByRole('button', { name: /^Log a play of/ }));
-    const picker = screen.getByRole('dialog', { name: 'Log a play' });
+    const picker = await screen.findByRole('dialog', { name: 'Log a play' });
     expect(within(picker).getByRole('button', { name: 'Hearts' })).toBeInTheDocument();
     expect(within(picker).queryByRole('button', { name: DECK.name })).toBeNull();
     fireEvent.click(within(picker).getByRole('button', { name: 'Hearts' }));

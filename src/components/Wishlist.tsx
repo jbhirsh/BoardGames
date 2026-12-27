@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { createElement, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import type { WishlistItem } from '../data/types';
 import { WISHLIST_TYPES, WISHLIST_TYPE_ORDER } from '../data/keywords';
 import WishlistCard from './WishlistCard';
@@ -9,7 +9,6 @@ import CollectionToggle from './CollectionToggle';
 import ViewToggle from './ViewToggle';
 import ViewFlip from './ViewFlip';
 import NoResults from './NoResults';
-import AdminPanel from './AdminPanel';
 import Notice from './Notice';
 import VoteNotices from './VoteNotices';
 import { VoteFailureContext } from '../context/voteFailureContextValue';
@@ -17,6 +16,7 @@ import { LoadingCards } from './LoadingList';
 import { useFilterResults } from '../context/useFilter';
 import { useFilteredWishlist } from '../context/useFilteredWishlist';
 import { useAuth } from '../context/useAuth';
+import { AuthContext } from '../context/authContextValue';
 import { useWishlistItems } from '../context/useWishlistItems';
 import { useWishlistVotes } from '../hooks/useWishlistVotes';
 import { useKeepSectionInView } from '../hooks/useKeepSectionInView';
@@ -114,7 +114,8 @@ function WishlistBody({
   isPhone: boolean;
 }) {
   const { state } = useFilterResults();
-  const { admin } = useAuth();
+  const auth = useAuth();
+  const ownerPanel = useOwnerPanel(auth.admin);
   // The votes hook needs a fixed id set, so this body mounts after suggestions load.
   const ids = useMemo(() => items.map((w) => w.id), [items]);
   const { counts, myVotes, toggle, loaded, loadFailed, reload, failedVote, retryVote, dismissVote } =
@@ -175,8 +176,9 @@ function WishlistBody({
     ));
 
   return (
-    <>
-      {admin && <AdminPanel />}
+    // The pencils wait for the panel's code, so it can't push them down after they show.
+    <AuthContext.Provider value={auth.admin && !ownerPanel ? { ...auth, admin: false } : auth}>
+      {ownerPanel}
       <VoteNotices
         floating
         loadFailed={loadFailed}
@@ -211,6 +213,21 @@ function WishlistBody({
         )}
         <SuggestForm />
       </VoteFailureContext.Provider>
-    </>
+    </AuthContext.Provider>
   );
 }
+
+/** The owner's panel, once its code is in: no visitor loads it. Null until then. */
+function useOwnerPanel(admin: boolean): ReactNode {
+  const [loaded, setLoaded] = useState<{ Panel: ComponentType } | null>(null);
+  useEffect(() => {
+    if (!admin) return;
+    void import('./AdminPanel').then(
+      (module) => setLoaded({ Panel: module.default }),
+      () => setLoaded({ Panel: AdminPanelUnloaded }),
+    );
+  }, [admin]);
+  return admin && loaded ? createElement(loaded.Panel) : null;
+}
+
+const AdminPanelUnloaded = () => <Notice tone="error">Couldn’t load your tools. Reload the page to try again.</Notice>;
