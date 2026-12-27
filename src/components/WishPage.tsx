@@ -31,8 +31,15 @@ import {
   tagsClass,
 } from './sharedClasses';
 import { voteLabel } from '../utils/voteLabel';
+import { reportRulebookFailure } from '../client/loadFailures';
+import { outOfReach } from '../pdfjs/saved';
 
 const PdfReader = lazy(() => import('./PdfReader'));
+
+/** Reports a rulebook the reader couldn't show, as the rules page does. */
+function reportFailure(pdf: string) {
+  void outOfReach(pdf).then((unreachable) => reportRulebookFailure(pdf, !unreachable));
+}
 
 /** A wishlist game's rulebooks: its own first, then its further ones. */
 function wishBooks(item: WishlistItem) {
@@ -152,7 +159,7 @@ function WishPageFor({ item, pages }: { item: WishlistItem; pages: readonly Wish
             </div>
           )}
           <Suspense fallback={<p className="text-center text-[14px] text-text2">Loading the rulebook…</p>}>
-            <PdfReader key={book.pdf} src={book.pdf} title={`${item.name} rules`} />
+            <PdfReader key={book.pdf} src={book.pdf} title={`${item.name} rules`} onFail={reportFailure} />
           </Suspense>
         </section>
       )}

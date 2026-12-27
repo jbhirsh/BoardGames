@@ -8,12 +8,33 @@ import { FilterProvider } from '../context/FilterContext';
 import { AuthContext } from '../context/authContextValue';
 import { gamesAnswer, suggested, WISHLIST } from './helpers/wishlist';
 import { stubGraphql } from './helpers/graphqlFetch';
+import { captureMessage } from '../client/sentry';
 
-vi.mock('../components/PdfReader', () => ({
-  default: ({ src, title }: { src: string; title: string }) => (
-    <div data-testid="reader" data-src={src} aria-label={title} />
-  ),
+// This one says it has failed when a test sets `reader.fails`.
+const reader = vi.hoisted(() => ({ fails: false }));
+vi.mock('../client/sentry', async (actual) => ({
+  ...(await actual<typeof import('../client/sentry')>()),
+  captureMessage: vi.fn(),
 }));
+vi.mock('../components/PdfReader', async () => {
+  const { useEffect } = await import('react');
+  return {
+    default: function PdfReader({
+      src,
+      title,
+      onFail,
+    }: {
+      src: string;
+      title: string;
+      onFail?: (src: string) => void;
+    }) {
+      useEffect(() => {
+        if (reader.fails) onFail?.(src);
+      }, [src, onFail]);
+      return <div data-testid="reader" data-src={src} aria-label={title} />;
+    },
+  };
+});
 
 const item = WISHLIST.find((w) => w.id === 'splendor')!;
 
@@ -59,6 +80,21 @@ describe('WishPage', () => {
     localStorage.setItem('wishlist:anonId', 'anon-testtest');
   });
   afterEach(() => vi.restoreAllMocks());
+
+  it('reports a rulebook that fails to load', async () => {
+    const book = { key: 'sug-1', sub: null, slug: null, label: null, url: '/rules/sug-1.pdf' };
+    stubApi({}, [], [suggested({ rulebooks: [book] })]);
+    reader.fails = true;
+    renderPage('sug-1');
+    await waitFor(() =>
+      expect(captureMessage).toHaveBeenCalledWith(
+        'Rulebook failed to load',
+        // The stub answers no request for the file, so the page finds it out of reach.
+        expect.objectContaining({ tags: { reached: 'false' }, extra: { path: '/rules/sug-1.pdf' } }),
+      ),
+    );
+    reader.fails = false;
+  });
 
   it('shows its keywords as plain pills, as the pop-up does, not as filter buttons', async () => {
     stubApi();
