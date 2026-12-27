@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, within, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import '../components/AdminPanel';
 import Wishlist from '../components/Wishlist';
 import { FilterProvider } from '../context/FilterContext';
 import { WishlistProvider } from '../context/WishlistContext';
@@ -446,6 +447,15 @@ describe('Wishlist', () => {
     expect(await screen.findByRole('form', { name: 'Suggest a game' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Owner tools' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument();
+  });
+
+  // The panel's module is imported by the file, so no wait here includes loading it. One entry and
+  // label queries keep the page quick to search on a busy machine.
+  it("shows the owner's pencils only with the panel above them, so nothing jumps", async () => {
+    mockVotes({}, [], [{ id: 'sug-abc123', game: 'Root', name: 'Alex', note: '' }]);
+    renderWishlist('/?c=want&q=root', false, true);
+    expect(await screen.findByLabelText('Edit Root')).toBeInTheDocument();
+    expect(screen.getByLabelText('Owner tools')).toBeInTheDocument();
   });
 
   it("shows the owner tools and every entry's controls when signed in", async () => {

@@ -96,7 +96,11 @@ import {
 // The page draws the rulebook itself, searchable: phones can't show embedded PDFs (Android Chrome
 // nothing, iOS Safari page one). Desktop viewers can't reliably jump or mark cited pages. pdf.js is
 // large, so it loads with this page.
-const PdfReader = lazy(() => import('./PdfReader'));
+// Asked for with the page's own code, not after the games answer, as every book here needs it.
+const loadReader = () => import('./PdfReader');
+const PdfReader = lazy(loadReader);
+// A failure is the reader's to report, when it asks again.
+loadReader().catch(() => {});
 
 // Shown for an unshowable rulebook (CANT_SHOW; links above still work), or an unsaved one offline
 // (links gone). Opening with signal saves it, except large ones or data saver, which need Save for
