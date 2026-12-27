@@ -92,29 +92,29 @@ export function useSheetDismiss(onClose: SheetClose, { animated = true, drag: dr
   const ref = useModalSheet(animated ? animClose : onClose);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
-  const move = (dy: number) => {
-    const el = panelRef.current;
-    if (!el || leaving.current) return;
-    el.style.animation = 'none';
-    el.style.transition = 'none';
-    el.style.transform = `translateY(${Math.max(0, dy)}px)`;
-  };
-  const release = () => {
-    const d = drag.current;
-    drag.current = null;
-    const el = panelRef.current;
-    if (!d || !el || leaving.current) return;
-    const fast = d.dy / Math.max(1, performance.now() - d.t) > FLICK_SPEED;
-    if (d.dy > CLOSE_DISTANCE || (fast && d.dy > 30)) {
-      leave(el, 'ease-out');
-    } else {
-      el.style.transition = 'transform .2s ease-out';
-      el.style.transform = '';
-    }
-  };
   useEffect(() => {
     const el = panelRef.current;
     if (!el || !draggable) return;
+    const move = (dy: number) => {
+      const el = panelRef.current;
+      if (!el || leaving.current) return;
+      el.style.animation = 'none';
+      el.style.transition = 'none';
+      el.style.transform = `translateY(${Math.max(0, dy)}px)`;
+    };
+    const release = () => {
+      const d = drag.current;
+      drag.current = null;
+      const el = panelRef.current;
+      if (!d || !el || leaving.current) return;
+      const fast = d.dy / Math.max(1, performance.now() - d.t) > FLICK_SPEED;
+      if (d.dy > CLOSE_DISTANCE || (fast && d.dy > 30)) {
+        leave(el, 'ease-out');
+      } else {
+        el.style.transition = 'transform .2s ease-out';
+        el.style.transform = '';
+      }
+    };
     const scroller = el.querySelector<HTMLElement>('[data-sheet-scroll]');
     let on = false;
     const start = (e: TouchEvent) => {
@@ -151,7 +151,7 @@ export function useSheetDismiss(onClose: SheetClose, { animated = true, drag: dr
       el.removeEventListener('touchend', end);
       el.removeEventListener('touchcancel', end);
     };
-  }, [draggable]);
+  }, [draggable, leave]);
 
   return {
     modalRef: ref,
