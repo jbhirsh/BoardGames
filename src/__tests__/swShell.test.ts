@@ -794,6 +794,22 @@ describe('saveRulebook', () => {
   });
 });
 
+describe('saveRulebook', () => {
+  it('marks a copy with the hash named before it was fetched, so a newer answer prunes it', async () => {
+    const fake = new FakeCaches();
+    online(fake, A);
+    let hash = 'old';
+    const named = async () => ({ ...FILES, rulebooks: { [`${ORIGIN}/rules/azul.pdf`]: hash } });
+    const fetcher = async () => {
+      hash = 'new';
+      return new Response('%PDF-old');
+    };
+    await saveRulebook('/rules/azul.pdf', A, storage(fake), fetcher, named, ORIGIN, async () => {});
+    const copy = await (await fake.open(RULEBOOKS)).match('/rules/azul.pdf');
+    expect(copy?.headers.get(RULEBOOK_VERSION)).toBe('old');
+  });
+});
+
 describe('saver', () => {
   /** A saver over a network whose rulebook fetches wait until `release`d. */
   function setUp(answer: () => Response = () => new Response('%PDF')) {

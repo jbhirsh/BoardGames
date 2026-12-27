@@ -18,14 +18,21 @@ function make(): AudioContext | null {
   } catch {
     context = null;
   }
+  // A locked phone interrupts the engine, and a timer ending later has no tap to restart it with.
+  if (context) document.addEventListener('visibilitychange', () => void wake(context!)?.catch(() => {}));
   return context;
+}
+
+/** Resumes a stopped engine: 'suspended', or iOS's 'interrupted' after a lock. */
+function wake(ctx: AudioContext): Promise<void> | null {
+  return ctx.state === 'running' || ctx.state === 'closed' ? null : ctx.resume();
 }
 
 /** Call from a tap: starts (or resumes) the audio engine. Returns whether sound can play. */
 export function unlockSound(): boolean {
   const ctx = make();
   if (!ctx) return false;
-  if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+  void wake(ctx)?.catch(() => {});
   return ctx.state !== 'closed';
 }
 
@@ -36,7 +43,8 @@ export function unlockSound(): boolean {
 export function tapFanfare(): void {
   const ctx = make();
   if (!ctx) return;
-  if (ctx.state === 'suspended') void ctx.resume().then(playFanfare, () => {});
+  const woken = wake(ctx);
+  if (woken) void woken.then(playFanfare, () => {});
   else playFanfare();
 }
 
