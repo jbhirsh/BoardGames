@@ -22,6 +22,9 @@ interface Ask {
   fresh: boolean;
 }
 
+/** Whether the answer has a collection this build can read. */
+const readable = (data: Answer | null): boolean => !!data?.collection && knownStatuses(data.collection);
+
 /**
  * The app-wide games query: wishlist, collection and BGG info. `reload()` after owner changes;
  * again on `controllerchange`, so first visits save offline. A failed first ask or collection-less
@@ -30,7 +33,11 @@ interface Ask {
 export function GamesProvider({ children }: { children: ReactNode }) {
   const [answer, setAnswer] = useState<{ data: Answer | null; loaded: boolean }>({ data: null, loaded: false });
   const [ask, setAsk] = useState<Ask>({ n: 0, fresh: false });
-  const reload = useCallback(() => setAsk((a) => ({ n: a.n + 1, fresh: true })), []);
+  const reload = useCallback(() => {
+    // Asking again after a failure reads as loading, so that Try again is seen to work.
+    setAnswer((last) => (readable(last.data) ? last : { ...last, loaded: false }));
+    setAsk((a) => ({ n: a.n + 1, fresh: true }));
+  }, []);
 
   useEffect(() => {
     const worker = navigator.serviceWorker as ServiceWorkerContainer | undefined;
@@ -53,8 +60,7 @@ export function GamesProvider({ children }: { children: ReactNode }) {
   const value = useMemo(() => {
     const bgg = indexBgg(answer.data?.bgg ?? []);
     // A status this build doesn't know makes the whole answer unreadable, not a shorter list.
-    const answered =
-      answer.data?.collection && knownStatuses(answer.data.collection) ? answer.data.collection : undefined;
+    const answered = readable(answer.data) ? answer.data?.collection : undefined;
     const { shelf, comingSoon } = readCollection(answered ?? []);
     let collectionStatus: CollectionStatus = 'loading';
     if (answer.loaded) collectionStatus = answered ? 'loaded' : 'failed';
