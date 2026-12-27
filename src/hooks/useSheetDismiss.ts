@@ -27,17 +27,29 @@ const fadeBackdrop = (el: HTMLElement) => {
   backdrop.style.opacity = '0';
 };
 
+/** Brings back a sheet that was sent away but refused to close. */
+const bringBack = (el: HTMLElement) => {
+  el.style.transition = 'transform .2s ease-out, opacity .2s ease-out';
+  el.style.transform = '';
+  el.style.opacity = '';
+  const backdrop = el.previousElementSibling as HTMLElement | null;
+  if (backdrop) backdrop.style.opacity = '';
+};
+
+/** `false` says the sheet stays open (a save running, or it asks first). */
+export type SheetClose = () => boolean | void;
+
 /** A press on one of these is the control's own, never the start of a drag of the sheet. */
 const NOT_A_GRAB =
   'a,button,input,textarea,select,label,summary,[role=button],[role=radio],[role=checkbox],[contenteditable]';
 
 /**
- * Shared manual dismissal (CardPopup, SheetFrame): swipe down, tap or Escape animate before
- * `onClose`. Mouse drags and wheel never close. `animated: false`: taps and Escape close instantly.
- * `drag: false` for self-scrolling sheets. Spread handlers on the panel; scroller takes
- * `scrollRef`, `data-sheet-scroll`; handle `data-sheet-grab`.
+ * Manual dismissal for CardPopup and SheetFrame: a swipe animates, then calls `onClose`. So do taps and Escape,
+ * unless `animated: false`. A `false` from `onClose` keeps the sheet.
  */
-export function useSheetDismiss(onClose: () => void, { animated = true, drag: draggable = true } = {}) {
+export function useSheetDismiss(onClose: SheetClose, { animated = true, drag: draggable = true } = {}) {
+  // `drag: false` turns swiping off. The scroller takes `scrollRef` and `data-sheet-scroll`, the handle
+  // `data-sheet-grab`.
   const panelRef = useRef<HTMLDivElement | null>(null);
   const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
   const leaving = useRef(false);
@@ -49,11 +61,21 @@ export function useSheetDismiss(onClose: () => void, { animated = true, drag: dr
   useEffect(() => {
     closeRef.current = onClose;
   });
-  const leave = useCallback((el: HTMLElement, ease: 'ease-in' | 'ease-out') => {
-    leaving.current = true;
-    sendAway(el, ease);
-    guard.current = setTimeout(() => closeRef.current(), LEAVE_GUARD);
+  // The end of the way out: a sheet that refuses to close comes back.
+  const finish = useCallback((el: HTMLElement) => {
+    clearTimeout(guard.current);
+    if (closeRef.current() !== false) return;
+    leaving.current = false;
+    bringBack(el);
   }, []);
+  const leave = useCallback(
+    (el: HTMLElement, ease: 'ease-in' | 'ease-out') => {
+      leaving.current = true;
+      sendAway(el, ease);
+      guard.current = setTimeout(() => finish(el), LEAVE_GUARD);
+    },
+    [finish],
+  );
   // Fade the blurred backdrop before unmounting; removing it in one frame looked like a Safari
   // reload.
   const animClose = () => {
@@ -137,6 +159,6 @@ export function useSheetDismiss(onClose: () => void, { animated = true, drag: dr
     scrollRef,
     animClose,
     onTransitionEnd: (e: { target: EventTarget; currentTarget: EventTarget }) =>
-      leaving.current && e.target === e.currentTarget && (clearTimeout(guard.current), onClose()),
+      leaving.current && e.target === e.currentTarget && finish(e.currentTarget as HTMLElement),
   };
 }

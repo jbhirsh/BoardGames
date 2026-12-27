@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useSheetDismiss } from '../hooks/useSheetDismiss';
+import { useSheetDismiss, type SheetClose as CloseSheet } from '../hooks/useSheetDismiss';
 import Backdrop from './Backdrop';
 import { tapTargetClass } from './sharedClasses';
 
@@ -13,7 +13,8 @@ interface Props {
   icon?: ReactNode;
   /** A quieter 16px heading, like desktop Ask AI, for conversational sheets. */
   quietTitle?: boolean;
-  onClose: () => void;
+  /** Closes the sheet; `false` keeps it open. */
+  onClose: CloseSheet;
   /** A short note beside the ✕ in the header (a count). */
   aside?: ReactNode;
   /** Pinned under the scrolling body (Done, Save and the like). */
