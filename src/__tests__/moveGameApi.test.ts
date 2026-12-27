@@ -18,7 +18,7 @@ import { ApiError } from '../../api/_resolvers/errors';
 import { listGames } from '../../api/_resolvers/games';
 import { moveGame } from '../../api/_resolvers/moves';
 import { removeGame } from '../../api/_resolvers/removal';
-import { editGame } from '../../api/_resolvers/suggestions';
+import { editGame } from '../../api/_resolvers/editGame';
 import { castVote } from '../../api/_resolvers/votes';
 import { OWNER_COOKIE, testApi, type TestApi } from './helpers/api';
 import { importCollection } from './helpers/importCollection';

@@ -3,12 +3,13 @@
 // query (approvedCards), as they are bulky and the list draws without them. Every caller gets the same,
 // cacheable over GET. No rate limit, which would add a write per load.
 
+import type { SuggestionsDeps } from './deps.js';
 import { asc, eq, inArray } from 'drizzle-orm';
 import { bggInfo, gameCards, games, ownerAwards, rulebooks, subGames } from '../_db/schema.js';
 import type { CollectionGame } from '../_db/collectionRules.js';
 import type { Honour } from '../_lib/bgg.js';
 import { blobUrl, storedRulebookPath, type BlobBase } from '../_lib/blobFiles.js';
-import { wishlistOf, wishlistReads, type SuggestionsDeps, type WishlistGame } from './suggestions.js';
+import { wishlistOf, wishlistReads, type WishlistGame } from './suggestions.js';
 
 interface BggView {
   bggId: number;

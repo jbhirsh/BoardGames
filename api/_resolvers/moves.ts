@@ -3,6 +3,7 @@
 // null fails the games query for everyone. Each move is one conditional UPDATE, so double taps
 // move once (else 409). Votes stay.
 
+import type { SuggestionsDeps } from './deps.js';
 import { and, eq, gt, isNotNull, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { COLLECTION_GROUPS } from '../_db/collectionRules.js';
@@ -16,7 +17,7 @@ import { ARRIVING_MAX } from '../_lib/limits.js';
 import { parseArrives } from '../_lib/arrives.js';
 import { inferGroup } from '../_lib/section.js';
 import { ApiError } from './errors.js';
-import { loadGame, PLACES, type SuggestionsDeps } from './suggestions.js';
+import { loadGame, PLACES } from './gameDetails.js';
 
 type GameRowType = typeof games.$inferSelect;
 type MoveTarget = 'arriving' | 'owned';

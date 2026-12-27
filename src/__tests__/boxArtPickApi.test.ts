@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { SuggestionsDeps } from '../../api/_resolvers/deps';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Reports go through reportError: spied here, still the real one.
@@ -13,13 +14,9 @@ import { ArtFailure, type ArtDeps } from '../../api/_lib/boxArt';
 import type { Cover, CoversResult } from '../../api/_lib/editions';
 import { reportError } from '../../api/_lib/sentry';
 import { ApiError } from '../../api/_resolvers/errors';
-import {
-  addGame,
-  boxArtCovers,
-  decideSuggestion,
-  editGame,
-  type SuggestionsDeps,
-} from '../../api/_resolvers/suggestions';
+import { addGame, decideSuggestion } from '../../api/_resolvers/suggestions';
+import { boxArtCovers } from '../../api/_resolvers/lookups';
+import { editGame } from '../../api/_resolvers/editGame';
 import { curated, pendingRow, seed } from './helpers/rows';
 import { testDb, type TestDb } from './helpers/testDb';
 
