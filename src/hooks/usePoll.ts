@@ -124,9 +124,18 @@ export function usePoll(pollId: string) {
     [mine, write],
   );
 
+  // Each Try again clears the failure first, so that the page shows it is at work.
   const retry = useCallback(() => {
-    if (failed) write(failed);
+    if (!failed) return;
+    setFailed(null);
+    setMessage(null);
+    write(failed);
   }, [failed, write]);
+
+  const reload = useCallback(() => {
+    setStatus((was) => (was === 'ready' ? was : 'loading'));
+    return read();
+  }, [read]);
 
   /** Adds a found game under a first name; answers an error message, or null. */
   const addGame = useCallback(
@@ -150,6 +159,6 @@ export function usePoll(pollId: string) {
     rename,
     retry,
     addGame,
-    reload: read,
+    reload,
   };
 }
