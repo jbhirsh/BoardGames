@@ -144,7 +144,7 @@ tests.
   visual review compares. They cover every page on a desktop and an iPhone, in both themes.
 
   It is a commit status, set by a run that E2E's
-  first job starts. So the seven machines that take them show no rows on the PR. While they run, its
+  first job starts. So the eight jobs that search the app and take them show no rows on the PR. While they run, its
   description counts each part's progress. It also fails on a layout lint finding on a screen
   `e2e/visual.spec.ts` or `e2e/coverage/coverage.spec.ts` shoots. A desktop screen is held to every
   rule, but to none of the harder conditions (`e2e/layout-check.ts`).
