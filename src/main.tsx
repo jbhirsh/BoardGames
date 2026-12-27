@@ -26,6 +26,7 @@ import { appRoutes } from './routes';
 import { askGamesEarly } from './client/gamesQuery';
 import { captureException } from './client/sentry';
 import { reportWorkerFailures } from './client/swFailures';
+import { reportArtFailures } from './client/loadFailures';
 import { opensFirstPlayer, opensRulesPage, opensScorePad, opensTimer } from './utils/subPages';
 
 // The app's entry: error reporting (./startSentry), then the router from routes.ts. Home and
@@ -142,6 +143,9 @@ const router = createBrowserRouter(
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', reportWorkerFailures);
 }
+
+// Box art that fails to load reaches Sentry too, from the first picture on.
+reportArtFailures();
 
 // React's self-recovered errors reach Sentry too (#358).
 createRoot(document.getElementById('root')!, {

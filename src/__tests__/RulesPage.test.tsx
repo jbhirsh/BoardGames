@@ -17,6 +17,7 @@ import { SHELF } from './helpers/collection';
 import { TABBED } from './helpers/tabbed';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { readCards } from '../data/gameCards';
+import { captureMessage } from '../client/sentry';
 
 /** The Download PDF link's name: its words, then its size once known. */
 const DOWNLOAD = /^Download PDF( \d+(\.\d)? [KM]B)?$/;
@@ -32,6 +33,10 @@ const reader = vi.hoisted(() => ({
   broken: 'vampire' as string | null,
   // Each reader's way to say it failed, for a test that has one fail late.
   failers: [] as Array<{ src: string; fail: () => void }>,
+}));
+vi.mock('../client/sentry', async (actual) => ({
+  ...(await actual<typeof import('../client/sentry')>()),
+  captureMessage: vi.fn(),
 }));
 vi.mock('../components/PdfReader', async () => {
   const { useEffect } = await import('react');
@@ -808,6 +813,19 @@ describe("RulesPage's reader", () => {
     renderAt('/rules/azul');
     openSetup();
     expect(screen.queryByRole('link', { name: 'Pick a player' })).not.toBeInTheDocument();
+  });
+
+  it('reports a rulebook its reader cannot show, so an outage is noticed', async () => {
+    headWith({}, false);
+    reader.fails = true;
+    renderAt('/rules/azul');
+    await vi.waitFor(() =>
+      expect(captureMessage).toHaveBeenCalledWith(
+        'Rulebook failed to load',
+        expect.objectContaining({ extra: { path: '/rules/azul.pdf' } }),
+      ),
+    );
+    reader.fails = false;
   });
 
   it('cancels the size request when the page goes away', async () => {
