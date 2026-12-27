@@ -15,6 +15,7 @@ import ActiveTags from './components/ActiveTags';
 import GameCollection from './components/GameCollection';
 import Wishlist from './components/Wishlist';
 import PhoneNav from './components/PhoneNav';
+import RouteAnnouncer from './components/RouteAnnouncer';
 import InstantRouteScroll from './components/InstantRouteScroll';
 import { Analytics } from '@vercel/analytics/react';
 import { withoutToken } from './utils/emailedLinks';
@@ -76,6 +77,7 @@ export default function App() {
         <FilterProvider>
           <InstantRouteScroll />
           <ScrollRestoration />
+          <RouteAnnouncer />
           {/* The page's one main landmark, which takes no box of its own: each page lays itself out. */}
           <main className="contents">
             <Outlet />

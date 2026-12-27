@@ -79,6 +79,7 @@ function WishPageFor({ item, pages }: { item: WishlistItem; pages: readonly Wish
   const book = books[shown];
   return (
     <>
+      <title>{`${item.name} · The Game Room`}</title>
       <PageHeader
         title={item.name}
         titleTag={item.expands && <KindTag>{item.expandsKind ?? 'expansion'}</KindTag>}
