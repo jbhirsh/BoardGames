@@ -351,10 +351,11 @@ test("on a wider screen, an open game's awards sit side by side", async ({ page 
     .filter({ hasText: 'Spiel des Jahres' })
     .getByRole('listitem');
   await expect(wins.nth(1)).toBeVisible();
-  // Both boxes from one frame: the row is still opening.
+  // Layout positions, not boxes on screen. The pop-up is still scaling in, and WebKit moves it
+  // even between two reads in one script.
   const [first, second] = await wins.evaluateAll((items) =>
-    items.slice(0, 2).map((item) => {
-      const { x, y, width } = item.getBoundingClientRect();
+    (items as HTMLElement[]).slice(0, 2).map((item) => {
+      const { offsetTop: y, offsetLeft: x, offsetWidth: width } = item;
       return { x, y, width };
     }),
   );
