@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { useParams, useLocation, useNavigate, Link, Navigate, type Location } from 'react-router';
 import { useGames } from '../context/useGames';
+import { reportRulebookFailure } from '../client/loadFailures';
 import { useItemFilter } from '../context/useFilter';
 import { focusTarget } from '../client/focus';
 import { useSetupCard } from '../hooks/useSetupCard';
@@ -346,9 +347,10 @@ function RulesPageFor() {
       // This failure, and not one after it, is what the answer is for.
       const mine = { pdf };
       setFailure(mine);
-      void outOfReach(pdf, () => reached(pdf, attempt)).then((unreachable) =>
-        setFailure((f) => (f === mine ? { pdf, unreachable } : f)),
-      );
+      void outOfReach(pdf, () => reached(pdf, attempt)).then((unreachable) => {
+        reportRulebookFailure(pdf, !unreachable);
+        setFailure((f) => (f === mine ? { pdf, unreachable } : f));
+      });
     },
     [reached, attempt],
   );
