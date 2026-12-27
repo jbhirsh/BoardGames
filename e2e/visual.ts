@@ -1478,6 +1478,14 @@ group('MORE', [
     },
   },
   {
+    name: 'wish-failed',
+    open: async (page) => {
+      await gamesFail(page);
+      await page.goto('/wish/splendor');
+      await page.getByRole('alert').waitFor();
+    },
+  },
+  {
     name: 'wishlist-grid',
     open: async (page) => {
       await page.goto('/?c=want&v=grid');
