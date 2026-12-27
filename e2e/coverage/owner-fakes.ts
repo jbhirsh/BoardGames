@@ -99,6 +99,8 @@ async function stubs(page: Page): Promise<void> {
   await hers('PreviewGame', () => ({ previewGame: { outcome: 'NO_MATCH', details: null, matches: [] } }));
   await hers('PublishWriteUp', () => ({ publishWriteUp: LOST_CITIES_DRAFT.map(({ heading, body }) => ({ heading, body })) }));
   await hers('StartFillIn', () => ({ startFillIn: NO_RUN }));
+  // The crawl presses Approve on 7 Wonders' found rulebook too.
+  await hers('ApproveRulebook', () => ({ approveRulebook: NO_RUN }));
   await hers('TurnDownRulebook', () => ({ turnDownRulebook: NO_RUN }));
   // The poll she starts opens its page.
   await hers('CreatePoll', () => ({ createPoll: { id: POLL.id } }));
