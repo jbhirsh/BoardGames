@@ -18,9 +18,9 @@ vi.mock('../components/ConfirmSheet', () => ({
 }));
 
 const SRC = { sources: [{ book: 1, page: 3, quote: 'first to 15 points wins the game' }] };
-const COUNT_KEY = 'gameroom:setup:azul:players';
+const COUNT_KEY = 'gameroom:setup:uno:players';
 const setup = (counts: number[]) => ({
-  gameId: 'azul',
+  gameId: 'uno',
   kind: 'setup',
   body: JSON.stringify({
     counts,
@@ -29,11 +29,11 @@ const setup = (counts: number[]) => ({
   }),
 });
 const scoring = {
-  gameId: 'azul',
+  gameId: 'uno',
   kind: 'scoring',
   body: JSON.stringify({ rules: [{ id: 'end', text: 'First to **15** wins', outcome: 'win', ...SRC }] }),
 };
-const calc = (body: object) => ({ gameId: 'azul', kind: 'calculator', body: JSON.stringify(body) });
+const calc = (body: object) => ({ gameId: 'uno', kind: 'calculator', body: JSON.stringify(body) });
 const board = {
   type: 'scoreboard',
   target: 10,
@@ -77,7 +77,7 @@ const hands = (over: object = {}) => ({
 const open = (rows: ReturnType<typeof calc>[], filter: number | null = null) => {
   const page = (
     <CollectionFixture cards={readCards(rows)}>
-      <MemoryRouter initialEntries={['/score/azul']}>
+      <MemoryRouter initialEntries={['/score/uno']}>
         <Routes>
           <Route path="/score/:slug" element={<ScoreCalculatorPage />} />
         </Routes>
@@ -180,7 +180,7 @@ describe('a categories card', () => {
     expect(screen.getAllByRole('button', { name: /^Player 1: / })).toHaveLength(2);
     expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Player 1: Play/ }));
-    expect(JSON.parse(localStorage.getItem('gameroom:score:azul')!)).toMatchObject({
+    expect(JSON.parse(localStorage.getItem('gameroom:score:uno')!)).toMatchObject({
       won: [
         [true, false],
         [false, false],
@@ -200,7 +200,7 @@ describe('a hands card', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add hand 1' }));
     const table = within(screen.getByRole('table'));
     expect(table.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Hand', 'Reds', 'Blues']);
-    expect(JSON.parse(localStorage.getItem('gameroom:score:card:azul')!)).toEqual({
+    expect(JSON.parse(localStorage.getItem('gameroom:score:card:uno')!)).toEqual({
       names: ['Reds', 'Blues'],
       rounds: [{ hand: { won: 0 }, seats: [] }],
       started: true,
@@ -245,7 +245,7 @@ describe('the other cards draw no hands pad', () => {
 describe('a scoring rule’s chip', () => {
   it('is left off for a source in a book the game’s page does not hold', () => {
     const far = {
-      gameId: 'azul',
+      gameId: 'uno',
       kind: 'scoring',
       body: JSON.stringify({
         rules: [

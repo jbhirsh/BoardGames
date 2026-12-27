@@ -62,6 +62,8 @@ export const numberInputClass = `${inputClass} ${numberClass} px-2.5`;
  * ch.
  */
 export const fieldClass = `sc-field block w-[5.5em] overflow-hidden text-center text-[16px] leading-[normal] whitespace-nowrap ${boxFrameClass} focus-within:border-blue focus-within:shadow-[0_0_0_3px_var(--color-blue-bg2)]`;
+/** A worked-out box (LockedField): a field's frame, but it grows with its text rather than hiding it. */
+export const lockedClass = `sc-field min-w-[5.5em] text-center text-[16px] leading-[normal] whitespace-nowrap ${boxFrameClass}`;
 /** The input inside a field (fieldClass). */
 export const fieldInputClass = `${numberClass} ${boxTextClass} -mx-(--reach) min-h-10 w-[calc(var(--chars,1)*1ch+2*var(--reach))] px-(--reach) tabular-nums [--reach:6em] [transition:border-color_0.15s,box-shadow_0.15s] supports-[field-sizing:content]:field-sizing-content supports-[field-sizing:content]:w-auto`;
 

@@ -282,11 +282,20 @@ describe('what the site has', () => {
   });
 
   it('is held to the site’s own score pads and word checker', () => {
-    // Written again, as the script can't load src: games with code or score-card pads, or deck games. Analyze Me's and
-    // Dungeon Crawler Carl's pads await one graded eval run for all new pads (Jess, 2026-12-12).
-    const notYetListed = new Set(['analyze-me', 'dungeon-crawler-carl-unstoppable']);
+    // Written again, as the script can't load src: games with code or score-card pads, or deck games.
+    // The pads left out here await one graded eval run for all new pads (Jess, 2026-12-12).
+    const notYetListed = new Set([
+      'analyze-me',
+      'dungeon-crawler-carl-unstoppable',
+      'arkham-horror-remastered',
+      'azul',
+      'taco-vs-burrito',
+      'catan',
+    ]);
     const carded = SCORE_PAD_CARDS.map((c) => c.gameId.split('.')[0]!);
-    const padded = new Set([...SCORE_PAD_KEYS, ...carded].filter((game) => !notYetListed.has(game)));
+    const padded = new Set(
+      [...SCORE_PAD_KEYS.map((key) => key.split('/')[0]!), ...carded].filter((game) => !notYetListed.has(game)),
+    );
     expect(new Set(Object.keys(PAD_GAMES))).toEqual(new Set([...padded, WORD_CHECKER_GAME]));
   });
 });

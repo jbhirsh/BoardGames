@@ -83,8 +83,29 @@ test('Next passes the phone round the table and ends on the results', async ({ p
   await expect(total.getByRole('cell')).toHaveText(['6', '9']);
 });
 
-test('a game with no score calculator shows the not-found page', async ({ page }) => {
+test("Catan's pad keeps score as the table builds, and crowns the winner", async ({ page }) => {
   await page.goto('/score/catan');
+  await page.getByRole('button', { name: 'Start' }).click();
+  const tray = page.getByRole('region', { name: 'Player 1’s points' });
+  await expect(tray).toContainText('2 of 10');
+  await page.getByRole('button', { name: 'Add a city for Player 1' }).click();
+  await expect(tray).toContainText('3 of 10');
+  await page.getByRole('button', { name: 'Undo: Player 1 upgraded to a city' }).click();
+  await expect(tray).toContainText('2 of 10');
+
+  await page.getByRole('button', { name: /^Longest Road/ }).click();
+  await page.getByRole('button', { name: /^Largest Army/ }).click();
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Add a card for Player 1' }).click();
+  // Named by its region: the header has a status of its own while the games load.
+  const result = page.getByRole('region', { name: 'Result' });
+  await expect(result).toContainText('Player 1 rules the island');
+  // The game survives a reload.
+  await page.reload();
+  await expect(result).toContainText('Player 1 rules the island');
+});
+
+test('a game with no score calculator shows the not-found page', async ({ page }) => {
+  await page.goto('/score/risk');
   await expect(page.getByRole('heading', { level: 1, name: 'No score calculator', exact: true })).toBeVisible();
   await expect(page.getByText("There's no score calculator for that game.")).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Score Calculator', exact: true })).toHaveCount(0);

@@ -1,7 +1,17 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { CalculatorJson, SheetCategoryJson } from '../data/gameCards';
-import { boardStanding, boardTarget, categoryPoints, sheetTotals } from '../utils/generatedPads';
+import { boardStanding, boardTarget } from '../utils/generatedPads';
+import { specFromSheet } from '../data/pads';
+import { fieldPoints, padTotals } from '../utils/pad';
+
+// A stored sheet card's sums, as the one pad works them out.
+type SheetCard = Extract<CalculatorJson, { type: 'sheet' }>;
+const spec = (card: SheetCard) => specFromSheet(card, 'card');
+const categoryPoints = (category: SheetCard['categories'][number], typed: string | undefined) =>
+  fieldPoints(spec({ type: 'sheet', direction: 'high', categories: [category] }).fields[0]!, typed);
+const sheetTotals = (card: SheetCard, values: Record<string, string>, holds: readonly string[] = []) =>
+  padTotals(spec(card), values, holds);
 
 // generatedPads.ts: scoreboard targets and standing, sheet points and held categories.
 

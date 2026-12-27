@@ -138,6 +138,49 @@
   --color-team-text-4: #1a7a3c;
   --color-team-text-5: #8a5a00;
   --color-team-text-6: #0a7c80;
+  /* Catan's pad (LivePad). First the box's six player colours.
+     Each has the ink read on it, its edge and the mark for its track hexes.
+     Then the island's land and sea. */
+  --color-catan-red: #c8322b;
+  --color-catan-red-ink: #ffffff;
+  --color-catan-red-edge: #8f1f1a;
+  --color-catan-red-mark: #c8322b;
+  --color-catan-blue: #2563b8;
+  --color-catan-blue-ink: #ffffff;
+  --color-catan-blue-edge: #173f78;
+  --color-catan-blue-mark: #2563b8;
+  --color-catan-orange: #f0912d;
+  --color-catan-orange-ink: #1d1d1f;
+  --color-catan-orange-edge: #a65a0b;
+  --color-catan-orange-mark: #e07f17;
+  --color-catan-white: #f7f4ec;
+  --color-catan-white-ink: #1d1d1f;
+  --color-catan-white-edge: #77756e;
+  --color-catan-white-mark: #f7f4ec;
+  --color-catan-green: #257a42;
+  --color-catan-green-ink: #ffffff;
+  --color-catan-green-edge: #17522c;
+  --color-catan-green-mark: #257a42;
+  --color-catan-brown: #8a5a32;
+  --color-catan-brown-ink: #ffffff;
+  --color-catan-brown-edge: #573619;
+  --color-catan-brown-mark: #8a5a32;
+  --color-catan-forest: #2f7d4f;
+  --color-catan-tree: #1d5c38;
+  --color-catan-fields: #e8b93f;
+  --color-catan-pasture: #93c65a;
+  --color-catan-hills: #c8653f;
+  --color-catan-brick: #8f3f22;
+  --color-catan-mountains: #8b95a7;
+  --color-catan-rock: #5d6678;
+  --color-catan-desert: #d9c288;
+  --color-catan-sand: #f3e2b3;
+  --color-catan-sea: #dceffa;
+  --color-catan-wave: #8fc3e3;
+  /* A number token: the same card in both themes, red for the likeliest rolls. */
+  --color-catan-token: #fbf3dc;
+  --color-catan-token-ink: #2b2412;
+  --color-catan-token-hot: #a3211a;
   /* Vote red, both themes: on-fill text 4.7:1 (#D63C48's 4.57:1 was too close). Tints:
      bg-vote/10. */
   --color-vote: #d33945;
@@ -441,6 +484,14 @@
     --color-team-text-5: #f0b840;
     --color-team-text-6: #3fd0d4;
     --color-team-1-ink: #000000;
+    --color-catan-red-mark: #ef5b52;
+    --color-catan-blue-mark: #5a9df5;
+    --color-catan-orange-mark: #f0912d;
+    --color-catan-green-mark: #52d17a;
+    --color-catan-brown-mark: #c08a5c;
+    --color-catan-sand: #cdbb8a;
+    --color-catan-sea: #0e2638;
+    --color-catan-wave: #2f6388;
     --color-bg: #111113;
     --color-bg2: #242428;
     --color-bg3: #2c2c2e;

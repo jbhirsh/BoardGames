@@ -41,8 +41,8 @@ describe("the seed's collection", () => {
   });
 
   // api can't import src, so the games the code keys by slug are checked here.
-  it.each([...SCORE_PAD_KEYS])('holds score calculator %s', (slug) => {
-    expect(seed.collection.map((g) => g.id)).toContain(slug);
+  it.each([...SCORE_PAD_KEYS])('holds score calculator %s', (key) => {
+    expect(seed.collection.map((g) => g.id)).toContain(key.split('/')[0]);
   });
 
   it("holds the word checker's game", () => {

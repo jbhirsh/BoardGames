@@ -39,9 +39,9 @@ describe('RulesFallback', () => {
     );
 
   it("sizes the header by the game's name and its rulebook's line, beside the assistant's button", () => {
-    const catan = SHELF.find((g) => g.slug === 'catan')!;
-    render('/rules/catan');
-    expect(bars(document.querySelector('header') as HTMLElement)).toEqual(['Catan', catan.short]);
+    const risk = SHELF.find((g) => g.slug === 'risk')!;
+    render('/rules/risk');
+    expect(bars(document.querySelector('header') as HTMLElement)).toEqual(['Risk', risk.short]);
     expect(buttons()).toEqual([' Tutorial', 'Rule Helper']);
   });
 

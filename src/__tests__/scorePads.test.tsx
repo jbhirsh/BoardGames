@@ -80,7 +80,7 @@ describe('ScoreCalculatorPage picks the pad', () => {
     ['/score/card-deck', 'a deck has no pad of its own'],
     ['/score/card-deck/spoons', "a deck's game with no pad"],
     ['/score/card-deck/not-a-game', 'no such game in the deck'],
-    ['/score/catan/cities-and-knights', 'a real add-on with no pad'],
+    ['/score/dominion/intrigue', 'a real add-on with no pad'],
     ['/score/7-wonders/extra', "a pad's game with a part it hasn't"],
   ])('shows the not-found page for %s (%s)', (path) => {
     renderPage(path);
