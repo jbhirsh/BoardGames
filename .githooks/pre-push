@@ -22,11 +22,19 @@ done
 [ -n "$slow" ] || exit 0
 
 set -e
+# A check that already passed on exactly this content isn't run again (jbhirsh/ci lib/passes.ts).
+# Without the ci clone the rules link to, every check runs.
+rules="$HOME/.claude/rules/jbhirsh-ci.md"
+passes=
+[ -e "$rules" ] && passes="$(dirname "$(readlink -f "$rules")")/../lib/passes.ts"
+[ -f "$passes" ] || passes=
+once() { if [ -n "$passes" ]; then node "$passes" run "$@"; else "$@"; fi; }
+related() { if [ -n "$passes" ]; then node "$passes" related "$@"; else npx vitest related --run --passWithNoTests "$@"; fi; }
 zero=0000000000000000000000000000000000000000
 changed=$(mktemp)
 typecov_log=$(mktemp)
 typecov_pid=
-trap 'rm -f "$changed" "$typecov_log"; [ -n "$typecov_pid" ] && kill "$typecov_pid" 2>/dev/null || true' EXIT
+trap 'rm -f "$changed" "$typecov_log"; [ -n "$typecov_pid" ] && { pkill -P "$typecov_pid"; kill "$typecov_pid"; } 2>/dev/null || true' EXIT
 
 # Git passes one line per pushed ref. Changes count from the remote tip when the push builds
 # on it. Otherwise (new branch or rebase) from main: the old tip would add main's news.
@@ -59,7 +67,7 @@ unset $(git rev-parse --local-env-vars)
 
 # Started now so it runs while the tests and the build do.
 echo "▶ pre-push: type coverage (in parallel)"
-npm run typecov >"$typecov_log" 2>&1 &
+once npm run --silent typecov >"$typecov_log" 2>&1 &
 typecov_pid=$!
 
 # `vitest related` runs tests reaching a changed code file. `untested` files need none. Others run
@@ -70,13 +78,13 @@ untested='^([^/]+\.md|docs/.*|\.github/workflows/.*|\.github/dependabot\.yml|\.g
 read='^(README\.md|e2e/readme\.shots\.ts|src/data/(games|wishlist)\.ts)$'
 if grep -qE "$read" "$changed" || grep -vE "$code" "$changed" | grep -vqE "$untested"; then
   echo "▶ pre-push: vitest (whole suite: a change reaches beyond the code tests import)"
-  npx vitest run
+  once npx vitest run
 else
   files=$(grep -E "$code" "$changed" | sort -u || true)
   if [ -n "$files" ]; then
     echo "▶ pre-push: vitest related to the changed files"
     # shellcheck disable=SC2086 # one path per word, by design
-    npx vitest related --run --passWithNoTests $files
+    related $files
   else
     echo "▶ pre-push: no changes any test reads, so no tests to run"
   fi
