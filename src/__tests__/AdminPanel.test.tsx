@@ -593,6 +593,7 @@ describe('AdminPanel', () => {
       const row = (await screen.findByText(/from Alex/)).closest('li')!;
       await pickCover(row, 'Faraway (2023), the main image');
       fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      expect(screen.queryByRole('slider')).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Approve Root' }));
       expect(await screen.findByText('Nothing waiting.')).toBeInTheDocument();
       const decide = sent(spy).find((b) => b.op === 'DecideSuggestion');

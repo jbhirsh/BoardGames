@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, within, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import '../components/AdminPanel';
 import Wishlist from '../components/Wishlist';
 import { FilterProvider } from '../context/FilterContext';
 import { WishlistProvider } from '../context/WishlistContext';
@@ -48,13 +49,13 @@ function mockVotes(
   });
 }
 
-function renderWishlist(url = '/?c=want', hidden = false, admin = false) {
+function wishlistTree(url = '/?c=want', hidden = false, admin = false) {
   const auth = {
     admin,
     loaded: true,
     refresh: vi.fn(async () => {}),
   };
-  return render(
+  return (
     <MemoryRouter initialEntries={[url]}>
       <GamesProvider>
         <FilterProvider>
@@ -65,8 +66,12 @@ function renderWishlist(url = '/?c=want', hidden = false, admin = false) {
           </AuthContext.Provider>
         </FilterProvider>
       </GamesProvider>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+}
+
+function renderWishlist(url = '/?c=want', hidden = false, admin = false) {
+  return render(wishlistTree(url, hidden, admin));
 }
 
 describe('Wishlist', () => {
@@ -392,7 +397,7 @@ describe('Wishlist', () => {
       fireEvent.click(toggle);
       expect(screen.getByRole('button', { name: `More about ${item.name}` })).toHaveAttribute('aria-expanded', 'true');
       fireEvent.click(screen.getByRole('button', { name: `More about ${item.name}` }));
-      expect(screen.getByRole('button', { name: `More about ${item.name}` })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: `More about ${item.name}` })).toHaveAttribute('aria-expanded', 'false');
     } finally {
       vi.unstubAllGlobals();
     }
@@ -453,6 +458,23 @@ describe('Wishlist', () => {
     expect(await screen.findByRole('form', { name: 'Suggest a game' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Owner tools' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument();
+  });
+
+  // The panel's module is imported by the file, so no wait here includes loading it. One entry and
+  // label queries keep the page quick to search on a busy machine.
+  it("shows the owner's pencils only with the panel above them, so nothing jumps", async () => {
+    mockVotes({}, [], [{ id: 'sug-abc123', game: 'Root', name: 'Alex', note: '' }]);
+    renderWishlist('/?c=want&q=root', false, true);
+    expect(await screen.findByLabelText('Edit Root')).toBeInTheDocument();
+    expect(screen.getByLabelText('Owner tools')).toBeInTheDocument();
+  });
+
+  it('brings the owner tools when sign-in is confirmed after the list shows', async () => {
+    mockVotes({}, [], [{ id: 'sug-abc123', game: 'Root', name: 'Alex', note: '' }]);
+    const view = renderWishlist('/?c=want&q=root');
+    await screen.findByRole('form', { name: 'Suggest a game' });
+    view.rerender(wishlistTree('/?c=want&q=root', false, true));
+    expect(await screen.findByLabelText('Owner tools')).toBeInTheDocument();
   });
 
   it("shows the owner tools and every entry's controls when signed in", async () => {

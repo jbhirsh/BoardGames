@@ -1,8 +1,19 @@
-import { useState, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, createContext, useContext } from 'react';
+import {
+  lazy,
+  Suspense,
+  useState,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  createContext,
+  useContext,
+} from 'react';
 import type { ComponentProps, FormEvent, MouseEvent, ReactNode } from 'react';
 import * as Sentry from '../client/sentry';
 import { Link } from 'react-router';
-import Markdown, { type Components } from 'react-markdown';
+import type { Components } from 'react-markdown';
 import { AiRulesIcon } from './Icons';
 import Notice from './Notice';
 import { citingClause } from '../utils/citeMatch';
@@ -13,6 +24,11 @@ import { fieldClass, fieldRowClass, panelClass, checkClass } from './chatClasses
 import { tapTargetClass } from './sharedClasses';
 import SheetFrame, { SheetClose } from './SheetFrame';
 import { useIsPhone } from '../hooks/useIsPhone';
+
+// The answers' formatter loads with the first chat opened. Where it can't, the words show as they are.
+const Markdown = lazy(() =>
+  import('react-markdown').catch(() => ({ default: ({ children }: { children?: string | null }) => <>{children}</> })),
+);
 
 interface Message {
   role: 'user' | 'assistant';
@@ -496,9 +512,11 @@ export function RulesChatPanel({
               <div className={bubbleClass(msg.role)}>
                 {msg.role === 'assistant' ? (
                   <CitationContext.Provider value={{ isCitation, onCite: onCite && citeAndStep }}>
-                    <Markdown components={ANSWER_COMPONENTS}>
-                      {chipCitations(citeLinks?.(msg.content, msg.tab ?? tab) ?? msg.content)}
-                    </Markdown>
+                    <Suspense fallback={msg.content}>
+                      <Markdown components={ANSWER_COMPONENTS}>
+                        {chipCitations(citeLinks?.(msg.content, msg.tab ?? tab) ?? msg.content)}
+                      </Markdown>
+                    </Suspense>
                   </CitationContext.Provider>
                 ) : (
                   msg.content

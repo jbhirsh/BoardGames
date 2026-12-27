@@ -36,6 +36,8 @@ describe('SuggestForm', () => {
     ]) {
       expect(field.getAttribute('placeholder')).toMatch(/^e\.g\. \S/);
     }
+    // Nothing is confirmed before anything is sent.
+    expect(screen.queryByText(/is waiting for/)).toBeNull();
   });
 
   it('gives an example game that is on neither the collection nor the wishlist', () => {

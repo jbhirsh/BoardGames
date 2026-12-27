@@ -91,10 +91,15 @@ const PRECACHE_PUBLIC: Record<string, (file: string) => boolean> = {
   words: (file) => file.endsWith('.txt'),
 };
 
+// What no visitor's first load needs: the owner's screens, and the chat's text formatter.
+const ON_DEMAND_CODE = /src\/components\/(AdminPanel|LogPlaySheet|PlayGamePicker)\.tsx|node_modules\/react-markdown\//;
+
 // Replay's chunk skips precache, as most visits never run it; once fetched it's kept. Offline it
 // couldn't upload anyway. The rest of Sentry precaches, outside the entry (checked below).
 const NOT_PRECACHED = [fileURLToPath(new URL('./src/sentryReplay.ts', import.meta.url))];
 const PDFJS_CODE = /[\\/]node_modules[\\/]pdfjs-dist[\\/]/;
+const RULES_MODULE = /[\\/]src[\\/]components[\\/]RulesPage\.tsx$/;
+const MAIN_MODULE = /[\\/]src[\\/]main\.tsx$/;
 const SENTRY_CODE = /[\\/]node_modules[\\/](@sentry|@sentry-internal)[\\/]/;
 const REPLAY_CODE =
   /[\\/]node_modules[\\/](@sentry[\\/]replay|@sentry-internal[\\/]replay|@sentry-internal[\\/]rrweb|rrweb)[\\/-]/;
@@ -161,9 +166,11 @@ function serviceWorker(): Plugin {
         if (leaked.length) throw new Error(`session replay's code is in ${name}: ${leaked.join(', ')}`);
       }
       // No Sentry in the entry and its imports: client/sentry.ts fetches it later.
+      // Found by the module, not `isEntry`: index.html and poll.html share main.tsx, so no chunk of it is an entry.
       const entries = Object.entries(bundle)
-        .filter(([name, file]) => file.type === 'chunk' && file.isEntry && name !== 'sw.js')
+        .filter(([, file]) => file.type === 'chunk' && Object.keys(file.modules).some((id) => MAIN_MODULE.test(id)))
         .map(([name]) => name);
+      if (!entries.length) throw new Error('no chunk holds src/main.tsx, so nothing checks what every visit downloads');
       const upFront = loadedWith(entries, (name) => {
         const file = bundle[name];
         return file?.type === 'chunk' ? file.imports : undefined;
@@ -179,6 +186,23 @@ function serviceWorker(): Plugin {
         // Nor pdf.js (#689): the rulebook reader and the owner's sheets load it when opened.
         if (Object.entries(file.modules).some(([id, module]) => PDFJS_CODE.test(id) && module.renderedLength > 0))
           throw new Error(`pdf.js is in ${name}, which every visit downloads: something imports it statically`);
+      }
+      // The owner's screens and the chat's formatter load when first shown, not with a page.
+      const rulesPage = Object.entries(bundle)
+        .filter(([, file]) => file.type === 'chunk' && Object.keys(file.modules).some((id) => RULES_MODULE.test(id)))
+        .map(([name]) => name);
+      if (!rulesPage.length) throw new Error('no chunk holds RulesPage.tsx, so what it loads goes unchecked');
+      for (const name of loadedWith([...entries, ...rulesPage], (name) => {
+        const file = bundle[name];
+        return file?.type === 'chunk' ? file.imports : undefined;
+      })) {
+        const file = bundle[name];
+        if (file?.type !== 'chunk') continue;
+        const early = Object.entries(file.modules)
+          .filter(([id, module]) => ON_DEMAND_CODE.test(id) && module.renderedLength > 0)
+          .map(([id]) => id);
+        if (early.length)
+          throw new Error(`${early.join(', ')} is in ${name}, loaded before it is used: import it lazily`);
       }
       const files = new Map<string, string | Uint8Array>();
       const reader = new Map<string, string | Uint8Array>();
