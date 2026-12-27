@@ -219,7 +219,7 @@ describe('the API bundle', () => {
       .map((chunk) => pathToFileURL(join(dir, 'api/_bundle', chunk.fileName)).href);
     const loader = spawn(
       process.execPath,
-      ['--input-type=module', '-e', 'for (const file of process.argv.slice(1)) await import(file);', ...files],
+      ['--input-type=module', '-e', 'await Promise.all(process.argv.slice(1).map((file) => import(file)));', ...files],
       {
         cwd: process.cwd(),
         env: { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR },
