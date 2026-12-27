@@ -38,7 +38,8 @@ const limiters = {
   votes: getLimiter('votes', 30, 60),
   suggest: getLimiter('suggestions', 5, 3600),
 };
-const chatLimiter = getLimiter('chat', 10, 60);
+// Its count gives up after 2 s, failing open, so a slow database doesn't hold the question.
+const chatLimiter = getLimiter('chat', 10, 60, { timeoutMs: 2000 });
 
 // One daily budget for all callers, as per-IP limits don't cap spend. It fails closed: no database
 // answer in 2 s, or no database in production, refuses. Resets at midnight UTC.
