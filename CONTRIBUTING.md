@@ -87,13 +87,13 @@ tests.
 | Check (workflow) | What it runs |
 | --- | --- |
 | Lint, Test, Build and Audit (`ci.yml`, job `ci`) | commit messages, pins, writing, lint, Prettier, layering, type-check, type coverage, and drift in the GraphQL codegen and database migrations. Then unit tests with coverage (the axe suite included), unmeasured source files, build and `npm audit --omit=dev` (critical only) |
-| Claude Review (`claude-review.yml`) | jbhirsh/ci's AI review. It is skipped (and passes) on a draft until the `claude-review` label is added. It then runs on every push of a ready PR. This repo's guide is `.github/claude-review.md` |
+| Claude Review (`claude-review.yml`) | jbhirsh/ci's AI review. It is skipped (and passes) on a draft at first. It reviews the draft once the other checks pass (`review-when-green.yml`), or with the `claude-review` label. It then runs on every push of a ready PR. This repo's guide is `.github/claude-review.md` |
 | StrykerJS (`mutation.yml`) | mutation testing of the lines a PR changed; the monthly full sweep (`mutation-sweep.yml`) isn't a PR check |
 | E2E Tests (Playwright) (`e2e.yml`) | the e2e suite in WebKit, on a desktop and an iPhone |
 | Visual Shots (Playwright) (`visual-shots.yml`) | the screenshots visual review compares, of every page on a desktop and an iPhone in both themes. It is a commit status, set by a run that E2E's first job starts. So the seven machines that take them show no rows on the PR. While they run, its description counts each part's progress. It also fails on a layout lint finding on a screen `e2e/visual.spec.ts` or `e2e/coverage/coverage.spec.ts` shoots. A desktop screen is held to every rule, but to none of the harder conditions (`e2e/layout-check.ts`) |
 | Answer-Quality Eval (`eval.yml`) | four evals, each when its own code changes. One is the rules assistant against the golden set. One is the write-up drafts against five games' sources (at least 4 of 5 grounded). One is the tool suggestions for four games (at least 80% of the tools sound). One is the generated cards for a few made-up games (every one right) |
 | `Description Check` (`pr-description.yml`, the row `PR / Description Check`) | the PR's description held to the shared shape (jbhirsh/ci's `pr-template`) |
-| `Visual changes` (`pr-screens.yml`'s `PR / Screens Check` and `visual-review.yml`) | visual review: this PR's screenshots against main's, with the before/after table in its description. It is a commit status from the CI app, not a check run |
+| `PR / Visual changes` (`visual-review.yml`, after `visual-shots.yml`, `pr-changes.yml` and the GIF run) | visual review: this PR's screenshots against main's, with the before/after table in its description. It is a commit status, not a check run. It is also posted as `Visual changes` while the branch rule requires that name |
 | `Gitleaks` and `Semgrep` (`code-security.yml`, the rows `Code Security / Gitleaks` and `Code Security / Semgrep`), Vercel, API smoke test | secrets, static analysis (Semgrep's free CLI, no account), the deploy, and its live API (`smoke.yml`) |
 
 E2E and Visual Shots skip, and so pass, on a PR whose every changed file is one no browser loads.
