@@ -1,7 +1,7 @@
 # Screenshots of every page (WebKit, both themes; e2e/visual.ts) for visual
 # review (jbhirsh/ci#64). Two searches find the screens the app offers, one a project. Six parts
-# shoot; `shots`, the required check, joins them. E2E's first job starts a PR's run, shown as one
-# status.
+# shoot; `shots` joins them. E2E's first job starts a PR's run. The run says how it stands on the
+# PR's one row, `PR / Visual changes`, which visual review then passes.
 #
 # visual-review.yml compares the shots with main's. A broken page or a layout lint finding
 # fails here.
@@ -55,7 +55,7 @@ env:
 permissions:
   contents: read
 
-# No job may be named `Visual Shots (Playwright)`: that is the commit status the last job sets.
+# No job may be named `PR / Visual changes` or `Visual Shots (Playwright)`: those are commit statuses.
 jobs:
   # Whether the PR can change a screen (jbhirsh/ci's ui-scope). Skipped shots leave the status
   # passing. Main pushes and manual runs without a PR always run. A run E2E started with `ui`
@@ -207,11 +207,11 @@ jobs:
       needs.scope.outputs.ui != 'false' && needs.reuse.outputs.reused != 'true'
     name: Visual Shots part ${{ matrix.part }} of 6
     runs-on: ubuntu-latest
-    # The layout lint on generated shots takes a part near 40 minutes (jbhirsh/ci#461).
+    # The hand-written shots. The limit only ends a hang.
     timeout-minutes: 60
     # statuses: write, for the live count in the PR's row (ci#435). actions: read, for main's
     # passed screens (jbhirsh/ci#437). The PR's code can read this token, so the branch rule takes
-    # both screenshot statuses only from the CI app.
+    # the row only from the CI app.
     permissions:
       actions: read
       contents: read
@@ -293,7 +293,7 @@ jobs:
         env:
           # The reporter e2e/coverage/progress.ts writes this part's count in the row. Only a PR's
           # run gets a token.
-          ROW_CONTEXT: Visual Shots (Playwright)
+          ROW_CONTEXT: PR / Visual changes
           ROW_PART: ${{ matrix.part }}
           ROW_TOKEN: ${{ inputs.pr && github.token || '' }}
           VISUAL_CRAWL_SLICE: ${{ matrix.slice }}
@@ -469,6 +469,8 @@ jobs:
         with:
           context: Visual Shots (Playwright)
           merge-sha: ${{ inputs.merge_sha }}
+          # "false" passes the row here: no screen can change. The run's own `ui` input, else its scope's.
+          screens: ${{ inputs.ui || needs.scope.outputs.ui }}
           results: ${{ toJSON(needs.*.result) }}
           # The app posts the row once the branch rule takes it only from the app (ci#435).
           app-client-id: ${{ vars.CI_APP_CLIENT_ID }}
