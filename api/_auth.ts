@@ -178,21 +178,17 @@ function authOptions(env: Env, db: LibSQLDatabase) {
 export const makeAuth = (env: Env, db: LibSQLDatabase) => betterAuth(authOptions(env, db));
 export type Auth = ReturnType<typeof makeAuth>;
 
-let instance: Promise<Auth> | undefined;
+let instance: { db: LibSQLDatabase; auth: Auth } | undefined;
 
 /**
- * This instance's Better Auth, made on first use, once its database is open
- * and checked (api/_db/client.ts). One that fails (a setting missing, the
- * database out of reach) is tried afresh by the next request.
+ * This instance's Better Auth, made on first use over its database (api/_db/client.ts). One whose
+ * settings fail isn't kept. A refused or failed check closes the database. Auth is then made again
+ * over the new one.
  */
-export function auth(env: Env = process.env): Promise<Auth> {
-  instance ??= database(env)
-    .then((db) => makeAuth(env, db))
-    .catch((err: unknown) => {
-      instance = undefined;
-      throw err;
-    });
-  return instance;
+export async function auth(env: Env = process.env): Promise<Auth> {
+  const db = await database(env);
+  if (instance?.db !== db) instance = { db, auth: makeAuth(env, db) };
+  return instance.auth;
 }
 
 /**
