@@ -349,8 +349,19 @@ export async function loadGame(
   id: unknown,
   allowed: readonly GameRowType['status'][] = ['wanted'],
 ): Promise<GameRowType> {
+  const which = gameId(id);
+  const [found] = await db.select().from(games).where(eq(games.id, which));
+  return checkedGame(found, allowed);
+}
+
+/** `id` as a game's id, else a 400. */
+export function gameId(id: unknown): string {
   if (typeof id !== 'string' || !SLUG_RE.test(id)) throw new ApiError(400, 'invalid id');
-  const [found] = await db.select().from(games).where(eq(games.id, id));
+  return id;
+}
+
+/** The game read, if it is there in an `allowed` status, else a 404 or 409 saying where it is. */
+export function checkedGame(found: GameRowType | undefined, allowed: readonly GameRowType['status'][]): GameRowType {
   if (!found) throw new ApiError(404, 'game not found');
   if (!allowed.includes(found.status)) {
     // Wishlist calls keep saying so; multi-place calls say where the game is now.

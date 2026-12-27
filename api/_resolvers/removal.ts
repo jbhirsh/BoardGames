@@ -2,7 +2,7 @@
 // conditional on where it was read (else 409). Suggestions stay `removed` for old links. Older
 // `removed` rows stay until the owner asks.
 
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import {
@@ -24,7 +24,7 @@ import {
 import { artPrefix, parseArtPath, storedRulebookPath, type FileStoreDeps } from '../_lib/blobFiles.js';
 import { reportError } from '../_lib/sentry.js';
 import { ApiError } from './errors.js';
-import { loadGame, PLACES, type SuggestionsDeps } from './suggestions.js';
+import { checkedGame, gameId, PLACES, type SuggestionsDeps } from './suggestions.js';
 
 /** Whether no game or `honours_from` uses a BGG id in `column`; shared BGG data goes only then. */
 const unused = (column: AnySQLiteColumn): SQL =>
@@ -35,14 +35,29 @@ const unused = (column: AnySQLiteColumn): SQL =>
 /** The set ids among `ids`: SQLite's IN never matches NULL, so this only narrows the type. */
 const present = (ids: (number | null)[]) => ids.filter((id): id is number => id !== null);
 
-/** The BGG ids a game's rows name: its own and its games inside it's, and those whose honours they borrow. */
-async function bggIdsOf(db: LibSQLDatabase, game: { id: string; bggId: number | null }) {
-  const inside = await db.select({ bggId: subGames.bggId }).from(subGames).where(eq(subGames.gameId, game.id));
-  const own = [...new Set(present([game.bggId, ...inside.map((s) => s.bggId)]))];
-  const lenders = await db.select({ from: bggInfo.honoursFrom }).from(bggInfo).where(inArray(bggInfo.bggId, own));
-  // Own ids stay in: one an own row borrowed from is held until the first DELETE.
+/**
+ * The game `id`, its games inside, and the lenders of their BGG ids, in one call. `own` are the BGG
+ * ids its rows name and `lent` those whose honours they borrow.
+ */
+async function readForRemoval(db: LibSQLDatabase, id: string) {
+  const [[found], inside, lenders] = await db.batch([
+    db.select().from(games).where(eq(games.id, id)),
+    db.select({ bggId: subGames.bggId }).from(subGames).where(eq(subGames.gameId, id)),
+    db
+      .select({ from: bggInfo.honoursFrom })
+      .from(bggInfo)
+      .where(
+        or(
+          inArray(bggInfo.bggId, db.select({ bggId: games.bggId }).from(games).where(eq(games.id, id))),
+          inArray(bggInfo.bggId, db.select({ bggId: subGames.bggId }).from(subGames).where(eq(subGames.gameId, id))),
+        ),
+      ),
+  ]);
+  const game = checkedGame(found, ['wanted', 'arriving', 'owned']);
+  // Own ids stay in `lent`: one an own row borrowed from is held until the first DELETE.
   // It is free only for the third.
-  return { own, lent: present(lenders.map((r) => r.from)) };
+  const own = [...new Set(present([game.bggId, ...inside.map((s) => s.bggId)]))];
+  return { game, own, lent: present(lenders.map((r) => r.from)) };
 }
 
 /**
@@ -52,8 +67,7 @@ async function bggIdsOf(db: LibSQLDatabase, game: { id: string; bggId: number | 
 export async function removeGame(deps: Pick<SuggestionsDeps, 'db' | 'files' | 'now'>, id: unknown): Promise<void> {
   const db = await deps.db();
   const now = deps.now ?? (() => Date.now());
-  const game = await loadGame(db, id, ['wanted', 'arriving', 'owned']);
-  const { own, lent } = await bggIdsOf(db, game);
+  const { game, own, lent } = await readForRemoval(db, gameId(id));
   const still = sql`EXISTS (SELECT 1 FROM ${games} WHERE ${games.id} = ${game.id} AND ${games.status} = ${game.status})`;
   const books = db.select({ key: rulebooks.key }).from(rulebooks).where(eq(rulebooks.gameId, game.id));
   const played = db.select({ id: plays.id }).from(plays).where(eq(plays.gameId, game.id));
