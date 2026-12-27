@@ -140,24 +140,23 @@ tests.
 - StrykerJS (`mutation.yml`): mutation testing of the lines a PR changed; the monthly full sweep
   (`mutation-sweep.yml`) isn't a PR check.
 - E2E Tests (Playwright) (`e2e.yml`): the e2e suite in WebKit, on a desktop and an iPhone.
-- Visual Shots (Playwright) (`visual-shots.yml`): the screenshots
-  visual review compares. They cover every page on a desktop and an iPhone, in both themes.
-
-  It is a commit status, set by a run that E2E's
-  first job starts. So the eight jobs that search the app and take them show no rows on the PR. While they run, its
-  description counts each part's progress. It also fails on a layout lint finding on a screen
-  `e2e/visual.spec.ts` or `e2e/coverage/coverage.spec.ts` shoots. A desktop screen is held to every
-  rule, but to none of the harder conditions (`e2e/layout-check.ts`).
+- `PR / Visual changes`: the screenshots and visual review, on one row. It is a commit status,
+  not a check run.
+  - `visual-shots.yml` takes the screenshots, in a run that E2E's first job starts. They cover every
+    page on a desktop and an iPhone, in both themes. So the eight jobs that search the app and take
+    them show no rows on the PR. While they run, the row counts each part's progress. The run also
+    fails on a layout lint finding on a screen `e2e/visual.spec.ts` or
+    `e2e/coverage/coverage.spec.ts` shoots. A desktop screen is held to every rule, but to none of
+    the harder conditions (`e2e/layout-check.ts`).
+  - `visual-review.yml` then compares this PR's screenshots with main's, with the before/after table
+    in its description. It runs after `visual-shots.yml`, `pr-description.yml` and the GIF run.
+  - When no changed file can change a screenshot, the row passes at once, as "No screens taken".
 - Answer-Quality Eval (`eval.yml`): four evals, each when its own code changes. One is the rules
   assistant against the golden set. One is the write-up drafts against five games' sources (at least
   4 of 5 must pass each check). One is the tool suggestions for four games (at least 80% of the tools sound).
   One is the generated cards for a few made-up games (every one right).
 - `Description Check` (`pr-description.yml`, the row `PR description / Description Check`): the PR's description
   held to the shared shape (jbhirsh/ci's `pr-template`).
-- `PR / Visual changes` (`visual-review.yml`, after `visual-shots.yml`, `pr-description.yml` and the GIF
-  run): visual review.
-  It compares this PR's screenshots with main's, with the before/after table in its description. It is a commit status, not a check run. It is also posted as `Visual changes` while
-  the branch rule requires that name.
 - `Gitleaks` and `Semgrep` (`code-security.yml`, the rows `Code Security / Gitleaks` and
   `Code Security / Semgrep`), Vercel, API smoke test.
   They check secrets and static analysis (Semgrep's free CLI, no account). Then the deploy and its
@@ -237,7 +236,7 @@ The CI tooling is shared with fog-and-frontier and sift from
     Actions token for attachments.
 - **The CI app** is a GitHub App on the owner's account, installed here. It has Actions, Pull
   requests, Issues and Commit statuses read and write. It writes the PR's description, starts the
-  screenshot run, and posts the screenshot statuses when the branch rule names it. It needs the variable `CI_APP_CLIENT_ID`, and the secret `CI_APP_PRIVATE_KEY` in both the Actions
+  screenshot run, and posts the screenshot row when the branch rule names it. It needs the variable `CI_APP_CLIENT_ID`, and the secret `CI_APP_PRIVATE_KEY` in both the Actions
   and the Dependabot secrets.
 - **Claude Review, the autofix workflows and the weekly Semgrep autofix** run on the Agent SDK. They
   sign in to the API by workload identity federation. They pass the IDs of a rule in the Anthropic
@@ -248,9 +247,9 @@ The CI tooling is shared with fog-and-frontier and sift from
   secrets. The evals and each Claude Review pass sign in with it first. A pass stopped at its limit,
   or whose token is refused, runs once more on the API. Without it, every pass runs on the API alone
   (jbhirsh/ci#57).
-- **The branch rule** (Settings, Rules) requires each check above by name. `Visual changes` and
-  `Visual Shots (Playwright)` are commit statuses, not check runs. Their source is the CI app, as
-  the screenshot jobs run the PR's code with `statuses: write`. `Vercel`'s source is Vercel.
+- **The branch rule** (Settings, Rules) requires each check above by name. `PR / Visual changes` is
+  a commit status, not a check run. Its source is the CI app, as the screenshot jobs run the PR's
+  code with `statuses: write`. `Vercel`'s source is Vercel.
   GitHub's source menu doesn't list the CI app, so set it through the rulesets REST API, with the
   app's ID.
 - **Pages:** Settings, Pages: Deploy from a branch, `job-reports`, `/ (root)`, for each job's
