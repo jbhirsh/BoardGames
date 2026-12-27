@@ -2,6 +2,7 @@
 // conditional on where it was read (else 409). Suggestions stay `removed` for old links. Older
 // `removed` rows stay until the owner asks.
 
+import type { SuggestionsDeps } from './deps.js';
 import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
@@ -24,7 +25,7 @@ import {
 import { artPrefix, parseArtPath, storedRulebookPath, type FileStoreDeps } from '../_lib/blobFiles.js';
 import { reportError } from '../_lib/sentry.js';
 import { ApiError } from './errors.js';
-import { checkedGame, gameId, PLACES, type SuggestionsDeps } from './suggestions.js';
+import { checkedGame, gameId, PLACES } from './gameDetails.js';
 
 /** Whether no game or `honours_from` uses a BGG id in `column`; shared BGG data goes only then. */
 const unused = (column: AnySQLiteColumn): SQL =>

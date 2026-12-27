@@ -1,6 +1,7 @@
 // What resolvers get: the API's dependencies plus per request the caller's IP, JSON-POST flag,
 // owner flag, cookies and deferred work.
 
+import type { SuggestionsDeps } from './deps.js';
 import type { BlobBase } from '../_lib/blobFiles.js';
 import { isJsonRequest, type Headers } from '../_lib/json.js';
 import { clientIp, rateLimitRefusal, type RateLimiter } from '../_lib/rateLimit.js';
@@ -9,7 +10,6 @@ import type { ChatDeps } from './chat.js';
 import { ApiError } from './errors.js';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type { PollsDeps } from './polls.js';
-import type { SuggestionsDeps } from './suggestions.js';
 import type { FillInDeps } from './fillIn.js';
 import type { WriteUpDeps } from './writeUps.js';
 import type { AwardsDeps } from './awards.js';

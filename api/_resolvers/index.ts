@@ -22,6 +22,8 @@ import { approvedCards, listGames, listKingdomPictures } from './games.js';
 import { moveGame, type MoveInput } from './moves.js';
 import { removeGame } from './removal.js';
 import { dismissToolIdea, toolIdeas } from './toolIdeas.js';
+import * as edits from './editGame.js';
+import * as lookups from './lookups.js';
 import * as suggestions from './suggestions.js';
 import { castVote, readVotes } from './votes.js';
 import { deletePlay, editPlay, listPlays, logPlay, type PlayEdit, type PlayInput } from './plays.js';
@@ -109,21 +111,21 @@ const Query = {
   previewGame: (_: unknown, args: { game: string }, ctx: ApiContext) =>
     guarded(...SUGGESTIONS, async () => {
       await requireAdmin(ctx);
-      return preview(await suggestions.previewGame(ctx.deps.suggestions, args.game));
+      return preview(await lookups.previewGame(ctx.deps.suggestions, args.game));
     }),
 
   // The covers BoardGameGeek lists for a game, for the box art picker; JSON only, as it calls BoardGameGeek.
   boxArtCovers: (_: unknown, args: { bggId: number }, ctx: ApiContext) =>
     guarded(...SUGGESTIONS, async () => {
       await requireAdmin(ctx);
-      return suggestions.boxArtCovers(ctx.deps.suggestions, args.bggId);
+      return lookups.boxArtCovers(ctx.deps.suggestions, args.bggId);
     }),
 
   // The same, for the id or link the owner pasted to move a game to.
   previewBggId: (_: unknown, args: { id: string }, ctx: ApiContext) =>
     guarded(...SUGGESTIONS, async () => {
       await requireAdmin(ctx);
-      return preview(await suggestions.previewBggId(ctx.deps.suggestions, args.id));
+      return preview(await lookups.previewBggId(ctx.deps.suggestions, args.id));
     }),
 
   // A read, so GET is fine, but owner only.
@@ -222,10 +224,10 @@ const Mutation = {
       return suggestions.addGame(ctx.deps.suggestions, args);
     }),
 
-  editGame: (_: unknown, args: suggestions.EditInput, ctx: ApiContext) =>
+  editGame: (_: unknown, args: edits.EditInput, ctx: ApiContext) =>
     guarded(...SUGGESTIONS, async () => {
       await requireAdmin(ctx);
-      return suggestions.editGame(ctx.deps.suggestions, args);
+      return edits.editGame(ctx.deps.suggestions, args);
     }),
 
   removeGame: (_: unknown, args: { id: string }, ctx: ApiContext) =>

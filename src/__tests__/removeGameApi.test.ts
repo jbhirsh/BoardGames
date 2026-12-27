@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { SuggestionsDeps } from '../../api/_resolvers/deps';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // A failed file delete is reported through reportError; spied here so a test
@@ -29,7 +30,7 @@ import { reportError } from '../../api/_lib/sentry';
 import { ApiError } from '../../api/_resolvers/errors';
 import { removeGame } from '../../api/_resolvers/removal';
 import { castVote } from '../../api/_resolvers/votes';
-import { decideSuggestion, openEmailed, previewEmailed, type SuggestionsDeps } from '../../api/_resolvers/suggestions';
+import { decideSuggestion, openEmailed, previewEmailed } from '../../api/_resolvers/suggestions';
 import { OWNER_COOKIE, testApi } from './helpers/api';
 import { beforeBatch } from './helpers/meanwhile';
 import { curated, pendingRow, seed } from './helpers/rows';
