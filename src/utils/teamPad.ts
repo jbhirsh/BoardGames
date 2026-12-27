@@ -49,38 +49,55 @@ export interface TeamStanding {
   turn: 0 | 1;
   /** The round it is in (from 1), counting an extra round after a tie. */
   round: number;
-  /** The rounds the game runs to: the turns each, or more once a tie is played on. */
-  rounds: number;
+  /** The rounds the game runs to, or more once a tie is played on. Null to a target. */
+  rounds: number | null;
+  /** A tie is being played off. */
+  tieBreak: boolean;
   over: boolean;
   /** The team ahead at the end: 0, 1, or -1 (not over, or two players). */
   winner: 0 | 1 | -1;
 }
 
-/** Where the game stands after `log`, with `draft` not yet in it. */
+/**
+ * Where the game stands after `log`, with `draft` not yet in it.
+ * Teams play set turns, or to a `target`.
+ * To a target, the turn that reaches it ends the game, and a tie goes on a turn each.
+ */
 export function teamStanding(
   rules: TeamGameRules,
   two: boolean,
   turns: number,
   log: readonly number[][],
 ): TeamStanding {
-  const scores: [number, number] = [0, 0];
+  const scores: [number, number] = [0, two ? 0 : (rules.secondStart ?? 0)];
+  const target = two ? undefined : rules.target;
+  // The turns played when the two first stood level at or past the target.
+  let level: number | null = null;
   log.forEach((counts, i) => {
     const side = i % 2;
     const { own, other } = turnPoints(rules, two, counts);
     scores[side] += own;
     if (!two) scores[1 - side] += other;
+    if (target !== undefined && level === null && scores[0] === scores[1] && scores[0] >= target) level = i + 1;
   });
   const total = two ? scores[0] + scores[1] : Math.max(...scores);
-  const evenRounds = log.length % 2 === 0;
-  // Teams play equal turns; a tie after them is one more turn each. Two players are done after their turns.
-  const over = two ? log.length >= 2 * turns : evenRounds && log.length >= 2 * turns && scores[0] !== scores[1];
+  const unlevel = scores[0] !== scores[1];
+  // Two players are done after their turns.
+  // Teams play equal turns, and a tie after them is one more turn each.
+  // To a target, only that tie-break needs equal turns.
+  let over: boolean;
+  if (two) over = log.length >= 2 * turns;
+  else if (target === undefined) over = log.length % 2 === 0 && log.length >= 2 * turns && unlevel;
+  else over = unlevel && total >= target && (level === null || (log.length - level) % 2 === 0);
   const winner = over && !two ? (scores[0] > scores[1] ? 0 : 1) : -1;
+  const round = Math.floor(log.length / 2) + 1;
   return {
     scores,
     total,
     turn: (log.length % 2) as 0 | 1,
-    round: Math.floor(log.length / 2) + 1,
-    rounds: Math.max(turns, Math.floor(log.length / 2) + 1),
+    round,
+    rounds: target === undefined ? Math.max(turns, round) : null,
+    tieBreak: target === undefined ? round > turns : level !== null,
     over,
     winner,
   };

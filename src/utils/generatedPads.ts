@@ -1,10 +1,9 @@
-// Scoring for stored-card calculators (data/gameCards.ts): scoreboard rounds and score sheet
-// categories. Pure (ScoreboardPad, SheetPad).
+// Scoring for stored-card calculators (data/gameCards.ts): scoreboard rounds, hand totals and a
+// rate's wording. Pure (ScoreboardPad, utils/pad.ts).
 import type { CalculatorJson, SheetCategoryJson } from '../data/gameCards';
 import { num } from './scoreInput';
 
 type Scoreboard = Extract<CalculatorJson, { type: 'scoreboard' }>;
-type Sheet = Extract<CalculatorJson, { type: 'sheet' }>;
 
 /** Where a scoreboard game stands: each player's total, whether it has ended, and who is ahead. */
 export interface BoardStanding {
@@ -74,28 +73,6 @@ export function handIssue(typed: readonly string[], total: { points: number; moo
   return so === total.points ? null : `These add up to ${so}. A hand holds ${total.points}.`;
 }
 
-/** A category's points for what was typed: the box's points, or for a rate the count turned into points. */
-export function categoryPoints(category: SheetCategoryJson, typed: string | undefined): number {
-  const n = num(typed ?? '');
-  const { rate } = category;
-  return rate ? Math.floor(Math.max(0, n) / rate.count) * rate.points : n;
-}
-
-/**
- * A player's category points and total. Held categories (`holds`) give the holder's points, else
- * nothing.
- */
-export function sheetTotals(
-  rules: Sheet,
-  values: Readonly<Record<string, string>>,
-  holds: readonly string[] = [],
-): { points: number[]; total: number } {
-  const points = rules.categories.map((c) =>
-    c.held === null ? categoryPoints(c, values[c.id]) : holds.includes(c.id) ? c.held : 0,
-  );
-  return { points, total: points.reduce((a, b) => a + b, 0) };
-}
-
 /** A label's last word as one thing, for a rate of one: "Tucked cards" is "tucked card", "Unused food" stays. */
 const oneOf = (label: string): string =>
   /(?:ss|us|is)$/.test(label)
@@ -106,7 +83,9 @@ const oneOf = (label: string): string =>
       );
 
 /** What a rate says in words, under its label: "2 unused food = 1 pt", "1 tucked card = 1 pt". */
-export const rateNote = (category: SheetCategoryJson & { rate: NonNullable<SheetCategoryJson['rate']> }): string => {
+export const rateNote = (
+  category: Partial<SheetCategoryJson> & { label: string; rate: NonNullable<SheetCategoryJson['rate']> },
+): string => {
   const label = category.label.toLowerCase();
   return `${category.rate.count} ${category.rate.count === 1 ? oneOf(label) : label} = ${category.rate.points} ${category.rate.points === 1 ? 'pt' : 'pts'}`;
 };

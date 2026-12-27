@@ -1,9 +1,22 @@
 /**
- * Coded score pads at /score/<slug>, for screens no card draws: 7 Wonders, Ticket to Ride,
- * Dominion, Dungeon Crawler Carl. New pads need a scoring module and component (ScoreCalculatorPage
- * picks by `kind`). Others use approved cards (data/gameCards.ts).
+ * Coded score pads at /score/<slug>, for screens no card draws.
+ * They are 7 Wonders, Ticket to Ride, Dominion, Dungeon Crawler Carl and the one pad's games.
+ * Those last are written in data/pads.ts, and each needs only its description.
+ * A new screen needs a scoring module and component (ScoreCalculatorPage picks by `kind`).
+ * Other games use approved cards (data/gameCards.ts).
  */
 
+import {
+  ARKHAM,
+  AZUL,
+  CATAN,
+  CATAN_5_6,
+  CATAN_CITIES_AND_KNIGHTS,
+  DUEL,
+  TACO_VS_BURRITO,
+  type CodedPadSpec,
+  type LiveSpec,
+} from './pads';
 import type { Cites } from './setupTypes';
 
 /** Which pad a game has. */
@@ -11,7 +24,9 @@ export type ScorePad =
   | { kind: 'seven-wonders' }
   | { kind: 'ticket-to-ride' }
   | { kind: 'dominion' }
-  | { kind: 'campaign'; game: CampaignGameId };
+  | { kind: 'campaign'; game: CampaignGameId }
+  | { kind: 'pad'; spec: CodedPadSpec }
+  | { kind: 'live'; spec: LiveSpec };
 
 /** The games a campaign sheet is kept for: the game's slug in the collection (data/campaignSheet.ts). */
 export type CampaignGameId = 'dungeon-crawler-carl-unstoppable';
@@ -42,6 +57,9 @@ export interface Band {
   name: string;
 }
 
+/** The points the team going second starts with, a rule no stored teams card has a field for. */
+export const HEAD_STARTS: Readonly<Record<string, number>> = { wavelength: 1 };
+
 /** A team game's pad: what a turn scores, how long it is, and what the page says. */
 export interface TeamGameRules {
   name: string;
@@ -55,6 +73,10 @@ export interface TeamGameRules {
   turnsLabel: string;
   kinds: readonly PointKind[];
   rules: readonly RuleLine[];
+  /** The total that ends the game (Wavelength's 10), in place of a set number of turns. */
+  target?: number;
+  /** What the team that goes second starts with (Wavelength's 1). */
+  secondStart?: number;
   /** Only Poetry: its two teams' own names (Team Glad and Team Mad); the others' are Team 1 and Team 2. */
   teamNames?: readonly [string, string];
   /** Only Poetry: its two-player way to play (p. 2), one team on one slate. */
@@ -74,18 +96,28 @@ export interface CategoryGameRules {
   rules: (players: number) => readonly RuleLine[];
 }
 
-/** Every pad in code, by the game's slug: its path after /score/. */
+/** Every pad in code, by its path after /score/: the game's slug, with a part's after a slash. */
 const PADS: ReadonlyMap<string, ScorePad> = new Map<string, ScorePad>([
   ['7-wonders', { kind: 'seven-wonders' }],
   ['ticket-to-ride', { kind: 'ticket-to-ride' }],
   ['dominion', { kind: 'dominion' }],
   ['dungeon-crawler-carl-unstoppable', { kind: 'campaign', game: 'dungeon-crawler-carl-unstoppable' }],
+  ['azul', { kind: 'pad', spec: AZUL }],
+  ['arkham-horror-remastered', { kind: 'pad', spec: ARKHAM }],
+  ['7-wonders/7-wonders-duel', { kind: 'pad', spec: DUEL }],
+  ['taco-vs-burrito', { kind: 'pad', spec: TACO_VS_BURRITO }],
+  ['catan', { kind: 'live', spec: CATAN }],
+  ['catan/5-6-player-extension', { kind: 'live', spec: CATAN_5_6 }],
+  ['catan/cities-and-knights', { kind: 'live', spec: CATAN_CITIES_AND_KNIGHTS }],
 ]);
 
-/** The pad in code for a game, if it has one: a game inside one (`part`) has none. */
+/** A pad's place in `PADS`: its game's slug, then a part's after a slash. */
+const padKey = (slug: string | undefined, part: string | undefined) => (part ? `${slug}/${part}` : String(slug));
+
+/** The pad in code for a game, or for a game inside one, if it has one. */
 export function scorePadFor(slug: string | undefined, part?: string): ScorePad | undefined {
   // A missing slug (a route without one) keys as "undefined", which no pad has.
-  return part ? undefined : PADS.get(String(slug));
+  return PADS.get(padKey(slug, part));
 }
 
 /**
@@ -95,12 +127,15 @@ export function scorePadFor(slug: string | undefined, part?: string): ScorePad |
 const TAB_CHOICES: Readonly<Record<string, string>> = { 'ticket-to-ride/europe': '?map=europe' };
 
 /**
- * A rules tab's Score link among coded pads: the game's, shared by tabs (Intrigue uses Dominion's).
- * Preset where possible (TAB_CHOICES); null if none.
+ * A rules tab's Score link among coded pads, or null if none.
+ * The tab's own pad comes first (7 Wonders Duel), else the game's.
+ * Tabs share the game's (Intrigue uses Dominion's), preset where possible (TAB_CHOICES).
  */
 export function scorePadLink(slug: string, part?: string): string | null {
+  const key = padKey(slug, part);
+  if (part && PADS.has(key)) return `/score/${key}`;
   return PADS.has(slug) ? `/score/${slug}${TAB_CHOICES[`${slug}/${part}`] ?? ''}` : null;
 }
 
-/** The games with a pad in code, for the tests that check each is a real game. */
+/** The pads in code, by path, for the tests that check each is a real game's. */
 export const SCORE_PAD_KEYS: readonly string[] = [...PADS.keys()];

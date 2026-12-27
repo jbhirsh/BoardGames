@@ -68,6 +68,26 @@ describe('which pad shows', () => {
     expect(screen.queryByRole('region', { name: 'Scoring rules' })).toBeNull();
   });
 
+  it('starts Wavelength’s second team a point ahead, playing to the card’s target', () => {
+    const teams = {
+      type: 'teams',
+      target: 10,
+      turnSeconds: null,
+      unit: 'points',
+      turns: 3,
+      turnsLabel: 'Rounds',
+      kinds: [{ id: 'k1', label: 'Bullseye', note: '4 points', points: 4, to: 'self', ...SRC }],
+      names: null,
+      bands: null,
+      twoPlayer: null,
+      ...SRC,
+    };
+    show(readCards([{ gameId: 'wavelength', kind: 'calculator', body: JSON.stringify(teams) }]), '/score/wavelength');
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(screen.getByLabelText('Team 2: 1')).toBeInTheDocument();
+    expect(screen.getByText('Round 1 · to 10')).toBeInTheDocument();
+  });
+
   it('keeps a team or category pad’s game under the card’s own key', () => {
     const board = { type: 'categories', minPlayers: 2, maxPlayers: 4, categories: ['A', 'B'], ...SRC };
     const cards = readCards([{ gameId: 'analyze-me', kind: 'calculator', body: JSON.stringify(board) }]);

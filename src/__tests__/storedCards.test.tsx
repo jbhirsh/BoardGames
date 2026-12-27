@@ -18,7 +18,7 @@ vi.mock('../components/ConfirmSheet', () => ({
 }));
 
 const SRC = { sources: [{ book: 1, page: 3, quote: 'first to 15 points wins the game' }] };
-const calculator = (body: object, scoring = true, gameId = 'azul') =>
+const calculator = (body: object, scoring = true, gameId = 'uno') =>
   readCards([
     { gameId, kind: 'calculator', body: JSON.stringify(body) },
     ...(scoring
@@ -32,7 +32,7 @@ const calculator = (body: object, scoring = true, gameId = 'azul') =>
       : []),
   ]);
 
-function renderCard(cards: ReturnType<typeof calculator>, at = '/score/azul') {
+function renderCard(cards: ReturnType<typeof calculator>, at = '/score/uno') {
   return render(
     <CollectionFixture cards={cards}>
       <MemoryRouter initialEntries={[at]}>
@@ -159,7 +159,7 @@ describe('a score sheet from a stored card', () => {
 
   it('starts over when the saved game is not a list of players with text boxes', () => {
     localStorage.setItem(
-      'gameroom:score:card:azul',
+      'gameroom:score:card:uno',
       JSON.stringify({ players: [{ id: 1, name: 'A', values: { birds: 7 } }], active: 0 }),
     );
     renderCard(calculator(sheet));
@@ -263,7 +263,7 @@ describe('what a stored card leaves to the page', () => {
   it('waits for the collection, with no cards yet, and opens no pad', () => {
     render(
       <CollectionFixture collectionStatus="loading" cards={undefined}>
-        <MemoryRouter initialEntries={['/score/azul']}>
+        <MemoryRouter initialEntries={['/score/uno']}>
           <Routes>
             <Route path="/score/:slug" element={<ScoreCalculatorPage />} />
           </Routes>
@@ -291,13 +291,13 @@ describe('the page of a stored card, named for its game', () => {
 
   it('is headed by the game’s name', () => {
     renderCard(calculator(board));
-    expect(screen.getByText('Azul')).toBeInTheDocument();
+    expect(screen.getByText('Uno')).toBeInTheDocument();
   });
 
   it('asks for an issue in the game’s name, or its slug when the collection no longer has it', () => {
     const custom = { type: 'needs-custom', reason: 'Sets are scored each round.', ...SRC };
     const { unmount } = renderCard(calculator(custom));
-    expect(issue().searchParams.get('title')).toBe('Azul: Custom Score Calculator');
+    expect(issue().searchParams.get('title')).toBe('Uno: Custom Score Calculator');
     unmount();
     renderCard(calculator(custom, true, 'gone-game'), '/score/gone-game');
     expect(issue().searchParams.get('title')).toBe('gone-game: Custom Score Calculator');
@@ -312,8 +312,8 @@ describe('the new calculator types from a stored card (#575)', () => {
   };
   const withSetup = (body: object) =>
     readCards([
-      { gameId: 'azul', kind: 'setup', body: JSON.stringify(setup) },
-      { gameId: 'azul', kind: 'calculator', body: JSON.stringify(body) },
+      { gameId: 'uno', kind: 'setup', body: JSON.stringify(setup) },
+      { gameId: 'uno', kind: 'calculator', body: JSON.stringify(body) },
     ]);
   const board = {
     type: 'scoreboard',
@@ -328,7 +328,7 @@ describe('the new calculator types from a stored card (#575)', () => {
   };
 
   it('seats the scoreboard from the setup card’s count, kept within the card’s seats', () => {
-    localStorage.setItem('gameroom:setup:azul:players', '4');
+    localStorage.setItem('gameroom:setup:uno:players', '4');
     renderCard(withSetup(board));
     expect(screen.getAllByRole('textbox')).toHaveLength(4);
   });
@@ -352,7 +352,7 @@ describe('the new calculator types from a stored card (#575)', () => {
   });
 
   it('plays a categories card as Analyze Me’s pad does', () => {
-    localStorage.setItem('gameroom:setup:azul:players', '9');
+    localStorage.setItem('gameroom:setup:uno:players', '9');
     renderCard(withSetup({ type: 'categories', categories: ['Play', 'Work'], minPlayers: 3, maxPlayers: 5, ...SRC }));
     // 9 is past the card’s five seats.
     expect(screen.getAllByRole('textbox')).toHaveLength(5);

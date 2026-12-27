@@ -121,6 +121,13 @@ async function openKingdom(page: Page, { short = false, intrigue = false } = {})
   for (const name of intrigue ? both : base) await panel.getByRole('button', { name, exact: false }).click();
 }
 
+/** Catan's three players started, the first one a city up. */
+async function openCatan(page: Page): Promise<void> {
+  await page.goto('/score/catan');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('button', { name: 'Add a city for Player 1' }).click();
+}
+
 /** Love Letter with four named players, saved, then the given taps. */
 async function openLoveLetter(page: Page, taps: string[]): Promise<void> {
   await page.goto('/score/love-letter');
@@ -1569,6 +1576,57 @@ group('MORE', [
       await page.goto('/score/ticket-to-ride');
       await page.getByRole('button', { name: 'Start' }).click();
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    },
+  },
+  {
+    name: 'score-catan-setup',
+    open: async (page) => {
+      await page.goto('/score/catan');
+      await expect(page.getByRole('heading', { name: 'Who’s settling?' })).toBeVisible();
+    },
+  },
+  {
+    name: 'score-catan',
+    open: async (page) => {
+      await openCatan(page);
+      await expect(page.getByRole('button', { name: 'Undo: Player 1 upgraded to a city' })).toBeVisible();
+    },
+  },
+  {
+    name: 'score-catan-dice',
+    open: async (page) => {
+      await openCatan(page);
+      await page.getByRole('radio', { name: 'Dice log' }).click();
+      for (const roll of [8, 6, 5, 9, 8, 10, 7, 7])
+        await page.getByRole('button', { name: `Rolled ${roll}`, exact: true }).click();
+      await expect(page.getByText('7 is on a streak: twice in a row')).toBeVisible();
+    },
+  },
+  {
+    name: 'score-catan-won',
+    open: async (page) => {
+      await openCatan(page);
+      for (const award of [/^Longest Road/, /^Largest Army/]) await page.getByRole('button', { name: award }).click();
+      for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Add a card for Player 1' }).click();
+      await expect(page.getByRole('status')).toContainText('Player 1 rules the island');
+    },
+  },
+  {
+    name: 'score-azul',
+    open: async (page) => {
+      await page.goto('/score/azul');
+      await page.getByRole('button', { name: 'Start' }).click();
+      await page.getByRole('spinbutton', { name: /Score track/ }).fill('42');
+      await page.getByRole('button', { name: 'More Full rows' }).click();
+    },
+  },
+  {
+    name: 'score-arkham',
+    open: async (page) => {
+      await page.goto('/score/arkham-horror-remastered');
+      await page.getByRole('spinbutton', { name: /Doom value/ }).fill('12');
+      await page.getByRole('spinbutton', { name: /Terror value/ }).fill('3');
+      await expect(page.getByRole('region', { name: 'Team score' })).toContainText('9 pts');
     },
   },
   {

@@ -119,15 +119,17 @@ export default function TeamPad({
             )
           }
           between={
-            <div className="flex min-h-8 items-center justify-between gap-3">
-              <span className="pb-px text-[16px] text-text">{label}</span>
-              <Stepper
-                value={String(setup.turns)}
-                label="turns"
-                onLess={setup.turns > 1 ? () => patch({ turns: setup.turns - 1 }) : undefined}
-                onMore={setup.turns < MAX_TURNS ? () => patch({ turns: setup.turns + 1 }) : undefined}
-              />
-            </div>
+            rules.target === undefined && (
+              <div className="flex min-h-8 items-center justify-between gap-3">
+                <span className="pb-px text-[16px] text-text">{label}</span>
+                <Stepper
+                  value={String(setup.turns)}
+                  label="turns"
+                  onLess={setup.turns > 1 ? () => patch({ turns: setup.turns - 1 }) : undefined}
+                  onMore={setup.turns < MAX_TURNS ? () => patch({ turns: setup.turns + 1 }) : undefined}
+                />
+              </div>
+            )
           }
         />
       </>
@@ -232,7 +234,11 @@ export default function TeamPad({
                 </span>
               </h2>
               <p className="text-[12px] text-text3">
-                {standing.round > view.turns ? 'Tie-break round' : `Round ${standing.round} of ${standing.rounds}`}
+                {standing.tieBreak
+                  ? 'Tie-break round'
+                  : standing.rounds === null
+                    ? `Round ${standing.round} · to ${rules.target}`
+                    : `Round ${standing.round} of ${standing.rounds}`}
               </p>
             </div>
             <span

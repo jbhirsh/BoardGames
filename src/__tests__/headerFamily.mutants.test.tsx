@@ -69,7 +69,7 @@ describe('RulesFallback, room for the buttons', () => {
   };
 
   it('counts a tutorial and the rule helper as two, laid in a row', () => {
-    expect(at('/rules/catan')).toBe(headerActionsClass(2));
+    expect(at('/rules/risk')).toBe(headerActionsClass(2));
   });
 
   it('counts a score calculator as a third button, and the word checker likewise', () => {

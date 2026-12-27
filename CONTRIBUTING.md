@@ -13,8 +13,12 @@ cp .env.example .env.local   # fill in values for the features you want to run
 npm run dev                  # http://localhost:5173
 ```
 
-The score pads written in code run with no configuration. Those are 7 Wonders, Ticket to Ride,
-Dominion and Dungeon Crawler Carl.
+The score pads written in code run with no configuration. Those are:
+
+- 7 Wonders and 7 Wonders Duel
+- Ticket to Ride, Dominion and Dungeon Crawler Carl
+- Azul, Arkham Horror and Taco vs Burrito
+- the three Catan pads
 
 `npm run dev` serves no API. So the rest needs `vercel dev` (after `npm run build`) or a deployment,
 with the variables below. Keep them in `.env.local` (gitignored; no secret belongs in tracked

@@ -6,6 +6,7 @@ import {
   labelClass,
   labelNoteClass,
   labelTextClass,
+  lockedClass,
   notesClass,
   numberInputClass,
   pointsClass,
@@ -132,7 +133,7 @@ export function LockedField({ id, text, label }: { id: string; text: string; lab
       id={id}
       role="img"
       aria-label={`${label}: ${text}, worked out`}
-      className={`${fieldClass} flex min-h-11 items-center justify-center gap-2 border-dashed bg-bg2 text-text2`}
+      className={`${lockedClass} flex min-h-11 items-center justify-center gap-2 border-dashed bg-bg2 px-2 text-text2`}
     >
       <LockIcon className="size-3.5 flex-none" />
       <span className="tabular-nums">{text}</span>

@@ -35,9 +35,9 @@ describe('ScoreCalculatorPage', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('shows the not-found page for a game with no score calculator', () => {
-    // Catan has no calculator: the slug decides, without falling back to 7
+    // Risk has no calculator: the slug decides, without falling back to 7
     // Wonders.
-    renderPage('/score/catan');
+    renderPage('/score/risk');
     expect(screen.getByRole('heading', { level: 1, name: 'No score calculator' })).toBeInTheDocument();
     expect(screen.getByText(/There's no score calculator for that game/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Browse the collection' })).toHaveAttribute('href', '/');
@@ -488,7 +488,7 @@ describe('ScoreCalculatorPage', () => {
       unmount();
       // No calculator, no lock.
       request.mockClear();
-      renderPage('/score/catan');
+      renderPage('/score/risk');
       await act(async () => {});
       expect(request).not.toHaveBeenCalled();
     } finally {

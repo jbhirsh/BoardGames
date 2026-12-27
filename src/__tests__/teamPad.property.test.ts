@@ -26,8 +26,8 @@ describe('the team pad', () => {
         const s = teamStanding(rules, two, turns, log);
         expect([0, 1]).toContain(s.turn);
         expect(s.round).toBeGreaterThanOrEqual(1);
-        expect(s.rounds).toBeGreaterThanOrEqual(turns);
-        expect(s.round <= s.rounds || s.over).toBe(true);
+        expect(s.rounds!).toBeGreaterThanOrEqual(turns);
+        expect(s.round <= s.rounds! || s.over).toBe(true);
         if (!s.over || two) expect(s.winner).toBe(-1);
         else if (s.winner !== -1) expect(s.scores[s.winner]).toBeGreaterThan(s.scores[1 - s.winner]);
         else expect.unreachable('a finished team game has a winner');

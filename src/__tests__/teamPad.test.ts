@@ -208,3 +208,48 @@ describe('a saved game with names that are not a pair of strings in an array', (
     expect(readTeamSave(taboo, fresh)).toBeNull();
   });
 });
+
+describe('a game played to a target', () => {
+  // Wavelength: first to 10, the second team starting a point ahead.
+  const wave: TeamGameRules = { ...taboo, target: 10, secondStart: 1 };
+  const turn = (own: number): number[] => [own, 0];
+
+  it('starts the second team on its head start, with no number of rounds', () => {
+    expect(teamStanding(wave, false, 3, [])).toMatchObject({ scores: [0, 1], rounds: null, tieBreak: false });
+    expect(teamStanding(wave, true, 3, []).scores).toEqual([0, 0]);
+  });
+
+  it('ends on the turn that reaches the target, however many turns that took', () => {
+    const log = [turn(4), turn(2), turn(4), turn(2)];
+    expect(teamStanding(wave, false, 3, log)).toMatchObject({ over: false });
+    expect(teamStanding(wave, false, 3, [...log, turn(2)])).toMatchObject({ scores: [10, 5], over: true, winner: 0 });
+  });
+
+  it('gives a turn each to teams level at or past the target, until one is ahead', () => {
+    const level = [turn(5), turn(4), turn(4), turn(4), turn(1), turn(1)];
+    expect(teamStanding(wave, false, 3, level)).toMatchObject({ scores: [10, 10], over: false, tieBreak: true });
+    expect(teamStanding(wave, false, 3, [...level, turn(3)])).toMatchObject({ over: false });
+    expect(teamStanding(wave, false, 3, [...level, turn(3), turn(0)])).toMatchObject({ over: true, winner: 0 });
+  });
+});
+
+describe('when a game to a target can end', () => {
+  const wave: TeamGameRules = { ...taboo, target: 10, secondStart: 1 };
+  const turn = (own: number): number[] => [own, 0];
+
+  it('ignores a tie below the target', () => {
+    const log = [turn(3), turn(2), turn(7)];
+    expect(teamStanding(wave, false, 3, log)).toMatchObject({ scores: [10, 3], over: true, tieBreak: false });
+  });
+
+  it('counts the tie-break from the first time they stood level at the target', () => {
+    const level = [turn(5), turn(4), turn(5), turn(5)];
+    expect(teamStanding(wave, false, 3, level).scores).toEqual([10, 10]);
+    expect(teamStanding(wave, false, 3, [...level, turn(0), turn(3)])).toMatchObject({ over: true, winner: 1 });
+  });
+
+  it('is no tie-break however long the game runs without a tie', () => {
+    const log = Array.from({ length: 8 }, () => turn(0));
+    expect(teamStanding(wave, false, 3, log)).toMatchObject({ round: 5, tieBreak: false, over: false });
+  });
+});

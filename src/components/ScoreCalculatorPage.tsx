@@ -4,7 +4,7 @@ import { useAuth } from '../context/useAuth';
 import { useGames } from '../context/useGames';
 import { usePadPlayers } from '../hooks/usePadPlayers';
 import { useScoringLines } from '../hooks/useScoringLines';
-import { scorePadFor, type ScorePad } from '../data/scoreCalculators';
+import { scorePadFor, type ScorePad, HEAD_STARTS } from '../data/scoreCalculators';
 import { CAMPAIGN_GAMES } from '../data/campaignSheet';
 import { findGame, opensScorePad } from '../utils/subPages';
 import NotFoundPage from './NotFoundPage';
@@ -19,15 +19,21 @@ import CalculatorNote from './CalculatorNote';
 import ScoreboardPad from './ScoreboardPad';
 import SheetPad from './SheetPad';
 import HandsPad from './HandsPad';
+import EndPad from './EndPad';
+import TablePad from './TablePad';
+import LivePad from './LivePad';
 
 /** The game a pad scores, as the pads themselves know it, for a header with no answer to name it. */
-const OWN_PADS: Record<Exclude<ScorePad['kind'], 'campaign'>, string> = {
+const OWN_PADS: Record<Exclude<ScorePad['kind'], 'campaign' | 'pad' | 'live'>, string> = {
   'seven-wonders': '7 Wonders',
   'ticket-to-ride': 'Ticket to Ride',
   dominion: 'Dominion',
 };
 
-const padName = (pad: ScorePad) => (pad.kind === 'campaign' ? CAMPAIGN_GAMES[pad.game].name : OWN_PADS[pad.kind]);
+const padName = (pad: ScorePad) => {
+  if (pad.kind === 'campaign') return CAMPAIGN_GAMES[pad.game].name;
+  return pad.kind === 'pad' || pad.kind === 'live' ? pad.spec.name : OWN_PADS[pad.kind];
+};
 
 /** The team and category games whose pads were once written in code (#575). */
 const WAS_IN_CODE: ReadonlySet<string> = new Set([
@@ -48,6 +54,8 @@ export default function ScoreCalculatorPage() {
   const game = findGame(games, slug);
   const sub = game?.subgames?.find((s) => s.slug === part);
   const gameName = game?.name ?? slug;
+  // A part with its own box art shows that.
+  const art = sub?.img ?? game?.img;
   const pad = scorePadFor(slug, part);
   const cards = cardsOf(games.cards, slug, part);
   const stored = pad === undefined && isPlayable(cards?.calculator) ? cards.calculator : undefined;
@@ -63,7 +71,11 @@ export default function ScoreCalculatorPage() {
   const padGame = { gameId: slug, part: part ?? '', logs: admin && owned };
   const startCount = usePadPlayers(
     slug,
-    stored?.type === 'categories' ? { min: stored.minPlayers, max: stored.maxPlayers } : seats,
+    pad?.kind === 'live'
+      ? pad.spec.seats
+      : stored?.type === 'categories'
+        ? { min: stored.minPlayers, max: stored.maxPlayers }
+        : seats,
   );
 
   // Asked as PageFrame asks it, so a not-found page is never drawn in its frame.
@@ -94,7 +106,15 @@ export default function ScoreCalculatorPage() {
         />
       )}
       {stored?.type === 'sheet' && (
-        <SheetPad key={`${slug}/${part}`} slug={slug} part={part} rules={stored} seats={seats} ruleLines={ruleLines} />
+        <SheetPad
+          key={`${slug}/${part}`}
+          slug={slug}
+          part={part}
+          rules={stored}
+          seats={seats}
+          ruleLines={ruleLines}
+          art={art}
+        />
       )}
       {stored?.type === 'teams' && (
         <TeamPad
@@ -102,7 +122,7 @@ export default function ScoreCalculatorPage() {
           game={slug}
           part={part}
           saveAs={saveAs}
-          rules={teamRulesOf(stored, gameName, ruleLines)}
+          rules={{ ...teamRulesOf(stored, gameName, ruleLines), secondStart: HEAD_STARTS[slug] }}
         />
       )}
       {stored?.type === 'hands' && (
@@ -124,6 +144,39 @@ export default function ScoreCalculatorPage() {
         />
       )}
       {note && <CalculatorNote game={gameName} slug={slug} calculator={note} ruleLines={ruleLines(null)} />}
+      {pad?.kind === 'pad' && pad.spec.sides === 'players' && (
+        <EndPad
+          key={`${slug}/${part}`}
+          spec={pad.spec}
+          storageKey={`gameroom:score:pad:${part ? `${slug}.${part}` : slug}`}
+          seats={pad.spec.seats}
+          ruleLines={ruleLines}
+          slug={slug}
+          part={part}
+          art={art}
+        />
+      )}
+      {pad?.kind === 'pad' && pad.spec.sides === 'table' && (
+        <TablePad
+          key={slug}
+          spec={pad.spec}
+          storageKey={`gameroom:score:pad:${slug}`}
+          ruleLines={ruleLines(null)}
+          slug={slug}
+          art={art}
+        />
+      )}
+      {pad?.kind === 'live' && (
+        <LivePad
+          key={`${slug}/${part}`}
+          spec={pad.spec}
+          storageKey={`gameroom:score:pad:${part ? `${slug}.${part}` : slug}`}
+          startCount={startCount}
+          ruleLines={ruleLines}
+          slug={slug}
+          part={part}
+        />
+      )}
       {pad?.kind === 'seven-wonders' && <SevenWondersPad />}
       {pad?.kind === 'ticket-to-ride' && <TicketToRidePad />}
       {pad?.kind === 'dominion' && <DominionPad />}

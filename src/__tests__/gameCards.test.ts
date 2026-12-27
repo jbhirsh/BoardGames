@@ -395,6 +395,9 @@ describe('teamRulesOf', () => {
     });
     expect(teamRulesOf({ ...teams, turnSeconds: null }, 'Taboo', () => []).seconds).toBe(60);
   });
+  it('carries a target', () => {
+    expect(teamRulesOf({ ...teams, target: 10 }, 'Wavelength', () => [])).toMatchObject({ target: 10 });
+  });
   it('carries the team names, ratings and two-player way where the card has them', () => {
     const lines = [{ text: 'Most wins' }];
     const two = [{ text: 'Most wins for two' }];

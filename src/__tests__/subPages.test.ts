@@ -52,7 +52,7 @@ describe('opensScorePad', () => {
   it.each([
     [undefined, undefined],
     ['no-such-game', undefined],
-    ['catan', undefined],
+    ['risk', undefined],
     ['7-wonders', 'no-such-part'],
     ['card-deck', 'no-such-game'],
   ])('opens no pad for %j / %j', (slug, part) => {

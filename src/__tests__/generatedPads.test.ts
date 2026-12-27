@@ -1,19 +1,20 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
-import {
-  boardStanding,
-  boardTarget,
-  categoryPoints,
-  rateNote,
-  readBoardSave,
-  sheetTotals,
-  handIssue,
-  moonShooter,
-} from '../utils/generatedPads';
+import { boardStanding, boardTarget, rateNote, readBoardSave, handIssue, moonShooter } from '../utils/generatedPads';
 import type { CalculatorJson } from '../data/gameCards';
 import { opensScorePad } from '../utils/subPages';
 import { readCards } from '../data/gameCards';
+import { specFromSheet } from '../data/pads';
+import { fieldPoints, padTotals } from '../utils/pad';
+
+// A stored sheet card's sums, as the one pad works them out.
+type SheetCard = Extract<CalculatorJson, { type: 'sheet' }>;
+const spec = (card: SheetCard) => specFromSheet(card, 'card');
+const categoryPoints = (category: SheetCard['categories'][number], typed: string | undefined) =>
+  fieldPoints(spec({ type: 'sheet', direction: 'high', categories: [category] }).fields[0]!, typed);
+const sheetTotals = (card: SheetCard, values: Record<string, string>, holds: readonly string[] = []) =>
+  padTotals(spec(card), values, holds);
 
 const SRC = { sources: [{ book: 1, page: 1, quote: 'q' }] };
 type Board = Extract<CalculatorJson, { type: 'scoreboard' }>;
@@ -203,7 +204,7 @@ describe('readBoardSave', () => {
 describe('opensScorePad with the approved cards', () => {
   const cards = readCards([
     {
-      gameId: 'azul',
+      gameId: 'uno',
       kind: 'calculator',
       body: JSON.stringify({
         type: 'sheet',
@@ -214,12 +215,12 @@ describe('opensScorePad with the approved cards', () => {
     { gameId: 'risk', kind: 'calculator', body: JSON.stringify({ type: 'none', why: 'No score', sources: [] }) },
   ]);
   it('opens a playable one or a note saying why there is none, waits for the collection, and refuses the rest', () => {
-    expect(opensScorePad('azul', undefined, { collectionStatus: 'loaded', cards })).toBe(true);
+    expect(opensScorePad('uno', undefined, { collectionStatus: 'loaded', cards })).toBe(true);
     expect(opensScorePad('risk', undefined, { collectionStatus: 'loaded', cards })).toBe(true);
     expect(opensScorePad('pandemic', undefined, { collectionStatus: 'loaded', cards })).toBe(false);
     expect(opensScorePad('risk', undefined, { collectionStatus: 'loading', cards })).toBe(true);
-    expect(opensScorePad('azul', 'part', { collectionStatus: 'loaded', cards })).toBe(false);
-    expect(opensScorePad('azul', undefined)).toBe(false);
+    expect(opensScorePad('uno', 'part', { collectionStatus: 'loaded', cards })).toBe(false);
+    expect(opensScorePad('uno', undefined)).toBe(false);
   });
 });
 
