@@ -79,6 +79,16 @@ describe('a game’s pop-up, for the owner', () => {
     expect(screen.queryByRole('dialog', { name: 'Log a play of Hearts' })).toBeNull();
   });
 
+  it.each([
+    ['a co-op game', 'coop', 1],
+    ['any other game', 'party', 0],
+  ] as const)('asks how it ended for %s on a turned page', (_what, group, shown) => {
+    render(popup({ ...DECK, group }, true, 'Hearts'));
+    fireEvent.click(screen.getByRole('button', { name: 'Log a play of Hearts' }));
+    const sheet = screen.getByRole('dialog', { name: 'Log a play of Hearts' });
+    expect(within(sheet).queryAllByRole('radio', { name: 'We lost' })).toHaveLength(shown);
+  });
+
   it('asks which game inside a box of games, on the box’s own page', () => {
     render(popup(DECK, true));
     fireEvent.click(screen.getByRole('button', { name: /^Log a play of/ }));

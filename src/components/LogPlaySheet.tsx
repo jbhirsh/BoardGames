@@ -47,6 +47,10 @@ interface Props {
 
 const crown = <ScoreIcon kind="winner" className="size-3.5 fill-current text-crown" />;
 
+/** A co-op game's two ends, side by side. */
+const outcomeClass =
+  'flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-control border border-field text-[14px] font-semibold text-text has-checked:border-blue has-checked:bg-blue-bg has-checked:text-blue has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-blue';
+
 /** A row that opens a sheet: its label, what it holds, and an arrow. */
 function Row({ label, value, onClick }: { label: string; value: ReactNode; onClick: () => void }) {
   return (
@@ -70,8 +74,8 @@ function scoreOf(text: string): number | null {
 
 /**
  * Log or edit a play (#627): art and rows. Date opens a picker; players
- * (with winner) and scores open sheets. Save, Delete (asked). Save and Delete
- * only queue (PlayLogContext), so offline plays are kept.
+ * (with winner) and scores open sheets; a co-op game asks We won or We lost.
+ * Save and Delete only queue (PlayLogContext), so offline plays are kept.
  */
 export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
   const log = usePlayLog();
@@ -84,17 +88,26 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
     () => play?.players.map((p) => ({ ...p })) ?? [0, 1].map(() => ({ name: '', score: null, won: false })),
   );
   const [open, setOpen] = useState<'players' | 'scores' | null>(null);
+  // A co-op table wins or loses together: the tapped end, or the one all its seats share.
+  // A play only some won has neither, and keeps its seats.
+  const [together, setTogether] = useState<boolean | null>(() => {
+    const ends = new Set(play?.players.map((p) => p.won));
+    return ends.size === 1 ? [...ends][0] : null;
+  });
+  const coop = game.coop === true;
 
-  // Blank name boxes are left out; saving needs a player and winner. Names are page text, never aria-labels,
-  // so none reaches Sentry's breadcrumbs (#354).
-  const named = seats.filter((s) => logName(s.name) !== '');
+  // Blank name boxes are left out. Saving needs a player, and a winner or a co-op ending.
+  // Names are page text, never aria-labels, so none reaches Sentry's breadcrumbs (#354).
+  const seated = coop && together !== null ? seats.map((s) => ({ ...s, won: together })) : seats;
+  const named = seated.filter((s) => logName(s.name) !== '');
   const shown = winnersFirst(named);
   const winners = named.filter((s) => s.won);
   const scored = seats.some((s) => s.score !== null);
   const outOfRange = named.some((s) => Math.abs(s.score ?? 0) > SCORE_MAX);
   let missing = '';
   if (!named.length) missing = 'Add who played to save the play';
-  else if (!winners.length) missing = 'Pick who won to save the play';
+  else if (coop && !play && together === null) missing = 'Say whether you won to save the play';
+  else if (!coop && !winners.length) missing = 'Pick who won to save the play';
   else if (outOfRange) missing = 'A score is at most a million either way';
   const change = (i: number, seat: Partial<Seat>) =>
     setSeats((was) => was.map((s, at) => (at === i ? { ...s, ...seat } : s)));
@@ -192,6 +205,24 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
             }
             onClick={() => setOpen('players')}
           />
+          {coop && (
+            <fieldset className="flex gap-2 border-t border-border p-2">
+              <legend className="sr-only">How it ended</legend>
+              {[true, false].map((won) => (
+                <label key={String(won)} className={outcomeClass}>
+                  <input
+                    type="radio"
+                    name={`${uid}-outcome`}
+                    className="sr-only"
+                    checked={together === won}
+                    onChange={() => setTogether(won)}
+                  />
+                  {won && crown}
+                  {won ? 'We won' : 'We lost'}
+                </label>
+              ))}
+            </fieldset>
+          )}
           {scored && (
             <Row
               label="Scores"
@@ -231,7 +262,7 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
                 : undefined
             }
           />
-          {named.length > 0 && (
+          {!coop && named.length > 0 && (
             <fieldset className="mt-4 flex flex-col gap-2">
               <legend className="sr-only">Who won</legend>
               <p className="px-1 text-[12px] text-text2" aria-hidden="true">

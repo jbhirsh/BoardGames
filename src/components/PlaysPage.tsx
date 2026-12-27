@@ -4,7 +4,15 @@ import { useAuth } from '../context/useAuth';
 import { useGames } from '../context/useGames';
 import { usePlayLog } from '../context/usePlayLog';
 import { loadPlays } from '../client/playsApi';
-import { byMonth, playDay, playsCount, winnersFirst, withPending, type ShownPlay } from '../utils/playLog';
+import {
+  byMonth,
+  lostTogether,
+  playDay,
+  playsCount,
+  winnersFirst,
+  withPending,
+  type ShownPlay,
+} from '../utils/playLog';
 import { playGameOf, playGames, type PlayGame } from '../utils/playGames';
 import { idOf, localDay, waitingFor, type QueueItem } from '../utils/playQueue';
 import type { PlayStatus } from '../context/playLogValue';
@@ -83,6 +91,7 @@ function Players({ play }: { play: ShownPlay }) {
           {i < players.length - 1 && ', '}
         </span>
       ))}
+      {lostTogether(play) && <span className="whitespace-nowrap text-text2"> · Lost</span>}
     </span>
   );
 }

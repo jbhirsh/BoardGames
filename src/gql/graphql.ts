@@ -100,8 +100,10 @@ export type MoveTarget =
   | 'ARRIVING'
   | 'OWNED';
 
-/** A logged play's new date, part and players. */
+/** A logged play's new date, part and players; its campaign game and house rules are kept when left out. */
 export type PlayEdit = {
+  chapter?: string | null | undefined;
+  houseRules?: Array<string> | null | undefined;
   id: string;
   part?: string | null | undefined;
   playedOn: string;
@@ -110,7 +112,9 @@ export type PlayEdit = {
 
 /** A play to log; part left out is the game itself. */
 export type PlayInput = {
+  chapter?: string | null | undefined;
   gameId: string;
+  houseRules?: Array<string> | null | undefined;
   id: string;
   part?: string | null | undefined;
   playedOn: string;
@@ -356,7 +360,7 @@ export type DeletePlayMutation = { deletePlay: boolean };
 export type PlaysQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type PlaysQuery = { plays: Array<{ id: string, gameId: string, part: string, playedOn: string, createdAt: number, players: Array<{ name: string, score: number | null, won: boolean }> }> };
+export type PlaysQuery = { plays: Array<{ id: string, gameId: string, part: string, playedOn: string, createdAt: number, chapter: string, houseRules: Array<string>, players: Array<{ name: string, score: number | null, won: boolean }> }> };
 
 export type PollShownFragment = { id: string, title: string, games: Array<string>, closesAt: number, addedGames: Array<{ key: string, name: string, players: string, dur: string, img: string | null, addedBy: string, awards: Array<{ name: string, year: number | null, result: string }> }>, ballots: Array<{ name: string, picks: Array<string> }>, mine: { name: string, picks: Array<string> } | null };
 
@@ -1035,6 +1039,8 @@ export const PlaysDocument = new TypedDocumentString(`
     part
     playedOn
     createdAt
+    chapter
+    houseRules
     players {
       name
       score

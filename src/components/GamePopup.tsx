@@ -17,7 +17,7 @@ import { fromGame } from '../utils/editTarget';
 import { ArrowRightIcon } from './TimerIcons';
 import { useAuth } from '../context/useAuth';
 import LogPlayFlow from './LogPlayFlow';
-import { playGames } from '../utils/playGames';
+import { coopOf, playGames } from '../utils/playGames';
 import { CalendarPlusIcon } from './PlayLogIcons';
 
 interface Props {
@@ -104,7 +104,7 @@ export default function GamePopup({ game, shown, onClose }: Props) {
       {logging && (
         <LogPlayFlow
           // The page it's turned to, or on a box of games' own page, which of the games inside it.
-          games={cur ? [{ gameId: game.slug, part: cur.slug, name, img: art }] : playGames([game])}
+          games={cur ? [{ gameId: game.slug, part: cur.slug, name, img: art, ...coopOf(game) }] : playGames([game])}
           onClose={() => setLogging(false)}
         />
       )}

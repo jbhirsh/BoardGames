@@ -12,7 +12,7 @@ import { curated, seed } from './helpers/rows';
 // The play log (#627) through the API: owner-only JSON, once per id, rules,
 // and Remove.
 
-const PLAY = `fragment P on Play { id gameId part playedOn createdAt players { name score won } }`;
+const PLAY = `fragment P on Play { id gameId part playedOn createdAt chapter houseRules players { name score won } }`;
 const LIST = `query($gameId: String) { plays(gameId: $gameId) { ...P } } ${PLAY}`;
 const LOG = `mutation($play: PlayInput!) { logPlay(play: $play) { ...P } } ${PLAY}`;
 const EDIT = `mutation($play: PlayEdit!) { editPlay(play: $play) { ...P } } ${PLAY}`;
@@ -104,7 +104,63 @@ describe('logPlay', () => {
     const res = await owner(LOG, { play: play() });
     expect(res.errors).toEqual([]);
     expect(res.data).toEqual({
-      logPlay: { id: ID, gameId: 'azul', part: '', playedOn: '2026-12-19', createdAt: NOW, players },
+      logPlay: {
+        id: ID,
+        gameId: 'azul',
+        part: '',
+        playedOn: '2026-12-19',
+        createdAt: NOW,
+        chapter: '',
+        houseRules: [],
+        players,
+      },
+    });
+  });
+
+  const lost = players.map((p) => ({ ...p, won: false }));
+  const coop = async () => {
+    await shelf();
+    await (
+      await api.db()
+    )
+      .insert(games)
+      .values(curated({ id: 'pandemic', name: 'Pandemic', status: 'owned', bggId: 30549, collectionGroup: 'coop' }));
+  };
+
+  it.each([
+    ['a campaign game that is no slug', { chapter: 'Game 4' }, 'A campaign game is empty or a slug'],
+    ['a slug with a tail', { chapter: 'game-4!' }, 'A campaign game is empty or a slug'],
+    ['a slug with a head', { chapter: '!game-4' }, 'A campaign game is empty or a slug'],
+    ['a house rule with no name', { houseRules: [''] }, 'A house rule has a name'],
+  ])('refuses %s, saving nothing', async (_, over, message) => {
+    await coop();
+    const res = await owner(LOG, { play: play({ gameId: 'pandemic', ...over }) });
+    expect(res.errors[0]).toMatchObject({ message, extensions: { code: 'INVALID_PLAY' } });
+    expect(await (await api.db()).select().from(plays)).toEqual([]);
+  });
+
+  it('gives a play stored without house rules an empty list', async () => {
+    await shelf();
+    await (await api.db()).insert(plays).values({ id: ID, gameId: 'azul', playedOn: '2026-12-19', createdAt: 1 });
+    expect((await owner(LIST)).data).toMatchObject({ plays: [{ chapter: '', houseRules: [] }] });
+  });
+
+  it('saves a co-op loss, with its campaign game and house rules', async () => {
+    await coop();
+    const res = await owner(LOG, {
+      play: play({ gameId: 'pandemic', players: lost, chapter: 'game-4', houseRules: ['Split by cost'] }),
+    });
+    expect(res.errors).toEqual([]);
+    expect(res.data).toMatchObject({ logPlay: { chapter: 'game-4', houseRules: ['Split by cost'], players: lost } });
+  });
+
+  it('keeps the campaign game and house rules through an edit that leaves them out', async () => {
+    await coop();
+    await owner(LOG, { play: play({ gameId: 'pandemic', chapter: 'game-4', houseRules: ['Split by cost'] }) });
+    const res = await owner(EDIT, { play: { id: ID, playedOn: '2026-12-18', players: lost } });
+    expect(res.errors).toEqual([]);
+    expect(res.data).toMatchObject({
+      editPlay: { playedOn: '2026-12-18', chapter: 'game-4', houseRules: ['Split by cost'], players: lost },
     });
   });
 
@@ -327,6 +383,8 @@ describe('editPlay and deletePlay', () => {
         part: '',
         playedOn: '2026-12-18',
         createdAt: NOW,
+        chapter: '',
+        houseRules: [],
         players: [{ name: 'Sam', score: 70, won: true }],
       },
     });

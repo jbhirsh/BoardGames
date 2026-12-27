@@ -183,6 +183,13 @@
       "when": 1797981993168,
       "tag": "0025_rulebook_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1798329595209,
+      "tag": "0026_mature_morph",
+      "breakpoints": true
     }
   ]
 }

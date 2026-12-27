@@ -1,7 +1,16 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { byMonth, playDay, playsCount, winnersFirst, withPending, type ShownPlay } from '../utils/playLog';
+import {
+  byMonth,
+  lostTogether,
+  playDay,
+  playsCount,
+  winnersFirst,
+  withPending,
+  type ShownPlay,
+} from '../utils/playLog';
 import { playGameOf, playGames } from '../utils/playGames';
+import { isDeck } from '../utils/filterGames';
 import type { Game } from '../data/types';
 import type { QueueItem } from '../utils/playQueue';
 import { SHELF } from './helpers/collection';
@@ -66,6 +75,13 @@ describe('withPending', () => {
   });
 });
 
+describe('lostTogether', () => {
+  it('is a play nobody won', () => {
+    expect(lostTogether({ players: [{ name: 'Jess', score: null, won: false }] })).toBe(true);
+    expect(lostTogether({ players: [{ name: 'Jess', score: null, won: true }] })).toBe(false);
+  });
+});
+
 describe('winnersFirst', () => {
   it('puts the winners first, each side in the order played', () => {
     expect(winnersFirst([P('A'), P('B', true), P('C'), P('D', true)]).map((p) => p.name)).toEqual(['B', 'D', 'A', 'C']);
@@ -120,6 +136,25 @@ describe('playDay', () => {
   });
 });
 
+describe('withPending, a campaign play', () => {
+  it('keeps the campaign game an unsent edit leaves out', () => {
+    const tried: ShownPlay = {
+      id: 'a',
+      gameId: 'hogwarts-battle',
+      part: '',
+      playedOn: '2026-12-19',
+      createdAt: 1,
+      chapter: 'game-4',
+      players: [],
+    };
+    const edit: QueueItem = {
+      kind: 'edit',
+      play: { id: 'a', gameId: 'hogwarts-battle', part: '', playedOn: '2026-12-18', players: [] },
+    };
+    expect(withPending([tried], [edit])).toEqual([{ ...tried, playedOn: '2026-12-18' }]);
+  });
+});
+
 describe('playsCount', () => {
   it('counts plays', () => {
     expect(playsCount(1)).toBe('1 play');
@@ -152,6 +187,18 @@ describe('playGameOf', () => {
   it('falls back to the game for a part it doesn’t have, and to the id for a game it doesn’t hold', () => {
     expect(playGameOf(SHELF, 'azul', 'gone').name).toBe('Azul');
     expect(playGameOf(SHELF, 'gone', '')).toEqual({ gameId: 'gone', part: '', name: 'gone' });
+  });
+
+  it('says a co-op game is one', () => {
+    const coop = SHELF.find((g) => g.group === 'coop')!;
+    expect(playGameOf(SHELF, coop.slug, '')).toMatchObject({ coop: true });
+    expect(playGames(SHELF).find((g) => g.gameId === coop.slug)).toMatchObject({ coop: true });
+  });
+
+  it('says the games inside a co-op box are co-op too', () => {
+    const deck = SHELF.find((g) => isDeck(g.subgames))!;
+    expect(playGames([{ ...deck, group: 'coop' }]).every((g) => g.coop)).toBe(true);
+    expect(playGames([deck]).some((g) => g.coop)).toBe(false);
   });
 
   it('takes a game with no games inside it', () => {

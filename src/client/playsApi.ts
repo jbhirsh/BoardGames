@@ -14,12 +14,14 @@ export async function loadPlays(signal?: AbortSignal): Promise<Result<ShownPlay[
   if (!result.ok) return result;
   return {
     ok: true,
-    data: result.data.plays.map(({ id, gameId, part, playedOn, createdAt, players }) => ({
+    data: result.data.plays.map(({ id, gameId, part, playedOn, createdAt, chapter, houseRules, players }) => ({
       id,
       gameId,
       part,
       playedOn,
       createdAt,
+      ...(chapter ? { chapter } : {}),
+      ...(houseRules?.length ? { houseRules } : {}),
       players: players.map(({ name, score, won }) => ({ name, score: score ?? null, won })),
     })),
   };
