@@ -78,7 +78,9 @@ The git hooks:
 - on commit: lint, Prettier, the layering rules and the type-check;
 - on push: the tests a push can affect, plus the build.
 
-Both do nothing when `$CI` is set.
+Both do nothing when `$CI` is set. Where the Claude rules link to a jbhirsh/ci clone, a check
+isn't repeated on content it already passed on. That covers the type-check, layering rules and
+tests.
 
 ## Required checks
 
