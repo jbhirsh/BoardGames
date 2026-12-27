@@ -24,7 +24,7 @@ describe('isIgnorable', () => {
     'eval/golden-set.json',
     'e2e/admin.spec.ts',
     'e2e/readme.shots.ts',
-    'e2e/visual.ts',
+    'e2e/visual/kit.ts',
     'e2e/fixtures.ts',
     'e2e/games.ts',
     'e2e/coverage/crawl.ts',
