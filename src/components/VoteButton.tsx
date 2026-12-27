@@ -44,7 +44,7 @@ export default function VoteButton({
     <button
       type="button"
       className={`${voteBaseClass} ${compact ? lineClass : inTable ? tableClass : cardClass} ${voted ? 'vote-btn--on border-vote bg-vote text-on-fill hover:not-disabled:border-vote-hover hover:not-disabled:bg-vote-hover' : 'border-vote bg-vote/10 text-text hover:not-disabled:bg-vote/18'}`}
-      aria-label={voteLabel(voted, voteCount, itemName)}
+      aria-label={voteLabel(voted, disabled && voteCount === 0 ? undefined : voteCount, itemName)}
       aria-pressed={voted}
       onClick={onClick}
       disabled={disabled}

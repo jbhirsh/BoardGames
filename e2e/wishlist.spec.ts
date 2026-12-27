@@ -1,4 +1,4 @@
-import { test, expect, nextOperation, ANON_ID, SUGGESTION } from './fixtures';
+import { test, expect, nextOperation, refusal, stubOperation, ANON_ID, SUGGESTION } from './fixtures';
 
 test('voting on a wishlist game posts the vote and shows the new count', async ({ page }) => {
   const votesLoaded = nextOperation(page, 'WishlistVotes');
@@ -74,4 +74,35 @@ test("a wishlist game's arrow opens its own page, with Vote, Buy and Tutorial on
   await expect(page.getByRole('heading', { name: 'Splendor' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Vote · 3 votes for Splendor' })).toBeEnabled();
   await expect(page.getByRole('link', { name: 'Watch Splendor tutorial on YouTube' })).toBeVisible();
+});
+
+test('a vote that does not save is undone, says so, and saves on Try again', async ({ page }) => {
+  let up = false;
+  await stubOperation(page, 'Vote', () =>
+    up ? { vote: { count: 4 } } : refusal(500, 'INTERNAL_SERVER_ERROR', 'Server error'),
+  );
+  await page.goto('/?c=want');
+  await page.getByRole('button', { name: /Vote for Splendor.*3 votes/ }).click();
+  const notice = page.getByRole('alert');
+  await expect(notice).toContainText("That vote didn't save");
+  await expect(page.getByRole('button', { name: /Vote for Splendor.*3 votes/ })).toBeVisible();
+  up = true;
+  await notice.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('button', { name: /Voted for Splendor.*4 votes/ })).toBeVisible();
+  await expect(notice).toHaveCount(0);
+});
+
+test("a wishlist game's page says votes did not load, then loads them", async ({ page }) => {
+  let up = false;
+  await stubOperation(page, 'WishlistVotes', () =>
+    up
+      ? { wishlistVotes: { counts: [{ id: 'splendor', count: 3 }], myVotes: [] } }
+      : refusal(500, 'INTERNAL_SERVER_ERROR', 'Server error'),
+  );
+  await page.goto('/wish/splendor');
+  const notice = page.getByRole('alert');
+  await expect(notice).toContainText("Votes didn't load.");
+  up = true;
+  await notice.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('button', { name: /Vote · 3 votes for Splendor/ })).toBeEnabled();
 });
