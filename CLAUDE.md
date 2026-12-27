@@ -268,6 +268,8 @@ the module.
   and gate. They are pure logic or RTL: no real network, no real browser.
   - A file that needs no DOM starts with `// @vitest-environment node`, which saves about 0.4 s of
     setup each.
+    One that also mocks no module shares its worker with the others (`scripts/shared-workers.ts`).
+    It must not rely on what a fresh process holds, or says `// @own-worker` with why.
   - A CI helper's or a script's test is beside it. It is here instead when it needs the DOM's types.
     The eval's is here too, with its other tests.
   - Shared fakes are in `src/__tests__/helpers/`:
