@@ -1101,7 +1101,9 @@ export async function editGame(deps: SuggestionsDeps, input: EditInput): Promise
         bggId: moved.details.bggId ?? null,
         rpgId: moved.rpgId,
         year: moved.details.year ?? null,
-        image: moved.details.img ?? null,
+        // Unset where the new entry has no picture, which leaves the old one unwritten. An imported
+        // game's is the site's own file, which the row's rule refuses.
+        image: moved.details.img,
       });
     }
     if (players.min !== game.minPlayers || players.max !== game.maxPlayers) {

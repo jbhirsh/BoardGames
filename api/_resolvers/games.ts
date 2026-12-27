@@ -132,7 +132,8 @@ async function collection(
     description: g.description,
     keywords: g.keywords,
     video: g.video,
-    image: g.image,
+    // As `dur`: a row with none answers blank.
+    image: g.image ?? '',
     art: artOf(base, g),
     bggId: g.bggId,
     rpgId: g.rpgId,
