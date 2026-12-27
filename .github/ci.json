@@ -93,21 +93,8 @@
       "eslint.playwright.js: ESLint config synced from jbhirsh/ci, whose tests cover it",
       "api/graphql.ts: the function's one re-export, of the API's bundle; the tests import the API itself (api/_api.ts), and apiBundle.test.ts loads the bundle in a process of its own",
       "src/setupTests.ts: Vitest's setup file, which Vitest never measures",
-      "e2e/fixtures.ts: Playwright support for the e2e suite, which unit coverage doesn't run",
-      "e2e/covers.ts: Playwright support for the e2e suite (the drawn edition covers for the box art picker), which unit coverage doesn't run",
-      "e2e/games.ts: Playwright support for the e2e suite (the games query's stubbed answer), which unit coverage doesn't run",
-      "e2e/fixtures/files.ts: Playwright support for the e2e suite (the stand-ins for the files in Blob), tested from src/__tests__/e2eFixtures.test.ts, which unit coverage doesn't measure",
-      "e2e/readme.shots.ts: Playwright support for the e2e suite, which unit coverage doesn't run",
-      "e2e/coverage/**: the visual coverage check's crawl and generated shots, synced byte for byte from jbhirsh/ci's visual-coverage, whose own tests cover them; Playwright runs them here",
-      "e2e/visual.ts: Playwright support for the e2e suite, which unit coverage doesn't run",
-      "e2e/axe-check.ts: the axe scan the visual run ends on, a copy of the file in jbhirsh/ci that its own tests cover, which unit coverage doesn't run",
-      "e2e/motion-check.ts: the reduced-motion check the visual run ends on, a copy of the file in jbhirsh/ci that its own tests cover, which unit coverage doesn't run",
-      "e2e/keys-check.ts: the keyboard walk the visual run ends on, a copy of the file in jbhirsh/ci that its own tests cover, which unit coverage doesn't run",
-      "e2e/layout-check.ts: the layout lint the visual run ends on, a copy of the file in jbhirsh/ci that its own tests cover, which unit coverage doesn't run",
-      "e2e/cards.ts: Playwright support for the e2e suite (the stubbed setup, scoring and calculator cards), which unit coverage doesn't run",
-      "e2e/table.ts: Playwright support for the e2e suite (a game's saved table, set before its page opens), which unit coverage doesn't run",
-      "test-fixtures/setupCards.ts: the tests' setup cards (setup-cards.json) in the games answer's shape, which unit tests, e2e and PR GIFs import and unit coverage doesn't measure",
-      "test-fixtures/scorePadCards.ts: the tests' score cards (score-pads.json) in the games answer's shape, which unit tests, e2e and PR GIFs import and unit coverage doesn't measure"
+      "e2e/**: Playwright support for the e2e, visual and README screenshot runs, which unit coverage doesn't measure",
+      "test-fixtures/**: the tests' fixtures in the games answer's shape, which unit coverage doesn't measure"
     ]
   },
   "probe": {
