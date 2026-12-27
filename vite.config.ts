@@ -8,6 +8,7 @@ import { configDefaults } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
+import { devApi } from './scripts/dev-api.ts';
 import { servedAt } from './e2e/fixtures/files.ts';
 import { parseRange, rangeHeaders } from './src/utils/offline.ts';
 import { PDFJS_DECODERS, savedWhen } from './src/utils/precache.ts';
@@ -548,6 +549,7 @@ const config: UserConfig = {
     headers: { 'Accept-Ranges': 'bytes' },
   },
   plugins: [
+    devApi(),
     siteHeaders(),
     ...onlyIn('client', [
       react(),
