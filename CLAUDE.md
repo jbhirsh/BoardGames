@@ -214,8 +214,10 @@ the module.
   - e2e serves stand-ins from `e2e/fixtures/` at the same paths on the preview's own origin
     (`e2e/fixtures/files.ts`).
 - **`api` and `src` can't import each other, and `sw.ts` imports no module the app also imports.**
-  Values both sides need are written twice, kept in step by tests. The API's shapes reach `src` only
-  through codegen reading `api/_schema.graphql`.
+  The setup and score cards' limits and stored shapes are written once, in `shared/`, which both
+  import (#780). `shared/` imports neither, and `api/` names its files with `.ts`. Other values both
+  sides need are written twice, kept in step by tests. The API's answers reach `src` only through
+  codegen reading `api/_schema.graphql`.
 - **The games and cards queries (`Games`, `ApprovedCards`) are the only API requests the service
   worker answers.** In WebKit the e2e stubs can't reach the worker's fetch of them, so
   `offline.spec.ts` stubs both inside the worker.

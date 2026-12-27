@@ -1,23 +1,27 @@
-// The shapes of drafted cards in `game_cards.body` (#517). Types and two constants, so
-// cardDraft.ts and cardBacks.ts read them without importing each other.
+// The shapes of drafted cards in `game_cards.body` (#517), narrowed from the stored ones (shared/cards.ts). Types and
+// constants, so cardDraft.ts and cardBacks.ts read them without importing each other.
 
-/** The parts of a game's card, as `game_cards.kind` names them (a test holds the two equal). */
-export const DRAFT_KINDS = ['setup', 'scoring', 'calculator', 'howto'] as const;
-export type DraftKind = (typeof DRAFT_KINDS)[number];
+import {
+  CARD_KINDS,
+  HOWTO_SECTION_IDS,
+  TURN_MAX,
+  TURN_MIN,
+  type CardKind,
+  type Cited,
+  type HowtoSection,
+  type PointKindJson,
+  type ScoringRuleJson,
+  type SetupFact,
+  type SheetCategoryJson,
+  type Source,
+} from '../../shared/cards.ts';
 
-/** Where in the rulebooks a line comes from: the book (1 is the game's own), the page and the words. */
-export interface Source {
-  book: number;
-  page: number;
-  /** Set only for a quote cut by a page break: the page after `page`, where it ends. */
-  endPage?: number;
-  quote: string;
-}
-
-/** A line's or calculator's sources: up to six places in the rulebooks, none for a line the owner wrote. */
-export interface Cited {
-  sources: Source[];
-}
+export { CARD_KINDS as DRAFT_KINDS, HOWTO_SECTION_IDS as HOWTO_SECTIONS, TURN_MAX, TURN_MIN };
+export type DraftKind = CardKind;
+export type { Cited, SetupFact, Source };
+export type RuleCard = ScoringRuleJson;
+export type CategoryCard = SheetCategoryJson;
+export type PointKindCard = PointKindJson;
 
 /** A setup line's words: plain text, or a number that changes with the count (drawn in blue). */
 export type SetupText = (string | { n: string })[];
@@ -32,10 +36,6 @@ export interface SetupLineCard extends Cited {
   /** The line naming who starts, with its page chip; none when the rulebook doesn't say. */
   starts: boolean;
 }
-
-/** A turn on the timer, in seconds (src/utils/tableTimer.ts's bounds, held equal by a test). */
-export const TURN_MIN = 5;
-export const TURN_MAX = 600;
 
 export interface SetupCardBody {
   counts: number[];
@@ -54,34 +54,8 @@ export interface SetupCardBody {
   startingTeam?: SetupFact;
 }
 
-/** A sentence about who starts, with where the rulebook says so. */
-export interface SetupFact extends Cited {
-  text: string;
-}
-
-/**
- * A scoring rule; `**n**` blue numbers only in rules for some `counts` (null: all), as the
- * picker changes them. `outcome`: a way the game ends (win, lose, `end`).
- */
-export interface RuleCard extends Cited {
-  id: string;
-  text: string;
-  counts: number[] | null;
-  outcome?: 'win' | 'lose' | 'neither' | null;
-  end?: boolean;
-}
-
 export interface ScoringCardBody {
   rules: RuleCard[];
-}
-
-/** A score sheet category; `rate` (count × points) when every `count` scores `points`, else typed. */
-export interface CategoryCard extends Cited {
-  id: string;
-  label: string;
-  rate: { count: number; points: number } | null;
-  /** A box the player counts held (tokens, say), instead of a rate; null for a rate or a typed number. */
-  held: number | null;
 }
 
 /** The one kind of point a team turn brings when the rulebook names no kinds: no source. */
@@ -92,16 +66,6 @@ export interface PlainPointKind {
   points: number;
   to: 'self';
   sources: [];
-}
-
-/** A kind of point a team game's turn brings, cited from the rulebook. */
-export interface PointKindCard extends Cited {
-  id: string;
-  label: string;
-  /** '' when the label says it all. */
-  note: string;
-  points: number;
-  to: 'self' | 'other' | 'minus';
 }
 
 /** A `hands` calculator's rule or counter; value and condition trees are Claude's JSON. */
@@ -168,10 +132,6 @@ export type CalculatorBody =
     }
   | { type: 'none'; why: string; sources: Source[] }
   | { type: 'needs-custom'; reason: string; sources: Source[] };
-
-/** The sections of a How to play card, in the order they show. */
-export const HOWTO_SECTIONS = ['goal', 'turn', 'forget', 'first'] as const;
-type HowtoSection = (typeof HOWTO_SECTIONS)[number];
 
 /** A How to play line; `counts` null for all players (`**n**` blue only otherwise). */
 export interface HowtoLineCard extends Cited {
