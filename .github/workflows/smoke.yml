@@ -69,7 +69,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Probe the GraphQL API's rules chat, votes, games and session, and sign-in, on the target deployment
+      - name: Probe the GraphQL API's rules chat, votes, games and session, sign-in and a rulebook file, on the target deployment
         env:
           TARGET_URL: ${{ github.event.deployment_status.environment_url }}
           ENVIRONMENT: ${{ github.event.deployment_status.environment }}
@@ -151,8 +151,27 @@ jobs:
           probe "votes" '"counts"' -X POST "$TARGET_URL/api/graphql" \
             -H 'Content-Type: application/json' \
             -d '{"query":"query Smoke { wishlistVotes(ids: [\"smoke-probe\"]) { counts { id count } } }"}' || fail=1
-          probe "games" '"wishlist"' -H 'x-graphql-yoga-csrf: 1' \
-            "$TARGET_URL/api/graphql?operationName=Games&query=query%20Games%20%7B%20games%20%7B%20wishlist%20%7B%20id%20%7D%20%7D%20%7D" || fail=1
+          # The games answer also names one rulebook file in storage. Its headers alone are read, as a download
+          # would spend the store's transfer allowance. A paused store fails here, and no header carries the secret.
+          games_query='query%20Games%20%7B%20games%20%7B%20wishlist%20%7B%20id%20%7D%20collection%20%7B%20id%20rulebooks%20%7B%20url%20%7D%20%7D%20%7D%20%7D'
+          if probe "games" '"wishlist"' -H 'x-graphql-yoga-csrf: 1' \
+            "$TARGET_URL/api/graphql?operationName=Games&query=$games_query"; then
+            pdf=$(grep -o '"url":"https://[^/"]*\.public\.blob\.vercel-storage\.com/[^"]*\.pdf"' body.txt | head -n 1 | cut -d '"' -f 4)
+            if [ -z "$pdf" ]; then
+              echo "::error::rulebook file smoke test failed: no rulebook file in the games answer"
+              fail=1
+            else
+              code=$(curl -sS -I -o headers.txt -w '%{http_code}' --max-time 90 "$pdf") || code=000
+              if [ "$code" = "200" ]; then
+                echo "rulebook file OK: $pdf"
+              else
+                echo "::error::rulebook file smoke test failed (HTTP $code): the file store didn't answer for $pdf"
+                fail=1
+              fi
+            fi
+          else
+            fail=1
+          fi
           # Sign-in (api/_auth.ts) at /api/auth/*, rewritten to the same function. Its health check proves
           # routing, database client import, environment check and sign-in settings, which previews
           # can't show by signing in.
