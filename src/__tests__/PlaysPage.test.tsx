@@ -102,6 +102,13 @@ describe('the log page', () => {
     expect(screen.getByRole('button', { name: /^Catan/ }).querySelector('svg')).not.toBeNull();
   });
 
+  it('marks a play nobody won as lost', async () => {
+    stubPlays([play('4', 'pandemic', '2026-12-20', [P('Jess', null), P('Sam', null)])]);
+    render(page());
+    expect(await screen.findByText('1 play')).toBeInTheDocument();
+    expect(rows()).toEqual(['PandemicJess, Sam · LostDec 20']);
+  });
+
   it('shows one game’s plays from its pop-up, with a chip that clears to every game’s', async () => {
     stubPlays();
     render(page('/plays?game=azul'));

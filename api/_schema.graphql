@@ -89,12 +89,15 @@ type Mutation {
   """
   Owner (JSON): saves a play of a collection game once by its id, which the
   phone makes, and answers the play saved (the one saved before, for a repeated
-  send). Refused with INVALID_PLAY (no player, no winner, more than 20 players,
-  a date after today, a part the game hasn't), NO_GAME and NOT_IN_COLLECTION.
+  send). Refused with INVALID_PLAY (no player, no winner in a game that isn't
+  co-op, more than 20 players, a date after today, a part the game hasn't), NO_GAME and NOT_IN_COLLECTION.
   """
   logPlay(play: PlayInput!): Play!
 
-  "Owner (JSON): replaces a logged play's date, part and players; NO_PLAY if it isn't in the log, and logPlay's refusals."
+  """
+  Owner (JSON): replaces a logged play's date, part and players, and its campaign game and house rules when
+  sent; NO_PLAY if it isn't in the log, and logPlay's refusals.
+  """
   editPlay(play: PlayEdit!): Play!
 
   "Owner (JSON): deletes a logged play; true whether or not it was still there."
@@ -504,6 +507,10 @@ type Play {
   playedOn: String!
   "When it was first saved, in ms."
   createdAt: Float!
+  "Which campaign game was tried (`game-4`, `monster-2`); empty for a play of no campaign."
+  chapter: String!
+  "The house rules used, by name."
+  houseRules: [String!]!
   "In the order they were logged."
   players: [PlayPlayer!]!
 }
@@ -529,14 +536,18 @@ input PlayInput {
   part: String
   playedOn: String!
   players: [PlayPlayerInput!]!
+  chapter: String
+  houseRules: [String!]
 }
 
-"A logged play's new date, part and players."
+"A logged play's new date, part and players; its campaign game and house rules are kept when left out."
 input PlayEdit {
   id: String!
   part: String
   playedOn: String!
   players: [PlayPlayerInput!]!
+  chapter: String
+  houseRules: [String!]
 }
 
 "One part of a game's card, as the owner's sheet reads it."

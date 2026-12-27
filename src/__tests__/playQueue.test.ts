@@ -38,6 +38,27 @@ describe('enqueue', () => {
     expect(enqueue([log('a'), log('b')], edit('a', changed), false)).toEqual([log('a', changed), log('b')]);
   });
 
+  it('keeps the campaign game and house rules an edit leaves out', () => {
+    const tried = { chapter: 'game-4', houseRules: ['Split by cost'] };
+    const changed = { playedOn: '2026-12-18' };
+    expect(enqueue([log('a', tried)], edit('a', changed), false)).toEqual([log('a', { ...tried, ...changed })]);
+    expect(enqueue([edit('a', tried)], edit('a', changed), false)).toEqual([edit('a', { ...tried, ...changed })]);
+  });
+
+  it('reads a stored campaign play, and drops one whose campaign fields are of another shape', () => {
+    const tried = log('a', { chapter: 'game-4', houseRules: ['Split by cost'] });
+    const bad = [
+      { chapter: 4 },
+      { houseRules: 'Split by cost' },
+      { houseRules: [4] },
+      { houseRules: ['Stack', 4] },
+    ].map((over) => ({
+      kind: 'log',
+      play: { ...play('b'), ...over },
+    }));
+    expect(readQueue([tried, ...bad])).toEqual([tried]);
+  });
+
   it('takes away a save not sent yet by a delete, sending nothing', () => {
     expect(enqueue([log('a'), log('b')], del('a'), false)).toEqual([log('b')]);
   });

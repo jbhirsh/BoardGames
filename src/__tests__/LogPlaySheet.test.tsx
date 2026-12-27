@@ -363,3 +363,68 @@ describe('a play from the log', () => {
     expect(onQueued).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('a co-op game', () => {
+  const COOP = { gameId: 'pandemic', part: '', name: 'Pandemic', img: '/art/pandemic.webp', coop: true };
+  const outcome = (label: string) => screen.getByRole('radio', { name: label });
+
+  it('asks whether the table won, never who did, and saves a loss', () => {
+    renderSheet(undefined, COOP);
+    name(['Jess', 'Sam']);
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('Say whether you won to save the play');
+    fireEvent.click(row('Who played'));
+    expect(within(sheet('Who played')).queryByRole('checkbox')).toBeNull();
+    done();
+    fireEvent.click(outcome('We lost'));
+    expect(screen.queryByRole('status')).toBeNull();
+    fireEvent.click(save);
+    expect(log.log.mock.calls[0][0].players).toEqual([
+      { name: 'Jess', score: null, won: false },
+      { name: 'Sam', score: null, won: false },
+    ]);
+  });
+
+  it('crowns everyone for a win', () => {
+    renderSheet(undefined, COOP);
+    name(['Jess', 'Sam']);
+    fireEvent.click(outcome('We won'));
+    expect(row('Who played').querySelectorAll('svg.text-crown')).toHaveLength(2);
+    // The crown marks the win's button, never the loss's.
+    expect(outcome('We won').closest('label')!.querySelector('svg')).not.toBeNull();
+    expect(outcome('We lost').closest('label')!.querySelector('svg')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(log.log.mock.calls[0][0].players.every((p) => p.won)).toBe(true);
+  });
+
+  it('picks neither end for a play only some won, such as one with a traitor', () => {
+    renderSheet({ ...PLAY, gameId: 'pandemic', players: [P2('Jess', true), P2('Sam', false)] }, COOP);
+    // Neither is checked, so a tap on either one counts.
+    expect(outcome('We won')).not.toBeChecked();
+    expect(outcome('We lost')).not.toBeChecked();
+    // Saved for another change, each seat keeps what the play said of it.
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(log.edit.mock.calls[0][0].players.map((p) => p.won)).toEqual([true, false]);
+  });
+
+  it.each([
+    ['We won', true],
+    ['We lost', false],
+  ])('gives every seat of a mixed play %s when the owner taps it', (label, won) => {
+    renderSheet({ ...PLAY, gameId: 'pandemic', players: [P2('Jess', true), P2('Sam', false)] }, COOP);
+    fireEvent.click(outcome(label));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(log.edit.mock.calls[0][0].players.map((p) => p.won)).toEqual([won, won]);
+  });
+
+  it.each([
+    ['We won', true],
+    ['We lost', false],
+  ])('opens a logged play on %s', (label, won) => {
+    renderSheet({ ...PLAY, gameId: 'pandemic', players: [P2('Jess', won), P2('Sam', won)] }, COOP);
+    expect(outcome(label)).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(log.edit.mock.calls[0][0].players.map((p) => p.won)).toEqual([won, won]);
+  });
+});

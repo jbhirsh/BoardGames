@@ -27,6 +27,8 @@ query Plays {
     part
     playedOn
     createdAt
+    chapter
+    houseRules
     players {
       name
       score

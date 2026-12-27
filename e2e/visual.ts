@@ -1995,6 +1995,18 @@ group('PLAY_LOG', [
     },
   },
   {
+    name: 'plays-sheet-coop',
+    open: async (page) => {
+      await ownerLog(page);
+      await page.getByRole('button', { name: 'Log a play' }).click();
+      await page
+        .getByRole('dialog', { name: 'Log a play' })
+        .getByRole('button', { name: 'Pandemic', exact: true })
+        .click();
+      await expect(page.getByRole('radio', { name: 'We lost' })).toBeAttached();
+    },
+  },
+  {
     name: 'plays-sheet-edit',
     open: async (page) => {
       await ownerLog(page);

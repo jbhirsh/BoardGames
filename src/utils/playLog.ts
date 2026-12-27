@@ -37,7 +37,7 @@ export function withPending(plays: readonly ShownPlay[], pending: readonly Queue
     if (item.kind === 'delete') byId.delete(item.id);
     else if (item.kind === 'log') byId.set(item.play.id, { ...item.play, createdAt: was?.createdAt ?? null });
     // An edit keeps its play's game and first save; one of a play the server doesn't list is left out.
-    else if (was) byId.set(was.id, { ...item.play, gameId: was.gameId, createdAt: was.createdAt });
+    else if (was) byId.set(was.id, { ...was, ...item.play, gameId: was.gameId, createdAt: was.createdAt });
   }
   return [...byId.values()].sort(newestFirst);
 }
@@ -88,6 +88,9 @@ function shortDate(day: string, today: string): string {
 
 /** A play's day in the log's list: "Today", else "Dec 14". */
 export const playDay = (day: string, today: string): string => (day === today ? 'Today' : shortDate(day, today));
+
+/** A play nobody won: a co-op game the table lost. */
+export const lostTogether = (play: Pick<ShownPlay, 'players'>): boolean => play.players.every((p) => !p.won);
 
 /** "3 plays", "1 play". */
 export const playsCount = (n: number): string => `${n} ${n === 1 ? 'play' : 'plays'}`;

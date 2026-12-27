@@ -27,6 +27,9 @@ export interface LoggedPlay {
   /** The phone's own day, YYYY-MM-DD. */
   playedOn: string;
   players: LoggedPlayer[];
+  /** Which campaign game was tried, and the house rules used; a campaign's plays alone have them. */
+  chapter?: string;
+  houseRules?: string[];
 }
 
 export type QueueItem =
@@ -50,8 +53,12 @@ export function enqueue(queue: readonly QueueItem[], item: QueueItem, busy: bool
   // A save not sent yet: an edit changes it, a delete takes it away.
   if (waiting?.kind === 'log') {
     if (item.kind === 'delete') return [...fixed, ...others];
-    return [...fixed, ...rest.map((q, i) => (i === at ? { kind: 'log' as const, play: item.play } : q))];
+    // What the edit leaves out (a campaign game, house rules) stays as the save had it.
+    const play = { ...waiting.play, ...item.play };
+    return [...fixed, ...rest.map((q, i) => (i === at ? { kind: 'log' as const, play } : q))];
   }
+  if (waiting?.kind === 'edit' && item.kind === 'edit')
+    return [...fixed, ...others, { kind: 'edit', play: { ...waiting.play, ...item.play } }];
   return [...fixed, ...others, item];
 }
 
@@ -70,6 +77,9 @@ const isPlay = (p: unknown): p is LoggedPlay => {
     typeof r.gameId === 'string' &&
     typeof r.part === 'string' &&
     typeof r.playedOn === 'string' &&
+    (r.chapter === undefined || typeof r.chapter === 'string') &&
+    (r.houseRules === undefined ||
+      (Array.isArray(r.houseRules) && (r.houseRules as unknown[]).every((n) => typeof n === 'string'))) &&
     Array.isArray(r.players) &&
     r.players.every(isPlayer)
   );

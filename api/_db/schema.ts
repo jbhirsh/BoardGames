@@ -412,12 +412,17 @@ export const plays = sqliteTable(
     playedOn: text('played_on').notNull(),
     /** When it was first saved, in ms. */
     createdAt: integer('created_at').notNull(),
+    /** Which campaign game was tried (`game-4`, `monster-2`); '' for a play of no campaign. */
+    chapter: text('chapter').notNull().default(''),
+    /** The house rules used, by name. */
+    houseRules: text('house_rules', { mode: 'json' }).$type<string[]>().default([]).notNull(),
   },
   (t) => [index('plays_game_played_on').on(t.gameId, t.playedOn)],
 );
 
 /**
- * One player of a play: name, total (none without scores), whether they won; at least one did.
+ * One player of a play: name, total (none without scores), whether they won. At least one did,
+ * except in a co-op game, which the players can lose.
  * Cascade-deleted with its play.
  */
 export const playPlayers = sqliteTable(

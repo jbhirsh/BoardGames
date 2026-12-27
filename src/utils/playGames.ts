@@ -13,15 +13,26 @@ export interface PlayGame {
   part: string;
   name: string;
   img?: string;
+  /** A co-op game: the table wins or loses it together. */
+  coop?: boolean;
 }
+
+/** Marks a play of a co-op game, or of a game inside its box. */
+export const coopOf = (game: Game) => (game.group === 'coop' ? { coop: true } : {});
 
 /** Every game a play can be logged for, by name. */
 export function playGames(collection: readonly Game[]): PlayGame[] {
   return collection
     .flatMap((game) =>
       isDeck(game.subgames)
-        ? game.subgames!.map((sub) => ({ gameId: game.slug, part: sub.slug, name: sub.name, img: pageArt(game, sub) }))
-        : [{ gameId: game.slug, part: '', name: game.name, img: game.img }],
+        ? game.subgames!.map((sub) => ({
+            gameId: game.slug,
+            part: sub.slug,
+            name: sub.name,
+            img: pageArt(game, sub),
+            ...coopOf(game),
+          }))
+        : [{ gameId: game.slug, part: '', name: game.name, img: game.img, ...coopOf(game) }],
     )
     .sort((a, b) => a.name.localeCompare(b.name, 'en'));
 }
@@ -31,5 +42,5 @@ export function playGameOf(collection: readonly Game[], gameId: string, part: st
   const game = collection.find((g) => g.slug === gameId);
   if (!game) return { gameId, part, name: gameId };
   const sub = part ? game.subgames?.find((s) => s.slug === part) : undefined;
-  return { gameId, part, name: sub?.name ?? game.name, img: pageArt(game, sub) };
+  return { gameId, part, name: sub?.name ?? game.name, img: pageArt(game, sub), ...coopOf(game) };
 }

@@ -30,6 +30,9 @@ export interface PlayInput {
   part?: string | null;
   playedOn: string;
   players: PlayerInput[];
+  /** Left out, a new play has none and an edit keeps the play's own. */
+  chapter?: string | null;
+  houseRules?: string[] | null;
 }
 
 /** An edit: the same, but a play stays a play of its game. */
@@ -42,6 +45,8 @@ export interface PlayAnswer {
   part: string;
   playedOn: string;
   createdAt: number;
+  chapter: string;
+  houseRules: string[];
   players: { name: string; score: number | null; won: boolean }[];
 }
 
@@ -59,13 +64,14 @@ function valid<T>(schema: z.ZodType<T>, value: unknown): T {
 /** The play's rows, checked, or INVALID_PLAY. */
 function rowsOf(play: PlayInput, createdAt: number, now: number) {
   if (play.players.length === 0) throw refused('A play has at least one player');
-  if (!play.players.some((p) => p.won)) throw refused('A play has at least one winner');
   const row = valid(playRow, {
     id: play.id,
     gameId: play.gameId,
     part: play.part,
     playedOn: play.playedOn,
     createdAt,
+    chapter: play.chapter,
+    houseRules: play.houseRules,
   });
   // The phone's day is at most a day ahead of the server's in any zone.
   if (Date.parse(`${row.playedOn}T00:00:00Z`) > now + DAY_MS) throw refused('A play can’t be dated after today');
@@ -78,13 +84,24 @@ function rowsOf(play: PlayInput, createdAt: number, now: number) {
       won: p.won,
     }),
   );
-  return { row: { ...row, part: row.part ?? '' }, players };
+  return {
+    row: { ...row, part: row.part ?? '', chapter: row.chapter ?? '', houseRules: row.houseRules ?? [] },
+    players,
+  };
+}
+
+/** INVALID_PLAY for a play nobody won, unless the game is co-op, which its players can lose. */
+function checkWinner(group: string | null | undefined, players: readonly { won: boolean }[]): void {
+  if (group !== 'coop' && !players.some((p) => p.won)) throw refused('A play has at least one winner');
 }
 
 /** The collection game `id` names, or NO_GAME or NOT_IN_COLLECTION. */
-async function collectionGame(db: LibSQLDatabase, id: string): Promise<{ id: string; name: string }> {
+async function collectionGame(
+  db: LibSQLDatabase,
+  id: string,
+): Promise<{ id: string; name: string; group: string | null }> {
   const [game] = await db
-    .select({ id: games.id, name: games.name, status: games.status })
+    .select({ id: games.id, name: games.name, status: games.status, group: games.collectionGroup })
     .from(games)
     .where(eq(games.id, id));
   if (!game || game.status === 'removed')
@@ -131,6 +148,8 @@ const answerOf = (
   part: row.part,
   playedOn: row.playedOn,
   createdAt: row.createdAt,
+  chapter: row.chapter,
+  houseRules: row.houseRules,
   players: players.map((p) => ({ name: p.name, score: p.score ?? null, won: p.won })),
 });
 
@@ -155,7 +174,8 @@ export async function logPlay(deps: PlaysDeps, play: PlayInput): Promise<PlayAns
   const { row, players } = rowsOf(play, now, now);
   const saved = await playById(db, row.id);
   if (saved) return saved;
-  await collectionGame(db, row.gameId);
+  const game = await collectionGame(db, row.gameId);
+  checkWinner(game.group, players);
   await checkPart(db, row.gameId, row.part);
   try {
     await db.batch([db.insert(plays).values(row), db.insert(playPlayers).values(players)]);
@@ -177,11 +197,26 @@ export async function editPlay(deps: PlaysDeps, edit: PlayEdit): Promise<PlayAns
   const gone = () => new ApiError(404, 'That play isn’t in the log now.', { code: 'NO_PLAY' });
   const saved = await playById(db, edit.id);
   if (!saved) throw gone();
-  const { row, players } = rowsOf({ ...edit, gameId: saved.gameId }, saved.createdAt, now);
+  const { row, players } = rowsOf(
+    {
+      ...edit,
+      gameId: saved.gameId,
+      chapter: edit.chapter ?? saved.chapter,
+      houseRules: edit.houseRules ?? saved.houseRules,
+    },
+    saved.createdAt,
+    now,
+  );
+  // The game may have left the collection since, so its group is read whatever its status.
+  const [game] = await db.select({ group: games.collectionGroup }).from(games).where(eq(games.id, saved.gameId));
+  checkWinner(game.group, players);
   await checkPart(db, saved.gameId, row.part);
   try {
     await db.batch([
-      db.update(plays).set({ part: row.part, playedOn: row.playedOn }).where(eq(plays.id, row.id)),
+      db
+        .update(plays)
+        .set({ part: row.part, playedOn: row.playedOn, chapter: row.chapter, houseRules: row.houseRules })
+        .where(eq(plays.id, row.id)),
       db.delete(playPlayers).where(eq(playPlayers.playId, row.id)),
       db.insert(playPlayers).values(players),
     ]);

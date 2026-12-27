@@ -185,6 +185,16 @@ export const playRow = createInsertSchema(plays, {
       .nullish(),
   playedOn: (s) => s.refine(isIsoDay, 'A date is a real day, written YYYY-MM-DD'),
   createdAt: when,
+  chapter: () =>
+    z
+      .string()
+      .regex(/^$|^[a-z0-9][a-z0-9-]{0,31}$/, 'A campaign game is empty or a slug')
+      .nullish(),
+  houseRules: () =>
+    z
+      .array(z.string().min(1, 'A house rule has a name').max(80, "A house rule's name can be at most 80 characters"))
+      .max(20, 'A play lists at most 20 house rules')
+      .nullish(),
 });
 
 /** One player of a play: a pad-style name, total or none, and whether they won. */

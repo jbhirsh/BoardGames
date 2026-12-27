@@ -212,3 +212,26 @@ test('the log page is the not-found page for a visitor, and asks for no plays', 
   await expect(page.getByRole('heading', { name: 'This box is empty' })).toBeVisible();
   expect(asked).toEqual([]);
 });
+
+test('a co-op game is logged as lost', async ({ page }) => {
+  await asOwner(page);
+  let sent: unknown;
+  await stubOperation(page, 'Plays', () => ({ plays: [] }));
+  await stubOperation(page, 'LogPlay', (vars) => {
+    sent = vars.play;
+    return { logPlay: { id: (vars.play as { id: string }).id } };
+  });
+  await page.goto('/plays');
+  await page.getByRole('button', { name: 'Log a play' }).click();
+  await page.getByRole('button', { name: 'Pandemic', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Log a play of Pandemic' });
+  await sheet.getByRole('button', { name: /^Who played/ }).click();
+  const players = page.getByRole('dialog', { name: 'Who played' });
+  await players.getByRole('textbox').nth(0).fill('Ana');
+  await players.getByRole('button', { name: 'Done' }).click();
+  await sheet.getByText('We lost').click();
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect
+    .poll(() => sent)
+    .toEqual(expect.objectContaining({ players: [{ name: 'Ana', score: null, won: false }] }));
+});
