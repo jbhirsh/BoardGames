@@ -39,8 +39,37 @@ const POLL = {
  */
 export const HER_PAGES = ['/rules/azul', '/rules/7-wonders', '/rules/catan', '/plays'];
 
-/** Whether each page is the owner's now. The stubs stay on the page; a visitor's load turns them off. */
+/** Whether each page is the owner's now. The stubs stay on the page; a visitor's load turns this off. */
 const owners = new WeakMap<Page, boolean>();
+/** The pages that have been hers. */
+const been = new WeakSet<Page>();
+/**
+ * Every page asks `Session`, so it alone follows `owners`. The rest stay on, as a click of hers can
+ * reach them late. Visitors ask `Poll` too, but none opens a poll here.
+ */
+const SHARED = 'Session';
+/**
+ * Her other operations, each refused so that a click never strays. `ToolIdeas` and `BoxArtCovers` are
+ * left out, as the e2e fixtures answer them.
+ */
+const REFUSED = [
+  'AddGame',
+  'DecideSuggestion',
+  'DeletePlay',
+  'DiscardGameCard',
+  'DiscardWriteUp',
+  'DismissToolIdea',
+  'DraftWriteUp',
+  'EditGame',
+  'EditPlay',
+  'FindAwards',
+  'GenerateGameCards',
+  'LogPlay',
+  'MoveGame',
+  'PreviewBggId',
+  'RemoveGame',
+  'SaveGameCard',
+];
 const pending = new WeakMap<Page, { open: Set<Request>; idle: (() => void)[] }>();
 
 function track(page: Page) {
@@ -69,16 +98,19 @@ export async function quiet(page: Page): Promise<void> {
 }
 
 async function stubs(page: Page): Promise<void> {
-  const hers = async (name: string, answer: (v: Record<string, unknown>) => unknown) => {
+  const reply = async (name: string, body: (v: Record<string, unknown>) => unknown) => {
     await page.route(
       (url) => url.pathname === '/api/graphql',
       (route) => {
         const op = operationOf(route.request());
-        if (!owners.get(page) || op?.operationName !== name) return route.fallback();
-        return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: answer(op.variables) }) });
+        const isHers = name === SHARED ? owners.get(page) : been.has(page);
+        if (op?.operationName !== name || !isHers) return route.fallback();
+        return route.fulfill({ contentType: 'application/json', body: JSON.stringify(body(op.variables)) });
       },
     );
   };
+  const hers = (name: string, answer: (v: Record<string, unknown>) => unknown) => reply(name, (v) => ({ data: answer(v) }));
+  for (const name of REFUSED) await reply(name, () => ({ errors: [{ message: 'The generated shots make no such change' }] }));
   await hers('Session', () => ({ session: { admin: true } }));
   await hers('PendingSuggestions', () => ({
     pendingSuggestions: [{ id: '1', game: 'Heat', name: 'Sam', note: 'We played it at the lake.' }],
@@ -119,6 +151,7 @@ export async function visitor(page: Page): Promise<void> {
 /** Turns the open page into the owner's, without a reload. */
 export async function becomeOwner(page: Page): Promise<void> {
   owners.set(page, true);
+  been.add(page);
   const asked = page
     .waitForResponse((r) => operationOf(r.request())?.operationName === 'Session')
     // A page with nothing of hers never asks: the wait then ends with the page.
