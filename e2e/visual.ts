@@ -787,6 +787,18 @@ group('POLL', [
   { name: 'poll-empty', open: pollPage({ poll: pollOf({ ballots: [] }) }) },
   { name: 'poll-votes', open: pollPage({ poll: pollOf() }) },
   {
+    // Who voted, as a press and hold or a Tab shows it.
+    name: 'poll-voters',
+    open: async (page) => {
+      await pollPage({ poll: pollOf() })(page);
+      const tick = page.getByRole('button', { name: /^Vote for .*\(3 votes\)/ });
+      await tick.focus();
+      await tick.press('Shift');
+      await tick.dispatchEvent('keyup', { key: 'Tab' });
+      await expect(page.getByRole('tooltip')).toBeVisible();
+    },
+  },
+  {
     name: 'poll-mine',
     open: pollPage({ poll: pollOf({ mine: { name: 'Jordan', picks: [GAMES[1].slug, GAMES[2].slug] } }) }),
   },
