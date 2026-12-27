@@ -204,7 +204,7 @@ describe('GameCollection on a phone', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('lists a line a game for the list view, cards for the grid, and offers both', () => {
-    renderWithFilter();
+    renderWithFilter(false, FEW_GAMES);
     expect(document.querySelector('table.games-list')).toBeNull();
     expect(document.querySelector('.games-grid')).toBeNull();
     expect(screen.getByRole('button', { name: 'More about Azul' })).toBeInTheDocument();

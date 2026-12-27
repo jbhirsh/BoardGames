@@ -1,15 +1,18 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import App, { HomePage } from '../App';
 import { focusSection, focusTarget } from '../client/focus';
 import { collectionIn, SHELF } from './helpers/collection';
+import { answerWith, FEW_GAMES } from './helpers/wishlist';
+import { graphqlFetch } from './helpers/graphqlFetch';
 import { gameAnchor } from '../utils/heroCovers';
 
 afterEach(() => {
   document.body.innerHTML = '';
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 /** Markup built by hand, with the classes the lookups used to go by and no markers. */
@@ -88,17 +91,22 @@ describe("the home page's focus targets", () => {
   }
   const marked = (el: Element, target: string) => expect(el).toHaveAttribute('data-focus-target', target);
 
-  it("marks the section headings, the Own/Want buttons and every row's landing spot", async () => {
+  it("marks the section headings, the Own/Want buttons and each row's landing spot, on a shelf of three", async () => {
+    const slugs = ['catan', 'azul', 'uno'];
+    const games = FEW_GAMES.filter((g) => slugs.includes(g.slug));
+    vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(slugs) }));
     renderHome('/');
-    await collectionIn();
+    // Waits on the row's own id: a role query over the whole page, asked again and again, was slow.
+    await waitFor(() => expect(document.getElementById(gameAnchor(games[0]!.slug))).not.toBeNull());
     marked(screen.getByRole('heading', { level: 2, name: 'Our Collection' }), 'title');
     const section = document.getElementById('collection')!;
     marked(within(section).getByRole('button', { name: 'Collection' }), 'own-toggle');
     marked(within(section).getByRole('button', { name: 'Wishlist' }), 'want-toggle');
-    for (const game of SHELF) {
+    for (const game of games) {
       // Scoped to the game's row: page-wide role queries per game were the slow part.
       const row = document.getElementById(gameAnchor(game.slug))!;
-      marked(within(row).getByRole('button', { name: `More about ${game.name}` }), 'item');
+      // By label, not by role: a role query works out every button's name, the costly part.
+      marked(within(row).getByLabelText(`More about ${game.name}`, { selector: 'button' }), 'item');
     }
   });
 

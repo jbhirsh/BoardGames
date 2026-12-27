@@ -9,6 +9,7 @@ import { useFilter } from '../context/useFilter';
 import { GamesFixture } from './helpers/GamesFixture';
 import { FEW_GAMES, WEIGHED_GAMES as GAMES } from './helpers/wishlist';
 import { GROUPS } from '../data/keywords';
+import { textCounts } from './helpers/textCounts';
 
 /** The state the router's current history entry carries. */
 const entryState = (router: { state: { location: Location<unknown> } }): unknown => router.state.location.state;
@@ -29,9 +30,8 @@ function renderListView(games = GAMES) {
 describe('ListView', () => {
   it('renders all game names in a table', () => {
     renderListView();
-    for (const game of GAMES) {
-      expect(screen.getByText(game.name)).toBeInTheDocument();
-    }
+    const shown = textCounts();
+    expect(GAMES.filter((game) => shown.get(game.name) !== 1)).toEqual([]);
   });
 
   it('has a level (difficulty) column that sorts lightest first, then heaviest', () => {
