@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, vi, beforeAll } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import GameRow from '../components/GameRow';
@@ -8,6 +8,8 @@ import { deckGame, quickGame } from './testData';
 import { stubGraphql } from './helpers/graphqlFetch';
 
 afterEach(() => vi.restoreAllMocks());
+// The sheets load lazily: loading their code is setup, not the test's time.
+beforeAll(() => import('../components/EditGameSheet'));
 
 describe('GameRow, for the owner', () => {
   it("opens the edit sheet for this game from the row's pencil, not the row's pop-up", async () => {
@@ -30,9 +32,11 @@ describe('GameRow, for the owner', () => {
         </MemoryRouter>
       </AuthContext.Provider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: `Edit ${quickGame.name}` }));
-    const sheet = await screen.findByRole('dialog', { name: `Edit ${quickGame.name}` });
-    expect(within(sheet).getByRole('textbox', { name: 'Name' })).toHaveValue(quickGame.name);
+    fireEvent.click(screen.getByLabelText(`Edit ${quickGame.name}`, { selector: 'button' }));
+    // The name is checked after: a query by name asks every element in turn, the slow part.
+    const sheet = await screen.findByRole('dialog', { hidden: true });
+    expect(sheet).toHaveAccessibleName(`Edit ${quickGame.name}`);
+    expect(within(sheet).getByRole('textbox', { name: 'Name', hidden: true })).toHaveValue(quickGame.name);
     expect(onToggle).not.toHaveBeenCalled();
   });
 });

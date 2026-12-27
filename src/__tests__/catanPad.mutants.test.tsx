@@ -20,6 +20,13 @@ vi.mock('../components/ConfirmSheet', () => ({
   }),
 }));
 
+// A short Undo history, so filling it takes a few presses rather than a hundred renders of the pad.
+// The app's own number is checked beside it.
+vi.mock('../utils/livePad', async (original) => ({
+  ...(await original<typeof import('../utils/livePad')>()),
+  PAST_MOST: 4,
+}));
+
 const NAMES = ['Ana', 'Ben', 'Cy'];
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const classes = (el: Element) => el.getAttribute('class')!.split(' ');
@@ -255,7 +262,9 @@ describe("Catan's screen", () => {
     ]);
   });
 
-  it('takes back one step at a time, a hundred at most', () => {
+  it('takes back one step at a time, a hundred at most', async () => {
+    const { PAST_MOST } = await vi.importActual<typeof import('../utils/livePad')>('../utils/livePad');
+    expect(PAST_MOST).toBe(100);
     show();
     start();
     press(/Add a city for/);
@@ -263,8 +272,8 @@ describe("Catan's screen", () => {
     press(/^Undo:/);
     press(/^Undo:/);
     expect(players()[0]).toHaveTextContent('2');
-    for (let i = 0; i < 101; i++) press(/^Longest Road/);
-    for (let i = 0; i < 100; i++) press(/^Undo:/);
+    for (let i = 0; i < 5; i++) press(/^Longest Road/);
+    for (let i = 0; i < 4; i++) press(/^Undo:/);
     expect(screen.getByRole('button', { name: 'Nothing to undo yet' })).toBeDisabled();
   });
 
