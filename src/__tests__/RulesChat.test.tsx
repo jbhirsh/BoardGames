@@ -124,6 +124,18 @@ describe('RulesChat', () => {
     expect(body.history[0]).toEqual({ role: 'USER', content: `Question ${5 - HISTORY_SENT / 2}?` });
   });
 
+  it('loads no picture an answer names, keeping its words', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => streamResponse(['See ![the board](https://evil.example/x.png?q=1) now.'])),
+    );
+    setup();
+    openPanel();
+    send('How do you set up?');
+    await screen.findByText(/See the board now\./, { ignore: '[data-testid="rules-chat-spoken"]' });
+    expect(document.querySelector('img')).toBeNull();
+  });
+
   it('reads a whole answer to a screen reader, once, without its markdown', async () => {
     vi.stubGlobal(
       'fetch',

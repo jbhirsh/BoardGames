@@ -98,3 +98,38 @@ describe('vercel.json functions', () => {
     }
   });
 });
+
+describe('vercel.json security headers', () => {
+  const everywhere = config.headers?.find((rule) => rule.source === '/(.*)')?.headers ?? [];
+  const header = (key: string) => everywhere.find((h) => h.key === key)?.value;
+  const policy = Object.fromEntries(
+    (header('Content-Security-Policy') ?? '')
+      .split(';')
+      .map((part) => part.trim().split(' '))
+      .map(([name, ...sources]) => [name, sources]),
+  ) as Record<string, string[] | undefined>;
+
+  it('sends the standard ones on every path', () => {
+    expect(header('X-Content-Type-Options')).toBe('nosniff');
+    expect(header('X-Frame-Options')).toBe('DENY');
+    expect(header('Permissions-Policy')).toBe('camera=(), microphone=(), geolocation=()');
+    expect(policy['frame-ancestors']).toEqual(["'none'"]);
+  });
+
+  it('runs no script or plugin from anywhere but the site', () => {
+    expect(policy['default-src']).toEqual(["'self'"]);
+    // WebAssembly is pdf.js's picture decoders.
+    expect(policy['script-src']).toEqual(["'self'", "'wasm-unsafe-eval'"]);
+    expect(policy['object-src']).toEqual(["'none'"]);
+    expect(policy['base-uri']).toEqual(["'self'"]);
+    expect(policy['form-action']).toEqual(["'self'"]);
+  });
+
+  it('lets the page reach what it uses, and no other picture host', () => {
+    const store = 'https://*.public.blob.vercel-storage.com';
+    expect(policy['img-src']).toEqual(["'self'", 'data:', 'blob:', store, 'https://cf.geekdo-images.com']);
+    expect(policy['connect-src']).toEqual(["'self'", store, 'https://*.sentry.io', 'https://en.wiktionary.org']);
+    // Session replay compresses in a worker it makes from a blob.
+    expect(policy['worker-src']).toEqual(["'self'", 'blob:']);
+  });
+});

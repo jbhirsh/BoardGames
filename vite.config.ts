@@ -121,6 +121,28 @@ function loadedWith(roots: string[], importsOf: (name: string) => string[] | und
   return loaded;
 }
 
+/**
+ * Has `vite preview` send vercel.json's headers for every path, to a request with the e2e tests' `site-headers`
+ * cookie (playwright.config.ts).
+ */
+function siteHeaders(): Plugin {
+  const { headers } = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')) as {
+    headers: { source: string; headers: { key: string; value: string }[] }[];
+  };
+  const everywhere = headers.find((rule) => rule.source === '/(.*)')!;
+  return {
+    name: 'site-headers',
+    configurePreviewServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (/(^|; )site-headers=1(;|$)/.test(req.headers.cookie ?? '')) {
+          for (const { key, value } of everywhere.headers) res.setHeader(key, value);
+        }
+        next();
+      });
+    },
+  };
+}
+
 // src/sw/sw.ts bundled to /sw.js with install files and reader files (utils/precache.ts), versioned
 // by a hash of index.html and them.
 function serviceWorker(): Plugin {
@@ -502,6 +524,7 @@ const config: UserConfig = {
     headers: { 'Accept-Ranges': 'bytes' },
   },
   plugins: [
+    siteHeaders(),
     ...onlyIn('client', [
       react(),
       // The styles: utility classes in the components, built from src/index.css.
