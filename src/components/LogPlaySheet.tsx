@@ -1,9 +1,10 @@
 import { useId, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import SheetFrame from './SheetFrame';
 import PickerSheet from './PickerSheet';
 import PlayerNames from './PlayerNames';
 import { useConfirm } from './ConfirmSheet';
+import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import { ScoreIcon } from './ScoreIcons';
 import { ArrowRightSmallIcon } from './PlayLogIcons';
 import { tapTargetClass } from './sharedClasses';
@@ -87,13 +88,18 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
   const [seats, setSeats] = useState<Seat[]>(
     () => play?.players.map((p) => ({ ...p })) ?? [0, 1].map(() => ({ name: '', score: null, won: false })),
   );
-  const [open, setOpen] = useState<'players' | 'scores' | null>(null);
   // A co-op table wins or loses together: the tapped end, or the one all its seats share.
   // A play only some won has neither, and keeps its seats.
   const [together, setTogether] = useState<boolean | null>(() => {
     const ends = new Set(play?.players.map((p) => p.won));
     return ends.size === 1 ? [...ends][0] : null;
   });
+  // What the sheet opened with: leaving asks only when something differs from it.
+  const [opened] = useState(() => JSON.stringify([playedOn, seats, together]));
+  const dirty = JSON.stringify([playedOn, seats, together]) !== opened;
+  const guard = useLeaveGuard(dirty);
+  const navigate = useNavigate();
+  const [open, setOpen] = useState<'players' | 'scores' | null>(null);
   const coop = game.coop === true;
 
   // Blank name boxes are left out. Saving needs a player, and a winner or a co-op ending.
@@ -128,13 +134,14 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
     onClose();
   };
 
+  const plays = `/plays?game=${encodeURIComponent(game.gameId)}`;
   const none = <span className="text-text3">None yet</span>;
   return (
     <>
       <SheetFrame
         title={play ? 'Edit play' : 'Log a play'}
         label={`${play ? 'Edit a play of' : 'Log a play of'} ${game.name}`}
-        onClose={onClose}
+        onClose={() => guard.leave(onClose)}
         footer={
           <div className={`grid gap-3 ${play ? 'grid-cols-2' : 'grid-cols-1'}`}>
             {play && (
@@ -238,9 +245,17 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
         )}
         {!play && (
           <Link
-            to={`/plays?game=${encodeURIComponent(game.gameId)}`}
+            to={plays}
             className={`${tapTargetClass} self-center text-[14px] font-semibold text-blue`}
-            onClick={onClose}
+            onClick={(e) => {
+              if (!dirty) return onClose();
+              // With names or scores typed, the page changes only once she says to drop them.
+              e.preventDefault();
+              guard.leave(() => {
+                onClose();
+                void navigate(plays);
+              });
+            }}
           >
             View this game’s plays
           </Link>
@@ -317,6 +332,7 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
         </PickerSheet>
       )}
       {dialog}
+      {guard.dialog}
     </>
   );
 }

@@ -3,6 +3,7 @@ import { ACHIEVEMENTS, BOSS_HEADING, BOSSES, type XpItem } from '../data/campaig
 import { floorScore, type Campaign, type FloorRecord } from '../utils/campaignSheet';
 import { Chip, SheetSection } from './CampaignParts';
 import SheetFrame from './SheetFrame';
+import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import { noteClass, wideNextClass } from './scorePadClasses';
 
 /** A thing to tick for XP: its name and a "+ n XP" button that becomes a check. */
@@ -47,6 +48,13 @@ export default function CampaignFloorSheet({
   const [bosses, setBosses] = useState(record.bosses);
   const [editing, setEditing] = useState(!record.done);
 
+  // Ticks and the answer are kept only by the footer button, so leaving after a change asks first.
+  const changed =
+    answer !== (record.done ? true : null) ||
+    JSON.stringify([ticks.toSorted(), bosses.toSorted()]) !==
+      JSON.stringify([record.ticks.toSorted(), record.bosses.toSorted()]);
+  const guard = useLeaveGuard(changed);
+
   const draft: FloorRecord = { ...record, done: answer === true, ticks, bosses };
   const gained = floorScore(draft, floor);
   // A defeat costs 3 on the spot: only the one being recorded, not the floor's earlier ones.
@@ -78,83 +86,86 @@ export default function CampaignFloorSheet({
   }
 
   return (
-    <SheetFrame title={`Floor ${floor + 1}`} onClose={onClose} footer={footer}>
-      <div className="flex flex-col gap-4">
-        <div className="text-center text-[16px] font-semibold text-text">Did you clear the floor?</div>
-        <div className="flex gap-3" role="group" aria-label="Did you clear the floor?">
-          <Chip
-            className="flex-1"
-            on={answer === true}
-            locked={record.done || !editing}
-            onClick={() => setAnswer(true)}
-          >
-            Yes
-          </Chip>
-          <Chip
-            className="flex-1"
-            on={answer === false}
-            locked={record.done || !editing}
-            onClick={() => setAnswer(false)}
-          >
-            No
-          </Chip>
-        </div>
-        {lost && (
-          <div className={`${noteClass} text-center`}>
-            You were defeated: this costs 3 points, and bosses and quests earn no XP. Achievements still count. Tap
-            Repeat Floor {floor + 1} to try again.
+    <>
+      <SheetFrame title={`Floor ${floor + 1}`} onClose={() => guard.leave(onClose)} footer={footer}>
+        <div className="flex flex-col gap-4">
+          <div className="text-center text-[16px] font-semibold text-text">Did you clear the floor?</div>
+          <div className="flex gap-3" role="group" aria-label="Did you clear the floor?">
+            <Chip
+              className="flex-1"
+              on={answer === true}
+              locked={record.done || !editing}
+              onClick={() => setAnswer(true)}
+            >
+              Yes
+            </Chip>
+            <Chip
+              className="flex-1"
+              on={answer === false}
+              locked={record.done || !editing}
+              onClick={() => setAnswer(false)}
+            >
+              No
+            </Chip>
           </div>
-        )}
-        {answer !== null && (
-          <>
-            <SheetSection title="Achievements">
-              {ACHIEVEMENTS[floor].map((item, i) => (
-                <XpRow
-                  key={item.name}
-                  item={item}
-                  on={ticks.includes(i)}
-                  locked={!editing}
-                  onToggle={() => setTicks(toggled(ticks, i))}
-                />
-              ))}
-            </SheetSection>
-            {answer && (
-              <SheetSection title={BOSS_HEADING[floor]}>
-                {BOSSES[floor].map((item, i) => (
+          {lost && (
+            <div className={`${noteClass} text-center`}>
+              You were defeated: this costs 3 points, and bosses and quests earn no XP. Achievements still count. Tap
+              Repeat Floor {floor + 1} to try again.
+            </div>
+          )}
+          {answer !== null && (
+            <>
+              <SheetSection title="Achievements">
+                {ACHIEVEMENTS[floor].map((item, i) => (
                   <XpRow
                     key={item.name}
                     item={item}
-                    on={bosses.includes(i)}
+                    on={ticks.includes(i)}
                     locked={!editing}
-                    onToggle={() => setBosses(toggled(bosses, i))}
+                    onToggle={() => setTicks(toggled(ticks, i))}
                   />
                 ))}
               </SheetSection>
-            )}
-            <div className="flex flex-col gap-1 border-t border-border pt-3 text-[14px] text-text">
-              <div className="flex items-baseline justify-between">
-                <span>Floor score</span>
-                <span className="font-semibold">+{gained}</span>
-              </div>
-              {defeats > 0 && (
+              {answer && (
+                <SheetSection title={BOSS_HEADING[floor]}>
+                  {BOSSES[floor].map((item, i) => (
+                    <XpRow
+                      key={item.name}
+                      item={item}
+                      on={bosses.includes(i)}
+                      locked={!editing}
+                      onToggle={() => setBosses(toggled(bosses, i))}
+                    />
+                  ))}
+                </SheetSection>
+              )}
+              <div className="flex flex-col gap-1 border-t border-border pt-3 text-[14px] text-text">
                 <div className="flex items-baseline justify-between">
-                  <span>{defeats === 1 ? '1 defeat' : `${defeats} defeats`}</span>
-                  <span className="font-semibold">−{3 * defeats}</span>
+                  <span>Floor score</span>
+                  <span className="font-semibold">+{gained}</span>
                 </div>
-              )}
-              {defeats > 0 && (
-                <div className="flex items-baseline justify-between pt-1">
-                  <span className="font-medium">This floor, net</span>
-                  <span className="text-[22px] font-semibold text-blue">
-                    {net < 0 ? '−' : '+'}
-                    {Math.abs(net)}
-                  </span>
-                </div>
-              )}
-            </div>
-          </>
-        )}
-      </div>
-    </SheetFrame>
+                {defeats > 0 && (
+                  <div className="flex items-baseline justify-between">
+                    <span>{defeats === 1 ? '1 defeat' : `${defeats} defeats`}</span>
+                    <span className="font-semibold">−{3 * defeats}</span>
+                  </div>
+                )}
+                {defeats > 0 && (
+                  <div className="flex items-baseline justify-between pt-1">
+                    <span className="font-medium">This floor, net</span>
+                    <span className="text-[22px] font-semibold text-blue">
+                      {net < 0 ? '−' : '+'}
+                      {Math.abs(net)}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </SheetFrame>
+      {guard.dialog}
+    </>
   );
 }

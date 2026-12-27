@@ -5,6 +5,7 @@ import { AWARD_RESULTS, awardKey, isWin, mergeAwards, type OwnAward } from '../u
 import Notice from './Notice';
 import Segmented from './Segmented';
 import SheetFrame from './SheetFrame';
+import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import { fieldClass, sheetMainClass } from './formClasses';
 import { tapTargetClass } from './sharedClasses';
 
@@ -44,6 +45,7 @@ function AddAward({
   const [year, setYear] = useState('');
   const [result, setResult] = useState<string>('Winner');
   const [error, setError] = useState<string | null>(null);
+  const guard = useLeaveGuard(name.trim() !== '' || year !== '');
 
   const add = () => {
     const y = Number(year);
@@ -59,56 +61,59 @@ function AddAward({
     add();
   };
   return (
-    <SheetFrame
-      title="Add award"
-      onClose={onClose}
-      footer={
-        <button type="button" className={sheetMainClass} onClick={add}>
-          Add
-        </button>
-      }
-    >
-      <div className="flex flex-col gap-3">
-        <div>
-          <label className="mb-1 block text-[12px] text-text2" htmlFor={`${uid}-name`}>
-            Award
-          </label>
-          <input
-            id={`${uid}-name`}
-            className={`${fieldClass} h-11 w-full`}
-            value={name}
-            maxLength={200}
-            placeholder="Award name"
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={enter}
+    <>
+      <SheetFrame
+        title="Add award"
+        onClose={() => guard.leave(onClose)}
+        footer={
+          <button type="button" className={sheetMainClass} onClick={add}>
+            Add
+          </button>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <div>
+            <label className="mb-1 block text-[12px] text-text2" htmlFor={`${uid}-name`}>
+              Award
+            </label>
+            <input
+              id={`${uid}-name`}
+              className={`${fieldClass} h-11 w-full`}
+              value={name}
+              maxLength={200}
+              placeholder="Award name"
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={enter}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[12px] text-text2" htmlFor={`${uid}-year`}>
+              Year
+            </label>
+            <input
+              id={`${uid}-year`}
+              className={`${fieldClass} h-11 w-full`}
+              inputMode="numeric"
+              value={year}
+              maxLength={4}
+              placeholder="Year"
+              onChange={(e) => setYear(e.target.value.replace(/\D/g, ''))}
+              onKeyDown={enter}
+            />
+          </div>
+          <Segmented
+            radio
+            fill
+            label="Result"
+            value={result}
+            onChange={setResult}
+            items={[...AWARD_RESULTS].map((r) => ({ key: r, label: r }))}
           />
+          {error && <Notice tone="error">{error}</Notice>}
         </div>
-        <div>
-          <label className="mb-1 block text-[12px] text-text2" htmlFor={`${uid}-year`}>
-            Year
-          </label>
-          <input
-            id={`${uid}-year`}
-            className={`${fieldClass} h-11 w-full`}
-            inputMode="numeric"
-            value={year}
-            maxLength={4}
-            placeholder="Year"
-            onChange={(e) => setYear(e.target.value.replace(/\D/g, ''))}
-            onKeyDown={enter}
-          />
-        </div>
-        <Segmented
-          radio
-          fill
-          label="Result"
-          value={result}
-          onChange={setResult}
-          items={[...AWARD_RESULTS].map((r) => ({ key: r, label: r }))}
-        />
-        {error && <Notice tone="error">{error}</Notice>}
-      </div>
-    </SheetFrame>
+      </SheetFrame>
+      {guard.dialog}
+    </>
   );
 }
 

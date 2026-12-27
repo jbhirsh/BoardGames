@@ -6,7 +6,8 @@ import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import { freshCampaign, recordFloor, type Campaign } from '../utils/campaignSheet';
 import { CLASSES, RACES } from '../data/campaignSheet';
 
-vi.mock('../components/ConfirmSheet', () => ({ useConfirm: () => ({ ask: vi.fn(), dialog: null }) }));
+const ask = vi.hoisted(() => vi.fn());
+vi.mock('../components/ConfirmSheet', () => ({ useConfirm: () => ({ ask, dialog: null }) }));
 
 const GAME = 'dungeon-crawler-carl-unstoppable';
 const KEY = `gameroom:score:${GAME}`;
@@ -647,5 +648,38 @@ describe('a floor sheet', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(saved().floors[0]).toMatchObject({ done: true, defeats: 0, ticks: [2] });
     expect(floor(1)).toHaveTextContent('1');
+  });
+});
+
+describe('leaving a floor half recorded', () => {
+  it('closes at once when untouched, and asks once an answer is given', () => {
+    mount();
+    const open = () => fireEvent.click(screen.getByRole('button', { name: (label) => label.startsWith('Floor 1') }));
+    const close = () => click('Close Floor 1');
+    ask.mockClear();
+    open();
+    close();
+    expect(screen.queryByRole('dialog', { name: 'Floor 1' })).not.toBeInTheDocument();
+    open();
+    click('Yes');
+    close();
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard your edits?' }));
+    expect(screen.getByRole('dialog', { name: 'Floor 1' })).toBeInTheDocument();
+  });
+
+  it('closes a cleared floor at once when nothing changed, and asks once an achievement did', () => {
+    put(clearFloors(1));
+    mount();
+    const open = () => fireEvent.click(screen.getByRole('button', { name: (label) => label.startsWith('Floor 1') }));
+    ask.mockClear();
+    open();
+    click('Close Floor 1');
+    expect(screen.queryByRole('dialog', { name: 'Floor 1' })).not.toBeInTheDocument();
+    expect(ask).not.toHaveBeenCalled();
+    open();
+    click('Edit this floor');
+    click('HI ZEV!, 1 XP');
+    click('Close Floor 1');
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard your edits?' }));
   });
 });

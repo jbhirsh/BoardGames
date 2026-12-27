@@ -8,6 +8,7 @@ import { sameAwards, type OwnAward } from '../utils/awards';
 import { isIsoDate, minutesChip, PLACES, playersChip, type EditTarget, type Place } from '../utils/editTarget';
 import type { PreviewDetails } from '../utils/lookupNotice';
 import SheetFrame from './SheetFrame';
+import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import Segmented from './Segmented';
 import BggLinkSheet from './BggLinkSheet';
 import BoxArtPicker from './BoxArtPicker';
@@ -142,10 +143,14 @@ export default function EditGameSheet({ target, onClose }: Props) {
     ...(sameAwards(awards, savedAwards) ? {} : { awards }),
   };
   const editing = Object.keys(edits).length > 0;
+  // A move refused after its edit was saved: closing on that choice loses nothing typed.
+  const move = `${place} ${arriving}`;
+  const [refused, setRefused] = useState<string | null>(null);
+  const moving = place !== opened.place && move !== refused;
+  const { leave, dialog: leaveDialog } = useLeaveGuard(editing || moving);
 
   /** The sheet stays open on a refused move, so what was just saved is what later changes differ from. */
   const rebase = () => {
-    const theirs = opened.awards.filter((a) => !a.own || a.year === undefined);
     setOpened({
       ...opened,
       name: name.trim(),
@@ -153,16 +158,13 @@ export default function EditGameSheet({ target, onClose }: Props) {
       max,
       from,
       mins,
-      desc: desc.trim(),
+      desc,
       short: short.trim(),
       kw: [...kw],
-      ...(details.bgg === undefined
-        ? {}
-        : picked?.rpg
-          ? { rpg: picked.bggId, bgg: undefined }
-          : { bgg: picked?.bggId }),
-      ...('arriving' in edits ? { arriving } : {}),
-      ...('awards' in edits ? { awards: [...theirs, ...awards.map((a) => ({ ...a, own: true }))] } : {}),
+      // A picked role-playing item leaves no board-game id behind.
+      ...(picked && { bgg: picked.rpg ? undefined : picked.bggId }),
+      arriving,
+      awards: awards.map((a) => ({ ...a, own: true })),
     });
     setSavedPick(picked);
     setArt(null);
@@ -188,7 +190,10 @@ export default function EditGameSheet({ target, onClose }: Props) {
       });
       if (!moved.ok) {
         // The edit is saved; the move is what was refused.
-        if (editing) rebase();
+        if (editing) {
+          rebase();
+          setRefused(move);
+        }
         setBusy(false);
         setError(editing ? `Saved, but it didn't move: ${moved.error}` : `It didn't move: ${moved.error}`);
         reload();
@@ -236,7 +241,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
         onClose={() => {
           // Wait out in-flight saves or deletes, so refusals can show.
           if (busy) return false;
-          onClose();
+          return leave(onClose);
         }}
         footer={
           <div className="grid grid-cols-2 gap-3">
@@ -405,6 +410,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
         </form>
       </SheetFrame>
 
+      {leaveDialog}
       {deleting && (
         <ConfirmDeleteDialog
           name={target.name}

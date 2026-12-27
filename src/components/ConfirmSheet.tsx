@@ -12,6 +12,8 @@ interface Ask {
   yes: string;
   /** A button that destroys something is red. */
   danger?: boolean;
+  /** It interrupts what was asked for, so it is announced as an alert. */
+  alert?: boolean;
   run: () => void;
 }
 
@@ -27,6 +29,7 @@ export function useConfirm(): { ask: (a: Ask) => void; dialog: ReactNode } {
     dialog: pending && (
       <SheetFrame
         title={pending.title}
+        alert={pending.alert}
         onClose={close}
         footer={
           <div className="grid grid-cols-2 gap-3">
