@@ -115,3 +115,9 @@ describe('opensFirstPlayer', () => {
     expect(opensFirstPlayer(undefined, none)).toBe(true);
   });
 });
+
+describe('opensScorePad before the cards come', () => {
+  it.each([undefined, 'no-such-part'])('opens none for an unknown game, part %j', (part) => {
+    expect(opensScorePad('no-such-game', part, { collectionStatus: 'loaded' })).toBe(false);
+  });
+});

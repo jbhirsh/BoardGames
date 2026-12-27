@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseSearch } from '../utils/searchQuery';
+import { parseSearch, withoutChip } from '../utils/searchQuery';
 import { filterGames, tableOf } from '../utils/filterGames';
 import { initialFilterState } from '../data/initialFilterState';
 import { testGames } from './testData';
@@ -122,5 +122,20 @@ describe('searching by what the parser understood', () => {
       duration: 'all',
       exactMins: 60,
     });
+  });
+});
+
+describe('withoutChip', () => {
+  it.each([
+    ['azul for 4 players', 'players', 'azul'],
+    ['4 players 60 min', 'players', '60 min'],
+    ['4 players 60 min', 'time', '4 players'],
+    ['4p party 5p', 'players', 'party'],
+    ['for 4 Azul', 'players', 'Azul'],
+    ['7 wonders 1 hour', 'time', '7 wonders'],
+    ['party  bluffing', 'players', 'party bluffing'],
+    ['', 'time', ''],
+  ] as const)('%s, %s: %s', (text, kind, left) => {
+    expect(withoutChip(text, kind)).toBe(left);
   });
 });

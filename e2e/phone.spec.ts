@@ -159,7 +159,16 @@ test('the bar along the bottom stays on screen, its buttons centred in it, and s
   // Pick for us picks from where a thumb is.
   await nav.getByRole('button', { name: 'Pick for us' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('button', { name: 'Pick again' })).toBeVisible();
+  // Its five cards and Deal again all fit the screen, and a chip there is the page's own filter.
+  await expect(dialog.getByRole('button', { name: /^Flip card/ })).toHaveCount(5);
+  await expect(dialog.getByRole('button', { name: 'Deal again' })).toBeInViewport({ ratio: 1 });
+  await dialog.getByRole('button', { name: '4 players' }).click();
+  await expect(page).toHaveURL(/\?p=4$/);
+  await dialog.getByRole('button', { name: 'Any number of players' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await dialog.getByRole('button', { name: 'Flip card 2 of 5' }).click();
+  await expect(dialog).toHaveAccessibleName(/^Tonight, play — /);
+  await expect(dialog.getByRole('button', { name: 'Deal again' })).toBeInViewport({ ratio: 1 });
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(nav.getByRole('button', { name: 'Pick for us' })).toBeFocused();
 

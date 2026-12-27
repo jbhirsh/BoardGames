@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import { resolvePick, pickFresh } from '../utils/resolvePick';
+import { offeredIn, resolvePick } from '../utils/resolvePick';
 import { initialFilterState } from '../data/initialFilterState';
 import { mediumGame, deckGame, addonGame, speedSub, presidentSub } from './testData';
 import type { FilterState } from '../data/types';
@@ -75,17 +75,39 @@ describe('resolvePick with several named phrases', () => {
   });
 });
 
-describe('pickFresh', () => {
-  it('throws on an empty pool', () => {
-    expect(() => pickFresh([], new Set())).toThrow('pool empty');
+describe('offeredIn', () => {
+  const pool = [mediumGame, deckGame, addonGame];
+  const [a, b, c] = pool.map((g) => g.slug);
+
+  it('keeps what was offered while the pool holds a game that was not', () => {
+    const offered = new Set([a!, b!]);
+    expect(offeredIn(pool, offered, b!)).toBe(offered);
   });
 
-  it('skips what has come up already', () => {
-    expect(pickFresh(['a', 'b', 'c'], new Set(['a', 'b']), first)).toBe('c');
-    expect(pickFresh(['a', 'b', 'c'], new Set(['a']), last)).toBe('c');
+  it('starts over once every game has come up, without the last one', () => {
+    expect([...offeredIn(pool, new Set([a!, b!, c!]), b!)]).toEqual([b]);
+    expect([...offeredIn(pool, new Set([a!, b!, c!]), null)]).toEqual([]);
   });
 
-  it('starts over once everything has come up', () => {
-    expect(pickFresh(['a', 'b'], new Set(['a', 'b']), last)).toBe('b');
+  it('keeps everything while nothing fits', () => {
+    const offered = new Set([a!, b!]);
+    expect(offeredIn([], offered, b!)).toBe(offered);
+  });
+
+  it('starts over for the pool alone, so games it leaves out stay offered', () => {
+    const offered = new Set([a!, b!, 'elsewhere']);
+    expect([...offeredIn(pool.slice(0, 2), offered, b!)]).toEqual(['elsewhere', b]);
+    expect([...offeredIn(pool.slice(0, 2), offered, 'elsewhere')]).toEqual(['elsewhere']);
+  });
+
+  it('offers the only game again', () => {
+    expect([...offeredIn(pool.slice(0, 1), new Set([a!]), a!)]).toEqual([]);
+  });
+});
+
+describe('resolvePick for a game with nothing inside it', () => {
+  it('is the game itself, whatever the search names', () => {
+    const plain = { ...mediumGame, subgames: undefined };
+    expect(resolvePick(plain, { ...initialFilterState, search: '"anything"' })).toEqual({ game: plain });
   });
 });

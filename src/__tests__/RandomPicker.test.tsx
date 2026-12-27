@@ -1,714 +1,561 @@
-import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
-import { MemoryRouter, Routes, Route, useParams, useLocation, type Location } from 'react-router';
-import { SHELF } from './helpers/collection';
-import { rulesURL } from '../utils/urls';
-import RandomPicker from '../components/RandomPicker';
-import { pickRandom } from '../utils/pickRandom';
-import { cameFromList } from '../utils/fromList';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation, useParams, type Location } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import FilterBar from '../components/FilterBar/FilterBar';
+import RandomPicker from '../components/RandomPicker';
+import { AuthContext } from '../context/authContextValue';
 import { FilterProvider } from '../context/FilterContext';
+import { PlayLogContext } from '../context/playLogValue';
+import type { Game } from '../data/types';
+import { initialFilterState } from '../data/initialFilterState';
+import { filterGames } from '../utils/filterGames';
+import { cameFromList } from '../utils/fromList';
+import { rulesURL } from '../utils/urls';
+import { SHELF } from './helpers/collection';
 import { CollectionFixture } from './helpers/GamesFixture';
+import { gqlError, operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
+import { fakeLog } from './helpers/padLog';
+import * as playsApi from '../client/playsApi';
 
-describe('pickRandom', () => {
-  const first = () => 0;
-  const last = () => 0.999;
+// Pick for us, the fortune draw. Math.random is pinned to 0 unless a test says otherwise. Each card
+// is then the first game left, put before the ones dealt. So the last is the list's first game.
 
-  it('throws on empty pool', () => {
-    expect(() => pickRandom([], undefined, first)).toThrow('pool empty');
-  });
-
-  it('returns the only element when pool length is 1', () => {
-    expect(pickRandom(['a'], undefined, last)).toBe('a');
-    expect(pickRandom(['a'], 'a', last)).toBe('a');
-  });
-
-  it('never returns the excluded element, even at the last index', () => {
-    const pool = ['a', 'b', 'c', 'd'];
-    // Without exclude: uniform pick lands on the last element.
-    expect(pickRandom(pool, undefined, last)).toBe('d');
-    // With exclude='d': candidates = ['a','b','c'], uniform draw at 0.999 -> 'c'
-    expect(pickRandom(pool, 'd', last)).toBe('c');
-  });
-
-  it('draws uniformly from the non-excluded candidates', () => {
-    const pool = ['a', 'b', 'c'];
-    // candidates excluding 'a' = ['b','c']; index 0 = 'b'
-    expect(pickRandom(pool, 'a', first)).toBe('b');
-  });
-
-  it('excludes nothing when nothing is excluded, even an undefined item in the pool', () => {
-    expect(pickRandom<string | undefined>([undefined, 'a'], undefined, first)).toBeUndefined();
-    expect(pickRandom<string | undefined>(['a', undefined], undefined, last)).toBeUndefined();
-  });
-
-  it('falls back to the first pool element when every item equals exclude', () => {
-    const pool = ['a', 'a', 'a'];
-    expect(pickRandom(pool, 'a', last)).toBe('a');
-  });
-});
-
-/** Stands in for the rules page, showing the state it was reached with. */
+/** The rules page's stand-in: which book, and the state it was reached with. */
 function RulesStub() {
+  const { slug, part } = useParams();
   const location: Location<unknown> = useLocation();
-  return <div data-from-list={String(cameFromList(location.state))}>rules page</div>;
+  return <div data-from-list={String(cameFromList(location.state))}>{`rules page ${slug}/${part ?? ''}`}</div>;
 }
 
-function renderPicker(picker = <RandomPicker />) {
+const Url = () => <output data-testid="url">{useLocation().search}</output>;
+
+interface Setup {
+  url?: string;
+  collection?: Game[];
+  over?: Partial<React.ComponentProps<typeof CollectionFixture>>;
+  admin?: boolean;
+  log?: Partial<ReturnType<typeof fakeLog>> | { pending: unknown[] };
+  picker?: React.ReactNode;
+}
+
+function renderPicker({ url = '/', collection = SHELF, over, admin = false, log, picker }: Setup = {}) {
   return render(
-    <MemoryRouter>
-      <CollectionFixture>
-        <FilterProvider>
-          <FilterBar />
-          {picker}
-          <Routes>
-            <Route path="/rules/:slug" element={<RulesStub />} />
-            <Route path="*" element={null} />
-          </Routes>
-        </FilterProvider>
-      </CollectionFixture>
-    </MemoryRouter>,
+    <AuthContext.Provider value={{ admin, loaded: true, refresh: async () => {} }}>
+      <PlayLogContext.Provider value={{ ...fakeLog(), ...log } as React.ContextType<typeof PlayLogContext>}>
+        <MemoryRouter initialEntries={[url]}>
+          <CollectionFixture collection={collection} {...over}>
+            <FilterProvider>
+              <Url />
+              <FilterBar />
+              <section id="collection">
+                <h2 tabIndex={-1} data-focus-target="title">
+                  Our Collection
+                </h2>
+              </section>
+              {picker ?? <RandomPicker />}
+              <Routes>
+                <Route path="/rules/:slug/:part?" element={<RulesStub />} />
+                <Route path="*" element={null} />
+              </Routes>
+            </FilterProvider>
+          </CollectionFixture>
+        </MemoryRouter>
+      </PlayLogContext.Provider>
+    </AuthContext.Provider>,
   );
 }
 
-describe('RandomPicker', () => {
-  let randomSpy: MockInstance<typeof Math.random>;
+/** Games with nothing inside, in the list's own order. */
+const plain = filterGames(SHELF, initialFilterState).filter((g) => !g.subgames?.length);
+const trigger = () => screen.getByRole('button', { name: 'Pick for us' });
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const open = () => fireEvent.click(trigger());
+const cards = () => screen.queryAllByRole('button', { name: /^Flip card \d of \d$/ });
+/** Turns over a card, by default the last: the first game of the list. */
+const flip = (at = cards().length - 1) => fireEvent.click(cards()[at]!);
+const close = () => press('Close');
+const dialog = () => screen.getByRole('dialog');
+const picked = () => dialog().getAttribute('aria-label')!.replace('Tonight, play — ', '');
+const status = () => within(dialog()).getByRole('status').textContent;
+const liveRegion = () => document.querySelector('[aria-live="polite"][aria-atomic="true"]')!.textContent;
+const key = (init: KeyboardEventInit) => act(() => void window.dispatchEvent(new KeyboardEvent('keydown', init)));
 
-  beforeEach(() => {
-    vi.useFakeTimers();
-    randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0);
-  });
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 27, 20));
+  vi.spyOn(Math, 'random').mockReturnValue(0);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
-  afterEach(() => {
-    randomSpy.mockRestore();
-    vi.useRealTimers();
-  });
-
-  it('renders enabled when games are available', () => {
+describe('the Pick for us button', () => {
+  it('is on while games match, and off with the reason when none do', () => {
     renderPicker();
-    const btn = screen.getByRole('button', { name: /^Pick for us$/ });
-    expect(btn).toBeEnabled();
+    expect(trigger()).toBeEnabled();
+    expect(trigger()).not.toHaveAttribute('title');
+    fireEvent.change(screen.getByPlaceholderText('Search games...'), { target: { value: '__no_such_game__' } });
+    expect(trigger()).toBeDisabled();
+    expect(trigger()).toHaveAttribute('title', 'No games match your filters');
   });
 
-  it('is disabled when no games match the active filter', () => {
-    renderPicker();
-    const searchInput = screen.getByPlaceholderText('Search games...');
-    fireEvent.change(searchInput, { target: { value: '__no_such_game__' } });
-
-    expect(screen.getByRole('button', { name: /^Pick for us$/ })).toBeDisabled();
+  it('blames the filters only once the collection is in', () => {
+    renderPicker({ collection: [], over: { collectionStatus: 'loading' } });
+    expect(trigger()).toBeDisabled();
+    expect(trigger()).not.toHaveAttribute('title');
   });
 
-  it('opens a modal showing a game when clicked, then resolves after spinning', () => {
-    renderPicker();
-    const btn = screen.getByRole('button', { name: /^Pick for us$/ });
+  it("carries the dice and the bar's size in the phone bar alone, and hides while the wishlist shows", () => {
+    const header = renderPicker();
+    expect(trigger().querySelector('svg')).toBeNull();
+    expect(trigger()).not.toHaveClass('phone-action');
+    header.unmount();
+    const bar = renderPicker({ picker: <RandomPicker variant="bar" /> });
+    expect(trigger()).toHaveClass('pick-btn', 'phone-action');
+    expect(trigger().querySelector('svg')).not.toBeNull();
+    bar.unmount();
+    renderPicker({ picker: <RandomPicker variant="bar" hidden /> });
+    expect(screen.queryByRole('button', { name: 'Pick for us' })).toBeNull();
+  });
+});
 
-    act(() => {
-      fireEvent.click(btn);
+describe('the deal', () => {
+  it('deals five cards face down, naming no game', () => {
+    renderPicker();
+    open();
+    expect(dialog()).toHaveAccessibleName('Fortune draw');
+    expect(cards().map((c) => c.getAttribute('aria-label'))).toEqual([1, 2, 3, 4, 5].map((n) => `Flip card ${n} of 5`));
+    expect(status()).toBe(`5 dealt from ${SHELF.length} games`);
+    expect(within(dialog()).getByRole('status')).not.toHaveClass('mt-10');
+    expect(screen.queryByRole('button', { name: 'View rules' })).toBeNull();
+    expect(liveRegion()).toBe('');
+  });
+
+  it('deals fewer from a short list, four of them two by two', () => {
+    renderPicker({ collection: plain.slice(0, 4) });
+    open();
+    expect(cards()).toHaveLength(4);
+    expect(screen.getByRole('group', { name: 'Face-down cards' }).className).toContain('*2+14px');
+    close();
+    renderPicker({ collection: plain.slice(0, 3) });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Pick for us' })[1]!);
+    expect(cards()).toHaveLength(3);
+    expect(screen.getByRole('group', { name: 'Face-down cards' }).className).toContain('*3+28px');
+  });
+
+  it('deals the cards in one after another, and afresh on Deal again', () => {
+    renderPicker();
+    open();
+    const first = cards();
+    expect(first.map((c) => c.style.getPropertyValue('--turn'))).toEqual(['-5deg', '1deg', '5deg', '-3deg', '4deg']);
+    expect(first.map((c) => c.style.animationDelay)).toEqual(['0s', '0.11s', '0.22s', '0.33s', '0.44s']);
+    expect((first[1]!.lastElementChild as HTMLElement).style.animationDelay).toBe('1.42s');
+    press('Deal again');
+    expect(cards()).toHaveLength(5);
+    expect(cards()[0]).not.toBe(first[0]);
+  });
+});
+
+describe('a card turned over', () => {
+  it('is tonight’s game, with its line, why, View rules and Deal again', () => {
+    renderPicker({ collection: plain });
+    open();
+    flip();
+    const [game] = plain;
+    expect(picked()).toBe(game!.name);
+    expect(within(dialog()).getByRole('heading', { name: game!.name })).toBeInTheDocument();
+    expect(screen.getByText(game!.short)).toBeInTheDocument();
+    expect(screen.getByText(`${game!.players} players`)).toBeInTheDocument();
+    expect(screen.getByText(game!.dur)).toBeInTheDocument();
+    expect(screen.getByText(`One of ${plain.length} games`)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View rules' })).toBeInTheDocument();
+    expect(liveRegion()).toBe(`Tonight, play — ${game!.name}`);
+    expect(cards()).toHaveLength(0);
+    close();
+    expect(liveRegion()).toBe('');
+  });
+
+  it('is the card tapped, not another', () => {
+    renderPicker({ collection: plain });
+    open();
+    flip(0);
+    expect(picked()).toBe(plain[4]!.name);
+  });
+
+  it('flies from where it lay, while the others fall from where they lay', () => {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const frame = this.parentElement?.getAttribute('aria-label') === 'Face-down cards';
+      const at = frame ? [...this.parentElement!.children].indexOf(this) : 0;
+      return (frame ? new DOMRect(20 + at * 100, 200, 80, 130) : new DOMRect(50, 40, 320, 520)) as DOMRect;
     });
-
-    // The modal opens with a pick. While spinning, aria-labelledby points at the
-    // eyebrow, so the name reflects the state.
-    expect(screen.getByRole('dialog', { name: /Spinning/ })).toBeInTheDocument();
-    expect(screen.getByText('Spinning…')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /View rules/ })).toBeNull();
-
-    // Advance past the spin duration
-    act(() => {
-      vi.advanceTimersByTime(2000);
-    });
-
-    expect(screen.queryByText('Spinning…')).toBeNull();
-    // "Tonight, play — X" appears twice (visible eyebrow + sr-only live region).
-    expect(screen.getAllByText(/^Tonight, play — /).length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: /View rules/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Pick again/ })).toBeInTheDocument();
-  });
-
-  it('closes the modal when the close button is clicked', () => {
     renderPicker();
-    act(() => fireEvent.click(screen.getByRole('button', { name: /^Pick for us$/ })));
-    act(() => vi.advanceTimersByTime(2000));
-
-    act(() => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
-
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('closes the modal when the backdrop is clicked', () => {
-    renderPicker();
-    act(() => fireEvent.click(screen.getByRole('button', { name: /^Pick for us$/ })));
-    act(() => vi.advanceTimersByTime(2000));
-
-    const backdrop = document.querySelector('.pick-backdrop') as HTMLElement;
-    act(() => fireEvent.click(backdrop));
-
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('closes the modal when Escape is pressed', () => {
-    renderPicker();
-    act(() => fireEvent.click(screen.getByRole('button', { name: /^Pick for us$/ })));
-    act(() => vi.advanceTimersByTime(2000));
-
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    });
-
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('navigates to the rules page for the picked game', () => {
-    renderPicker();
-    act(() => fireEvent.click(screen.getByRole('button', { name: /^Pick for us$/ })));
-    act(() => vi.advanceTimersByTime(2000));
-
-    act(() => fireEvent.click(screen.getByRole('button', { name: /View rules/ })));
-
-    expect(screen.getByText('rules page')).toBeInTheDocument();
-    // Marked as leaving the list, so the rules page's Back returns to it.
-    expect(screen.getByText('rules page')).toHaveAttribute('data-from-list', 'true');
-  });
-
-  it('respawns a new spin when Pick again is clicked', () => {
-    renderPicker();
-    act(() => fireEvent.click(screen.getByRole('button', { name: /^Pick for us$/ })));
-    act(() => vi.advanceTimersByTime(2000));
-    expect(screen.queryByText('Spinning…')).toBeNull();
-
-    act(() => fireEvent.click(screen.getByRole('button', { name: /Pick again/ })));
-    expect(screen.getByText('Spinning…')).toBeInTheDocument();
-  });
-
-  it('returns focus to the trigger button when closed', () => {
-    renderPicker();
-    const trigger = screen.getByRole('button', { name: /^Pick for us$/ });
-    act(() => fireEvent.click(trigger));
-    act(() => vi.advanceTimersByTime(2000));
-
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    });
-
-    expect(document.activeElement).toBe(trigger);
-  });
-
-  it('traps Tab focus inside the dialog', () => {
-    renderPicker();
-    act(() => fireEvent.click(screen.getByRole('button', { name: /^Pick for us$/ })));
-    act(() => vi.advanceTimersByTime(2000));
-
-    const pickAgain = screen.getByRole('button', { name: /Pick again/ });
-    const viewRules = screen.getByRole('button', { name: /View rules/ });
-    const closeBtn = screen.getByRole('button', { name: 'Close' });
-
-    // Forward Tab from the last focusable should wrap to the first.
-    closeBtn.focus();
-    expect(document.activeElement).toBe(closeBtn);
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
-    });
-    expect(document.activeElement).toBe(pickAgain);
-
-    // Shift+Tab from the first focusable should wrap to the last.
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }));
-    });
-    expect(document.activeElement).toBe(closeBtn);
-
-    // Sanity: View rules sits between the two.
-    expect(viewRules).toBeInTheDocument();
-  });
-
-  it('freezes on the last pick when the filter empties mid-spin', () => {
-    renderPicker();
-    act(() => fireEvent.click(screen.getByRole('button', { name: /^Pick for us$/ })));
-    // Take a couple of ticks of the spin, then empty the filtered list.
-    act(() => vi.advanceTimersByTime(200));
-    expect(screen.getByText('Spinning…')).toBeInTheDocument();
-
-    const searchInput = screen.getByPlaceholderText('Search games...');
-    act(() => fireEvent.change(searchInput, { target: { value: '__no_match__' } }));
-
-    // Advance well past SPIN_MS. No throw, spin completes cleanly, dialog
-    // stays open on the last-selected game.
-    act(() => vi.advanceTimersByTime(2000));
-
-    expect(screen.queryByText('Spinning…')).toBeNull();
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    // The reason reads from the list the pick came from, not the empty one.
-    expect(screen.getByText(`One of ${SHELF.length} games`)).toBeInTheDocument();
-  });
-
-  it('keeps focus inside the dialog on initial Shift+Tab from the card', () => {
-    renderPicker();
-    act(() => fireEvent.click(screen.getByRole('button', { name: /^Pick for us$/ })));
-    act(() => vi.advanceTimersByTime(2000));
-
-    // When the dialog opens, focus is placed on the card div (tabIndex=-1).
-    // Pressing Shift+Tab from there must not escape the dialog.
-    const card = document.querySelector('.pick-card') as HTMLElement;
-    const closeBtn = screen.getByRole('button', { name: 'Close' });
-    const pickAgain = screen.getByRole('button', { name: /Pick again/ });
-
-    expect(document.activeElement).toBe(card);
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }));
-    });
-    expect(document.activeElement).toBe(closeBtn);
-
-    // Re-focus the card and verify forward Tab lands on the first focusable.
-    card.focus();
-    expect(document.activeElement).toBe(card);
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
-    });
-    expect(document.activeElement).toBe(pickAgain);
-  });
-
-  it('pins the body while open and restores the scroll position on close', () => {
-    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-    Object.defineProperty(window, 'scrollY', { value: 420, configurable: true });
-    // jsdom has no layout; a page with no scrollbar is as wide as its window.
-    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(window.innerWidth);
-
-    try {
-      renderPicker();
-      fireEvent.click(screen.getByRole('button', { name: /^Pick for us$/ }));
-
-      // position:fixed, not overflow alone — iOS ignores overflow for touch.
-      expect(document.body.style.position).toBe('fixed');
-      expect(document.body.style.top).toBe('-420px');
-      expect(document.body.style.width).toBe('100%');
-
-      act(() => {
-        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      });
-
-      expect(document.body.style.position).toBe('');
-      expect(document.body.style.top).toBe('');
-      // Object form with 'instant': the legacy two-arg call would inherit
-      // html{scroll-behavior:smooth} and animate the restore.
-      expect(scrollTo).toHaveBeenCalledWith({ top: 420, behavior: 'instant' });
-    } finally {
-      scrollTo.mockRestore();
-    }
-  });
-
-  it('puts the list back at its offset before leaving for the rules', () => {
-    // Where the page is when each scroll happens: the list, or the rules.
-    const scrolledOn: string[] = [];
-    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {
-      scrolledOn.push(screen.queryByText('rules page') ? 'rules' : 'list');
-    });
-    Object.defineProperty(window, 'scrollY', { value: 900, configurable: true });
-
-    try {
-      renderPicker();
-      fireEvent.click(screen.getByRole('button', { name: /^Pick for us$/ }));
-      act(() => vi.advanceTimersByTime(2000));
-
-      fireEvent.click(screen.getByRole('button', { name: /View rules/i }));
-
-      // The router saves the list offset as navigation starts, so restore
-      // before then. A later restore would yank the rules page down.
-      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 900, behavior: 'instant' });
-      expect(scrolledOn).toEqual(['list']);
-      expect(screen.getByText('rules page')).toBeInTheDocument();
-      expect(document.body.style.position).toBe('');
-    } finally {
-      scrollTo.mockRestore();
-    }
-  });
-
-  it('offers View rules as the web search its Rules button makes for a game with no rulebook, not a page that would end on not-found', () => {
-    const bare = { ...SHELF[0], rules: undefined, moreRules: undefined, subgames: undefined };
-    render(
-      <MemoryRouter>
-        <CollectionFixture collection={[bare]}>
-          <FilterProvider>
-            <RandomPicker />
-          </FilterProvider>
-        </CollectionFixture>
-      </MemoryRouter>,
+    open();
+    flip(1);
+    const fly = document.querySelector('.pick-card')!.parentElement!;
+    // Its middle at 160, 265, the turned card's at 210, 300, and a quarter of its width.
+    expect(fly.style.getPropertyValue('--fly-x')).toBe('-50px');
+    expect(fly.style.getPropertyValue('--fly-y')).toBe('-35px');
+    expect(fly.style.getPropertyValue('--fly-scale')).toBe('0.25');
+    expect(fly.style.getPropertyValue('--turn')).toBe('1deg');
+    const fallen = [...document.querySelectorAll<HTMLElement>('.fixed.pointer-events-none')].filter(
+      (el) => el.tagName === 'IMG',
     );
-    act(() => fireEvent.click(screen.getByRole('button', { name: /^Pick for us$/ })));
-    act(() => vi.advanceTimersByTime(2000));
-    expect(screen.queryByRole('button', { name: /View rules/ })).toBeNull();
+    expect(fallen.map((el) => el.style.left)).toEqual(['20px', '220px', '320px', '420px']);
+    expect(fallen[0]!.style).toMatchObject({ top: '200px', width: '80px', height: '130px', animationDelay: '0.04s' });
+    expect(fallen[2]!.style.animationDelay).toBe('0.14s');
+    expect(fallen[1]!.style.getPropertyValue('--turn')).toBe('5deg');
+    expect(fallen[1]!.style.getPropertyValue('--fall-x')).toBe('90px');
+    rect.mockRestore();
+  });
+
+  it('seats a solo game as "1 player", and keeps the place of a picture it lacks', () => {
+    renderPicker({ url: '/?p=1&q=Klondike' });
+    open();
+    flip();
+    expect(picked()).toBe('Klondike Solitaire');
+    expect(screen.getByText('1 player')).toBeInTheDocument();
+    close();
+    renderPicker({ collection: [{ ...plain[0]!, img: undefined }] });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Pick for us' })[1]!);
+    flip();
+    expect(document.querySelector('.pick-card img')).toBeNull();
+  });
+
+  it('says how it fits the filters', () => {
+    renderPicker({ url: '/?p=4&d=15' });
+    open();
+    expect(status()).toMatch(/^\d dealt from \d+ games that fit 4 players, up to 15 min$/);
+    flip();
+    expect(screen.getByText(/^Fits 4 players, up to 15 min, one of \d+ games$/)).toBeInTheDocument();
+  });
+
+  it('lands a deck on the game the search named, and opens that game’s own rulebook', () => {
+    renderPicker({ url: '/?q=Euchre' });
+    open();
+    flip();
+    expect(dialog()).toHaveAccessibleName('Tonight, play — Euchre');
+    expect(screen.getByText('Played with the Card Deck')).toBeInTheDocument();
+    expect(screen.getByText('The only match')).toBeInTheDocument();
+    press('View rules');
+    expect(screen.getByText('rules page card-deck/euchre')).toHaveAttribute('data-from-list', 'true');
+  });
+
+  it('names an add-on with its game', () => {
+    const addon = SHELF.find((g) => g.slug === 'catan')!.subgames!.find((s) => s.kind === 'expansion')!;
+    renderPicker({ url: `/?q=${encodeURIComponent(addon.name)}` });
+    open();
+    flip();
+    expect(dialog()).toHaveAccessibleName(`Tonight, play — Catan with the ${addon.name}`);
+    expect(within(dialog()).getByRole('heading', { name: 'Catan' })).toBeInTheDocument();
+    expect(screen.getByText(`with the ${addon.name}`)).toBeInTheDocument();
+  });
+
+  it('searches the web for the rules of a game with no rulebook', () => {
+    const bare = { ...SHELF[0]!, rules: undefined, moreRules: undefined, subgames: undefined };
+    renderPicker({ collection: [bare] });
+    open();
+    flip();
+    expect(screen.queryByRole('button', { name: 'View rules' })).toBeNull();
     const link = screen.getByRole('link', { name: 'View rules' });
     expect(link).toHaveAttribute('href', rulesURL(bare.name));
     expect(link).toHaveAttribute('target', '_blank');
   });
 });
 
-describe('RandomPicker picks something playable', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.spyOn(Math, 'random').mockReturnValue(0);
-  });
-  afterEach(() => {
-    vi.restoreAllMocks();
-    vi.useRealTimers();
-  });
-
-  function RulesProbe() {
-    const { slug, part } = useParams();
-    return <div>{`rules page ${slug}/${part ?? ''}`}</div>;
-  }
-
-  function renderAt(url: string) {
-    return render(
-      <MemoryRouter initialEntries={[url]}>
-        <CollectionFixture>
-          <FilterProvider>
-            <RandomPicker />
-            <Routes>
-              <Route path="/rules/:slug/:part?" element={<RulesProbe />} />
-              <Route path="*" element={null} />
-            </Routes>
-          </FilterProvider>
-        </CollectionFixture>
-      </MemoryRouter>,
-    );
-  }
-
-  function spin() {
-    act(() => fireEvent.click(screen.getByRole('button', { name: /^Pick for us$/ })));
-    act(() => vi.advanceTimersByTime(2000));
-  }
-
-  it('seats a solo game as "1 player"', () => {
-    renderAt('/?p=1&q=Klondike');
-    spin();
-    expect(screen.getByRole('dialog')).toHaveAccessibleName(/Klondike Solitaire$/);
-    expect(screen.getByText('1 player')).toBeInTheDocument();
-  });
-
-  it('lands the Card Deck on one of its games and says so', () => {
-    renderAt('/?q=Euchre');
-    spin();
-    const dialog = screen.getByRole('dialog');
-    expect(dialog).not.toHaveAccessibleName(/Card Deck$/);
-    expect(screen.getByText('Played with the Card Deck')).toBeInTheDocument();
-    expect(screen.getByText('Tonight, play')).toBeInTheDocument();
-    expect(screen.getByText('The only match')).toBeInTheDocument();
-  });
-
-  it('says how the pick fits the filters', () => {
-    renderAt('/?p=4&d=15');
-    spin();
-    expect(screen.getByText(/^Fits 4 players · up to 15 min · (one of \d+ games|the only match)$/)).toBeInTheDocument();
-  });
-
-  it('names a single match as the only one', () => {
-    renderAt('/?q=Azul');
-    spin();
-    expect(screen.getByRole('dialog')).toHaveAccessibleName('Tonight, play — Azul');
-    expect(screen.getByText('The only match')).toBeInTheDocument();
-  });
-
-  it('works through the list before offering a game again', () => {
-    renderAt('/?q=Ca');
-    const names = new Set<string>();
-    for (let i = 0; i < 3; i++) {
-      spin();
-      names.add(screen.getByRole('dialog').getAttribute('aria-label')!);
-      act(() => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
-    }
-    // Math.random is pinned to 0, so only the "not offered yet" rule spreads the picks.
-    expect(names.size).toBe(3);
-  });
-
-  it('explains why the button is off', () => {
-    renderAt('/?q=__no_such_game__');
-    expect(screen.getByRole('button', { name: /^Pick for us$/ })).toHaveAttribute(
-      'title',
-      'No games match your filters',
-    );
-  });
-
-  it("lands on the game a search named, and opens that game's own rulebook tab", () => {
-    renderAt('/?q=Euchre');
-    spin();
-    expect(screen.getByRole('dialog')).toHaveAccessibleName('Tonight, play — Euchre');
-    act(() => fireEvent.click(screen.getByRole('button', { name: /View rules/ })));
-    expect(screen.getByText('rules page card-deck/euchre')).toBeInTheDocument();
-  });
-
-  it('names an add-on with its game, and says so on the card', () => {
-    const catan = SHELF.find((g) => g.slug === 'catan')!;
-    const addon = catan.subgames!.find((s) => s.kind === 'expansion')!;
-    renderAt(`/?q=${encodeURIComponent(addon.name)}`);
-    spin();
-    expect(screen.getByRole('dialog')).toHaveAccessibleName(`Tonight, play — Catan with the ${addon.name}`);
-    expect(screen.getByText(`with the ${addon.name}`)).toBeInTheDocument();
-  });
-
-  it('starts the list over without repeating the game just shown', () => {
-    renderAt('/?q=Ca');
-    const shown: string[] = [];
-    const total = SHELF.filter(
-      (g) =>
-        g.name.toLowerCase().includes('ca') ||
-        g.desc.toLowerCase().includes('ca') ||
-        (g.subgames ?? []).some((s) => s.name.toLowerCase().includes('ca')),
-    ).length;
-    for (let i = 0; i <= total; i++) {
-      spin();
-      shown.push(screen.getByRole('dialog').getAttribute('aria-label')!);
-      act(() => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
-    }
-    // The pick after the list runs out isn't the last one shown.
-    expect(shown[total]).not.toBe(shown[total - 1]);
-  });
-});
-
-describe('RandomPicker in the phone bar', () => {
-  it("carries the dice and the bar's size, and hides while the wishlist shows", () => {
-    const { unmount } = renderPicker(<RandomPicker variant="bar" />);
-    const button = screen.getByRole('button', { name: 'Pick for us' });
-    expect(button).toHaveClass('pick-btn', 'phone-action');
-    expect(button.querySelector('svg')).not.toBeNull();
-    unmount();
-    const { container } = renderPicker(<RandomPicker variant="bar" hidden />);
-    expect(screen.queryByRole('button', { name: 'Pick for us' })).not.toBeInTheDocument();
-    expect(container.querySelector('.phone-action')).toHaveAttribute('hidden');
-  });
-});
-
-describe('RandomPicker spins, settles and starts over', () => {
-  const POOL = SHELF.filter((g) => !g.subgames?.length).slice(0, 3);
-  let random: MockInstance<typeof Math.random>;
-
-  beforeEach(() => {
-    vi.useFakeTimers();
-    random = vi.spyOn(Math, 'random').mockReturnValue(0);
-  });
-  afterEach(() => {
-    random.mockRestore();
-    vi.useRealTimers();
-  });
-
-  function renderAt(url = '/', collection = POOL, over: Partial<React.ComponentProps<typeof CollectionFixture>> = {}) {
-    return render(
-      <MemoryRouter initialEntries={[url]}>
-        <CollectionFixture collection={collection} {...over}>
-          <FilterProvider>
-            <RandomPicker />
-          </FilterProvider>
-        </CollectionFixture>
-      </MemoryRouter>,
-    );
-  }
-  const trigger = () => screen.getByRole('button', { name: /^Pick for us$/ });
-  const pick = () => act(() => fireEvent.click(trigger()));
-  const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
-  /** The name the card shows right now, spinning or settled. */
-  const shownName = () => document.querySelector('.pick-card .pick-name')!.textContent;
-  const liveRegion = () => document.querySelector('[aria-live="polite"][aria-atomic="true"]')!.textContent;
-
-  it('flips through the games while it spins, never showing the same one twice running', () => {
-    renderAt();
-    pick();
-    const first = shownName();
-    advance(75);
-    // Math.random is 0, so only leaving out the game just shown moves it on.
-    const second = shownName();
-    expect(second).not.toBe(first);
-    advance(75);
-    expect(shownName()).toBe(first);
-  });
-
-  it('opens on a game other than the one just offered when picking again', () => {
-    renderAt();
-    pick();
-    const first = shownName();
-    advance(2000);
-    expect(screen.getByRole('dialog')).toHaveAccessibleName(`Tonight, play — ${first}`);
-    act(() => fireEvent.click(screen.getByRole('button', { name: 'Pick again' })));
-    expect(shownName()).not.toBe(first);
-  });
-
-  it('opens a pick after closing on a fresh start, not one that leaves out the last game shown', () => {
-    renderAt();
-    pick();
-    const first = shownName();
-    advance(2000);
-    act(() => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
-    pick();
-    expect(shownName()).toBe(first);
-  });
-
-  it('gives the card a tabindex of -1, so it can hold focus without being a stop', () => {
-    renderAt();
-    pick();
-    expect(screen.getByRole('dialog')).toHaveAttribute('tabindex', '-1');
-  });
-
-  it('keeps one spin going: closing or leaving stops it, and picking again restarts it rather than adding another', () => {
-    const setSpy = vi.spyOn(window, 'setTimeout');
-    const clearSpy = vi.spyOn(window, 'clearTimeout');
-    // The pending tick: the last timer the picker set for its tick.
-    const pendingTick = () => {
-      const i = setSpy.mock.calls.map((c) => c[1]).lastIndexOf(75);
-      const { value }: { value: unknown } = setSpy.mock.results[i];
-      return value;
-    };
-    const { unmount } = renderAt();
-    pick();
-    // Nothing was pending to stop at the first pick.
-    expect(clearSpy).not.toHaveBeenCalledWith(null);
-    advance(100);
-    const first = pendingTick();
-    clearSpy.mockClear();
-    // The button is still there under the dialog: pressing it again sets the pending tick aside.
-    pick();
-    expect(clearSpy).toHaveBeenCalledWith(first);
-    expect(clearSpy).toHaveBeenCalledTimes(1);
-    advance(2000);
-    expect(screen.queryByText('Spinning…')).toBeNull();
-
-    // Settled: nothing is pending, so closing stops nothing.
-    clearSpy.mockClear();
-    act(() => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
-    expect(clearSpy).not.toHaveBeenCalled();
-
-    pick();
-    advance(100);
-    const second = pendingTick();
-    clearSpy.mockClear();
-    act(() => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
-    expect(clearSpy).toHaveBeenCalledWith(second);
-    const ticks = setSpy.mock.calls.filter((c) => c[1] === 75).length;
-    advance(3000);
-    expect(setSpy.mock.calls.filter((c) => c[1] === 75).length).toBe(ticks);
-
-    pick();
-    advance(100);
-    const third = pendingTick();
-    clearSpy.mockClear();
-    unmount();
-    expect(clearSpy).toHaveBeenCalledWith(third);
-  });
-
-  it('settles on the tick that reaches the spin time, not one after', () => {
-    renderAt();
-    pick();
-    // The clock jumps so the next tick comes exactly 1.4 seconds after the pick.
-    vi.setSystemTime(Date.now() + 1325);
-    advance(75);
-    expect(screen.queryByText('Spinning…')).toBeNull();
-  });
-
-  it('is still spinning a tick before the spin time', () => {
-    renderAt();
-    pick();
-    vi.setSystemTime(Date.now() + 1324);
-    advance(75);
-    expect(screen.getByText('Spinning…')).toBeInTheDocument();
-  });
-
-  it('works through every game before offering one again, then starts over without the one just shown', () => {
-    // Math.random 0.5 takes the middle: P1, P2, P0, then restarts without P0.
-    random.mockReturnValue(0.5);
-    renderAt();
+describe('no repeats', () => {
+  it('leaves out the games turned over until every one has been, then only the last', () => {
+    const pool = plain.slice(0, 3);
+    renderPicker({ collection: pool });
+    open();
     const names: string[] = [];
+    const dealt: number[] = [];
     for (let i = 0; i < 4; i++) {
-      pick();
-      advance(2000);
-      names.push(screen.getByRole('dialog').getAttribute('aria-label')!.replace('Tonight, play — ', ''));
-      act(() => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
+      dealt.push(cards().length);
+      flip();
+      names.push(picked());
+      press('Deal again');
     }
-    expect(new Set(names.slice(0, 3)).size).toBe(3);
-    expect(names[3]).toBe(names[1]);
+    expect(names).toEqual([pool[0]!.name, pool[1]!.name, pool[2]!.name, pool[0]!.name]);
+    expect(dealt).toEqual([3, 2, 1, 2]);
+    expect(status()).toBe('1 dealt from 3 games');
   });
 
-  it('offers the only game again and again, without trouble', () => {
-    renderAt('/', POOL.slice(0, 1));
+  it('remembers them after closing, and doesn’t count a card left face down', () => {
+    renderPicker({ collection: plain.slice(0, 3) });
+    open();
+    press('Deal again');
+    expect(cards()).toHaveLength(3);
+    flip();
+    close();
+    open();
+    expect(cards()).toHaveLength(2);
+  });
+
+  it('offers the only game again and again', () => {
+    renderPicker({ collection: plain.slice(0, 1) });
+    open();
     for (let i = 0; i < 3; i++) {
-      pick();
-      advance(2000);
-      expect(screen.getByRole('dialog')).toHaveAccessibleName(`Tonight, play — ${POOL[0].name}`);
-      act(() => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
+      flip();
+      expect(picked()).toBe(plain[0]!.name);
+      press('Deal again');
+    }
+  });
+});
+
+describe('the players and time in the draw', () => {
+  const chip = (name: string) => within(dialog()).getByRole('button', { name });
+  const url = () => screen.getByTestId('url').textContent;
+
+  it('are the site’s own filters, dealing again as they change', () => {
+    renderPicker({ url: '/?q=ca' });
+    open();
+    const before = cards()[0];
+    expect(chip('Any number of players')).toHaveAttribute('aria-pressed', 'true');
+    expect(chip('Any length')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(chip('4 players'));
+    expect(url()).toMatch(/p=4/);
+    expect(url()).toMatch(/q=ca/);
+    expect(cards()[0]).not.toBe(before);
+    expect(chip('4 players')).toHaveAttribute('aria-pressed', 'true');
+    expect(chip('Any number of players')).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(chip('Up to 30 min'));
+    expect(status()).toMatch(/that fit 4 players, up to 30 min$/);
+    expect(chip('Up to 30 min')).toHaveAttribute('aria-pressed', 'true');
+    expect(chip('Any length')).toHaveAttribute('aria-pressed', 'false');
+    expect(chip('Up to 15 min')).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(chip('Any number of players'));
+    fireEvent.click(chip('Any length'));
+    expect(url()).toBe('?q=ca');
+  });
+
+  it('take the place of a count or time named in the search', () => {
+    renderPicker({ url: '/?q=for+3+players+30+min' });
+    open();
+    expect(chip('3 players')).toHaveAttribute('aria-pressed', 'true');
+    // Exactly 30 minutes, which is none of the chips.
+    for (const name of ['Any length', 'Up to 30 min']) expect(chip(name)).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(chip('4 players'));
+    expect(new URLSearchParams(url()!).get('q')).toBe('30 min');
+    fireEvent.click(chip('Any length'));
+    expect(url()).toBe('?p=4');
+  });
+
+  it('show a count that has no chip of its own while it’s on, in its order', () => {
+    renderPicker({ url: '/?p=1' });
+    open();
+    const names = () =>
+      within(screen.getByRole('group', { name: 'Players' }))
+        .getAllByRole('button')
+        .map((b) => b.textContent);
+    expect(names()).toEqual(['Any', '1', '2', '3', '4', '5', '6', '7', '8']);
+    fireEvent.click(chip('2 players'));
+    expect(names()).toEqual(['Any', '2', '3', '4', '5', '6', '7', '8']);
+  });
+
+  it('say so when no game fits, and closing then hands the focus to the list', () => {
+    const solo = { ...plain[0]!, min: 2, max: 2 };
+    renderPicker({ collection: [solo] });
+    open();
+    fireEvent.click(chip('8 players'));
+    expect(within(dialog()).getByRole('status')).toHaveClass('mt-10');
+    expect(status()).toBe('No games fit 8 players');
+    expect(cards()).toHaveLength(0);
+    expect(screen.queryByRole('group', { name: 'Face-down cards' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Deal again' })).toBeDisabled();
+    close();
+    // At once: a frame later, focus would have been on the page meanwhile.
+    expect(screen.getByRole('heading', { name: 'Our Collection' })).toHaveFocus();
+  });
+});
+
+describe('the dialog', () => {
+  it('closes with ✕ or Escape, and the button has the focus again', () => {
+    renderPicker();
+    for (const shut of [close, () => key({ key: 'Escape' })]) {
+      open();
+      flip();
+      shut();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(trigger()).toHaveFocus();
     }
   });
 
-  it('only announces a pick once it is settled, and not once it is closed', () => {
-    renderAt();
-    expect(liveRegion()).toBe('');
-    pick();
-    const first = shownName();
-    expect(liveRegion()).toBe('');
-    advance(2000);
-    expect(liveRegion()).toBe(`Tonight, play — ${first}`);
-    act(() => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
-    expect(liveRegion()).toBe('');
+  it('opens face down again after a card was turned over', () => {
+    renderPicker();
+    open();
+    flip();
+    close();
+    open();
+    expect(cards()).toHaveLength(5);
   });
 
-  it('shows a spinning card its own game, never the add-on a settled pick before it had', () => {
-    renderAt('/?q=Euchre', SHELF);
-    pick();
-    advance(2000);
-    expect(screen.getByText('Played with the Card Deck')).toBeInTheDocument();
-    const euchre = SHELF.find((g) => g.slug === 'card-deck')!.subgames!.find((s) => s.name === 'Euchre')!;
+  it('takes the focus as it opens and as a stage goes, from its top, and keeps Tab inside', () => {
+    renderPicker();
+    open();
+    expect(dialog()).toHaveAttribute('tabindex', '-1');
+    expect(dialog()).toHaveFocus();
+    dialog().scrollTop = 80;
+    const focus = vi.spyOn(dialog(), 'focus');
+    cards()[2]!.focus();
+    flip(2);
+    expect(dialog()).toHaveFocus();
+    expect(dialog().scrollTop).toBe(0);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    key({ key: 'Tab', shiftKey: true });
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+    key({ key: 'Tab' });
+    expect(screen.getByRole('button', { name: 'View rules' })).toHaveFocus();
+    press('Deal again');
+    expect(dialog()).toHaveFocus();
+  });
+
+  it('pins the page while open, and puts the list back before leaving for the rules', () => {
+    const scrolledOn: string[] = [];
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(window.innerWidth);
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {
+      scrolledOn.push(screen.queryByText(/^rules page/) ? 'rules' : 'list');
+    });
+    Object.defineProperty(window, 'scrollY', { value: 420, configurable: true });
+    renderPicker();
+    open();
+    expect(document.body.style).toMatchObject({ position: 'fixed', top: '-420px', width: '100%' });
+    flip();
+    expect(document.body.style.position).toBe('fixed');
+    press('View rules');
+    // The router saves the list's offset as it leaves, so it is restored before.
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 420, behavior: 'instant' });
+    expect(scrolledOn).toEqual(['list']);
+    expect(screen.getByText(/^rules page/)).toBeInTheDocument();
+    expect(document.body.style.position).toBe('');
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+  });
+
+  it('brings the list’s top back into view once closed if its filters changed', () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -300, 10, 10));
+    Object.defineProperty(window, 'scrollY', { value: 900, configurable: true });
+    renderPicker();
+    open();
+    scrollTo.mockClear();
+    close();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    open();
+    fireEvent.click(within(dialog()).getByRole('button', { name: '2 players' }));
+    scrollTo.mockClear();
+    close();
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 600, behavior: 'instant' });
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+  });
+});
+
+describe('Favor games we haven’t played lately', () => {
+  const [game] = plain;
+  const play = (game: Game, playedOn: string, part = '') => ({
+    id: `${game.slug}-${playedOn}`,
+    gameId: game.slug,
+    part,
+    playedOn,
+  });
+  const favor = () => screen.getByRole('switch', { name: "Favor games we haven't played lately" });
+  const settled = (handlers: Handlers) => {
+    const spy = stubGraphql(handlers);
+    return { spy, asked: () => operations(spy).map((o) => o.operationName) };
+  };
+
+  it('is the owner’s: a visitor has no switch, no last played, and asks for nothing', () => {
+    const { asked } = settled({ LastPlays: () => ({ plays: [] }) });
+    renderPicker();
+    open();
+    expect(screen.queryByRole('switch')).toBeNull();
+    flip();
+    expect(screen.queryByText(/^Last played|^No plays logged/)).toBeNull();
+    expect(document.querySelector('.pick-card .text-award-fg')).toBeNull();
+    expect(asked()).toEqual([]);
+  });
+
+  it('is on at first, and asks for the last plays only as the draw opens', async () => {
+    const { asked } = settled({ LastPlays: () => ({ plays: [] }) });
+    renderPicker({ admin: true });
+    expect(asked()).toEqual([]);
+    open();
+    expect(favor()).toBeChecked();
+    expect(favor()).toHaveAccessibleDescription('The longer a game has waited, the better its odds.');
+    await waitFor(() => expect(asked()).toEqual(['LastPlays']));
+    flip();
+    expect(await screen.findByText('No plays logged yet')).toBeInTheDocument();
+    press('Deal again');
+    expect(asked()).toEqual(['LastPlays']);
+  });
+
+  it('weighs the cards already dealt once the plays are in, and not when it’s off', async () => {
+    // Every roll lands half way through the pile. With six alike, that is the fourth. Then it's the
+    // first, which alone was never logged and so has nearly all of the pile.
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const pool = plain.slice(0, 6);
+    let answer: (plays: unknown) => void = () => {};
+    settled({ LastPlays: () => new Promise((resolve) => (answer = (plays) => resolve({ plays }))) });
+    const real = playsApi.loadLastPlays;
+    let loading: ReturnType<typeof real> | undefined;
+    vi.spyOn(playsApi, 'loadLastPlays').mockImplementation((signal) => (loading = real(signal)));
+    renderPicker({ admin: true, collection: pool });
+    open();
+    const [before] = cards();
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
+    // A face-down card shows nothing of the answer, so wait on the load the draw itself awaits.
+    await act(async () => {
+      answer(pool.slice(1).map((g) => play(g, '2026-12-27')));
+      await loading;
+    });
+    // The same card lies there: only what's on it has changed.
+    expect(cards()[0]).toBe(before);
+    fireEvent.click(favor());
+    expect(favor()).not.toBeChecked();
+    expect(cards()[0]).not.toBe(before);
+    fireEvent.click(favor());
+    expect(favor()).toBeChecked();
+    flip(0);
+    expect(picked()).toBe(pool[0]!.name);
+    close();
+    open();
+    fireEvent.click(favor());
+    flip(0);
+    // Five left now, all alike: the third.
+    expect(picked()).toBe(pool[3]!.name);
+  });
+
+  it('says when the card turned over was last played, plays not sent yet included', async () => {
+    settled({ LastPlays: () => ({ plays: [play(game!, '2026-08-27')] }) });
+    const first = renderPicker({ admin: true, collection: [game!] });
+    open();
+    flip();
+    expect(await screen.findByText('Last played 4 months ago')).toBeInTheDocument();
+    first.unmount();
+    const unsent = { kind: 'log', play: { ...play(game!, '2026-12-26'), id: 'new', players: [] } };
+    renderPicker({ admin: true, collection: [game!], log: { pending: [unsent] } });
+    open();
+    flip();
+    expect(await screen.findByText('Last played yesterday')).toBeInTheDocument();
+  });
+
+  it('goes by the deck’s own game for a game played with a deck', async () => {
     const deck = SHELF.find((g) => g.slug === 'card-deck')!;
-    expect(euchre.players).not.toBe(deck.players);
-    act(() => fireEvent.click(screen.getByRole('button', { name: 'Pick again' })));
-    expect(screen.getByText('Spinning…')).toBeInTheDocument();
-    expect(screen.getByText(`${deck.players} players`)).toBeInTheDocument();
-    expect(screen.queryByText('Played with the Card Deck')).not.toBeInTheDocument();
+    settled({ LastPlays: () => ({ plays: [play(deck, '2026-12-27', 'hearts'), play(deck, '2026-12-26', 'euchre')] }) });
+    renderPicker({ admin: true, url: '/?q=Euchre' });
+    open();
+    flip();
+    expect(await screen.findByText('Last played yesterday')).toBeInTheDocument();
   });
 
-  it('keeps what it settled on when Pick again is pressed after the filters left nothing', () => {
-    render(
-      <MemoryRouter>
-        <CollectionFixture collection={POOL}>
-          <FilterProvider>
-            <FilterBar />
-            <RandomPicker />
-          </FilterProvider>
-        </CollectionFixture>
-      </MemoryRouter>,
-    );
-    pick();
-    const first = shownName();
-    advance(2000);
-    act(() => fireEvent.change(screen.getByPlaceholderText('Search games...'), { target: { value: '__nothing__' } }));
-    act(() => fireEvent.click(screen.getByRole('button', { name: 'Pick again' })));
-    expect(screen.queryByText('Spinning…')).toBeNull();
-    expect(screen.getByRole('dialog')).toHaveAccessibleName(`Tonight, play — ${first}`);
-  });
-
-  it('says what a pick fits: the players alone, the time alone, and both', () => {
-    const { unmount } = renderAt('/?p=4');
-    pick();
-    advance(2000);
-    expect(screen.getByText(/^Fits 4 players · (one of \d+ games|the only match)$/)).toBeInTheDocument();
-    unmount();
-    const duration = renderAt('/?d=15', SHELF);
-    pick();
-    advance(2000);
-    expect(screen.getByText(/^Fits up to 15 min · (one of \d+ games|the only match)$/)).toBeInTheDocument();
-    duration.unmount();
-    renderAt('/', POOL);
-    pick();
-    advance(2000);
-    expect(screen.getByText(`One of ${POOL.length} games`)).toBeInTheDocument();
-  });
-
-  it("seats a game of more than one as its players, and a header button has neither the bar's dice nor its size", () => {
-    renderAt('/?q=Azul', SHELF);
-    pick();
-    advance(2000);
-    const azul = SHELF.find((g) => g.name === 'Azul')!;
-    expect(azul.players).not.toBe('1');
-    expect(screen.getByText(`${azul.players} players`)).toBeInTheDocument();
-    expect(trigger().querySelector('svg')).toBeNull();
-    expect(trigger()).not.toHaveClass('phone-action');
-  });
-
-  it('blames the filters for a disabled button only once the collection is in', () => {
-    renderAt('/', [], { collectionStatus: 'loading' });
-    expect(trigger()).toBeDisabled();
-    expect(trigger()).not.toHaveAttribute('title');
+  it('still draws when the log doesn’t load, saying the odds are even', async () => {
+    settled({ LastPlays: () => gqlError('Down', 'INTERNAL_SERVER_ERROR', 500) });
+    renderPicker({ admin: true });
+    open();
+    expect(await screen.findByText("The play log didn't load, so every game has the same odds.")).toBeInTheDocument();
+    flip();
+    expect(picked()).not.toBe('');
+    expect(screen.queryByText(/^Last played|^No plays logged/)).toBeNull();
   });
 });

@@ -36,3 +36,13 @@ query Plays {
     }
   }
 }
+
+# When each game was last played, for the fortune draw (components/RandomPicker.tsx): no names.
+query LastPlays {
+  plays {
+    id
+    gameId
+    part
+    playedOn
+  }
+}

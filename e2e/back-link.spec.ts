@@ -78,13 +78,15 @@ test("Back from the picked game's rules returns to the list where it was", async
   expect(left).toBeGreaterThan(0);
 
   await pick.click();
+  // Math.random is 0: the last card dealt is the first game.
+  await page.getByRole('dialog').getByRole('button', { name: 'Flip card 5 of 5' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'View rules' }).click();
   await expect(page).toHaveURL(/\/rules\//);
 
   await page.getByRole('link', { name: /^← The Game Room$/ }).click();
 
   await expect(page).toHaveURL(/\/\?p=2$/);
-  // Not the top of the list, which is where the open picker's pinned page
+  // Not the top of the list, which is where the open draw's pinned page
   // used to say it was.
   await expect.poll(() => scrollY(page)).toBe(left);
 });
@@ -105,6 +107,8 @@ test('a press on Back that the page arrives during still goes back', async ({ pa
   });
   await page.goto('/?p=2');
   await page.getByRole('button', { name: 'Pick for us' }).click();
+  // Math.random is 0: the last card dealt is the first game.
+  await page.getByRole('dialog').getByRole('button', { name: 'Flip card 5 of 5' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'View rules' }).click();
   await expect(page.getByRole('status')).toHaveText('Loading…');
 

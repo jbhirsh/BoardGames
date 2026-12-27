@@ -69,6 +69,12 @@ async function saveCount(page: Page, key: string, players: number): Promise<void
   );
 }
 
+/** The page as the owner's browser has it: signed in before, and still. */
+async function asOwner(page: Page): Promise<void> {
+  await page.addInitScript(() => localStorage.setItem('gameroom:owner', '1'));
+  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+}
+
 /** The names this phone remembers (#626), saved before the page opens. */
 async function saveNames(page: Page, names: string[]): Promise<void> {
   await page.addInitScript((list) => localStorage.setItem('gameroom:player-names', JSON.stringify(list)), names);
@@ -90,6 +96,25 @@ async function openAcross(page: Page): Promise<void> {
   await page.goto(`/rules/${QUEST}`);
   await openSetup(page);
   await firstPageDrawn(page);
+}
+
+/** Pick for us, its cards dealt. */
+async function openDraw(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await page.getByRole('button', { name: 'Pick for us' }).click();
+  await expect(page.getByRole('dialog', { name: 'Fortune draw' })).toBeVisible();
+}
+
+/** The same for the owner, with her switch, on PLAY_DAY. */
+async function openOwnerDraw(page: Page, path: string): Promise<void> {
+  await asOwner(page);
+  await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
+  await stubOperation(page, 'LastPlays', () => ({
+    plays: loggedPlays().map(({ id, gameId, part, playedOn }) => ({ id, gameId, part, playedOn })),
+  }));
+  await page.clock.setFixedTime(PLAY_DAY);
+  await openDraw(page, path);
+  await expect(page.getByRole('switch')).toBeChecked();
 }
 
 /** Dominion's setup card, then Choose cards with ten picked (on Intrigue, both sets'). */
@@ -171,8 +196,7 @@ async function openWhoWon(page: Page): Promise<void> {
 
 /** The owner on a score pad (#627): her browser and session, LogPlay answering `logged`, the clock held. */
 async function ownerPad(page: Page, logged: unknown): Promise<void> {
-  await page.addInitScript(() => localStorage.setItem('gameroom:owner', '1'));
-  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+  await asOwner(page);
   await stubOperation(page, 'LogPlay', () => logged);
   await page.clock.install({ time: TIMER_START });
 }
@@ -1514,12 +1538,30 @@ group('MORE', [
       await expect(page.getByText('No games match your filters.')).toBeVisible();
     },
   },
+  { name: 'random-pick-dealt', open: (page) => openDraw(page, '/?p=4&d=30') },
   {
     name: 'random-pick',
     open: async (page) => {
-      await page.goto('/');
-      await page.getByRole('button', { name: 'Pick for us' }).click();
+      await openDraw(page, '/');
+      await page.getByRole('button', { name: 'Flip card 1 of 5' }).click();
       await expect(page.getByRole('dialog', { name: /^Tonight, play/ })).toBeVisible();
+    },
+  },
+  {
+    name: 'random-pick-none',
+    open: async (page) => {
+      await openDraw(page, '/?q=Azul');
+      await page.getByRole('dialog').getByRole('button', { name: '8 players' }).click();
+      await expect(page.getByText('No games fit 8 players')).toBeVisible();
+    },
+  },
+  { name: 'random-pick-owner-dealt', open: (page) => openOwnerDraw(page, '/?p=4&d=30') },
+  {
+    name: 'random-pick-owner',
+    open: async (page) => {
+      await openOwnerDraw(page, '/?q=Azul');
+      await page.getByRole('button', { name: 'Flip card 1 of 1' }).click();
+      await expect(page.getByText('Last played 6 days ago')).toBeVisible();
     },
   },
   {
@@ -2111,8 +2153,7 @@ function loggedPlays() {
 
 /** The owner's log page (#627), its plays answered by `plays`, the clock held at PLAY_DAY. */
 async function ownerLog(page: Page, plays = loggedPlays(), path = '/plays', heading = 'Plays'): Promise<void> {
-  await page.addInitScript(() => localStorage.setItem('gameroom:owner', '1'));
-  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+  await asOwner(page);
   await stubOperation(page, 'Plays', () => ({ plays }));
   await page.clock.install({ time: PLAY_DAY });
   await page.goto(path);

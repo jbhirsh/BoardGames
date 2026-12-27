@@ -11,8 +11,7 @@ async function ready(page: Page): Promise<void> {
 }
 
 /**
- * Freezes `Date.now` on the timer page only, so countdowns shoot alike. Elsewhere "Pick for us"
- * would never settle.
+ * Freezes `Date.now` on the timer page only, so countdowns shoot alike.
  */
 async function holdTimerClock(page: Page): Promise<void> {
   await page.addInitScript((held) => {

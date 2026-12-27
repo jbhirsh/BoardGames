@@ -107,3 +107,20 @@ export function parseSearch(text: string): ParsedSearch {
   endRun();
   return out;
 }
+
+/**
+ * The search without the player count or time it names, so a chip can take its place: "azul for 4
+ * players" is "azul".
+ */
+export function withoutChip(text: string, kind: 'players' | 'time'): string {
+  const words = text.split(/\s+/);
+  // "for 4 players" first, then "4 players", then "4p".
+  for (let n = 3; n >= 1; n--) {
+    for (let i = 0; i + n <= words.length;) {
+      const { chips, phrases } = parseSearch(words.slice(i, i + n).join(' '));
+      if (phrases.length === 0 && chips.length === 1 && chips[0].kind === kind) words.splice(i, n);
+      else i++;
+    }
+  }
+  return words.join(' ');
+}

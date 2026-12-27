@@ -109,6 +109,14 @@ const TEXT_ON_FILL: [text: string, fill: Fill, where: string][] = [
   ['version-fg', blueTint(0.1, 'bg2'), "a version's chip on its rulebook tab"],
   ['ok-fg', { tint: [52, 199, 89], alpha: 0.12, over: 'surface' }, "the word checker's playable verdict"],
   ['bad-fg', { tint: [255, 59, 48], alpha: 0.1, over: 'surface' }, "the word checker's not-playable verdict"],
+  ['stage-text', 'stage', "the fortune draw's lines, at its glow's middle"],
+  ['stage-text', 'bg', "the fortune draw's lines, at its glow's edge"],
+  [
+    'gold-text',
+    { tint: [201, 162, 39], alpha: 0.17, over: 'stage2' },
+    "the fortune draw's Tonight, play, over its rays",
+  ],
+  ['award-fg', { tint: [201, 162, 39], alpha: 0.14, over: 'surface' }, 'when the card turned over was last played'],
 ];
 
 // Pairs light already failed before #192. Skipped below but must fail

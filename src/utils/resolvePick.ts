@@ -28,13 +28,18 @@ export function resolvePick(game: Game, state: FilterState, random: () => number
 }
 
 /**
- * A pick from `pool` that hasn't come up yet this session, so "Pick again"
- * works through the list before repeating. `seen` holds what has come up;
- * once everything has, it starts over (and the caller should clear it).
+ * The slugs offered before that still count, so the draw works through `pool` before repeating.
+ * Once all in it have come up, they start over, keeping only the last, unless it's alone. Games
+ * the pool leaves out stay offered.
  */
-export function pickFresh<T>(pool: readonly T[], seen: ReadonlySet<T>, random: () => number = Math.random): T {
-  if (pool.length === 0) throw new Error('pool empty');
-  const fresh = pool.filter((x) => !seen.has(x));
-  const from = fresh.length > 0 ? fresh : pool;
-  return from[Math.floor(random() * from.length)];
+export function offeredIn(
+  pool: readonly Game[],
+  offered: ReadonlySet<string>,
+  last: string | null,
+): ReadonlySet<string> {
+  if (pool.length === 0 || pool.some((g) => !offered.has(g.slug))) return offered;
+  const kept = new Set(offered);
+  for (const g of pool) kept.delete(g.slug);
+  if (last !== null && pool.length > 1 && pool.some((g) => g.slug === last)) kept.add(last);
+  return kept;
 }

@@ -100,7 +100,7 @@ export const countOf = (n: number, one: string): string => `${n} ${one}${n === 1
 export const playsCount = (n: number): string => countOf(n, 'play');
 
 /** A game's key among the plays, or its part's (one of a deck's games). */
-export const playKey = (gameId: string, part: string): string => (part ? `${gameId}/${part}` : gameId);
+export const playKey = (gameId: string, part = ''): string => (part ? `${gameId}/${part}` : gameId);
 
 /** Whole days from one day to another. */
 export const daysBetween = (from: string, to: string): number => (Date.parse(to) - Date.parse(from)) / 86_400_000;

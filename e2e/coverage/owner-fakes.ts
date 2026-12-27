@@ -116,6 +116,7 @@ async function stubs(page: Page): Promise<void> {
     pendingSuggestions: [{ id: '1', game: 'Heat', name: 'Sam', note: 'We played it at the lake.' }],
   }));
   await hers('Plays', () => ({ plays: PLAYS }));
+  await hers('LastPlays', () => ({ plays: PLAYS.map(({ id, gameId, part, playedOn }) => ({ id, gameId, part, playedOn })) }));
   await hers('GameCards', ({ gameId, id }) => {
     const game = String(gameId ?? id);
     if (game === 'azul') return { gameCards: allParts(SHEET, 'draft') };

@@ -6,8 +6,7 @@ import { useFilteredWishlist } from '../../context/useFilteredWishlist';
 import { useGames } from '../../context/useGames';
 import { activeFilters } from '../../utils/relaxFilters';
 import type { FilterField } from '../../utils/filterState';
-import { filterToSearchParams } from '../../utils/filterUrl';
-import { keepSectionInView } from '../../hooks/useKeepSectionInView';
+import { useSectionAfterFilters } from '../../hooks/useSectionAfterFilters';
 import { KeywordGroups, MatchAllSwitch, PlayersBox } from './FilterOptions';
 import DurationDropdown from './DurationDropdown';
 import SortDropdown from './SortDropdown';
@@ -38,8 +37,6 @@ export default function FilterSheet({
   const [open, setOpen] = useState(startOpen);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const doneRef = useRef<HTMLButtonElement>(null);
-  // The filters as they stood when the sheet opened, while it is open.
-  const openedWith = useRef<string | null>(startOpen ? filterToSearchParams(state).toString() : null);
   const [menu, setMenu] = useState<OpenMenu>(startOpen ? startMenu : null);
   const toggleMenu = (m: OpenMenu) => setMenu((c) => (c === m ? null : m));
 
@@ -49,15 +46,7 @@ export default function FilterSheet({
     triggerRef.current!.focus();
   }, []);
 
-  // A shrunk list can leave the page past its end, unmovable while locked.
-  // After unlock, if filters changed, bring the section top under the bar.
-  useEffect(() => {
-    if (open || openedWith.current === null) return;
-    const changed = openedWith.current !== filterToSearchParams(state).toString();
-    openedWith.current = null;
-    const section = document.getElementById('collection');
-    if (changed && section) keepSectionInView(section);
-  }, [open, state]);
+  useSectionAfterFilters(open, state);
 
   // Search has its own box in the bar; the button counts, and Clear all
   // clears, the rest.
@@ -90,10 +79,7 @@ export default function FilterSheet({
         type="button"
         className={`${pillClass(on > 0, false)} shrink-0 ${tapTargetClass}`}
         aria-haspopup="dialog"
-        onClick={() => {
-          openedWith.current = filterToSearchParams(state).toString();
-          setOpen(true);
-        }}
+        onClick={() => setOpen(true)}
       >
         {/* The dot is for the eye; the name reads "Filters 2". */}
         Filters
