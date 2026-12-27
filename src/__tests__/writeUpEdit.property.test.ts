@@ -14,26 +14,26 @@ const typed = fc.oneof(
   fc.stringMatching(/^[a-z ]{55,65}$/),
   fc.stringMatching(/^[a-z ]{995,1005}$/),
 );
-const sections = fc.array(
-  fc.record({
-    heading: typed,
-    body: typed,
-    unsourced: fc.array(fc.string(), { maxLength: 2 }),
-    tooLong: fc.array(fc.string(), { maxLength: 0 }),
-  }),
-  { maxLength: 7 },
-);
+const section = fc.record({
+  heading: typed,
+  body: typed,
+  unsourced: fc.array(fc.string(), { maxLength: 2 }),
+  tooLong: fc.array(fc.string(), { maxLength: 0 }),
+});
 
 describe('publishProblem, for anything typed', () => {
-  it('never throws, and passes exactly what the API would', async () => {
+  it.each([
+    ['a few sections', { maxLength: 3 }],
+    ['more than a few, past the most allowed', { minLength: 4, maxLength: 7 }],
+  ])('never throws, and passes exactly what the API would, for %s', async (_, size) => {
     await fc.assert(
-      fc.property(sections, (typedSections: EditSection[]) => {
+      fc.property(fc.array(section, size), (typedSections: EditSection[]) => {
         const sheet = publishProblem(typedSections);
         // The API takes no sections at all as clearing the write-up (publishWriteUp), and judges the rest.
         const api = typedSections.length === 0 ? null : sectionsProblem(trimmed(typedSections));
         expect(sheet === null).toBe(api === null);
       }),
-      { numRuns: 500 },
+      { numRuns: 250 },
     );
   });
 });

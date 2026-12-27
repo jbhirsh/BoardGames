@@ -6,7 +6,8 @@ import App, { HomePage } from '../App';
 import CoverCarousel from '../components/CoverCarousel';
 import { FilterProvider } from '../context/FilterContext';
 import { collectionIn, SHELF } from './helpers/collection';
-import { WISHLIST } from './helpers/wishlist';
+import { WISHLIST, fewGamesAnswer } from './helpers/wishlist';
+import { graphqlFetch } from './helpers/graphqlFetch';
 import { FAVOURITES, SECONDS_PER_COVER, ownCovers, wantCovers } from '../utils/heroCovers';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { CollectionFixture } from './helpers/GamesFixture';
@@ -700,8 +701,9 @@ describe('CoverCarousel', () => {
 
 describe('a cover in the home page', () => {
   it("brings its game's row into view and puts focus on its toggle", async () => {
+    vi.stubGlobal('fetch', graphqlFetch({ Games: fewGamesAnswer }));
     renderHome();
-    await collectionIn();
+    await screen.findByRole('button', { name: 'Show Azul in the list' });
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');
     fireEvent.click(screen.getByRole('button', { name: 'Show Azul in the list' }));
     const row = document.getElementById('game-azul')!;

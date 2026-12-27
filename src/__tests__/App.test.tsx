@@ -5,7 +5,8 @@ import App, { HomePage } from '../App';
 import { SHELF } from './helpers/collection';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { textCounts } from './helpers/textCounts';
-import { operations } from './helpers/graphqlFetch';
+import { operations, graphqlFetch } from './helpers/graphqlFetch';
+import { fewGamesAnswer } from './helpers/wishlist';
 import { stubResizeObserver } from './helpers/stubResizeObserver';
 import type { BeforeSendEvent } from '@vercel/analytics';
 
@@ -37,6 +38,7 @@ function renderApp(url = '/') {
 describe('App', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it("never lets an emailed link's token reach page-view analytics, and keeps the rest of the event", () => {
@@ -101,6 +103,7 @@ describe('App', () => {
   });
 
   it('the toggle switches between the two lists without refetching either', async () => {
+    vi.stubGlobal('fetch', graphqlFetch({ Games: fewGamesAnswer }));
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     renderApp();
     // Both sections have loaded (the wishlist body mounts after suggestions).
@@ -124,6 +127,7 @@ describe('App', () => {
   });
 
   it('toggling keeps the scroll position and hands focus to the twin control', async () => {
+    vi.stubGlobal('fetch', graphqlFetch({ Games: fewGamesAnswer }));
     const scrollTo = vi.fn();
     window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
     renderApp();

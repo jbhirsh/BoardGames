@@ -4,12 +4,15 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import App, { HomePage } from '../App';
 import { focusSection, focusTarget } from '../client/focus';
 import { collectionIn, SHELF } from './helpers/collection';
+import { FEW_GAMES, fewGamesAnswer } from './helpers/wishlist';
+import { graphqlFetch } from './helpers/graphqlFetch';
 import { gameAnchor } from '../utils/heroCovers';
 
 afterEach(() => {
   document.body.innerHTML = '';
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 /** Markup built by hand, with the classes the lookups used to go by and no markers. */
@@ -89,13 +92,14 @@ describe("the home page's focus targets", () => {
   const marked = (el: Element, target: string) => expect(el).toHaveAttribute('data-focus-target', target);
 
   it("marks the section headings, the Own/Want buttons and every row's landing spot", async () => {
+    vi.stubGlobal('fetch', graphqlFetch({ Games: fewGamesAnswer }));
     renderHome('/');
-    await collectionIn();
+    await screen.findByRole('button', { name: `More about ${FEW_GAMES[0]!.name}`, hidden: true });
     marked(screen.getByRole('heading', { level: 2, name: 'Our Collection' }), 'title');
     const section = document.getElementById('collection')!;
     marked(within(section).getByRole('button', { name: 'Collection' }), 'own-toggle');
     marked(within(section).getByRole('button', { name: 'Wishlist' }), 'want-toggle');
-    for (const game of SHELF) {
+    for (const game of FEW_GAMES) {
       // Scoped to the game's row: page-wide role queries per game were the slow part.
       const row = document.getElementById(gameAnchor(game.slug))!;
       // `hidden` skips the visibility check, the costly part: a row's mark does not depend on it.

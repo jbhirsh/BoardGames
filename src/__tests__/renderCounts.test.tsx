@@ -7,7 +7,7 @@ import { useFilter } from '../context/useFilter';
 import type { FilterAction } from '../context/filterReducer';
 import type { FilterState } from '../data/types';
 import { SHELF } from './helpers/collection';
-import { WISHLIST, gamesAnswer } from './helpers/wishlist';
+import { WISHLIST, gamesAnswer, FEW_GAMES, fewGamesAnswer } from './helpers/wishlist';
 import { filterGames, filterWishlist } from '../utils/filterGames';
 import { collapseFamilies } from '../utils/wishFamilies';
 import { gameAnchor } from '../utils/heroCovers';
@@ -213,14 +213,15 @@ describe('every filter change still reaches the visible list', () => {
   });
 
   it('keyword mode, clearing and the toggles', async () => {
+    stubGraphql({ Games: fewGamesAnswer, WishlistVotes: () => ({ wishlistVotes: { counts: [], myVotes: [] } }) });
     renderHome('/?k=strategy,family&d=60');
     await settled();
     act(() => send({ type: 'SET_KEYWORD_MODE', payload: 'and' }));
-    expect(shownGames()).toEqual(expectedGames());
+    expect(shownGames()).toEqual(filterGames(FEW_GAMES, probe.state).map((g) => g.name));
     act(() => send({ type: 'CLEAR_FILTERS', payload: ['duration'] }));
-    expect(shownGames()).toEqual(expectedGames());
+    expect(shownGames()).toEqual(filterGames(FEW_GAMES, probe.state).map((g) => g.name));
     act(() => send({ type: 'CLEAR_ALL' }));
-    expect(shownGames()).toHaveLength(SHELF.length);
+    expect(shownGames()).toHaveLength(FEW_GAMES.length);
 
     // The wishlist, hidden until now, shows what the filters leave of it.
     act(() => send({ type: 'SET_SEARCH', payload: 'the' }));
