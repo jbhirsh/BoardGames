@@ -17,14 +17,13 @@ updates:
       day: monday
       time: "06:00"
       timezone: Etc/UTC
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 10
     # Wait a week before proposing a newly published version, so a malicious
     # or broken release is usually yanked first. Security updates ignore it.
     cooldown:
       default-days: 7
-    # One PR for all updates, majors included, and one for all security fixes. Lockstep packages
-    # (vitest, eslint) can't pass as separate bumps. The cost: a major needing code changes holds
-    # the bundle.
+    # Minor and patch updates share one PR, and security fixes another. A major gets its own, so
+    # one that needs code changes holds back nothing else.
     groups:
       # A major waiting on another package gets its own group: red until then, then auto-merged.
       # Autofix skips `dependabot/*/blocked-*`, so keep the prefix.
@@ -43,7 +42,59 @@ updates:
           - major
         patterns:
           - "@simplewebauthn/*"
+      # Packages that must move together: their majors can't pass one at a time.
+      major-react:
+        update-types:
+          - major
+        patterns:
+          - react
+          - react-dom
+          - "@types/react"
+          - "@types/react-dom"
+      major-vitest:
+        update-types:
+          - major
+        patterns:
+          - vitest
+          - "@vitest/*"
+      major-eslint:
+        update-types:
+          - major
+        patterns:
+          - eslint
+          - "@eslint/js"
+      major-tailwind:
+        update-types:
+          - major
+        patterns:
+          - tailwindcss
+          - "@tailwindcss/*"
+      major-sentry:
+        update-types:
+          - major
+        patterns:
+          - "@sentry/*"
+      major-better-auth:
+        update-types:
+          - major
+        patterns:
+          - better-auth
+          - "@better-auth/*"
+      major-stryker:
+        update-types:
+          - major
+        patterns:
+          - "@stryker-mutator/*"
+      major-graphql-codegen:
+        update-types:
+          - major
+        patterns:
+          - "@graphql-codegen/*"
+      # Any other major has no group, so it opens alone.
       all-updates:
+        update-types:
+          - minor
+          - patch
         patterns:
           - "*"
       security-updates:
