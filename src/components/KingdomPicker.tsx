@@ -1,5 +1,15 @@
-import { memo, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { useMenu } from '../hooks/useMenu';
+import { radioMove } from '../utils/radioMove';
 import {
   KINGDOM_SIZE,
   dealKingdom,
@@ -246,6 +256,21 @@ function MenuTile({
   children: (close: () => void) => ReactNode;
 }) {
   const { open, setOpen, wrap, button, id } = useMenu();
+  const menu = useRef<HTMLDivElement>(null);
+  const items = () => [...menu.current!.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
+  // Opening moves into the menu, on the chosen row if there is one; arrows then move along it.
+  useEffect(() => {
+    if (!open) return;
+    const rows = items();
+    (rows.find((row) => row.getAttribute('aria-checked') === 'true') ?? rows[0]).focus();
+  }, [open]);
+  const onKeyDown = (e: KeyboardEvent) => {
+    const rows = items();
+    const to = radioMove(e.key, rows.indexOf(document.activeElement as HTMLElement), rows.length);
+    if (to === null) return;
+    e.preventDefault();
+    rows[to].focus();
+  };
   return (
     <div ref={wrap} className="relative">
       <button
@@ -263,8 +288,11 @@ function MenuTile({
       </button>
       {open && (
         <div
+          ref={menu}
           id={id}
           role="menu"
+          tabIndex={-1}
+          onKeyDown={onKeyDown}
           aria-label={menuLabel}
           className={`${menuClass} ${side === 'left' ? 'left-0' : 'right-0'}`}
         >

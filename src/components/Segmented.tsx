@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
+import { radioMove } from '../utils/radioMove';
 import { tapTargetClass } from './sharedClasses';
 
 interface Item<K extends string> {
@@ -16,7 +17,7 @@ interface Item<K extends string> {
 
 /**
  * The switch between a few choices: an inset track, chosen raised. 28px visible, 44px tap; `fill`
- * shares the width.
+ * shares the width. A `radio` one is one Tab stop: arrows, Home and End move and pick.
  */
 export default function Segmented<K extends string>({
   items,
@@ -39,6 +40,21 @@ export default function Segmented<K extends string>({
   /** The layout lint's approved exception, as its `data-lint-ok` mark. */
   lintOk?: string;
 }) {
+  // A radio group's arrows go round its choices, passing over the ones that can't be picked.
+  const open = items.filter((it) => !it.disabled);
+  const tabStop = open.find((it) => it.key === value) ?? open[0];
+  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, key: K) => {
+    const to = radioMove(
+      e.key,
+      open.findIndex((it) => it.key === key),
+      open.length,
+    );
+    if (to === null) return;
+    e.preventDefault();
+    const buttons = e.currentTarget.parentElement!.querySelectorAll('button');
+    buttons[items.indexOf(open[to])].focus();
+    onChange(open[to].key);
+  };
   return (
     <div
       role={radio ? 'radiogroup' : 'group'}
@@ -60,6 +76,8 @@ export default function Segmented<K extends string>({
             disabled={it.disabled}
             data-focus-target={it.focusTarget}
             data-lint-ok={it.lintOk}
+            tabIndex={radio ? (it === tabStop ? 0 : -1) : undefined}
+            onKeyDown={radio ? (e) => onKeyDown(e, it.key) : undefined}
             onClick={() => onChange(it.key)}
             className={`relative grid h-7 min-w-8 cursor-pointer place-items-center rounded-md px-2.5 text-[12px] font-semibold [transition:background_0.15s,color_0.15s] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-40 ${tapTargetClass} ${on ? 'active bg-surface text-dark shadow-(--shadow-sm)' : 'text-text3 can-hover:hover:text-text'}`}
           >
