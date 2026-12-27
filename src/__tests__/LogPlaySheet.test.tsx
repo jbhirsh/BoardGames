@@ -260,9 +260,12 @@ describe('a play from the log', () => {
     fireEvent.click(row('Who played'));
     const maya = within(sheet('Who played')).getByRole('checkbox', { name: 'Maya' });
     expect(maya).toBeChecked();
-    expect(maya.closest('label')!.querySelector('svg')).not.toBeNull();
+    expect(maya.closest('label')!.querySelector('.text-crown')).not.toBeNull();
     expect(
-      within(sheet('Who played')).getByRole('checkbox', { name: 'Jess' }).closest('label')!.querySelector('svg'),
+      within(sheet('Who played'))
+        .getByRole('checkbox', { name: 'Jess' })
+        .closest('label')!
+        .querySelector('.text-crown'),
     ).toBeNull();
     fireEvent.click(maya);
     expect(maya).not.toBeChecked();

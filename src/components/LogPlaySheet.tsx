@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import SheetFrame from './SheetFrame';
 import PickerSheet from './PickerSheet';
 import PlayerNames from './PlayerNames';
+import TickBox from './TickBox';
 import { useConfirm } from './ConfirmSheet';
 import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import { ScoreIcon } from './ScoreIcons';
@@ -288,12 +289,7 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
                   (s, i) =>
                     logName(s.name) && (
                       <label key={i} className={playRowClass}>
-                        <input
-                          type="checkbox"
-                          className="mx-px size-4.5 flex-none accent-blue-fill"
-                          checked={s.won}
-                          onChange={(e) => change(i, { won: e.target.checked })}
-                        />
+                        <TickBox checked={s.won} onChange={(won) => change(i, { won })} />
                         <span className="min-w-0 flex-1 text-[14px] text-text">{logName(s.name)}</span>
                         {s.won && crown}
                       </label>

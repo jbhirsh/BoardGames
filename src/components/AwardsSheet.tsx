@@ -4,6 +4,7 @@ import type { Award } from '../data/types';
 import { AWARD_RESULTS, awardKey, isWin, mergeAwards, type OwnAward } from '../utils/awards';
 import Notice from './Notice';
 import Segmented from './Segmented';
+import TickBox from './TickBox';
 import SheetFrame from './SheetFrame';
 import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import { fieldClass, sheetMainClass } from './formClasses';
@@ -169,23 +170,17 @@ export default function AwardsSheet({
               <ul className={cardClass}>
                 {found.map((a) => (
                   <AwardLine key={keyOf(a)} award={a} note={a.source}>
-                    <label
-                      className={`relative flex size-6 flex-none cursor-pointer items-center justify-center ${tapTargetClass}`}
-                    >
-                      <input
-                        type="checkbox"
-                        className="size-5 cursor-pointer accent-blue-fill"
-                        aria-label={`Add ${a.name} ${a.year}`}
-                        checked={!skipped.has(keyOf(a))}
-                        onChange={() =>
-                          setSkipped((prev) => {
-                            const next = new Set(prev);
-                            if (!next.delete(keyOf(a))) next.add(keyOf(a));
-                            return next;
-                          })
-                        }
-                      />
-                    </label>
+                    <TickBox
+                      label={`Add ${a.name} ${a.year}`}
+                      checked={!skipped.has(keyOf(a))}
+                      onChange={() =>
+                        setSkipped((prev) => {
+                          const next = new Set(prev);
+                          if (!next.delete(keyOf(a))) next.add(keyOf(a));
+                          return next;
+                        })
+                      }
+                    />
                   </AwardLine>
                 ))}
               </ul>
