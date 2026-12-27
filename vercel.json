@@ -12,6 +12,28 @@
   },
   "headers": [
     {
+      "source": "/(.*)",
+      "missing": [{ "type": "host", "value": "localhost" }],
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.public.blob.vercel-storage.com https://cf.geekdo-images.com; font-src 'self' data:; connect-src 'self' https://*.public.blob.vercel-storage.com https://*.sentry.io https://en.wiktionary.org; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        }
+      ]
+    },
+    {
       "source": "/(approve|deny|poll/.*)",
       "headers": [
         {

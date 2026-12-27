@@ -3,6 +3,23 @@ import { defineConfig, devices } from '@playwright/test';
 // Not vite preview's 4173, so tests never hit a stale `npm run preview`.
 const PORT = 4174;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
+// The cookie that has vite.config.ts's preview send the site's security headers. The visual suite goes without.
+// Its scans and crawl wait on strings, which the policy refuses.
+const SITE_HEADERS = {
+  cookies: [
+    {
+      name: 'site-headers',
+      value: '1',
+      domain: '127.0.0.1',
+      path: '/',
+      expires: -1,
+      httpOnly: false,
+      secure: false,
+      sameSite: 'Lax' as const,
+    },
+  ],
+  origins: [],
+};
 const CI = !!process.env.CI;
 // Visual regression (e2e/visual.spec.ts): every state, both themes, desktop
 // and phone. Plus the coverage check's shots of everything offered
@@ -82,9 +99,13 @@ export default defineConfig({
     {
       name: 'desktop',
       testIgnore: [VISUAL, PHONE],
-      use: { ...devices['Desktop Safari'], ...ON_FAILURE },
+      use: { ...devices['Desktop Safari'], ...ON_FAILURE, storageState: SITE_HEADERS },
     },
-    { name: 'phone', testMatch: PHONE, use: { ...IPHONE, ...ON_FAILURE } },
+    {
+      name: 'phone',
+      testMatch: PHONE,
+      use: { ...IPHONE, ...ON_FAILURE, storageState: SITE_HEADERS },
+    },
     // The visual suite: every state in both themes, on the desktop and on the
     // iPhone (the same spec, e2e/visual.spec.ts). Reduced motion holds the
     // hero's row of covers still.

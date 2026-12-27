@@ -1561,7 +1561,7 @@ group('MORE', [
       await page.getByRole('button', { name: 'Ask AI' }).click();
       await page.getByPlaceholder('Ask a question').fill('What happens when a 7 is rolled?');
       await page.getByRole('button', { name: 'Send' }).click();
-      await expect(page.getByText(CHAT_ANSWER.replace(/\*\*/g, ''))).toBeVisible();
+      await expect(page.getByText(CHAT_ANSWER.replace(/\*\*/g, ''), { exact: true })).toBeVisible();
       await firstPageDrawn(page);
     },
   },

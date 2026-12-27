@@ -34,7 +34,7 @@ test("follows the system's light setting", async ({ page }) => {
 
 /** axe color-contrast inside `selector` at rest: failures and unmeasured text (gradients, images). */
 async function contrastResults(page: Page, selector: string): Promise<{ failing: string[]; unmeasured: string[] }> {
-  await page.addScriptTag({ content: axe.source });
+  await page.evaluate(axe.source);
   return page.evaluate(async (include) => {
     const { axe: injected } = window as unknown as { axe: Axe };
     await Promise.allSettled(
@@ -203,7 +203,7 @@ for (const scheme of ['light', 'dark'] as const) {
     }));
     await page.goto('/poll/0123456789abcdef');
     await expect(page.getByRole('heading', { level: 1, name: 'Game night' })).toBeVisible();
-    await page.addScriptTag({ content: axe.source });
+    await page.evaluate(axe.source);
     const contrast = () =>
       page.evaluate(async () => {
         const { axe: injected } = window as unknown as { axe: Axe };

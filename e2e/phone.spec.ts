@@ -460,7 +460,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await atRest(page);
       // Jump instead of smooth scroll: axe measured a line mid-glide over a hero cover (flaky).
       await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
-      await page.addScriptTag({ content: axe.source });
+      await page.evaluate(axe.source);
       const failures = await page.evaluate(async () => {
         const { axe: injected } = window as unknown as { axe: Axe };
         const result = await injected.run(document, { runOnly: ['color-contrast'] });
