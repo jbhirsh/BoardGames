@@ -14,30 +14,27 @@ layoutAfterEach(test);
 // in axeAfterEach.
 
 /**
- * Switches color scheme and waits for two frames without color transitions, or a shot or scan
- * reads old colors.
+ * Switches color scheme with transitions off. Left on, src/index.css's reduced-motion rule eases
+ * every element, over slow frames that run a test out of time.
  */
 async function switchTheme(page: Page, colorScheme: 'light' | 'dark'): Promise<void> {
-  await page.emulateMedia({ colorScheme });
-  await page.evaluate(async () => {
-    // Uses a timeline animation as a frame, since a stopped clock never fires requestAnimationFrame.
-    const ours = new Set<Animation>();
-    const frame = async () => {
-      const tick = document.documentElement.animate([], 1);
-      ours.add(tick);
-      await tick.finished;
-    };
-    const running = () =>
-      document
-        .getAnimations()
-        .some(
-          (a) => !ours.has(a) && a.effect?.getComputedTiming().iterations !== Infinity && a.playState === 'running',
-        );
-    for (let still = 0; still < 2;) {
-      await frame();
-      still = running() ? 0 : still + 1;
-    }
+  const off = await page.evaluateHandle(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync('*, *::before, *::after { transition: none !important; }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    return sheet;
   });
+  await page.emulateMedia({ colorScheme });
+  // One frame first, so the app's own reaction to the new scheme (TintedHeader) lands with them off.
+  // A timeline animation, since a stopped clock never fires requestAnimationFrame.
+  await off.evaluate(async (sheet) => {
+    await document.documentElement.animate([], 1).finished;
+    // New styles are in before the sheet goes, so nothing eases from the old ones.
+    void getComputedStyle(document.body).color;
+    document.documentElement.getBoundingClientRect();
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
+  });
+  await off.dispose();
   await settle(page);
 }
 
