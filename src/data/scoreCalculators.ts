@@ -1,8 +1,9 @@
 /**
  * Coded score pads at /score/<slug>, for screens no card draws.
- * They are 7 Wonders, Ticket to Ride, Dominion, Dungeon Crawler Carl and the one pad's games.
- * Those last are written in data/pads.ts, and each needs only its description.
- * A new screen needs a scoring module and component (ScoreCalculatorPage picks by `kind`).
+ * Each is a description on a pad, save Dungeon Crawler Carl's campaign sheet:
+ *   - 7 Wonders, Ticket to Ride and Dominion in utils/finalPads.ts (FinalPad draws them);
+ *   - the rest in data/pads.ts.
+ * A new game on either needs only its description.
  * Other games use approved cards (data/gameCards.ts).
  */
 
@@ -16,17 +17,22 @@ import {
   TACO_VS_BURRITO,
   type CodedPadSpec,
   type LiveSpec,
+  type PadGlyph,
 } from './pads';
 import type { Cites } from './setupTypes';
 
 /** Which pad a game has. */
 export type ScorePad =
-  | { kind: 'seven-wonders' }
-  | { kind: 'ticket-to-ride' }
-  | { kind: 'dominion' }
+  | { kind: 'final'; id: FinalPadId }
   | { kind: 'campaign'; game: CampaignGameId }
   | { kind: 'pad'; spec: CodedPadSpec }
   | { kind: 'live'; spec: LiveSpec };
+
+/** The end-of-game pads with more than a box a row (utils/finalPads.ts describes each), by game. */
+export type FinalPadId = '7-wonders' | 'ticket-to-ride' | 'dominion';
+
+/** The drawings a described pad can name (components/ScoreIcons.tsx draws every one). */
+export type ScoreGlyph = PadGlyph | 'tablets' | 'compasses' | 'gears';
 
 /** The games a campaign sheet is kept for: the game's slug in the collection (data/campaignSheet.ts). */
 export type CampaignGameId = 'dungeon-crawler-carl-unstoppable';
@@ -98,9 +104,9 @@ export interface CategoryGameRules {
 
 /** Every pad in code, by its path after /score/: the game's slug, with a part's after a slash. */
 const PADS: ReadonlyMap<string, ScorePad> = new Map<string, ScorePad>([
-  ['7-wonders', { kind: 'seven-wonders' }],
-  ['ticket-to-ride', { kind: 'ticket-to-ride' }],
-  ['dominion', { kind: 'dominion' }],
+  ['7-wonders', { kind: 'final', id: '7-wonders' }],
+  ['ticket-to-ride', { kind: 'final', id: 'ticket-to-ride' }],
+  ['dominion', { kind: 'final', id: 'dominion' }],
   ['dungeon-crawler-carl-unstoppable', { kind: 'campaign', game: 'dungeon-crawler-carl-unstoppable' }],
   ['azul', { kind: 'pad', spec: AZUL }],
   ['arkham-horror-remastered', { kind: 'pad', spec: ARKHAM }],

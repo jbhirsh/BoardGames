@@ -8,11 +8,9 @@ import { scorePadFor, type ScorePad, HEAD_STARTS } from '../data/scoreCalculator
 import { CAMPAIGN_GAMES } from '../data/campaignSheet';
 import { cardKeyOf, specFromScoreboard } from '../data/pads';
 import { findGame, opensScorePad } from '../utils/subPages';
+import { FINAL_PADS } from '../utils/finalPads';
 import NotFoundPage from './NotFoundPage';
 import ScorePadFrame from './ScorePadFrame';
-import SevenWondersPad from './SevenWondersPad';
-import TicketToRidePad from './TicketToRidePad';
-import DominionPad from './DominionPad';
 import TeamPad from './TeamPad';
 import CampaignSheetPad from './CampaignSheetPad';
 import CategoryPad from './CategoryPad';
@@ -23,17 +21,12 @@ import HandsPad from './HandsPad';
 import EndPad from './EndPad';
 import TablePad from './TablePad';
 import LivePad from './LivePad';
+import FinalPad from './FinalPad';
 
-/** The game a pad scores, as the pads themselves know it, for a header with no answer to name it. */
-const OWN_PADS: Record<Exclude<ScorePad['kind'], 'campaign' | 'pad' | 'live'>, string> = {
-  'seven-wonders': '7 Wonders',
-  'ticket-to-ride': 'Ticket to Ride',
-  dominion: 'Dominion',
-};
-
+/** The game a pad scores, as the pad itself knows it, for a header with no answer to name it. */
 const padName = (pad: ScorePad) => {
   if (pad.kind === 'campaign') return CAMPAIGN_GAMES[pad.game].name;
-  return pad.kind === 'pad' || pad.kind === 'live' ? pad.spec.name : OWN_PADS[pad.kind];
+  return pad.kind === 'final' ? FINAL_PADS[pad.id].name : pad.spec.name;
 };
 
 /** The team and category games whose pads were once written in code (#575). */
@@ -178,9 +171,7 @@ export default function ScoreCalculatorPage() {
           part={part}
         />
       )}
-      {pad?.kind === 'seven-wonders' && <SevenWondersPad />}
-      {pad?.kind === 'ticket-to-ride' && <TicketToRidePad />}
-      {pad?.kind === 'dominion' && <DominionPad />}
+      {pad?.kind === 'final' && <FinalPad key={pad.id} id={pad.id} />}
       {pad?.kind === 'campaign' && <CampaignSheetPad key={pad.game} game={pad.game} />}
     </ScorePadFrame>
   );

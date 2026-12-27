@@ -10,7 +10,7 @@
 export type PadTint = 'blue' | 'green' | 'gold' | 'red' | 'orange' | 'purple' | 'gray';
 
 /** The drawn icons a row can take (ScoreIcons.tsx draws every one). */
-type PadGlyph =
+export type PadGlyph =
   | 'military'
   | 'treasury'
   | 'wonder'
@@ -38,7 +38,28 @@ type PadGlyph =
 type Crop = readonly [x: number, y: number, side: number];
 
 /** The pictures a row can show (components/scorePictures.ts has their files). */
-export type PictureName = 'plus1' | 'plus3' | 'minus1' | 'no-stick' | 'card-stack' | 'squeaker' | 'carol-bear';
+export type PictureName =
+  | 'plus1'
+  | 'plus3'
+  | 'minus1'
+  | 'no-stick'
+  | 'card-stack'
+  | 'squeaker'
+  | 'carol-bear'
+  | 'route'
+  | 'ticket-made'
+  | 'ticket-missed'
+  | 'longest-path'
+  | 'station'
+  | 'estate'
+  | 'duchy'
+  | 'province'
+  | 'curse'
+  | 'gardens'
+  | 'duke'
+  | 'harem'
+  | 'mill'
+  | 'nobles';
 
 export interface PadIcon {
   glyph: PadGlyph;

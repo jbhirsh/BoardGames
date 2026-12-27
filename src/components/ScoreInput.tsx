@@ -1,4 +1,4 @@
-import type { ChangeEvent, CSSProperties } from 'react';
+import type { ChangeEvent, CSSProperties, ReactNode } from 'react';
 import { LockIcon } from './Icons';
 import {
   fieldClass,
@@ -82,43 +82,60 @@ interface CountProps {
   label: string;
   /** What one is worth, under the label: "6 VP each". */
   worth: string;
-  /** What's counted, inside the box: "cards", "routes". */
-  unit: string;
-  value: string;
   /** The row's points, beside the label: "= 24 VP". */
   points: string;
   /** More classes for the row: a rule above it. */
   className?: string;
-  onChange: (text: string) => void;
+  /** A drawing before the name. */
+  icon?: ReactNode;
+  /** A drawing after the name, its names one width so the drawings line up. */
+  drawn?: ReactNode;
+  /** Its control is a box with the row's id, which the name then labels; else the row has the id. */
+  typed?: boolean;
+  /** What counts it: a Stepper, or a ScoreInput when `typed`. */
+  children: ReactNode;
 }
 
 /**
- * A counting row: name, worth and total (quiet line on phones), then box. Worth and points are
- * description, not name, as in 7 Wonders' Treasury.
+ * A counting row, laid out as the other pads' are: picture, name and notes, then its control. A
+ * box's worth and points are its description, not its name, as in 7 Wonders' Treasury.
  */
-export function CountRow({ id, label, worth, unit, value, points, className = '', onChange }: CountProps) {
+export function CountRow({
+  id,
+  label,
+  worth,
+  points,
+  className = '',
+  icon,
+  drawn,
+  typed = false,
+  children,
+}: CountProps) {
+  const Label = typed ? 'label' : 'span';
   return (
-    <div className={`${rowClass} ${className}`}>
-      <label className={labelClass} htmlFor={id}>
-        <span className={labelTextClass}>
-          {label}
+    <div className={`sc-row ${rowClass} ${className}`} id={typed ? undefined : id}>
+      <Label className={`${labelClass} min-w-0`} {...(typed && { htmlFor: id })}>
+        {icon}
+        <span className={`${labelTextClass} min-w-0`}>
+          {drawn ? (
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="min-w-[6.75em]">{label}</span>
+              {drawn}
+            </span>
+          ) : (
+            label
+          )}
           <span className={notesClass}>
-            <span className={labelNoteClass} id={`${id}-worth`} aria-hidden="true">
+            <span className={labelNoteClass} id={`${id}-worth`} aria-hidden={typed || undefined}>
               {worth}
             </span>
-            <span className={`${labelNoteClass} ${pointsClass}`} id={`${id}-pts`} aria-hidden="true">
+            <span className={`${labelNoteClass} ${pointsClass}`} id={`${id}-pts`} aria-hidden={typed || undefined}>
               {points}
             </span>
           </span>
         </span>
-      </label>
-      <ScoreInput
-        id={id}
-        unit={unit}
-        value={value}
-        describedBy={`${id}-worth ${id}-pts`}
-        onChange={(e) => onChange(e.target.value)}
-      />
+      </Label>
+      {children}
     </div>
   );
 }

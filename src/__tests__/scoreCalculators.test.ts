@@ -29,7 +29,7 @@ describe('the score pads written in code', () => {
   });
 
   it('finds a pad by its game, or a game inside one, and none for the rest', () => {
-    expect(scorePadFor('7-wonders')).toEqual({ kind: 'seven-wonders' });
+    expect(scorePadFor('7-wonders')).toEqual({ kind: 'final', id: '7-wonders' });
     expect(scorePadFor('7-wonders', '7-wonders-duel')).toMatchObject({ kind: 'pad' });
     expect(scorePadFor('dominion', 'intrigue')).toBeUndefined();
     expect(scorePadFor('uno')).toBeUndefined();

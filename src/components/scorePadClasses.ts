@@ -34,7 +34,7 @@ export const titleNoteClass = `${noteClass} ml-1`;
 /** A muted note in a label's text, kept on one line. */
 export const labelNoteClass = `${noteClass} whitespace-nowrap`;
 /** A note's points, with room for two digits so a 9 going to 10 can't wrap it. */
-export const pointsClass = 'inline-block min-w-[7ch]';
+export const pointsClass = 'inline-block min-w-[6ch]';
 /** A box and what sits beside it. */
 export const inputWrapClass = 'flex items-center gap-2 [&>.sc-field]:flex-none';
 /** A rule between a group and the next thing in the form. */
@@ -104,8 +104,11 @@ export const segClass = 'flex flex-wrap gap-2';
 const segButtonBaseClass = choiceChipClass;
 /** A choice button. */
 export const segButtonClass = `${segButtonBaseClass} px-3.5`;
-/** A choice button sharing its row out with the others (a ticket's Made and Missed). */
-export const sharedSegButtonClass = `${segButtonBaseClass} flex-1 px-2`;
+/**
+ * A choice button sharing its row out with the others (a ticket's Made and Missed). The chip's own
+ * px-3 comes later in the stylesheet, so its padding needs the `!` to fit a picture on a phone.
+ */
+export const sharedSegButtonClass = `${segButtonBaseClass} px-1.5!`;
 /** A 44px × that takes a row away. */
 export const removeClass = `size-11 flex-none cursor-pointer rounded-control border border-border bg-transparent text-[22px] text-text2 ${focusOutlineClass}`;
 /** + Add a row (a ticket, a player). */
