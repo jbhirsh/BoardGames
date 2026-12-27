@@ -6,6 +6,12 @@ const FOCUSABLE =
   '[contenteditable]:not([contenteditable="false"]), ' +
   '[tabindex]:not([tabindex="-1"])';
 
+/** Whether `dialog` is the one on top: sheets are portalled to the body in the order they open. */
+export function isTopmost(dialog: HTMLElement | null) {
+  const open = document.querySelectorAll('[role="dialog"][aria-modal="true"],[role="alertdialog"][aria-modal="true"]');
+  return open[open.length - 1] === dialog;
+}
+
 /**
  * Modal keyboard handling (topmost): focus the dialog (tabIndex={-1}), Escape closes, Tab cycles
  * inside. A layout effect, since a passive one could steal focus from a tap made meanwhile. No
@@ -16,15 +22,9 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, open: boolean
     if (!open) return;
     const dialog = ref.current;
     dialog?.focus({ preventScroll: true });
-    // A sheet opened over another one (the edit sheet's rows) is the only one the keys act on.
-    const topmost = () => {
-      const open = document.querySelectorAll(
-        '[role="dialog"][aria-modal="true"],[role="alertdialog"][aria-modal="true"]',
-      );
-      return open[open.length - 1] === dialog;
-    };
     function onKey(e: KeyboardEvent) {
-      if (dialog && !topmost()) return;
+      // A sheet opened over another one (the edit sheet's rows) is the only one the keys act on.
+      if (dialog && !isTopmost(dialog)) return;
       if (e.key === 'Escape') {
         onClose();
         return;

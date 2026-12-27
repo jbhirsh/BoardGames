@@ -66,6 +66,29 @@ test('the list is a line a game, which opens in a pop-up; Play inside opens the 
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('Back closes a pop-up and stays on the list, and after its Play goes back to the list', async ({ page }) => {
+  await page.goto('/?p=4');
+  const line = page.getByRole('button', { name: 'More about Azul' });
+  const popup = page.getByRole('dialog', { name: 'About Azul' });
+  await line.scrollIntoViewIfNeeded();
+  const scrolled = await page.evaluate(() => window.scrollY);
+  await line.click();
+  await expect(popup).toBeVisible();
+  await page.goBack();
+  await expect(popup).toHaveCount(0);
+  await expect(page).toHaveURL(/\?p=4$/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled);
+
+  await line.click();
+  await popup.getByRole('link', { name: 'Play Azul' }).click();
+  await expect(page).toHaveURL(/\/rules\/azul$/);
+  await expect(page.getByRole('link', { name: /^← The Game Room$/ })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\?p=4$/);
+  await expect(line).toBeInViewport();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test('cards are still a choice, and the choice is kept in the link', async ({ page }) => {
   // The pop-up slides away when closed.
   await page.emulateMedia({ reducedMotion: 'no-preference' });

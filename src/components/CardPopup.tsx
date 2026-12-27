@@ -4,6 +4,7 @@ import type { Award, KeywordId } from '../data/types';
 import type { Game } from '../data/types';
 import { useSheetDismiss } from '../hooks/useSheetDismiss';
 import { releaseScrollLock } from '../hooks/useScrollLock';
+import { useBackCloses } from '../hooks/useBackCloses';
 import Backdrop from './Backdrop';
 import GameDetail from './GameDetail';
 import { AwardsSection } from './AwardsBadge';
@@ -82,7 +83,7 @@ function TitleRow({ name, tag, reserve }: { name: string; tag?: ReactNode; reser
 /**
  * The pop-up cards, rows and lines open: a phone bottom sheet, else a
  * dialog (≤640px). Escape, backdrop, X or swipe down (at top) close it;
- * non-passive touch listeners stop page scroll.
+ * non-passive touch listeners stop page scroll. The browser's Back closes it too (useBackCloses).
  */
 export default function CardPopup({
   id,
@@ -108,6 +109,7 @@ export default function CardPopup({
   onClose,
 }: Props) {
   const { modalRef: ref, panelRef, scrollRef, animClose, onTransitionEnd } = useSheetDismiss(onClose);
+  useBackCloses(panelRef, onClose);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const thumbRef = useRef<HTMLDivElement | null>(null);
 

@@ -1,0 +1,73 @@
+import { useRef, useState } from 'react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import CardPopup from '../components/CardPopup';
+import SheetFrame from '../components/SheetFrame';
+import { stubMatchMedia } from './helpers/stubMatchMedia';
+
+// Back closes a pop-up (useBackCloses), not the page.
+
+function Page() {
+  const [popup, setPopup] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const page = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={page}>
+      <button type="button" onClick={() => setPopup(true)}>
+        Open
+      </button>
+      {popup && (
+        <CardPopup id="p" name="Root" players="2–4" kw={[]} short="Woods." onClose={() => setPopup(false)}>
+          <button type="button" onClick={() => setSheet(true)}>
+            More
+          </button>
+        </CardPopup>
+      )}
+      {sheet && (
+        <SheetFrame title="Over" onClose={() => setSheet(false)}>
+          <p>Sheet</p>
+        </SheetFrame>
+      )}
+    </div>
+  );
+}
+
+const popup = () => screen.queryByRole('dialog', { name: 'About Root' });
+const entry = () => (window.history as { state: { popup?: number } | null }).state;
+const popups = () => entry()?.popup;
+
+describe('a pop-up and Back', () => {
+  // Reduced motion: Escape closes at once.
+  beforeEach(() => stubMatchMedia(true));
+
+  it('closes on Back, staying on the page', async () => {
+    window.history.replaceState({ idx: 0 }, '');
+    render(<Page />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(popups()).toEqual(expect.any(Number));
+    window.history.back();
+    await waitFor(() => expect(popup()).not.toBeInTheDocument());
+    expect(entry()).toEqual({ idx: 0 });
+  });
+
+  it('takes its entry out when it closes another way', async () => {
+    window.history.replaceState({ idx: 0 }, '');
+    render(<Page />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(popup()).not.toBeInTheDocument());
+    await waitFor(() => expect(popups()).toBeUndefined());
+  });
+
+  it('closes a sheet over it first', async () => {
+    window.history.replaceState({ idx: 0 }, '');
+    render(<Page />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    window.history.back();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Over' })).not.toBeInTheDocument());
+    expect(popup()).toBeInTheDocument();
+    window.history.back();
+    await waitFor(() => expect(popup()).not.toBeInTheDocument());
+  });
+});
