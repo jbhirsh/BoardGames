@@ -719,11 +719,21 @@ export async function pendingList(deps: SuggestionsDeps): Promise<Suggestion[]> 
 /** The wishlist: written entries first, then site-added newest first, with their suggestion's note. */
 export async function wishlist(deps: Pick<SuggestionsDeps, 'db'>): Promise<WishlistGame[]> {
   const db = await deps.db();
-  const wanted = await db.select().from(games).where(eq(games.status, 'wanted'));
-  const notes = await db
-    .select({ gameId: suggestions.gameId, note: suggestions.note })
-    .from(suggestions)
-    .where(eq(suggestions.status, 'approved'));
+  return wishlistOf(...(await db.batch(wishlistReads(db))));
+}
+
+/** The two reads the wishlist is made of, unsent, so a caller can batch them with its own. */
+export const wishlistReads = (db: LibSQLDatabase) =>
+  [
+    db.select().from(games).where(eq(games.status, 'wanted')),
+    db
+      .select({ gameId: suggestions.gameId, note: suggestions.note })
+      .from(suggestions)
+      .where(eq(suggestions.status, 'approved')),
+  ] as const;
+
+/** The wishlist from what `wishlistReads` read, newest first. */
+export function wishlistOf(wanted: GameRowType[], notes: { gameId: string | null; note: string }[]): WishlistGame[] {
   const noteOf = new Map(notes.map((n) => [n.gameId, n.note]));
   return wanted
     .sort((a, b) => (b.createdAt ?? Infinity) - (a.createdAt ?? Infinity) || a.name.localeCompare(b.name))
