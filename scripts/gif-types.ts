@@ -35,6 +35,11 @@ export interface Gif {
   origin: string;
 }
 
+/** `gif`, for a scenario that holds the picture for viewers. */
+export interface HoldingGif extends Gif {
+  hold(ms: number): Promise<void>;
+}
+
 /** A scenario module's default export. */
 export interface Scenario {
   name?: string;

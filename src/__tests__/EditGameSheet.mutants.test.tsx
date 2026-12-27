@@ -5,6 +5,8 @@ import { GamesContext } from '../context/gamesContextValue';
 import { fromWishlist, type EditTarget } from '../utils/editTarget';
 import type { WishlistItem } from '../data/types';
 import { stubGraphql } from './helpers/graphqlFetch';
+import { swipeAway } from './helpers/swipeAway';
+import { stubMatchMedia } from './helpers/stubMatchMedia';
 
 const item: WishlistItem = {
   id: 'root',
@@ -174,6 +176,18 @@ describe('EditGameSheet closing', () => {
     expect(onClose).not.toHaveBeenCalled();
     finish({ editGame: { id: 'root' } });
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('brings a swiped sheet back while a save is in flight', async () => {
+    stubMatchMedia(true);
+    stubGraphql({ ...stubs, EditGame: () => new Promise(() => {}) });
+    const { sheet, onClose } = renderSheet();
+    fireEvent.submit(within(sheet).getByRole('form', { name: 'Game details' }));
+    await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Saving…' })).toBeDisabled());
+    swipeAway(sheet);
+    expect(sheet.style.transform).toBe('');
+    expect(onClose).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   it('closes at once when nothing is saving', () => {

@@ -197,7 +197,8 @@ export default function EditGameSheet({ target, onClose }: Props) {
         label={`Edit ${target.name}`}
         onClose={() => {
           // Wait out in-flight saves or deletes, so refusals can show.
-          if (!busy) onClose();
+          if (busy) return false;
+          onClose();
         }}
         footer={
           <div className="grid grid-cols-2 gap-3">

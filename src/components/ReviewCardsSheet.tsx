@@ -427,8 +427,11 @@ export default function ReviewCardsSheet({
   }
 
   /** Leaves edit mode, asking first where lines were changed: they are not saved yet. */
-  function leave(then: () => void) {
-    if (changed.length === 0) return then();
+  function leave(then: () => void): boolean {
+    if (changed.length === 0) {
+      then();
+      return true;
+    }
     ask({
       title: 'Discard your edits?',
       body: `Your changes to ${changed.map((k) => PART_NAMES[k]).join(', ')} are not saved yet.`,
@@ -436,6 +439,7 @@ export default function ReviewCardsSheet({
       danger: true,
       run: then,
     });
+    return false;
   }
 
   /** Saves each changed part as it was (a draft stays a draft, an approved part stays approved). */

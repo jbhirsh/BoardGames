@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router';
 import ReviewCardsSheet from '../components/ReviewCardsSheet';
 import type { OwnerCard } from '../client/gameCardsApi';
+import { stubMatchMedia } from './helpers/stubMatchMedia';
+import { swipeAway } from './helpers/swipeAway';
 import { readCard, type CardKind } from '../data/gameCards';
 
 const api = vi.hoisted(() => ({ saveCard: vi.fn(), discardCard: vi.fn() }));
@@ -95,6 +97,31 @@ beforeEach(() => {
   onGenerate.mockReset();
 });
 afterEach(cleanup);
+
+describe('a swipe on the review', () => {
+  const sheetBox = () => screen.getByRole('dialog', { name: /^Review cards/ });
+
+  beforeEach(() => stubMatchMedia(true));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('brings the sheet back when there are edits to ask about', () => {
+    review();
+    edit();
+    type('Step 1', 'Deal {6} tiles.');
+    swipeAway(sheetBox());
+    expect(screen.getByRole('dialog', { name: 'Discard your edits?' })).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.querySelector<HTMLElement>('[role="dialog"]')!.style.transform).toBe('');
+  });
+
+  it('leaves a sheet with nothing changed where the slide put it, and closes it', () => {
+    review();
+    const box = sheetBox();
+    swipeAway(box);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(box.style.transform).toBe('translateY(110%)');
+  });
+});
 
 describe('edit mode', () => {
   it('turns the lines into text areas, and Cancel with nothing changed saves nothing', () => {
