@@ -7,6 +7,7 @@ import { useFilter } from '../context/useFilter';
 import { SHELF } from './helpers/collection';
 import { FEW_GAMES } from './helpers/wishlist';
 import { CollectionFixture } from './helpers/GamesFixture';
+import { textCounts } from './helpers/textCounts';
 
 function renderGridView() {
   return render(
@@ -23,9 +24,8 @@ function renderGridView() {
 describe('GridView', () => {
   it('renders game cards for all games in a flat grid', () => {
     renderGridView();
-    for (const game of SHELF) {
-      expect(screen.getByText(game.name)).toBeInTheDocument();
-    }
+    const shown = textCounts();
+    expect(SHELF.filter((game) => shown.get(game.name) !== 1)).toEqual([]);
     expect(document.querySelector('.games-grid')).toBeInTheDocument();
   });
 

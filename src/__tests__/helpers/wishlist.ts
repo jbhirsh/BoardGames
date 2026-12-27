@@ -114,3 +114,15 @@ export const fewGamesAnswer = () => {
     games: { ...answer.games, collection: answer.games.collection.filter((g) => FEW_SLUGS.includes(g.id)) },
   };
 };
+
+/** The query's answer with only these games and wishes, for a page a test scans whole or walks. */
+export const answerWith = (games: string[], wishes: string[] = []) => {
+  const answer = gamesAnswer();
+  return {
+    games: {
+      ...answer.games,
+      collection: answer.games.collection.filter((g) => games.includes(g.id)),
+      wishlist: answer.games.wishlist.filter((w) => wishes.includes(w.id)),
+    },
+  };
+};

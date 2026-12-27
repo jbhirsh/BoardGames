@@ -9,7 +9,7 @@ import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import SignInPage from '../components/SignInPage';
 import RulesPage from '../components/RulesPage';
 import SaveOffline from '../components/SaveOffline';
-import { WISHLIST, fewGamesAnswer } from './helpers/wishlist';
+import { WISHLIST, answerWith } from './helpers/wishlist';
 import { collectionIn } from './helpers/collection';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
@@ -45,22 +45,33 @@ const TIMEOUT_MS = 30_000;
 // 16s axe). Parallel pre-push runs tip it past 30s.
 const OWNER_TIMEOUT_MS = 60_000;
 
-/** 8 games, not 30, for per-control scans; axe time grows with the page. Home scans the full one. */
+/**
+ * Three games (two with games inside them) and two wishes (one with awards). Axe's time grows with
+ * the page. The visual run's axe scans the whole collection.
+ */
 const fewGames = () =>
-  vi.spyOn(globalThis, 'fetch').mockImplementation(graphqlFetch({ Games: () => fewGamesAnswer() }));
+  vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(
+      graphqlFetch({ Games: () => answerWith(['catan', 'uno', 'hogwarts-battle'], [WISHLIST[0]!.id, 'nemesis']) }),
+    );
 
 describe('accessibility', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   it(
     'home page with a card paged to a game inside it has no axe violations',
     async () => {
-      fewGames();
+      // one game with games inside it: the card under test
+      vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(['hogwarts-battle']) }));
       const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
-        initialEntries: ['/?p=2&v=grid'],
+        initialEntries: ['/?v=grid'],
       });
       const { container } = render(<RouterProvider router={router} />);
-      await collectionIn();
+      await screen.findByRole('button', { name: /^Next: / });
       fireEvent.click(screen.getAllByRole('button', { name: /^Next: / })[0]!);
       const results = await axe(container, axeOptions);
       expect(results).toHaveNoViolations();
@@ -71,6 +82,7 @@ describe('accessibility', () => {
   it(
     'list row with its pop-up turned to an add-on has no axe violations',
     async () => {
+      vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(['catan']) }));
       const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
         initialEntries: ['/?q=catan'],
       });
@@ -283,7 +295,10 @@ describe('accessibility on a phone', () => {
   beforeEach(() => {
     stubMatchMedia(true);
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   const renderHome = (url: string) => {
     const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
@@ -295,6 +310,7 @@ describe('accessibility on a phone', () => {
   it(
     'the collection, with the bar and a line open, has no axe violations',
     async () => {
+      fewGames();
       const { container } = renderHome('/');
       await collectionIn();
       fireEvent.click(screen.getByRole('button', { name: 'More about Catan' }));
@@ -306,6 +322,7 @@ describe('accessibility on a phone', () => {
   it(
     'the wishlist, with the bar and a line open, has no axe violations',
     async () => {
+      fewGames();
       const { container } = renderHome('/?c=want');
       fireEvent.click(await screen.findByRole('button', { name: `More about ${WISHLIST[0].name}` }));
       expect(await axe(container, axeOptions)).toHaveNoViolations();
