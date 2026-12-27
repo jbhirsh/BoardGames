@@ -305,7 +305,12 @@ function RulesPageFor() {
   );
   // Read once the games and cards are in: a cold load mounts the page before either.
   const [firstSetupOpen, setFirstSetupOpen] = useState<boolean | null>(null);
-  if (firstSetupOpen === null && games.collectionStatus === 'loaded' && games.cardsStatus === 'loaded') {
+  if (
+    firstSetupOpen === null &&
+    !games.stale &&
+    games.collectionStatus === 'loaded' &&
+    games.cardsStatus === 'loaded'
+  ) {
     setFirstSetupOpen(setup?.picking ?? false);
   }
   // Swapping count picker for list unmounts the focused control. The Rule Helper button takes focus
@@ -381,8 +386,8 @@ function RulesPageFor() {
   }, [strip, book?.pdf]);
 
   // Until the games query answers, show the grey header; with no answer, say so rather than "not
-  // found".
-  if (!game && games.collectionStatus === 'loading') return <RulesFallback />;
+  // found". A saved copy that lacks the game counts as not answered yet.
+  if (!game && (games.stale || games.collectionStatus === 'loading')) return <RulesFallback />;
   if (!game && games.collectionStatus === 'failed') {
     return (
       <>
@@ -405,6 +410,8 @@ function RulesPageFor() {
     );
   }
   if (deck && part === undefined) return <DeckOverview game={game} arrival={arrival} />;
+  // The fresh answer may bring the rulebook a saved one lacks.
+  if (!book && games.stale) return <RulesFallback />;
 
   // A coming game may lack a rulebook: header plus a line (redirecting would loop). Others without one have no page.
   if (books.length === 0) {

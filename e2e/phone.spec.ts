@@ -19,6 +19,7 @@ import {
   openSetup,
   refusal,
   stubAuth,
+  holdGames,
   stubOperation,
   type AuthRequest,
   openGameEnd,
@@ -1427,4 +1428,26 @@ test("Azul's wall leaves the sheet above it on a phone, and closes on a tap on e
   // A name tapped shows that player's walls.
   await sheet(page).getByRole('button', { name: /^Cy/ }).tap();
   await expect(page.getByRole('img', { name: 'Cy’s wall after round 4' })).toBeVisible();
+});
+
+test('a returning visitor sees the saved games while the fresh answer is still out', async ({ page, context }) => {
+  // A test browser drops a cache no page holds open, as during a reload. A second page holds it.
+  const keeper = await context.newPage();
+  await keeper.goto('/manifest.webmanifest');
+  await keeper.evaluate(async () => {
+    const held = window as unknown as { saved: Cache };
+    held.saved = await caches.open('gameroom-games');
+    await held.saved.keys();
+  });
+  await page.goto('/');
+  await expect(page.getByPlaceholder('Search games...')).toBeVisible();
+  // What the service worker saves on a visit. It is blocked here, so the test saves it.
+  await page.evaluate(async (data) => {
+    const cache = await caches.open('gameroom-games');
+    await cache.put('/api/graphql?operationName=Games', Response.json({ data }));
+  }, GAMES_ANSWER);
+  const release = await holdGames(page);
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Play Azul' })).toBeVisible();
+  release();
 });

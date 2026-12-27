@@ -17,10 +17,31 @@ export const askCards = (signal?: AbortSignal, fresh = false): Promise<Result<Ap
 let early: Promise<Result<GamesQuery>> | undefined;
 let earlyCards: Promise<Result<ApprovedCardsQuery>> | undefined;
 
-// The worker's cache of answers, and the cards' key in it. sw/shell.ts's GAMES and
-// utils/offline.ts's CARDS_KEY say the same: a test holds them in step.
+// The app and the worker share no module, so the worker's cache name and keys are written twice.
+// A test holds them to sw/shell.ts and utils/offline.ts.
 const ANSWERS = 'gameroom-games';
+const GAMES_ANSWER = '/api/graphql?operationName=Games';
 const CARDS_ANSWER = '/api/graphql?operationName=ApprovedCards';
+
+/** The `data` of the answer the worker saved under `key`, or undefined where none can be read. */
+async function savedData<T>(key: string): Promise<T | undefined> {
+  try {
+    // Not opened where absent, as opening would create it.
+    if (!('caches' in window) || !(await caches.has(ANSWERS))) return undefined;
+    const hit = await (await caches.open(ANSWERS)).match(key);
+    return hit ? ((await hit.json()) as { data?: T }).data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The games a returning visitor saved, to show while the fresh answer is out. */
+export const savedGames = async (): Promise<GamesQuery['games'] | undefined> =>
+  (await savedData<GamesQuery>(GAMES_ANSWER))?.games;
+
+/** As savedGames, for the cards. */
+export const savedCards = async (): Promise<ApprovedCardsQuery['approvedCards'] | undefined> =>
+  (await savedData<ApprovedCardsQuery>(CARDS_ANSWER))?.approvedCards;
 
 /**
  * Saves the cards for the worker, if it has none. On the first visit after a deploy the old worker

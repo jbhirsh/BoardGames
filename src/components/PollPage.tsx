@@ -29,7 +29,10 @@ import {
  */
 export default function PollPage() {
   const { id = '' } = useParams();
-  const { collection, collectionStatus, reload } = useGames();
+  const games = useGames();
+  const { collection, reload } = games;
+  // A saved copy waits too: the cards are ordered once, and a game added since would be missed.
+  const collectionStatus = games.stale ? 'loading' : games.collectionStatus;
   const { poll, status, message, mine, failed, toggle, rename, retry, addGame, reload: reloadPoll } = usePoll(id);
   const [asking, setAsking] = useState<{ key: string } | 'change' | null>(null);
   const [adding, setAdding] = useState(false);

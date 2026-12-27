@@ -24,8 +24,12 @@ export interface GamesData {
   cardsStatus: CollectionStatus;
   /** Whether `collection` and `comingSoon` hold the collection yet. */
   collectionStatus: CollectionStatus;
-  /** False until the query has settled (a failure settles it too). */
+  /** False until the query has settled (a failure settles it too) or a saved copy shows. */
   loaded: boolean;
+  /** What shows was saved on an earlier visit: a game or card missing from it may still arrive. */
+  stale?: boolean;
+  /** What shows is that saved copy, and no ask has answered since, though one may have failed. */
+  savedOnly?: boolean;
   /** True when it settled with no answer at all: the first ask failed, and no saved answer stood in. */
   failed: boolean;
   /** Ask again: after the owner changes the wishlist, or from a Try again. */

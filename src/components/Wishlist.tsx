@@ -16,6 +16,7 @@ import { LoadingCards } from './LoadingList';
 import { useFilterResults } from '../context/useFilter';
 import { useFilteredWishlist } from '../context/useFilteredWishlist';
 import { useAuth } from '../context/useAuth';
+import { useGames } from '../context/useGames';
 import { AuthContext } from '../context/authContextValue';
 import { useWishlistItems } from '../context/useWishlistItems';
 import { useWishlistVotes } from '../hooks/useWishlistVotes';
@@ -102,6 +103,8 @@ export default function Wishlist({ hidden = false }: { hidden?: boolean }) {
   );
 }
 
+const NO_IDS: readonly string[] = [];
+
 function WishlistBody({
   items,
   filtered,
@@ -116,10 +119,13 @@ function WishlistBody({
   const { state } = useFilterResults();
   const auth = useAuth();
   const ownerPanel = useOwnerPanel(auth.admin);
-  // The votes hook needs a fixed id set, so this body mounts after suggestions load.
+  // The votes hook asks again for each new id set, so the set is memoized.
   const ids = useMemo(() => items.map((w) => w.id), [items]);
-  const { counts, myVotes, toggle, loaded, loadFailed, reload, failedVote, retryVote, dismissVote } =
-    useWishlistVotes(ids);
+  // Votes wait for the fresh list, so a game a saved copy lacks isn't ordered as unvoted.
+  const { stale } = useGames();
+  const votes = useWishlistVotes(stale ? NO_IDS : ids);
+  const { counts, myVotes, toggle, loadFailed, reload, failedVote, retryVote, dismissVote } = votes;
+  const loaded = !stale && votes.loaded;
   // The open pop-up's place for a failed vote, when there is one.
   const [popupSlot, setPopupSlot] = useState<HTMLElement | null>(null);
   const voteFailure = useMemo(
