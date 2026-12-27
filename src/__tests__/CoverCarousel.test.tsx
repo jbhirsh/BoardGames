@@ -700,8 +700,9 @@ describe('CoverCarousel', () => {
 });
 
 describe('a cover in the home page', () => {
+  beforeEach(() => vi.stubGlobal('fetch', graphqlFetch({ Games: fewGamesAnswer })));
+
   it("brings its game's row into view and puts focus on its toggle", async () => {
-    vi.stubGlobal('fetch', graphqlFetch({ Games: fewGamesAnswer }));
     renderHome();
     await screen.findByRole('button', { name: 'Show Azul in the list' });
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');
@@ -726,12 +727,12 @@ describe('a cover in the home page', () => {
 
   it("brings its game's card into view in the grid, with focus on its name", async () => {
     renderHome('/?v=grid');
-    await collectionIn();
-    fireEvent.click(screen.getByRole('button', { name: 'Show Codenames in the list' }));
-    const card = document.getElementById('game-codenames')!;
+    await screen.findByRole('button', { name: 'Show Azul in the list' });
+    fireEvent.click(screen.getByRole('button', { name: 'Show Azul in the list' }));
+    const card = document.getElementById('game-azul')!;
     expect(card).toHaveClass('game-card');
     expect(scrolled).toHaveBeenCalledWith(card);
-    expect(within(card).getByRole('heading', { name: 'Codenames' })).toHaveFocus();
+    expect(within(card).getByRole('heading', { name: 'Azul' })).toHaveFocus();
   });
 
   it('clears the filters that hide its game, keeping the view, so there is a card to go to', async () => {

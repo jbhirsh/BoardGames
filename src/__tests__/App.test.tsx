@@ -51,6 +51,7 @@ describe('App', () => {
   });
 
   it("publishes the sticky header's height for the table head to park under", async () => {
+    vi.stubGlobal('fetch', graphqlFetch({ Games: fewGamesAnswer }));
     const observer = stubResizeObserver();
     try {
       document.documentElement.style.removeProperty('--thead-top');
@@ -85,8 +86,9 @@ describe('App', () => {
   });
 
   it('shows only the owned games by default, and the wishlist in want mode', async () => {
+    vi.stubGlobal('fetch', graphqlFetch({ Games: fewGamesAnswer }));
     renderApp();
-    expect(await screen.findByText('Codenames')).toBeVisible();
+    expect(await screen.findByText('Azul')).toBeVisible();
     // The wishlist stays mounted but hidden, so its rows exist without showing.
     expect(await screen.findByText('Lost Cities')).not.toBeVisible();
     expect(document.querySelectorAll('#collection')).toHaveLength(1);

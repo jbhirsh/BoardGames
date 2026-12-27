@@ -57,17 +57,21 @@ const fewGames = () =>
     );
 
 describe('accessibility', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   it(
     'home page with a card paged to a game inside it has no axe violations',
     async () => {
-      fewGames();
+      // one game with games inside it: the card under test
+      vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(['hogwarts-battle']) }));
       const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
         initialEntries: ['/?v=grid'],
       });
       const { container } = render(<RouterProvider router={router} />);
-      await collectionIn();
+      await screen.findByRole('button', { name: /^Next: / });
       fireEvent.click(screen.getAllByRole('button', { name: /^Next: / })[0]!);
       const results = await axe(container, axeOptions);
       expect(results).toHaveNoViolations();
