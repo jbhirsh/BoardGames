@@ -8,6 +8,7 @@ import { configDefaults } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
+import { bundleBudget } from './scripts/bundle-budget.ts';
 import { devApi } from './scripts/dev-api.ts';
 import { servedAt } from './e2e/fixtures/files.ts';
 import { parseRange, rangeHeaders } from './src/utils/offline.ts';
@@ -558,6 +559,7 @@ const config: UserConfig = {
       pdfjsAssets(),
       e2eFiles(),
       earlyGames(),
+      bundleBudget({ script: 190_000, style: 28_000 }),
       serviceWorker(),
       sentryVitePlugin({
         ...SENTRY_BUILD,
