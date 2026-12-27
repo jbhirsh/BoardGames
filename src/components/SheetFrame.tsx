@@ -27,6 +27,8 @@ interface Props {
   bare?: boolean;
   /** A call is running: the dialog says so to assistive tech. */
   busy?: boolean;
+  /** It interrupts to ask for an answer, so it is announced as an alert. */
+  alert?: boolean;
   /**
    * Centered on phones too (players pop-up). Without a grab bar, the header is 5px taller and title 5px lower, matching
    * top and left gaps.
@@ -116,6 +118,7 @@ export default function SheetFrame({
   size = 'md',
   bare = false,
   busy,
+  alert = false,
   centered = false,
   className = '',
   children,
@@ -138,7 +141,7 @@ export default function SheetFrame({
           panelRef.current = el;
         }}
         onTransitionEnd={onTransitionEnd}
-        role="dialog"
+        role={alert ? 'alertdialog' : 'dialog'}
         aria-modal="true"
         aria-label={label}
         aria-labelledby={label === undefined && title !== undefined ? titleId : undefined}

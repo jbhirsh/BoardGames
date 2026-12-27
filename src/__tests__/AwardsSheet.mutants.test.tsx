@@ -205,3 +205,35 @@ describe('AwardsSheet add form', () => {
     expect(p.onChange).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('leaving a half typed award', () => {
+  it('asks before closing the form, and closes it on Discard edits', () => {
+    sheet();
+    openAdd();
+    fill('Award', 'Gold');
+    fireEvent.click(screen.getByRole('button', { name: 'Close Add award' }));
+    expect(screen.getByRole('dialog', { name: 'Add award' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard edits' }));
+    expect(screen.queryByRole('dialog', { name: 'Add award' })).not.toBeInTheDocument();
+  });
+});
+
+describe('AwardsSheet, leaving a new award half typed', () => {
+  const close = () => fireEvent.click(screen.getByRole('button', { name: 'Close Add award' }));
+
+  it('closes unasked over a name of spaces alone', () => {
+    sheet();
+    openAdd();
+    fill('Award', '   ');
+    close();
+    expect(screen.queryByRole('dialog', { name: 'Add award' })).toBeNull();
+  });
+
+  it('asks once only a year is typed', () => {
+    sheet();
+    openAdd();
+    fill('Year', '2020');
+    close();
+    expect(screen.getByRole('button', { name: 'Discard edits' })).toBeInTheDocument();
+  });
+});

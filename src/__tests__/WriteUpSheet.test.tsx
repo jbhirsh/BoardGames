@@ -472,3 +472,29 @@ describe('WriteUpSheet, the text as the card shows it', () => {
     expect(within(sheet()).queryByLabelText('Ideas for tools')).toBeNull();
   });
 });
+
+describe('leaving an edited write-up', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('closes at once when unedited, and asks once a word changed', () => {
+    const untouched = renderSheet();
+    fireEvent.click(button('Close'));
+    expect(untouched.onClose).toHaveBeenCalledTimes(1);
+    cleanup();
+    const edited = renderSheet();
+    fireEvent.change(within(sheet()).getAllByRole('textbox')[0], { target: { value: 'The Heist' } });
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(edited.onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard edits' }));
+    expect(edited.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes at once after a new draft, which is saved already', async () => {
+    const sections = [{ heading: 'Fresh', body: 'New words.', unsourced: [], tooLong: [] }];
+    const { onClose, onRedrafted } = renderSheet({ DraftWriteUp: () => ({ draftWriteUp: { sections } }) });
+    fireEvent.click(button('Draft again'));
+    await waitFor(() => expect(onRedrafted).toHaveBeenCalled());
+    fireEvent.click(button('Close'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

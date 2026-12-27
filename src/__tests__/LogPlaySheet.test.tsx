@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import LogPlaySheet from '../components/LogPlaySheet';
 import { PlayLogContext } from '../context/playLogValue';
 import { rememberedNames } from '../client/playerNames';
@@ -346,17 +346,21 @@ describe('a play from the log', () => {
   it('tells the page which play it queued, saved or deleted', () => {
     const onQueued = vi.fn();
     const { unmount } = render(
-      <PlayLogContext.Provider value={log}>
-        <LogPlaySheet game={GAME} play={PLAY} onQueued={onQueued} onClose={onClose} />
-      </PlayLogContext.Provider>,
+      <MemoryRouter>
+        <PlayLogContext.Provider value={log}>
+          <LogPlaySheet game={GAME} play={PLAY} onQueued={onQueued} onClose={onClose} />
+        </PlayLogContext.Provider>
+      </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onQueued).toHaveBeenLastCalledWith(PLAY.id);
     unmount();
     render(
-      <PlayLogContext.Provider value={log}>
-        <LogPlaySheet game={GAME} play={PLAY} onQueued={onQueued} onClose={onClose} />
-      </PlayLogContext.Provider>,
+      <MemoryRouter>
+        <PlayLogContext.Provider value={log}>
+          <LogPlaySheet game={GAME} play={PLAY} onQueued={onQueued} onClose={onClose} />
+        </PlayLogContext.Provider>
+      </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Delete play' }));
     fireEvent.click(within(sheet('Delete this play?')).getByRole('button', { name: 'Delete play' }));
@@ -426,5 +430,73 @@ describe('a co-op game', () => {
     expect(outcome(label)).toBeChecked();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(log.edit.mock.calls[0][0].players.map((p) => p.won)).toEqual([won, won]);
+  });
+});
+
+describe('leaving a play half typed', () => {
+  const close = () => fireEvent.click(screen.getByRole('button', { name: 'Close Log a play' }));
+
+  it('closes at once when nothing was typed', () => {
+    renderSheet();
+    close();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks before dropping typed names, and closes on Discard edits', () => {
+    renderSheet();
+    name(['Jess']);
+    close();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(sheet('Log a play of Azul')).toBeInTheDocument();
+    close();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard edits' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks before dropping a co-op result switched from won to lost', () => {
+    const coop = { gameId: 'pandemic', part: '', name: 'Pandemic', img: '/art/pandemic.webp', coop: true };
+    renderSheet({ ...PLAY, gameId: 'pandemic', players: [P2('Jess', true), P2('Sam', true)] }, coop);
+    fireEvent.click(screen.getByRole('radio', { name: 'We lost' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close Edit play' }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Discard edits' })).toBeInTheDocument();
+  });
+
+  it('asks before the plays link leaves the sheet', () => {
+    renderSheet();
+    name(['Jess']);
+    fireEvent.click(screen.getByRole('link', { name: 'View this game’s plays' }));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard edits' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the plays link', () => {
+  const link = () => screen.getByRole('link', { name: 'View this game’s plays' });
+
+  it('is left to the browser on a clean sheet, so it can open in a new tab', () => {
+    renderSheet();
+    expect(fireEvent.click(link(), { metaKey: true })).toBe(true);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays where it is until the typed names are dropped', () => {
+    const Path = () => <output>{useLocation().pathname}</output>;
+    render(
+      <MemoryRouter>
+        <PlayLogContext.Provider value={log}>
+          <LogPlaySheet game={GAME} onClose={onClose} />
+          <Path />
+        </PlayLogContext.Provider>
+      </MemoryRouter>,
+    );
+    name(['Jess']);
+    const path = () => document.querySelector('output')!.textContent;
+    fireEvent.click(link());
+    expect(path()).toBe('/');
+    fireEvent.click(screen.getByRole('button', { name: 'Discard edits' }));
+    expect(path()).toBe('/plays');
   });
 });

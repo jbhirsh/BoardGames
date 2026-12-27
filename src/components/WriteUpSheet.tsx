@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import { discardWriteUp, draftWriteUp, publishWriteUp, type DraftSection } from '../client/writeUpApi';
 import { BODY_MAX, HEADING_MAX, SECTIONS_MAX } from '../data/writeUpLimits';
 import {
@@ -61,6 +62,9 @@ interface Props {
   onClose: () => void;
 }
 
+/** The words of a write-up, to tell whether they changed. */
+const wordsOf = (sections: readonly EditSection[]) => JSON.stringify(sections.map((s) => [s.heading, s.body]));
+
 /** What the sheet is waiting on, if anything. */
 type Busy = 'publishing' | 'drafting' | 'discarding' | null;
 
@@ -84,13 +88,16 @@ export default function WriteUpSheet({
   // The draft opens as the card will show it; Edit switches to its fields.
   const [editing, setEditing] = useState(false);
   const [artFailed, setArtFailed] = useState(false);
+  const uid = useId();
+  const [sections, setSections] = useState<EditSection[]>(draft);
+  // The draft as the server holds it (the one opened, or the last redraft): closing keeps that, not her edits.
+  const [kept, setKept] = useState<EditSection[]>(draft);
+  const guard = useLeaveGuard(wordsOf(sections) !== wordsOf(kept));
   // Every exit waits for in-flight calls, or a reopened sheet could send a second Publish or
   // Discard.
   const close = () => {
-    if (busy === null) onClose();
+    if (busy === null) guard.leave(onClose);
   };
-  const uid = useId();
-  const [sections, setSections] = useState<EditSection[]>(draft);
   const [error, setError] = useState<string | null>(null);
   // The section heading to focus after changes: the added one, or the one before a removed one.
   const focusNext = useRef<number | undefined>(undefined);
@@ -150,203 +157,209 @@ export default function WriteUpSheet({
   const flagged = [...new Set(sections.flatMap(flagsStillThere))];
 
   return (
-    <SheetFrame
-      bare
-      busy={busy !== null}
-      size="lg"
-      label={`Write-up: ${name}`}
-      onClose={close}
-      className="overflow-hidden! p-0"
-    >
-      {editing ? (
-        <>
-          <div className={sheetHeadClass}>
-            {img && !artFailed && <img src={img} alt="" className={sheetArtClass} onError={() => setArtFailed(true)} />}
-            {/* Named in one line, "Write-up: <name>", however its two parts are laid out. */}
-            <h2 className={sheetTitleClass} aria-label={`Write-up: ${name}`}>
-              <span className={sheetEyebrowClass}>Write-up</span> <span className={sheetNameClass}>{name}</span>
-            </h2>
-            <button
-              type="button"
-              className={sheetCloseClass}
-              disabled={busy !== null}
-              onClick={() => setEditing(false)}
-            >
-              Preview
-            </button>
-            <SheetClose label="Close" disabled={busy !== null} onClick={close} />
-          </div>
-          <div className={sheetBodyClass} role="region" aria-label="Sections">
-            <p className={sheetIntroClass}>
-              Drafted from the rulebook and description. Check every line, then publish it.
-            </p>
-            {sections.map((section, i) => (
-              <fieldset key={i} className={sectionBoxClass} disabled={busy !== null}>
-                {/* The legend names the group for screen readers; the row below shows it with
-                    Remove, disabled by the fieldset mid-call. */}
-                <legend className="sr-only">Section {i + 1}</legend>
-                <span className={writeUpSectionHeadClass}>
-                  <span className={writeUpSectionNameClass} aria-hidden="true">
-                    <span className={sectionNumberClass}>{i + 1}</span>
-                    Section {i + 1}
-                  </span>
-                  <SheetClose label={`Remove section ${i + 1}`} onClick={() => remove(i)} />
-                </span>
-                <span className={labelRowClass}>
-                  <label className={fieldLabelClass} htmlFor={`${uid}-h${i}`}>
-                    Heading
-                  </label>
-                  <span className={countClass}>
-                    {section.heading.length}/{HEADING_MAX}
-                  </span>
-                </span>
-                <input
-                  id={`${uid}-h${i}`}
-                  className={`${fieldClass} h-11 ${sectionFieldClass}`}
-                  maxLength={HEADING_MAX}
-                  value={section.heading}
-                  onChange={(e) => setSections((s) => withSection(s, i, { heading: e.target.value }))}
-                />
-                <span className={labelRowClass}>
-                  <label className={fieldLabelClass} htmlFor={`${uid}-b${i}`}>
-                    Text
-                  </label>
-                  <span className={countClass}>
-                    {section.body.length}/{BODY_MAX}
-                  </span>
-                </span>
-                <textarea
-                  id={`${uid}-b${i}`}
-                  className={`${fieldClass} field-sizing-content min-h-28 py-2 leading-normal ${sectionFieldClass}`}
-                  maxLength={BODY_MAX}
-                  value={section.body}
-                  onChange={(e) => setSections((s) => withSection(s, i, { body: e.target.value }))}
-                />
-                <LongNotes notes={section.tooLong} />
-                {flagsStillThere(section).length > 0 && (
-                  <Notice tone="warning" live={false}>
-                    {checkMessage(flagsStillThere(section))}
-                  </Notice>
-                )}
-              </fieldset>
-            ))}
-            {sections.length === 0 && (
-              <Notice tone="info">
-                {published
-                  ? 'No sections. Publish to remove the write-up.'
-                  : 'No sections. Publish to discard this draft.'}
-              </Notice>
-            )}
-            <button
-              type="button"
-              ref={addRef}
-              className={addSectionClass}
-              disabled={busy !== null || sections.length >= SECTIONS_MAX}
-              onClick={add}
-            >
-              <PlusIcon />
-              Add a section
-            </button>
-          </div>
-          {/* Just above the footer, so results show however far sections scrolled. */}
-          {(error || busy === 'drafting') && (
-            <div className={sheetNoticeClass}>
-              {error ? <Notice tone="error">{error}</Notice> : <Notice tone="info">Writing a new draft…</Notice>}
-            </div>
-          )}
-          <div className={sheetFootClass}>
-            <button
-              type="button"
-              className={`${footSecondaryClass} flex-1`}
-              disabled={busy !== null}
-              onClick={() =>
-                void run(
-                  'drafting',
-                  async () => {
-                    const result = await draftWriteUp(gameId);
-                    return result.ok ? { ok: true, data: result.data.sections } : result;
-                  },
-                  (next) => {
-                    setSections(next);
-                    onRedrafted(next);
-                  },
-                )
-              }
-            >
-              {busy === 'drafting' ? 'Drafting…' : 'Draft again'}
-            </button>
-            <button type="button" className={`${footPrimaryClass} flex-1`} disabled={busy !== null} onClick={publish}>
-              {busy === 'publishing' ? 'Publishing…' : 'Publish'}
-            </button>
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 pt-2 pb-5">
-            <span className="mx-auto mb-4 h-1 w-9 flex-none rounded-full bg-border2" aria-hidden="true" />
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-[22px] font-bold text-dark" aria-label={`Write-up: ${name}`}>
-                Long description
+    <>
+      <SheetFrame
+        bare
+        busy={busy !== null}
+        size="lg"
+        label={`Write-up: ${name}`}
+        onClose={close}
+        className="overflow-hidden! p-0"
+      >
+        {editing ? (
+          <>
+            <div className={sheetHeadClass}>
+              {img && !artFailed && (
+                <img src={img} alt="" className={sheetArtClass} onError={() => setArtFailed(true)} />
+              )}
+              {/* Named in one line, "Write-up: <name>", however its two parts are laid out. */}
+              <h2 className={sheetTitleClass} aria-label={`Write-up: ${name}`}>
+                <span className={sheetEyebrowClass}>Write-up</span> <span className={sheetNameClass}>{name}</span>
               </h2>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  className={`flex h-7 cursor-pointer items-center gap-1 text-[16px] text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`}
-                  onClick={() => setEditing(true)}
-                >
-                  <PencilIcon />
-                  Edit
-                </button>
-                <SheetClose label="Close Long description" onClick={close} />
-              </div>
-            </div>
-            {flagged.length > 0 && (
-              <p
-                className="mb-4 flex items-center gap-2 rounded-xl bg-warn-bg p-3 text-[14px] text-warn-fg"
-                role="status"
-              >
-                <WarningIcon />
-                <span>
-                  {flagged.length} {flagged.every((w) => /^\d+$/.test(w)) ? 'number' : 'word'}
-                  {flagged.length > 1 ? 's aren’t' : ' isn’t'} in the sources:{' '}
-                  {flagged.map((w) => (
-                    <mark key={w} className="mr-1 inline-block rounded-sm bg-surface px-1 text-warn-fg">
-                      {w}
-                    </mark>
-                  ))}
-                </span>
-              </p>
-            )}
-            <div className="flex flex-col gap-3">
-              {sections.map((section, i) => (
-                <section key={i} className="flex flex-col gap-2">
-                  <h3 className="mt-2 text-[22px] font-bold text-dark">{section.heading}</h3>
-                  {/* The right padding holds a line to 80 characters in the 640px sheet. */}
-                  <div className="text-[16px] leading-normal text-dark sm:pr-4">
-                    <LineText text={section.body} flags={flagsStillThere(section)} />
-                  </div>
-                  <LongNotes notes={section.tooLong} />
-                </section>
-              ))}
-            </div>
-            {error && (
-              <div className="mt-4">
-                <Notice tone="error">{error}</Notice>
-              </div>
-            )}
-            <div className="mt-auto flex flex-col items-center gap-2 pt-6">
               <button
                 type="button"
-                className={`${footPrimaryClass} h-12 w-full text-[16px]`}
+                className={sheetCloseClass}
                 disabled={busy !== null}
-                onClick={publish}
+                onClick={() => setEditing(false)}
               >
+                Preview
+              </button>
+              <SheetClose label="Close" disabled={busy !== null} onClick={close} />
+            </div>
+            <div className={sheetBodyClass} role="region" aria-label="Sections">
+              <p className={sheetIntroClass}>
+                Drafted from the rulebook and description. Check every line, then publish it.
+              </p>
+              {sections.map((section, i) => (
+                <fieldset key={i} className={sectionBoxClass} disabled={busy !== null}>
+                  {/* The legend names the group for screen readers; the row below shows it with
+                    Remove, disabled by the fieldset mid-call. */}
+                  <legend className="sr-only">Section {i + 1}</legend>
+                  <span className={writeUpSectionHeadClass}>
+                    <span className={writeUpSectionNameClass} aria-hidden="true">
+                      <span className={sectionNumberClass}>{i + 1}</span>
+                      Section {i + 1}
+                    </span>
+                    <SheetClose label={`Remove section ${i + 1}`} onClick={() => remove(i)} />
+                  </span>
+                  <span className={labelRowClass}>
+                    <label className={fieldLabelClass} htmlFor={`${uid}-h${i}`}>
+                      Heading
+                    </label>
+                    <span className={countClass}>
+                      {section.heading.length}/{HEADING_MAX}
+                    </span>
+                  </span>
+                  <input
+                    id={`${uid}-h${i}`}
+                    className={`${fieldClass} h-11 ${sectionFieldClass}`}
+                    maxLength={HEADING_MAX}
+                    value={section.heading}
+                    onChange={(e) => setSections((s) => withSection(s, i, { heading: e.target.value }))}
+                  />
+                  <span className={labelRowClass}>
+                    <label className={fieldLabelClass} htmlFor={`${uid}-b${i}`}>
+                      Text
+                    </label>
+                    <span className={countClass}>
+                      {section.body.length}/{BODY_MAX}
+                    </span>
+                  </span>
+                  <textarea
+                    id={`${uid}-b${i}`}
+                    className={`${fieldClass} field-sizing-content min-h-28 py-2 leading-normal ${sectionFieldClass}`}
+                    maxLength={BODY_MAX}
+                    value={section.body}
+                    onChange={(e) => setSections((s) => withSection(s, i, { body: e.target.value }))}
+                  />
+                  <LongNotes notes={section.tooLong} />
+                  {flagsStillThere(section).length > 0 && (
+                    <Notice tone="warning" live={false}>
+                      {checkMessage(flagsStillThere(section))}
+                    </Notice>
+                  )}
+                </fieldset>
+              ))}
+              {sections.length === 0 && (
+                <Notice tone="info">
+                  {published
+                    ? 'No sections. Publish to remove the write-up.'
+                    : 'No sections. Publish to discard this draft.'}
+                </Notice>
+              )}
+              <button
+                type="button"
+                ref={addRef}
+                className={addSectionClass}
+                disabled={busy !== null || sections.length >= SECTIONS_MAX}
+                onClick={add}
+              >
+                <PlusIcon />
+                Add a section
+              </button>
+            </div>
+            {/* Just above the footer, so results show however far sections scrolled. */}
+            {(error || busy === 'drafting') && (
+              <div className={sheetNoticeClass}>
+                {error ? <Notice tone="error">{error}</Notice> : <Notice tone="info">Writing a new draft…</Notice>}
+              </div>
+            )}
+            <div className={sheetFootClass}>
+              <button
+                type="button"
+                className={`${footSecondaryClass} flex-1`}
+                disabled={busy !== null}
+                onClick={() =>
+                  void run(
+                    'drafting',
+                    async () => {
+                      const result = await draftWriteUp(gameId);
+                      return result.ok ? { ok: true, data: result.data.sections } : result;
+                    },
+                    (next) => {
+                      setSections(next);
+                      setKept(next);
+                      onRedrafted(next);
+                    },
+                  )
+                }
+              >
+                {busy === 'drafting' ? 'Drafting…' : 'Draft again'}
+              </button>
+              <button type="button" className={`${footPrimaryClass} flex-1`} disabled={busy !== null} onClick={publish}>
                 {busy === 'publishing' ? 'Publishing…' : 'Publish'}
               </button>
             </div>
-          </div>
-        </>
-      )}
-    </SheetFrame>
+          </>
+        ) : (
+          <>
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 pt-2 pb-5">
+              <span className="mx-auto mb-4 h-1 w-9 flex-none rounded-full bg-border2" aria-hidden="true" />
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-[22px] font-bold text-dark" aria-label={`Write-up: ${name}`}>
+                  Long description
+                </h2>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    className={`flex h-7 cursor-pointer items-center gap-1 text-[16px] text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`}
+                    onClick={() => setEditing(true)}
+                  >
+                    <PencilIcon />
+                    Edit
+                  </button>
+                  <SheetClose label="Close Long description" onClick={close} />
+                </div>
+              </div>
+              {flagged.length > 0 && (
+                <p
+                  className="mb-4 flex items-center gap-2 rounded-xl bg-warn-bg p-3 text-[14px] text-warn-fg"
+                  role="status"
+                >
+                  <WarningIcon />
+                  <span>
+                    {flagged.length} {flagged.every((w) => /^\d+$/.test(w)) ? 'number' : 'word'}
+                    {flagged.length > 1 ? 's aren’t' : ' isn’t'} in the sources:{' '}
+                    {flagged.map((w) => (
+                      <mark key={w} className="mr-1 inline-block rounded-sm bg-surface px-1 text-warn-fg">
+                        {w}
+                      </mark>
+                    ))}
+                  </span>
+                </p>
+              )}
+              <div className="flex flex-col gap-3">
+                {sections.map((section, i) => (
+                  <section key={i} className="flex flex-col gap-2">
+                    <h3 className="mt-2 text-[22px] font-bold text-dark">{section.heading}</h3>
+                    {/* The right padding holds a line to 80 characters in the 640px sheet. */}
+                    <div className="text-[16px] leading-normal text-dark sm:pr-4">
+                      <LineText text={section.body} flags={flagsStillThere(section)} />
+                    </div>
+                    <LongNotes notes={section.tooLong} />
+                  </section>
+                ))}
+              </div>
+              {error && (
+                <div className="mt-4">
+                  <Notice tone="error">{error}</Notice>
+                </div>
+              )}
+              <div className="mt-auto flex flex-col items-center gap-2 pt-6">
+                <button
+                  type="button"
+                  className={`${footPrimaryClass} h-12 w-full text-[16px]`}
+                  disabled={busy !== null}
+                  onClick={publish}
+                >
+                  {busy === 'publishing' ? 'Publishing…' : 'Publish'}
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </SheetFrame>
+      {guard.dialog}
+    </>
   );
 }

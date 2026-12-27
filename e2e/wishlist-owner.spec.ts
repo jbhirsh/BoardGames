@@ -303,6 +303,7 @@ test('a sheet opened over the edit sheet and closed again leaves both where they
   await expect.poll(bodyTop).toBe(scrolled);
 
   await sheet.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Discard edits' }).click();
   await expect(sheet).toBeHidden();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(pageAt);
 });
