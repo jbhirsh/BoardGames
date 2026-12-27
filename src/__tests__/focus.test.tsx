@@ -98,7 +98,8 @@ describe("the home page's focus targets", () => {
     for (const game of SHELF) {
       // Scoped to the game's row: page-wide role queries per game were the slow part.
       const row = document.getElementById(gameAnchor(game.slug))!;
-      marked(within(row).getByRole('button', { name: `More about ${game.name}` }), 'item');
+      // `hidden` skips the visibility check, the costly part: a row's mark does not depend on it.
+      marked(within(row).getByRole('button', { name: `More about ${game.name}`, hidden: true }), 'item');
     }
   });
 

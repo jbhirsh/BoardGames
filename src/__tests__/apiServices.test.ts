@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiDeps } from '../../api/_resolvers/context';
 
 // api/_api.ts's outside-client wiring: spend meter, Claude, box art, store,
@@ -129,6 +129,11 @@ async function phases(run: () => Promise<unknown>): Promise<string[]> {
   await run();
   return [...fake.phases];
 }
+
+// The first load of the API's modules is the import's cost, not a test's.
+beforeAll(async () => {
+  await import('../../api/_api');
+});
 
 beforeEach(() => {
   fake.claudeFail = false;

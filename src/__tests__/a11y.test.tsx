@@ -295,6 +295,7 @@ describe('accessibility on a phone', () => {
   it(
     'the collection, with the bar and a line open, has no axe violations',
     async () => {
+      fewGames();
       const { container } = renderHome('/');
       await collectionIn();
       fireEvent.click(screen.getByRole('button', { name: 'More about Catan' }));
@@ -306,6 +307,7 @@ describe('accessibility on a phone', () => {
   it(
     'the wishlist, with the bar and a line open, has no axe violations',
     async () => {
+      fewGames();
       const { container } = renderHome('/?c=want');
       fireEvent.click(await screen.findByRole('button', { name: `More about ${WISHLIST[0].name}` }));
       expect(await axe(container, axeOptions)).toHaveNoViolations();

@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor, within, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import App, { HomePage } from '../App';
 import { SHELF } from './helpers/collection';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
+import { textCounts } from './helpers/textCounts';
 import { operations } from './helpers/graphqlFetch';
 import { stubResizeObserver } from './helpers/stubResizeObserver';
 import type { BeforeSendEvent } from '@vercel/analytics';
@@ -77,9 +78,8 @@ describe('App', () => {
   it('renders all game names in the list', async () => {
     renderApp();
     await screen.findByText(SHELF[0].name);
-    for (const game of SHELF) {
-      expect(screen.getByText(game.name)).toBeInTheDocument();
-    }
+    const shown = textCounts();
+    expect(SHELF.filter((game) => shown.get(game.name) !== 1)).toEqual([]);
   });
 
   it('shows only the owned games by default, and the wishlist in want mode', async () => {
@@ -89,8 +89,9 @@ describe('App', () => {
     expect(await screen.findByText('Lost Cities')).not.toBeVisible();
     expect(document.querySelectorAll('#collection')).toHaveLength(1);
     expect(document.getElementById('collection')).toHaveTextContent('Our Collection');
-    cleanup();
+  });
 
+  it('shows the wishlist alone in want mode', async () => {
     renderApp('/?c=want');
     expect(await screen.findByText('Lost Cities')).toBeVisible();
     expect(screen.getByText('Splendor')).toBeVisible();
