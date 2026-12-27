@@ -9,30 +9,30 @@ import firstPlayerWheel from './gif-scenarios/motion-first-player-wheel.ts';
 
 // Motion scenarios on a fake page: from home to the feature, then the motion.
 
-/** A locator saying how it was found; `later` counts next buttons left. */
-function locator(log: string[], name: string, nextsLeft: { count: number }): Locator {
+/** A locator saying how it was found; a group of dots has `dots` of them. */
+function locator(log: string[], name: string, dots: number): Locator {
   const self: Record<string, unknown> = {
     waitFor: () => Promise.resolve(),
-    isVisible: () => Promise.resolve(!name.includes('Next') || nextsLeft.count-- > 0),
+    isVisible: () => Promise.resolve(true),
+    count: () => Promise.resolve(dots),
     boundingBox: () => Promise.resolve({ x: 10, y: 20, width: 100, height: 400 }),
     scrollIntoViewIfNeeded: () => Promise.resolve(),
     first: () => self,
-    nth: () => self,
+    nth: (i: number) => ({ ...self, toString: () => `${name}#${i}` }),
     toString: () => name,
   };
-  const child = (how: string) => locator(log, `${name} > ${how}`, nextsLeft);
+  const child = (how: string) => locator(log, `${name} > ${how}`, dots);
   self.getByRole = (role: string, options?: { name: string | RegExp }) => child(`${role} ${options?.name ?? ''}`);
   return self as unknown as Locator;
 }
 
-function fakes(nexts = 1) {
+function fakes(dots = 2) {
   const log: string[] = [];
-  const nextsLeft = { count: nexts };
   const page = {
     getByRole: (role: string, options?: { name: string | RegExp }) =>
-      locator(log, `${role} ${options?.name ?? ''}`, nextsLeft),
-    getByPlaceholder: (text: string) => locator(log, `placeholder ${text}`, nextsLeft),
-    locator: (css: string) => locator(log, css, nextsLeft),
+      locator(log, `${role} ${options?.name ?? ''}`, dots),
+    getByPlaceholder: (text: string) => locator(log, `placeholder ${text}`, dots),
+    locator: (css: string) => locator(log, css, dots),
     url: () => 'http://x/',
     keyboard: { type: (text: string) => Promise.resolve(void log.push(`type ${text}`)) },
     mouse: {
@@ -50,8 +50,8 @@ function fakes(nexts = 1) {
   return { page: page as unknown as Page, gif, log };
 }
 
-async function play(scenario: Scenario, nexts?: number) {
-  const { page, gif, log } = fakes(nexts);
+async function play(scenario: Scenario, dots?: number) {
+  const { page, gif, log } = fakes(dots);
   await scenario.ready!(page, gif);
   await scenario.play(page, gif);
   return log;
@@ -67,24 +67,21 @@ describe('the motion scenarios', () => {
     ]);
   });
 
-  it('turns the pop-up’s pages forward, then back', async () => {
-    const clicks = (await play(popupPager, 2)).filter((l) => l.startsWith('click'));
-    expect(clicks.slice(-3)).toEqual([
-      'click dialog  > button /^Next: /',
-      'click dialog  > button /^Next: /',
-      'click dialog  > button /^Previous: /',
-    ]);
+  it('turns the pop-up’s pages forward by their dots, then back to the first', async () => {
+    const clicks = (await play(popupPager, 3)).filter((l) => l.startsWith('click'));
+    const dot = 'click dialog  > group Versions > button ';
+    expect(clicks.slice(-3)).toEqual([`${dot}#1`, `${dot}#2`, dot]);
   });
 
-  it('turns the pop-up forward once when it has no second page', async () => {
-    const clicks = (await play(popupPager, 1)).filter((l) => l.startsWith('click'));
-    expect(clicks.slice(-2)).toEqual(['click dialog  > button /^Next: /', 'click dialog  > button /^Previous: /']);
+  it('turns the pop-up forward once when it has no third page', async () => {
+    const clicks = (await play(popupPager, 2)).filter((l) => l.startsWith('click'));
+    expect(clicks.filter((l) => l.includes('Versions'))).toHaveLength(2);
   });
 
   it('taps the second dot of the pop-up’s footer, then the first', async () => {
     const clicks = (await play(popupDotsPhone)).filter((l) => l.startsWith('click'));
     const dot = 'click dialog  > group Versions > button ';
-    expect(clicks.slice(-2)).toEqual([dot, dot]);
+    expect(clicks.slice(-2)).toEqual([`${dot}#1`, `${dot}#0`]);
   });
 
   it('pulls the pop-up closed with a run of wheel turns', async () => {

@@ -18,7 +18,7 @@ export default {
     const card = await showCardsView(page, gif, '.game-card');
     // A swipe across the picture turns to the next page of the game, where it has one.
     const art = (await card.locator('.card-corner-img').boundingBox())!;
-    await gif.drag(
+    await gif.swipe(
       page,
       { x: art.x + art.width * 0.8, y: art.y + art.height / 2 },
       { x: art.x + art.width * 0.1, y: art.y + art.height / 2 },
