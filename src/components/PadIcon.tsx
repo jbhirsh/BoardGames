@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import type { PadIcon as Icon, PadTint, PictureName } from '../data/pads';
 import { ScoreIcon } from './ScoreIcons';
 import { PICTURES } from './scorePictures';
+import trainCar from '../assets/score-icons/train-car.svg';
 
 const tintClass: Readonly<Record<PadTint, string>> = {
   blue: 'text-blue',
@@ -19,16 +20,33 @@ const cropClass =
 
 const percent = (n: number) => `${(n * 100).toFixed(2)}%`;
 
-/** A row's picture. */
-function PadPicture({ name }: { name: PictureName }) {
-  const { src, framed = false } = PICTURES[name];
+const pictureSize = { row: 'size-7', line: 'size-6', chip: 'size-5' } as const;
+
+/** A picture, or its dark page's version, sized for a form's row, a line of text or a choice chip. */
+export function PadPicture({ name, size = 'row' }: { name: PictureName; size?: keyof typeof pictureSize }) {
+  const { src, dark, framed = false } = PICTURES[name];
   return (
-    <img
-      src={src}
-      alt=""
-      className={`block size-7 flex-none ${framed ? 'rounded-control border border-border' : ''}`}
-      data-picture={name}
-    />
+    <picture className="block flex-none">
+      {dark && <source srcSet={dark} media="(prefers-color-scheme: dark)" />}
+      <img
+        src={src}
+        alt=""
+        className={`block ${pictureSize[size]} ${framed ? 'rounded-control border border-border' : ''}`}
+        data-picture={name}
+      />
+    </picture>
+  );
+}
+
+/** A route as the board shows it: its train cars end to end, each 12px, in room for the longest (eight). */
+export function TrainCars({ count }: { count: number }) {
+  return (
+    <span className="block w-24 flex-none" data-cars={count} aria-hidden="true">
+      <span
+        className="block h-2.25 bg-(image:--car) bg-size-[12px_9px] bg-repeat-x"
+        style={{ '--car': `url("${trainCar}")`, width: count * 12 } as CSSProperties}
+      />
+    </span>
   );
 }
 

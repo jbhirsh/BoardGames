@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, type Location } from 'react-router';
-import SevenWondersPad from '../components/SevenWondersPad';
+import FinalPad from '../components/FinalPad';
 import { mountPad, showResults } from './helpers/startPad';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { SCORE_PAD_CARDS } from '../../test-fixtures/scorePadCards';
@@ -23,7 +23,7 @@ const renderPad = (start = true) =>
   mountPad(
     <CollectionFixture>
       <MemoryRouter>
-        <SevenWondersPad />
+        <FinalPad id="7-wonders" />
       </MemoryRouter>
     </CollectionFixture>,
     { start },
@@ -116,7 +116,7 @@ describe('SevenWondersPad', () => {
       <CollectionFixture>
         <MemoryRouter initialEntries={['/score/7-wonders']}>
           <Routes>
-            <Route path="/score/:slug" element={<SevenWondersPad />} />
+            <Route path="/score/:slug" element={<FinalPad id="7-wonders" />} />
             <Route path="/rules/:slug" element={<Spy />} />
           </Routes>
         </MemoryRouter>

@@ -1,4 +1,4 @@
-// Dominion's final count (DominionPad), from the second-edition PDFs (#384): dominion.pdf and
+// Dominion's final count (utils/finalPads.ts), from the second-edition PDFs (#384): dominion.pdf and
 // dominion.intrigue.pdf.
 
 /** The cards every game has that score: the basic Victory cards, and Curses. */
@@ -14,7 +14,7 @@ export const BASE_CARDS = [
  * prints as Farm since 2023).
  */
 export const KINGDOM_CARDS = [
-  { key: 'gardens', name: 'Gardens', worth: '1 VP per 10 cards in your deck' },
+  { key: 'gardens', name: 'Gardens', worth: '1 VP per 10 cards' },
   { key: 'duke', name: 'Duke', worth: '1 VP per Duchy' },
   { key: 'harem', name: 'Harem (Farm)', worth: '2 VP' },
   { key: 'mill', name: 'Mill', worth: '1 VP' },

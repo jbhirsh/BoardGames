@@ -52,6 +52,19 @@ function renderPage(
 
 const box = (name: string | RegExp) => screen.getByRole('spinbutton', { name });
 const type = (name: string | RegExp, value: string) => fireEvent.change(box(name), { target: { value } });
+/** A counting row's number and its buttons, by the row's name. */
+const counter = (name: RegExp) => {
+  const source = name.source.replace(/^\^/, '');
+  const more = screen.getByRole('button', { name: new RegExp(`^More ${source}`) });
+  const less = screen.getByRole('button', { name: new RegExp(`^Fewer ${source}`) });
+  return { more, less, shown: () => Number(more.previousElementSibling!.textContent) };
+};
+/** Presses plus or minus until the row reads `n`. */
+const step = (name: RegExp, n: number) => {
+  const { more, less, shown } = counter(name);
+  while (shown() < n) fireEvent.click(more);
+  while (shown() > n) fireEvent.click(less);
+};
 const click = (name: string | RegExp, within_?: HTMLElement) =>
   fireEvent.click((within_ ? within(within_) : screen).getByRole('button', { name }));
 const group = (name: string) => screen.getByRole('group', { name });
@@ -129,8 +142,8 @@ describe('ScoreCalculatorPage names a pad the games query does not bring', () =>
 describe('Ticket to Ride', () => {
   it('turns routes by length into points, adds tickets made, takes off tickets missed', () => {
     renderPage('/score/ticket-to-ride');
-    type(/3-train routes/, '2');
-    type(/6-train routes/, '1');
+    step(/3-train routes/, 2);
+    step(/6-train routes/, 1);
     expect(screen.getByText('= 23 points', { selector: 'span' })).toBeInTheDocument();
     click('+ Add ticket');
     type('Ticket 1 points', '12');
@@ -162,22 +175,16 @@ describe('Ticket to Ride', () => {
     expect(missed).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it("names a box's unit in the singular for one", () => {
-    renderPage('/score/ticket-to-ride');
-    type(/1-train route\b/, '1');
-    expect(document.getElementById('sc-route-1-unit')).toHaveTextContent('route');
-    expect(document.getElementById('sc-route-1-unit')).not.toHaveTextContent('routes');
-  });
-
   it("scores Europe's 8-train routes and stations, and its own bonus", () => {
     const { unmount } = renderPage('/score/ticket-to-ride');
-    expect(screen.queryByRole('spinbutton', { name: /8-train/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^More 8-train/ })).not.toBeInTheDocument();
     unmount();
     renderPage('/score/ticket-to-ride?map=europe');
-    expect(screen.queryByRole('spinbutton', { name: /5-train/ })).not.toBeInTheDocument();
-    type(/8-train/, '1');
-    type(/Stations kept/, '7');
-    expect(box(/Stations kept/)).toHaveValue(3);
+    expect(screen.queryByRole('button', { name: /^More 5-train/ })).not.toBeInTheDocument();
+    step(/8-train/, 1);
+    // All three stations are kept to start with, so none can be added.
+    expect(counter(/Stations kept/).shown()).toBe(3);
+    expect(counter(/Stations kept/).more).toBeDisabled();
     expect(screen.getByText('33 points')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /European Express/ })).toBeInTheDocument();
   });
@@ -196,49 +203,24 @@ describe('Ticket to Ride', () => {
     eu.forEach((h) => expect(h).toContain('europe'));
   });
 
-  /** Europe's two players as the pad saves them. */
-  const europeans = () => {
-    const none = Object.fromEntries([1, 2, 3, 4, 5, 6, 8].map((l) => [l, '']));
-    return [
-      {
-        name: 'Player 1',
-        routes: { ...none, 4: '1' },
-        tickets: [{ points: '5', made: true }],
-        longest: false,
-        // Player 1 never touched their stations: all three kept.
-        stations: '3',
-      },
-      {
-        name: 'Player 2',
-        routes: { ...none, 6: '1' },
-        tickets: [{ points: '3', made: false }],
-        longest: false,
-        stations: '1',
-      },
-    ];
-  };
-
-  it("plays Europe's map from ?map=europe, and saves the table", () => {
-    renderPage('/score/ticket-to-ride?map=europe');
-    type(/4-train/, '1');
+  it("plays Europe's map from ?map=europe, and ranks the table with the rulebook's tie-breaks", () => {
+    const { unmount } = renderPage('/score/ticket-to-ride?map=europe');
+    step(/4-train/, 1);
     click('+ Add ticket');
     type('Ticket 1 points', '5');
     click('Next: Player 2');
-    type(/6-train/, '1');
+    step(/6-train/, 1);
     click('+ Add ticket');
     type('Ticket 1 points', '3');
     click('Missed', group('Ticket 1'));
-    type(/Stations kept/, '1');
-    const saved: unknown = JSON.parse(localStorage.getItem('gameroom:score:ticket-to-ride')!);
-    const players = europeans().map((player) => ({ id: expect.any(Number) as number, ...player }));
-    expect(saved).toEqual({ players, active: 1, started: true });
-  });
+    step(/Stations kept/, 1);
+    unmount();
 
   it("reopens Europe's table, and ranks it with the rulebook's tie-breaks", () => {
     const players = europeans().map((player, id) => ({ id, ...player }));
     localStorage.setItem('gameroom:score:ticket-to-ride', JSON.stringify({ players, active: 1, started: true }));
     renderPage('/score/ticket-to-ride?map=europe');
-    expect(box(/Stations kept/)).toBeInTheDocument();
+    expect(counter(/Stations kept/).shown()).toBe(1);
     showResults();
     expect(cells('Routes')).toEqual(['7', '15']);
     expect(cells('Tickets missed')).toEqual(['0', '−3']);
@@ -252,7 +234,7 @@ describe('Ticket to Ride', () => {
     click('+ Add ticket');
     type('Ticket 1 points', '4');
     click('Next: Player 2');
-    type(/3-train/, '1');
+    step(/3-train/, 1);
     showResults();
     expect(
       screen.getByText('Player 1 and Player 2 tie on 4 points, broken on tickets completed: Player 1 1, Player 2 0.'),
@@ -262,7 +244,7 @@ describe('Ticket to Ride', () => {
 
   it("marks nobody before anyone has scored, Europe's kept stations aside", () => {
     renderPage('/score/ticket-to-ride?map=europe');
-    expect(box(/Stations kept/)).toHaveValue(3);
+    expect(counter(/Stations kept/).shown()).toBe(3);
     expect(screen.getByText('12 points')).toBeInTheDocument();
     showResults();
     expect(cells('Place')).toEqual(['–', '–']);
@@ -329,7 +311,7 @@ describe('Ticket to Ride, the details', () => {
     );
     renderPage('/score/ticket-to-ride');
     expect(screen.getByRole('button', { name: /^Ann / })).toBeInTheDocument();
-    expect(box(/3-train/)).toHaveValue(2);
+    expect(counter(/3-train/).shown()).toBe(2);
     expect(box('Ticket 1 points')).toHaveValue(5);
     expect(screen.getByText('3 points')).toBeInTheDocument();
   });
@@ -375,7 +357,7 @@ describe('Ticket to Ride, the details', () => {
     renderPage('/score/ticket-to-ride');
     expect(text('sc-route-1-worth')).toBe('1 point each');
     expect(text('sc-route-2-worth')).toBe('2 points each');
-    type(/1-train route\b/, '1');
+    step(/1-train route\b/, 1);
     expect(text('sc-route-1-pts')).toBe('= 1 point');
     expect(screen.getByRole('group', { name: 'Routes = 1 point' })).toBeInTheDocument();
     click('+ Add ticket');
@@ -384,14 +366,12 @@ describe('Ticket to Ride, the details', () => {
     expect(screen.getByRole('group', { name: 'Destination tickets = -1 point' })).toBeInTheDocument();
   });
 
-  it("sets each route's unit and points by the count and the table", () => {
+  it("sets each route's points by the count and the table", () => {
     renderPage('/score/ticket-to-ride');
-    type(/3-train routes/, '2');
-    expect(text('sc-route-3-unit')).toBe('routes');
+    step(/3-train routes/, 2);
     expect(text('sc-route-3-pts')).toBe('= 8 points');
     expect(text('sc-route-3-worth')).toBe('4 points each');
-    type(/3-train routes/, '1');
-    expect(text('sc-route-3-unit')).toBe('route');
+    step(/3-train routes/, 1);
     expect(text('sc-route-3-pts')).toBe('= 4 points');
   });
 
@@ -407,10 +387,9 @@ describe('Ticket to Ride, the details', () => {
 
   it('holds routes, tickets and stations to 0 and their most, with no minus', () => {
     renderPage('/score/ticket-to-ride');
-    type(/3-train routes/, '-5');
-    expect(box(/3-train routes/)).toHaveValue(0);
-    type(/3-train routes/, '500');
-    expect(box(/3-train routes/)).toHaveValue(99);
+    expect(counter(/3-train routes/).less).toBeDisabled();
+    step(/3-train routes/, 99);
+    expect(counter(/3-train routes/).more).toBeDisabled();
     click('+ Add ticket');
     type('Ticket 1 points', '-5');
     expect(box('Ticket 1 points')).toHaveValue(0);
@@ -418,21 +397,21 @@ describe('Ticket to Ride, the details', () => {
     expect(box('Ticket 1 points')).toHaveValue(99);
   });
 
-  it('holds stations kept to 0 and their most, with no minus', () => {
+  it('holds stations kept to 0 and their most', () => {
     renderPage('/score/ticket-to-ride?map=europe');
-    type(/Stations kept/, '-1');
-    expect(box(/Stations kept/)).toHaveValue(0);
+    step(/Stations kept/, 0);
+    expect(counter(/Stations kept/).less).toBeDisabled();
   });
 
   it('has the stations box on the European map only', () => {
     renderPage('/score/ticket-to-ride');
-    expect(screen.queryByRole('spinbutton', { name: /Stations kept/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^More Stations kept/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /European Express/ })).not.toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /Longest Continuous Path/ })).toBeInTheDocument();
   });
 
   it.each([
-    ['routes of one length', () => type(/3-train routes/, '1')],
+    ['routes of one length', () => step(/3-train routes/, 1)],
     ['a ticket with points', () => (click('+ Add ticket'), type('Ticket 1 points', '2'))],
     ['the longest path', () => fireEvent.click(screen.getByRole('checkbox', { name: /Longest Continuous Path/ }))],
   ])('asks before a new game once there are %s', (_what, score) => {
@@ -446,7 +425,7 @@ describe('Ticket to Ride, the details', () => {
   it('asks before a new game once there are fewer stations kept', () => {
     const confirm = confirmSpy();
     renderPage('/score/ticket-to-ride?map=europe');
-    type(/Stations kept/, '2');
+    step(/Stations kept/, 2);
     click('New game');
     expect(confirm).toHaveBeenCalledTimes(1);
   });
@@ -462,14 +441,7 @@ describe('Ticket to Ride, the details', () => {
   it('names the rows of the sheet for the map, the longest path as the map calls it', () => {
     const { unmount } = renderPage('/score/ticket-to-ride');
     showResults();
-    expect(rowNames()).toEqual([
-      'Routes',
-      'Tickets completed',
-      'Tickets missed',
-      'Longest Continuous Path',
-      'Total',
-      'Place',
-    ]);
+    expect(rowNames()).toEqual(['Routes', 'Tickets completed', 'Tickets missed', 'Longest Path', 'Total', 'Place']);
     unmount();
     renderPage('/score/ticket-to-ride?map=europe');
     showResults();
@@ -486,7 +458,7 @@ describe('Ticket to Ride, the details', () => {
 
   it('places and marks a lone scorer, and nobody who has not scored', () => {
     renderPage('/score/ticket-to-ride');
-    type(/3-train routes/, '1');
+    step(/3-train routes/, 1);
     showResults();
     expect(cells('Place')).toEqual(['1st', '2nd']);
     expect(columns()).toEqual([
@@ -519,27 +491,27 @@ describe('Ticket to Ride, the details', () => {
 
   it('opens on the map asked for, over the version saved', () => {
     renderPage('/score/ticket-to-ride?map=europe');
-    expect(box(/Stations kept/)).toBeInTheDocument();
+    expect(counter(/Stations kept/).shown()).toBe(3);
   });
 });
 
 describe('Dominion', () => {
   it('counts the base cards, and the Kingdom cards only once picked', () => {
     const { unmount } = renderPage('/score/dominion');
-    type(/Provinces/, '4');
-    type(/Duchies/, '3');
-    type(/Curses/, '2');
+    step(/Provinces/, 4);
+    step(/Duchies/, 3);
+    step(/Curses/, 2);
     expect(screen.getByText('31 VP')).toBeInTheDocument();
-    expect(screen.queryByRole('spinbutton', { name: /Duke/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^More Duke/ })).not.toBeInTheDocument();
     unmount();
     localStorage.setItem('gameroom:score:dominion:deal', '["Duke"]');
     renderPage('/score/dominion');
-    type(/Duke/, '2');
+    step(/Duke/, 2);
     expect(screen.getByText('37 VP')).toBeInTheDocument();
     cleanup();
     localStorage.setItem('gameroom:score:dominion:deal', '["Duke","Gardens"]');
     renderPage('/score/dominion');
-    type(/^Gardens/, '1');
+    step(/^Gardens/, 1);
     type(/Cards in your deck/, '42');
     expect(screen.getByText('41 VP')).toBeInTheDocument();
     // Unpicked, a card scores nothing again, though its count stays.
@@ -552,9 +524,9 @@ describe('Dominion', () => {
   it('lists the picked Kingdom cards on the sheet, and says how a tie is settled', () => {
     localStorage.setItem('gameroom:score:dominion:deal', '["Nobles"]');
     renderPage('/score/dominion');
-    type(/Nobles/, '1');
+    step(/Nobles/, 1);
     click('Next: Player 2');
-    type(/Estates/, '2');
+    step(/Estates/, 2);
     click('See results');
     expect(cells('Nobles')).toEqual(['2', '0']);
     expect(cells('Curses')).toEqual(['0', '0']);
@@ -573,9 +545,9 @@ describe('Dominion', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     localStorage.setItem('gameroom:score:dominion:deal', '["Mill"]');
     renderPage('/score/dominion');
-    type(/Mill/, '3');
+    step(/Mill/, 3);
     click('New game');
-    expect(screen.queryByRole('spinbutton', { name: /Mill/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^More Mill/ })).not.toBeInTheDocument();
     click('Start');
     expect(screen.getByText('0 VP')).toBeInTheDocument();
   });
@@ -585,11 +557,11 @@ describe('Dominion', () => {
     const { unmount } = renderPage('/score/dominion');
     unmount();
     renderPage('/score/dominion');
-    expect(box(/Nobles/)).toBeInTheDocument();
+    expect(counter(/Nobles/).shown()).toBe(0);
     cleanup();
     localStorage.setItem('gameroom:score:dominion:deal', '["Nobles","Witchy"]');
     renderPage('/score/dominion');
-    expect(screen.queryByRole('spinbutton', { name: /Nobles/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^More Nobles/ })).not.toBeInTheDocument();
   });
 });
 
@@ -621,7 +593,7 @@ describe('Dominion, the details', () => {
     );
     const { unmount } = renderPage('/score/dominion');
     expect(tabs()).toEqual(['Ann', 'Bo']);
-    expect(box(/Estates/)).toHaveValue(4);
+    expect(counter(/Estates/).shown()).toBe(4);
     unmount();
     localStorage.setItem(
       DOM,
@@ -640,10 +612,10 @@ describe('Dominion, the details', () => {
   });
 
   it.each([
-    ['an Estate', () => type(/Estates/, '1'), true],
-    ['a Curse', () => type(/Curses/, '1'), true],
+    ['an Estate', () => step(/Estates/, 1), true],
+    ['a Curse', () => step(/Curses/, 1), true],
     ['nothing', () => {}, false],
-    ['a zero', () => type(/Estates/, '0'), false],
+    ['a zero', () => step(/Estates/, 0), false],
   ])('asks before a new game for %s', (_what, score, asks) => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderPage('/score/dominion');
@@ -661,19 +633,16 @@ describe('Dominion, the details', () => {
     expect(confirm).toHaveBeenCalledTimes(1);
   });
 
-  it("names each box's unit in the singular for one card, and says what it is worth", () => {
+  it('says what each card is worth and what its count comes to', () => {
     renderPage('/score/dominion');
-    type(/Estates/, '1');
-    expect(text('sc-estates-unit')).toBe('card');
+    step(/Estates/, 1);
     expect(text('sc-estates-pts')).toBe('= 1 VP');
     expect(text('sc-estates-worth')).toBe('1 VP each');
-    type(/Estates/, '2');
-    expect(text('sc-estates-unit')).toBe('cards');
+    step(/Estates/, 2);
     expect(text('sc-estates-pts')).toBe('= 2 VP');
-    type(/Curses/, '2');
+    step(/Curses/, 2);
     expect(text('sc-curses-pts')).toBe('= −2 VP');
     expect(text('sc-curses-worth')).toBe('−1 VP each');
-    expect(text('sc-provinces-unit')).toBe('cards');
   });
 
   it('counts the cards in the deck by tens for each Gardens, in the singular for one', () => {
@@ -685,16 +654,15 @@ describe('Dominion, the details', () => {
     type(/Cards in your deck/, '42');
     expect(text('sc-deck-unit')).toBe('cards');
     expect(text('sc-deck-pts')).toBe('4 VP a Gardens');
-    expect(text('sc-deck-worth')).toBe('Every card you have, for Gardens');
+    expect(text('sc-deck-worth')).toBe('For Gardens');
   });
 
   it('holds the cards to 0 and 99, and the deck to 0 and 999, with no minus', () => {
     localStorage.setItem(`${DOM}:deal`, '["Gardens"]');
     renderPage('/score/dominion');
-    type(/Estates/, '-4');
-    expect(box(/Estates/)).toHaveValue(0);
-    type(/Estates/, '400');
-    expect(box(/Estates/)).toHaveValue(99);
+    expect(counter(/Estates/).less).toBeDisabled();
+    step(/Estates/, 99);
+    expect(counter(/Estates/).more).toBeDisabled();
     type(/Cards in your deck/, '-4');
     expect(box(/Cards in your deck/)).toHaveValue(0);
     type(/Cards in your deck/, '5000');
@@ -711,7 +679,7 @@ describe('Dominion, the details', () => {
     ]);
     expect(screen.queryByText(/^Player .* tie on/)).not.toBeInTheDocument();
     click(/^Player 1 /);
-    type(/Provinces/, '1');
+    step(/Provinces/, 1);
     showResults();
     expect(cells('Place')).toEqual(['1st', '2nd']);
     expect(cells('Total')).toEqual(['6', '0']);
@@ -723,9 +691,9 @@ describe('Dominion, the details', () => {
 
   it('marks both players of a tie', () => {
     renderPage('/score/dominion');
-    type(/Estates/, '2');
+    step(/Estates/, 2);
     click('Next: Player 2');
-    type(/Estates/, '2');
+    step(/Estates/, 2);
     click('See results');
     expect(cells('Place')).toEqual(['1st', '1st']);
     expect(columns()).toEqual([

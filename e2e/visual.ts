@@ -51,6 +51,14 @@ async function openWordChecker(page: Page): Promise<void> {
   await expect(page.getByRole('region', { name: 'Word Checker' })).toBeVisible();
 }
 
+/** The Kingdom cards a Dominion table picked, saved before the page opens. */
+async function saveKingdom(page: Page, picks: string[]): Promise<void> {
+  await page.addInitScript(
+    (value) => localStorage.setItem('gameroom:score:dominion:deal', value),
+    JSON.stringify(picks),
+  );
+}
+
 /** How many are playing at a Card Deck table (the deck's, or `card-deck.<game>`), saved before the page opens. */
 async function saveCount(page: Page, key: string, players: number): Promise<void> {
   await page.addInitScript(
@@ -1632,6 +1640,36 @@ group('MORE', [
       await page.goto('/score/ticket-to-ride');
       await page.getByRole('button', { name: 'Start' }).click();
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    },
+  },
+  {
+    // Europe's own rows, and a ticket made and one missed.
+    name: 'score-ticket-to-ride-europe',
+    open: async (page) => {
+      await page.goto('/score/ticket-to-ride?map=europe');
+      await page.getByRole('button', { name: 'Start' }).click();
+      for (const row of ['3-train routes', '8-train routes'])
+        await page.getByRole('button', { name: `More ${row}`, exact: true }).click();
+      for (const [i, points] of ['12', '8'].entries()) {
+        await page.getByRole('button', { name: '+ Add ticket' }).click();
+        await page.getByRole('spinbutton', { name: `Ticket ${i + 1} points` }).fill(points);
+      }
+      await page.getByRole('group', { name: 'Ticket 2' }).getByRole('button', { name: 'Missed' }).click();
+      await page.getByRole('checkbox', { name: /European Express/ }).check();
+      await expect(page.getByText('51 points', { exact: true })).toBeVisible();
+    },
+  },
+  {
+    // Every scoring Kingdom card picked, so each row and the size of the deck shows.
+    name: 'score-dominion-kingdom',
+    open: async (page) => {
+      await saveKingdom(page, ['Gardens', 'Duke', 'Harem (Farm)', 'Mill', 'Nobles']);
+      await page.goto('/score/dominion');
+      await page.getByRole('button', { name: 'Start' }).click();
+      for (const row of ['Provinces', 'Gardens', 'Nobles'])
+        await page.getByRole('button', { name: `More ${row}`, exact: true }).click();
+      await page.getByRole('spinbutton', { name: 'Cards in your deck' }).fill('35');
+      await expect(page.getByText('11 VP', { exact: true })).toBeVisible();
     },
   },
   {

@@ -1,4 +1,4 @@
-// Ticket to Ride final scoring (TicketToRidePad), from the Blob PDFs (#384): ticket-to-ride.pdf and
+// Ticket to Ride final scoring (utils/finalPads.ts), from the Blob PDFs (#384): ticket-to-ride.pdf and
 // ticket-to-ride.europe.pdf.
 import type { TieBreak } from './standings';
 

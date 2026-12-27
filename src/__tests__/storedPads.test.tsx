@@ -58,7 +58,7 @@ describe('which pad shows', () => {
     show(stored('dominion'), '/score/dominion');
     // A stored scoreboard would ask for 500 points; Dominion's own pad is up, with the stored rules.
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
-    expect(screen.getByLabelText(/Estates/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'More Estates' })).toBeInTheDocument();
     expect(isStored()).toBe(true);
   });
 

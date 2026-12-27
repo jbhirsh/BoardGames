@@ -98,7 +98,7 @@ describe('who the score page saves for', () => {
     renderPage('/score/ticket-to-ride', {
       shelf: SHELF.filter((g) => g.slug !== 'ticket-to-ride'),
     });
-    type(/3-train routes/, '1');
+    click('More 3-train routes');
     showResults();
     expect(screen.getByRole('status')).toBeInTheDocument();
     expect(log.log).not.toHaveBeenCalled();
@@ -106,7 +106,7 @@ describe('who the score page saves for', () => {
 
   it('saves a game in the collection, however few it holds', () => {
     renderPage('/score/ticket-to-ride', { shelf: SHELF.filter((g) => g.slug === 'ticket-to-ride') });
-    type(/3-train routes/, '1');
+    click('More 3-train routes');
     showResults();
     expect(log.log).toHaveBeenCalledTimes(1);
   });
@@ -141,11 +141,11 @@ describe('New game on each kind of pad', () => {
 
   it('Ticket to Ride starts a new play', () => {
     renderPage('/score/ticket-to-ride');
-    type(/3-train routes/, '1');
+    click('More 3-train routes');
     showResults();
     click('New game');
     startPad();
-    type(/3-train routes/, '1');
+    click('More 3-train routes');
     showResults();
     expect(new Set(savedIds()).size).toBe(2);
     expect(log.edit).not.toHaveBeenCalled();
@@ -202,7 +202,7 @@ describe('what each pad saves', () => {
 
   it('Ticket to Ride: each player’s total, the leader the winner', () => {
     renderPage('/score/ticket-to-ride');
-    type(/3-train routes/, '1');
+    click('More 3-train routes');
     showResults();
     expect(savedPlayers(log)).toEqual([
       [
@@ -214,7 +214,7 @@ describe('what each pad saves', () => {
 
   it('Dominion: each player’s victory points', () => {
     renderPage('/score/dominion');
-    type(/Provinces/, '1');
+    click('More Provinces');
     showResults();
     expect(savedPlayers(log)).toEqual([
       [
