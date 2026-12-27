@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react';
 
 /**
- * The row with an open pop-up, and a stable toggle. Not in history: it pins the page, so Back would
- * pin at top; links inside release the lock (releaseScrollLock).
+ * The row with an open pop-up, and a stable toggle. The pop-up gives itself a history entry for Back
+ * (useBackCloses); links inside release the lock (releaseScrollLock).
  */
 export function useOpenRow(): [string | null, (row: string) => void] {
   const [openRow, setOpenRow] = useState<string | null>(null);
