@@ -16,6 +16,9 @@ import {
 import { saveTable } from './table';
 import { GAMES_ADJUSTED } from './cards';
 
+// A jump to a cited page scrolls smoothly, and is followed until it lands.
+test.use({ reducedMotion: 'no-preference' });
+
 const GAME = 'Far-Out Questions';
 const SLUG = 'far-out-questions';
 

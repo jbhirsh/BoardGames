@@ -2,6 +2,9 @@ import type { Locator, Page } from '@playwright/test';
 import { GAMES } from './games';
 import { test, expect } from './fixtures';
 
+// These tests are about the row's glide.
+test.use({ reducedMotion: 'no-preference' });
+
 /** The row of covers; its parent is the moving track that holds both copies. */
 function track(page: Page): Locator {
   return page.getByRole('list', { name: 'Collection covers' });
