@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { changedFiles, fetchCommit, firstPushBase, isIgnorable, shouldBuild, type Deps } from './vercel-ignore.ts';
 
 const A = 'a'.repeat(40);
@@ -150,6 +150,8 @@ describe('shouldBuild', () => {
 });
 
 describe('firstPushBase', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   const OWNER = { VERCEL_GIT_REPO_OWNER: 'jbhirsh', VERCEL_GIT_REPO_SLUG: 'BoardGames' };
   const answering = (body: unknown, ok = true) => {
     const urls: string[] = [];
@@ -162,7 +164,11 @@ describe('firstPushBase', () => {
 
   it("reads the pull request's base commit from GitHub", async () => {
     const { fake, urls } = answering({ base: { sha: A } });
-    // The fetch of that commit then fails offline, which is a null: it builds.
+    // The fetch of that commit then fails offline, which is a null: it builds. git is pointed at a
+    // folder that isn't there, so it never reaches GitHub.
+    vi.stubEnv('GIT_CONFIG_COUNT', '1');
+    vi.stubEnv('GIT_CONFIG_KEY_0', 'url./nonexistent/.insteadOf');
+    vi.stubEnv('GIT_CONFIG_VALUE_0', 'https://github.com/');
     expect(await firstPushBase({ ...OWNER, VERCEL_GIT_PULL_REQUEST_ID: '431' }, fake)).toBeNull();
     expect(urls).toEqual(['https://api.github.com/repos/jbhirsh/BoardGames/pulls/431']);
   });
