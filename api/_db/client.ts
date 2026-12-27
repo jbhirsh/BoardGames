@@ -1,11 +1,12 @@
 // This deployment's Turso database, opened once and checked against its recorded environment
-// (environment.ts), so a preview can't touch production's.
+// (environment.ts), so a preview can't touch production's. No write is sent and no read answered
+// until the check passes.
 //
 // Each query is a `db.query` span (#354) named by its SQL, values never read. Wrapped here, not
 // in connection.ts, which scripts load without Sentry.
 
 import * as Sentry from '@sentry/node';
-import type { LibSQLDatabase } from 'drizzle-orm/libsql';
+import { drizzle, type LibSQLDatabase } from 'drizzle-orm/libsql';
 import { connection, open, recordedEnvironment, type Env } from './connection.js';
 import { checkEnvironment, isDbEnvironment, type DbEnvironment } from './environment.js';
 import { phase } from '../_lib/timing.js';
@@ -55,33 +56,79 @@ export function deployEnvironment(env: Env): DbEnvironment | undefined {
   return isDbEnvironment(env.VERCEL_ENV) ? env.VERCEL_ENV : undefined;
 }
 
+/** Every method that sends SQL: what a client may not do freely before its database is checked. */
+const SENDS = new Set<PropertyKey>([ONE, ...LISTS, 'executeMultiple', 'transaction', 'sync']);
+
+/** Whether a call only reads: one SELECT, or a list of them. */
+function reads(key: PropertyKey, statement: unknown): boolean {
+  if (key !== ONE && key !== 'batch') return false;
+  const statements = key === ONE ? [statement] : (statement as unknown[]);
+  return statements.every((one) => /^\s*select\b/i.test(statementSql(one)));
+}
+
 /**
- * Opens the database the environment names and checks its record. A
- * database that isn't this deployment's is closed again and refused, as is
- * a deployment with no database configured.
+ * The client, answering nothing until `checked` passes. A read is sent beside the check, so a cold
+ * start doesn't wait twice. Anything else waits, as a write to the wrong database stays written.
  */
-export async function openChecked(env: Env): Promise<LibSQLDatabase> {
+export function gatedClient<T extends object>(target: T, checked: Promise<void>): T {
+  return new Proxy(target, {
+    get(object, key) {
+      const value: unknown = Reflect.get(object, key, object);
+      if (typeof value !== 'function') return value;
+      if (!SENDS.has(key)) return value.bind(object);
+      return async (...args: unknown[]): Promise<unknown> => {
+        const send = async (): Promise<unknown> => Reflect.apply(value, object, args);
+        if (!reads(key, args[0])) {
+          await checked;
+          return send();
+        }
+        const sent = send();
+        // A refused check outranks whatever the read met.
+        sent.catch(() => {});
+        await checked;
+        return sent;
+      };
+    },
+  });
+}
+
+/**
+ * Opens the database the environment names and starts checking its record,
+ * which every answer waits on. A database that isn't this deployment's is
+ * closed again, and `refused` told. A deployment with none configured throws.
+ */
+function openGated(env: Env, refused: () => void): LibSQLDatabase {
   const conn = connection(env);
   if (!conn) throw new Error('no database configured: set TURSO_DATABASE_URL (and TURSO_AUTH_TOKEN)');
-  const { db, client } = open(conn, tracedClient);
-  try {
-    await phase('db.check', async () => checkEnvironment(await recordedEnvironment(db), deployEnvironment(env)));
-  } catch (err) {
-    client.close();
-    throw err;
-  }
+  let checked!: Promise<void>;
+  const { db } = open(conn, (raw) => {
+    const client = tracedClient(raw);
+    checked = phase('db.check', async () =>
+      checkEnvironment(await recordedEnvironment(drizzle(client)), deployEnvironment(env)),
+    ).catch((err: unknown) => {
+      client.close();
+      refused();
+      throw err;
+    });
+    // Whoever queries gets the refusal; nothing else is waiting for it.
+    checked.catch(() => {});
+    return gatedClient(client, checked);
+  });
   return db;
 }
 
 let opened: Promise<LibSQLDatabase> | undefined;
 
 /**
- * This instance's database, opened and checked on first use. A failed or refused open retries
- * next request.
+ * This instance's database, opened on first use and checked against its environment before it
+ * answers. A failed open or a refused check starts afresh next request.
  */
 export function database(env: Env = process.env): Promise<LibSQLDatabase> {
-  opened ??= phase('db-open', () => openChecked(env)).catch((err: unknown) => {
+  const forget = () => {
     opened = undefined;
+  };
+  opened ??= phase('db-open', () => openGated(env, forget)).catch((err: unknown) => {
+    forget();
     throw err;
   });
   return opened;

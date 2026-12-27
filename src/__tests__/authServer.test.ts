@@ -15,7 +15,7 @@ import {
   type Auth,
   type Env,
 } from '../../api/_auth';
-import { authAccount, authPasskey, authSession, authUser } from '../../api/_db/schema';
+import { authAccount, authPasskey, authSession, authUser, meta } from '../../api/_db/schema';
 import { testDb, type TestDb } from './helpers/testDb';
 
 // Better Auth (api/_auth.ts) on a migrated database: migration tables
@@ -593,5 +593,17 @@ describe("the deployment's Better Auth", () => {
     expect(await deployedAuth()).toBe(made);
     const ok = await made.handler(new Request('http://localhost:5173/api/auth/ok'));
     expect(await ok.json()).toEqual({ ok: true });
+  });
+
+  it('is made again over a new database once a check has failed', async () => {
+    const { path, db } = await deployment(PRODUCTION);
+    await db.db.insert(meta).values({ key: 'environment', value: 'production' });
+    const env = { ...SECRETS, DEV_DB_PATH: path };
+    // A fresh instance: the tests above have left one over a database that passed.
+    vi.resetModules();
+    const { auth: fresh } = await import('../../api/_auth');
+    const refused = await fresh(env);
+    // The refusal lands after the database is handed out.
+    await vi.waitFor(async () => expect(await fresh(env)).not.toBe(refused));
   });
 });
