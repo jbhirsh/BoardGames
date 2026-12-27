@@ -150,10 +150,10 @@ jobs:
           probe "votes" '"counts"' -X POST "$TARGET_URL/api/graphql" \
             -H 'Content-Type: application/json' \
             -d '{"query":"query Smoke { wishlistVotes(ids: [\"smoke-probe\"]) { counts { id count } } }"}' || fail=1
-          # The games answer also names one rulebook file in storage. Its headers alone are read, as a download
-          # would spend the store's transfer allowance. A paused store fails here, and no header carries the secret.
+          # An empty collection still answers, so one game is required. One rulebook file's headers are read too.
+          # A download would spend the store's transfer, and the file request carries no secret.
           games_query='query%20Games%20%7B%20games%20%7B%20wishlist%20%7B%20id%20%7D%20collection%20%7B%20id%20rulebooks%20%7B%20url%20%7D%20%7D%20%7D%20%7D'
-          if probe "games" '"wishlist"' -H 'x-graphql-yoga-csrf: 1' \
+          if probe "games" '"collection":\[{' -H 'x-graphql-yoga-csrf: 1' \
             "$TARGET_URL/api/graphql?operationName=Games&query=$games_query"; then
             pdf=$(grep -o '"url":"https://[^/"]*\.public\.blob\.vercel-storage\.com/[^"]*\.pdf"' body.txt | head -n 1 | cut -d '"' -f 4)
             if [ -z "$pdf" ]; then

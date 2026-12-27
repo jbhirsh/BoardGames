@@ -82,6 +82,12 @@ describe('the deployment smoke test', () => {
     expect(toStore[0]!.join(' ')).not.toContain('bypass-secret');
   });
 
+  it('fails on an empty collection', () => {
+    const { status, output } = smoke({ games: { data: { games: { wishlist: [], collection: [] } } } });
+    expect(status).toBe(1);
+    expect(output).toContain('games smoke test failed');
+  });
+
   it('asks a games query the schema accepts', () => {
     const url = new URL(
       smoke()
