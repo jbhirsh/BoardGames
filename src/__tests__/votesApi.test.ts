@@ -1,9 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { eq } from 'drizzle-orm';
-import { games, votes } from '../../api/_db/schema';
+import { votes } from '../../api/_db/schema';
 import { castVote } from '../../api/_resolvers/votes';
-import { meanwhile } from './helpers/meanwhile';
 import { refusing, testApi, type TestApi } from './helpers/api';
 import { curated, seed } from './helpers/rows';
 
@@ -154,21 +152,15 @@ describe('castVote on its own', () => {
     }
   });
 
-  it('counts a vote that was written even when its game leaves the wishlist right after', async () => {
+  it('writes, checks the game and counts in one batch', async () => {
     const a = await api();
     const db = await a.db();
-    let selects = 0;
-    // The game's read, then the insert, then (the second select) the count: the game is moved in between.
-    const moving = meanwhile(db, 'select', async () => {
-      if (++selects === 2) await db.update(games).set({ status: 'removed' }).where(eq(games.id, 'seti'));
-    });
-    expect(await castVote(moving, { itemId: 'seti', anonId: ANON, vote: 1 })).toEqual({
+    const batch = vi.spyOn(db, 'batch');
+    expect(await castVote(db, { itemId: 'seti', anonId: ANON, vote: 1 })).toEqual({
       itemId: 'seti',
       count: 1,
       myVote: 1,
     });
-    // The race did happen: the move ran between the insert and the count.
-    expect(selects).toBe(2);
-    expect((await db.select().from(games).where(eq(games.id, 'seti')))[0]?.status).toBe('removed');
+    expect(batch).toHaveBeenCalledTimes(1);
   });
 });

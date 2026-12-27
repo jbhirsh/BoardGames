@@ -8,7 +8,6 @@ vi.mock('../../api/_lib/sentry.js', async (importActual) => ({
   reportError: vi.fn(async () => {}),
 }));
 import { eq } from 'drizzle-orm';
-import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import {
   bggInfo,
   fillInRuns,
@@ -32,7 +31,7 @@ import { removeGame } from '../../api/_resolvers/removal';
 import { castVote } from '../../api/_resolvers/votes';
 import { decideSuggestion, openEmailed, previewEmailed, type SuggestionsDeps } from '../../api/_resolvers/suggestions';
 import { OWNER_COOKIE, testApi } from './helpers/api';
-import { meanwhile } from './helpers/meanwhile';
+import { beforeBatch } from './helpers/meanwhile';
 import { curated, pendingRow, seed } from './helpers/rows';
 import { testDb, type TestDb } from './helpers/testDb';
 
@@ -413,15 +412,9 @@ describe('removeGame', () => {
     await shelf('arriving');
     const before = await left();
     // It arrives between the read and the delete.
-    const moving = new Proxy(db.db, {
-      get(target, key, receiver: unknown) {
-        if (key !== 'batch') return Reflect.get(target, key, receiver) as unknown;
-        return async (...args: Parameters<LibSQLDatabase['batch']>) => {
-          await target.update(games).set({ status: 'owned' }).where(eq(games.id, 'seti'));
-          return target.batch(...args);
-        };
-      },
-    });
+    const moving = beforeBatch(db.db, 2, () =>
+      db.db.update(games).set({ status: 'owned' }).where(eq(games.id, 'seti')),
+    );
     const files = fakeFiles();
     expect(await refusal(removeGame(deps({ db: async () => moving, files }), 'seti'))).toEqual([
       409,
@@ -480,8 +473,8 @@ describe('a vote cast while its game is removed', () => {
   it('is a 404, writing nothing, rather than breaking the votes foreign key', async () => {
     await shelf('wanted');
     expect(await castVote(db.db, { itemId: 'seti', anonId: 'browser-cccc', vote: 1 })).toMatchObject({ count: 3 });
-    // Removed between the vote's read of the game and its insert.
-    const removing = meanwhile(db.db, 'insert', () => removeGame(deps(), 'seti'));
+    // Removed as the vote is sent.
+    const removing = beforeBatch(db.db, 1, () => removeGame(deps(), 'seti'));
     expect(await refusal(castVote(removing, { itemId: 'seti', anonId: 'browser-dddd', vote: 1 }))).toEqual([
       404,
       'unknown itemId',
@@ -531,15 +524,9 @@ describe('removing a game with a fill-in run (#391, #503)', () => {
   it('keeps the run’s row and PDF when another tap moved the game first', async () => {
     await shelf();
     const files = fakeFiles([SETI_PDF]);
-    const moving = new Proxy(db.db, {
-      get(target, key) {
-        if (key !== 'batch') return Reflect.get(target, key) as unknown;
-        return async (...args: Parameters<typeof target.batch>) => {
-          await target.update(games).set({ status: 'arriving' }).where(eq(games.id, 'seti'));
-          return target.batch(...args);
-        };
-      },
-    });
+    const moving = beforeBatch(db.db, 2, () =>
+      db.db.update(games).set({ status: 'arriving' }).where(eq(games.id, 'seti')),
+    );
     await refusal(removeGame(deps({ db: async () => moving, files }), 'seti'));
     expect(files.del).not.toHaveBeenCalled();
     expect((await left()).runs).toEqual(['azul', 'seti']);

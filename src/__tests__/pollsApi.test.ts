@@ -10,6 +10,7 @@ import {
   type PollsDeps,
 } from '../../api/_resolvers/polls';
 import type { LookupResult, PollSearchResult } from '../../api/_lib/bgg';
+import { beforeBatch } from './helpers/meanwhile';
 import { OWNER_COOKIE, testApi, type TestApi } from './helpers/api';
 import { curated, seed } from './helpers/rows';
 
@@ -386,7 +387,8 @@ describe('the resolvers, handed what the schema would never let through', () => 
     const { a, deps } = await direct();
     await openPoll(a, { id: '1234567890123456' });
     await openPoll(a, { id: '0123456789ABCDEF' });
-    for (const id of [bad(1234567890123456), '0123456789ABCDEF', null, undefined])
+    const lookalike = bad({ toString: () => '1234567890123456' });
+    for (const id of [bad(1234567890123456), lookalike, '0123456789ABCDEF', null, undefined])
       await expect(readPoll(deps, id, null)).rejects.toEqual(refused(404, CLOSED));
     expect((await readPoll(deps, '1234567890123456', null)).id).toBe('1234567890123456');
   });
@@ -460,26 +462,9 @@ describe('the resolvers, handed what the schema would never let through', () => 
     const { a, deps } = await direct();
     await openPoll(a);
     const real = await a.db();
-    // Closes as the ballot's games are read. Later clock reads are earlier, so only the write notices.
-    const tampered = Object.create(real, {
-      select: {
-        value: (fields: Record<string, unknown>) => {
-          const query = real.select(fields as never);
-          if (!('key' in fields)) return query;
-          return {
-            from: () => ({
-              where: async (cond: never) => {
-                const rows = await query.from(pollGames).where(cond);
-                await real.update(polls).set({ closesAt: 5000 });
-                return rows;
-              },
-            }),
-          };
-        },
-      },
-    }) as typeof real;
-    const clock = [5000, 1000];
-    const racing: PollsDeps = { ...deps, db: async () => tampered, now: () => clock.shift() ?? 1000 };
+    // Closes between the ballot's reads and its write.
+    const closing = beforeBatch(real, 2, () => real.update(polls).set({ closesAt: 1000 }));
+    const racing: PollsDeps = { ...deps, db: async () => closing, now: () => 1000 };
     await expect(setBallot(racing, { pollId: POLL, voterId: ANON, name: 'Sam', picks: ['azul'] })).rejects.toEqual(
       refused(404, CLOSED),
     );

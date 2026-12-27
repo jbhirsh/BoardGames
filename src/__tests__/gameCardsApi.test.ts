@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import seed from '../../test-fixtures/game-room.fixture.json';
 import type { CollectionGame } from '../../api/_db/collectionRules';
 import { MAX_CARD_CHARS } from '../../api/_resolvers/gameCards';
+import { rulebooks } from '../../api/_db/schema';
 import { OWNER_COOKIE, testApi, type TestApi } from './helpers/api';
 import { importCollection } from './helpers/importCollection';
 import { curated, seed as seedRows } from './helpers/rows';
@@ -70,6 +71,18 @@ describe('saveGameCard and gameCards', () => {
     await start();
     expect((await save('setup', json(SETUP), true, 'azul')).errors).toEqual([]);
     expect((await save('scoring', json(SCORING), true, '7-wonders')).errors).toEqual([]);
+  });
+
+  it('takes a card for a part that is only a rulebook tab', async () => {
+    await start();
+    const id = 'dungeon-crawler-carl-rpg-starter-set';
+    await (
+      await api.db()
+    )
+      .insert(rulebooks)
+      .values({ key: 'dcc-appendix', gameId: id, slug: 'appendix', label: 'Appendix', position: 9 });
+    const tab = { id, part: 'appendix', kind: 'setup', body: json(SETUP), approve: false };
+    expect((await asOwner(SAVE_PART, tab)).errors).toEqual([]);
   });
 
   it('refuses to approve a Dominion setup card that would drop its Kingdom step, and saves it as a draft', async () => {

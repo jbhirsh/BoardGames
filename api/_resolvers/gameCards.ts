@@ -2,7 +2,7 @@
 // save, discard and generate. One row per part and kind in `game_cards`. Visitors see only
 // approved cards (#575).
 
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { CARD_KINDS, gameCards, games, rulebooks, subGames } from '../_db/schema.js';
 import { WRITE_UP_PLACES, sourceOf } from '../_db/writeUpStore.js';
@@ -50,18 +50,23 @@ function kindOf(kind: unknown): (typeof CARD_KINDS)[number] {
   return found;
 }
 
-/** Whether `part` is one of the game's parts: a sub-game's slug or a rulebook tab's (plays.ts asks too). */
-export async function gameHasPart(db: LibSQLDatabase, gameId: string, part: string): Promise<boolean> {
-  const [sub] = await db
-    .select({ slug: subGames.slug })
-    .from(subGames)
-    .where(and(eq(subGames.gameId, gameId), eq(subGames.slug, part)));
-  if (sub) return true;
-  const [tab] = await db
-    .select({ key: rulebooks.key })
-    .from(rulebooks)
-    .where(and(eq(rulebooks.gameId, gameId), eq(rulebooks.slug, part)));
-  return tab !== undefined;
+/** The two reads that find `part` in a game: a sub-game's slug, or a rulebook tab's. */
+export const partReads = (db: LibSQLDatabase, gameId: string | SQL, part: string) =>
+  [
+    db
+      .select({ slug: subGames.slug })
+      .from(subGames)
+      .where(and(eq(subGames.gameId, gameId), eq(subGames.slug, part))),
+    db
+      .select({ key: rulebooks.key })
+      .from(rulebooks)
+      .where(and(eq(rulebooks.gameId, gameId), eq(rulebooks.slug, part))),
+  ] as const;
+
+/** Whether `part` is one of the game's parts. */
+async function gameHasPart(db: LibSQLDatabase, gameId: string, part: string): Promise<boolean> {
+  const [subs, tabs] = await db.batch(partReads(db, gameId, part));
+  return subs.length > 0 || tabs.length > 0;
 }
 
 /** The game's part (itself, a sub-game or a tab), else INVALID_CARD. */

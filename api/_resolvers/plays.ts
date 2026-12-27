@@ -3,13 +3,13 @@
 // remembered, so the queue drops unsent saves on Undo. The page also drops a queued
 // play refused NO_GAME or NOT_IN_COLLECTION, as it can never save.
 
-import { desc, eq, inArray, type SQL } from 'drizzle-orm';
+import { desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type { z } from 'zod';
 import { games, playPlayers, plays } from '../_db/schema.js';
 import { playPlayerRow, playRow } from '../_db/validation.js';
 import { ApiError } from './errors.js';
-import { gameHasPart } from './gameCards.js';
+import { partReads } from './gameCards.js';
 
 export interface PlaysDeps {
   db: () => Promise<LibSQLDatabase>;
@@ -95,40 +95,43 @@ function checkWinner(group: string | null | undefined, players: readonly { won: 
   if (group !== 'coop' && !players.some((p) => p.won)) throw refused('A play has at least one winner');
 }
 
-/** The collection game `id` names, or NO_GAME or NOT_IN_COLLECTION. */
-async function collectionGame(
-  db: LibSQLDatabase,
-  id: string,
-): Promise<{ id: string; name: string; group: string | null }> {
-  const [game] = await db
-    .select({ id: games.id, name: games.name, status: games.status, group: games.collectionGroup })
-    .from(games)
-    .where(eq(games.id, id));
+/** The collection game found for a play, or NO_GAME or NOT_IN_COLLECTION. */
+function checkedShelf<T extends { name: string; status: string }>(game: T | undefined): asserts game is T {
   if (!game || game.status === 'removed')
     throw new ApiError(404, 'That game isn’t on the site now.', { code: 'NO_GAME' });
   if (game.status !== 'owned')
     throw new ApiError(409, `${game.name} isn’t in the collection, so it can’t be logged.`, {
       code: 'NOT_IN_COLLECTION',
     });
-  return game;
 }
 
-/** INVALID_PLAY unless `part` is '' or one of the game's parts. */
-async function checkPart(db: LibSQLDatabase, gameId: string, part: string): Promise<void> {
-  if (part !== '' && !(await gameHasPart(db, gameId, part))) throw refused('The game has no such part');
+const shelfRead = (db: LibSQLDatabase, id: string) =>
+  db
+    .select({ id: games.id, name: games.name, status: games.status, group: games.collectionGroup })
+    .from(games)
+    .where(eq(games.id, id));
+
+/** INVALID_PLAY unless `part` is '' or `partReads` found it. */
+function checkPart(part: string, subs: unknown[], tabs: unknown[]): void {
+  if (part !== '' && subs.length === 0 && tabs.length === 0) throw refused('The game has no such part');
 }
 
-/** The plays of `rows` with players in order, read by the same filter `which`, not a bound id per play. */
-async function answers(
-  db: LibSQLDatabase,
-  rows: (typeof plays.$inferSelect)[],
-  which: SQL | undefined,
-): Promise<PlayAnswer[]> {
-  const players = await db
-    .select()
-    .from(playPlayers)
-    .where(inArray(playPlayers.playId, db.select({ id: plays.id }).from(plays).where(which)))
-    .orderBy(playPlayers.playId, playPlayers.position);
+/**
+ * The reads of the plays `which` picks and their players. The players are read by the same filter,
+ * not a bound id per play.
+ */
+const playReads = (db: LibSQLDatabase, which: SQL | undefined) =>
+  [
+    db.select().from(plays).where(which).orderBy(desc(plays.playedOn), desc(plays.createdAt)),
+    db
+      .select()
+      .from(playPlayers)
+      .where(inArray(playPlayers.playId, db.select({ id: plays.id }).from(plays).where(which)))
+      .orderBy(playPlayers.playId, playPlayers.position),
+  ] as const;
+
+/** The plays `playReads` read, with players in order. */
+function answers(rows: (typeof plays.$inferSelect)[], players: (typeof playPlayers.$inferSelect)[]): PlayAnswer[] {
   const byPlay = new Map<string, PlayAnswer['players']>();
   for (const p of players) {
     const list = byPlay.get(p.playId) ?? [];
@@ -155,16 +158,13 @@ const answerOf = (
 
 /** One play by its id, or undefined. */
 async function playById(db: LibSQLDatabase, id: string): Promise<PlayAnswer | undefined> {
-  const which = eq(plays.id, id);
-  return (await answers(db, await db.select().from(plays).where(which), which))[0];
+  return answers(...(await db.batch(playReads(db, eq(plays.id, id)))))[0];
 }
 
 /** The plays of one game, or of every game, newest first. */
 export async function listPlays(deps: PlaysDeps, gameId?: string | null): Promise<PlayAnswer[]> {
   const db = await deps.db();
-  const which = gameId == null ? undefined : eq(plays.gameId, gameId);
-  const rows = await db.select().from(plays).where(which).orderBy(desc(plays.playedOn), desc(plays.createdAt));
-  return answers(db, rows, which);
+  return answers(...(await db.batch(playReads(db, gameId == null ? undefined : eq(plays.gameId, gameId)))));
 }
 
 /** Saves a play once by its id, answering the one saved. */
@@ -172,11 +172,17 @@ export async function logPlay(deps: PlaysDeps, play: PlayInput): Promise<PlayAns
   const db = await deps.db();
   const now = (deps.now ?? Date.now)();
   const { row, players } = rowsOf(play, now, now);
-  const saved = await playById(db, row.id);
+  // Everything the checks need, in one call.
+  const [rows, theirs, [game], subs, tabs] = await db.batch([
+    ...playReads(db, eq(plays.id, row.id)),
+    shelfRead(db, row.gameId),
+    ...partReads(db, row.gameId, row.part),
+  ]);
+  const [saved] = answers(rows, theirs);
   if (saved) return saved;
-  const game = await collectionGame(db, row.gameId);
+  checkedShelf(game);
   checkWinner(game.group, players);
-  await checkPart(db, row.gameId, row.part);
+  checkPart(row.part, subs, tabs);
   try {
     await db.batch([db.insert(plays).values(row), db.insert(playPlayers).values(players)]);
   } catch (err) {
@@ -184,7 +190,7 @@ export async function logPlay(deps: PlaysDeps, play: PlayInput): Promise<PlayAns
     const first = await playById(db, row.id);
     if (first) return first;
     // A game removed meanwhile fails on its foreign key: NO_GAME, so a queued play is dropped.
-    await collectionGame(db, row.gameId);
+    checkedShelf((await shelfRead(db, row.gameId))[0]);
     throw err;
   }
   return answerOf(row, players);
@@ -195,7 +201,14 @@ export async function editPlay(deps: PlaysDeps, edit: PlayEdit): Promise<PlayAns
   const db = await deps.db();
   const now = (deps.now ?? Date.now)();
   const gone = () => new ApiError(404, 'That play isn’t in the log now.', { code: 'NO_PLAY' });
-  const saved = await playById(db, edit.id);
+  const theGame = sql`(SELECT ${plays.gameId} FROM ${plays} WHERE ${plays.id} = ${edit.id})`;
+  // The game may have left the collection since, so its group is read whatever its status.
+  const [rows, theirs, [game], subs, tabs] = await db.batch([
+    ...playReads(db, eq(plays.id, edit.id)),
+    db.select({ group: games.collectionGroup }).from(games).where(eq(games.id, theGame)),
+    ...partReads(db, theGame, edit.part ?? ''),
+  ]);
+  const [saved] = answers(rows, theirs);
   if (!saved) throw gone();
   const { row, players } = rowsOf(
     {
@@ -207,10 +220,8 @@ export async function editPlay(deps: PlaysDeps, edit: PlayEdit): Promise<PlayAns
     saved.createdAt,
     now,
   );
-  // The game may have left the collection since, so its group is read whatever its status.
-  const [game] = await db.select({ group: games.collectionGroup }).from(games).where(eq(games.id, saved.gameId));
   checkWinner(game.group, players);
-  await checkPart(db, saved.gameId, row.part);
+  checkPart(row.part, subs, tabs);
   try {
     await db.batch([
       db
