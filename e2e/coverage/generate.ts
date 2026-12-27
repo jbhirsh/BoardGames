@@ -1,18 +1,20 @@
-// Generated shots (ci#317): a shot of everything the crawl finds, in each project and theme.
-// Synced into each app and run by `coverage.spec.ts` (ci#400).
+// Generated shots (ci#317): everything the crawl finds, in each project and theme. Synced into each
+// app and run by `coverage.spec.ts`.
 //
 // - A shot that can't be taken goes to `offered-<worker>.json`, for compare.ts. Check findings are
 //   returned, so every shot is written first.
-// - Each run crawls the whole app. `VISUAL_CRAWL_SLICE` ("1/2") divides only the shots and checks.
+// - `VISUAL_CRAWL_SLICE` ("1/2") divides the shots and checks, not the crawl.
+// - Runs can share one crawl (`sharedOf`): one searches, and the others fail without its file.
 // - `retrace` replays failed screens with recording on.
 
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import { crawl, onPages, replay } from './crawl.ts';
 import { shotName } from './keys.ts';
 import type { Owner } from './owner.ts';
-import type { Offered, Page, Seams } from './crawl.ts';
+import type { Crawl, Offered, Page, Seams } from './crawl.ts';
 import { SIDE, SHOTS, isOwn, ownPngs, partsNow, pngsSince, writeLine } from './record.ts';
 
 /** One GraphQL answer the visual run's stubs gave: the operation as sent and the `data` it returned (fixture.ts reads them). */
@@ -194,10 +196,10 @@ class Hung extends Error {}
  * Replays each failed screen with tracing on, and attaches the trace as `trace`, which the HTML
  * report opens. It says what each replay found. It never throws: the failure is already the test's.
  */
-async function retraceAll<T>(
-  page: Recorded,
+async function retraceAll<T, R extends Recorded>(
+  page: () => Promise<R>,
   failures: readonly Failure<T>[],
-  run: (failure: Failure<T>) => Promise<string>,
+  run: (failure: Failure<T>, on: R) => Promise<string>,
   info: Traced,
   limit: number,
 ): Promise<void> {
@@ -208,10 +210,12 @@ async function retraceAll<T>(
     let outcome: string;
     let hung = false;
     try {
-      const { tracing } = page.context();
+      // Asked each time: a crash in one replay leaves the next a new page, and its context.
+      const on = await page();
+      const { tracing } = on.context();
       await tracing.start({ screenshots: true, snapshots: true });
       try {
-        const again = await within(limit, run(failure));
+        const again = await within(limit, run(failure, on));
         outcome = !again
           ? 'the replay did not reproduce the failure, so its trace shows a screen that passed'
           : again === found
@@ -301,6 +305,23 @@ export function registerOnce(page: Scripted): void {
   };
 }
 
+/** The event of a Playwright page whose browser process died. */
+export interface Crashing {
+  on(event: 'crash', cb: () => void): void;
+}
+
+/**
+ * An error in a few lines: up to five above Playwright's call log, then its last three.
+ * The log's end says what a click was stuck on. An `expect` names its cause above it.
+ */
+export function reasonOf(error: unknown): string {
+  const text = stripVTControlCharacters(String(error instanceof Error ? error.message : error));
+  const [head, ...log] = text.split(/^\s*Call log:\s*$/m);
+  const lines = (part: string) => part.split('\n').filter((line) => line.trim());
+  const tail = lines(log.join('\n')).slice(-3);
+  return [...lines(head!).slice(0, 5), ...tail].map((line) => line.trim().slice(0, 300)).join('\n');
+}
+
 /** The one call of a Playwright page's mouse a shared run makes. */
 export interface Pointed {
   mouse: { move(x: number, y: number): Promise<void> };
@@ -329,10 +350,41 @@ export function inSlice(key: string, slice: Slice | undefined): boolean {
   return createHash('sha256').update(key).digest().readUInt32BE() % slice.of === slice.index - 1;
 }
 
+/** One crawl shared by the runs of one project: the file this run writes (`search`) or reads (`found`). */
+export type Shared = { search: string } | { found: string };
+
+/** The `Shared` that `VISUAL_CRAWL_SEARCH` or `VISUAL_CRAWL_FOUND` names. Unset or empty, the run crawls for itself. */
+export function sharedOf(env: Readonly<Record<string, string | undefined>>): Shared | undefined {
+  const { VISUAL_CRAWL_SEARCH: search, VISUAL_CRAWL_FOUND: found } = env;
+  if (search && found) throw new Error('set VISUAL_CRAWL_SEARCH or VISUAL_CRAWL_FOUND, not both');
+  if (search) return { search };
+  return found ? { found } : undefined;
+}
+
+/** What a search leaves: the crawl's result and the answers its pages were given, for one project. */
+type Searched = Crawl & { project: string; answers: Answer[] };
+
+/** The search in `file`. It refuses a missing, empty or other project's one, so no screen goes unshot. */
+function searchedIn(file: string, project: string): Searched {
+  let read: Partial<Searched> | null;
+  try {
+    read = JSON.parse(readFileSync(file, 'utf8')) as Partial<Searched> | null;
+  } catch (error) {
+    throw new Error(`no search to shoot from at ${file}: ${reasonOf(error)}`, { cause: error });
+  }
+  if (read?.project !== project) {
+    throw new Error(`the search at ${file} is for '${read?.project}', and this run is '${project}'`);
+  }
+  const { offered, skipped, capped, answers } = read;
+  if (!offered?.length || !skipped || !capped || !answers) throw new Error(`the search at ${file} is not whole`);
+  return read as Searched;
+}
+
 /**
  * Crawls, then shoots and checks every offered key of `slice`, in every theme.
  *
- * `suffix` follows a shot's name (`suffixOf`), `base` is the app's root and `slice` this run's share.
+ * `suffix` follows a shot's name (`suffixOf`), `base` is the app's root. A search (`shared`) stops
+ * after its crawl.
  */
 export async function generate<P extends Page & { url(): string }>(
   page: P,
@@ -343,6 +395,7 @@ export async function generate<P extends Page & { url(): string }>(
   base = '.',
   checks: readonly Check<P>[] = [],
   slice?: Slice,
+  shared?: Shared,
 ): Promise<{
   offered: Offered[];
   failed: Record<string, string>;
@@ -350,14 +403,34 @@ export async function generate<P extends Page & { url(): string }>(
   /** replays the screens that failed the test, with a trace of each; does nothing when none did */
   retrace: (info: Traced, limit?: number) => Promise<void>;
 }> {
+  // Read before any page opens: a missing search fails at once.
+  const searched = shared && 'found' in shared ? searchedIn(shared.found, suffix) : undefined;
   const pages = [page];
   while (adapter.another && pages.length < PAGES) pages.push(await adapter.another(page));
   // Her answers are not the app's fixture, so the check reads a visitor's alone, until the next load.
   const hers = new WeakSet<object>();
-  const answered = pages.map((p) => {
+  const record = (p: P) => {
     registerOnce(p as unknown as Scripted);
     return recordAnswers(p as unknown as Parameters<typeof recordAnswers>[0], () => !hers.has(p));
-  });
+  };
+  const answered = pages.map(record);
+  /** Pages whose browser process died: a call on one can hang for good, as `mouse.move` did. */
+  const crashed = new WeakSet<object>();
+  const deaths = new WeakMap<object, Promise<never>>();
+  const listen = (p: P) => {
+    const death = new Promise<never>((_, reject) => {
+      (p as unknown as Crashing).on('crash', () => {
+        crashed.add(p);
+        reject(new Error('the page crashed'));
+      });
+    });
+    // A page can crash with nothing running on it.
+    death.catch(() => undefined);
+    deaths.set(p, death);
+  };
+  /** `work` on `p`, given up once `p` crashes: WebKit never ends a mouse or key call a crash cuts off. */
+  const alive = <T>(p: P, work: Promise<T>): Promise<T> => Promise.race([work, deaths.get(p)!]);
+  pages.forEach(listen);
   const prepare = (p: Page, theme: (typeof adapter.themes)[number]) => {
     hers.delete(p);
     return adapter.prepare(p as P, theme);
@@ -371,14 +444,25 @@ export async function generate<P extends Page & { url(): string }>(
     settled: (p) => adapter.owner!.settled(p as P),
     paths: adapter.owner.paths,
   };
-  const found = await crawl(page, origin, {
-    owner,
-    prepare: (p) => prepare(p, adapter.themes[0]),
-    ready: (p) => adapter.ready(p as P),
-    saved: adapter.saved,
-    everyPage: adapter.everyPage,
-    more: pages.slice(1),
-  });
+  const found =
+    searched ??
+    (await crawl(page, origin, {
+      owner,
+      prepare: (p) => prepare(p, adapter.themes[0]),
+      ready: (p) => adapter.ready(p as P),
+      saved: adapter.saved,
+      everyPage: adapter.everyPage,
+      more: pages.slice(1),
+    }));
+  /** What the crawl's pages and the shots' were answered, the search's included. */
+  const answersNow = async () => merged([searched?.answers ?? [], ...(await Promise.all(answered.map((a) => a())))]);
+  if (shared && 'search' in shared) {
+    const left: Searched = { project: suffix, ...found, answers: await answersNow() };
+    mkdirSync(path.dirname(shared.search), { recursive: true });
+    writeFileSync(shared.search, JSON.stringify(left));
+    console.log(`search: ${found.offered.length} screen(s) found`);
+    return { offered: found.offered, failed: {}, broken: {}, retrace: async () => undefined };
+  }
   const failed: Record<string, string> = {};
   const broken: Record<string, string> = {};
   const share = found.offered.filter((o) => inSlice(o.key, slice));
@@ -401,7 +485,7 @@ export async function generate<P extends Page & { url(): string }>(
   /** Loads the screen afresh and clicks through to it. */
   const open = async (on: P, theme: (typeof adapter.themes)[number], o: Offered) => {
     // A reload keeps the last click's pointer, which differs by slice and page: hover from the corner.
-    if (slice || pages.length > 1) await (on as unknown as Pointed).mouse.move(0, 0);
+    if (slice || searched || pages.length > 1) await (on as unknown as Pointed).mouse.move(0, 0);
     const seams: Seams = {
       prepare: (p) => prepare(p, theme),
       // Each click waits for the page to be ready, as the crawl's did: a control can be inert before.
@@ -414,9 +498,23 @@ export async function generate<P extends Page & { url(): string }>(
   };
   const checkShot = (on: P, name: string, theme: string) =>
     check(on, name, checks, theme === adapter.themes[0], theme === adapter.themes.at(-1));
-  await onPages(pages, [...shots.entries()], async (on, [i, shot]) => {
+  /** The page standing in for one that crashed, by the crashed run's first page. */
+  const standIns = new Map<P, P>();
+  /** The page `slot`'s shots use: a new one once the last has crashed. */
+  const pageFor = async (slot: P): Promise<P> => {
+    const on = standIns.get(slot) ?? slot;
+    if (!crashed.has(on)) return on;
+    if (!adapter.another) throw new Error('the page crashed, and the app offers no other');
+    const next = await adapter.another(page);
+    answered.push(record(next));
+    listen(next);
+    for (const c of checks) c.watch?.(next);
+    standIns.set(slot, next);
+    return next;
+  };
+  /** Shoots and checks one screen on `on`; returns what writes its result, so a crash can drop it. */
+  const take = async (on: P, shot: (typeof shots)[number]): Promise<() => void> => {
     const { theme, o } = shot;
-    console.log(`shot ${++count} of ${total}${project && ` (${project})`}`);
     const name = shotName(o.key, theme);
     const since = Date.now();
     // Other pages add to the same list, so a neighbour may be replayed too. The replays tell.
@@ -428,13 +526,14 @@ export async function generate<P extends Page & { url(): string }>(
       await open(on, theme, o);
       await adapter.shoot(on, name);
     } catch (error) {
-      const why = String(error instanceof Error ? error.message : error).slice(0, 300);
+      const why = reasonOf(error);
+      // A crashed page's attempt is shot again, so it says nothing of the screen.
+      if (!crashed.has(on)) console.log(`${name}: did not open: ${why}`);
       const astray = straysSince(before);
-      write(i, () => {
+      return () => {
         failed[o.key] = why;
         fail(astray);
-      });
-      return;
+      };
     }
     const taken = pngsSince(base, adapter.shots ?? SHOTS, since);
     const line = {
@@ -449,17 +548,34 @@ export async function generate<P extends Page & { url(): string }>(
     // Last, as a check may move the page: the next shot loads its own.
     const wrong = await checkShot(on, name, theme);
     const astray = straysSince(before);
-    write(i, () => {
+    return () => {
       writeLine(base, worker, line);
       if (wrong) broken[name] = wrong;
       fail([wrong, astray].filter(Boolean).join('\n'));
-    });
+    };
+  };
+  await onPages(pages, [...shots.entries()], async (slot, [i, shot]) => {
+    console.log(`shot ${++count} of ${total}${project && ` (${project})`}`);
+    const { theme, o } = shot;
+    const name = shotName(o.key, theme);
+    // Once more on a new page: a browser process that dies under a run is not the screen's failure.
+    for (let tries = 1; ; tries++) {
+      let on: P | undefined;
+      try {
+        on = await pageFor(slot);
+        const done = await alive(on, take(on, shot));
+        if (!crashed.has(on)) return write(i, done);
+      } catch (error) {
+        // No page to use: fail the screen rather than call a crashed one.
+        if (!on) return write(i, () => void (failed[o.key] = String(error).slice(0, 300)));
+        if (!crashed.has(on)) throw error;
+      }
+      console.log(`${name}: the page crashed${tries === 1 ? ', shooting it again on a new one' : ' again'}`);
+      if (tries === 2) return write(i, () => void (failed[o.key] = 'the page crashed twice'));
+    }
   });
   mkdirSync(path.join(base, SIDE), { recursive: true });
-  writeFileSync(
-    path.join(base, SIDE, `answers-${worker}.json`),
-    JSON.stringify({ answers: merged(await Promise.all(answered.map((a) => a()))) }),
-  );
+  writeFileSync(path.join(base, SIDE, `answers-${worker}.json`), JSON.stringify({ answers: await answersNow() }));
   writeFileSync(
     path.join(base, SIDE, `offered-${worker}.json`),
     JSON.stringify({
@@ -473,7 +589,7 @@ export async function generate<P extends Page & { url(): string }>(
       failed,
     }),
   );
-  const again = async ({ name, shot: { theme, o } }: Failure<(typeof shots)[number]>) => {
+  const replayed = async ({ name, shot: { theme, o } }: Failure<(typeof shots)[number]>, page: P) => {
     const before = strayed().length;
     await open(page, theme, o);
     // The shot settles animations. This takes the picture without writing over the shot's file.
@@ -482,7 +598,8 @@ export async function generate<P extends Page & { url(): string }>(
     const wrong = (await checkShot(page, `${name}-replay`, theme)).replaceAll(`${name}-replay`, name);
     return [wrong, straysSince(before)].filter(Boolean).join('\n');
   };
+  const again = (failure: Failure<(typeof shots)[number]>, on: P) => alive(on, replayed(failure, on));
   const retrace = async (info: Traced, limit = REPLAY_LIMIT_MS) =>
-    retraceAll(page as unknown as Recorded, failures, again, info, limit);
+    retraceAll(async () => (await pageFor(pages[0])) as P & Recorded, failures, again, info, limit);
   return { offered: found.offered, failed, broken, retrace };
 }
