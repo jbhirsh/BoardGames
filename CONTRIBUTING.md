@@ -24,48 +24,86 @@ source):
 - the rules assistant, wishlist and suggestions;
 - sign-in and monitoring.
 
-| Variable | Where | Purpose |
-| --- | --- | --- |
-| `VITE_SENTRY_DSN` | client | Sentry browser DSN (`VITE_`-prefixed to reach the browser) |
-| `SENTRY_DSN` | serverless | Sentry Node DSN |
-| `ANTHROPIC_API_KEY` | serverless | the Claude API key for the rules assistant, Sensitive, in Production and Preview (its spend: One-time setup) |
-| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | build and serverless | the deployment's Turso database and its token, set in Vercel per environment |
-| `BLOB_READ_WRITE_TOKEN` | serverless; the scripts; checked at build | the Blob store's token, set in Vercel for production and preview. `scripts/check-blob-env.ts` fails a build whose token is missing or misshapen. The API reads only the store's id from it, to name the files' public address |
-| `ANTHROPIC_FIND_API_KEY` | serverless, Production only | the key the Fill in button's rulebook Find, Approve and Suggest more run on (One-time setup). It is its own key (`boardgames-find`) in the boardgames workspace, apart from the chat's `ANTHROPIC_API_KEY`. Without it, or in a preview, the box says the run is only on the live site |
-| `TURSO_URL`, `TURSO_TOKEN` | local scripts (`.env.local`) | the database `index-files` and `box-art` write or read, whichever environment you name |
-| `DEV_DB_PATH` | local (optional) | a SQLite file used in place of Turso for development |
-| `SENTRY_AUTH_TOKEN` | build (optional) | Sentry source-map upload during `vite build` |
-| `BETTER_AUTH_SECRET` | serverless; checked at build | signs the session cookie; production's and preview's each their own |
-| `GOOGLE_CLIENT_ID` | serverless; checked at build | the Google OAuth client (Web application) |
-| `GOOGLE_CLIENT_SECRET` | serverless, production only; checked at build | its secret. Only production exchanges a code, for itself and for previews. A preview build that has it fails |
-| `OAUTH_PROXY_SECRET` | serverless; checked at build | the same value in production and every preview: previews sign in through production |
-| `RESEND_API_KEY` | serverless | Resend key for the suggestion emails; suggestions are refused until set |
-| `SUGGESTIONS_TO` | serverless; production's checked at build | address that gets approve and deny emails; the Google account that signs in as the owner |
-| `SUGGESTIONS_FROM` | serverless (optional) | sender; defaults to `The Game Room <onboarding@resend.dev>` |
-| `APP_URL` | serverless (optional) | origin for the emailed links; defaults to the production URL |
-| `BGG_API_TOKEN` | serverless | BoardGameGeek token. Without it suggestions still go through, with no details or art, and the owner is told why |
+- `VITE_SENTRY_DSN` (client): Sentry browser DSN (`VITE_`-prefixed to reach the browser).
+- `SENTRY_DSN` (serverless): Sentry Node DSN.
+- `ANTHROPIC_API_KEY` (serverless): the Claude API key for the rules assistant, Sensitive, in
+  Production and Preview (its spend: One-time setup).
+- `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` (build and serverless): the deployment's Turso database
+  and its token, set in Vercel per environment.
+- `BLOB_READ_WRITE_TOKEN` (serverless; the scripts; checked at build): the Blob store's token, set
+  in Vercel for production and preview. `scripts/check-blob-env.ts` fails a build whose token is
+  missing or misshapen. The API reads only the store's id from it, to name the files' public
+  address.
+- `ANTHROPIC_FIND_API_KEY` (serverless, Production only): the key the Fill in button's rulebook
+  Find, Approve and Suggest more run on (One-time setup). It is its own key (`boardgames-find`) in
+  the boardgames workspace, apart from the chat's `ANTHROPIC_API_KEY`. Without it, or in a preview,
+  the box says the run is only on the live site.
+- `TURSO_URL`, `TURSO_TOKEN` (local scripts, `.env.local`): the database `index-files` and
+  `box-art` write or read, whichever environment you name.
+- `DEV_DB_PATH` (local, optional): a SQLite file used in place of Turso for development.
+- `SENTRY_AUTH_TOKEN` (build, optional): Sentry source-map upload during `vite build`.
+- `BETTER_AUTH_SECRET` (serverless; checked at build): signs the session cookie; production's and
+  preview's each their own.
+- `GOOGLE_CLIENT_ID` (serverless; checked at build): the Google OAuth client (Web application).
+- `GOOGLE_CLIENT_SECRET` (serverless, production only; checked at build): its secret. Only
+  production exchanges a code, for itself and for previews. A preview build that has it fails.
+- `OAUTH_PROXY_SECRET` (serverless; checked at build): the same value in production and every
+  preview: previews sign in through production.
+- `RESEND_API_KEY` (serverless): Resend key for the suggestion emails; suggestions are refused until
+  set.
+- `SUGGESTIONS_TO` (serverless; production's checked at build): address that gets approve and deny emails.
+  It is also the Google account that signs in as the owner.
+- `SUGGESTIONS_FROM` (serverless, optional): sender; defaults to
+  `The Game Room <onboarding@resend.dev>`.
+- `APP_URL` (serverless, optional): origin for the emailed links; defaults to the production URL.
+- `BGG_API_TOKEN` (serverless): BoardGameGeek token. Without it suggestions still go through, with
+  no details or art, and the owner is told why.
 
 ## Commands
 
-| Command | What it does |
-| --- | --- |
-| `npm run dev` / `npm run preview` | the dev server / the production build, served locally |
-| `npm run build` | type-check, then build the app to `dist/` and the API to `api/_bundle/` |
-| `npm run typecheck` / `npm run typecov` | TypeScript 7 over every project / type coverage at 100% |
-| `npm run lint` / `npm run lint:fix` | ESLint (accessibility and Tailwind rules included) / its fixes |
-| `npm run format` | Prettier |
-| `npm run depcruise` | the import layering rules (`.dependency-cruiser.cjs`) |
-| `npm run codegen` | typed GraphQL documents into `src/gql/` |
-| `npm run db:generate` / `npm run db:migrate` | a migration in `drizzle/` / apply them to the development database |
-| `npx vitest run` | unit tests (`--coverage` for the per-file 80% gate) |
-| `npm run test:e2e` | build, serve on port 4174 and run the Playwright suite (`npx playwright test --project=phone` for one project) |
-| `npm run test:mutation` | StrykerJS over the whole scope; `npx stryker run --mutate <file>` while iterating, report in `reports/mutation/` |
-| `ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval` | the rules assistant against `eval/golden-set.json`, each entry once. These are real Claude calls: Sonnet answers, Sonnet judges. It reads the rules text from the preview database, and first checks the golden set's quotes are in it |
-| `ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval:write-up` | the write-up drafts (`api/_lib/writeUp.ts`) for five collection games. Sonnet judges each against the collection's own write-up, for grounding, house style and being a summary rather than the rules. It fails on any error. It also fails when fewer than 4 of the 5 are free of claims their sources don't support. It reports the drafts' latency |
-| `ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval:tools` | the tools Claude suggests (`api/_lib/toolIdeas.ts`) for four collection games, one with a score pad the site already has. Sonnet judges each for being useful to that game, buildable by the site and not already there. It fails on any error, or when fewer than 80% of its items are sound. An item is each tool suggested, and each game that got none. It reports the latency |
-| `npm run eval:cards` | the generated cards (`api/_lib/cardDraft.ts`). It drafts Scoring Rules and a Score Calculator for a few made-up games (`eval/cards/rulebooks.ts`). It drafts Setup for one game, with a sentence cut by a page break. It fails unless every game comes out as its rulebook says |
-| `npm run bench:cold` | the API's cold start: the cold phases' medians and the slowest imports. Run it under Node 24 as CI does (`npx -y node@24 scripts/bench-cold.ts` when yours differs). It runs `vercel build` offline, then jbhirsh/ci's `probe/node` from a clone of it beside this one, `../ci`. `CI_TOOLING_DIR` names another clone. Make the clone once with `git clone https://github.com/jbhirsh/ci ../ci`, and follow main with `git -C ../ci pull`. It refuses a `.vercel/` holding a real project link or an `.env.*` file; `bench.yml` runs it in CI |
-| `npm run pr-gif -- <scenario.ts>` | a scenario's before/after GIFs, into `pr-gif/`, to try one before pushing it. In Actions, `pr-gif.yml` (`PR / Record and Attach GIFs`) records each scenario a PR changes, and `pr-gif-attach.yml` attaches them to the PR. By hand, `pr-gif-manual.yml` records any scenario |
+- `npm run dev` / `npm run preview`: the dev server / the production build, served locally.
+- `npm run build`: type-check, then build the app to `dist/` and the API to `api/_bundle/`.
+- `npm run typecheck` / `npm run typecov`: TypeScript 7 over every project / type coverage at 100%.
+- `npm run lint` / `npm run lint:fix`: ESLint (accessibility and Tailwind rules included) / its
+  fixes.
+- `npm run format`: Prettier.
+- `npm run depcruise`: the import layering rules (`.dependency-cruiser.cjs`).
+- `npm run codegen`: typed GraphQL documents into `src/gql/`.
+- `npm run db:generate` / `npm run db:migrate`: a migration in `drizzle/` / apply them to the
+  development database.
+- `npx vitest run`: unit tests (`--coverage` for the per-file 80% gate).
+- `npm run test:e2e`: build, serve on port 4174 and run the Playwright suite
+  (`npx playwright test --project=phone` for one project).
+- `npm run test:mutation`: StrykerJS over the whole scope; `npx stryker run --mutate <file>` while
+  iterating, report in `reports/mutation/`.
+- `ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval`: the rules
+  assistant against `eval/golden-set.json`, each entry once. These are real Claude calls: Sonnet
+  answers, Sonnet judges. It reads the rules text from the preview database, and first checks the
+  golden set's quotes are in it.
+- `ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval:write-up`: the
+  write-up drafts (`api/_lib/writeUp.ts`) for five collection games. Sonnet judges each against the
+  collection's own write-up, for grounding, house style and being a summary rather than the rules.
+  It fails on any error. It also fails when fewer than 4 of the 5 are free of claims their sources
+  don't support. It reports the drafts' latency.
+- `ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval:tools`: the tools
+  Claude suggests (`api/_lib/toolIdeas.ts`) for four collection games, one with a score pad the site
+  already has. Sonnet judges each for being useful to that game, buildable by the site and not
+  already there. It fails on any error, or when fewer than 80% of its items are sound. An item is
+  each tool suggested, and each game that got none. It reports the latency.
+- `npm run eval:cards`: the generated cards (`api/_lib/cardDraft.ts`). It drafts Scoring Rules and a
+  Score Calculator for a few made-up games (`eval/cards/rulebooks.ts`). It drafts Setup for one
+  game, with a sentence cut by a page break. It fails unless every game comes out as its rulebook
+  says.
+- `npm run bench:cold`: the API's cold start: the cold phases' medians and the slowest imports. Run
+  it under Node 24 as CI does (`npx -y node@24 scripts/bench-cold.ts` when yours differs). It runs
+  `vercel build` offline, then jbhirsh/ci's `probe/node` from a clone of it beside this one,
+  `../ci`. `CI_TOOLING_DIR` names another clone. Make the clone once with
+  `git clone https://github.com/jbhirsh/ci ../ci`, and follow main with `git -C ../ci pull`. It
+  refuses a `.vercel/` holding a real project link or an `.env.*` file; `bench.yml` runs it in CI.
+- `npm run pr-gif -- <scenario.ts>`: a scenario's before/after GIFs, into `pr-gif/`, to try one
+  before pushing it. In Actions, `pr-gif.yml` (`PR / Record and Attach GIFs`) records each scenario
+  a PR changes, and `pr-gif-attach.yml` attaches them to the PR. By hand, `pr-gif-manual.yml`
+  records any scenario.
 
 The evals run on the Claude plan first, through Claude Code, so sign that in before a run. Once the
 plan is at its usage limit, they use the API and the key you gave. There, a run of the write-up or
@@ -84,17 +122,40 @@ tests.
 
 ## Required checks
 
-| Check (workflow) | What it runs |
-| --- | --- |
-| Lint, Test, Build and Audit (`ci.yml`, job `ci`) | commit messages, pins, writing, lint, Prettier, layering, type-check, type coverage, and drift in the GraphQL codegen and database migrations. Then unit tests with coverage (the axe suite included), unmeasured source files, build and `npm audit --omit=dev` (critical only) |
-| Claude Review (`claude-review.yml`) | jbhirsh/ci's AI review. It is skipped (and passes) on a draft at first. It reviews the draft once the other checks pass (`review-when-green.yml`), or with the `claude-review` label. It then runs on every push of a ready PR. This repo's guide is `.github/claude-review.md` |
-| StrykerJS (`mutation.yml`) | mutation testing of the lines a PR changed; the monthly full sweep (`mutation-sweep.yml`) isn't a PR check |
-| E2E Tests (Playwright) (`e2e.yml`) | the e2e suite in WebKit, on a desktop and an iPhone |
-| Visual Shots (Playwright) (`visual-shots.yml`) | the screenshots visual review compares, of every page on a desktop and an iPhone in both themes. It is a commit status, set by a run that E2E's first job starts. So the seven machines that take them show no rows on the PR. While they run, its description counts each part's progress. It also fails on a layout lint finding on a screen `e2e/visual.spec.ts` or `e2e/coverage/coverage.spec.ts` shoots. A desktop screen is held to every rule, but to none of the harder conditions (`e2e/layout-check.ts`) |
-| Answer-Quality Eval (`eval.yml`) | four evals, each when its own code changes. One is the rules assistant against the golden set. One is the write-up drafts against five games' sources (at least 4 of 5 grounded). One is the tool suggestions for four games (at least 80% of the tools sound). One is the generated cards for a few made-up games (every one right) |
-| `Description Check` (`pr-description.yml`, the row `PR / Description Check`) | the PR's description held to the shared shape (jbhirsh/ci's `pr-template`) |
-| `PR / Visual changes` (`visual-review.yml`, after `visual-shots.yml`, `pr-changes.yml` and the GIF run) | visual review: this PR's screenshots against main's, with the before/after table in its description. It is a commit status, not a check run. It is also posted as `Visual changes` while the branch rule requires that name |
-| `Gitleaks` and `Semgrep` (`code-security.yml`, the rows `Code Security / Gitleaks` and `Code Security / Semgrep`), Vercel, API smoke test | secrets, static analysis (Semgrep's free CLI, no account), the deploy, and its live API (`smoke.yml`) |
+- Lint, Test, Build and Audit (`ci.yml`, job `ci`): commit messages,
+  pins, writing, lint, Prettier, layering, type-check and type coverage. Also drift in the GraphQL
+  codegen and database migrations.
+  Then unit tests with coverage (the axe suite included), unmeasured source files, build and
+  `npm audit --omit=dev` (critical only).
+- Claude Review (`claude-review.yml`): jbhirsh/ci's AI review. It is skipped (and passes) on a draft
+  at first. It reviews the draft once the other checks pass (`review-when-green.yml`), or with the
+  `claude-review` label. It then runs on every push of a ready PR. This repo's guide is
+  `.github/claude-review.md`.
+- StrykerJS (`mutation.yml`): mutation testing of the lines a PR changed; the monthly full sweep
+  (`mutation-sweep.yml`) isn't a PR check.
+- E2E Tests (Playwright) (`e2e.yml`): the e2e suite in WebKit, on a desktop and an iPhone.
+- Visual Shots (Playwright) (`visual-shots.yml`): the screenshots
+  visual review compares. They cover every page on a desktop and an iPhone, in both themes.
+
+  It is a commit status, set by a run that E2E's
+  first job starts. So the seven machines that take them show no rows on the PR. While they run, its
+  description counts each part's progress. It also fails on a layout lint finding on a screen
+  `e2e/visual.spec.ts` or `e2e/coverage/coverage.spec.ts` shoots. A desktop screen is held to every
+  rule, but to none of the harder conditions (`e2e/layout-check.ts`).
+- Answer-Quality Eval (`eval.yml`): four evals, each when its own code changes. One is the rules
+  assistant against the golden set. One is the write-up drafts against five games' sources (at least
+  4 of 5 grounded). One is the tool suggestions for four games (at least 80% of the tools sound).
+  One is the generated cards for a few made-up games (every one right).
+- `Description Check` (`pr-description.yml`, the row `PR / Description Check`): the PR's description
+  held to the shared shape (jbhirsh/ci's `pr-template`).
+- `PR / Visual changes` (`visual-review.yml`, after `visual-shots.yml`, `pr-changes.yml` and the GIF
+  run): visual review.
+  It compares this PR's screenshots with main's, with the before/after table in its description. It is a commit status, not a check run. It is also posted as `Visual changes` while
+  the branch rule requires that name.
+- `Gitleaks` and `Semgrep` (`code-security.yml`, the rows `Code Security / Gitleaks` and
+  `Code Security / Semgrep`), Vercel, API smoke test.
+  They check secrets and static analysis (Semgrep's free CLI, no account). Then the deploy and its
+  live API (`smoke.yml`).
 
 E2E and Visual Shots skip, and so pass, on a PR whose every changed file is one no browser loads.
 Those are the API, migrations, scripts, unit tests and documents. jbhirsh/ci's `ui-scope/scope.ts`
