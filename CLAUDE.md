@@ -216,8 +216,9 @@ the module.
 - **`api` and `src` can't import each other, and `sw.ts` imports no module the app also imports.**
   Values both sides need are written twice, kept in step by tests. The API's shapes reach `src` only
   through codegen reading `api/_schema.graphql`.
-- **The games query is the one API request the service worker answers.** In WebKit the e2e stubs
-  can't reach the worker's fetch of it, so `offline.spec.ts` stubs it inside the worker.
+- **The games and cards queries (`Games`, `ApprovedCards`) are the only API requests the service
+  worker answers.** In WebKit the e2e stubs can't reach the worker's fetch of them, so
+  `offline.spec.ts` stubs both inside the worker.
 - **Colours are tokens, never literals.** They are `--color-*` in `src/index.css`'s `@theme`,
   redefined for dark, and used as classes (`text-text2`, a tint by modifier: `bg-gold/12`).
   `e2e/theme.spec.ts` holds both themes to AA. Messages use `Notice`, not a one-off coloured box.

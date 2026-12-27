@@ -68,6 +68,7 @@ vi.mock('../App', async () => {
           cards: readCards(SETUP_CARDS),
           comingSoon: COMING_SOON,
           collectionStatus: 'loaded',
+          cardsStatus: 'loaded',
           loaded: true,
           failed: false,
           reload: () => {},
@@ -155,7 +156,7 @@ describe('the routes', () => {
     localStorage.removeItem('gameroom:owner');
     await open('/plays');
     expect(await heading()).toHaveTextContent(/^PlaysPage$/);
-    expect(operations(vi.mocked(fetch)).map((op) => op.operationName)).toEqual(['Games']);
+    expect(operations(vi.mocked(fetch)).map((op) => op.operationName)).toEqual(['Games', 'ApprovedCards']);
     localStorage.setItem('gameroom:owner', '1');
     await open('/plays');
     expect(await screen.findByRole('heading', { name: 'PlaysPage admin' })).toBeInTheDocument();
@@ -165,7 +166,7 @@ describe('the routes', () => {
   it('checks no session for the pages that need none, and asks the games query as it loads', async () => {
     await open('/first');
     expect(await heading()).toHaveTextContent('FirstPlayerPage');
-    expect(operations(vi.mocked(fetch)).map((op) => op.operationName)).toEqual(['Games']);
+    expect(operations(vi.mocked(fetch)).map((op) => op.operationName)).toEqual(['Games', 'ApprovedCards']);
   });
 
   it('shows the not-found page at an address that leads nowhere', async () => {

@@ -115,14 +115,19 @@ export function operation(request: Pick<Request, 'method' | 'postDataJSON' | 'ur
 
 type Routes = Pick<Page, 'route'>;
 
+/** The stored cards' query out of a games answer, so that one answer holds a scenario's whole database. */
+const cardsIn = (data: unknown) => ({ approvedCards: (data as { games: { cards?: unknown[] } }).games.cards ?? [] });
+
 /** A scenario whose page is the games query's one answer `data`: any other call goes on to the shared stubs. */
 export async function answerGames(page: Routes, data: unknown): Promise<void> {
   await page.route(
     (url) => url.pathname === '/api/graphql',
-    (route) =>
-      operation(route.request())?.name === 'Games'
-        ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) })
-        : route.fallback(),
+    (route) => {
+      const name = operation(route.request())?.name;
+      if (name === 'Games') return route.fulfill(json({ data }));
+      if (name === 'ApprovedCards') return route.fulfill(json({ data: cardsIn(data) }));
+      return route.fallback();
+    },
   );
 }
 type Handler = (route: Route) => Promise<void> | void;
@@ -179,6 +184,7 @@ export async function stubApi(page: Routes, origin: string, fixtures: boolean, l
     const op = operation(r.request());
     if (op?.name === 'Session') return r.fulfill(json({ data: { session: { admin: false } } }));
     if (op?.name === 'Games') return r.fulfill(json(STUB_GAMES));
+    if (op?.name === 'ApprovedCards') return r.fulfill(json({ data: cardsIn(STUB_GAMES.data) }));
     if (op?.name === 'WishlistVotes') {
       const ids = Array.isArray(op.variables.ids) ? op.variables.ids : [];
       return r.fulfill(

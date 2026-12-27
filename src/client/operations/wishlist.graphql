@@ -20,9 +20,20 @@ mutation Vote($itemId: String!, $anonId: String!, $vote: Int!) {
 
 # Over GET (client/graphql.ts's query()), so the service worker can keep
 # the last answer for offline use; the same for every caller. The worker
-# (games() in sw/sw.ts) knows it by its operation name (routeFor in
+# (kept() in sw/sw.ts) knows it by its operation name (routeFor in
 # utils/offline.ts) and passes the request on as sent, so this document is
 # written only here.
+#
+# The stored cards come in their own query, ApprovedCards, as they are bulky and
+# the list draws without them.
+query ApprovedCards {
+  approvedCards {
+    gameId
+    kind
+    body
+  }
+}
+
 query Games {
   games {
     wishlist {
@@ -81,11 +92,6 @@ query Games {
         result
         own
       }
-    }
-    cards {
-      gameId
-      kind
-      body
     }
     collection {
       id

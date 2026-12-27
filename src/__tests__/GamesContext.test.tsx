@@ -20,6 +20,7 @@ function Probe() {
         collection {games.collectionStatus}: {games.collection.length} on the shelf, {games.comingSoon.length} coming
       </p>
       <p>cards for {[...(games.cards?.keys() ?? [])].join(',') || 'none'}</p>
+      <p>cards {games.cardsStatus}</p>
       <button onClick={games.reload}>reload</button>
     </>
   );
@@ -42,6 +43,10 @@ function stubServiceWorker() {
   };
 }
 
+/** The calls a fetch spy saw for one query, by its name in the address. */
+const asksOf = (spy: ReturnType<typeof stubGraphql>, name = 'Games') =>
+  spy.mock.calls.filter(([input]) => new URL(String(input), 'http://x').searchParams.get('operationName') === name);
+
 describe('GamesProvider', () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -53,7 +58,7 @@ describe('GamesProvider', () => {
     renderProbe();
     expect(screen.getByText(/^waiting 0 wishlist, Catan undefined$/)).toBeInTheDocument();
     expect(await screen.findByText(`loaded ${WISHLIST.length} wishlist, Catan 2.3`)).toBeInTheDocument();
-    expect(spy).toHaveBeenCalledTimes(1);
+    expect(asksOf(spy)).toHaveLength(1);
     expect(String(spy.mock.calls[0][0])).toMatch(/^\/api\/graphql\?query=/);
   });
 
@@ -71,6 +76,44 @@ describe('GamesProvider', () => {
     });
     renderProbe();
     expect(await screen.findByText('cards for azul')).toBeInTheDocument();
+  });
+
+  it("asks for the cards apart, so the games don't wait for them", async () => {
+    let answer!: () => void;
+    const held = new Promise<void>((done) => (answer = done));
+    const spy = stubGraphql({
+      Games: () => gamesAnswer(),
+      ApprovedCards: () => held.then(() => ({ approvedCards: gamesAnswer().games.cards })),
+    });
+    renderProbe();
+    expect(await screen.findByText(new RegExp(`^collection loaded`))).toBeInTheDocument();
+    expect(screen.getByText('cards loading')).toBeInTheDocument();
+    expect(screen.getByText('cards for none')).toBeInTheDocument();
+    answer();
+    expect(await screen.findByText('cards loaded')).toBeInTheDocument();
+    expect(screen.queryByText('cards for none')).not.toBeInTheDocument();
+    expect(asksOf(spy, 'ApprovedCards')).toHaveLength(1);
+  });
+
+  it('says the cards failed, the collection still loaded, and keeps them through a failed reload', async () => {
+    let fail = true;
+    stubGraphql({
+      Games: () => gamesAnswer(),
+      ApprovedCards: () => (fail ? gqlError('down', 'UNAVAILABLE', 503) : { approvedCards: gamesAnswer().games.cards }),
+    });
+    renderProbe();
+    expect(await screen.findByText('cards failed')).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(`^collection loaded`))).toBeInTheDocument();
+    fail = false;
+    fireEvent.click(screen.getByRole('button', { name: 'reload' }));
+    // Asking again reads as loading, not as still failed.
+    expect(screen.getByText('cards loading')).toBeInTheDocument();
+    expect(await screen.findByText('cards loaded')).toBeInTheDocument();
+    const shown = screen.getByText(/^cards for /).textContent;
+    fail = true;
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'reload' })));
+    expect(screen.getByText('cards loaded')).toBeInTheDocument();
+    expect(screen.getByText(/^cards for /).textContent).toBe(shown);
   });
 
   it('holds the collection loading until the answer, then splits it into the shelf and Coming Soon', async () => {
@@ -121,9 +164,11 @@ describe('GamesProvider', () => {
     renderProbe();
     await screen.findByText(new RegExp(`^loaded ${WISHLIST.length} wishlist`));
     fireEvent.click(screen.getByRole('button', { name: 'reload' }));
-    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
-    expect(spy.mock.calls[0][1]).not.toHaveProperty('cache');
-    expect(spy.mock.calls[1][1]).toHaveProperty('cache', 'reload');
+    for (const name of ['Games', 'ApprovedCards']) {
+      await waitFor(() => expect(asksOf(spy, name)).toHaveLength(2));
+      expect(asksOf(spy, name)[0][1]).not.toHaveProperty('cache');
+      expect(asksOf(spy, name)[1][1]).toHaveProperty('cache', 'reload');
+    }
   });
 
   it('asks once more, through the service worker, when it takes control, so it saves an answer', async () => {
@@ -132,11 +177,11 @@ describe('GamesProvider', () => {
       const spy = stubGraphql({ Games: () => gamesAnswer() });
       renderProbe();
       await screen.findByText(new RegExp(`^loaded ${WISHLIST.length} wishlist`));
-      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy).toHaveBeenCalledTimes(2);
       worker.takeControl();
-      await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
-      // Not a reload: the worker answers it, and keeps the answer.
-      expect(spy.mock.calls[1][1]).not.toHaveProperty('cache');
+      await waitFor(() => expect(spy).toHaveBeenCalledTimes(4));
+      // Not a reload: the worker answers both, and keeps the answers.
+      for (const [, init] of spy.mock.calls.slice(2)) expect(init).not.toHaveProperty('cache');
     } finally {
       worker.restore();
     }
@@ -145,14 +190,14 @@ describe('GamesProvider', () => {
   it('takes the ask main.tsx began as the page loaded, rather than asking again, and asks afresh after', async () => {
     const spy = stubGraphql({ Games: () => gamesAnswer() });
     askGamesEarly();
-    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledTimes(2);
     const { unmount } = renderProbe();
     expect(await screen.findByText(new RegExp(`^loaded ${WISHLIST.length} wishlist`))).toBeInTheDocument();
-    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledTimes(2);
     unmount();
-    // The early ask is spent: another provider asks for itself.
+    // The early asks are spent: another provider asks for itself.
     renderProbe();
-    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(4));
   });
 
   it('settles on a failure with an empty wishlist, marked failed, and a failed reload keeps what it had, unmarked', async () => {

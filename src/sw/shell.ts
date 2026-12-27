@@ -35,7 +35,7 @@ export const SHELL_PREFIX = 'gameroom-shell-';
 export const ASSETS = 'gameroom-assets';
 /** Rulebooks saved: small ones once opened, any when asked; outlives a build. */
 export const RULEBOOKS = 'gameroom-rulebooks';
-/** The games query's last answer (sw.ts's games()), kept across builds. */
+/** The games query's last answer (sw.ts's kept()), kept across builds. */
 export const GAMES = 'gameroom-games';
 /** A saved rulebook's contents hash, from the games answer that was current when it was saved. */
 export const RULEBOOK_VERSION = 'X-Rulebook-Version';

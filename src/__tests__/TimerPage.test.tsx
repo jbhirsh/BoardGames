@@ -32,6 +32,20 @@ describe('TimerPage', () => {
     expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument();
   });
 
+  it('waits for the cards, the collection already in', () => {
+    renderPage('/timer/catan', { cards: undefined, cardsStatus: 'loading' });
+    expect(screen.queryByRole('heading', { name: 'No timer' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it("says the timer didn't load when the cards didn't, and asks again on Try again", () => {
+    const reload = vi.fn();
+    renderPage('/timer/catan', { cards: undefined, cardsStatus: 'failed', reload });
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('heading', { name: 'No timer' })).not.toBeInTheDocument();
+  });
+
   it('saves nothing for a slug that has no timer', () => {
     renderPage('/timer/not-a-game');
     expect(localStorage.length).toBe(0);
@@ -243,5 +257,21 @@ describe('FirstPlayerPage', () => {
     renderPage('/first/not-a-game');
     expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
     expect(screen.getByText('not-a-game')).toBeInTheDocument();
+  });
+});
+
+describe('FirstPlayerPage with the cards unloaded', () => {
+  it("says the cards didn't load beside the picker, and asks again on Try again", () => {
+    const reload = vi.fn();
+    renderPage('/first/catan', { cards: undefined, cardsStatus: 'failed', reload });
+    expect(screen.getByRole('alert')).toHaveTextContent("Setup and score cards didn't load.");
+    expect(screen.getByRole('group', { name: 'Who goes first' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing while the cards load', () => {
+    renderPage('/first/catan', { cards: undefined, cardsStatus: 'loading' });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

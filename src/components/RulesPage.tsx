@@ -302,9 +302,11 @@ function RulesPageFor() {
     deckGame ? (gameCount ?? 0) : filterPlayers,
     storedSetup,
   );
-  // Read once the games are in: a cold load mounts the page before its cards.
+  // Read once the games and cards are in: a cold load mounts the page before either.
   const [firstSetupOpen, setFirstSetupOpen] = useState<boolean | null>(null);
-  if (firstSetupOpen === null && games.collectionStatus === 'loaded') setFirstSetupOpen(setup?.picking ?? false);
+  if (firstSetupOpen === null && games.collectionStatus === 'loaded' && games.cardsStatus === 'loaded') {
+    setFirstSetupOpen(setup?.picking ?? false);
+  }
   // Swapping count picker for list unmounts the focused control. The Rule Helper button takes focus
   // if nothing else has.
   const setupShape = setup ? `${setup.picking}` : null;
@@ -686,6 +688,11 @@ function RulesPageFor() {
           {hasHelper && <RuleHelperToggle open={helperOpen} onClick={() => setHelperChoice(!helperOpen)} />}
         </div>
       </PageHeader>
+      {games.cardsStatus === 'failed' && (
+        <Notice tone="error" action={{ label: 'Try again', onClick: games.reload }} className="mb-4">
+          Setup and score cards didn't load.
+        </Notice>
+      )}
       <div className="mb-4 flex flex-wrap items-start gap-4">
         {hasHelper && helperOpen && (
           <RuleHelper

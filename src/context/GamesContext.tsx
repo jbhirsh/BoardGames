@@ -1,19 +1,29 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { askGames, takeEarlyGames } from '../client/gamesQuery';
-import type { GamesQuery } from '../gql/graphql';
+import { askCards, askGames, keepCards, takeEarlyCards, takeEarlyGames } from '../client/gamesQuery';
+import type { ApprovedCardsQuery, GamesQuery } from '../gql/graphql';
 import { collectionWithBgg, indexBgg, toWishlistItem } from '../utils/bggInfo';
 import { knownStatuses, readCollection } from '../utils/collectionAnswer';
 import { readCards } from '../data/gameCards';
 import type { CollectionStatus } from '../data/types';
 import { GamesContext } from './gamesContextValue';
 
-/**
- * The answer, from network or service worker cache. Older clients saved it without collection or
- * cards (#517): no cards, none approved.
- */
-type Answer = Omit<GamesQuery['games'], 'collection' | 'cards'> & {
+/** The answer, from network or service worker cache. Older clients saved it without a collection. */
+type Answer = Omit<GamesQuery['games'], 'collection'> & {
   collection?: GamesQuery['games']['collection'];
-  cards?: GamesQuery['games']['cards'];
+};
+
+/** The latest of one query's answers, and whether any ask of it has settled. */
+interface Latest<T> {
+  data: T | null;
+  loaded: boolean;
+}
+
+const UNASKED = { data: null, loaded: false };
+
+/** How far a query has got: `failed` once settled with nothing this build can read. */
+const statusOf = (loaded: boolean, read: unknown): CollectionStatus => {
+  if (!loaded) return 'loading';
+  return read ? 'loaded' : 'failed';
 };
 
 /** One ask: the first, a reload's (`fresh`), or one more once the service worker takes control. */
@@ -26,16 +36,19 @@ interface Ask {
 const readable = (data: Answer | null): boolean => !!data?.collection && knownStatuses(data.collection);
 
 /**
- * The app-wide games query: wishlist, collection and BGG info. `reload()` after owner changes;
- * again on `controllerchange`, so first visits save offline. A failed first ask or collection-less
- * answer is `failed`, never no games. Failed later asks keep what's shown.
+ * The app-wide games query (wishlist, collection, BGG info), and the stored cards beside it
+ * (`cardsStatus`). `reload()` after owner changes and on `controllerchange` (offline first
+ * visits). A failed first ask is `failed`, never no games. Later failures keep what's shown.
  */
 export function GamesProvider({ children }: { children: ReactNode }) {
-  const [answer, setAnswer] = useState<{ data: Answer | null; loaded: boolean }>({ data: null, loaded: false });
+  const [answer, setAnswer] = useState<Latest<Answer>>(UNASKED);
+  const [cards, setCards] = useState<Latest<ApprovedCardsQuery['approvedCards']>>(UNASKED);
   const [ask, setAsk] = useState<Ask>({ n: 0, fresh: false });
   const reload = useCallback(() => {
     // Asking again after a failure reads as loading, so that Try again is seen to work.
     setAnswer((last) => (readable(last.data) ? last : { ...last, loaded: false }));
+    // Cards that never came read as loading again, so that Try again is seen to work.
+    setCards((last) => (last.data ? last : { ...last, loaded: false }));
     setAsk((a) => ({ n: a.n + 1, fresh: true }));
   }, []);
 
@@ -54,6 +67,12 @@ export function GamesProvider({ children }: { children: ReactNode }) {
       if (controller.signal.aborted) return;
       setAnswer((last) => ({ data: result.ok ? result.data.games : last.data, loaded: true }));
     });
+    const pendingCards = (ask.n === 0 && takeEarlyCards()) || askCards(controller.signal, ask.fresh);
+    void pendingCards.then((result) => {
+      if (controller.signal.aborted) return;
+      if (result.ok) void keepCards(result.data.approvedCards);
+      setCards((last) => ({ data: result.ok ? result.data.approvedCards : last.data, loaded: true }));
+    });
     return () => controller.abort();
   }, [ask]);
 
@@ -62,20 +81,19 @@ export function GamesProvider({ children }: { children: ReactNode }) {
     // A status this build doesn't know makes the whole answer unreadable, not a shorter list.
     const answered = readable(answer.data) ? answer.data?.collection : undefined;
     const { shelf, comingSoon } = readCollection(answered ?? []);
-    let collectionStatus: CollectionStatus = 'loading';
-    if (answer.loaded) collectionStatus = answered ? 'loaded' : 'failed';
     return {
       wishlist: (answer.data?.wishlist ?? []).map((g) => toWishlistItem(g, bgg)),
       bgg,
       collection: collectionWithBgg(shelf, bgg),
       comingSoon: collectionWithBgg(comingSoon, bgg),
-      cards: readCards(answer.data?.cards ?? []),
-      collectionStatus,
+      cards: readCards(cards.data ?? []),
+      cardsStatus: statusOf(cards.loaded, cards.data),
+      collectionStatus: statusOf(answer.loaded, answered),
       loaded: answer.loaded,
       failed: answer.loaded && !answer.data,
       reload,
     };
-  }, [answer, reload]);
+  }, [answer, cards, reload]);
 
   return <GamesContext.Provider value={value}>{children}</GamesContext.Provider>;
 }

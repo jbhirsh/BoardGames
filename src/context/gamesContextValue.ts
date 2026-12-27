@@ -17,6 +17,8 @@ export interface GamesData {
   comingSoon: Game[];
   /** Owner-approved cards by game slug (data/gameCards.ts); absent means none. */
   cards?: ReadonlyMap<string, GameCards>;
+  /** Whether `cards` holds them yet: they are asked for apart from the games, and can settle later. */
+  cardsStatus: CollectionStatus;
   /** Whether `collection` and `comingSoon` hold the collection yet. */
   collectionStatus: CollectionStatus;
   /** False until the query has settled (a failure settles it too). */
@@ -37,6 +39,7 @@ export const GamesContext = createContext<GamesData>({
   collection: [],
   comingSoon: [],
   cards: new Map(),
+  cardsStatus: 'loaded',
   collectionStatus: 'loaded',
   loaded: true,
   failed: false,

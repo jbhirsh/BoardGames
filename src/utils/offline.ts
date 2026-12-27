@@ -3,10 +3,12 @@
 
 /** How the service worker answers a request. */
 export type Route =
-  /** Left to the browser: the API (but the games query), other sites, anything not GET or HEAD. */
+  /** Left to the browser: the API (but the games and cards queries), other sites, anything not GET or HEAD. */
   | 'skip'
   /** The games query over GET: the network when it answers in time, the last answer saved when not. */
   | 'games'
+  /** The stored cards' query, kept the same way. */
+  | 'cards'
   /** A page: the network when there is one, the saved app when not. */
   | 'page'
   /** A rulebook, on this site or in storage: the saved copy once it has been opened, ranges and all. */
@@ -101,6 +103,8 @@ const STORED_RULEBOOK = /^(\/site)?\/rules\/[^/]+\.pdf$/;
  * variables.
  */
 export const GAMES_KEY = '/api/graphql?operationName=Games';
+/** As GAMES_KEY, for the last cards answer. */
+export const CARDS_KEY = '/api/graphql?operationName=ApprovedCards';
 const ASSET = /^\/(assets|art|pdfjs)\//;
 
 /**
@@ -110,8 +114,10 @@ const ASSET = /^\/(assets|art|pdfjs)\//;
  */
 export function routeFor({ url, method, mode }: RouteRequest, origin: string, shell: ReadonlySet<string>): Route {
   const { origin: from, pathname, searchParams } = new URL(url);
-  if (from === origin && pathname === GAMES_PATH && method === 'GET' && searchParams.get('operationName') === 'Games') {
-    return 'games';
+  if (from === origin && pathname === GAMES_PATH && method === 'GET') {
+    const operation = searchParams.get('operationName');
+    if (operation === 'Games') return 'games';
+    return operation === 'ApprovedCards' ? 'cards' : 'skip';
   }
   if (STORE.test(from)) {
     // The store's own files: its PDFs, read in ranges, and its box art.

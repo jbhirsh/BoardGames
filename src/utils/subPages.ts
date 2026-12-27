@@ -1,5 +1,5 @@
 import { isNote, isPlayable, type GameCards } from '../data/gameCards';
-import type { CollectionAnswer, Game } from '../data/types';
+import type { CollectionAnswer, CollectionStatus, Game } from '../data/types';
 import { scorePadFor, scorePadLink } from '../data/scoreCalculators';
 import { rulebooks } from './rulebooks';
 
@@ -8,6 +8,16 @@ import { rulebooks } from './rulebooks';
  * column and Back link. ScoreCalculatorPage asks opensScorePad; RulesPage's not-founds are
  * opensRulesPage false.
  */
+
+/** The games and their stored cards, as far as each query has got. */
+type CardedAnswer = Pick<CollectionAnswer, 'collectionStatus'> & {
+  cards?: ReadonlyMap<string, GameCards>;
+  cardsStatus?: CollectionStatus;
+};
+
+/** Whether either is still to come, or never came: nothing yet says a page has no game or card. */
+const unanswered = (games: CardedAnswer) =>
+  games.collectionStatus !== 'loaded' || (games.cardsStatus !== undefined && games.cardsStatus !== 'loaded');
 
 /** A game on the shelf or on its way, by its slug. */
 export function findGame(games: CollectionAnswer, slug: string | undefined): Game | undefined {
@@ -26,16 +36,12 @@ export function opensRulesPage(slug: string | undefined, games: CollectionAnswer
 
 /**
  * /score/:slug/:part?: coded pads open without the answer. With `games`: approved calculator or
- * note, or an inner game's playable one. Until loaded, any opens.
+ * note, or an inner game's playable one. Until both are in, any opens.
  */
-export function opensScorePad(
-  slug: string | undefined,
-  part: string | undefined,
-  games?: Pick<CollectionAnswer, 'collectionStatus'> & { cards?: ReadonlyMap<string, GameCards> },
-): boolean {
+export function opensScorePad(slug: string | undefined, part: string | undefined, games?: CardedAnswer): boolean {
   if (scorePadFor(slug, part) !== undefined) return true;
   if (!games || slug === undefined) return false;
-  if (games.collectionStatus !== 'loaded') return true;
+  if (unanswered(games)) return true;
   if (part !== undefined) return isPlayable(games.cards?.get(`${slug}.${part}`)?.calculator);
   const calculator = games.cards?.get(slug)?.calculator;
   return isPlayable(calculator) || isNote(calculator);
@@ -68,13 +74,10 @@ export function opensFirstPlayer(slug: string | undefined, games: CollectionAnsw
 
 /**
  * /timer/:slug: a game with a turn length on its setup card, or a tab's. Any slug opens until
- * the collection loads, as the cards come with it.
+ * the collection and the cards load.
  */
-export function opensTimer(
-  slug: string | undefined,
-  games: Pick<CollectionAnswer, 'collectionStatus'> & { cards?: ReadonlyMap<string, GameCards> },
-): boolean {
-  if (games.collectionStatus !== 'loaded') return true;
+export function opensTimer(slug: string | undefined, games: CardedAnswer): boolean {
+  if (unanswered(games)) return true;
   return [...(games.cards ?? [])].some(
     ([key, card]) => (key === slug || key.startsWith(`${slug}.`)) && card.setup?.turnSeconds !== undefined,
   );

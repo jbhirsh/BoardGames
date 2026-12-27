@@ -1,8 +1,9 @@
 /**
- * Stored game cards (#517, game_cards), readers and adapters. Drafted by api/_lib/cardDraft.ts, owner-approved per
- * part, in the games answer. Kinds: setup (SetupCardJson), scoring (ScoringJson), calculator (CalculatorJson). Lines
- * cite up to six server-verified `sources` (`book` 1 is own; cardBooks). `{ n }` varies by count; `{ pick }` links the
- * picker. Readers return null on bad shapes.
+ * Stored game cards (#517, game_cards), readers and adapters. Drafted by api/_lib/cardDraft.ts,
+ * owner-approved per part, in the `approvedCards` answer. Kinds: setup (SetupCardJson), scoring
+ * (ScoringJson), calculator (CalculatorJson). Lines cite up to six server-verified `sources`
+ * (`book` 1 is own; cardBooks). `{ n }` varies by count; `{ pick }` links the picker. Readers return
+ * null on bad shapes.
  */
 import { numbersPlain } from './lineMarks';
 import { withPickFirst } from './setupLines';
@@ -603,7 +604,7 @@ export function readCard(
         : readCalculator(json);
 }
 
-/** What the games answer carries for each approved part. */
+/** What the `approvedCards` answer carries for each approved part. */
 export interface AnsweredCard {
   gameId: string;
   kind: string;
