@@ -1,6 +1,9 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 
+// The scroll restore is checked against a page that would otherwise glide.
+test.use({ reducedMotion: 'no-preference' });
+
 /** Every game row in the visible list carries a "Show (or Hide) details for <name>" toggle. */
 const rowToggles = /^More about /;
 

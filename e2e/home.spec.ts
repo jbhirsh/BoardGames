@@ -216,6 +216,8 @@ test('opening a card leaves the cards beside it where they were, and the pop-up 
 });
 
 test("on a desktop grid, a card opens the game's write-up in a pop-up", async ({ page }) => {
+  // The pop-up slides away when closed.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/?v=grid');
   await page.getByRole('button', { name: 'More about Azul' }).dispatchEvent('click');
   const popup = page.getByRole('dialog', { name: 'About Azul' });

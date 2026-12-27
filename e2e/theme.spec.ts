@@ -3,9 +3,6 @@ import { test, expect, refusal, stubOperation } from './fixtures';
 import type { Page } from '@playwright/test';
 import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, movedAnswer } from './games';
 
-// The hero reel is held still: on GPU-less runners its redraws made clicks miss waits.
-test.use({ reducedMotion: 'reduce' });
-
 /** axe-core's API, as its script, added to the page, defines `window.axe`. */
 type Axe = typeof axe;
 
@@ -66,7 +63,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByRole('alertdialog', { name: "Time's up" })).toBeVisible();
     // axe runs on timers of its own, which a stopped clock would hold for ever.
     await page.clock.resume();
-    // The pulse never ends; axe reads the screen at its resting colour (the file's reduced motion holds it).
+    // The pulse never ends; axe reads the screen at its resting colour (reduced motion holds it).
     const up = await contrastResults(page, '[role="alertdialog"]');
     expect(up.failing, 'Time’s up').toEqual([]);
     // axe can't read the digits over the dial: --color-on-fill on --color-danger-fill (5.6:1 or more).
