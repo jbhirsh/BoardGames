@@ -93,7 +93,9 @@ afterEach(() => {
 const mergeable = (c: KingdomCardInfo) =>
   c.rows.length > 1 && c.rows.flat().filter((p) => typeof p !== 'string' && !p.count).length > 1;
 const subject = KINGDOM_LIST.find(mergeable)!;
-const tile = (name: string) => screen.getByRole('button', { name: (label: string) => label.startsWith(name) });
+// `hidden` skips the visibility check, the costly part across 52 cards.
+const tile = (name: string) =>
+  screen.getByRole('button', { name: (label: string) => label.startsWith(name), hidden: true });
 const rowsOf = (name: string) => tile(name).querySelectorAll('.flex.w-full.flex-wrap').length;
 
 describe('a card whose rows join into one line when they fit', () => {
@@ -101,8 +103,8 @@ describe('a card whose rows join into one line when they fit', () => {
   const firstPill = (subject.rows.flat().find((p) => typeof p !== 'string') as Pill).label;
   const render1 = () => {
     const view = render(<KingdomPicker expansion picked={[]} onChange={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'View' }));
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Icons' }));
+    fireEvent.click(screen.getByRole('button', { name: 'View', hidden: true }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Icons', hidden: true }));
     return view;
   };
   const pillCount = subject.rows.flat().filter((p) => typeof p !== 'string' && !p.count).length;

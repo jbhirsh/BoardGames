@@ -12,12 +12,18 @@ const cardNames = () =>
   within(screen.getByRole('group', { name: 'Cards' }))
     .getAllByRole('button')
     .map((b) => b.querySelector('span')!.firstChild!.textContent);
+// A plain name is matched against each card's own title. A role query works out every button's name
+// across 52 cards, which is the slow part.
 const card = (name: RegExp | string) =>
-  screen.getByRole('button', { name: typeof name === 'string' ? (label: string) => label.startsWith(name) : name });
+  typeof name === 'string'
+    ? within(screen.getByRole('group', { name: 'Cards', hidden: true }))
+        .getAllByRole('button', { hidden: true })
+        .find((b) => b.querySelector('span')!.firstChild!.textContent === name)!
+    : screen.getByRole('button', { name, hidden: true });
 const click = (el: HTMLElement) => fireEvent.click(el);
 const chosen = () =>
-  within(screen.getByRole('group', { name: 'Cards' }))
-    .getAllByRole('button')
+  within(screen.getByRole('group', { name: 'Cards', hidden: true }))
+    .getAllByRole('button', { hidden: true })
     .filter((b) => b.getAttribute('aria-pressed') === 'true').length;
 
 // jsdom draws nothing, so a range has no size; the long description fits its sentences to it.

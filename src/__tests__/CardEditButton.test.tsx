@@ -1,5 +1,5 @@
 import { fromGame } from '../utils/editTarget';
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
 import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import CardEditButton from '../components/CardEditButton';
 import { AuthContext } from '../context/authContextValue';
@@ -25,15 +25,18 @@ function renderButton(admin: boolean, onRowClick = vi.fn(), large?: boolean, par
 }
 
 afterEach(cleanup);
+// The sheets load lazily: loading their code is setup, not the test's time.
+beforeAll(() => Promise.all([import('../components/EditGameSheet'), import('../components/PartCardsSheet')]));
 
 describe('CardEditButton', () => {
   it('opens a game inside a game’s own cards, not the main game’s edit sheet', async () => {
     stubGraphql({ GameCards: () => ({ gameCards: [] }) });
     renderButton(true, vi.fn(), false, { slug: 'euchre', name: 'Euchre' });
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
-    expect(await screen.findByRole('dialog', { name: 'Edit Euchre' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Edit cards' })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Edit game' })).toBeNull();
+    fireEvent.click(screen.getByLabelText('Edit Root', { selector: 'button' }));
+    // The name is checked after: a query by name asks every element in turn, the slow part.
+    expect(await screen.findByRole('dialog', { hidden: true })).toHaveAccessibleName('Edit Euchre');
+    expect(screen.getByRole('heading', { name: 'Edit cards', hidden: true })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Edit game', hidden: true })).toBeNull();
     expect(await screen.findByText('Not drafted')).toBeTruthy();
   });
 
