@@ -207,6 +207,11 @@ function chipCitations(markdown: string): string {
 
 const ANSWER_COMPONENTS: Components = { a: AnswerLink };
 
+/** An answer's words without its Markdown marks, for reading out. */
+function plainWords(markdown: string): string {
+  return markdown.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*`#]+/g, '');
+}
+
 // Bubbles: the visitor's blue at right, the assistant's grey at left, near bottom corner squared.
 // The Markdown answer is spaced here; citations are link blue.
 const bubbleBaseClass =
@@ -256,6 +261,8 @@ export function RulesChatPanel({
     { role: 'assistant', content: 'Hi! Ask me anything about the rules for ' + gameName + '.' },
   ]);
   const [input, setInput] = useState('');
+  // The last whole answer, read out once: the bubble fills a piece at a time, which would read in pieces.
+  const [spoken, setSpoken] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   // Set by the last question asked, cleared by the next.
   const [unavailable, setUnavailable] = useState<Unavailable | null>(null);
@@ -266,7 +273,7 @@ export function RulesChatPanel({
   const panelRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  // Asked for as an answer ends; done once the box is enabled again.
+  // Asked for as an answer ends; done once the box takes typing again.
   const refocusRef = useRef(false);
   // Going offline disables a focused Send, starter or Retry, so focus moves to the box. Before
   // paint, while the button still has focus.
@@ -279,7 +286,7 @@ export function RulesChatPanel({
   // The request in flight, aborted if the page goes away under it.
   const requestRef = useRef<AbortController | null>(null);
   useEffect(() => () => requestRef.current?.abort(), []);
-  // Refocus the input once re-enabled (earlier it'd be disabled), unless the person moved on (a
+  // Refocus the input once the answer is in, unless the person moved on (a
   // citation). Without scrolling, keeping their reading place.
   useEffect(() => {
     if (isLoading || !refocusRef.current) return;
@@ -324,6 +331,14 @@ export function RulesChatPanel({
     setMessages([...prior, { role: 'user', content: userMsg }]);
     if (fromBox) setInput('');
     setUnavailable(null);
+    setSpoken('');
+    // Asking turns Send off and takes a starter or Retry away, which would drop focus out of the chat. The box takes it,
+    // read-only first so no phone keyboard comes up.
+    const at = document.activeElement;
+    if (at instanceof HTMLButtonElement && panelRef.current?.contains(at)) {
+      inputRef.current!.readOnly = true;
+      inputRef.current!.focus({ preventScroll: true });
+    }
     setIsLoading(true);
 
     const history = prior
@@ -412,6 +427,7 @@ export function RulesChatPanel({
           return updated;
         });
 
+      let whole = '';
       // Each event is a chunk of the answer (readEvents joins a character a
       // read cut in two). An error in the stream is a fault of ours.
       while (true) {
@@ -421,8 +437,11 @@ export function RulesChatPanel({
         const [error] = value.errors;
         if (error) throw new Error(`rules chat stream error: ${error.code ?? error.message}`);
         received = true;
-        append(value.data?.askRules ?? '');
+        const chunk = value.data?.askRules ?? '';
+        whole += chunk;
+        append(chunk);
       }
+      setSpoken(`Assistant: ${plainWords(whole)}`);
     } catch (err) {
       // Aborted by leaving the page: nobody is waiting for an answer.
       if (controller.signal.aborted && !timedOut) return;
@@ -563,7 +582,10 @@ export function RulesChatPanel({
           </div>
         )}
       </div>
-      {/* Kept in the panel while empty so new text is read out: the sole live region. */}
+      <div className="sr-only" aria-live="polite" data-testid="rules-chat-spoken">
+        {spoken}
+      </div>
+      {/* Kept in the panel while empty so new text is read out, as the answer's region above is. */}
       {/* The unavailability notice strip; empty, it takes no room but stays as a live region. */}
       <div
         id={statusId}
@@ -599,7 +621,8 @@ export function RulesChatPanel({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask a question"
-          disabled={isLoading}
+          // Not `disabled`, which would drop focus to the page.
+          readOnly={isLoading}
         />
         <button
           type="submit"
