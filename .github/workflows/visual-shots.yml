@@ -111,7 +111,7 @@ jobs:
     if: >-
       !cancelled() && needs.scope.result != 'failure' && inputs.ui != 'false' &&
       needs.scope.outputs.ui != 'false' && needs.reuse.outputs.reused != 'true'
-    name: Find the desktop screens
+    name: Find desktop screens
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -189,7 +189,7 @@ jobs:
     if: >-
       !cancelled() && needs.scope.result != 'failure' && inputs.ui != 'false' &&
       needs.scope.outputs.ui != 'false' && needs.reuse.outputs.reused != 'true'
-    name: Find the phone screens
+    name: Find phone screens
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -205,7 +205,7 @@ jobs:
     if: >-
       !cancelled() && needs.scope.result != 'failure' && inputs.ui != 'false' &&
       needs.scope.outputs.ui != 'false' && needs.reuse.outputs.reused != 'true'
-    name: Visual Shots part ${{ matrix.part }} of 6
+    name: Hand-set screens ${{ matrix.half }} of 2
     runs-on: ubuntu-latest
     # The hand-written shots. The limit only ends a hang.
     timeout-minutes: 60
@@ -219,20 +219,23 @@ jobs:
     strategy:
       # Every part runs to its end, so one run shows every failing shot.
       fail-fast: false
-      # Both matrices share the steps, so both name every key.
-      # The hand-written shots, which wait for no search. Changing counts means updating both
-      # matrices, both part names, join's `parts`, --shard and `weights`.
+      # The three matrices share the steps, so each names every key.
+      #
+      # A new count changes their matrices and names, join's `parts`, --shard and `weights`.
+      # `part` numbers artifacts and the live count.
       matrix:
         include:
           # `weights` evens these two by time: the first takes more, quicker tests.
           # Playwright doesn't document the variable that takes it: without it they
           # are equal by count.
           - part: 5
+            half: 1
             shots: --project='visual-*' --grep-invert='generated shots' --shard=1/2
             weights: "151:137"
             search: ""
             slice: ""
           - part: 6
+            half: 2
             shots: --project='visual-*' --grep-invert='generated shots' --shard=2/2
             weights: "151:137"
             search: ""
@@ -331,13 +334,13 @@ jobs:
         with:
           part: ${{ matrix.part }}
 
-  # The generated shots. Each project is searched once, above, and its parts share what that found.
-  crawled:
-    needs: [scope, reuse, search-desktop, search-phone]
+  # The generated shots. Each project is searched once, above, and its two parts share what that
+  # found. Each waits only for its own search.
+  crawled-desktop:
+    needs: [scope, reuse, search-desktop]
     if: >-
-      !cancelled() && needs.search-desktop.result == 'success' &&
-      needs.search-phone.result == 'success'
-    name: Visual Shots part ${{ matrix.part }} of 6
+      !cancelled() && needs.search-desktop.result == 'success'
+    name: Desktop screens ${{ matrix.half }} of 2
     runs-on: ubuntu-latest
     # The layout lint on generated shots takes long (jbhirsh/ci#461).
     timeout-minutes: 60
@@ -352,21 +355,48 @@ jobs:
       matrix:
         include:
           - part: 1
+            half: 1
             shots: --project=visual-webkit e2e/coverage
             search: desktop
             slice: 1/2
             weights: ""
           - part: 2
+            half: 2
             shots: --project=visual-webkit e2e/coverage
             search: desktop
             slice: 2/2
             weights: ""
+    env:
+      # 'true' for a mockup: the steps below that aren't the shots skip.
+      MOCKUP: ${{ github.event_name == 'workflow_dispatch' && inputs.mockup_patch != '' }}
+    steps: *shoot
+
+  crawled-phone:
+    needs: [scope, reuse, search-phone]
+    if: >-
+      !cancelled() && needs.search-phone.result == 'success'
+    name: Phone screens ${{ matrix.half }} of 2
+    runs-on: ubuntu-latest
+    # The layout lint on generated shots takes long (jbhirsh/ci#461).
+    timeout-minutes: 60
+    # As for `part`, above.
+    permissions:
+      actions: read
+      contents: read
+      statuses: write
+    strategy:
+      fail-fast: false
+      # --shard can't divide generated shots: VISUAL_CRAWL_SLICE does.
+      matrix:
+        include:
           - part: 3
+            half: 1
             shots: --project=visual-phone-webkit e2e/coverage
             search: phone
             slice: 1/2
             weights: ""
           - part: 4
+            half: 2
             shots: --project=visual-phone-webkit e2e/coverage
             search: phone
             slice: 2/2
@@ -377,7 +407,7 @@ jobs:
     steps: *shoot
 
   shots:
-    needs: [scope, reuse, part, crawled]
+    needs: [scope, reuse, part, crawled-desktop, crawled-phone]
     # Also after a part fails, or a PR's run is cancelled, to fail with it. A cancelled run of
     # main's needs no join, so it takes no machine.
     if: >-
@@ -409,9 +439,11 @@ jobs:
           path: test-results/parts
 
       - name: Every part passed
-        if: needs.part.result != 'success' || needs.crawled.result != 'success'
+        if: >-
+          needs.part.result != 'success' || needs.crawled-desktop.result != 'success' ||
+          needs.crawled-phone.result != 'success'
         run: |
-          echo "::error::A visual shots part didn't pass: see the 'Visual Shots part' and 'Find the screens' jobs."
+          echo "::error::A screenshot job didn't pass: see the '… screens' jobs."
           exit 1
 
       - uses: actions/setup-node@v7
@@ -456,7 +488,7 @@ jobs:
   # How the PR's one row ends. It checks nothing out and runs none of the PR's
   # code, so it can hold the CI app's key.
   status:
-    needs: [scope, search-desktop, search-phone, part, crawled, shots]
+    needs: [scope, search-desktop, search-phone, part, crawled-desktop, crawled-phone, shots]
     if: ${{ always() && inputs.pr != '' }}
     name: Set the PR's status
     runs-on: ubuntu-latest
