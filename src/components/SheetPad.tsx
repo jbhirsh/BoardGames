@@ -11,6 +11,7 @@ export default function SheetPad({
   part,
   rules,
   seats,
+  startCount,
   ruleLines,
   preview,
 }: {
@@ -19,6 +20,7 @@ export default function SheetPad({
   part?: string;
   rules: Sheet;
   seats: { min: number; max: number };
+  startCount?: number;
   ruleLines: (players: number) => readonly RuleLine[];
   /** The review sheet's sample, in a pop-up. */
   preview?: boolean;
@@ -29,6 +31,7 @@ export default function SheetPad({
       spec={specFromSheet(rules, key)}
       storageKey={`gameroom:score:card:${key}`}
       seats={seats}
+      startCount={startCount}
       ruleLines={ruleLines}
       slug={slug}
       part={part}

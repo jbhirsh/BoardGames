@@ -57,6 +57,7 @@ export default function EndPad({
   spec,
   storageKey,
   seats,
+  startCount,
   ruleLines,
   slug,
   part,
@@ -66,6 +67,8 @@ export default function EndPad({
   /** Where the game in progress is kept. */
   storageKey: string;
   seats: { min: number; max: number };
+  /** The players a new game starts with (usePadPlayers), within the seats. */
+  startCount?: number;
   ruleLines: (players: number) => readonly RuleLine[];
   slug: string;
   part?: string;
@@ -74,7 +77,7 @@ export default function EndPad({
 }) {
   const { ask, dialog } = useConfirm();
   const newPlay = useNewPlay();
-  const game = useEndGame(storageKey, seats);
+  const game = useEndGame(storageKey, seats, startCount);
   const { options, clear } = useOptions(spec.options);
   const scored =
     Object.keys(game.held).length > 0 || game.players.some((p) => Object.values(p.values).some((text) => text !== ''));
