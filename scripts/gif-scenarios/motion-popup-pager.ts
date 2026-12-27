@@ -7,17 +7,12 @@ import { popupEnd, toCatanPopup } from '../gif-flow-defs.ts';
 import { flow } from '../gif-flow.ts';
 
 export default flow('popup-pager', 'desktop', toCatanPopup, popupEnd, async (page, gif) => {
-  const next = page.getByRole('dialog').getByRole('button', { name: /^Next: / });
-  await gif.click(page, next.first());
+  // the pop-up turns by the dots in its footer
+  const dots = page.getByRole('dialog').getByRole('group', { name: 'Versions' }).getByRole('button');
+  await gif.click(page, dots.nth(1));
   await gif.hold(1500);
-  if (await next.first().isVisible()) await gif.click(page, next.first());
+  if ((await dots.count()) > 2) await gif.click(page, dots.nth(2));
   await gif.hold(1500);
-  await gif.click(
-    page,
-    page
-      .getByRole('dialog')
-      .getByRole('button', { name: /^Previous: / })
-      .first(),
-  );
+  await gif.click(page, dots.first());
   await gif.hold(1800);
 });

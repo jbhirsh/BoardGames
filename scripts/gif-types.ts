@@ -32,6 +32,8 @@ export interface Gif {
   /** Holds the picture for whoever watches. It waits for nothing. */
   hold(ms: number): Promise<void>;
   drag(page: Page, from: Target, to: Target, ms?: number): Promise<void>;
+  /** A finger's swipe, which closes a sheet where a mouse drag doesn't. */
+  swipe(page: Page, from: Target, to: Target, ms?: number): Promise<void>;
   scroll(page: Page, dy: number, ms?: number): Promise<void>;
   side: 'before' | 'after';
   origin: string;

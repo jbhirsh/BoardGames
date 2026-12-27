@@ -15,7 +15,8 @@ export default flow(
     const grab = sheet.locator('[data-sheet-grab]').first();
     if (!(await grab.isVisible())) return;
     const at = (await grab.boundingBox())!;
-    await gif.drag(page, { x: at.x + at.width / 2, y: at.y + at.height / 2 }, { x: at.x + at.width / 2, y: 860 }, 900);
+    // A sheet closes on a finger's pull alone, never a mouse drag.
+    await gif.swipe(page, { x: at.x + at.width / 2, y: at.y + at.height / 2 }, { x: at.x + at.width / 2, y: 860 }, 900);
     await sheet.waitFor({ state: 'hidden' });
     await gif.hold(1200);
   },

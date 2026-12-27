@@ -46,6 +46,7 @@ function fakes() {
       log.push(['click', (args[1] as unknown as { name: string }).name]);
       return Promise.resolve({ x: 0, y: 0 });
     }),
+    swipe: vi.fn(),
     drag: vi.fn((_page: Page, from: Point, to: Point) => {
       log.push(['drag', from, to]);
       return Promise.resolve();

@@ -35,8 +35,8 @@ function fakes(shown: (name: string) => boolean = () => true) {
   };
   const gif = {
     hold: () => Promise.resolve(),
-    drag: vi.fn((_page: Page, from: unknown, to: unknown): Promise<void> => {
-      log.push(`drag ${JSON.stringify(from)} ${JSON.stringify(to)}`);
+    swipe: vi.fn((_page: Page, from: unknown, to: unknown): Promise<void> => {
+      log.push(`swipe ${JSON.stringify(from)} ${JSON.stringify(to)}`);
       return Promise.resolve();
     }),
     click: vi.fn((_page: Page, target: unknown): Promise<Point> => {

@@ -8,6 +8,7 @@ import score from './gif-scenarios/cards-score.ts';
 function locator(log: unknown[][], name: string): Record<string, unknown> {
   return {
     name,
+    getByText: (text: string) => locator(log, `${name} > text ${text}`),
     waitFor: () => {
       log.push(['waitFor', name]);
       return Promise.resolve();
@@ -61,7 +62,7 @@ async function route(handle: () => (route: unknown) => unknown, name: string) {
 
 describe('the cards-score scenario', () => {
   it('records the phone, dark, on the rules page of a game with only approved cards', () => {
-    expect(score.path).toBe('/rules/fixture-quest?p=3');
+    expect(score.path).toBe('/rules/fixture-quest?p=2');
     expect(score.viewport).toEqual({ width: 402, height: 874 });
     expect(score.colorScheme).toBe('dark');
   });
@@ -82,16 +83,18 @@ describe('the cards-score scenario', () => {
     expect((await route(handle, 'Session')).fallback).toHaveBeenCalled();
   });
 
-  it('is ready once the Score link shows', async () => {
+  it('is ready once the Rule Helper button shows', async () => {
     const { page, log } = fakes();
     await score.ready(page);
-    expect(log).toEqual([['waitFor', 'link Score']]);
+    expect(log).toEqual([['waitFor', 'button Rule Helper']]);
   });
 
-  it('taps Score, names the players, starts, adds two rounds and waits for the winner', async () => {
+  it('opens Game end, taps Score, names the players, starts, adds two rounds and waits for the winner', async () => {
     const { page, gif, log } = fakes();
     await score.play(page, gif);
     expect(log.filter(([what]) => what === 'click' || what === 'type' || what === 'press')).toEqual([
+      ['click', 'button Rule Helper'],
+      ['click', 'region Rule Helper > text Game end'],
       ['click', 'link Score'],
       ['click', 'label Player 1 name'],
       ['press', 'ControlOrMeta+a'],

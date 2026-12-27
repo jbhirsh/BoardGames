@@ -42,8 +42,8 @@ function fakes(hasMatch = true) {
       log.push(`click ${(target as { label: string }).label}`);
       return Promise.resolve({ x: 0, y: 0 });
     }),
-    drag: vi.fn(() => {
-      log.push('drag');
+    swipe: vi.fn(() => {
+      log.push('swipe');
       return Promise.resolve();
     }),
   } as unknown as Gif;
@@ -95,7 +95,7 @@ describe('the redesign scenarios', () => {
 
   it('browse cards, swipe a picture, open and close a pop-up, then go back to rows', async () => {
     const log = await play(browse);
-    expect(log.filter((line) => line.startsWith('click') || line === 'drag').length).toBe(5);
+    expect(log.filter((line) => line.startsWith('click') || line === 'swipe').length).toBe(5);
     expect(log.some((line) => line.includes('Show as rows'))).toBe(true);
   });
 

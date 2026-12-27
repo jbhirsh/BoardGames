@@ -1,4 +1,4 @@
-// Approved cards only (#517): the Score link, two-name setup, then two rounds until Ana wins.
+// Approved cards only (#517): the Rule Helper's Score link, two-name setup, then two rounds until Ana wins.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/cards-score.ts
 //
@@ -11,17 +11,22 @@ const ANSWER = withCards(['setup', SETUP], ['scoring', SCORING], ['calculator', 
 
 export default {
   name: 'cards-score',
-  path: `/rules/${QUEST}?p=3`,
+  path: `/rules/${QUEST}?p=2`,
   viewport: { width: 402, height: 874 },
   colorScheme: 'dark',
   setup: async (page) => {
     await answerGames(page, ANSWER);
   },
   ready: async (page) => {
-    await page.getByRole('link', { name: 'Score', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Rule Helper' }).waitFor();
   },
   play: async (page, gif) => {
     await gif.hold(1500);
+    // Score ends the Rule Helper's Game end tab.
+    await gif.click(page, page.getByRole('button', { name: 'Rule Helper' }));
+    await gif.hold(1000);
+    await gif.click(page, page.getByRole('region', { name: 'Rule Helper' }).getByText('Game end'));
+    await gif.hold(1000);
     await gif.click(page, page.getByRole('link', { name: 'Score', exact: true }));
     const players = page.getByRole('region', { name: 'Players' });
     await players.waitFor();
