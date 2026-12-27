@@ -11,6 +11,8 @@ import ViewFlip from './ViewFlip';
 import NoResults from './NoResults';
 import AdminPanel from './AdminPanel';
 import Notice from './Notice';
+import VoteNotices from './VoteNotices';
+import { VoteFailureContext } from '../context/voteFailureContextValue';
 import { LoadingCards } from './LoadingList';
 import { useFilterResults } from '../context/useFilter';
 import { useFilteredWishlist } from '../context/useFilteredWishlist';
@@ -115,7 +117,14 @@ function WishlistBody({
   const { admin } = useAuth();
   // The votes hook needs a fixed id set, so this body mounts after suggestions load.
   const ids = useMemo(() => items.map((w) => w.id), [items]);
-  const { counts, myVotes, toggle, loaded } = useWishlistVotes(ids);
+  const { counts, myVotes, toggle, loaded, loadFailed, reload, failedVote, retryVote, dismissVote } =
+    useWishlistVotes(ids);
+  // The open pop-up's place for a failed vote, when there is one.
+  const [popupSlot, setPopupSlot] = useState<HTMLElement | null>(null);
+  const voteFailure = useMemo(
+    () => ({ failed: failedVote !== null, retry: retryVote, popupRef: setPopupSlot }),
+    [failedVote, retryVote],
+  );
   // Built once a vote, so an entry a sort only moves is not redrawn.
   const families = useMemo(() => wishFamilies(pagesOf, counts, myVotes), [pagesOf, counts, myVotes]);
 
@@ -168,30 +177,40 @@ function WishlistBody({
   return (
     <>
       {admin && <AdminPanel />}
-      {filtered.length === 0 ? (
-        <NoResults kind="wishlist" />
-      ) : state.view === 'grid' ? (
-        renderGrid()
-      ) : isPhone ? (
-        <WishlistPhoneListView
-          groups={groups}
-          families={families}
-          counts={counts}
-          myVotes={myVotes}
-          onVote={toggle}
-          disabled={!loaded}
-        />
-      ) : (
-        <WishlistListView
-          groups={groups}
-          families={families}
-          counts={counts}
-          myVotes={myVotes}
-          onVote={toggle}
-          disabled={!loaded}
-        />
-      )}
-      <SuggestForm />
+      <VoteNotices
+        floating
+        loadFailed={loadFailed}
+        onReload={reload}
+        failed={failedVote !== null && popupSlot === null}
+        onRetry={retryVote}
+        onDismiss={dismissVote}
+      />
+      <VoteFailureContext.Provider value={voteFailure}>
+        {filtered.length === 0 ? (
+          <NoResults kind="wishlist" />
+        ) : state.view === 'grid' ? (
+          renderGrid()
+        ) : isPhone ? (
+          <WishlistPhoneListView
+            groups={groups}
+            families={families}
+            counts={counts}
+            myVotes={myVotes}
+            onVote={toggle}
+            disabled={!loaded}
+          />
+        ) : (
+          <WishlistListView
+            groups={groups}
+            families={families}
+            counts={counts}
+            myVotes={myVotes}
+            onVote={toggle}
+            disabled={!loaded}
+          />
+        )}
+        <SuggestForm />
+      </VoteFailureContext.Provider>
     </>
   );
 }

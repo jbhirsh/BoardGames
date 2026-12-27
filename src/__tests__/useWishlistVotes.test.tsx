@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { useLayoutEffect } from 'react';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { ANON_ID_RE, getAnonId } from '../client/anonId';
 import { useWishlistVotes, VOTES_BATCH } from '../hooks/useWishlistVotes';
@@ -234,13 +235,63 @@ describe('useWishlistVotes', () => {
     }
   });
 
-  it('marks loaded=true even when the counts cannot be read, and says so', async () => {
+  it('says the counts did not load, not that they are zero, and loads them on a reload', async () => {
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('network'));
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('network'));
     const { result } = renderHook(() => useWishlistVotes(['a']));
-    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await waitFor(() => expect(result.current.loadFailed).toBe(true));
+    expect(result.current.loaded).toBe(false);
     expect(result.current.counts).toEqual({});
     expect(errSpy).toHaveBeenCalledWith('votes: could not load vote counts', expect.any(Error));
+
+    fetchSpy.mockRestore();
+    votesApi({ a: 2 });
+    act(() => result.current.reload());
+    expect(result.current.loadFailed).toBe(false);
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(result.current.counts.a).toBe(2);
+  });
+
+  it('names a vote that did not save, and retries it', async () => {
+    let up = false;
+    votesApi({ a: 3 }, [], () => (up ? { vote: { count: 4 } } : gqlError('Too many requests', 'RATE_LIMITED', 429)));
+    const { result } = renderHook(() => useWishlistVotes(['a']));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(result.current.failedVote).toBeNull();
+    await act(() => result.current.toggle('a'));
+    expect(result.current.failedVote).toBe('a');
+
+    up = true;
+    await act(async () => result.current.retryVote());
+    await waitFor(() => expect(result.current.counts.a).toBe(4));
+    expect(result.current.failedVote).toBeNull();
+    expect(result.current.myVotes.has('a')).toBe(true);
+    // Nothing left to retry.
+    await act(async () => result.current.retryVote());
+    expect(result.current.myVotes.has('a')).toBe(true);
+  });
+
+  // A tap can reach Try again as soon as it is drawn, before a passive effect has run.
+  it('retries the vote that failed, however soon Try again is tapped', async () => {
+    let up = false;
+    const fetchSpy = votesApi({ a: 3 }, [], () => (up ? { vote: { count: 4 } } : gqlError('down', 'NO', 500)));
+    const { result } = renderHook(() => {
+      const votes = useWishlistVotes(['a']);
+      const { failedVote, retryVote } = votes;
+      useLayoutEffect(() => {
+        if (failedVote === null || up) return;
+        up = true;
+        retryVote();
+      }, [failedVote, retryVote]);
+      return votes;
+    });
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    // The tick shows first, in its own commit, then the refusal takes it back.
+    act(() => void result.current.toggle('a'));
+    await waitFor(() => expect(result.current.counts.a).toBe(4));
+    expect(result.current.myVotes.has('a')).toBe(true);
+    const sent = operations(fetchSpy).filter((o) => o.operationName === 'Vote');
+    expect(sent.map((o) => o.variables?.vote)).toEqual([1, 1]);
   });
 
   it('says nothing about a read cut short by leaving the page', async () => {

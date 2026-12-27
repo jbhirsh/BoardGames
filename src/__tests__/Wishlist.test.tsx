@@ -74,6 +74,42 @@ describe('Wishlist', () => {
     vi.restoreAllMocks();
   });
 
+  it('says a vote failed inside the open pop-up, where the keyboard can reach Try again', async () => {
+    let up = false;
+    stubGraphql({
+      Games: () => gamesAnswer([]),
+      PendingSuggestions: () => ({ pendingSuggestions: [] }),
+      WishlistVotes: ({ ids }) => ({
+        wishlistVotes: { counts: (ids as string[]).map((id) => ({ id, count: 0 })), myVotes: [] },
+      }),
+      Vote: () => {
+        if (!up) throw new Error('offline');
+        return { vote: { count: 1 } };
+      },
+    });
+    renderWishlist('/?c=want&v=grid');
+    const [more] = await screen.findAllByRole('button', { name: /^More about / });
+    fireEvent.click(more);
+    let dialog = screen.getByRole('dialog', { name: /^About / });
+    const vote = () => within(dialog).getByRole('button', { name: /^Vote(d)? (·.* )?for / });
+    await waitFor(() => expect(vote()).toBeEnabled());
+    fireEvent.click(vote());
+    let notice = await within(dialog).findByRole('alert');
+    expect(notice).toHaveTextContent("That vote didn't save, so it was undone.");
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    // Closed, the list says it; opened again, the pop-up does.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument();
+    fireEvent.click(more);
+    dialog = screen.getByRole('dialog', { name: /^About / });
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    notice = within(dialog).getByRole('alert');
+    up = true;
+    fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(within(dialog).queryByRole('alert')).toBeNull());
+  });
+
   it("says the wishlist didn't load when the games query fails with nothing saved, and tries again", async () => {
     let fail = true;
     stubGraphql({
