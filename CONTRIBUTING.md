@@ -161,7 +161,7 @@ tests.
 - `Gitleaks` and `Semgrep` (`code-security.yml`, the rows `Code Security / Gitleaks` and
   `Code Security / Semgrep`), Vercel, API smoke test.
   They check secrets and static analysis (Semgrep's free CLI, no account). Then the deploy and its
-  live API (`smoke.yml`).
+  live API, with one rulebook file's headers (`smoke.yml`).
 
 E2E and Visual Shots skip, and so pass, on a PR whose every changed file is one no browser loads.
 Those are the API, migrations, scripts, unit tests and documents. jbhirsh/ci's `ui-scope/scope.ts`
