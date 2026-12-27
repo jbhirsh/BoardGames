@@ -1,0 +1,30 @@
+# One-off (jbhirsh/ci#483): times each unit test, one file at a time, on GitHub's runners.
+# Never merged; the branch is deleted once it has run.
+name: Time unit tests
+
+on:
+  push:
+    branches: [claude/time-bg-tests]
+
+permissions:
+  contents: read
+
+jobs:
+  time:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Time the tests
+        run: npx vitest run --no-file-parallelism --reporter=json --outputFile.json=times.json
+      - name: List those over 300 ms
+        if: ${{ !cancelled() }}
+        run: >-
+          node -e "const d=require('./times.json'); let n=0; for (const f of d.testResults) for (const a of f.assertionResults) {
+          n++; if (a.status === 'failed') console.log('FAILED', f.name, '|', a.fullName);
+          if (a.duration > 300) console.log('SLOW', Math.round(a.duration), f.name.split('/BoardGames/BoardGames/')[1], '|', a.fullName) } console.log('TOTAL', n)"
