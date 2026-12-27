@@ -174,3 +174,23 @@ describe('GamesProvider', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('GamesProvider, trying again', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('goes back to loading while a reload after a failure is out', async () => {
+    let calls = 0;
+    stubGraphql({
+      Games: () => {
+        calls += 1;
+        if (calls === 1) throw new Error('down');
+        return new Promise(() => {});
+      },
+    });
+    renderProbe();
+    expect(await screen.findByText(/collection failed/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'reload' }));
+    expect(screen.getByText(/^waiting 0 wishlist/)).toBeInTheDocument();
+    expect(screen.getByText(/collection loading/)).toBeInTheDocument();
+  });
+});

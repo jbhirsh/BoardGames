@@ -828,3 +828,44 @@ describe('the poll page, for the owner and a mouse', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 });
+
+describe('the poll page, trying again', () => {
+  it('shows it is loading again while the poll is asked for a second time', async () => {
+    let up = false;
+    let release = () => {};
+    answers({
+      Poll: () => {
+        if (!up) throw new Error('down');
+        return new Promise((resolve) => (release = () => resolve({ poll: poll() })));
+      },
+    });
+    renderPage();
+    const notice = await screen.findByRole('alert');
+    up = true;
+    fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('status', { name: 'Loading the poll' })).toBeInTheDocument();
+    await vi.waitFor(() => expect(release).toBeDefined());
+    release();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Friday night' })).toBeInTheDocument();
+  });
+
+  it('drops the unsaved notice and shows the tick as soon as it is tried again', async () => {
+    localStorage.setItem('gameroom:name', 'Ann');
+    let up = false;
+    answers({
+      SetBallot: () => {
+        if (!up) throw new Error('down');
+        return new Promise(() => {});
+      },
+    });
+    renderPage();
+    fireEvent.click(await waitFor(() => tickOf(first.name)));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Vote' }));
+    const notice = await screen.findByRole('alert');
+    up = true;
+    fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(tickOf(first.name)).toHaveAttribute('aria-pressed', 'true');
+  });
+});
