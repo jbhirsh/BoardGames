@@ -3,7 +3,14 @@ import type { RuleLine } from '../data/scoreCalculators';
 import { useJustWon } from '../hooks/useWin';
 import { useRoundEditing } from '../hooks/useRoundEditing';
 import { useStorage } from '../hooks/useStorage';
-import { readHandsSave, scoreHands, type Hands, type HandEntry } from '../utils/handScore';
+import {
+  isBlankHands,
+  readHandsSave,
+  scoreHands,
+  type Hands,
+  type HandEntry,
+  type HandsDraft as Draft,
+} from '../utils/handScore';
 import { cleanInput, num, showScore } from '../utils/scoreInput';
 import { useConfirm } from './ConfirmSheet';
 import { TEAM_TEXT } from './timerClasses';
@@ -17,12 +24,6 @@ import ScoringRules from './ScoringRules';
 import TickBox from './TickBox';
 import WinBanner from './WinBanner';
 import { checkClass, inputWrapClass, playerLabelClass, rowClass, sheetSubClass, winGrowClass } from './scorePadClasses';
-
-/** A hand's inputs as typed, hand-wide and per seat (pick "0"/"1", tick "1"). */
-interface Draft {
-  hand: Record<string, string>;
-  seats: Record<string, string>[];
-}
 
 const SCORE_MAX = 9999;
 const round = 'Hand';
@@ -74,13 +75,9 @@ export default function HandsPad({
   const [rounds, setRounds] = useState<HandEntry[]>(initial.rounds);
   const [started, setStarted] = useState(initial.started);
   const emptyDraft = (): Draft => ({ hand: {}, seats: Array.from({ length: seatCount }, () => ({})) });
-  const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [draft, setDraft] = useState<Draft>(() => initial.draft ?? emptyDraft());
   const formId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    storage.set(key, JSON.stringify({ names, rounds, started }));
-  }, [storage, key, names, rounds, started]);
 
   const shown = names.map((n, i) => n.trim() || defaultName(i));
   // Each side as the table knows it: the players on it, or the card's own name for it.
@@ -96,6 +93,7 @@ export default function HandsPad({
   const {
     editing,
     said,
+    typed: kept,
     cancel,
     remove,
     save: saveRound,
@@ -108,13 +106,20 @@ export default function HandsPad({
     rounds,
     setRounds,
     setStarted,
+    draft,
     setDraft,
     emptyDraft,
+    isBlank: isBlankHands,
     draftOf: (r) => ({
       hand: Object.fromEntries(Object.entries(r.hand).map(([k, v]) => [k, String(v)])),
       seats: r.seats.map((s) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, String(v)]))),
     }),
   });
+
+  useEffect(() => {
+    const form = isBlankHands(kept) ? undefined : kept;
+    storage.set(key, JSON.stringify({ names, rounds, started, draft: form }));
+  }, [storage, key, names, rounds, started, kept]);
 
   useEffect(() => {
     if (editing === null) return;

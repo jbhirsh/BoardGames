@@ -8,6 +8,7 @@ import {
   boardStanding,
   boardTarget,
   handIssue,
+  isBlankBoard,
   moonScores,
   moonShooter,
   namedIn,
@@ -73,12 +74,8 @@ export default function ScoreboardPad({
     } catch {
       // Unreadable text: a fresh game.
     }
-    return {
-      names: Array.from({ length: startCount }, (_, i) => `Player ${i + 1}`),
-      rounds: [],
-      started: false,
-      ended: undefined,
-    };
+    const names = Array.from({ length: startCount }, (_, i) => `Player ${i + 1}`);
+    return { names, rounds: [], started: false, ended: undefined };
   });
   const [names, setNames] = useState(initial.names);
   const [rounds, setRounds] = useState<number[][]>(initial.rounds);
@@ -90,13 +87,9 @@ export default function ScoreboardPad({
     moon: -1,
     named: [] as (number | null)[],
   });
-  const [draft, setDraft] = useState(() => blank(initial.names.length));
+  const [draft, setDraft] = useState(() => initial.draft ?? blank(initial.names.length));
   const formId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    storage.set(key, JSON.stringify({ names, rounds, started, ...(ended && { ended }) }));
-  }, [storage, key, names, rounds, started, ended]);
 
   const players = names.length;
   const shown = names.map((n, i) => n.trim() || `Player ${i + 1}`);
@@ -107,9 +100,14 @@ export default function ScoreboardPad({
   // The picks this table is asked, and nothing for a game whose scores are typed.
   const picks = rules.picks?.filter((p) => players >= (p.from ?? 0));
   const roundName = (i: number) => `${round} ${i + 1}`;
+  // Hearts-look cards keep tokens: each heart tap is its own round, undoable.
+  const target = boardTarget(rules, players);
+  // Hearts need a target for these players to draw, and no set rounds to end them early.
+  const hearts = rules.tokens === 'heart' && target !== null && target <= 20 && rules.rounds === null;
   const {
     editing,
     said,
+    typed: kept,
     cancel,
     remove,
     save: saveRound,
@@ -126,9 +124,13 @@ export default function ScoreboardPad({
       setStarted(on);
       setEnded(false);
     },
+    draft,
     setDraft,
     emptyDraft: () => blank(players),
+    isBlank: isBlankBoard,
     draftOf: (round: number[]) => {
+      // Hearts draw no form, so Undo has nothing to put back into one.
+      if (hearts) return blank(players);
       const shooter = rules.handTotal?.moon ? moonShooter(round, rules.handTotal.points) : null;
       return {
         boxes: round.map((n) => (shooter !== null || n === WENT_OUT ? '' : String(n))),
@@ -138,6 +140,11 @@ export default function ScoreboardPad({
       };
     },
   });
+
+  useEffect(() => {
+    const form = isBlankBoard(kept) ? undefined : kept;
+    storage.set(key, JSON.stringify({ names, rounds, started, draft: form, ...(ended && { ended }) }));
+  }, [storage, key, names, rounds, started, kept, ended]);
 
   useEffect(() => {
     if (editing === null) return;
@@ -165,10 +172,6 @@ export default function ScoreboardPad({
       ? `${rules.handTotal.points - typed} pts left`
       : undefined;
   const issue = rules.handTotal && !shot && complete ? handIssue(draft.boxes, rules.handTotal) : null;
-  // Hearts-look cards keep tokens: each heart tap is its own round, undoable.
-  const target = boardTarget(rules, players);
-  // Hearts need a target for these players to draw, and no set rounds to end them early.
-  const hearts = rules.tokens === 'heart' && target !== null && target <= 20 && rules.rounds === null;
   const heartWinners = hearts ? totals.flatMap((t, i) => (target !== null && t >= target ? [i] : [])) : leaders;
   const winners = heartWinners.map((i) => shown[i]);
   const setHearts = (player: number, n: number) =>

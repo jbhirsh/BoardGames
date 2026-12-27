@@ -423,6 +423,17 @@ describe('a target by player count and the hearts look (Love Letter)', () => {
     expect(screen.getByRole('group', { name: 'Player 1 has 0 of 5 tokens' })).toBeInTheDocument();
   });
 
+  it('takes hearts back one after another without asking about a form', () => {
+    show(LOVE, { min: 2, max: 3 });
+    press('Start');
+    press('Set Player 1 to 1 token');
+    press('Set Player 1 to 2 tokens');
+    press('Undo');
+    press('Undo');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('group', { name: 'Player 1 has 0 of 6 tokens' })).toBeInTheDocument();
+  });
+
   it('takes the last filled heart off when it is tapped again', () => {
     show(LOVE, { min: 2, max: 3 });
     press('Start');
