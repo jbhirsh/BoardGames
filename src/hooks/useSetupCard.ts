@@ -24,6 +24,8 @@ export interface SetupCardState {
   choose: (players: number) => void;
   /** A line ticked or unticked. */
   tick: (id: string) => void;
+  /** Unticks every line, at every count, for the next game. */
+  restart: () => void;
 }
 
 /**
@@ -92,5 +94,6 @@ export function useSetupCard(slug: string, filterPlayers: number, card?: SetupCa
       setSaved(next);
       setLastUsed(players);
     },
+    restart: () => setSaved([]),
   };
 }
