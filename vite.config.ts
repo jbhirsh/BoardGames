@@ -515,9 +515,6 @@ const config: UserConfig = {
       { find: /^graphql$/, replacement: fileURLToPath(new URL('./node_modules/graphql/index.mjs', import.meta.url)) },
     ],
     coverage: {
-      // vitest's defaults plus Cobertura, which ci.yml uploads to GitHub for
-      // the code coverage rule on main.
-      reporter: ['text', 'html', 'clover', 'json', 'cobertura'],
       // All source files count, so untested ones fail the gate.
       include: [
         'src/**/*.{ts,tsx}',

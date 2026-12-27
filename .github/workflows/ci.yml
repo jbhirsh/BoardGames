@@ -29,10 +29,9 @@ jobs:
   ci:
     name: Lint, Test, Build and Audit
     runs-on: ubuntu-latest
-    # code-quality: write for the coverage upload; actions: read for the job summary.
+    # actions: read for the job summary.
     permissions:
       contents: read
-      code-quality: write
       pull-requests: read
       actions: read
     steps:
@@ -156,19 +155,6 @@ jobs:
       # .github/ci.json's unmeasured.files gives its reason (jbhirsh/ci#35).
       - name: Unmeasured source files
         uses: jbhirsh/ci/unmeasured@main
-
-      # GitHub-native coverage: the main ruleset's code coverage rule reads
-      # this report (Code Quality must be enabled). The action credits it to
-      # the PR's head commit and skips fork PRs on its own.
-      - name: Upload coverage to GitHub
-        uses: actions/upload-code-coverage@v1
-        with:
-          file: coverage/cobertura-coverage.xml
-          language: TypeScript
-          label: code-coverage/vitest
-          # Without GitHub code coverage the upload answers 404; keep it a warning. The coverage rule on
-          # main and the 80% per-file threshold still gate.
-          fail-on-error: false
 
       - name: Build
         run: npm run build
