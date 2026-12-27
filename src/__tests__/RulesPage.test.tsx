@@ -16,6 +16,7 @@ import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF } from './helpers/collection';
 import { TABBED } from './helpers/tabbed';
 import { buttonsIn } from './helpers/buttons';
+import { SETUP_CARDS } from '../../test-fixtures/setupCards';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { readCards } from '../data/gameCards';
 import { captureMessage } from '../client/sentry';
@@ -3070,4 +3071,28 @@ describe('a game whose extension seats more players (Catan’s 5 and 6)', () => 
     counts('/rules/night', [more]);
     expect(screen.queryByRole('tab', { name: 'Setup' })).not.toBeInTheDocument();
   });
+});
+
+it("opens a setup step's page in the game's own rulebook on a tab with no setup card of its own", () => {
+  const cards = readCards(SETUP_CARDS.filter((c) => c.gameId === 'catan'));
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/rules/:slug/:part?',
+        element: (
+          <CollectionFixture collection={TABBED} cards={cards}>
+            <FilterProvider>
+              <RulesPage />
+            </FilterProvider>
+          </CollectionFixture>
+        ),
+      },
+    ],
+    { initialEntries: ['/rules/catan/5-6-player-extension'] },
+  );
+  render(<RouterProvider router={router} />);
+  openSetup();
+  fireEvent.click(screen.getByRole('button', { name: '3' }));
+  fireEvent.click(screen.getAllByRole('link', { name: /p\./ })[0]!);
+  expect(router.state.location.pathname).toBe('/rules/catan');
 });
