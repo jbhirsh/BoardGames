@@ -1,4 +1,5 @@
 // @vitest-environment node
+// @own-worker: the `cold` timing is on a process's first response alone.
 import { GraphQLInt, GraphQLList, GraphQLObjectType, GraphQLSchema, GraphQLString, graphql } from 'graphql';
 import { performance } from 'node:perf_hooks';
 import { afterEach, describe, expect, it, vi } from 'vitest';

@@ -9,6 +9,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { bundleBudget } from './scripts/bundle-budget.ts';
+import { sharedWorkerFiles } from './scripts/shared-workers.ts';
 import { devApi } from './scripts/dev-api.ts';
 import { servedAt } from './e2e/fixtures/files.ts';
 import { parseRange, rangeHeaders } from './src/utils/offline.ts';
@@ -526,6 +527,8 @@ const API_ENVIRONMENT: EnvironmentOptions = {
   },
 };
 
+const SHARED_WORKER_FILES = sharedWorkerFiles(fileURLToPath(new URL('.', import.meta.url)));
+
 // https://vite.dev/config/
 const config: UserConfig = {
   // The browser's, here for every environment, as Vitest reads only these:
@@ -579,9 +582,6 @@ const config: UserConfig = {
     setupFiles: './src/setupTests.ts',
     // 5s is tight for whole-app tests under coverage on busy machines (6–14s). Hangs still fail.
     testTimeout: 15_000,
-    // e2e/ holds the Playwright suite (`npm run test:e2e`), which drives a
-    // real browser; its *.spec.ts files are not Vitest tests.
-    exclude: [...configDefaults.exclude, 'e2e/**'],
     // Passkey plugin goes through Vite so authServer.test.ts's @simplewebauthn/server mock reaches
     // it.
     server: { deps: { inline: ['@better-auth/passkey'] } },
@@ -589,6 +589,17 @@ const config: UserConfig = {
     // `instanceof GraphQLError`, so use Node's.
     alias: [
       { find: /^graphql$/, replacement: fileURLToPath(new URL('./node_modules/graphql/index.mjs', import.meta.url)) },
+    ],
+    // Pageless files that mock no module share workers (scripts/shared-workers.ts), which spares each a
+    // process of its own. The rest stay one worker a file.
+    projects: [
+      { extends: true, test: { name: 'shared', include: SHARED_WORKER_FILES, isolate: false } },
+      {
+        extends: true,
+        // e2e/ holds the Playwright suite (`npm run test:e2e`), which drives a
+        // real browser; its *.spec.ts files are not Vitest tests.
+        test: { name: 'isolated', exclude: [...configDefaults.exclude, 'e2e/**', ...SHARED_WORKER_FILES] },
+      },
     ],
     coverage: {
       // All source files count, so untested ones fail the gate.
