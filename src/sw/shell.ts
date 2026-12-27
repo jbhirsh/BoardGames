@@ -250,10 +250,12 @@ export async function saveRulebook(
 ): Promise<void> {
   const rulebooks = await caches.open(RULEBOOKS);
   if (!(await savedRulebook(path, origin, caches))) {
+    // Named before the fetch: an answer arriving meanwhile would mark old bytes with its new hash.
+    const hash = (await files())?.rulebooks[absolute(path, origin)] ?? '';
     const response = await fetcher(path);
     if (response.status !== 200) throw new Error(`${path}: ${response.status}`);
     const headers = new Headers(response.headers);
-    headers.set(RULEBOOK_VERSION, (await files())?.rulebooks[absolute(path, origin)] ?? '');
+    headers.set(RULEBOOK_VERSION, hash);
     await rulebooks.put(path, new Response(await response.arrayBuffer(), { status: 200, headers }));
   }
   await reader();

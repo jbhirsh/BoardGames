@@ -137,15 +137,36 @@ export function usePoll(pollId: string) {
     return read();
   }, [read]);
 
-  /** Adds a found game under a first name; answers an error message, or null. */
+  /**
+   * Adds a found game under a first name; answers an error message, or null. It takes its turn in
+   * the writes. So its answer, a tick's or a read's never overwrites a newer one.
+   */
   const addGame = useCallback(
-    async (bggId: number, name: string): Promise<string | null> => {
-      const result = await addPollGame(pollId, voterId, name, bggId);
-      if (!result.ok) return result.error;
-      setPoll(result.data);
-      return null;
+    (bggId: number, name: string): Promise<string | null> => {
+      writes.current += 1;
+      version.current += 1;
+      const added = chain.current.then(async () => {
+        const result = await addPollGame(pollId, voterId, name, bggId);
+        writes.current -= 1;
+        version.current += 1;
+        if (!result.ok) {
+          // A tick ahead of this may have failed, its ballot still showing. Or it went through, unread. With none
+          // still to go out, read what the server has.
+          if (writes.current === 0) {
+            setPending(null);
+            void read();
+          }
+          return result.error;
+        }
+        setPoll(result.data);
+        // With no tick still to go out, the answer holds every one.
+        if (writes.current === 0) setPending(null);
+        return null;
+      });
+      chain.current = added.then(() => {});
+      return added;
     },
-    [pollId, voterId],
+    [pollId, voterId, read],
   );
 
   return {

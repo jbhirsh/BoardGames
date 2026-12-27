@@ -2210,6 +2210,8 @@ describe('PdfReader', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Close search' }));
         expect(screen.queryByRole('search')).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();
+        // Focus goes back to what opened the search (#780).
+        expect(screen.getByRole('button', { name: 'Search the rulebook' })).toHaveFocus();
       });
 
       it('holds the search button until the rulebook is open, and gives it to a reader with one', async () => {

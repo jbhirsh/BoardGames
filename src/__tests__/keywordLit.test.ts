@@ -22,4 +22,8 @@ describe('litKeywords', () => {
     expect([...litKeywords(state)].sort()).toEqual(['party', 'strategy']);
     expect(litKeywords(initialFilterState).size).toBe(0);
   });
+
+  it('lights nothing for a search that is only spaces', () => {
+    expect(litKeywords({ ...initialFilterState, search: ' ' }).size).toBe(0);
+  });
 });
