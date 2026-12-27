@@ -12,6 +12,8 @@ export type Env = Record<string, string | undefined>;
 export interface Connection {
   url: string;
   authToken?: string;
+  /** The fetch the client sends with; the API's gives up on a silent database (client.ts). */
+  fetch?: (request: Request) => Promise<Response>;
 }
 
 export interface Opened {
