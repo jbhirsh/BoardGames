@@ -197,18 +197,20 @@ export const fetchCovers = async (
 
 export interface EditGameInput {
   id: string;
-  game: string;
-  details: {
+  /** Left out, the name stays. */
+  game?: string;
+  /** Only what changed; left out, the stored details stay. */
+  details?: {
     /** Players, mins and from are sent only when the owner changed them: a saved hours label stays as it was. */
     min?: number;
     max?: number;
     mins?: number;
     /** The shortest playing time of a range; left out, it follows `mins`. */
     from?: number;
-    desc: string;
+    desc?: string;
     /** The line its card shows, when the owner changed it. */
     short?: string;
-    kw: string[];
+    kw?: string[];
     /** A BoardGameGeek id to move the game to; its details replace the stored ones except any changed here. */
     bgg?: string;
     /** The cover picked and framed for its box art; the art it has stays without one. */

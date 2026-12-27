@@ -113,10 +113,8 @@ test('the owner moves a game from the wishlist to Coming soon with its date, the
   // Nobody picks a heading: the page files the game from its players, time and keywords.
   await sheet.getByRole('radio', { name: 'Coming soon' }).click();
   await sheet.getByLabel('Arrives').fill('2026-12-24');
-  const saved = nextOperation(page, 'EditGame');
   const bought = nextOperation(page, 'MoveGame');
   await sheet.getByRole('button', { name: 'Save' }).click();
-  expect(await saved).toMatchObject({ id: 'lost-cities' });
   expect(await bought).toEqual({ id: 'lost-cities', to: 'ARRIVING', arriving: '2026-12-24' });
   await expect(sheet).toBeHidden();
   // It left the wishlist at once...
@@ -162,6 +160,7 @@ test('a move the API refuses shows its reason in the sheet, which stays open wit
   await page.getByRole('button', { name: `Edit ${LOST}` }).click();
   const sheet = page.getByRole('dialog', { name: `Edit ${LOST}` });
   await sheet.getByRole('radio', { name: 'Coming soon' }).click();
+  await sheet.getByLabel('Short description').fill('Two explorers, five colours.');
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet.getByRole('alert')).toHaveText(`Saved, but it didn't move: ${LOST} is on its way now`);
   await sheet.getByRole('button', { name: 'Close' }).click();
@@ -254,9 +253,9 @@ test("the owner replaces a game's box art by picking another English edition's c
   await expect(art.getByRole('radiogroup', { name: /^Box art for / })).toBeVisible();
   await expect(art.getByRole('slider')).toHaveCount(0);
   await art.getByRole('button', { name: 'Done' }).click();
-  const kept = nextOperation(page, 'EditGame');
+  // Nothing changed, so Save only closes the sheet.
   await form.getByRole('button', { name: 'Save' }).click();
-  expect(await kept).not.toHaveProperty('details.art');
+  await expect(form).toBeHidden();
 
   await card.getByRole('button', { name: `Edit ${SETI}` }).click();
   await form.getByRole('button', { name: `Change box art for ${SETI}` }).click();

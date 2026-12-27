@@ -170,6 +170,7 @@ describe('EditGameSheet closing', () => {
     let finish!: (answer: unknown) => void;
     stubGraphql({ ...stubs, EditGame: () => new Promise((resolve) => (finish = resolve)) });
     const { sheet, onClose } = renderSheet();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Name' }), { target: { value: 'Branch' } });
     fireEvent.submit(within(sheet).getByRole('form', { name: 'Game details' }));
     await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Saving…' })).toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: 'Close Edit game' }));
@@ -182,6 +183,7 @@ describe('EditGameSheet closing', () => {
     stubMatchMedia(true);
     stubGraphql({ ...stubs, EditGame: () => new Promise(() => {}) });
     const { sheet, onClose } = renderSheet();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Name' }), { target: { value: 'Branch' } });
     fireEvent.submit(within(sheet).getByRole('form', { name: 'Game details' }));
     await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Saving…' })).toBeDisabled());
     swipeAway(sheet);
