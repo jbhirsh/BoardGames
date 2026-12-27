@@ -20,7 +20,11 @@ interface EndGame {
 
 let nextPlayerId = 0;
 const newPlayer = (n: number): SheetPlayer => ({ id: nextPlayerId++, name: `Player ${n}`, values: {} });
-const newGame = (): EndGame => ({ players: [newPlayer(1), newPlayer(2)], started: false, held: {} });
+const newGame = (count: number): EndGame => ({
+  players: Array.from({ length: count }, (_, i) => newPlayer(i + 1)),
+  started: false,
+  held: {},
+});
 
 const isValues = (v: unknown): v is PadValues =>
   typeof v === 'object' && v !== null && Object.values(v).every((text: unknown) => typeof text === 'string');
@@ -44,7 +48,7 @@ function readHeld(text: string | null, ids: readonly number[]): Record<string, n
 }
 
 /** The saved game, if it's one this sheet could have written; a fresh one otherwise. */
-function loadGame(storage: SafeStorage, key: string, seats: { min: number; max: number }): EndGame {
+function loadGame(storage: SafeStorage, key: string, seats: { min: number; max: number }, count: number): EndGame {
   try {
     const { players, started } = JSON.parse(storage.get(key) ?? 'null') as Record<string, unknown>;
     if (
@@ -65,16 +69,16 @@ function loadGame(storage: SafeStorage, key: string, seats: { min: number; max: 
   } catch {
     // Not a saved game's JSON, or none stored: start a fresh game.
   }
-  return newGame();
+  return newGame(Math.min(seats.max, Math.max(seats.min, count)));
 }
 
 /**
  * A game scored on one sheet (EndPad, AzulPad): its players, their entries and who holds a held
  * card. Kept in storage, so it survives a reload, a back-swipe or a discarded tab.
  */
-export function useEndGame(key: string, seats: { min: number; max: number }) {
+export function useEndGame(key: string, seats: { min: number; max: number }, startCount = 2) {
   const storage = useStorage();
-  const [game, setGame] = useState(() => loadGame(storage, key, seats));
+  const [game, setGame] = useState(() => loadGame(storage, key, seats, startCount));
   const { players, started, held } = game;
   useEffect(() => {
     storage.set(key, JSON.stringify({ players, started }));

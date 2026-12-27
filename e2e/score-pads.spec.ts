@@ -15,6 +15,9 @@ test("a deck's Hearts is scored hand by hand from its rules page, to the end", a
   await expect(page).toHaveURL(/\/score\/card-deck\/hearts$/);
   await expect(page.getByText('Hearts', { exact: true })).toBeVisible();
 
+  // The pad starts with the four picked for the deck (#780). One of them sits this one out.
+  await expect(page.getByLabel('Player 4 name')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove Player 4' }).click();
   for (const [i, name] of ['Ana', 'Ben', 'Cy'].entries()) await page.getByLabel(`Player ${i + 1} name`).fill(name);
   await page.getByRole('button', { name: 'Start' }).click();
   const add = page.getByRole('button', { name: /^Add hand/ });

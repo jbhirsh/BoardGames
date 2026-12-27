@@ -7,6 +7,7 @@ import { useScoringLines } from '../hooks/useScoringLines';
 import { scorePadFor, type ScorePad, HEAD_STARTS } from '../data/scoreCalculators';
 import { CAMPAIGN_GAMES } from '../data/campaignSheet';
 import { cardKeyOf, specFromScoreboard } from '../data/pads';
+import { isDeck } from '../utils/filterGames';
 import { findGame, opensScorePad } from '../utils/subPages';
 import NotFoundPage from './NotFoundPage';
 import Notice from './Notice';
@@ -49,7 +50,11 @@ export default function ScoreCalculatorPage() {
   const cards = cardsOf(games.cards, slug, part);
   const stored = pad === undefined && isPlayable(cards?.calculator) ? cards.calculator : undefined;
   const note = pad === undefined && isNote(cards?.calculator) ? cards.calculator : undefined;
-  const seats = seatsOf(cards?.setup);
+  // The game's own pad also seats the counts only its extension does, as its rules page does.
+  const extension = part === undefined ? game?.subgames?.find((s) => s.kind === 'extension') : undefined;
+  const extensionSetup = extension && games.cards?.get(`${slug}.${extension.slug}`)?.setup;
+  const own = seatsOf(cards?.setup);
+  const seats = extensionSetup ? { min: own.min, max: Math.max(own.max, ...extensionSetup.counts) } : own;
   // A team or category pad replacing a coded one keeps its game under the card's own key.
   const saveAs = WAS_IN_CODE.has(slug) ? `card:${slug}` : undefined;
   // The rules for the table's own count, which each pad knows (null: not known, so every rule shows).
@@ -58,13 +63,17 @@ export default function ScoreCalculatorPage() {
   // Coming Soon's games aren't in the collection, so their plays aren't logged.
   const owned = games.collection.some((g) => g.slug === slug);
   const padGame = { gameId: slug, part: part ?? '', logs: admin && owned };
+  // The count its rules page keeps: under the part where that has a setup card of its own.
+  const setupKey = part && games.cards?.get(`${slug}.${part}`)?.setup ? `${slug}.${part}` : slug;
+  const deckKey = sub && isDeck(game!.subgames) ? `${slug}.${part}` : undefined;
   const startCount = usePadPlayers(
-    slug,
-    pad?.kind === 'live'
+    setupKey,
+    pad?.kind === 'live' || pad?.kind === 'pad'
       ? pad.spec.seats
       : stored?.type === 'categories'
         ? { min: stored.minPlayers, max: stored.maxPlayers }
         : seats,
+    deckKey,
   );
 
   // Asked as PageFrame asks it, so a not-found page is never drawn in its frame.
@@ -103,7 +112,15 @@ export default function ScoreCalculatorPage() {
         />
       )}
       {stored?.type === 'sheet' && (
-        <SheetPad key={`${slug}/${part}`} slug={slug} part={part} rules={stored} seats={seats} ruleLines={ruleLines} />
+        <SheetPad
+          key={`${slug}/${part}`}
+          slug={slug}
+          part={part}
+          rules={stored}
+          seats={seats}
+          startCount={startCount}
+          ruleLines={ruleLines}
+        />
       )}
       {stored?.type === 'teams' && (
         <TeamPad
@@ -139,6 +156,7 @@ export default function ScoreCalculatorPage() {
           spec={pad.spec}
           storageKey={`gameroom:score:pad:${part ? `${slug}.${part}` : slug}`}
           seats={pad.spec.seats}
+          startCount={startCount}
           ruleLines={ruleLines}
           slug={slug}
           part={part}
