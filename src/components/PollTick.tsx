@@ -11,17 +11,21 @@ export default function PollTick({
   name,
   onTick,
   wide,
+  describedBy,
 }: {
   count: number;
   ticked: boolean;
   name: string;
   onTick: () => void;
   wide?: boolean;
+  /** The element that says who voted (PollVote). */
+  describedBy?: string;
 }) {
   return (
     <button
       type="button"
       aria-pressed={ticked}
+      aria-describedby={describedBy}
       aria-label={`Vote for ${name} (${count} ${count === 1 ? 'vote' : 'votes'})`}
       onClick={onTick}
       data-count={count > 0 ? count : undefined}
