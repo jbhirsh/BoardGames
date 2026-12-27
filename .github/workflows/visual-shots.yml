@@ -1,6 +1,7 @@
 # Screenshots of every page (WebKit, both themes; e2e/visual.ts) for visual
-# review (jbhirsh/ci#64). Seven parts; `shots`, the required check, joins them. E2E's first job
-# starts a PR's run, shown as one status.
+# review (jbhirsh/ci#64). Two searches find the screens the app offers, one a project. Six parts
+# shoot; `shots`, the required check, joins them. E2E's first job starts a PR's run, shown as one
+# status.
 #
 # visual-review.yml compares the shots with main's. A broken page or a layout lint finding
 # fails here.
@@ -105,12 +106,106 @@ jobs:
         continue-on-error: true
         uses: jbhirsh/ci/visual-shots@main
 
+  search-desktop:
+    needs: [scope, reuse]
+    if: >-
+      !cancelled() && needs.scope.result != 'failure' && inputs.ui != 'false' &&
+      needs.scope.outputs.ui != 'false' && needs.reuse.outputs.reused != 'true'
+    name: Find the desktop screens
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      MOCKUP: ${{ github.event_name == 'workflow_dispatch' && inputs.mockup_patch != '' }}
+      PROJECT: visual-webkit
+      SEARCH: desktop
+    steps: &search
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.merge_sha || github.sha }}
+          persist-credentials: ${{ env.MOCKUP != 'true' }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: ${{ env.MOCKUP != 'true' && 'npm' || '' }}
+          package-manager-cache: ${{ env.MOCKUP != 'true' }}
+
+      - run: npm ci
+
+      - name: Apply the mockup patch
+        if: env.MOCKUP == 'true'
+        uses: jbhirsh/ci/visual-shots/mockup@main
+        with:
+          patch: ${{ inputs.mockup_patch }}
+          issue: ${{ inputs.mockup_issue }}
+
+      - name: Install browsers
+        uses: jbhirsh/ci/playwright-install@main
+
+      # As a part's: its fonts change what the search can see and click.
+      - name: Set up the layout lint
+        uses: jbhirsh/ci/visual-review/layout-lint/setup@main
+
+      # The generated test stops after its search (e2e/coverage/generate.ts).
+      - name: Find the screens
+        env:
+          VISUAL_CRAWL_SEARCH: ${{ runner.temp }}/found/found.json
+          LAYOUT_LINT: ${{ env.MOCKUP != 'true' && env.LAYOUT_LINT || '' }}
+        run: npm run test:e2e -- --project="$PROJECT" e2e/coverage --update-snapshots=all
+
+      - name: Upload Playwright report
+        if: (failure() || cancelled()) && env.MOCKUP != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-search-${{ env.SEARCH }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+      - name: Upload the search's test results
+        if: ${{ !cancelled() && env.MOCKUP != 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-shots-junit-search-${{ env.SEARCH }}
+          path: test-results/junit.xml
+          overwrite: true
+          retention-days: 7
+
+      # An app whose synced generate.ts can't search writes no file: that fails here.
+      - name: Upload what the search found
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-shots-found-${{ env.SEARCH }}
+          path: ${{ runner.temp }}/found/found.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  search-phone:
+    needs: [scope, reuse]
+    if: >-
+      !cancelled() && needs.scope.result != 'failure' && inputs.ui != 'false' &&
+      needs.scope.outputs.ui != 'false' && needs.reuse.outputs.reused != 'true'
+    name: Find the phone screens
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      MOCKUP: ${{ github.event_name == 'workflow_dispatch' && inputs.mockup_patch != '' }}
+      PROJECT: visual-phone-webkit
+      SEARCH: phone
+    steps: *search
+
   part:
     needs: [scope, reuse]
     if: >-
       !cancelled() && needs.scope.result != 'failure' && inputs.ui != 'false' &&
       needs.scope.outputs.ui != 'false' && needs.reuse.outputs.reused != 'true'
-    name: Visual Shots part ${{ matrix.part }} of 7
+    name: Visual Shots part ${{ matrix.part }} of 6
     runs-on: ubuntu-latest
     # The layout lint on generated shots takes a part near 40 minutes (jbhirsh/ci#461).
     timeout-minutes: 60
@@ -124,41 +219,28 @@ jobs:
     strategy:
       # Every part runs to its end, so one run shows every failing shot.
       fail-fast: false
-      # --shard can't divide generated shots. Every slice
-      # crawls the whole app. The phone's also run the harder lint conditions, so
-      # they get three machines.
-      # Changing counts means updating the matrix, part name, join's `parts`,
-      # --shard and `weights`.
+      # Both matrices share the steps, so both name every key.
+      # The hand-written shots, which wait for no search. Changing counts means updating both
+      # matrices, both part names, join's `parts`, --shard and `weights`.
       matrix:
         include:
-          - part: 1
-            shots: --project=visual-webkit e2e/coverage
-            slice: 1/2
-          - part: 2
-            shots: --project=visual-webkit e2e/coverage
-            slice: 2/2
-          - part: 3
-            shots: --project=visual-phone-webkit e2e/coverage
-            slice: 1/3
-          - part: 4
-            shots: --project=visual-phone-webkit e2e/coverage
-            slice: 2/3
-          - part: 5
-            shots: --project=visual-phone-webkit e2e/coverage
-            slice: 3/3
           # `weights` evens these two by time: the first takes more, quicker tests.
           # Playwright doesn't document the variable that takes it: without it they
           # are equal by count.
-          - part: 6
+          - part: 5
             shots: --project='visual-*' --grep-invert='generated shots' --shard=1/2
             weights: "151:137"
-          - part: 7
+            search: ""
+            slice: ""
+          - part: 6
             shots: --project='visual-*' --grep-invert='generated shots' --shard=2/2
             weights: "151:137"
+            search: ""
+            slice: ""
     env:
       # 'true' for a mockup: the steps below that aren't the shots skip.
       MOCKUP: ${{ github.event_name == 'workflow_dispatch' && inputs.mockup_patch != '' }}
-    steps:
+    steps: &shoot
       # A mockup's patch is code on no branch: leave it no token in
       # .git/config.
       - uses: actions/checkout@v7
@@ -196,6 +278,14 @@ jobs:
       - name: Set up the layout lint
         uses: jbhirsh/ci/visual-review/layout-lint/setup@main
 
+      # A generated part shoots from its project's search, and fails without it.
+      - name: Fetch the screens the search found
+        if: matrix.search
+        uses: actions/download-artifact@v8
+        with:
+          name: visual-shots-found-${{ matrix.search }}
+          path: ${{ runner.temp }}/found
+
       # playwright.config.ts builds the app and serves it with vite preview.
       # Take mode: each shot is written fresh, never compared. A mockup runs
       # the visual suite alone.
@@ -207,6 +297,7 @@ jobs:
           ROW_PART: ${{ matrix.part }}
           ROW_TOKEN: ${{ inputs.pr && github.token || '' }}
           VISUAL_CRAWL_SLICE: ${{ matrix.slice }}
+          VISUAL_CRAWL_FOUND: ${{ matrix.search && format('{0}/found/found.json', runner.temp) || '' }}
           PWTEST_SHARD_WEIGHTS: ${{ matrix.weights }}
           # empty for a mockup: e2e/layout-check.ts then does nothing
           LAYOUT_LINT: ${{ env.MOCKUP != 'true' && env.LAYOUT_LINT || '' }}
@@ -240,8 +331,53 @@ jobs:
         with:
           part: ${{ matrix.part }}
 
+  # The generated shots. Each project is searched once, above, and its parts share what that found.
+  crawled:
+    needs: [scope, reuse, search-desktop, search-phone]
+    if: >-
+      !cancelled() && needs.search-desktop.result == 'success' &&
+      needs.search-phone.result == 'success'
+    name: Visual Shots part ${{ matrix.part }} of 6
+    runs-on: ubuntu-latest
+    # The layout lint on generated shots takes long (jbhirsh/ci#461).
+    timeout-minutes: 60
+    # As for `part`, above.
+    permissions:
+      actions: read
+      contents: read
+      statuses: write
+    strategy:
+      fail-fast: false
+      # --shard can't divide generated shots: VISUAL_CRAWL_SLICE does.
+      matrix:
+        include:
+          - part: 1
+            shots: --project=visual-webkit e2e/coverage
+            search: desktop
+            slice: 1/2
+            weights: ""
+          - part: 2
+            shots: --project=visual-webkit e2e/coverage
+            search: desktop
+            slice: 2/2
+            weights: ""
+          - part: 3
+            shots: --project=visual-phone-webkit e2e/coverage
+            search: phone
+            slice: 1/2
+            weights: ""
+          - part: 4
+            shots: --project=visual-phone-webkit e2e/coverage
+            search: phone
+            slice: 2/2
+            weights: ""
+    env:
+      # 'true' for a mockup: the steps below that aren't the shots skip.
+      MOCKUP: ${{ github.event_name == 'workflow_dispatch' && inputs.mockup_patch != '' }}
+    steps: *shoot
+
   shots:
-    needs: [scope, reuse, part]
+    needs: [scope, reuse, part, crawled]
     # Also after a part fails, or a PR's run is cancelled, to fail with it. A cancelled run of
     # main's needs no join, so it takes no machine.
     if: >-
@@ -273,9 +409,9 @@ jobs:
           path: test-results/parts
 
       - name: Every part passed
-        if: needs.part.result != 'success'
+        if: needs.part.result != 'success' || needs.crawled.result != 'success'
         run: |
-          echo "::error::A visual shots part didn't pass: see the 'Visual Shots part' jobs."
+          echo "::error::A visual shots part didn't pass: see the 'Visual Shots part' and 'Find the screens' jobs."
           exit 1
 
       - uses: actions/setup-node@v7
@@ -291,7 +427,7 @@ jobs:
       - name: Join the parts' shots
         uses: jbhirsh/ci/visual-shots/join@main
         with:
-          parts: 7
+          parts: 6
 
       # Does the run shoot everything the app offers (visual-coverage, ci#317)? Prints gaps in the
       # summary.
@@ -320,7 +456,7 @@ jobs:
   # How the PR's one row ends. It checks nothing out and runs none of the PR's
   # code, so it can hold the CI app's key.
   status:
-    needs: [scope, part, shots]
+    needs: [scope, search-desktop, search-phone, part, crawled, shots]
     if: ${{ always() && inputs.pr != '' }}
     name: Set the PR's status
     runs-on: ubuntu-latest
