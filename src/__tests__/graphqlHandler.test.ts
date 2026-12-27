@@ -175,7 +175,7 @@ describe('api/_api.ts', () => {
       expect.arrayContaining([
         ['votes', 30, 60],
         ['suggestions', 5, 3600],
-        ['chat', 10, 60],
+        ['chat', 10, 60, { timeoutMs: 2000 }],
         ['chat-global', 500, 86400, { timeoutMs: 2000, failClosed: true }],
       ]),
     );

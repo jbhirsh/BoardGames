@@ -51,6 +51,14 @@ export function tracedClient<T extends object>(target: T): T {
   });
 }
 
+/**
+ * Only ends a hang. libSQL sets no limit, so a silent database would hold a request for the
+ * function's 300 s.
+ */
+export const DB_TIMEOUT_MS = 10_000;
+
+export const timedFetch = (request: Request) => fetch(request, { signal: AbortSignal.timeout(DB_TIMEOUT_MS) });
+
 /** The environment a deployment's database must record: production's or preview's, none elsewhere. */
 export function deployEnvironment(env: Env): DbEnvironment | undefined {
   return isDbEnvironment(env.VERCEL_ENV) ? env.VERCEL_ENV : undefined;
@@ -101,7 +109,7 @@ function openGated(env: Env, refused: () => void): LibSQLDatabase {
   const conn = connection(env);
   if (!conn) throw new Error('no database configured: set TURSO_DATABASE_URL (and TURSO_AUTH_TOKEN)');
   let checked!: Promise<void>;
-  const { db } = open(conn, (raw) => {
+  const { db } = open({ ...conn, fetch: timedFetch }, (raw) => {
     const client = tracedClient(raw);
     checked = phase('db.check', async () =>
       checkEnvironment(await recordedEnvironment(drizzle(client)), deployEnvironment(env)),
