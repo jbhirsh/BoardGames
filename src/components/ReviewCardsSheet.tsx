@@ -10,6 +10,7 @@ import {
   type ScoringJson,
   type SetupCardJson,
 } from '../data/gameCards';
+import { cardKeyOf } from '../data/pads';
 import { lacksKingdom } from '../data/kingdomLine';
 import { scorePadFor } from '../data/scoreCalculators';
 import { useConfirm } from './ConfirmSheet';
@@ -284,10 +285,13 @@ const hintClass = 'text-[14px] leading-5 text-text2';
 function CalculatorBody({
   card,
   name,
+  cardKey,
   seats,
 }: {
   card: CalculatorJson;
   name: string;
+  /** The game, and its part after a dot. */
+  cardKey: string;
   /** The setup card's counts, when the game has one. */
   seats: { min: number; max: number } | undefined;
 }) {
@@ -309,7 +313,7 @@ function CalculatorBody({
           <h3 className={headingClass}>Live preview</h3>
           <p className={hintClass}>Try it with sample players. Nothing here is saved.</p>
         </div>
-        <CalculatorPreview card={card} name={name} />
+        <CalculatorPreview card={card} name={name} cardKey={cardKey} />
       </div>
       <div className="border-t border-border">
         <div className="px-4 py-3">
@@ -566,7 +570,9 @@ export default function ReviewCardsSheet({
       return <ScoringBody key={part.body} card={card as ScoringJson} setupCounts={setupCounts} notesOf={notesOf} />;
     if (kind === 'howto')
       return <HowtoBody key={part.body} card={card as HowtoJson} setupCounts={setupCounts} notesOf={notesOf} />;
-    return <CalculatorBody card={card as CalculatorJson} name={name} seats={seats} />;
+    return (
+      <CalculatorBody card={card as CalculatorJson} name={name} cardKey={cardKeyOf(gameId, partSlug)} seats={seats} />
+    );
   };
 
   return (

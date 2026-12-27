@@ -1,6 +1,7 @@
 import type { Locator } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { GAMES_WHO_WON } from './cards';
+import { test, expect, stubOperation } from './fixtures';
 
 /** Gets to the results the way a table does: the last player's See results. */
 async function showResults(page: Page) {
@@ -102,6 +103,23 @@ test("Catan's pad keeps score as the table builds, and crowns the winner", async
   // The game survives a reload.
   await page.reload();
   await expect(result).toContainText('Player 1 rules the island');
+});
+
+test('a round is won with one tap, and End game names the winner', async ({ page }) => {
+  await stubOperation(page, 'Games', () => GAMES_WHO_WON);
+  await page.goto('/score/cards-against-humanity');
+  await page.getByRole('button', { name: 'Start' }).click();
+  const won = page.getByRole('group', { name: 'Who won the black card?' });
+  await won.getByRole('button', { name: 'Player 2' }).click();
+  await page.getByRole('button', { name: 'Add round 1' }).click();
+  await page.getByRole('button', { name: 'End game' }).click();
+  const standings = page.getByRole('region', { name: 'Standings' });
+  await expect(standings).toContainText('Player 2 wins.');
+  // The called end survives a reload, and can be taken back.
+  await page.reload();
+  await expect(standings).toContainText('Player 2 wins.');
+  await page.getByRole('button', { name: 'Keep playing' }).click();
+  await expect(won).toBeVisible();
 });
 
 test('a game with no score calculator shows the not-found page', async ({ page }) => {

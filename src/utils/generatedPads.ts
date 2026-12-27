@@ -50,6 +50,8 @@ export const WENT_OUT = -1;
 
 /** A saved `wentOut` round as scores: whoever went out takes what the others are left holding. */
 export function wentOutScores(round: readonly number[]): number[] {
+  // A round saved before its game asked who went out holds typed scores, with nobody marked.
+  if (!round.includes(WENT_OUT)) return [...round];
   const left = sum(round.filter((n) => n !== WENT_OUT));
   return round.map((n) => (n === WENT_OUT ? left : 0));
 }
@@ -63,6 +65,22 @@ export function moonShooter(round: readonly number[], points: number): number | 
 /** The hand where `shooter` takes every point. */
 export const moonScores = (players: number, shooter: number, points: number): number[] =>
   Array.from({ length: players }, (_, i) => (i === shooter ? 0 : points));
+
+/** A picked round's scores: each named player gets their pick's points, and nobody else any. */
+export function pickScores(
+  picks: readonly { points: number }[],
+  named: readonly (number | null)[],
+  players: number,
+): number[] {
+  return Array.from({ length: players }, (_, i) => picks.reduce((n, p, k) => n + (named[k] === i ? p.points : 0), 0));
+}
+
+/** Who a saved round named for each pick, or null where nobody was. */
+export const namedIn = (picks: readonly { points: number }[], round: readonly number[]): (number | null)[] =>
+  picks.map((p) => {
+    const at = round.indexOf(p.points);
+    return at < 0 ? null : at;
+  });
 
 /** A fixed-total hand's mismatch, once filled or over; still saveable for unknown variations. */
 export function handIssue(typed: readonly string[], total: { points: number; moon: boolean }): string | null {
@@ -94,9 +112,9 @@ export const rateNote = (
 export function readBoardSave(
   v: unknown,
   seats: { min: number; max: number },
-): { names: string[]; rounds: number[][]; started: boolean } | null {
+): { names: string[]; rounds: number[][]; started: boolean; ended?: true } | null {
   if (typeof v !== 'object' || v === null) return null;
-  const { names, rounds, started } = v as Record<string, unknown>;
+  const { names, rounds, started, ended } = v as Record<string, unknown>;
   if (
     !Array.isArray(names) ||
     names.length < seats.min ||
@@ -108,5 +126,6 @@ export function readBoardSave(
     return null;
   const row = (r: unknown): r is number[] =>
     Array.isArray(r) && r.length === names.length && r.every((n: unknown) => Number.isInteger(n));
-  return rounds.every(row) ? { names, rounds, started } : null;
+  // `ended`: the table called a game with no end score over.
+  return rounds.every(row) ? { names, rounds, started, ...(ended === true && { ended }) } : null;
 }

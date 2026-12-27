@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { CalculatorJson } from '../data/gameCards';
+import { cardKeyOf, type RoundPick } from '../data/pads';
 import type { RuleLine } from '../data/scoreCalculators';
 import { useJustWon } from '../hooks/useWin';
 import {
@@ -9,6 +10,8 @@ import {
   handIssue,
   moonScores,
   moonShooter,
+  namedIn,
+  pickScores,
   readBoardSave,
   wentOutScores,
 } from '../utils/generatedPads';
@@ -26,9 +29,10 @@ import ScoringRules from './ScoringRules';
 import TokenHearts from './TokenHearts';
 import WinBanner from './WinBanner';
 import { TEAM_TEXT } from './timerClasses';
-import { hintClass, panelClass, playerLabelClass, rowClass, winGrowClass } from './scorePadClasses';
+import { hintClass, panelClass, playerLabelClass, quietButtonClass, rowClass, winGrowClass } from './scorePadClasses';
 
-type Scoreboard = Extract<CalculatorJson, { type: 'scoreboard' }>;
+/** A scoreboard card, with what its game asks of a round beyond it (data/pads.ts, specFromScoreboard). */
+type Scoreboard = Extract<CalculatorJson, { type: 'scoreboard' }> & { picks?: readonly RoundPick[] };
 
 const toneOf = (i: number) => TEAM_TEXT[i % TEAM_TEXT.length];
 
@@ -36,9 +40,9 @@ const toneOf = (i: number) => TEAM_TEXT[i % TEAM_TEXT.length];
 const SCORE_MAX = 9999;
 
 /**
- * A stored scoreboard card's calculator (data/gameCards.ts): every round's scores. The card holds
- * the rules; players type names and scores. New game keeps players, asking first. localStorage
- * keeps progress.
+ * A stored scoreboard card's calculator (data/gameCards.ts): every round's scores. Players type
+ * scores, or name who won a round. With no end score or set rounds, End game ends it. New game
+ * keeps players, asking first. localStorage keeps progress.
  */
 export default function ScoreboardPad({
   slug,
@@ -59,7 +63,7 @@ export default function ScoreboardPad({
 }) {
   const { ask, dialog } = useConfirm();
   const storage = useStorage();
-  const key = `gameroom:score:card:${part ? `${slug}.${part}` : slug}`;
+  const key = `gameroom:score:card:${cardKeyOf(slug, part)}`;
   const round = rules.roundName ?? 'Round';
   const unit = 'pts';
   const [initial] = useState(() => {
@@ -69,24 +73,39 @@ export default function ScoreboardPad({
     } catch {
       // Unreadable text: a fresh game.
     }
-    return { names: Array.from({ length: startCount }, (_, i) => `Player ${i + 1}`), rounds: [], started: false };
+    return {
+      names: Array.from({ length: startCount }, (_, i) => `Player ${i + 1}`),
+      rounds: [],
+      started: false,
+      ended: undefined,
+    };
   });
   const [names, setNames] = useState(initial.names);
   const [rounds, setRounds] = useState<number[][]>(initial.rounds);
   const [started, setStarted] = useState(initial.started);
-  const blank = (count: number) => ({ boxes: Array<string>(count).fill(''), out: null as number | null, moon: -1 });
+  const [ended, setEnded] = useState(initial.ended === true);
+  const blank = (count: number) => ({
+    boxes: Array<string>(count).fill(''),
+    out: null as number | null,
+    moon: -1,
+    named: [] as (number | null)[],
+  });
   const [draft, setDraft] = useState(() => blank(initial.names.length));
   const formId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    storage.set(key, JSON.stringify({ names, rounds, started }));
-  }, [storage, key, names, rounds, started]);
+    storage.set(key, JSON.stringify({ names, rounds, started, ...(ended && { ended }) }));
+  }, [storage, key, names, rounds, started, ended]);
 
   const players = names.length;
   const shown = names.map((n, i) => n.trim() || `Player ${i + 1}`);
   const scores = rules.wentOut ? rounds.map(wentOutScores) : rounds;
-  const { totals, over, leaders } = boardStanding(rules, scores, players);
+  const standing = boardStanding(rules, scores, players);
+  const { totals, leaders } = standing;
+  const over = standing.over || (ended && rounds.length > 0);
+  // The picks this table is asked, and nothing for a game whose scores are typed.
+  const picks = rules.picks?.filter((p) => players >= (p.from ?? 0));
   const roundName = (i: number) => `${round} ${i + 1}`;
   const {
     editing,
@@ -102,15 +121,20 @@ export default function ScoreboardPad({
     roundName,
     rounds,
     setRounds,
-    setStarted,
+    // Back to the players' setup is a new game, which nobody has ended.
+    setStarted: (on) => {
+      setStarted(on);
+      setEnded(false);
+    },
     setDraft,
     emptyDraft: () => blank(players),
     draftOf: (round: number[]) => {
       const shooter = rules.handTotal?.moon ? moonShooter(round, rules.handTotal.points) : null;
       return {
         boxes: round.map((n) => (shooter !== null || n === WENT_OUT ? '' : String(n))),
-        out: rules.wentOut ? round.indexOf(WENT_OUT) : null,
+        out: rules.wentOut && round.includes(WENT_OUT) ? round.indexOf(WENT_OUT) : null,
         moon: shooter ?? -1,
+        named: picks ? namedIn(picks, round) : [],
       };
     },
   });
@@ -124,11 +148,13 @@ export default function ScoreboardPad({
   const celebrate = useJustWon(over && editing === null);
   // With who-went-out, a blank hand counts zero; a set-total hand needs one box filled.
   const shot = draft.moon >= 0;
-  const complete = rules.wentOut
-    ? draft.out !== null
-    : rules.handTotal
-      ? shot || draft.boxes.some((d) => d !== '')
-      : draft.boxes.every((d) => d !== '');
+  const complete = picks
+    ? picks.every((_, k) => (draft.named[k] ?? null) !== null)
+    : rules.wentOut
+      ? draft.out !== null
+      : rules.handTotal
+        ? shot || draft.boxes.some((d) => d !== '')
+        : draft.boxes.every((d) => d !== '');
   // Whoever went out has no box: what was typed there before they were picked is scored by nobody.
   const typed = draft.boxes.reduce((sum, d, i) => sum + (i === draft.out ? 0 : num(d)), 0);
   const aside = rules.wentOut
@@ -159,13 +185,26 @@ export default function ScoreboardPad({
     setDraft(blank(players - 1));
   };
 
-  // Only the Add button calls this, and it is disabled until every box is filled in.
-  const save = () =>
-    saveRound(
-      shot
-        ? moonScores(players, draft.moon, rules.handTotal!.points)
-        : draft.boxes.map((d, i) => (i === draft.out ? WENT_OUT : num(d))),
-    );
+  const made = () => {
+    if (picks) return pickScores(picks, draft.named, players);
+    if (shot) return moonScores(players, draft.moon, rules.handTotal!.points);
+    return draft.boxes.map((d, i) => (i === draft.out ? WENT_OUT : num(d)));
+  };
+  // Only the Add button calls this, and it is disabled until the round is complete.
+  const save = () => {
+    // A round added after every one was deleted starts a game nobody has ended.
+    if (editing === null) setEnded(false);
+    saveRound(made());
+  };
+  // A game with no end score and no set rounds is over when the table says so.
+  const openEnded = !hearts && target === null && rules.rounds === null;
+
+  /** Naming a player takes them out of the later picks, which are asked again. */
+  const name = (k: number, player: number) =>
+    setDraft((d) => ({
+      ...d,
+      named: picks!.map((_, j) => (j === k ? player : d.named[j] === player ? null : (d.named[j] ?? null))),
+    }));
 
   if (!started) {
     return (
@@ -231,6 +270,20 @@ export default function ScoreboardPad({
           title={editing === null ? roundName(rounds.length) : `Fix ${roundName(editing).toLowerCase()}`}
           aside={aside}
         >
+          {picks?.map((pick, k) => {
+            const earlier = draft.named.slice(0, k);
+            // A later pick shows once the ones before it are made.
+            if (earlier.filter((n) => n !== null).length < k) return null;
+            return (
+              <Choice
+                key={pick.id}
+                label={pick.label}
+                options={shown.flatMap((n, i) => (earlier.includes(i) ? [] : [{ value: i, name: n, tone: toneOf(i) }]))}
+                value={draft.named[k] ?? null}
+                onChange={(player) => name(k, player)}
+              />
+            );
+          })}
           {rules.wentOut && (
             <Choice
               label="Who went out?"
@@ -253,7 +306,7 @@ export default function ScoreboardPad({
             </p>
           )}
           {shown.map((n, i) =>
-            shot || (rules.wentOut && (draft.out === null || draft.out === i)) ? null : (
+            picks || shot || (rules.wentOut && (draft.out === null || draft.out === i)) ? null : (
               <div key={i} className={rowClass}>
                 <label className={`${playerLabelClass} ${toneOf(i)}`} htmlFor={`${formId}-box-${i}`} data-lint-input>
                   {n}
@@ -302,12 +355,23 @@ export default function ScoreboardPad({
         />
       )}
 
+      {openEnded && !over && editing === null && rounds.length > 0 && (
+        <button type="button" className={`${quietButtonClass} mt-3 w-full`} onClick={() => setEnded(true)}>
+          End game
+        </button>
+      )}
       {!finished && <ScoringRules slug={slug} part={part} lines={ruleLines(players)} />}
       <RoundsFooter
         undoLabel={
-          rounds.length > 0 && editing === null ? (hearts ? 'Undo' : `Undo last ${round.toLowerCase()}`) : null
+          rounds.length === 0 || editing !== null
+            ? null
+            : ended
+              ? 'Keep playing'
+              : hearts
+                ? 'Undo'
+                : `Undo last ${round.toLowerCase()}`
         }
-        onUndo={undoRound}
+        onUndo={ended ? () => setEnded(false) : undoRound}
         finished={finished}
         onNewGame={newGame}
       />

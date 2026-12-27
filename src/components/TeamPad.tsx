@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useConfirm } from './ConfirmSheet';
 import { playEnd, unlockSound } from '../client/tableSound';
 import type { SafeStorage } from '../client/safeStorage';
+import { TEAM_PICTURES, type PadIcon as Icon, type PictureName } from '../data/pads';
 import type { TeamGameRules } from '../data/scoreCalculators';
 import { useStorage } from '../hooks/useStorage';
 import { useTableTimer } from '../hooks/useTableTimer';
@@ -19,6 +20,7 @@ import {
   type TeamSave,
 } from '../utils/teamPad';
 import ScoringRules from './ScoringRules';
+import PadIcon from './PadIcon';
 import PlayersSetup from './PlayersSetup';
 import Stepper from './Stepper';
 import Switch from './Switch';
@@ -40,6 +42,18 @@ import {
 /** Seconds left at which the timer pill turns amber and blinks. */
 const WARN_SECONDS = 10;
 const noSound = () => {};
+/** A turn row's icon: its picture, if it has one, over a glyph by where its points go. */
+function turnIcon(to: 'self' | 'other' | 'minus', unit: TeamGameRules['unit'], picture?: PictureName): Icon {
+  const drawn: Icon =
+    to === 'other'
+      ? { glyph: 'person', tint: 'red' }
+      : to === 'minus'
+        ? { glyph: 'skull', tint: 'gray' }
+        : unit === 'cards'
+          ? { glyph: 'cards', tint: 'blue' }
+          : { glyph: 'star', tint: 'green' };
+  return { ...drawn, ...(picture && { picture }) };
+}
 const pillClass = 'relative flex h-8 w-29 items-stretch rounded-full text-[16px] font-semibold tabular-nums';
 const pillPartClass =
   "relative flex cursor-pointer items-center justify-center after:absolute after:-inset-y-1.5 after:content-[''] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue";
@@ -276,13 +290,16 @@ export default function TeamPad({
           </div>
           {kinds.map((kind, i) => (
             <div key={kind.id} className="flex min-h-11 items-center justify-between gap-3">
-              <span className="text-[16px] text-text">
-                {kind.label}
-                {kind.note && (
-                  <span className="block text-[14px] text-text3">
-                    {kind.note.replace('the other team', shown[1 - side])}
-                  </span>
-                )}
+              <span className="flex min-w-0 items-center gap-2">
+                <PadIcon icon={turnIcon(kind.to, rules.unit, TEAM_PICTURES[game]?.[kind.label])} />
+                <span className="text-[16px] text-text">
+                  {kind.label}
+                  {kind.note && (
+                    <span className="block text-[14px] text-text3">
+                      {kind.note.replace('the other team', shown[1 - side])}
+                    </span>
+                  )}
+                </span>
               </span>
               <Stepper
                 value={String(save.draft[i])}

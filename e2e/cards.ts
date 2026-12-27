@@ -435,6 +435,20 @@ export function withCards(...parts: Array<[Part, unknown]>) {
   };
 }
 
+/** Cards Against Humanity's score card: no end score and no set rounds, so its pad asks who won. */
+export const GAMES_WHO_WON = {
+  games: {
+    ...GAMES_ANSWER.games,
+    cards: [
+      {
+        gameId: 'cards-against-humanity',
+        kind: 'calculator',
+        body: JSON.stringify({ ...SCOREBOARD, target: null }),
+      },
+    ],
+  },
+};
+
 /** SETUP_LAID_OUT with its last step's quote cut by a page break, so its chip names both pages (#594). */
 const SETUP_CUT = {
   ...SETUP_LAID_OUT,
