@@ -50,8 +50,9 @@ function newPlayer<P extends PadPlayer>(blank: () => Fields<P>, name: string): P
   return { id: nextPlayerId++, name, ...blank() } as P;
 }
 
-function newGame<P extends PadPlayer>(blank: () => Fields<P>): SavedGame<P> {
-  return { players: [newPlayer(blank, 'Player 1'), newPlayer(blank, 'Player 2')], active: 0, started: false };
+function newGame<P extends PadPlayer>(blank: () => Fields<P>, count: number): SavedGame<P> {
+  const players = Array.from({ length: count }, (_, i) => newPlayer(blank, `Player ${i + 1}`));
+  return { players, active: 0, started: false };
 }
 
 /** The saved game, if it's one this pad could have written; a fresh one otherwise. */
@@ -62,6 +63,7 @@ function loadGame<P extends PadPlayer>(
   max: number,
   blank: () => Fields<P>,
   valid: (p: Record<string, unknown>) => boolean,
+  count: number,
 ): SavedGame<P> {
   const isPlayer = (p: unknown): p is P => {
     // A saved null throws here, which the try below reads as no saved game.
@@ -87,7 +89,7 @@ function loadGame<P extends PadPlayer>(
   } catch {
     // Not a saved game's JSON, or none stored: start a fresh game.
   }
-  return newGame(blank);
+  return newGame(blank, Math.min(max, Math.max(min, count)));
 }
 
 interface Props<P extends PadPlayer> {
@@ -95,6 +97,8 @@ interface Props<P extends PadPlayer> {
   storageKey: string;
   minPlayers: number;
   maxPlayers: number;
+  /** The players a new game starts with (usePadPlayers), held within the two above. */
+  startCount?: number;
   /** A new player's own fields, all empty. */
   blank: () => Fields<P>;
   /** Whether a saved player's own fields are ones this pad would write. */
@@ -134,6 +138,7 @@ export default function PlayerScorePad<P extends PadPlayer>({
   storageKey,
   minPlayers,
   maxPlayers,
+  startCount = 2,
   blank,
   valid,
   hasScores,
@@ -150,7 +155,7 @@ export default function PlayerScorePad<P extends PadPlayer>({
   const { ask, dialog } = useConfirm();
   const newPlay = useNewPlay();
   const storage = useStorage();
-  const [initial] = useState(() => loadGame(storage, storageKey, minPlayers, maxPlayers, blank, valid));
+  const [initial] = useState(() => loadGame(storage, storageKey, minPlayers, maxPlayers, blank, valid, startCount));
   const [players, setPlayers] = useState<P[]>(initial.players);
   const [activePlayer, setActivePlayer] = useState(initial.active);
   useEffect(() => onPlayers?.(players.map((p) => p.id)), [players, onPlayers]);

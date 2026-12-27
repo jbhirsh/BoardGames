@@ -39,6 +39,7 @@ export default function EndPad({
   spec,
   storageKey,
   seats,
+  startCount,
   ruleLines,
   slug,
   part,
@@ -48,6 +49,8 @@ export default function EndPad({
   /** Where the game in progress is kept. */
   storageKey: string;
   seats: { min: number; max: number };
+  /** The players a new game starts with (usePadPlayers), within the seats. */
+  startCount?: number;
   ruleLines: (players: number) => readonly RuleLine[];
   slug: string;
   part?: string;
@@ -79,6 +82,7 @@ export default function EndPad({
       storageKey={storageKey}
       minPlayers={seats.min}
       maxPlayers={seats.max}
+      startCount={startCount}
       blank={blank}
       valid={valid}
       hasScores={hasScores}

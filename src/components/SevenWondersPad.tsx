@@ -252,13 +252,14 @@ function Results({ players }: { players: PlayerScores[] }) {
  * name symbols; "symbols" appears once beside "= N VP", always shown, like Treasury. Military uses
  * the minus keyboard. Results break point ties by coins.
  */
-export default function SevenWondersPad() {
+export default function SevenWondersPad({ startCount }: { startCount?: number }) {
   const lines = useScoringLines('7-wonders');
   return (
     <PlayerScorePad<PlayerScores>
       storageKey="gameroom:score:7-wonders"
       minPlayers={2}
       maxPlayers={7}
+      startCount={startCount}
       blank={blank}
       valid={(r) => SCORE_FIELDS.every((f) => isBoxText(r[f]))}
       hasScores={hasScores}

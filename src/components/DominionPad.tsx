@@ -122,7 +122,7 @@ function Results({ kingdom, players }: { kingdom: ReadonlySet<KingdomCard>; play
  * Provinces and Curses, plus deck size with Gardens. Ties are left to the
  * table (turns).
  */
-export default function DominionPad() {
+export default function DominionPad({ startCount }: { startCount?: number }) {
   const [picked, setPicked] = useKingdomPicks();
   const lines = useScoringLines('dominion');
   const inPlay = new Set<KingdomCard>(
@@ -133,6 +133,7 @@ export default function DominionPad() {
       storageKey="gameroom:score:dominion"
       minPlayers={2}
       maxPlayers={6}
+      startCount={startCount}
       blank={blank}
       valid={(r) => FIELDS.every((f) => isBoxText(r[f]))}
       hasScores={hasScores}

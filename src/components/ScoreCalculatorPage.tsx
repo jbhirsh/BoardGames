@@ -4,6 +4,7 @@ import { useAuth } from '../context/useAuth';
 import { useGames } from '../context/useGames';
 import { usePadPlayers } from '../hooks/usePadPlayers';
 import { useScoringLines } from '../hooks/useScoringLines';
+import { isDeck } from '../utils/filterGames';
 import { scorePadFor, type ScorePad, HEAD_STARTS } from '../data/scoreCalculators';
 import { CAMPAIGN_GAMES } from '../data/campaignSheet';
 import { findGame, opensScorePad } from '../utils/subPages';
@@ -30,6 +31,9 @@ const OWN_PADS: Record<Exclude<ScorePad['kind'], 'campaign' | 'pad' | 'live'>, s
   'ticket-to-ride': 'Ticket to Ride',
   dominion: 'Dominion',
 };
+
+/** Wide enough for the pads that hold the count within their own seats. */
+const CODED_SEATS = { min: 2, max: 7 };
 
 const padName = (pad: ScorePad) => {
   if (pad.kind === 'campaign') return CAMPAIGN_GAMES[pad.game].name;
@@ -61,7 +65,11 @@ export default function ScoreCalculatorPage() {
   const cards = cardsOf(games.cards, slug, part);
   const stored = pad === undefined && isPlayable(cards?.calculator) ? cards.calculator : undefined;
   const note = pad === undefined && isNote(cards?.calculator) ? cards.calculator : undefined;
-  const seats = seatsOf(cards?.setup);
+  // The game's own pad also seats the counts only its extension does, as its rules page does.
+  const extension = part === undefined ? game?.subgames?.find((s) => s.kind === 'extension') : undefined;
+  const extensionSetup = extension && games.cards?.get(`${slug}.${extension.slug}`)?.setup;
+  const own = seatsOf(cards?.setup);
+  const seats = extensionSetup ? { min: own.min, max: Math.max(own.max, ...extensionSetup.counts) } : own;
   // A team or category pad replacing a coded one keeps its game under the card's own key.
   const saveAs = WAS_IN_CODE.has(slug) ? `card:${slug}` : undefined;
   // The rules for the table's own count, which each pad knows (null: not known, so every rule shows).
@@ -70,13 +78,19 @@ export default function ScoreCalculatorPage() {
   // Coming Soon's games aren't in the collection, so their plays aren't logged.
   const owned = games.collection.some((g) => g.slug === slug);
   const padGame = { gameId: slug, part: part ?? '', logs: admin && owned };
+  // The count its rules page keeps: under the part where that has a setup card of its own.
+  const setupKey = part && games.cards?.get(`${slug}.${part}`)?.setup ? `${slug}.${part}` : slug;
+  const deckKey = sub && isDeck(game!.subgames) ? `${slug}.${part}` : undefined;
   const startCount = usePadPlayers(
-    slug,
-    pad?.kind === 'live'
+    setupKey,
+    pad?.kind === 'live' || pad?.kind === 'pad'
       ? pad.spec.seats
       : stored?.type === 'categories'
         ? { min: stored.minPlayers, max: stored.maxPlayers }
-        : seats,
+        : pad
+          ? CODED_SEATS
+          : seats,
+    deckKey,
   );
 
   // Asked as PageFrame asks it, so a not-found page is never drawn in its frame.
@@ -121,6 +135,7 @@ export default function ScoreCalculatorPage() {
           part={part}
           rules={stored}
           seats={seats}
+          startCount={startCount}
           ruleLines={ruleLines}
           art={art}
         />
@@ -159,6 +174,7 @@ export default function ScoreCalculatorPage() {
           spec={pad.spec}
           storageKey={`gameroom:score:pad:${part ? `${slug}.${part}` : slug}`}
           seats={pad.spec.seats}
+          startCount={startCount}
           ruleLines={ruleLines}
           slug={slug}
           part={part}
@@ -186,9 +202,9 @@ export default function ScoreCalculatorPage() {
           part={part}
         />
       )}
-      {pad?.kind === 'seven-wonders' && <SevenWondersPad />}
-      {pad?.kind === 'ticket-to-ride' && <TicketToRidePad />}
-      {pad?.kind === 'dominion' && <DominionPad />}
+      {pad?.kind === 'seven-wonders' && <SevenWondersPad startCount={startCount} />}
+      {pad?.kind === 'ticket-to-ride' && <TicketToRidePad startCount={startCount} />}
+      {pad?.kind === 'dominion' && <DominionPad startCount={startCount} />}
       {pad?.kind === 'campaign' && <CampaignSheetPad key={pad.game} game={pad.game} />}
     </ScorePadFrame>
   );

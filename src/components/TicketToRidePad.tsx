@@ -269,7 +269,7 @@ function Results({ map, players }: { map: TtrMap; players: TtrPlayer[] }) {
  * completed or missed tickets, longest path (ties all score), and Europe's unbuilt stations. Results
  * apply rulebook tie-breaks.
  */
-export default function TicketToRidePad() {
+export default function TicketToRidePad({ startCount }: { startCount?: number }) {
   // The US map, or Europe's with ?map=europe (from Europe's rulebook page).
   const [search] = useSearchParams();
   const [map] = useState<TtrMap>(() => (search.get('map') === 'europe' ? 'europe' : 'usa'));
@@ -280,6 +280,7 @@ export default function TicketToRidePad() {
       storageKey="gameroom:score:ticket-to-ride"
       minPlayers={2}
       maxPlayers={5}
+      startCount={startCount}
       blank={blank}
       valid={valid}
       hasScores={hasScores}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { safeStorage } from '../client/safeStorage';
 
 /**
@@ -23,10 +23,15 @@ function saveTableCount(key: string, n: number) {
 
 /**
  * A table's player count: `seed` (the filter's, which wins and is saved), else the one saved for
- * `key`, else null. Null `key` is no table. Read once on open.
+ * `key`, else null. Null `key` is no table. Read once for each key.
  */
 export function useTableCount(key: string | null, seed: number | null = null) {
-  const [count, setCount] = useState<number | null>(() => (key === null ? null : (seed ?? readCount(key))));
+  const open = () => (key === null ? null : (seed ?? readCount(key)));
+  const [held, setHeld] = useState(() => ({ key, count: open() }));
+  // A page can learn its key after it opens (a pad before the games answer). Read again then, ahead of the save.
+  if (held.key !== key) setHeld({ key, count: open() });
+  const { count } = held;
+  const setCount = useCallback((n: number | null) => setHeld((was) => ({ key: was.key, count: n })), []);
   useEffect(() => {
     if (key !== null && count !== null) saveTableCount(key, count);
   }, [key, count]);
