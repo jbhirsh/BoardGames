@@ -61,9 +61,9 @@ export function Field({
   // An empty box, and one ending in a new line, needs a mark to hold that last line.
   const end = value === '' || value.endsWith('\n') ? '\u200b' : '';
   return (
-    // A textarea over an unseen copy of its words, which sizes the box at any text size.
-    // Unless `plain`, a layer between them draws the braced words blue under transparent text.
-    <div className="relative">
+    // An unseen copy of the words, in the textarea's grid cell, sizes it. Unless `plain`, a layer
+    // draws braced words blue. Not absolute, as the layout check skips those.
+    <div className="relative grid grid-cols-1">
       {!plain && (
         <div
           aria-hidden="true"
@@ -73,7 +73,10 @@ export function Field({
           {end}
         </div>
       )}
-      <div aria-hidden="true" className={`invisible min-h-11 border border-transparent py-2.25 ${FIELD_TEXT}`}>
+      <div
+        aria-hidden="true"
+        className={`invisible min-h-11 border border-transparent py-2.25 [grid-area:1/1] ${FIELD_TEXT}`}
+      >
         {value}
         {end}
       </div>
@@ -84,7 +87,7 @@ export function Field({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onBlur={(e) => onCursor?.(e.currentTarget.selectionStart)}
-        className={`absolute inset-0 size-full resize-none overflow-hidden rounded-lg border border-field bg-bg py-2.25 caret-text placeholder:text-text3 focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)] focus:outline-none ${FIELD_TEXT} ${plain ? 'text-text' : 'text-transparent'}`}
+        className={`relative size-full min-w-0 resize-none overflow-hidden rounded-lg border border-field bg-bg py-2.25 caret-text [grid-area:1/1] placeholder:text-text3 focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)] focus:outline-none ${FIELD_TEXT} ${plain ? 'text-text' : 'text-transparent'}`}
         style={plain ? undefined : { backgroundColor: 'transparent' }}
       />
     </div>

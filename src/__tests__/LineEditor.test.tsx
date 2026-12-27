@@ -314,7 +314,10 @@ describe('LineEditor', () => {
       expect(copy()).toHaveClass('invisible');
       fireEvent.change(box, { target: { value: 'One, and more\n' } });
       expect(copy().textContent).toBe('One, and more\n\u200b');
-      expect(box).toHaveClass('absolute', 'size-full');
+      // One grid cell for both, and the box in the flow, where the layout check counts it.
+      expect(box).toHaveClass('[grid-area:1/1]', 'size-full');
+      expect(copy()).toHaveClass('[grid-area:1/1]');
+      expect(box).not.toHaveClass('absolute');
       expect(box.style.height).toBe('');
     });
 
