@@ -107,7 +107,7 @@ source):
   `git clone https://github.com/jbhirsh/ci ../ci`, and follow main with `git -C ../ci pull`. It
   refuses a `.vercel/` holding a real project link or an `.env.*` file; `bench.yml` runs it in CI.
 - `npm run pr-gif -- <scenario.ts>`: a scenario's before/after GIFs, into `pr-gif/`, to try one
-  before pushing it. In Actions, `pr-gif.yml` (`PR / Record and Attach GIFs`) records each scenario
+  before pushing it. In Actions, `pr-gif.yml` (`PR GIFs / Record and Attach GIFs`) records each scenario
   a PR changes, and `pr-gif-attach.yml` attaches them to the PR. By hand, `pr-gif-manual.yml`
   records any scenario.
 
@@ -152,9 +152,9 @@ tests.
   assistant against the golden set. One is the write-up drafts against five games' sources (at least
   4 of 5 must pass each check). One is the tool suggestions for four games (at least 80% of the tools sound).
   One is the generated cards for a few made-up games (every one right).
-- `Description Check` (`pr-description.yml`, the row `PR / Description Check`): the PR's description
+- `Description Check` (`pr-description.yml`, the row `PR description / Description Check`): the PR's description
   held to the shared shape (jbhirsh/ci's `pr-template`).
-- `PR / Visual changes` (`visual-review.yml`, after `visual-shots.yml`, `pr-changes.yml` and the GIF
+- `PR / Visual changes` (`visual-review.yml`, after `visual-shots.yml`, `pr-description.yml` and the GIF
   run): visual review.
   It compares this PR's screenshots with main's, with the before/after table in its description. It is a commit status, not a check run. It is also posted as `Visual changes` while
   the branch rule requires that name.
