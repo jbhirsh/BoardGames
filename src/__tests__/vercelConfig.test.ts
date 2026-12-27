@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
@@ -118,8 +119,13 @@ describe('vercel.json security headers', () => {
 
   it('runs no script or plugin from anywhere but the site', () => {
     expect(policy['default-src']).toEqual(["'self'"]);
-    // WebAssembly is pdf.js's picture decoders.
-    expect(policy['script-src']).toEqual(["'self'", "'wasm-unsafe-eval'"]);
+    // WebAssembly is pdf.js's picture decoders; the hash is the one script in the page's head, which asks for
+    // the games.
+    const inline = /<script data-url[^>]*>([\s\S]*?)<\/script>/.exec(
+      readFileSync(join(process.cwd(), 'index.html'), 'utf-8'),
+    )![1]!;
+    const hash = `'sha256-${createHash('sha256').update(inline).digest('base64')}'`;
+    expect(policy['script-src']).toEqual(["'self'", "'wasm-unsafe-eval'", hash]);
     expect(policy['object-src']).toEqual(["'none'"]);
     expect(policy['base-uri']).toEqual(["'self'"]);
     expect(policy['form-action']).toEqual(["'self'"]);

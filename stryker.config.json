@@ -3,6 +3,7 @@
   "packageManager": "npm",
   "testRunner": "vitest",
   "coverageAnalysis": "perTest",
+  "disableTypeChecks": false,
   "reporters": ["html", "clear-text", "progress"],
   "mutate": [
     "src/utils/**/*.ts",
