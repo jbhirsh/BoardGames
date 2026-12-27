@@ -2,8 +2,8 @@
 # (knip.jsonc), duplicates (.jscpd.json), broken links (lychee) and the dependency graph.
 # Findings keep an issue labeled `weekly-audit`; not a required check.
 #
-# Findings from knip, jscpd and lychee also go to Claude's draft PRs (jbhirsh/ci#291). A fix never
-# touches workflows, packages or the knip config.
+# Findings from knip, jscpd and lychee also go to Claude's draft PRs (jbhirsh/ci#291). Those merge
+# themselves once checks pass, so each job may change only what its findings need.
 name: Weekly audit
 
 on:
@@ -43,12 +43,26 @@ jobs:
       task: audit/autofix.md
       report_artifact: audit-knip
       report_file: audit-report.md
-      allowed: "**"
+      allowed: |
+        src/**
+        api/**
+        e2e/**
+        eval/**
+        scripts/**
+        test-fixtures/**
+      # Synced from jbhirsh/ci, which would revert a fix here.
       refused: |
-        .github/**
-        package.json
-        package-lock.json
-        knip.jsonc
+        e2e/coverage/coverage.spec.ts
+        e2e/coverage/crawl.ts
+        e2e/coverage/generate.ts
+        e2e/coverage/keys.ts
+        e2e/coverage/owner.ts
+        e2e/coverage/panels.ts
+        e2e/coverage/patterns.ts
+        e2e/coverage/progress.ts
+        e2e/coverage/record.ts
+        e2e/coverage/settle.ts
+        e2e/*-check.ts
       recheck: node "$CI_DIR/audit/run.ts" recheck knip && npx vitest run
       recheck_data: ${{ needs.audit.outputs.knip-keys }}
       recheck_minutes: 30
@@ -73,12 +87,28 @@ jobs:
       task: audit/autofix.md
       report_artifact: audit-jscpd
       report_file: audit-report.md
-      allowed: "**"
+      allowed: |
+        src/**
+        api/**
+        e2e/**
+        eval/**
+        scripts/**
+      # Synced from jbhirsh/ci, which would revert a fix here.
       refused: |
-        .github/**
-        package.json
-        package-lock.json
-        knip.jsonc
+        e2e/coverage/coverage.spec.ts
+        e2e/coverage/crawl.ts
+        e2e/coverage/generate.ts
+        e2e/coverage/keys.ts
+        e2e/coverage/owner.ts
+        e2e/coverage/panels.ts
+        e2e/coverage/patterns.ts
+        e2e/coverage/progress.ts
+        e2e/coverage/record.ts
+        e2e/coverage/settle.ts
+        e2e/*-check.ts
+      # A clone is fixed, never marked to be skipped.
+      refused_lines: |
+        jscpd:ignore
       recheck: node "$CI_DIR/audit/run.ts" recheck jscpd && npx vitest run
       recheck_data: ${{ needs.audit.outputs.jscpd-keys }}
       recheck_minutes: 30
@@ -103,12 +133,12 @@ jobs:
       task: audit/autofix.md
       report_artifact: audit-lychee
       report_file: audit-report.md
-      allowed: "**"
+      allowed: |
+        **/*.md
+        .lycheeignore
+      # Every session follows it, so a person edits it.
       refused: |
-        .github/**
-        package.json
-        package-lock.json
-        knip.jsonc
+        CLAUDE.md
       recheck: node "$CI_DIR/audit/run.ts" recheck lychee && npx vitest run
       recheck_data: ${{ needs.audit.outputs.lychee-keys }}
       recheck_setup: lychee
