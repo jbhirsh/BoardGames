@@ -92,7 +92,10 @@ export default function ScoreCalculatorPage() {
     <ScorePadFrame
       name={sub?.name ?? game?.name ?? (pad ? padName(pad) : '')}
       art={game}
-      loading={(!game && games.collectionStatus === 'loading') || (!pad && games.cardsStatus === 'loading')}
+      loading={
+        (!game && (games.stale || games.collectionStatus === 'loading')) ||
+        (!pad && !stored && (games.stale || games.cardsStatus === 'loading'))
+      }
       padGame={padGame}
     >
       {!pad && games.cardsStatus === 'failed' && (

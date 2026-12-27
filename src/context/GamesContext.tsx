@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { askCards, askGames, keepCards, takeEarlyCards, takeEarlyGames } from '../client/gamesQuery';
+import {
+  askCards,
+  askGames,
+  keepCards,
+  savedCards,
+  savedGames,
+  takeEarlyCards,
+  takeEarlyGames,
+} from '../client/gamesQuery';
 import type { ApprovedCardsQuery, GamesQuery } from '../gql/graphql';
 import { collectionWithBgg, indexBgg, toWishlistItem } from '../utils/bggInfo';
 import { knownStatuses, readCollection } from '../utils/collectionAnswer';
@@ -16,7 +24,13 @@ type Answer = Omit<GamesQuery['games'], 'collection'> & {
 interface Latest<T> {
   data: T | null;
   loaded: boolean;
+  /** `data` is the copy saved on an earlier visit, and the first ask is still out. */
+  stale?: boolean;
 }
+
+/** Shows a saved copy, unless an answer is already in. It is stale only while the ask is out. */
+const withSaved = <T,>(last: Latest<T>, data: T): Latest<T> =>
+  last.data ? last : { data, loaded: true, stale: !last.loaded };
 
 const UNASKED = { data: null, loaded: false };
 
@@ -36,9 +50,9 @@ interface Ask {
 const readable = (data: Answer | null): boolean => !!data?.collection && knownStatuses(data.collection);
 
 /**
- * The app-wide games query (wishlist, collection, BGG info), and the stored cards beside it
- * (`cardsStatus`). `reload()` after owner changes and on `controllerchange` (offline first
- * visits). A failed first ask is `failed`, never no games. Later failures keep what's shown.
+ * The games query (wishlist, collection, BGG info) and the cards' (`cardsStatus`), for the whole
+ * app. Saved answers show first, marked `stale`. Asked again on `reload()` and `controllerchange`.
+ * A failed first ask is `failed`. A later one keeps what's shown.
  */
 export function GamesProvider({ children }: { children: ReactNode }) {
   const [answer, setAnswer] = useState<Latest<Answer>>(UNASKED);
@@ -58,6 +72,15 @@ export function GamesProvider({ children }: { children: ReactNode }) {
     const again = () => setAsk((a) => ({ n: a.n + 1, fresh: false }));
     worker.addEventListener('controllerchange', again);
     return () => worker.removeEventListener('controllerchange', again);
+  }, []);
+
+  useEffect(() => {
+    void savedGames().then((data) => {
+      if (data && readable(data)) setAnswer((last) => withSaved(last, data));
+    });
+    void savedCards().then((data) => {
+      if (data) setCards((last) => withSaved(last, data));
+    });
   }, []);
 
   useEffect(() => {
@@ -90,6 +113,7 @@ export function GamesProvider({ children }: { children: ReactNode }) {
       cardsStatus: statusOf(cards.loaded, cards.data),
       collectionStatus: statusOf(answer.loaded, answered),
       loaded: answer.loaded,
+      stale: !!(answer.stale || cards.stale),
       failed: answer.loaded && !answer.data,
       reload,
     };

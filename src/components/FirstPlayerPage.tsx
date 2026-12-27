@@ -67,7 +67,7 @@ function GamesFirstPlayer({ slug }: { slug: string }) {
     <ScorePadFrame
       name={game?.name ?? slug}
       art={game}
-      loading={!game && games.collectionStatus === 'loading'}
+      loading={!game && (games.stale || games.collectionStatus === 'loading')}
       title="Who goes first"
       wide
     >

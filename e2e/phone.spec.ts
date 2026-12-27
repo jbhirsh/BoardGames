@@ -19,6 +19,7 @@ import {
   openSetup,
   refusal,
   stubAuth,
+  holdGames,
   stubOperation,
   type AuthRequest,
   openGameEnd,
@@ -1349,4 +1350,26 @@ test('the owner edits who starts and the timer on a setup card, and Save keeps t
   const body = JSON.parse(stored.cards[0]!.body) as { turnSeconds: number; starter?: unknown };
   expect(body.turnSeconds).toBe(65);
   expect(body.starter).toBeUndefined();
+});
+
+test('a returning visitor sees the saved games while the fresh answer is still out', async ({ page, context }) => {
+  // A test browser drops a cache no page holds open, as during a reload. A second page holds it.
+  const keeper = await context.newPage();
+  await keeper.goto('/manifest.webmanifest');
+  await keeper.evaluate(async () => {
+    const held = window as unknown as { saved: Cache };
+    held.saved = await caches.open('gameroom-games');
+    await held.saved.keys();
+  });
+  await page.goto('/');
+  await expect(page.getByPlaceholder('Search games...')).toBeVisible();
+  // What the service worker saves on a visit. It is blocked here, so the test saves it.
+  await page.evaluate(async (data) => {
+    const cache = await caches.open('gameroom-games');
+    await cache.put('/api/graphql?operationName=Games', Response.json({ data }));
+  }, GAMES_ANSWER);
+  const release = await holdGames(page);
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Play Azul' })).toBeVisible();
+  release();
 });

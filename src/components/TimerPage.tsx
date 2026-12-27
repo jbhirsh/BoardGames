@@ -30,7 +30,7 @@ export default function TimerPage() {
     return <GameTimer key={saved} slug={slug} saved={saved} seconds={turnSeconds} facts={facts} />;
   }
   const statuses = [games.collectionStatus, games.cardsStatus];
-  if (statuses.includes('loading')) {
+  if (games.stale || statuses.includes('loading')) {
     return (
       <ScorePadFrame name={slug} title="Table Timer" loading>
         {null}
@@ -80,7 +80,7 @@ function GameTimer({
     <ScorePadFrame
       name={game?.name ?? slug}
       art={game}
-      loading={!game && games.collectionStatus === 'loading'}
+      loading={!game && (games.stale || games.collectionStatus === 'loading')}
       title="Table Timer"
     >
       <div ref={ref} className="flex flex-col gap-4" style={{ minHeight: height }}>
