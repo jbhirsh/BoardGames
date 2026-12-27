@@ -1189,7 +1189,9 @@ describe("RulesPage's reader", () => {
     // The words the citation closes go to the page in router state, not URL.
     expect(reader).toHaveAttribute('data-quote', 'A 7 moves the robber');
     expect(entryState(router)).toEqual({ fromList: true, quote: 'A 7 moves the robber' });
-    expect(screen.getByText(/A 7 moves the robber/)).toBeInTheDocument();
+    // The bubbles alone: the screen reader's copy says the same words.
+    const shown = { ignore: '[data-testid="rules-chat-spoken"]' };
+    expect(screen.getByText(/A 7 moves the robber/, shown)).toBeInTheDocument();
     expect(screen.getByText('Reading Base game…')).toBeInTheDocument();
     // The answer reads as asked: Cities & Knights' page stays a link; a
     // bare page stays text, not Catan's.
@@ -1198,7 +1200,7 @@ describe("RulesPage's reader", () => {
       '/rules/catan.cities-and-knights.pdf#page=4',
     );
     expect(screen.queryByRole('link', { name: /p\. 3/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/as before \(p\. 3\)/)).toBeInTheDocument();
+    expect(screen.getByText(/as before \(p\. 3\)/, shown)).toBeInTheDocument();
     // A tab opened afterwards carries the way back, not the citation's words.
     fireEvent.click(
       within(screen.getByRole('navigation', { name: 'Rulebooks' })).getByRole('link', { name: /Cities & Knights/ }),
