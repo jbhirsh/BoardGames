@@ -6,15 +6,52 @@
 # own commits. The hook must not fire inside them.
 [ -n "$CI" ] && exit 0
 
-set -e
-echo "▶ pre-commit: eslint"
-npx eslint . --cache --cache-location node_modules/.cache/eslint/
-echo "▶ pre-commit: prettier (staged files)"
+# A check that already passed on exactly this content isn't run again (jbhirsh/ci lib/passes.ts).
+# Without the ci clone the rules link to, every check runs.
+rules="$HOME/.claude/rules/jbhirsh-ci.md"
+passes=
+[ -e "$rules" ] && passes="$(dirname "$(readlink -f "$rules")")/../lib/passes.ts"
+[ -f "$passes" ] || passes=
+once() { if [ -n "$passes" ]; then node "$passes" run "$@"; else "$@"; fi; }
+
+# The checks run side by side, so a commit waits for the slowest one. Each prints when all are done.
+logs=$(mktemp -d)
+pids=
+# A check's shell is stopped with what it started, so none runs on after an interrupted commit.
+trap 'rm -rf "$logs"; for p in $pids; do pkill -P "$p" 2>/dev/null; kill "$p" 2>/dev/null; done || true' EXIT
+names=
+start() {
+  name=$1
+  shift
+  "$@" >"$logs/$name" 2>&1 &
+  pids="$pids $!"
+  names="$names $name"
+}
+
 # Only what this commit touches: the whole tree is CI's check. Ignored and
 # unknown files (.prettierignore, images) are skipped.
-git diff --cached --name-only --diff-filter=ACMR -z \
-  | xargs -0 -r npx prettier --check --ignore-unknown --no-error-on-unmatched-pattern
-echo "▶ pre-commit: dependency-cruiser"
-npm run depcruise
-echo "▶ pre-commit: tsc"
-npm run typecheck
+staged_prettier() {
+  git diff --cached --name-only --diff-filter=ACMR -z \
+    | xargs -0 -r npx prettier --check --ignore-unknown --no-error-on-unmatched-pattern
+}
+
+start eslint npx eslint . --cache --cache-location node_modules/.cache/eslint/
+start prettier staged_prettier
+start dependency-cruiser once npm run --silent depcruise
+start tsc once npm run --silent typecheck
+
+failed=
+# shellcheck disable=SC2086 # one name and one pid per word, by design
+set -- $pids
+for name in $names; do
+  if wait "$1"; then
+    echo "✔ pre-commit: $name"
+  else
+    echo "✖ pre-commit: $name"
+    cat "$logs/$name"
+    failed=yes
+  fi
+  shift
+done
+pids=
+[ -z "$failed" ]
