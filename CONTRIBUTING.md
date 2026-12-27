@@ -129,8 +129,8 @@ tests.
 ## Required checks
 
 - Lint, Test, Build and Audit (`ci.yml`, job `ci`): commit messages,
-  pins, writing, lint, Prettier, layering, type-check and type coverage. Also drift in the GraphQL
-  codegen and database migrations.
+  pins, writing and fixed waits. Lint, Prettier, layering, type-check and type coverage. Also drift in
+  the GraphQL codegen and database migrations.
   Then unit tests with coverage (the axe suite included), unmeasured source files, build and
   `npm audit --omit=dev` (critical only).
 - Claude Review (`claude-review.yml`): jbhirsh/ci's AI review. It is skipped (and passes) on a draft

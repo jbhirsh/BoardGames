@@ -47,6 +47,12 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: jbhirsh/ci/commits@main
 
+      # Fails a PR whose added lines wait on the clock, such as a sleep or a test retry.
+      # jbhirsh/ci's waits/check.ts says what it scans.
+      - name: Fixed waits
+        if: github.event_name == 'pull_request'
+        uses: jbhirsh/ci/waits@main
+
       - uses: actions/setup-node@v7
         with:
           node-version: 24
