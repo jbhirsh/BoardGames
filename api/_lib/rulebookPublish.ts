@@ -8,6 +8,7 @@ import { games, rulebooks } from '../_db/schema.ts';
 import { WRITE_UP_PLACES } from '../_db/writeUpStore.ts';
 import { contentHash, rulebookPath } from './blobFiles.ts';
 import { isPdf } from './rulebookPreview.ts';
+import { hasRulebook } from './rulebookSearch.ts';
 
 /** How long browsers and the edge keep a rulebook, as upload-files.ts's. */
 const RULEBOOK_MAX_AGE = 300;
@@ -51,8 +52,7 @@ export async function publishRulebook(
   if (!game) return { ok: false, line: 'Not published: the game is no longer on the site.' };
   if (!(WRITE_UP_PLACES as readonly string[]).includes(game.status))
     return { ok: false, line: 'Not published: the game was taken off the list.' };
-  if ((await db.select({ key: rulebooks.key }).from(rulebooks).where(eq(rulebooks.gameId, id))).length > 0)
-    return { ok: false, line: 'Not published: the game already has a rulebook.' };
+  if (await hasRulebook(db, id)) return { ok: false, line: 'Not published: the game already has a rulebook.' };
   if (review === null || bytes === null)
     return { ok: false, line: 'Not published: the preview is missing (search again).' };
   if (review.game !== id) return { ok: false, line: "Not published: the preview is for another game's rulebook." };
@@ -61,14 +61,15 @@ export async function publishRulebook(
 
   const path = siteKey(id);
   try {
-    // No row names a file here (checked above), so one is an orphan: put refuses it, cleanup clears it.
-    await deps.write(path, bytes, { contentType: 'application/pdf', maxAge: RULEBOOK_MAX_AGE, replace: false });
+    // No finished rulebook (checked above), so a file or row here is what a cut off Approve left.
+    await deps.write(path, bytes, { contentType: 'application/pdf', maxAge: RULEBOOK_MAX_AGE, replace: true });
     await db
       .insert(rulebooks)
-      .values({ key: id, gameId: id, subSlug: null, slug: null, label: null, position: 0, inSite: true });
+      .values({ key: id, gameId: id, subSlug: null, slug: null, label: null, position: 0, inSite: true })
+      .onConflictDoNothing();
     await deps.index(id);
   } catch (err) {
-    // Only the row this call inserted, and each cleanup whatever the other does.
+    // This game's site rulebook row only, and each cleanup whatever the other does.
     const mine = and(eq(rulebooks.key, id), eq(rulebooks.gameId, id), eq(rulebooks.inSite, true));
     await db
       .delete(rulebooks)

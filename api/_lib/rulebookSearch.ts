@@ -1,6 +1,6 @@
 // The rulebook search (#391, #503): one Claude conversation with web search picks a PDF and two
 // runners-up. rulebookFind.ts enforces https, blocked hosts, ranking and plain text. Games with
-// rulebooks aren't searched. Writes nothing.
+// rulebooks aren't searched; one left by a cut off Approve doesn't count. Writes nothing.
 //
 // Imports only what Node loads: the eval runs it.
 
@@ -51,6 +51,15 @@ When you have judged what you found, call report_candidates once with your pick 
 const findPrompt = (w: Wanted) =>
   `Find the rulebook for "${w.name}"${w.bggId === null ? '' : ` (BoardGameGeek id ${w.bggId})`}, for ${w.players} players.\nThe owner's description of it: ${w.description}`;
 
+/** Whether the game has a finished rulebook. An Approve cut off mid way leaves its row with no hash. */
+export async function hasRulebook(db: LibSQLDatabase, id: string): Promise<boolean> {
+  const rows = await db
+    .select({ inSite: rulebooks.inSite, hash: rulebooks.hash })
+    .from(rulebooks)
+    .where(eq(rulebooks.gameId, id));
+  return rows.some((r) => !r.inSite || r.hash !== null);
+}
+
 /** Searches for the game's rulebook and answers what was kept. A refusal to search is an outcome, not a throw. */
 export async function findRulebook(deps: FindDeps, id: string): Promise<Found> {
   const { db } = deps;
@@ -58,8 +67,8 @@ export async function findRulebook(deps: FindDeps, id: string): Promise<Found> {
   if (!game) return { found: false, line: 'No search: the game is no longer on the site.', candidates: [] };
   if (!(WRITE_UP_PLACES as readonly string[]).includes(game.status))
     return { found: false, line: 'No search: the game was taken off the list.', candidates: [] };
-  const has = await db.select({ key: rulebooks.key }).from(rulebooks).where(eq(rulebooks.gameId, id));
-  if (has.length > 0) return { found: false, line: 'No search: the game already has a rulebook.', candidates: [] };
+  if (await hasRulebook(db, id))
+    return { found: false, line: 'No search: the game already has a rulebook.', candidates: [] };
 
   const reported = await deps.search({
     name: game.name,

@@ -375,7 +375,7 @@ describe('publishRulebook', () => {
     const out = await publish(store, index, 'azul', reviewed(), PDF);
     expect(out).toEqual({ ok: true, line: `Published: ${PDF.length} bytes, indexed` });
     expect(store.files.has('site/rules/azul.pdf')).toBe(true);
-    expect(store.writes[0]).toMatchObject({ replace: false, contentType: 'application/pdf' });
+    expect(store.writes[0]).toMatchObject({ replace: true, contentType: 'application/pdf' });
     expect(await db.db.select().from(rulebooks).where(eq(rulebooks.key, 'azul'))).toEqual([
       {
         key: 'azul',
@@ -393,7 +393,7 @@ describe('publishRulebook', () => {
     expect(index).toHaveBeenCalledWith('azul');
   });
 
-  it('refuses, and clears the orphan, when a file already sits at the rulebook’s path with no row', async () => {
+  it('writes over a file a cut off Approve left with no row, and publishes', async () => {
     const store = fakeStore();
     await store.write('site/rules/azul.pdf', new Uint8Array([1]), {
       contentType: 'application/pdf',
@@ -401,9 +401,8 @@ describe('publishRulebook', () => {
       replace: false,
     });
     const out = await publish(store, async () => {}, 'azul', reviewed(), PDF);
-    expect(out.ok).toBe(false);
-    expect(out.line).toMatch(/^Not published: the PDF was refused/);
-    expect(store.files.size).toBe(0);
+    expect(out.ok).toBe(true);
+    expect(store.files.get('site/rules/azul.pdf')?.bytes).toEqual(PDF);
   });
 
   it('takes the row and the PDF back out when the index refuses the text', async () => {
