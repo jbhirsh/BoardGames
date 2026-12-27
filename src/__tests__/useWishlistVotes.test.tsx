@@ -243,10 +243,25 @@ describe('useWishlistVotes', () => {
     expect(errSpy).toHaveBeenCalledWith('votes: could not load vote counts', expect.any(Error));
   });
 
+  it("says the API's own reason when it refuses the counts", async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    stubGraphql({ WishlistVotes: () => gqlError('Too many ids.') });
+    const { result } = renderHook(() => useWishlistVotes(['a']));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(errSpy).toHaveBeenCalledWith('votes: could not load vote counts', new Error('Too many ids.'));
+  });
+
   it('says nothing about a read cut short by leaving the page', async () => {
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    votesApi({ a: 1 });
+    // As a browser does, the request fails once its signal is aborted.
+    const fetchSpy = stubGraphql({
+      WishlistVotes: (_, init) =>
+        new Promise((_resolve, reject) => {
+          init!.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+        }),
+    });
     const { unmount } = renderHook(() => useWishlistVotes(['a']));
+    expect(operations(fetchSpy)).toHaveLength(1);
     unmount();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(errSpy).not.toHaveBeenCalled();
