@@ -58,6 +58,10 @@ function fakes() {
       log.push(['click', (target as unknown as { name: string }).name]);
       return Promise.resolve({ x: 0, y: 0 });
     }),
+    clickInShot: vi.fn((_page: Page, target: Target): Promise<void> => {
+      log.push(['click', (target as unknown as { name: string }).name]);
+      return Promise.resolve();
+    }),
     hold: vi.fn(() => Promise.resolve()),
   } as unknown as HoldingGif;
   return { page: page as unknown as Page, gif, log, touches, handle: () => handler };
