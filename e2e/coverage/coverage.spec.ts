@@ -1,14 +1,14 @@
-// (A template, not a module of ci: sync/manifest.json puts it in each app as coverage.spec.ts.) The
-// one spec taking the generated shots (ci#317, step 2). It runs in every visual project. It needs
-// the app's `adapter.ts` beside it, exporting `adapter`.
+// (A template: sync/manifest.json puts it in each app as coverage.spec.ts.) The one spec taking the
+// generated shots (ci#317), with the app's `adapter.ts` beside it.
 //
-// A failed shot never fails it, but page rule breaks do (ci#400).
+// A failed shot never fails it, but page rule breaks do (ci#400). Axe runs every theme; the other
+// checks once a state.
 //
-// The adapter has the API-stubbing `test`, `themes`, `prepare`, `ready` and `shoot`. Axe runs every
-// theme; keyboard and motion once a state.
+// It records no trace as it runs, to save time. Failed screens are replayed with tracing on.
 
 import { axeViolations, describeViolations } from '../axe-check.ts';
 import { describeProblems as describeKeys, keyboardProblems } from '../keys-check.ts';
+import { layoutChecks } from '../layout-check.ts';
 import { describeProblems as describeMotion, motionProblems } from '../motion-check.ts';
 import { adapter } from './adapter.ts';
 import { describeBroken, generate, keepingMotion, sliceOf } from './generate.ts';
@@ -21,14 +21,23 @@ const slice = sliceOf(process.env.VISUAL_CRAWL_SLICE);
 // another, as a flake.
 const part = slice ? `, part ${slice.index} of ${slice.of}` : '';
 
+// Only this file's test: the handwritten specs keep the config's trace.
+adapter.test.use({ trace: 'off' });
+
+let retrace: Awaited<ReturnType<typeof generate>>['retrace'] | undefined;
+// After the test, so the failure is reported whatever a replay does. The hook has its own time.
+adapter.test.afterEach(async ({}, info) => {
+  await retrace?.(info);
+});
+
 adapter.test(
   `generated shots of everything the app offers${part}`,
   { annotation: { type: 'generated' } },
   async ({ page, baseURL }, info) => {
-    // A limit only ending a hang. A large app's crawl and shots take 17 to 25 CI minutes, checks about 8. It fits
-    // in BoardGames' 45-minute job.
-    adapter.test.setTimeout(40 * 60_000);
-    const { broken } = await generate(
+    // A limit only ending a hang. A large app's crawl, shots and checks take about 40 CI minutes with
+    // the layout lint. It fits in BoardGames' 60-minute job.
+    adapter.test.setTimeout(55 * 60_000);
+    const run = await generate(
       page,
       new URL(baseURL ?? 'http://localhost').origin,
       adapter,
@@ -38,11 +47,14 @@ adapter.test(
       [
         // Motion first, on the page as shot: the keyboard walk closes a dialog with Escape.
         { find: (p) => keepingMotion(p, async () => describeMotion(await motionProblems(p))) },
-        { everyTheme: true, find: async (p) => describeViolations(await axeViolations(p)) },
+        { everyTheme: true, find: async (p) => describeViolations(await axeViolations(p, { restick: true })) },
         { find: async (p) => describeKeys(await keyboardProblems(p)) },
+        ...layoutChecks(info.outputPath('layout-lint')),
       ],
       slice,
     );
+    ({ retrace } = run);
+    const { broken } = run;
     if (Object.keys(broken).length > 0) throw new Error(describeBroken(broken));
   },
 );
