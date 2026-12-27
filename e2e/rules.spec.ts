@@ -55,7 +55,9 @@ test('a rules page shows the rulebook and the assistant answers a question', asy
   expect(await sent).toEqual({ slug: SLUG, message: question, history: [] });
   await expect(page.getByText(question)).toBeVisible();
   // The reply's Markdown is rendered, not shown raw.
-  await expect(page.getByText('Yes. Every player answers each question, then you vote.')).toBeVisible();
+  await expect(
+    page.getByText('Yes. Every player answers each question, then you vote.', { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText('Every player', { exact: true })).toHaveRole('strong');
   await expect(page.getByText(CHAT_ANSWER)).toHaveCount(0);
   await expect(page.getByPlaceholder('Ask a question')).toHaveValue('');
@@ -131,7 +133,9 @@ test('a rate-limited question comes back to the box and Retry asks it again', as
   await expect(box).toHaveValue(question);
 
   await page.getByRole('button', { name: 'Retry' }).click();
-  await expect(page.getByText('Yes. Every player answers each question, then you vote.')).toBeVisible();
+  await expect(
+    page.getByText('Yes. Every player answers each question, then you vote.', { exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByText(question)).toHaveCount(1);
 });
@@ -181,7 +185,9 @@ test('a starter question asks itself, and a game with a calculator links to it',
   await starters.getByRole('button', { name: 'How does a turn go?' }).click();
 
   expect(await sent).toEqual({ slug: '7-wonders', message: 'How does a turn go?', history: [] });
-  await expect(page.getByText('Yes. Every player answers each question, then you vote.')).toBeVisible();
+  await expect(
+    page.getByText('Yes. Every player answers each question, then you vote.', { exact: true }),
+  ).toBeVisible();
   await expect(starters).toHaveCount(0);
 
   await openGameEnd(page);
@@ -267,7 +273,7 @@ test("an answer's page citations open their rulebook at that page", async ({ pag
     '/rules/ticket-to-ride.pdf#page=3',
   );
   // With two rulebooks read, a bare page could be either: it stays text.
-  await expect(page.getByText('as before (p. 5).', { exact: false })).toBeVisible();
+  await expect(page.getByRole('paragraph').filter({ hasText: 'as before (p. 5).' })).toBeVisible();
   await expect(page.getByRole('link', { name: /p\. 5/ })).toHaveCount(0);
   expect((await request.get('/rules/ticket-to-ride.europe.pdf')).status()).toBe(200);
 });
@@ -304,7 +310,7 @@ test("on a phone a citation of another tab's rulebook opens that tab at the page
   await expect.poll(() => offTarget(cited)).toBeLessThanOrEqual(1);
   // Reopened, the sheet shows the conversation as was, links to the tab asked on, and this tab's reading.
   await page.getByRole('button', { name: 'Ask AI' }).click();
-  await expect(page.getByText('a 7 still moves the robber', { exact: false })).toBeVisible();
+  await expect(page.getByRole('paragraph').filter({ hasText: 'a 7 still moves the robber' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Cities & Knights p. 4', exact: true })).toHaveAttribute(
     'href',
     '/rules/catan.cities-and-knights.pdf#page=4',

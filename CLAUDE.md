@@ -43,6 +43,9 @@ the module.
 
 ## Traps that cross files
 
+- **A new outside host for pictures or requests goes in `vercel.json`'s content security policy.** The
+  browser blocks it otherwise.
+
 - **The collection was imported once, by hand** (a one-off script that was never on `main`). The old
   `data/seed.json` is now `test-fixtures/game-room.fixture.json`.
   - It is only the tests' fixture: unit tests, e2e, visual review, the GIFs, the evals' inputs. It

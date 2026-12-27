@@ -205,7 +205,8 @@ function chipCitations(markdown: string): string {
   return out + markdown.slice(from);
 }
 
-const ANSWER_COMPONENTS: Components = { a: AnswerLink };
+// No pictures: one an answer named would be fetched from any address, taking the question's words with it.
+const ANSWER_COMPONENTS: Components = { a: AnswerLink, img: ({ alt }) => <>{alt}</> };
 
 /** An answer's words without its Markdown marks, for reading out. */
 function plainWords(markdown: string): string {
