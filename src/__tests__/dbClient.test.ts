@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { meta } from '../../api/_db/schema';
 import { testDb, type TestDb } from './helpers/testDb';
 
-// The API's database client (api/_db/client.ts): opened once an instance,
-// and refused before any query when it isn't this deployment's.
+// The API's database client (api/_db/client.ts): opened once an instance. One that
+// isn't this deployment's answers nothing and is sent no write.
 
 const opened = vi.hoisted(() => ({
   clients: [] as { close: () => void; closed?: boolean }[],

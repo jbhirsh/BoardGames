@@ -162,7 +162,7 @@ export default function CardsRow({
           onGenerate={(kind) => void run([kind])}
           onChange={(next) => {
             setCards(next);
-            // The game's page behind the sheet reads these cards from the games query.
+            // The game's page behind the sheet reads these cards from their query, which `reload` asks again.
             reload();
           }}
           onClose={() => setReviewing(false)}

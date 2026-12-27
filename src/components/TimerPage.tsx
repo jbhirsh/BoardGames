@@ -15,7 +15,7 @@ const readCount = (stored: unknown) => (Number.isFinite(stored) ? (stored as num
 /**
  * /timer/:slug (#422): a table timer for a game whose setup card has a turn length, else
  * not-found. `?game=` names a tab with its own length (timerPathOf). It waits for the games
- * query, which brings the card.
+ * query and the cards'.
  */
 export default function TimerPage() {
   const { slug = '' } = useParams<{ slug: string }>();
@@ -29,14 +29,15 @@ export default function TimerPage() {
     const saved = own ? `${slug}.${part}` : slug;
     return <GameTimer key={saved} slug={slug} saved={saved} seconds={turnSeconds} facts={facts} />;
   }
-  if (games.collectionStatus === 'loading') {
+  const statuses = [games.collectionStatus, games.cardsStatus];
+  if (statuses.includes('loading')) {
     return (
       <ScorePadFrame name={slug} title="Table Timer" loading>
         {null}
       </ScorePadFrame>
     );
   }
-  if (games.collectionStatus === 'failed') {
+  if (statuses.includes('failed')) {
     return (
       <ScorePadFrame name={slug} title="Table Timer">
         <Notice tone="error" action={{ label: 'Try again', onClick: games.reload }}>

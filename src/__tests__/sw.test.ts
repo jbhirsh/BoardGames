@@ -55,16 +55,22 @@ const pathOf = (request: RequestInfo | URL) =>
 type Network = Map<string, () => Response>;
 
 /** A Cache over a Map, fetching as Cache.addAll does: every file or none. */
+/** A cache entry's key: the path, but for the two queries' answers, which only their address tells apart. */
+const keyOf = (request: RequestInfo | URL) => {
+  const address = request instanceof Request ? request.url : String(request);
+  return address.includes('operationName=ApprovedCards') ? `${pathOf(request)} cards` : pathOf(request);
+};
+
 class FakeCache {
   entries = new Map<string, Response>();
   async match(request: RequestInfo | URL) {
-    return this.entries.get(pathOf(request))?.clone();
+    return this.entries.get(keyOf(request))?.clone();
   }
   async put(request: RequestInfo | URL, response: Response) {
-    this.entries.set(pathOf(request), response);
+    this.entries.set(keyOf(request), response);
   }
   async delete(request: RequestInfo | URL) {
-    return this.entries.delete(pathOf(request));
+    return this.entries.delete(keyOf(request));
   }
   async keys() {
     return [...this.entries.keys()].map((path) => new Request(ORIGIN + path));
@@ -392,6 +398,20 @@ describe('fetch', () => {
       expect(await response!.text()).toBe(answer('fresh'));
       await event.done();
       expect(await savedAnswer()).toBe(answer('fresh'));
+    });
+
+    it("keeps the cards query's answer apart, and serves it with no network", async () => {
+      const cards = JSON.stringify({ data: { approvedCards: [] } });
+      const url = '/api/graphql?operationName=ApprovedCards&query=query%20ApprovedCards';
+      network.set('/api/graphql', () => new Response(cards));
+      const online = await get(url);
+      expect(await online.response!.text()).toBe(cards);
+      await online.event.done();
+      expect(await savedAnswer()).toBeUndefined();
+      network.delete('/api/graphql');
+      const offline = await get(url);
+      expect(await offline.response!.text()).toBe(cards);
+      expect(offline.response!.headers.get('X-From-Cache')).toBe('1');
     });
 
     describe('and the files it names (#384)', () => {

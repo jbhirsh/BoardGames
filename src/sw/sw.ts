@@ -1,9 +1,10 @@
 /// <reference lib="webworker" />
 // The service worker, for offline game nights; built to /sw.js by serviceWorker() (vite.config.ts).
-// Logic: utils/offline.ts, ./shell.ts, utils/precache.ts. Pages and the games query are
-// network-first, else saved. That answer holds file hashes (#384). Other API calls and sites
+// Logic: utils/offline.ts, ./shell.ts, utils/precache.ts. Pages, the games query and the cards'
+// are network-first, else saved. The games answer holds file hashes (#384). Other API calls and sites
 // (except Blob) are untouched.
 import {
+  CARDS_KEY,
   GAMES_KEY,
   parseRange,
   rangeHeaders,
@@ -57,7 +58,7 @@ const BUILD: Build = {
 // The reader's files too: saved or not yet, they are this build's, kept in its shell.
 const SHELL_PATHS = new Set([...__PRECACHE__, ...__READER__]);
 
-// Files from the last good games answer, kept until a newer one (games()).
+// Files from the last good games answer, kept until a newer one (saveAnswer).
 let named: Promise<Files | null> | null = null;
 const files = () => (named ??= savedFiles(caches, self.location.origin));
 
@@ -119,7 +120,9 @@ self.addEventListener('fetch', (event) => {
     case 'page':
       return event.respondWith(page(request));
     case 'games':
-      return event.respondWith(games(event));
+      return event.respondWith(kept(event, GAMES_KEY, 'games', saveAnswer));
+    case 'cards':
+      return event.respondWith(kept(event, CARDS_KEY, 'approvedCards', saveCards));
     case 'rulebook':
       return event.respondWith(rulebook(event));
     case 'shell':
@@ -146,8 +149,8 @@ async function page(request: Request): Promise<Response> {
   }
 }
 
-/** Whether an untrusted answer holds games, not a GraphQL error. */
-async function holdsGames(response: Response): Promise<boolean> {
+/** Whether an untrusted answer holds `field`, not a GraphQL error. */
+async function holds(response: Response, field: string): Promise<boolean> {
   try {
     const body: unknown = await response.json();
     return (
@@ -156,9 +159,7 @@ async function holdsGames(response: Response): Promise<boolean> {
       'data' in body &&
       typeof body.data === 'object' &&
       body.data !== null &&
-      'games' in body.data &&
-      body.data.games !== null &&
-      body.data.games !== undefined
+      (body.data as Record<string, unknown>)[field] != null
     );
   } catch {
     return false;
@@ -166,19 +167,24 @@ async function holdsGames(response: Response): Promise<boolean> {
 }
 
 /**
- * The games query: network within PAGE_TIMEOUT_MS, else saved. Late answers are still saved. Only
- * answers with games are saved or served, so errors never replace good copies. With nothing saved, or
- * `cache: 'reload'` (after owner edits), wait out slow networks.
+ * Games or cards query: network within PAGE_TIMEOUT_MS, else saved under `key`. Late answers are
+ * still saved. Only answers with `field` count, so errors never replace good copies. With nothing
+ * saved, or `cache: 'reload'` (owner edits), wait it out.
  */
-async function games(event: FetchEvent): Promise<Response> {
-  const saved = () => caches.match(GAMES_KEY, { cacheName: GAMES });
+async function kept(
+  event: FetchEvent,
+  key: string,
+  field: string,
+  save: (answer: Response) => Promise<void>,
+): Promise<Response> {
+  const saved = () => caches.match(key, { cacheName: GAMES });
   // Saved however late it comes: a slow answer served the old copy this
   // time, and is the copy next time.
   const fresh = fetch(event.request).then(async (response) => {
-    const good = response.ok && (await holdsGames(response.clone()));
+    const good = response.ok && (await holds(response.clone(), field));
     if (good) {
       const copy = response.clone();
-      event.waitUntil(saveAnswer(copy));
+      event.waitUntil(save(copy));
     }
     return { response, good };
   });
@@ -214,7 +220,12 @@ function fromCache(copy: Response | undefined): Response | undefined {
   return new Response(copy.body, { status: copy.status, statusText: copy.statusText, headers });
 }
 
-/** Saves a good answer and its art (1.7 MB, saveArt), pruning. Art failures retry next time. */
+/** Saves a good cards answer. */
+async function saveCards(answer: Response): Promise<void> {
+  await (await caches.open(GAMES)).put(CARDS_KEY, answer);
+}
+
+/** Saves a good games answer and its art (1.7 MB, saveArt), pruning. Art failures retry next time. */
 async function saveAnswer(answer: Response): Promise<void> {
   await (await caches.open(GAMES)).put(GAMES_KEY, answer);
   named = null;

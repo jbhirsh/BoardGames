@@ -20,6 +20,8 @@ export interface GamesData {
   cards?: ReadonlyMap<string, GameCards>;
   /** The score sheets' pictures by name (data/scorePictures.ts); absent means none. */
   pictures?: ScorePictures;
+  /** Whether `cards` holds them yet: they are asked for apart from the games, and can settle later. */
+  cardsStatus: CollectionStatus;
   /** Whether `collection` and `comingSoon` hold the collection yet. */
   collectionStatus: CollectionStatus;
   /** False until the query has settled (a failure settles it too). */
@@ -41,6 +43,7 @@ export const GamesContext = createContext<GamesData>({
   comingSoon: [],
   cards: new Map(),
   pictures: new Map(),
+  cardsStatus: 'loaded',
   collectionStatus: 'loaded',
   loaded: true,
   failed: false,

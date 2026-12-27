@@ -25,6 +25,9 @@ type Query {
   """
   games: Games!
 
+  "The cards the owner approved (#517): the same for every caller, served and kept as games is."
+  approvedCards: [ApprovedCard!]!
+
   "Owner: everything waiting on a decision, newest first, the ones whose email never went out included."
   pendingSuggestions: [Suggestion!]!
 
@@ -367,8 +370,8 @@ type Games {
   bgg: [BggInfo!]!
   "The collection, on the shelf and on its way, in the owner's order."
   collection: [CollectionGame!]!
-  "The cards the owner approved (#517)."
-  cards: [ApprovedCard!]!
+  "For a page built before approvedCards, such as one a service worker saved."
+  cards: [ApprovedCard!]! @deprecated(reason: "Ask Query.approvedCards.")
   "The pictures the score sheets' rows show."
   scorePictures: [ScorePicture!]!
 }

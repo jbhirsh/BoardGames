@@ -6,6 +6,7 @@ import { useWakeLock } from '../hooks/useWakeLock';
 import { cardBooks, rulebookPath } from '../utils/rulebooks';
 import { findGame } from '../utils/subPages';
 import FirstPlayerPicker, { type FirstPlayerRule } from './FirstPlayerPicker';
+import Notice from './Notice';
 import PageHeader from './PageHeader';
 import ScorePadFrame from './ScorePadFrame';
 
@@ -77,6 +78,11 @@ function GamesFirstPlayer({ slug }: { slug: string }) {
         role="group"
         aria-label="Who goes first"
       >
+        {games.cardsStatus === 'failed' && (
+          <Notice tone="error" action={{ label: 'Try again', onClick: games.reload }}>
+            Setup and score cards didn't load.
+          </Notice>
+        )}
         <FirstPlayerPicker
           rule={past ? rule && { ...rule, page: undefined } : rule}
           rulebookHref={rulebookPath(slug, book, rule?.page)}

@@ -1,5 +1,6 @@
 // Query.games (#290): wishlist, collection (seed's shape, so e2e stubs it) and BGG data.
-// Honors are the BGG id's, or `honours_from`'s, plus the owner's. Every caller gets the same,
+// Honors are the BGG id's, or `honours_from`'s, plus the owner's. The approved cards are a second
+// query (approvedCards), as they are bulky and the list draws without them. Every caller gets the same,
 // cacheable over GET. No rate limit, which would add a write per load.
 
 import { asc, eq, inArray } from 'drizzle-orm';
@@ -48,7 +49,7 @@ function artOf(base: BlobBase | null, g: Pick<GameRow, 'artPath' | 'artHash' | '
   return base && g.artPath && g.artHash ? { url: blobUrl(base, g.artPath), hash: g.artHash, edge: g.artEdge } : null;
 }
 
-/** An approved card as the answer gives it: a game's part, the card as JSON text. */
+/** An approved card as an answer gives it: a game's part, the card as JSON text. */
 interface ApprovedCard {
   gameId: string;
   kind: string;
@@ -59,7 +60,6 @@ export interface GamesAnswer {
   wishlist: Array<WishlistGame & { art: Art | null; rulebooks: Array<ReturnType<typeof rulebookView>> }>;
   bgg: BggView[];
   collection: CollectionView[];
-  cards: ApprovedCard[];
   scorePictures: Array<typeof scorePictures.$inferSelect>;
 }
 
@@ -159,12 +159,11 @@ function collection(
 export async function listGames(deps: Pick<SuggestionsDeps, 'db'>, base: BlobBase | null): Promise<GamesAnswer> {
   const db = await deps.db();
   // One batch: one round trip, and one view of the games, so a move can't list a game twice.
-  const [wantedRows, notes, books, infos, awards, approved, pictures, shelfRows, subs] = await db.batch([
+  const [wantedRows, notes, books, infos, awards, pictures, shelfRows, subs] = await db.batch([
     ...wishlistReads(db),
     db.select().from(rulebooks).orderBy(asc(rulebooks.position)),
     db.select().from(bggInfo),
     db.select().from(ownerAwards),
-    db.select().from(gameCards).where(eq(gameCards.status, 'approved')),
     db.select().from(scorePictures).orderBy(asc(scorePictures.name)),
     db
       .select()
@@ -207,14 +206,19 @@ export async function listGames(deps: Pick<SuggestionsDeps, 'db'>, base: BlobBas
     })),
     bgg,
     collection: shelf,
-    // Only an approved card: a draft is the owner's alone (gameCards.ts).
-    // A part's card is keyed `game.part` (`card-deck.hearts`).
-    cards: approved.map((c) => ({
-      gameId: c.part === '' ? c.gameId : `${c.gameId}.${c.part}`,
-      kind: c.kind,
-      body: JSON.stringify(c.body),
-    })),
     // One edited by hand may not be safe: its row then shows its name alone.
     scorePictures: pictures.filter((p) => isSafePicture(p.image) && (p.dark === null || isSafePicture(p.dark))),
   };
+}
+
+/** Every approved card, keyed `game`, or `game.part` for a part's (`card-deck.hearts`). */
+export async function approvedCards(deps: Pick<SuggestionsDeps, 'db'>): Promise<ApprovedCard[]> {
+  const db = await deps.db();
+  // Only an approved card: a draft is the owner's alone (gameCards.ts).
+  const approved = await db.select().from(gameCards).where(eq(gameCards.status, 'approved'));
+  return approved.map((c) => ({
+    gameId: c.part === '' ? c.gameId : `${c.gameId}.${c.part}`,
+    kind: c.kind,
+    body: JSON.stringify(c.body),
+  }));
 }

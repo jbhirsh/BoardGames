@@ -55,6 +55,7 @@ function renderSheet(target = fromWishlist(item)) {
           collection: [],
           comingSoon: [],
           collectionStatus: 'loaded',
+          cardsStatus: 'loaded',
           loaded: true,
           failed: false,
           reload: vi.fn(),

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { screen, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import { mountPad } from './helpers/startPad';
@@ -18,6 +18,43 @@ function renderPage(path = '/score/7-wonders') {
 }
 
 describe('ScoreCalculatorPage', () => {
+  const noCards = (path: string, cardsStatus: 'loading' | 'failed', reload = () => {}) =>
+    render(
+      <CollectionFixture cards={undefined} cardsStatus={cardsStatus} reload={reload}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/score/:slug" element={<ScoreCalculatorPage />} />
+          </Routes>
+        </MemoryRouter>
+      </CollectionFixture>,
+    );
+
+  it('draws no not-found page while the cards are still to come', () => {
+    noCards('/score/mysterium', 'loading');
+    expect(screen.queryByRole('heading', { name: 'No score calculator' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it("says a card-drawn pad didn't load when the cards didn't, and asks again on Try again", () => {
+    const reload = vi.fn();
+    noCards('/score/mysterium', 'failed', reload);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows loading only for a pad that waits for the cards', () => {
+    noCards('/score/mysterium', 'loading');
+    expect(screen.getByTestId('page-header')).toHaveAttribute('aria-busy', 'true');
+    cleanup();
+    noCards('/score/7-wonders', 'loading');
+    expect(screen.getByTestId('page-header')).not.toHaveAttribute('aria-busy');
+  });
+
+  it('opens a pad written in code without the cards', () => {
+    noCards('/score/7-wonders', 'failed');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   // The page saves the game in progress; each test starts from a fresh one.
   beforeEach(() => localStorage.clear());
   afterEach(() => vi.restoreAllMocks());

@@ -61,6 +61,13 @@ export const operations = (spy: { mock: { calls: Array<[RequestInfo | URL, Reque
     return op ? [op] : [];
   });
 
+/** A `Games` stub's own `cards` stand in for ApprovedCards, so one stub holds a test's whole database. */
+async function cardsOf(games: Handlers[string], variables: Record<string, unknown>, init?: RequestInit) {
+  const out: unknown = await games(variables, init);
+  if (out instanceof Response || out instanceof Reply) return out;
+  return { approvedCards: (out as { games: { cards?: unknown[] } }).games.cards ?? [] };
+}
+
 /**
  * Answers operations from `handlers`, else `other`. Unstubbed operations get
  * a GraphQL error.
@@ -73,7 +80,12 @@ export function graphqlFetch(handlers: Handlers, other?: (url: string, init?: Re
       if (other) return other(String(input), init);
       throw new Error(`unexpected fetch: ${String(input)}`);
     }
-    const handler = handlers[op.operationName];
+    const games = handlers.Games;
+    const handler =
+      handlers[op.operationName] ??
+      (op.operationName === 'ApprovedCards' && games
+        ? (v: Record<string, unknown>) => cardsOf(games, v, init)
+        : undefined);
     if (!handler) return Response.json({ errors: [{ message: `no stub for ${op.operationName}` }] }, { status: 400 });
     const out: unknown = await handler(op.variables, init);
     if (out instanceof Response) return out;

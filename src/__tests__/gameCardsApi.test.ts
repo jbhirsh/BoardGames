@@ -205,11 +205,14 @@ describe('the games answer', () => {
     await start();
     await save('setup', json(SETUP), true);
     await save('scoring', json(SCORING), false);
-    const res = await api.run(`query { games { cards { gameId kind body } } }`, {});
+    const cards = [{ gameId: 'dungeon-crawler-carl-rpg-starter-set', kind: 'setup', body: json(SETUP) }];
+    const res = await api.run(`query { approvedCards { gameId kind body } }`, {});
     expect(res.errors).toEqual([]);
-    expect(res.data).toEqual({
-      games: { cards: [{ gameId: 'dungeon-crawler-carl-rpg-starter-set', kind: 'setup', body: json(SETUP) }] },
-    });
+    expect(res.data).toEqual({ approvedCards: cards });
+    // A page built before approvedCards still asks for them with the games.
+    const old = await api.run(`query { games { cards { gameId kind body } } }`, {});
+    expect(old.errors).toEqual([]);
+    expect(old.data).toEqual({ games: { cards } });
   });
 });
 
