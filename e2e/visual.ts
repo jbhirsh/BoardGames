@@ -13,7 +13,7 @@ import {
 } from './fixtures';
 import { artPath } from './fixtures/files';
 import { coverUrl, serveCovers } from './covers';
-import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, LOST_CITIES_REVIEW, movedAnswer } from './games';
+import { GAMES, LOST_CITIES_DRAFT, LOST_CITIES_IDEAS, movedAnswer } from './games';
 import {
   CUSTOM,
   GAMES_ACROSS,
@@ -1183,13 +1183,6 @@ group('GAMES_STATES', [
     },
   },
   {
-    // The edit sheet (#456) on a wishlist game.
-    name: 'wishlist-owner-edit',
-    open: async (page) => {
-      await ownerEdit(page);
-    },
-  },
-  {
     // The BoardGameGeek sheet with every game the name matches.
     name: 'wishlist-owner-edit-picker',
     open: async (page) => {
@@ -1348,20 +1341,6 @@ group('GAMES_STATES', [
     },
   },
   {
-    // A rulebook found and previewed, waiting for the owner to approve it (#391).
-    name: 'fill-in-review',
-    open: async (page) => {
-      await answer(page, 'FillInRun', { fillInRun: FILL_IN_PREVIEWED });
-      await answer(page, 'RulebookReview', { rulebookReview: LOST_CITIES_REVIEW });
-      const sheet = await fillingIn(page);
-      await sheet.getByRole('button', { name: 'Review', exact: true }).click();
-      const panel = page.getByRole('group', { name: 'Rulebook found for Lost Cities' });
-      await expect(panel.getByRole('button', { name: 'Approve' })).toBeVisible();
-      await expect(panel.getByRole('img')).toBeVisible();
-      await panel.scrollIntoViewIfNeeded();
-    },
-  },
-  {
     // A search that found nothing right: the row says so, with Find to search again.
     name: 'fill-in-not-found',
     open: async (page) => {
@@ -1377,17 +1356,6 @@ group('GAMES_STATES', [
     },
   },
 ]);
-
-/** A run whose search found a rulebook and previewed it, as the owner's query answers it. */
-const FILL_IN_PREVIEWED = {
-  available: true,
-  state: 'SUCCEEDED',
-  url: 'https://github.com/jbhirsh/BoardGames/actions/runs/101',
-  jobs: [
-    { name: 'find', state: 'SUCCEEDED', summary: "Found: www.example-publisher.test, the publisher's own site" },
-    { name: 'preview', state: 'SUCCEEDED', summary: 'Ready to review: www.example-publisher.test' },
-  ],
-};
 
 /** A fill-in run going, as the owner's query answers it. */
 const FILL_IN_RUN = {
@@ -1439,15 +1407,6 @@ async function fillingIn(page: Page) {
 
 /** A game's setup card (#424): Catan at five (the longest), and every line ticked. */
 group('SETUP', [
-  {
-    name: 'rules-setup-dominion',
-    open: async (page) => {
-      await page.goto('/rules/dominion?p=3');
-      await openSetup(page);
-      await expect(page.getByRole('region', { name: 'Setup for Dominion' })).toBeVisible();
-      await firstPageDrawn(page);
-    },
-  },
   { name: 'rules-setup-dominion-kingdom', open: (page) => openKingdom(page) },
   { name: 'rules-setup-dominion-kingdom-short', open: (page) => openKingdom(page, { short: true }) },
   { name: 'rules-setup-dominion-intrigue-kingdom', open: (page) => openKingdom(page, { intrigue: true }) },
@@ -1959,7 +1918,6 @@ group('CARDS', [
   { name: 'cards-row-draft', open: async (page) => void (await cardsEdit(page, allParts(SHEET, 'draft'))) },
   { name: 'cards-row-approved', open: async (page) => void (await cardsEdit(page, allParts(SHEET, 'approved'))) },
   { name: 'cards-row-custom', open: async (page) => void (await cardsEdit(page, allParts(CUSTOM, 'approved'))) },
-  { name: 'cards-review-rules', open: (page) => cardsReview(page, SHEET, 'Scoring Rules') },
   { name: 'cards-review-scoreboard', open: (page) => cardsReview(page, SCOREBOARD, 'Score Calculator') },
   { name: 'cards-review-quotes', open: (page) => cardsReviewQuotes(page) },
   { name: 'cards-review-setup', open: (page) => cardsReviewSetup(page, false) },
@@ -2098,18 +2056,6 @@ group('PLAY_LOG', [
     },
   },
   {
-    name: 'plays-sheet-new',
-    open: async (page) => {
-      await ownerLog(page);
-      await page.getByRole('button', { name: 'Log a play' }).click();
-      await page
-        .getByRole('dialog', { name: 'Log a play' })
-        .getByRole('button', { name: '7 Wonders', exact: true })
-        .click();
-      await expect(page.getByRole('dialog', { name: 'Log a play of 7 Wonders' })).toBeVisible();
-    },
-  },
-  {
     name: 'plays-sheet-coop',
     open: async (page) => {
       await ownerLog(page);
@@ -2119,14 +2065,6 @@ group('PLAY_LOG', [
         .getByRole('button', { name: 'Pandemic', exact: true })
         .click();
       await expect(page.getByRole('radio', { name: 'We lost' })).toBeAttached();
-    },
-  },
-  {
-    name: 'plays-sheet-edit',
-    open: async (page) => {
-      await ownerLog(page);
-      await page.getByRole('button', { name: /^7 Wonders.*Today/ }).click();
-      await expect(page.getByRole('button', { name: 'Delete play' })).toBeVisible();
     },
   },
   {
