@@ -73,6 +73,13 @@ module.exports = {
       to: { path: '^src/components' },
     },
     {
+      name: 'shared-is-leaf',
+      severity: 'error',
+      comment: 'shared/ is what both the API and the page read, so it may import neither.',
+      from: { path: '^shared/' },
+      to: { path: '^(src|api)/' },
+    },
+    {
       name: 'api-isolated-from-src',
       severity: 'error',
       comment:

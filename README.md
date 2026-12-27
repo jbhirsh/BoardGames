@@ -86,6 +86,7 @@ A sortable list view is also available:
   suggestions with email approval. It also holds the owner's edits and sign-in (Better Auth, at
   `/api/auth/*`). Vite bundles it with its packages into about 20 chunks. A cold start loads those
   rather than some 2,300 modules.
+- **`shared/`:** the card limits and shapes that the app and the API both read.
 - **`scripts/`, the files pipeline:** the rulebook PDFs and box art live in Vercel Blob. The
   scripts:
   - upload them;

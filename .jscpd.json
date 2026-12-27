@@ -1,5 +1,5 @@
 {
-  "path": ["src", "api", "e2e", "eval", "scripts", ".github/scripts"],
+  "path": ["src", "api", "shared", "e2e", "eval", "scripts", ".github/scripts"],
   "format": ["typescript", "tsx", "javascript", "css"],
   "ignore": ["**/node_modules/**", "**/__tests__/**", "**/*.test.*", "**/*.spec.ts", "src/gql/**"],
   "minTokens": 70,

@@ -3,6 +3,8 @@
  * locks and throttling can't drift. Turns are `length` seconds; pause keeps the rest. `readTimer`
  * drops anything malformed from localStorage.
  */
+import { TURN_MAX, TURN_MIN } from '../../shared/cards';
+
 export type TimerState =
   | { status: 'idle'; length: number }
   | { status: 'running'; length: number; endsAt: number }
@@ -10,8 +12,8 @@ export type TimerState =
   | { status: 'done'; length: number };
 
 /** The shortest and longest turn, in seconds. */
-export const MIN_LENGTH = 5;
-export const MAX_LENGTH = 600;
+export const MIN_LENGTH = TURN_MIN;
+export const MAX_LENGTH = TURN_MAX;
 /** The step the settings use for a turn's length, in seconds. */
 export const LENGTH_STEP = 5;
 

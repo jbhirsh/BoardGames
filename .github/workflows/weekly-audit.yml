@@ -46,6 +46,7 @@ jobs:
       allowed: |
         src/**
         api/**
+        shared/**
         e2e/**
         eval/**
         scripts/**
@@ -90,6 +91,7 @@ jobs:
       allowed: |
         src/**
         api/**
+        shared/**
         e2e/**
         eval/**
         scripts/**

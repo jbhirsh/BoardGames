@@ -12,6 +12,7 @@
 //
 // Imports siblings by `.ts` names, as plain Node loads it.
 
+import { CARD_BOUNDS } from '../../shared/cards.ts';
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { isSpentLimit, onceMore } from './claude.ts';
@@ -80,20 +81,7 @@ const LABEL_MAX = 40;
 const TEAM_NAME_MAX = 40;
 const QUOTE_MAX = QUOTE_CHARS_MAX;
 
-/**
- * Verification bounds, copied from src/data/gameCards.ts's CARD_BOUNDS so stored cards are
- * readable. `api` and `src` can't import; a test keeps them equal.
- */
-export const CARD_BOUNDS = {
-  intMax: 100000,
-  roundsMin: 1,
-  turnSecondsMin: 1,
-  rateCountMin: 1,
-  ratePointsMin: -100000,
-  tokenMax: 20,
-  segmentsMax: 60,
-  countsMax: 30,
-} as const;
+export { CARD_BOUNDS };
 const COUNT_MAX = CARD_BOUNDS.countsMax;
 
 /** Whether `n` is a whole number from `min` to the greatest a card holds. */
