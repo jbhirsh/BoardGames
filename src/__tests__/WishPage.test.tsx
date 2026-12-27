@@ -184,6 +184,26 @@ describe('WishPage', () => {
     expect(within(document.body).queryByRole('heading', { level: 1, name: item.name })).toBeNull();
   });
 
+  it('says the game did not load, with Try again, not that the box is empty', async () => {
+    let up = false;
+    stubGraphql({
+      Games: () => {
+        if (!up) throw new Error('down');
+        return gamesAnswer();
+      },
+      PendingSuggestions: () => ({ pendingSuggestions: [] }),
+      WishlistVotes: () => ({ wishlistVotes: { counts: [], myVotes: [] } }),
+    });
+    renderPage(item.id);
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveTextContent("The game didn't load.");
+    expect(screen.getByRole('heading', { level: 1, name: 'Wishlist game' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'This box is empty' })).toBeNull();
+    up = true;
+    fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { level: 1, name: item.name })).toBeInTheDocument();
+  });
+
   it('says votes did not load, without claiming none were cast, and loads them on Try again', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     let up = false;

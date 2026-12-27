@@ -18,6 +18,7 @@ import TutorialButton from './TutorialButton';
 import ArtPager from './ArtPager';
 import { CartIcon, VoteHeartIcon } from './Icons';
 import RouteFallback from './RouteFallback';
+import Notice from './Notice';
 import VoteNotices from './VoteNotices';
 import {
   creditClass,
@@ -25,6 +26,8 @@ import {
   headerActionsClass,
   headerButtonClass,
   headerButtonLiveClass,
+  pageHeaderClass,
+  pageTitleClass,
   tagsClass,
 } from './sharedClasses';
 import { voteLabel } from '../utils/voteLabel';
@@ -43,9 +46,26 @@ function wishBooks(item: WishlistItem) {
  */
 export default function WishPage() {
   const { id } = useParams<{ id: string }>();
-  const { items, loaded } = useWishlistItems();
+  const { items, loaded, failed, reload } = useWishlistItems();
   const item = items.find((w) => w.id === id);
-  if (!item) return loaded ? <NotFoundPage /> : <RouteFallback />;
+  if (!item) {
+    if (failed) {
+      // No answer and none saved: the game may well exist, so don't call the box empty.
+      return (
+        <>
+          <title>Game not loaded · The Game Room</title>
+          {/* The page's one heading: with no answer there is no name to give it. */}
+          <header className={pageHeaderClass}>
+            <h1 className={pageTitleClass}>Wishlist game</h1>
+          </header>
+          <Notice tone="error" action={{ label: 'Try again', onClick: reload }}>
+            The game didn't load. Check the connection, then try again.
+          </Notice>
+        </>
+      );
+    }
+    return loaded ? <NotFoundPage /> : <RouteFallback />;
+  }
   return <WishPageFor key={item.id} item={item} pages={familyOf(item, items)} />;
 }
 
