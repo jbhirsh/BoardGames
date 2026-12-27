@@ -307,21 +307,22 @@ describe('LineEditor', () => {
   });
 
   describe('a text area', () => {
-    it('is as tall as its words, whenever they change', () => {
-      Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
-        configurable: true,
-        get(this: HTMLElement) {
-          return this instanceof HTMLTextAreaElement ? 20 + this.value.length : 0;
-        },
-      });
-      try {
-        render(scoring());
-        expect(screen.getByRole('textbox', { name: 'Rule 1' }).style.height).toBe('23px');
-        fireEvent.change(screen.getByRole('textbox', { name: 'Rule 1' }), { target: { value: 'One, and more' } });
-        expect(screen.getByRole('textbox', { name: 'Rule 1' }).style.height).toBe('33px');
-      } finally {
-        delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight;
-      }
+    it('takes its height from a copy of its words, so it follows the text’s size', () => {
+      render(scoring());
+      const box = screen.getByRole('textbox', { name: 'Rule 1' });
+      const copy = () => box.previousElementSibling!;
+      expect(copy()).toHaveClass('invisible');
+      fireEvent.change(box, { target: { value: 'One, and more\n' } });
+      expect(copy().textContent).toBe('One, and more\n\u200b');
+      expect(box).toHaveClass('absolute', 'size-full');
+      expect(box.style.height).toBe('');
+    });
+
+    it('keeps a line’s height when empty, as its text area does', () => {
+      render(scoring());
+      const box = screen.getByRole('textbox', { name: 'Rule 1' });
+      fireEvent.change(box, { target: { value: '' } });
+      expect(box.previousElementSibling!.textContent).toBe('\u200b');
     });
 
     it('takes the focus when its line is the one just added, and not before', () => {
