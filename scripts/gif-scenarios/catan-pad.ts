@@ -4,7 +4,7 @@
 //
 // Main has no Catan pad, so "before" shows its not-found page.
 import type { Locator } from '@playwright/test';
-import type { HoldingGif, Scenario } from '../gif-types.ts';
+import type { Gif, Scenario } from '../gif-types.ts';
 
 export default {
   name: 'catan-pad',
@@ -15,7 +15,7 @@ export default {
     const heading = gif.side === 'before' ? 'No score calculator' : 'Who’s settling?';
     await page.getByRole('heading', { name: heading }).waitFor();
   },
-  play: async (page, gif: HoldingGif) => {
+  play: async (page, gif: Gif) => {
     await gif.hold(1500);
     if (gif.side === 'before') return;
     // The tray and the tokens sit below the fold, so each tap scrolls its target into the shot.

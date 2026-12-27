@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import type { Locator, Page } from '@playwright/test';
-import type { HoldingGif } from './gif-types.ts';
+import type { Gif } from './gif-types.ts';
 import catan from './gif-scenarios/catan-pad.ts';
 
 /** A locator named by how it was found. */
@@ -16,7 +16,7 @@ function locator(log: unknown[][], name: string): Record<string, unknown> {
   };
 }
 
-function fakes(side: HoldingGif['side']) {
+function fakes(side: Gif['side']) {
   const log: unknown[][] = [];
   const holds: number[] = [];
   const page = {
@@ -33,7 +33,7 @@ function fakes(side: HoldingGif['side']) {
       holds.push(ms);
       return Promise.resolve();
     }),
-  } as unknown as HoldingGif;
+  } as unknown as Gif;
   return { page: page as unknown as Page, gif, log, holds };
 }
 
