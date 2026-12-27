@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { askCards, askGames, keepCards, takeEarlyCards, takeEarlyGames } from '../client/gamesQuery';
+import {
+  askCards,
+  askGames,
+  keepCards,
+  savedCards,
+  savedGames,
+  takeEarlyCards,
+  takeEarlyGames,
+} from '../client/gamesQuery';
 import type { ApprovedCardsQuery, GamesQuery } from '../gql/graphql';
 import { collectionWithBgg, indexBgg, toWishlistItem } from '../utils/bggInfo';
 import { knownStatuses, readCollection } from '../utils/collectionAnswer';
@@ -17,11 +25,19 @@ type Answer = Omit<GamesQuery['games'], 'collection' | 'scorePictures'> & {
   scorePictures?: GamesQuery['games']['scorePictures'];
 };
 
-/** The latest of one query's answers, and whether any ask of it has settled. */
+/** The latest of one query's answers. `loaded`: an ask of it has settled, or a saved copy shows. */
 interface Latest<T> {
   data: T | null;
   loaded: boolean;
+  /** `data` is the copy saved on an earlier visit, and the first ask is still out. */
+  stale?: boolean;
+  /** `data` is that copy, and no ask has answered since. */
+  savedOnly?: boolean;
 }
+
+/** Shows a saved copy, unless an answer is already in. It is stale only while the ask is out. */
+const withSaved = <T,>(last: Latest<T>, data: T): Latest<T> =>
+  last.data ? last : { data, loaded: true, stale: !last.loaded, savedOnly: true };
 
 const UNASKED = { data: null, loaded: false };
 
@@ -41,9 +57,9 @@ interface Ask {
 const readable = (data: Answer | null): boolean => !!data?.collection && knownStatuses(data.collection);
 
 /**
- * The app-wide games query (wishlist, collection, BGG info), and the stored cards beside it
- * (`cardsStatus`). `reload()` after owner changes and on `controllerchange` (offline first
- * visits). A failed first ask is `failed`, never no games. Later failures keep what's shown.
+ * The games query and the cards' (`cardsStatus`), for the whole app. Saved answers show first,
+ * marked `stale`. Asked again on `reload()` and `controllerchange`. A failed first ask with no saved
+ * copy is `failed`. Any other failure keeps what's shown.
  */
 export function GamesProvider({ children }: { children: ReactNode }) {
   const [answer, setAnswer] = useState<Latest<Answer>>(UNASKED);
@@ -66,17 +82,34 @@ export function GamesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    void savedGames().then((data) => {
+      if (data && readable(data)) setAnswer((last) => withSaved(last, data));
+    });
+    void savedCards().then((data) => {
+      if (data) setCards((last) => withSaved(last, data));
+    });
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
     const pending = (ask.n === 0 && takeEarlyGames()) || askGames(controller.signal, ask.fresh);
     void pending.then((result) => {
       if (controller.signal.aborted) return;
-      setAnswer((last) => ({ data: result.ok ? result.data.games : last.data, loaded: true }));
+      setAnswer((last) =>
+        result.ok
+          ? { data: result.data.games, loaded: true }
+          : { data: last.data, loaded: true, savedOnly: last.savedOnly },
+      );
     });
     const pendingCards = (ask.n === 0 && takeEarlyCards()) || askCards(controller.signal, ask.fresh);
     void pendingCards.then((result) => {
       if (controller.signal.aborted) return;
       if (result.ok) void keepCards(result.data.approvedCards);
-      setCards((last) => ({ data: result.ok ? result.data.approvedCards : last.data, loaded: true }));
+      setCards((last) =>
+        result.ok
+          ? { data: result.data.approvedCards, loaded: true }
+          : { data: last.data, loaded: true, savedOnly: last.savedOnly },
+      );
     });
     return () => controller.abort();
   }, [ask]);
@@ -96,6 +129,8 @@ export function GamesProvider({ children }: { children: ReactNode }) {
       cardsStatus: statusOf(cards.loaded, cards.data),
       collectionStatus: statusOf(answer.loaded, answered),
       loaded: answer.loaded,
+      stale: !!(answer.stale || cards.stale),
+      savedOnly: !!(answer.savedOnly || cards.savedOnly),
       failed: answer.loaded && !answer.data,
       reload,
     };

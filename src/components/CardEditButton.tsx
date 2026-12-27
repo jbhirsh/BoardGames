@@ -1,5 +1,6 @@
 import { lazy, useState } from 'react';
 import { useAuth } from '../context/useAuth';
+import { useGames } from '../context/useGames';
 import type { EditTarget } from '../utils/editTarget';
 import LazySheet from './LazySheet';
 import { PencilIcon } from './Icons';
@@ -23,8 +24,11 @@ export default function CardEditButton({
   large?: boolean;
 }) {
   const { admin } = useAuth();
+  const { savedOnly } = useGames();
   const [changing, setChanging] = useState(false);
-  if (!admin) return null;
+  // The sheet keeps what it opened with, so the pencil waits while the page holds only its own saved
+  // copy. A saved answer from the service worker still shows it.
+  if (!admin || savedOnly) return null;
   const sheetTarget = changing ? target() : null;
   // A contained game (Euchre) goes to its own cards; game details are on the game's pencil.
   const sheet =

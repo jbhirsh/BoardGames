@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { useParams } from 'react-router';
 import type { WishlistItem } from '../data/types';
+import { useGames } from '../context/useGames';
 import { useWishlistItems } from '../context/useWishlistItems';
 import { familyOf } from '../utils/wishFamilies';
 import { useWishPageRoute } from '../hooks/useWishPager';
@@ -54,6 +55,7 @@ function wishBooks(item: WishlistItem) {
 export default function WishPage() {
   const { id } = useParams<{ id: string }>();
   const { items, loaded, failed, reload } = useWishlistItems();
+  const { stale } = useGames();
   const item = items.find((w) => w.id === id);
   if (!item) {
     if (failed) {
@@ -71,7 +73,7 @@ export default function WishPage() {
         </>
       );
     }
-    return loaded ? <NotFoundPage /> : <RouteFallback />;
+    return loaded && !stale ? <NotFoundPage /> : <RouteFallback />;
   }
   return <WishPageFor key={item.id} item={item} pages={familyOf(item, items)} />;
 }

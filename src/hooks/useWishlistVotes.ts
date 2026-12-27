@@ -47,9 +47,8 @@ const EMPTY_SNAPSHOT: VotesSnapshot = {
 };
 
 /**
- * Loads vote counts for `itemIds` with an optimistic `toggle`. `itemIds` must be stable (the fixed
- * `WISHLIST_IDS`): changing sets is unsupported. No ids returns a loaded empty snapshot. Changing
- * ids never resets state.
+ * Loads vote counts for `itemIds` with an optimistic `toggle`. Keep `itemIds` memoized: a new set is
+ * asked for again, without resetting state. No ids returns a loaded empty snapshot.
  */
 export function useWishlistVotes(itemIds: readonly string[]): UseWishlistVotesReturn {
   const [snapshot, setSnapshot] = useState<VotesSnapshot>({

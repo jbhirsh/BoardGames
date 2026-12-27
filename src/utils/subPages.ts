@@ -11,13 +11,16 @@ import { rulebooks } from './rulebooks';
 
 /** The games and their stored cards, as far as each query has got. */
 type CardedAnswer = Pick<CollectionAnswer, 'collectionStatus'> & {
+  stale?: boolean;
   cards?: ReadonlyMap<string, GameCards>;
   cardsStatus?: CollectionStatus;
 };
 
 /** Whether either is still to come, or never came: nothing yet says a page has no game or card. */
 const unanswered = (games: CardedAnswer) =>
-  games.collectionStatus !== 'loaded' || (games.cardsStatus !== undefined && games.cardsStatus !== 'loaded');
+  !!games.stale ||
+  games.collectionStatus !== 'loaded' ||
+  (games.cardsStatus !== undefined && games.cardsStatus !== 'loaded');
 
 /** A game on the shelf or on its way, by its slug. */
 export function findGame(games: CollectionAnswer, slug: string | undefined): Game | undefined {
@@ -28,8 +31,8 @@ export function findGame(games: CollectionAnswer, slug: string | undefined): Gam
  * /rules/:slug: a game with a rulebook, or on its way. Any slug opens until the collection loads, so
  * links never flash "not found".
  */
-export function opensRulesPage(slug: string | undefined, games: CollectionAnswer): boolean {
-  if (games.collectionStatus !== 'loaded') return true;
+export function opensRulesPage(slug: string | undefined, games: CollectionAnswer & { stale?: boolean }): boolean {
+  if (games.stale || games.collectionStatus !== 'loaded') return true;
   const game = findGame(games, slug);
   return game !== undefined && (rulebooks(game).length > 0 || game.arriving !== undefined);
 }
@@ -67,8 +70,8 @@ export function scoreLink(
  * /first/:slug?: who goes first, for any game of the collection, or for none
  * (no slug). A slug waits for the collection like /rules does.
  */
-export function opensFirstPlayer(slug: string | undefined, games: CollectionAnswer): boolean {
-  if (slug === undefined || games.collectionStatus !== 'loaded') return true;
+export function opensFirstPlayer(slug: string | undefined, games: CollectionAnswer & { stale?: boolean }): boolean {
+  if (slug === undefined || games.stale || games.collectionStatus !== 'loaded') return true;
   return findGame(games, slug) !== undefined;
 }
 
