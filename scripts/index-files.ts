@@ -4,7 +4,7 @@
 //
 //   node scripts/index-files.ts preview|production [preview|production] [--game <id>]
 //
-// Run by index-files.yml with the Blob and database write tokens. The database must record
+// Run by hand, with the Blob and database write tokens. The database must record
 // the named environment (api/_db/environment.ts); unnamed means DEV_DB_PATH. Imports only
 // what Node loads as-is.
 

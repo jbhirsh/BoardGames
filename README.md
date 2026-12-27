@@ -59,8 +59,8 @@ A sortable list view is also available:
   the two sides can't drift apart.
 - **The Claude API (Anthropic's SDK):** the rules assistant's answers, streamed over server-sent
   events. The rulebook text is cached between a conversation's questions.
-- **Turso, through Drizzle:** the wishlist, suggestions, votes, rate limits and the owner's
-  sessions. It also holds what BoardGameGeek says about every game. Every schema change is a
+- **Turso, through Drizzle:** the collection, rulebook text, wishlist, suggestions, votes, play log,
+  polls, rate limits and the owner's sessions. It also holds what BoardGameGeek says about every game. Every schema change is a
   reviewed migration.
 - **Better Auth:** the owner's sign-in, with Google or a passkey.
 - **Resend:** the approval emails.
@@ -98,8 +98,8 @@ A sortable list view is also available:
   verified answers and source quotes, grades the assistant. It runs whenever the assistant's code
   changes, and the assistant must pass 90%. The set includes questions the rulebooks don't answer,
   where the right answer is to say so.
-- **The deployed API is probed.** Every deployment, and production twice a day, gets a real rules
-  question and a votes query. A function that fails at load, a missing file or a revoked key then
+- **The deployed API is probed.** Production gets a real rules question, on each deployment and twice
+  a day. A preview only shows its chat endpoint answers. Both get a votes query. A function that fails at load, a missing file or a revoked key then
   shows as a red check. This came from an incident in July 2026: the chat function crashed at load
   while passing every check before merge.
 - **Mutation testing guards the tests.** Each PR mutates the lines it changed, and a monthly sweep

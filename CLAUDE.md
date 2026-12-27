@@ -187,8 +187,8 @@ the module.
   - Rulebooks are at `rules/<key>.pdf`, a stable path. The upload refuses to overwrite different
     bytes without `--replace`. One the site found itself (#391) is at `site/rules/<key>.pdf`, and
     its row's `in_site` is set. Box art is at `art/<id>-<hash>.webp`.
-  - Run `npm run upload-files`, then Index files (`index-files.yml`, or
-    `npm run index-files -- preview`). After the text-quality check, Index files records each
+  - Run `npm run upload-files`, then Index files
+    (`npm run index-files -- preview`, by hand). After the text-quality check, Index files records each
     rulebook's size, hash and text (`rulebook_text`). It also records each game's art path and hash.
   - The games answer carries addresses, sizes and hashes, never the text. The page and worker read
     the files from it.
