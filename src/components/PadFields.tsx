@@ -4,9 +4,9 @@ import { cleanInput, num } from '../utils/scoreInput';
 import PadIcon from './PadIcon';
 import ScoreInput, { LockedField } from './ScoreInput';
 import Stepper from './Stepper';
+import TickBox from './TickBox';
 import {
   checkClass,
-  checkboxClass,
   dividedClass,
   inputWrapClass,
   labelClass,
@@ -64,12 +64,7 @@ export default function PadFields({
       const { each } = field.points!;
       return (
         <label key={field.id} className={`sc-row ${checkClass} ${dividedClass}`}>
-          <input
-            type="checkbox"
-            className={checkboxClass}
-            checked={holds(field.id)}
-            onChange={(e) => onHold(field.id, e.target.checked)}
-          />
+          <TickBox checked={holds(field.id)} onChange={(on) => onHold(field.id, on)} />
           {icon}
           <span>
             {field.label}

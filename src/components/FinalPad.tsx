@@ -22,10 +22,10 @@ import PlayerScorePad, { ScoreSheet, type PadPlayer } from './PlayerScorePad';
 import { ScoreIcon } from './ScoreIcons';
 import ScoreInput, { CountRow } from './ScoreInput';
 import Stepper from './Stepper';
+import TickBox from './TickBox';
 import {
   addRowClass,
   checkClass,
-  checkboxClass,
   dividedClass,
   fieldClass,
   groupClass,
@@ -340,12 +340,7 @@ function Form({
     if (input.kind === 'tickets') return <Tickets key="tickets" {...props} />;
     return (
       <label key={input.key} className={`${checkClass} ${dividedClass}`}>
-        <input
-          type="checkbox"
-          className={checkboxClass}
-          checked={player[input.key] === true}
-          onChange={(e) => update({ [input.key]: e.target.checked })}
-        />
+        <TickBox checked={player[input.key] === true} onChange={(on) => update({ [input.key]: on })} />
         <PadPicture name="longest-path" />
         <span>
           {Object.entries(input.label).find(([option]) => options.has(option))![1]}
