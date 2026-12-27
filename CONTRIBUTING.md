@@ -13,6 +13,11 @@ cp .env.example .env.local   # fill in values for the features you want to run
 npm run dev                  # http://localhost:5173
 ```
 
+`npm run dev` answers `/api` itself, from a local database. The first request fills it with the
+tests' sample games (`test-fixtures/`), and your edits stay in it. Delete
+`node_modules/.cache/dev-data.db` to start over. Box art and rulebooks don't load, as they are in
+Blob. The dev server never opens Turso, whatever `.env.local` holds.
+
 The score pads written in code run with no configuration. Those are:
 
 - 7 Wonders and 7 Wonders Duel
@@ -20,7 +25,7 @@ The score pads written in code run with no configuration. Those are:
 - Azul, Arkham Horror and Taco vs Burrito
 - the three Catan pads
 
-`npm run dev` serves no API. So the rest needs `vercel dev` (after `npm run build`) or a deployment,
+The rest needs `vercel dev` (after `npm run build`) or a deployment,
 with the variables below. Keep them in `.env.local` (gitignored; no secret belongs in tracked
 source):
 
@@ -46,6 +51,7 @@ source):
 - `TURSO_URL`, `TURSO_TOKEN` (local scripts, `.env.local`): the database `index-files` and
   `box-art` write or read, whichever environment you name.
 - `DEV_DB_PATH` (local, optional): a SQLite file used in place of Turso for development.
+  `npm run dev` has its own if unset.
 - `SENTRY_AUTH_TOKEN` (build, optional): Sentry source-map upload during `vite build`.
 - `BETTER_AUTH_SECRET` (serverless; checked at build): signs the session cookie; production's and
   preview's each their own.
