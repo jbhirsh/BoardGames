@@ -9,7 +9,7 @@ import { SCENARIOS, prepare, settle, shoot, whyOf } from './visual';
 motionAfterEach(test);
 layoutAfterEach(test);
 
-// Every screen, dark then light, desktop and iPhone, unless a scenario says `only` (visual.ts).
+// Every screen, dark then light, desktop and iPhone, unless a scenario says `only` (visual/).
 // Both shots come before axe's scans, which move sticky bars. Dark scan and keyboard walk run
 // in axeAfterEach.
 

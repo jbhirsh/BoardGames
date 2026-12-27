@@ -1,4 +1,4 @@
-# Screenshots of every page (WebKit, both themes; e2e/visual.ts) for visual
+# Screenshots of every page (WebKit, both themes; e2e/visual/) for visual
 # review (jbhirsh/ci#64). Seven parts; `shots`, the required check, joins them. E2E's first job
 # starts a PR's run, shown as one status.
 #

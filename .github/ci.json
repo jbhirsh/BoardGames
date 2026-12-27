@@ -22,7 +22,7 @@
       "public/**",
       "index.html",
       "e2e/readme.shots.ts",
-      "e2e/visual.ts",
+      "e2e/visual/**",
       "e2e/fixtures.ts",
       "playwright.config.ts",
       "package-lock.json",
@@ -39,7 +39,7 @@
       { "label": "Phone", "file": "{state}-visual-phone-webkit-linux.png" },
       { "label": "Desktop", "file": "{state}-visual-webkit-linux.png" }
     ],
-    "mockupPaths": ["src/**", "public/**", "index.html", "e2e/visual*.ts"]
+    "mockupPaths": ["src/**", "public/**", "index.html", "e2e/visual*.ts", "e2e/visual/**"]
   },
   "gif": {
     "setup": "scripts/gif-setup.ts",
