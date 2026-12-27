@@ -8,6 +8,7 @@ import { becomeOwner, visitor } from '../../e2e/coverage/owner-fakes';
 /** The operations the owner stubs leave to others: a visitor's, the emailed links' and the e2e fixtures'. */
 const NOT_HERS = [
   'AddPollGame',
+  'ApprovedCards',
   'DecideByLink',
   'EmailedSuggestion',
   'Games',
@@ -72,7 +73,8 @@ describe("the generated shots' owner stubs", () => {
 
   it('pass on what the e2e fixtures answer', async () => {
     await becomeOwner(page);
-    for (const name of ['BoxArtCovers', 'ToolIdeas', 'Games']) expect(await ask(name), name).toBe('passed on');
+    for (const name of ['BoxArtCovers', 'ToolIdeas', 'Games', 'ApprovedCards'])
+      expect(await ask(name), name).toBe('passed on');
   });
 
   it('leave the session to the visitor’s stub once the page is a visitor’s again', async () => {

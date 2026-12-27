@@ -1052,11 +1052,17 @@ async function gamesNeverAnswer(page: Page): Promise<void> {
   );
 }
 
-/** Fails the games query, as no network and nothing saved does: the pages say it didn't load. */
+/**
+ * Fails the games and cards queries, as no network and nothing saved does: the pages say it didn't load.
+ * The cards alone are enough to run a timer.
+ */
 async function gamesFail(page: Page): Promise<void> {
   await page.route(
     (url) => url.pathname === '/api/graphql',
-    (route) => (operationOf(route.request())?.operationName === 'Games' ? route.abort('failed') : route.fallback()),
+    (route) =>
+      ['Games', 'ApprovedCards'].includes(operationOf(route.request())?.operationName ?? '')
+        ? route.abort('failed')
+        : route.fallback(),
   );
 }
 
@@ -2001,6 +2007,22 @@ async function helperOpen(page: Page, ...parts: Parameters<typeof withCards>) {
  * Also each calculator type, and calculators from an approved card.
  */
 group('CARDS', [
+  {
+    name: 'cards-rules-failed',
+    open: async (page) => {
+      await stubOperation(page, 'ApprovedCards', () => refusal(500, 'INTERNAL_SERVER_ERROR', 'Server error'));
+      await page.goto('/rules/catan');
+      await page.getByRole('alert').waitFor();
+    },
+  },
+  {
+    name: 'cards-first-failed',
+    open: async (page) => {
+      await stubOperation(page, 'ApprovedCards', () => refusal(500, 'INTERNAL_SERVER_ERROR', 'Server error'));
+      await page.goto('/first/catan');
+      await page.getByRole('alert').waitFor();
+    },
+  },
   { name: 'cards-row-none', open: async (page) => void (await cardsEdit(page, [])) },
   { name: 'cards-row-draft', open: async (page) => void (await cardsEdit(page, allParts(SHEET, 'draft'))) },
   { name: 'cards-row-approved', open: async (page) => void (await cardsEdit(page, allParts(SHEET, 'approved'))) },

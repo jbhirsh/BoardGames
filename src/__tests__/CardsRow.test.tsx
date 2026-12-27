@@ -70,6 +70,7 @@ const EMPTY_GAMES: GamesData = {
   comingSoon: [],
   cards: new Map(),
   collectionStatus: 'loaded',
+  cardsStatus: 'loaded',
   loaded: true,
   failed: false,
   reload: () => {},

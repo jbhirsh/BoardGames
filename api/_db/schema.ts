@@ -233,7 +233,7 @@ export const CARD_STATUSES = ['draft', 'approved'] as const;
 
 /**
  * A game's card drafted from its rulebook (#517), one row per kind, approved separately.
- * `body` is JSON; only `approved` reaches the games answer (#575). Remove deletes cards.
+ * `body` is JSON; only `approved` reaches visitors, through `approvedCards` (#575). Remove deletes cards.
  */
 export const gameCards = sqliteTable(
   'game_cards',

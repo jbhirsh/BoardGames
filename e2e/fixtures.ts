@@ -98,6 +98,12 @@ async function answer(route: Route, out: unknown): Promise<void> {
   return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: out }) });
 }
 
+/** The stored cards' query out of a `Games` stub's answer, so that one stub holds a spec's whole database. */
+function cardsOf(out: unknown): unknown {
+  if (out instanceof Reply) return out;
+  return { approvedCards: (out as { games: { cards?: unknown[] } }).games.cards ?? [] };
+}
+
 /** Answers one operation by name with `stub`; others pass on. Spec stubs are tried first. */
 export async function stubOperation(
   page: Page,
@@ -108,7 +114,9 @@ export async function stubOperation(
     (url) => url.pathname === '/api/graphql',
     (route) => {
       const op = operationOf(route.request());
-      return op?.operationName === name ? answer(route, stub(op.variables)) : route.fallback();
+      if (op?.operationName === name) return answer(route, stub(op.variables));
+      if (name === 'Games' && op?.operationName === 'ApprovedCards') return answer(route, cardsOf(stub(op.variables)));
+      return route.fallback();
     },
   );
 }

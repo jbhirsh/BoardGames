@@ -35,6 +35,11 @@ describe('routeFor', () => {
     expect(route('/api/graphql?operationName=Games', 'GET', 'cors', 'https://elsewhere.example')).toBe('skip');
   });
 
+  it('takes the cards query the same way, kept apart from the games', () => {
+    expect(route('/api/graphql?query=q&operationName=ApprovedCards', 'GET', 'cors')).toBe('cards');
+    expect(route('/api/graphql?operationName=ApprovedCards', 'POST', 'cors')).toBe('skip');
+  });
+
   it('leaves other sites alone', () => {
     expect(route('/api/rest_v1/page/definition/cat', 'GET', 'cors', 'https://en.wiktionary.org')).toBe('skip');
     expect(route('/rules/catan.pdf', 'GET', 'no-cors', 'https://elsewhere.example')).toBe('skip');

@@ -49,6 +49,7 @@ function renderSheet(target: EditTarget = fromWishlist(item)) {
           collection: [],
           comingSoon: [],
           collectionStatus: 'loaded',
+          cardsStatus: 'loaded',
           loaded: true,
           failed: false,
           reload: () => {},

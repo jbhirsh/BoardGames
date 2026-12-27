@@ -50,7 +50,7 @@ test('an approve link shows what BoardGameGeek has, and approves only when press
   await expect(page.getByRole('blockquote')).toHaveText('“Quick and clever”');
   await expect(page.getByText('Explore Alula backwards.')).toBeVisible();
   // The page asks for the session and, as every page does, the games query.
-  expect(sent.filter((name) => name !== 'Session' && name !== 'Games')).toEqual(['EmailedSuggestion']);
+  expect(sent.filter((name) => !['Session', 'Games', 'ApprovedCards'].includes(name))).toEqual(['EmailedSuggestion']);
 
   const decided = nextOperation(page, 'DecideByLink');
   await page.getByRole('button', { name: 'Approve' }).click();
@@ -99,5 +99,5 @@ test('an emailed link opened signed out reads nothing and offers sign-in', async
   await expect(page.getByText('Sign in as the owner to see this suggestion and decide it.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in with a passkey' })).toBeVisible();
-  expect(sent.filter((name) => name !== 'Session' && name !== 'Games')).toEqual([]);
+  expect(sent.filter((name) => !['Session', 'Games', 'ApprovedCards'].includes(name))).toEqual([]);
 });

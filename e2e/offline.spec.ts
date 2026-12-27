@@ -15,17 +15,21 @@ const COLLECTION_ART = { catan: ART_URLS.catan };
 test.use({ serviceWorkers: 'allow' });
 
 /**
- * Runs in the service worker first: its games query fetch gets `answer` when online. WebKit
- * worker fetches skip Playwright's routes, so the stub must live there.
+ * Runs in the service worker first: its games and cards query fetches get `answer`'s when online.
+ * WebKit worker fetches skip Playwright's routes, so the stub must live there.
  */
 function GAMES_FROM_API(answer: string) {
+  const { data } = JSON.parse(answer) as { data: { games: { cards?: unknown[] } } };
+  const answers: Record<string, string> = {
+    Games: answer,
+    ApprovedCards: JSON.stringify({ data: { approvedCards: data.games.cards ?? [] } }),
+  };
   const network = self.fetch.bind(self);
   self.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input), location.href);
     const response = await network(input, init);
-    return url.pathname === '/api/graphql' && url.searchParams.get('operationName') === 'Games'
-      ? new Response(answer, { headers: { 'Content-Type': 'application/json' } })
-      : response;
+    const stub = url.pathname === '/api/graphql' ? answers[url.searchParams.get('operationName') ?? ''] : undefined;
+    return stub === undefined ? response : new Response(stub, { headers: { 'Content-Type': 'application/json' } });
   };
 }
 
@@ -53,13 +57,17 @@ async function controlled(page: Page) {
 }
 
 /**
- * Waits until the service worker has the games query's answer saved (under
- * GAMES_KEY, src/utils/offline.ts), which the collection offline comes from.
+ * Waits until the service worker has saved the games and cards queries' answers. The collection and
+ * its cards come from them offline. The keys are GAMES_KEY and CARDS_KEY (src/utils/offline.ts).
  */
 async function answerSaved(page: Page) {
-  await expect
-    .poll(() => page.evaluate(async () => (await caches.match('/api/graphql?operationName=Games')) !== undefined))
-    .toBe(true);
+  for (const name of ['Games', 'ApprovedCards']) {
+    await expect
+      .poll(() =>
+        page.evaluate(async (key) => (await caches.match(key)) !== undefined, `/api/graphql?operationName=${name}`),
+      )
+      .toBe(true);
+  }
 }
 
 /** A rulebook no test here saves, so only the network could give it. */
@@ -230,7 +238,7 @@ test('after a first visit, the installed site lists the collection, checks words
   await fill(page, 'Civilian (Blue)', '10');
   await expect(totals(page)).toHaveText(['15', '0']);
 
-  // The timer and who goes first (#422): code saved at install, cards in the saved games answer.
+  // The timer and who goes first (#422): code saved at install, cards in their own saved answer.
   await page.goto('/timer/poetry-for-neanderthals');
   await expect(page.getByRole('heading', { level: 1, name: 'Table Timer', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Start' }).click();

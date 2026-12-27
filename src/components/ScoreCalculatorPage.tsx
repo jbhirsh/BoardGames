@@ -9,6 +9,7 @@ import { CAMPAIGN_GAMES } from '../data/campaignSheet';
 import { cardKeyOf, specFromScoreboard } from '../data/pads';
 import { findGame, opensScorePad } from '../utils/subPages';
 import NotFoundPage from './NotFoundPage';
+import Notice from './Notice';
 import ScorePadFrame from './ScorePadFrame';
 import TeamPad from './TeamPad';
 import CampaignSheetPad from './CampaignSheetPad';
@@ -79,9 +80,14 @@ export default function ScoreCalculatorPage() {
     <ScorePadFrame
       name={sub?.name ?? game?.name ?? (pad ? padName(pad) : '')}
       art={game}
-      loading={!game && games.collectionStatus === 'loading'}
+      loading={(!game && games.collectionStatus === 'loading') || (!pad && games.cardsStatus === 'loading')}
       padGame={padGame}
     >
+      {!pad && games.cardsStatus === 'failed' && (
+        <Notice tone="error" action={{ label: 'Try again', onClick: games.reload }}>
+          The score calculator didn't load. Check your connection and try again.
+        </Notice>
+      )}
       {stored?.type === 'scoreboard' && (
         <ScoreboardPad
           key={`${slug}/${part}`}

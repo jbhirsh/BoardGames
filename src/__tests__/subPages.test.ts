@@ -95,6 +95,14 @@ describe('opensTimer', () => {
   });
 });
 
+describe('a page that draws from the cards', () => {
+  it.each(['loading', 'failed'] as const)('opens any address while the cards are %s', (cardsStatus) => {
+    const games = { ...LOADED, cardsStatus };
+    expect(opensTimer('catan', games)).toBe(true);
+    expect(opensScorePad('mysterium', undefined, games)).toBe(true);
+  });
+});
+
 describe('opensFirstPlayer', () => {
   it('opens for every game of the collection, on the shelf or on its way', () => {
     for (const game of COLLECTION) expect(opensFirstPlayer(game.slug, LOADED), game.slug).toBe(true);

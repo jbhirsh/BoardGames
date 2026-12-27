@@ -18,7 +18,7 @@ import { limits } from './limits.js';
 import { timedResolvers } from './timed.js';
 import { fillInRun, startFillIn } from './fillIn.js';
 import { approveRulebook, rulebookReview, turnDownRulebook } from './rulebookReview.js';
-import { listGames } from './games.js';
+import { approvedCards, listGames } from './games.js';
 import { moveGame, type MoveInput } from './moves.js';
 import { removeGame } from './removal.js';
 import { dismissToolIdea, toolIdeas } from './toolIdeas.js';
@@ -50,6 +50,12 @@ const AWARDS = ['awards api error:', 130_000] as const;
 const FILL_IN = ['fill-in api error:', 25_000] as const;
 const PLAYS = ['plays api error:', 15_000] as const;
 
+/** `Games.cards`, read only for an old page that still asks for it. */
+const Games = {
+  cards: (_: unknown, __: unknown, ctx: ApiContext) =>
+    guarded(...SUGGESTIONS, () => approvedCards(ctx.deps.suggestions)),
+};
+
 interface EmailedParent {
   item: suggestions.Suggestion;
 }
@@ -77,6 +83,10 @@ const Query = {
 
   games: (_: unknown, __: unknown, ctx: ApiContext) =>
     guarded(...SUGGESTIONS, () => listGames(ctx.deps.suggestions, ctx.deps.blobBase)),
+
+  // Over GET and the same for every caller, as games is.
+  approvedCards: (_: unknown, __: unknown, ctx: ApiContext) =>
+    guarded(...SUGGESTIONS, () => approvedCards(ctx.deps.suggestions)),
 
   pendingSuggestions: (_: unknown, __: unknown, ctx: ApiContext) =>
     guarded(...SUGGESTIONS, async () => {
@@ -377,7 +387,7 @@ const enums = {
 const schema = timedResolvers(
   createSchema<ApiContext>({
     typeDefs,
-    resolvers: { Query, Mutation, Subscription, EmailedSuggestion, ...enums },
+    resolvers: { Query, Mutation, Subscription, EmailedSuggestion, Games, ...enums },
   }),
 );
 
