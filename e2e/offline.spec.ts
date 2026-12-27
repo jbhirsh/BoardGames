@@ -446,6 +446,21 @@ test('a rulebook the device has no room for says so, with nothing to try again',
   expect(await inCache(page, '/rules/ticket-to-ride.pdf')).toBe(false);
 });
 
+test("a reload that cuts off a cache read isn't an uncaught error", async ({ page }) => {
+  await page.goto('/');
+  await controlled(page);
+  // WebKit reports "Cache API operation failed: Context is stopped" as a page error, even for a
+  // caught call. Most reloads hit it, so ten make one certain.
+  for (let reload = 0; reload < 10; reload += 1) {
+    await page.evaluate(() => {
+      const read = (): Promise<void> => caches.match('/api/graphql?operationName=Games').then(read, () => {});
+      for (let n = 0; n < 20; n += 1) void read();
+    });
+    await page.reload();
+  }
+  await expect(page.getByRole('heading', { level: 2, name: 'Our Collection' })).toBeVisible();
+});
+
 test('a rulebook opened once reads on a phone with no network', async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/rules/azul');

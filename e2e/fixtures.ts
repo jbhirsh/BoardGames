@@ -222,10 +222,12 @@ async function stubBackend(page: Page, baseURL: string, unexpected: string[]): P
 const NO_RUN = { available: true, state: 'NONE', url: null, jobs: [] };
 
 /**
- * WebKit reports failed loads as page errors, split at the URL's colon; they aren't uncaught
- * errors. Real uncaught errors still count.
+ * WebKit's console errors that Playwright reports as page errors, split at their first colon. They
+ * are failed loads and a cut-off Cache API call, logged even when caught. Real errors still count.
  */
-const WEBKIT_LOAD_FAILURE = /^(Fetch API cannot load http|Cannot load http|FetchEvent\.respondWith received an error)/;
+const WEBKIT_LOG = /^(Fetch API cannot load http|Cannot load http|FetchEvent\.respondWith received an error)/;
+const isWebKitLog = ({ name, message }: Error) =>
+  WEBKIT_LOG.test(name) || (name === 'Cache API operation failed' && message === 'Context is stopped');
 
 /**
  * Hides Linux WebKit's classic scrollbars, which take 6px; Safari's overlay ones don't, so the
@@ -261,7 +263,7 @@ const STRAYS = new WeakMap<Page, Strays>();
 /** Stubs a page's backend and records what it strays into. */
 async function stubPage(page: Page, { baseURL, unexpected, pageErrors }: Strays): Promise<void> {
   page.on('pageerror', (err) => {
-    if (!WEBKIT_LOAD_FAILURE.test(err.name)) pageErrors.push(err.message);
+    if (!isWebKitLog(err)) pageErrors.push(err.message);
   });
   await page.addInitScript((id) => {
     window.localStorage.setItem('wishlist:anonId', id);
