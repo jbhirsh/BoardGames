@@ -1079,8 +1079,11 @@ test('the table timer counts down, flashes Time’s up with Next team on it, and
   await expect(up.getByText('Team Glad is done')).toBeVisible();
   // Modal: the page behind is out of reach of a screen reader and the keyboard.
   await expect.poll(() => page.evaluate(() => document.getElementById('root')!.inert)).toBe(true);
+  // It takes the focus, so a screen reader says it, and Next team hands the focus back to the timer.
+  await expect(up).toBeFocused();
   await up.getByRole('button', { name: 'Next team' }).click();
   await expect(up).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Start' })).toBeFocused();
   await expect(page.getByRole('button', { name: /Team Mad's turn/ })).toBeVisible();
   await expect(page.getByRole('timer')).toHaveAccessibleName('1:30');
 });
