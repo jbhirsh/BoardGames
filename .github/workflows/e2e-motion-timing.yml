@@ -1,0 +1,51 @@
+# One-off timing for BoardGames#793, never for main. Each job runs the end-to-end tests with and
+# without the change on one machine, so a slow machine slows both. The branch is deleted after.
+name: E2E motion timing
+
+on:
+  push:
+    branches: [claude/e2e-motion-timing]
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  WITH: 98c346437880c9028576be12a0fe194370f72610
+  WITHOUT: b00ef5f
+
+jobs:
+  time:
+    name: ${{ matrix.first }} first (job ${{ matrix.job }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { job: 1, first: WITH, second: WITHOUT }
+          - { job: 2, first: WITHOUT, second: WITH }
+          - { job: 3, first: WITH, second: WITHOUT }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install browsers
+        uses: jbhirsh/ci/playwright-install@main
+      - name: First run
+        run: |
+          git restore --source="${{ env[matrix.first] }}" -- e2e playwright.config.ts
+          s=$(date +%s); rc=0; npm run test:e2e -- --project=desktop --project=phone --trace off || rc=$?
+          echo "::notice title=timing::${{ matrix.first }} first $(( $(date +%s) - s )) s rc=$rc"
+      - name: Second run
+        if: ${{ !cancelled() }}
+        run: |
+          git restore --source="${{ env[matrix.second] }}" -- e2e playwright.config.ts
+          s=$(date +%s); rc=0; npm run test:e2e -- --project=desktop --project=phone --trace off || rc=$?
+          echo "::notice title=timing::${{ matrix.second }} second $(( $(date +%s) - s )) s rc=$rc"
