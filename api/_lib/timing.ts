@@ -34,7 +34,7 @@ export interface FieldTime {
 export interface Timing {
   /** Whether this was the instance's first API request. */
   cold: boolean;
-  /** On a cold request, the time from process start to the end of loading. */
+  /** On a cold request, how long loading took: not the time a ready instance then waited. */
   loadedMs?: number;
   phases: readonly Phase[];
   /** The fields the header shows: every root field, then the slowest others (fieldsShown). */
@@ -66,12 +66,15 @@ const store = new AsyncLocalStorage<Request>();
 let loadedAt: number | undefined;
 let served = false;
 
+/** When the function began loading, which api/_loadStart.mjs notes; process start without it. */
+const loadStart = () => (globalThis as { apiLoadStart?: number }).apiLoadStart ?? 0;
+
 /**
  * Call once, at the end of module load. The instance's first request is flagged `cold` with
  * `loaded`: a health check may be it. Requests waiting beside it aren't cold.
  */
-export function markLoaded(now: number = performance.now()): void {
-  loadedAt ??= now;
+export function markLoaded(now: number = performance.now(), started: number = loadStart()): void {
+  loadedAt ??= now - started;
 }
 
 /**

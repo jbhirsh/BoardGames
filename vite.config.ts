@@ -594,6 +594,7 @@ const config: UserConfig = {
       include: [
         'src/**/*.{ts,tsx}',
         'api/**/*.ts',
+        'api/_loadStart.mjs',
         'scripts/**/*.{ts,mjs}',
         'eval/**/*.ts',
         '.github/scripts/**/*.mjs',
