@@ -14,7 +14,7 @@
     "sweep": { "shards": 12, "timeoutMinutes": 300 }
   },
   "audit": {
-    "graph": ["src", "api", "e2e"]
+    "graph": ["src", "api", "shared", "e2e"]
   },
   "readme-screenshots": {
     "source": "the production build, every /api call and the dictionary stubbed (e2e/readme.shots.ts)"
@@ -27,7 +27,7 @@
       { "label": "Phone", "file": "{state}-visual-phone-webkit-linux.png" },
       { "label": "Desktop", "file": "{state}-visual-webkit-linux.png" }
     ],
-    "mockupPaths": ["src/**", "public/**", "index.html", "e2e/visual*.ts", "e2e/visual/**"]
+    "mockupPaths": ["src/**", "shared/**", "public/**", "index.html", "e2e/visual*.ts", "e2e/visual/**"]
   },
   "gif": {
     "setup": "scripts/gif-setup.ts",

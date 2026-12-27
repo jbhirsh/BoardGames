@@ -592,6 +592,7 @@ const config: UserConfig = {
         'src/**/*.{ts,tsx}',
         'api/**/*.ts',
         'api/_loadStart.mjs',
+        'shared/**/*.ts',
         'scripts/**/*.{ts,mjs}',
         'eval/**/*.ts',
         '.github/scripts/**/*.mjs',

@@ -14,6 +14,7 @@
     "src/pdfjs/saved.ts",
     "src/client/graphql.ts",
     "api/**/*.ts",
+    "shared/**/*.ts",
     "scripts/db*.ts",
     "!api/_lib/proseRules.ts",
     "!**/*.d.ts",

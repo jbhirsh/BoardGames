@@ -12,7 +12,7 @@
     "allowImportingTsExtensions": true,
     "jsx": "react-jsx"
   },
-  "include": ["src"],
+  "include": ["src", "shared"],
   // The service worker has the WebWorker library, not the DOM: tsconfig.sw.json.
   "exclude": ["src/sw"]
 }

@@ -3,24 +3,28 @@
 // the part's fields. Imports with `.ts` names.
 
 import { z } from 'zod';
-import { TURN_MAX, TURN_MIN } from './cardBodies.ts';
-import { CARD_BOUNDS } from './cardDraft.ts';
-import { SOURCES_MAX, upgradeSources } from './cardSources.ts';
+import {
+  CARD_BOUNDS,
+  CARD_LISTS,
+  CARD_TEXT,
+  HOWTO_SECTION_IDS,
+  ROUND_NAMES,
+  SOURCES_MAX,
+  TURN_MAX,
+  TURN_MIN,
+  VALUE_DEPTH,
+  partnerships,
+  upgradeSources,
+  type HandCondition,
+  type HandValue,
+} from '../../shared/cards.ts';
 import { textProblem } from './cardText.ts';
-
-const TEXT_MAX = 600;
-const LABEL_MAX = 80;
-const PHASE_MAX = 40;
-const ID_MAX = 60;
-const QUOTE_MAX = 1200;
-const LINES_MAX = 200;
-const CATEGORIES_MAX = 60;
 
 const int = (min: number) => z.number().int().min(min).max(CARD_BOUNDS.intMax);
 const text = (max: number) => z.string().min(1).max(max);
 // `endPage` is only for a quote cut by a page break (#594): the page after `page`, where it ends.
 const source = z
-  .object({ book: int(1), page: int(1), endPage: int(2).optional(), quote: text(QUOTE_MAX) })
+  .object({ book: int(1), page: int(1), endPage: int(2).optional(), quote: text(CARD_TEXT.quote) })
   .refine((s) => s.endPage === undefined || s.endPage === s.page + 1, {
     message: 'a quote crosses one page break',
     path: ['endPage'],
@@ -34,7 +38,7 @@ const counts = z.array(int(1)).max(CARD_BOUNDS.countsMax);
 const direction = z.enum(['high', 'low']);
 
 const setupLine = cited({
-  id: text(ID_MAX),
+  id: text(CARD_TEXT.id),
   text: z
     .array(
       z.union([
@@ -50,26 +54,23 @@ const setupLine = cited({
   starts: z.boolean(),
 });
 
-const setupFact = cited({ text: text(TEXT_MAX) });
+const setupFact = cited({ text: text(CARD_TEXT.text) });
 
 const pointKind = cited({
-  id: text(ID_MAX),
-  label: text(LABEL_MAX),
+  id: text(CARD_TEXT.id),
+  label: text(CARD_TEXT.label),
   // '' when the label says it all.
-  note: z.string().max(120),
+  note: z.string().max(CARD_TEXT.note),
   points: int(1),
   to: z.enum(['self', 'other', 'minus']),
 });
 // A team game's skill band: from this score up, this name.
-const band = z.object({ from: int(0), name: text(LABEL_MAX) });
-/** Hands: four players in two partnerships, two per side, seats 1 to 4 once each. */
-const partnerships = (sides: [number[], number[]]) =>
-  sides[0].length === 2 && [...sides[0], ...sides[1]].sort().join() === '1,2,3,4';
+const band = z.object({ from: int(0), name: text(CARD_TEXT.label) });
 const handInput = z
   .object({
-    id: text(ID_MAX),
+    id: text(CARD_TEXT.id),
     kind: z.enum(['pick', 'number', 'tick']),
-    label: text(LABEL_MAX),
+    label: text(CARD_TEXT.label),
     per: z.enum(['hand', 'seat']),
     min: int(0),
     max: int(0),
@@ -78,46 +79,43 @@ const handInput = z
   })
   .refine((i) => i.max >= i.min, { message: 'its largest is below its smallest', path: ['max'] });
 // A hand's value and condition are a small tree, bounded in depth like the page's reader (src/data/gameCards.ts).
-type Value = number | { in: string } | { sum: string; where?: Cond[] } | { op: '+' | '-' | '*'; a: Value; b: Value };
-type Cond = { a: Value; cmp: '<' | '<=' | '=' | '>=' | '>'; b: Value };
-const VALUE_DEPTH = 5;
-const value = (depth: number): z.ZodType<Value> =>
+const value = (depth: number): z.ZodType<HandValue> =>
   z.lazy(() =>
     depth === 0
       ? int(-CARD_BOUNDS.intMax)
       : z.union([
           int(-CARD_BOUNDS.intMax),
-          z.object({ in: text(ID_MAX) }),
+          z.object({ in: text(CARD_TEXT.id) }),
           z.object({
-            sum: text(ID_MAX),
+            sum: text(CARD_TEXT.id),
             where: z
               .array(cond(depth - 1))
-              .max(6)
+              .max(CARD_LISTS.conditions)
               .optional(),
           }),
           z.object({ op: z.enum(['+', '-', '*']), a: value(depth - 1), b: value(depth - 1) }),
         ]),
   );
-const cond = (depth: number): z.ZodType<Cond> =>
+const cond = (depth: number): z.ZodType<HandCondition> =>
   z.object({ a: value(depth), cmp: z.enum(['<', '<=', '=', '>=', '>']), b: value(depth) });
 const handRule = cited({
-  id: text(ID_MAX),
+  id: text(CARD_TEXT.id),
   for: z.enum(['hand', 'seat', 'side']),
-  when: z.array(cond(VALUE_DEPTH)).max(6),
+  when: z.array(cond(VALUE_DEPTH)).max(CARD_LISTS.conditions),
   give: z
     .array(
       z.object({
         to: z.union([
           z.literal('self'),
           z.literal('other'),
-          z.object({ pick: text(ID_MAX) }),
-          z.object({ otherThan: text(ID_MAX) }),
+          z.object({ pick: text(CARD_TEXT.id) }),
+          z.object({ otherThan: text(CARD_TEXT.id) }),
         ]),
         points: value(VALUE_DEPTH),
       }),
     )
-    .max(4),
-  counters: z.array(z.object({ id: text(ID_MAX), add: value(VALUE_DEPTH) })).max(4),
+    .max(CARD_LISTS.gives),
+  counters: z.array(z.object({ id: text(CARD_TEXT.id), add: value(VALUE_DEPTH) })).max(CARD_LISTS.counters),
 });
 
 const SHAPES = {
@@ -125,13 +123,13 @@ const SHAPES = {
     .object({
       counts: counts.min(1),
       levels: z.boolean(),
-      lines: z.array(setupLine).max(LINES_MAX),
+      lines: z.array(setupLine).max(CARD_LISTS.lines),
       nobodyStarts: z.boolean().optional(),
       starter: setupFact.optional(),
       teams: z.boolean().optional(),
       teamTimer: z.boolean().optional(),
       turnSeconds: int(TURN_MIN).max(TURN_MAX).optional(),
-      teamNames: z.tuple([text(LABEL_MAX), text(LABEL_MAX)]).optional(),
+      teamNames: z.tuple([text(CARD_TEXT.label), text(CARD_TEXT.label)]).optional(),
       startingTeam: setupFact.optional(),
     })
     .refine((c) => c.teamTimer || (!c.teamNames && !c.startingTeam), {
@@ -146,29 +144,29 @@ const SHAPES = {
     rules: z
       .array(
         cited({
-          id: text(ID_MAX),
-          text: text(TEXT_MAX),
+          id: text(CARD_TEXT.id),
+          text: text(CARD_TEXT.text),
           counts: counts.nullable().default(null),
           outcome: z.enum(['win', 'lose', 'neither']).nullable().default(null),
           end: z.boolean().optional(),
         }),
       )
-      .max(LINES_MAX),
+      .max(CARD_LISTS.lines),
   }),
   howto: z.object({
     lines: z
       .array(
         cited({
-          id: text(ID_MAX),
-          section: z.enum(['goal', 'turn', 'forget', 'first']),
-          text: text(TEXT_MAX),
+          id: text(CARD_TEXT.id),
+          section: z.enum(HOWTO_SECTION_IDS),
+          text: text(CARD_TEXT.text),
           counts: counts.nullable(),
           level: z.enum(['new', 'experienced']).nullable(),
           // A card drafted before phases has none.
-          phase: text(PHASE_MAX).nullable().default(null),
+          phase: text(CARD_TEXT.phase).nullable().default(null),
         }),
       )
-      .max(LINES_MAX),
+      .max(CARD_LISTS.lines),
   }),
   calculator: z.discriminatedUnion('type', [
     z.object({
@@ -183,7 +181,7 @@ const SHAPES = {
       start: z.number(),
       negatives: z.boolean(),
       tokens: z.literal('heart').nullable(),
-      roundName: z.enum(['Round', 'Hand', 'Hole']).optional(),
+      roundName: z.enum(ROUND_NAMES).optional(),
       wentOut: z.boolean().optional(),
       handTotal: z.object({ points: int(1), moon: z.boolean() }).optional(),
       sources: sources.min(1),
@@ -194,8 +192,8 @@ const SHAPES = {
       categories: z
         .array(
           sourced({
-            id: text(ID_MAX),
-            label: text(LABEL_MAX),
+            id: text(CARD_TEXT.id),
+            label: text(CARD_TEXT.label),
             rate: z.object({ count: int(CARD_BOUNDS.rateCountMin), points: int(CARD_BOUNDS.ratePointsMin) }).nullable(),
             held: int(1).nullable(),
           }).refine((c) => c.rate === null || c.held === null, {
@@ -204,7 +202,7 @@ const SHAPES = {
           }),
         )
         .min(1)
-        .max(CATEGORIES_MAX),
+        .max(CARD_LISTS.sheetBoxes),
     }),
     z.object({
       type: z.literal('teams'),
@@ -212,15 +210,15 @@ const SHAPES = {
       turnSeconds: int(CARD_BOUNDS.turnSecondsMin).nullable(),
       unit: z.enum(['points', 'cards']),
       turns: int(1),
-      turnsLabel: text(40),
-      kinds: z.array(pointKind).min(1).max(12),
-      names: z.tuple([text(40), text(40)]).nullable(),
-      bands: z.array(band).max(12).nullable(),
+      turnsLabel: text(CARD_TEXT.short),
+      kinds: z.array(pointKind).min(1).max(CARD_LISTS.kinds),
+      names: z.tuple([text(CARD_TEXT.short), text(CARD_TEXT.short)]).nullable(),
+      bands: z.array(band).max(CARD_LISTS.bands).nullable(),
       twoPlayer: z
         .object({
-          kinds: z.array(pointKind).min(1).max(12),
-          turnsLabel: text(40),
-          bands: z.array(band).max(12).nullable(),
+          kinds: z.array(pointKind).min(1).max(CARD_LISTS.kinds),
+          turnsLabel: text(CARD_TEXT.short),
+          bands: z.array(band).max(CARD_LISTS.bands).nullable(),
         })
         .nullable(),
       sources: sources.min(1),
@@ -228,7 +226,7 @@ const SHAPES = {
     z
       .object({
         type: z.literal('categories'),
-        categories: z.array(text(40)).min(2).max(8),
+        categories: z.array(text(CARD_TEXT.short)).min(2).max(CARD_LISTS.categories),
         minPlayers: int(1),
         maxPlayers: int(1).max(CARD_BOUNDS.countsMax),
         sources: sources.min(1),
@@ -236,7 +234,7 @@ const SHAPES = {
       .refine((c) => c.maxPlayers >= c.minPlayers, 'at most as few as at least'),
     z.object({
       type: z.literal('hands'),
-      sides: z.tuple([text(40), text(40)]),
+      sides: z.tuple([text(CARD_TEXT.short), text(CARD_TEXT.short)]),
       seats: z
         .tuple([
           z.array(int(1).max(CARD_BOUNDS.countsMax)).max(CARD_BOUNDS.countsMax),
@@ -244,20 +242,25 @@ const SHAPES = {
         ])
         .refine(partnerships, 'two partnerships of two, seating players 1 to 4 once each')
         .nullable(),
-      inputs: z.array(handInput).max(8),
-      rules: z.array(handRule).min(1).max(20),
+      inputs: z.array(handInput).max(CARD_LISTS.inputs),
+      rules: z.array(handRule).min(1).max(CARD_LISTS.handRules),
       counters: z
         .array(
-          z.object({ id: text(ID_MAX), label: text(LABEL_MAX), at: int(2), points: int(CARD_BOUNDS.ratePointsMin) }),
+          z.object({
+            id: text(CARD_TEXT.id),
+            label: text(CARD_TEXT.label),
+            at: int(2),
+            points: int(CARD_BOUNDS.ratePointsMin),
+          }),
         )
-        .max(4),
+        .max(CARD_LISTS.counters),
       target: z.number().nullable(),
       rounds: int(CARD_BOUNDS.roundsMin).nullable(),
       direction,
       sources: sources.min(1),
     }),
-    z.object({ type: z.literal('none'), why: text(TEXT_MAX), sources }),
-    z.object({ type: z.literal('needs-custom'), reason: text(TEXT_MAX), sources }),
+    z.object({ type: z.literal('none'), why: text(CARD_TEXT.text), sources }),
+    z.object({ type: z.literal('needs-custom'), reason: text(CARD_TEXT.text), sources }),
   ]),
 } as const;
 
@@ -334,7 +337,7 @@ export function storedCard(kind: keyof typeof SHAPES, body: unknown): { card: ob
   }
   const card = shaped.data as Record<string, unknown>;
   for (const [what, words] of wordsOf(kind, card)) {
-    const problem = textProblem(words, what, TEXT_MAX);
+    const problem = textProblem(words, what, CARD_TEXT.text);
     if (problem) return { problem };
   }
   return { card };
