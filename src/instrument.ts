@@ -5,7 +5,7 @@
 import * as Sentry from '@sentry/react';
 import type { ErrorEvent, Log, Span } from '@sentry/react';
 import { endStartupTrace, startupPath } from './client/graphql';
-import { routeName } from './routes';
+import { routeName, ROUTES } from './routes';
 import { withoutToken, filterTokens } from './utils/emailedLinks';
 import { withoutNamedAttributes } from './utils/breadcrumbNames';
 
@@ -48,17 +48,24 @@ const REPLAY_WAIT_MS = 3000;
 const REPLAY_IDLE_MS = 15 * 60 * 1000;
 const REPLAY_MAX_MS = 60 * 60 * 1000;
 
+/** A poll's address is its whole secret, and replay records addresses: no replay there (#291). */
+const onPoll = (path = window.location.pathname) => routeName(path) === ROUTES.poll;
+
 /**
  * Replay (src/sentryReplay.ts), loaded on the first error. flush() records the rest of the session;
  * start() does nothing while buffering. No lead-up, as early loading puts rrweb in every visit.
  * Nothing without a DSN.
  */
 export function loadReplay(): Promise<void> {
-  if (!Sentry.getClient()?.getDsn()) return Promise.resolve();
+  if (!Sentry.getClient()?.getDsn() || onPoll()) return Promise.resolve();
   loading ??= import('./sentryReplay').then(
     ({ replayIntegration }) => {
       // Replay allows one instance a page, so once constructed it is never
       // tried again, whatever fails from here.
+      if (onPoll()) {
+        loading = undefined;
+        return;
+      }
       try {
         const integration = replayIntegration();
         Sentry.addIntegration(integration);
@@ -182,8 +189,12 @@ function nameNavigation(span: Span): void {
   const path = attributes?.['url.path'];
   const op = attributes?.['sentry.op'];
   // A redirect's span (`navigation.redirect`) too.
-  if (typeof op === 'string' && op.startsWith('navigation') && typeof path === 'string')
+  if (typeof op === 'string' && op.startsWith('navigation') && typeof path === 'string') {
     span.updateName(routeName(path));
+    // The span starts before the address changes, so replay stops before it can record a poll's.
+    // Unsent, as a flush would read the poll's address by the time it ran.
+    if (onPoll(path)) void replay?.stop({ flush: false });
+  }
 }
 
 Sentry.init({
