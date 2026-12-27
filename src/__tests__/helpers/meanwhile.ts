@@ -37,3 +37,18 @@ export function meanwhile(
     },
   });
 }
+
+/** `db`, running `before` just ahead of its `nth` batch: 2 is between a mutation's reads and its write. */
+export function beforeBatch(db: LibSQLDatabase, nth: number, before: () => Promise<unknown>): LibSQLDatabase {
+  let batches = 0;
+  return new Proxy(db, {
+    get(target, key) {
+      const value = Reflect.get(target, key) as unknown;
+      if (key !== 'batch') return value;
+      return async (...args: unknown[]) => {
+        if (++batches === nth) await before();
+        return (value as Method).apply(target, args);
+      };
+    },
+  });
+}

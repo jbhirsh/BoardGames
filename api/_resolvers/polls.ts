@@ -70,23 +70,28 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const nowOf = (deps: PollsDeps) => (deps.now ?? Date.now)();
 
+/** The three reads a poll is answered from, unsent, so a write can be batched with them. */
+const pollReads = (db: LibSQLDatabase, id: string, now: number) =>
+  [
+    db
+      .select()
+      .from(polls)
+      .where(and(eq(polls.id, id), gt(polls.closesAt, now))),
+    db.select().from(pollBallots).where(eq(pollBallots.pollId, id)),
+    db.select().from(pollGames).where(eq(pollGames.pollId, id)),
+  ] as const;
+
 /**
- * A poll as `voterId` sees it, never answering voter ids: `mine` is theirs, `ballots` others'.
- * NOT_FOUND alike for malformed, missing or closed.
+ * The poll `pollReads` read as `voterId` sees it, never answering voter ids: `mine` is theirs,
+ * `ballots` others'. NOT_FOUND alike for missing or closed.
  */
-export async function readPoll(deps: PollsDeps, rawId: unknown, rawVoterId: unknown): Promise<PollView> {
-  if (typeof rawId !== 'string' || !POLL_ID_RE.test(rawId)) throw new ApiError(404, CLOSED);
-  const db = await deps.db();
-  const [poll] = await db
-    .select()
-    .from(polls)
-    .where(and(eq(polls.id, rawId), gt(polls.closesAt, nowOf(deps))));
+function pollView(
+  [poll]: (typeof polls.$inferSelect)[],
+  ballots: (typeof pollBallots.$inferSelect)[],
+  added: (typeof pollGames.$inferSelect)[],
+  voterId: string | null,
+): PollView {
   if (!poll) throw new ApiError(404, CLOSED);
-  const voterId = optionalAnonId(rawVoterId);
-  const [ballots, added] = await Promise.all([
-    db.select().from(pollBallots).where(eq(pollBallots.pollId, poll.id)),
-    db.select().from(pollGames).where(eq(pollGames.pollId, poll.id)),
-  ]);
   const view = (b: (typeof ballots)[number]): BallotView => ({ name: b.name, picks: b.picks });
   const mine = voterId === null ? undefined : ballots.find((b) => b.anonId === voterId);
   return {
@@ -109,6 +114,14 @@ export async function readPoll(deps: PollsDeps, rawId: unknown, rawVoterId: unkn
       .sort((a, b) => a.name.localeCompare(b.name)),
     mine: mine ? view(mine) : null,
   };
+}
+
+/** A poll as `voterId` sees it; NOT_FOUND alike for malformed, missing or closed. */
+export async function readPoll(deps: PollsDeps, rawId: unknown, rawVoterId: unknown): Promise<PollView> {
+  if (typeof rawId !== 'string' || !POLL_ID_RE.test(rawId)) throw new ApiError(404, CLOSED);
+  const db = await deps.db();
+  const [poll, ballots, added] = await db.batch(pollReads(db, rawId, nowOf(deps)));
+  return pollView(poll, ballots, added, optionalAnonId(rawVoterId));
 }
 
 export interface CreatePollInput {
@@ -136,10 +149,12 @@ export async function createPoll(deps: PollsDeps, input: CreatePollInput): Promi
   const id = (deps.randomId ?? (() => randomBytes(8).toString('hex')))();
   // A plain insert, never onConflictDoNothing: a collision would quietly send
   // the owner to someone else's poll, so it fails instead.
-  await db
-    .insert(polls)
-    .values({ id, title: cleanTitle(title), games: slugs, closesAt: nowOf(deps) + POLL_DAYS * DAY_MS });
-  return readPoll(deps, id, null);
+  const now = nowOf(deps);
+  const [, poll, ballots, added] = await db.batch([
+    db.insert(polls).values({ id, title: cleanTitle(title), games: slugs, closesAt: now + POLL_DAYS * DAY_MS }),
+    ...pollReads(db, id, now),
+  ]);
+  return pollView(poll, ballots, added, null);
 }
 
 /** A voter's name and id, checked: the boundary every write passes. */
@@ -173,47 +188,44 @@ export async function setBallot(deps: PollsDeps, input: SetBallotInput): Promise
   const picks = [...new Set(input.picks as string[])];
   const db = await deps.db();
   const now = nowOf(deps);
-  const [poll] = await db
-    .select({ games: polls.games })
-    .from(polls)
-    .where(and(eq(polls.id, id), gt(polls.closesAt, now)));
+  const open = and(eq(polls.id, id), gt(polls.closesAt, now));
+  const [[poll], added] = await db.batch([
+    db.select({ games: polls.games }).from(polls).where(open),
+    db.select({ key: pollGames.key }).from(pollGames).where(eq(pollGames.pollId, id)),
+  ]);
   if (!poll) throw new ApiError(404, CLOSED);
-  const added = await db.select({ key: pollGames.key }).from(pollGames).where(eq(pollGames.pollId, id));
   const known = new Set([...poll.games, ...added.map((a) => a.key)]);
   if (picks.some((p) => !known.has(p))) throw new ApiError(400, "Those games aren't in this poll");
-  const open = and(eq(polls.id, id), gt(polls.closesAt, now));
-  if (picks.length === 0) {
-    await db
-      .delete(pollBallots)
-      .where(
-        and(
-          eq(pollBallots.pollId, id),
-          eq(pollBallots.anonId, voterId),
-          sql`EXISTS (SELECT 1 FROM ${polls} WHERE ${open})`,
-        ),
-      );
-  } else {
-    const source = db
-      .select({
-        pollId: sql<string>`${id}`.as('poll_id'),
-        anonId: sql<string>`${voterId}`.as('anon_id'),
-        name: sql<string>`${name}`.as('name'),
-        picks: sql<string[]>`${JSON.stringify(picks)}`.as('picks'),
-      })
-      .from(polls)
-      .where(open);
-    const written = await db
-      .insert(pollBallots)
-      .select(source)
-      .onConflictDoUpdate({
-        target: [pollBallots.pollId, pollBallots.anonId],
-        set: { name: sql`excluded.name`, picks: sql`excluded.picks` },
-      })
-      .returning({ anonId: pollBallots.anonId });
-    // Nothing written: the poll closed since it was read.
-    if (written.length === 0) throw new ApiError(404, CLOSED);
-  }
-  return readPoll(deps, id, voterId);
+  const source = db
+    .select({
+      pollId: sql<string>`${id}`.as('poll_id'),
+      anonId: sql<string>`${voterId}`.as('anon_id'),
+      name: sql<string>`${name}`.as('name'),
+      picks: sql<string[]>`${JSON.stringify(picks)}`.as('picks'),
+    })
+    .from(polls)
+    .where(open);
+  const write =
+    picks.length === 0
+      ? db
+          .delete(pollBallots)
+          .where(
+            and(
+              eq(pollBallots.pollId, id),
+              eq(pollBallots.anonId, voterId),
+              sql`EXISTS (SELECT 1 FROM ${polls} WHERE ${open})`,
+            ),
+          )
+      : db
+          .insert(pollBallots)
+          .select(source)
+          .onConflictDoUpdate({
+            target: [pollBallots.pollId, pollBallots.anonId],
+            set: { name: sql`excluded.name`, picks: sql`excluded.picks` },
+          });
+  // Read back in the write's batch: a poll closed since it was read writes nothing and is refused.
+  const [, current, ballots, joined] = await db.batch([write, ...pollReads(db, id, now)]);
+  return pollView(current, ballots, joined, voterId);
 }
 
 export interface SearchMatchView {
@@ -279,13 +291,14 @@ export async function addPollGame(deps: PollsDeps, input: AddPollGameInput): Pro
   const db = await deps.db();
   const now = nowOf(deps);
   const open = and(eq(polls.id, id), gt(polls.closesAt, now));
-  const [poll] = await db.select({ games: polls.games }).from(polls).where(open);
+  const [[poll], [shelf]] = await db.batch([
+    db.select({ games: polls.games }).from(polls).where(open),
+    db
+      .select({ id: games.id, name: games.name, players: games.players, dur: games.dur })
+      .from(games)
+      .where(and(eq(games.bggId, bggId), eq(games.status, 'owned'))),
+  ]);
   if (!poll) throw new ApiError(404, CLOSED);
-
-  const [shelf] = await db
-    .select({ id: games.id, name: games.name, players: games.players, dur: games.dur })
-    .from(games)
-    .where(and(eq(games.bggId, bggId), eq(games.status, 'owned')));
   let row: { key: string; name: string; players: string; dur: string; img: string | null; awards: Honour[] };
   if (shelf) {
     if (poll.games.includes(shelf.id)) return readPoll(deps, id, voterId);
@@ -327,6 +340,9 @@ export async function addPollGame(deps: PollsDeps, input: AddPollGameInput): Pro
     })
     .from(polls)
     .where(open);
-  await db.insert(pollGames).select(source).onConflictDoNothing();
-  return readPoll(deps, id, voterId);
+  const [, current, ballots, added] = await db.batch([
+    db.insert(pollGames).select(source).onConflictDoNothing(),
+    ...pollReads(db, id, now),
+  ]);
+  return pollView(current, ballots, added, voterId);
 }

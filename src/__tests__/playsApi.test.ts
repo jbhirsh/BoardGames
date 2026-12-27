@@ -6,6 +6,7 @@ import { games, playPlayers, plays, rulebooks, subGames } from '../../api/_db/sc
 import { ApiError } from '../../api/_resolvers/errors';
 import { deletePlay, editPlay, logPlay, type PlaysDeps } from '../../api/_resolvers/plays';
 import { removeGame } from '../../api/_resolvers/removal';
+import { beforeBatch } from './helpers/meanwhile';
 import { OWNER_COOKIE, testApi, type GqlError, type TestApi } from './helpers/api';
 import { curated, seed } from './helpers/rows';
 
@@ -68,18 +69,8 @@ async function shelf() {
 /** The API's database, its next batch running `before` first, as another tab acting between a read and a write. */
 async function racing(before: (db: LibSQLDatabase) => Promise<unknown>): Promise<PlaysDeps> {
   const db = await api.db();
-  let raced = false;
-  const proxy = new Proxy(db, {
-    get(target, key) {
-      const value = Reflect.get(target, key) as unknown;
-      if (key !== 'batch' || raced || typeof value !== 'function') return value;
-      return async (...args: unknown[]) => {
-        raced = true;
-        await before(db);
-        return (value as (...a: unknown[]) => unknown).apply(target, args);
-      };
-    },
-  });
+  // The second batch is the write: the race lands after the checks have passed.
+  const proxy = beforeBatch(db, 2, () => before(db));
   return { db: async () => proxy, now: () => NOW };
 }
 
