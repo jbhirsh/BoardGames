@@ -57,6 +57,8 @@
   "autofix": {
     "engine": "sdk",
     "ciFixChecks": [
+      "the \"Commit messages\" step of `.github/workflows/ci.yml` (node can't run here, so check `git log origin/main..HEAD` by hand. Subject: 72 characters at most, naming the change. Then a blank line and a body that says why. No merge commit, fixup or review-reply subject.)",
+      "the \"Prose\" step of `.github/workflows/ci.yml` (node can't run here, so check by hand what you add to docs, comments and app text. At most 20 words a sentence and 8 an aside. At most 6 sentences a doc paragraph, 40 words a comment and 80 a file header.)",
       "`npm run lint`",
       "`npm run format:check` (`npm run format` rewrites what it flags)",
       "`npm run depcruise`",
