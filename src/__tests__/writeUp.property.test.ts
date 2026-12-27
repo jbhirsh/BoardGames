@@ -65,7 +65,8 @@ describe('parseDraft, for any answer', () => {
       // No dot but at the end, as "a.us" is a domain, which a write-up never holds.
       .stringMatching(/^[A-Za-z0-9][A-Za-z0-9 ,!?'-]{0,40}\.?$/)
       .map((s) => s.trim())
-      .filter((s) => s !== '');
+      // "www." reads as the start of an address, which a write-up never holds either.
+      .filter((s) => s !== '' && !/\bwww\./i.test(s));
     const writeUps = fc.uniqueArray(fc.record({ heading: plain, body: plain }), {
       minLength: 1,
       maxLength: 5,
@@ -261,8 +262,16 @@ describe('shortProblem, for any line', () => {
         const line = `${words.join(' ')}.`.slice(0, SHORT_LINE_MAX);
         fc.pre(line.length >= SHORT_LINE_MIN && line.endsWith('.') && !line.endsWith(' .'));
         fc.pre(!/\.[a-z]/i.test(line));
+        // A sentence ending in the word "www" reads as the start of an address, and is refused.
+        fc.pre(!/\bwww\./i.test(line));
         expect(shortProblem(line)).toBeNull();
       }),
+    );
+  });
+
+  it('refuses a sentence whose last word starts an address', () => {
+    expect(shortProblem('Trade sheep and brick to build roads across the island of www.')).toBe(
+      'the one-line description holds a link, an address or an @name',
     );
   });
 });
