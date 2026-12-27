@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getAnonId } from '../client/anonId';
 import { request } from '../client/graphql';
 import { VoteDocument, WishlistVotesDocument } from '../gql/graphql';
@@ -11,6 +11,15 @@ export interface VotesSnapshot {
 
 interface UseWishlistVotesReturn extends VotesSnapshot {
   toggle: (itemId: string) => Promise<void>;
+  /** The counts couldn't be read: they are unknown, not zero. */
+  loadFailed: boolean;
+  /** Asks for the counts again. */
+  reload: () => void;
+  /** The entry whose last vote didn't save, or null. */
+  failedVote: string | null;
+  retryVote: () => void;
+  /** Puts the failed vote's line away. */
+  dismissVote: () => void;
 }
 
 /** The votes API caps one request at 100 ids; larger sets go in batches. */
@@ -49,14 +58,17 @@ export function useWishlistVotes(itemIds: readonly string[]): UseWishlistVotesRe
     loaded: false,
   });
 
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [failedVote, setFailedVote] = useState<string | null>(null);
+
   const idsKey = itemIds.join(',');
   const inFlight = useRef<Set<string>>(new Set());
   const snapshotRef = useRef(snapshot);
 
-  // Keep the ref pointing at the latest committed snapshot so `toggle` (a stable
-  // callback) always reads current vote state. Ref writes belong in an effect,
-  // not the render body (react-hooks/refs).
-  useEffect(() => {
+  // `toggle` is stable, so it reads votes through this ref.
+  // A layout effect, so a fast Try again reads the undone vote.
+  useLayoutEffect(() => {
     snapshotRef.current = snapshot;
   });
 
@@ -66,21 +78,30 @@ export function useWishlistVotes(itemIds: readonly string[]): UseWishlistVotesRe
     const controller = new AbortController();
 
     fetchVotes(idsKey.split(','), anonId, controller.signal)
-      .then(setSnapshot)
+      .then((read) => {
+        setSnapshot(read);
+        setLoadFailed(false);
+      })
       .catch((err: Error) => {
         if (controller.signal.aborted) return;
         console.error('votes: could not load vote counts', err);
-        setSnapshot((s) => ({ ...s, loaded: true }));
+        setLoadFailed(true);
       });
 
     return () => controller.abort();
-  }, [idsKey]);
+  }, [idsKey, attempt]);
+
+  const reload = useCallback(() => {
+    setLoadFailed(false);
+    setAttempt((n) => n + 1);
+  }, []);
 
   // `toggle` mutates `snapshot`, returned only with ids. Safe: empty ids render no controls to call
   // it.
   const toggle = useCallback(async (itemId: string) => {
     if (inFlight.current.has(itemId)) return;
     inFlight.current.add(itemId);
+    setFailedVote(null);
 
     const anonId = getAnonId();
     const wasVoted = snapshotRef.current.myVotes.has(itemId);
@@ -103,7 +124,8 @@ export function useWishlistVotes(itemIds: readonly string[]): UseWishlistVotesRe
       setSnapshot((s) => ({ ...s, counts: { ...s.counts, [itemId]: count } }));
       return;
     }
-    // Refused or lost: take the optimistic change back.
+    // Refused or lost: take the optimistic change back, and say so.
+    setFailedVote(itemId);
     setSnapshot((s) => {
       const revMy = new Set(s.myVotes);
       if (wasVoted) revMy.add(itemId);
@@ -114,5 +136,11 @@ export function useWishlistVotes(itemIds: readonly string[]): UseWishlistVotesRe
     });
   }, []);
 
-  return { ...(idsKey ? snapshot : EMPTY_SNAPSHOT), toggle };
+  const retryVote = useCallback(() => {
+    if (failedVote !== null) void toggle(failedVote);
+  }, [failedVote, toggle]);
+
+  const dismissVote = useCallback(() => setFailedVote(null), []);
+
+  return { dismissVote, ...(idsKey ? snapshot : EMPTY_SNAPSHOT), toggle, loadFailed, reload, failedVote, retryVote };
 }

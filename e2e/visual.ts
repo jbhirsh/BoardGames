@@ -1461,6 +1461,23 @@ group('MORE', [
     },
   },
   {
+    name: 'wishlist-vote-failed',
+    open: async (page) => {
+      await stubOperation(page, 'Vote', () => refusal(500, 'INTERNAL_SERVER_ERROR', 'Server error'));
+      await page.goto('/?c=want');
+      await page.getByRole('button', { name: /Vote for Splendor.*3 votes/ }).click();
+      await page.getByRole('alert').waitFor();
+    },
+  },
+  {
+    name: 'wish-votes-failed',
+    open: async (page) => {
+      await stubOperation(page, 'WishlistVotes', () => refusal(500, 'INTERNAL_SERVER_ERROR', 'Server error'));
+      await page.goto('/wish/splendor');
+      await page.getByRole('alert').waitFor();
+    },
+  },
+  {
     name: 'wishlist-grid',
     open: async (page) => {
       await page.goto('/?c=want&v=grid');

@@ -1,3 +1,4 @@
+import { useContext } from 'react';
 import type { WishlistItem } from '../data/types';
 import { useWishEntry, type WishFamily } from '../hooks/useWishPager';
 import PopupPager, { VersionDots } from './PopupPager';
@@ -11,6 +12,8 @@ import KindTag from './KindTag';
 import { needsBase, withNeeds } from '../utils/wishNeeds';
 import VoteButton from './VoteButton';
 import WishPageLink from './WishPageLink';
+import { VoteFailedNotice } from './VoteNotices';
+import { VoteFailureContext } from '../context/voteFailureContextValue';
 import { creditClass } from './sharedClasses';
 
 interface Props {
@@ -43,6 +46,7 @@ export default function WishPopup({
 }: Props) {
   const { pager, item, voteCount, voted } = useWishEntry(head, headVotes, headVoted, family, startAt);
   const owned = useOwnedGames().some((g) => g.name === needsBase(item));
+  const voteFailure = useContext(VoteFailureContext);
   return (
     <CardPopup
       id={`pop-${head.id}`}
@@ -64,6 +68,9 @@ export default function WishPopup({
       foot={
         <>
           <VersionDots pager={pager} plain />
+          <div ref={voteFailure?.popupRef} className="mb-3 empty:hidden">
+            {voteFailure?.failed && <VoteFailedNotice onRetry={voteFailure.retry} />}
+          </div>
           <div className="flex items-center justify-between gap-2">
             <VoteButton
               itemName={item.name}

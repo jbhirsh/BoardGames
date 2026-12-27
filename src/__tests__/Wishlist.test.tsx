@@ -74,6 +74,46 @@ describe('Wishlist', () => {
     vi.restoreAllMocks();
   });
 
+  it('says a vote failed inside the open pop-up, where the keyboard can reach Try again', async () => {
+    let up = false;
+    stubGraphql({
+      Games: () => fewWishesAnswer(),
+      PendingSuggestions: () => ({ pendingSuggestions: [] }),
+      WishlistVotes: ({ ids }) => ({
+        wishlistVotes: { counts: (ids as string[]).map((id) => ({ id, count: 0 })), myVotes: [] },
+      }),
+      Vote: () => {
+        if (!up) throw new Error('offline');
+        return { vote: { count: 1 } };
+      },
+    });
+    renderWishlist();
+    // Found by label and attribute: a role query over the whole page takes most of the time.
+    const [more] = await screen.findAllByLabelText(/^More about /);
+    const alerts = () => document.querySelectorAll('[role="alert"]');
+    fireEvent.click(more);
+    let dialog = screen.getByLabelText(/^About /);
+    const vote = () => within(dialog).getByRole('button', { name: /^Vote(d)? (·.* )?for / });
+    await waitFor(() => expect(vote()).toBeEnabled());
+    fireEvent.click(vote());
+    let notice = await within(dialog).findByRole('alert');
+    expect(notice).toHaveTextContent("That vote didn't save, so it was undone.");
+    expect(alerts()).toHaveLength(1);
+    // Closed, the list says it; opened again, the pop-up does.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    // jsdom runs no transition: end it, or the close waits out its hang guard.
+    fireEvent.transitionEnd(dialog);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(screen.getByLabelText('Dismiss')).toBeInTheDocument();
+    fireEvent.click(more);
+    dialog = screen.getByLabelText(/^About /);
+    expect(alerts()).toHaveLength(1);
+    notice = within(dialog).getByRole('alert');
+    up = true;
+    fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(within(dialog).queryByRole('alert')).toBeNull());
+  });
+
   it("says the wishlist didn't load when the games query fails with nothing saved, and tries again", async () => {
     let fail = true;
     stubGraphql({
