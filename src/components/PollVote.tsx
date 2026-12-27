@@ -1,7 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import PollTick from './PollTick';
 
-/** A vote tick with a voters' bubble on hover or phone press-and-hold. */
+/** How long a finger rests before the voters show. */
+const HOLD_MS = 400;
+
+/**
+ * A vote tick with a voters' bubble on hover, on Tab or phone press-and-hold. A screen reader hears the voters
+ * as the button's description. iPhone Safari sends no context menu, so the hold is timed here.
+ */
 export default function PollVote({
   name,
   voters,
@@ -17,17 +23,69 @@ export default function PollVote({
   wide?: boolean;
 }) {
   const [show, setShow] = useState(false);
+  /** A finger is down, and has not yet rested long enough. */
+  const [holding, setHolding] = useState(false);
+  /** The press that showed the voters, whose click must not tick. */
+  const held = useRef(false);
+  const id = useId();
+  useEffect(() => {
+    if (!holding) return;
+    const timer = setTimeout(() => {
+      held.current = true;
+      setShow(true);
+    }, HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [holding]);
+  const release = () => {
+    setHolding(false);
+    setShow(false);
+  };
   return (
+    // The handlers only watch the button inside, which is the control.
     <span
-      className={`relative ${wide ? 'w-full' : ''}`}
+      role="presentation"
+      className={`relative select-none [-webkit-touch-callout:none] ${wide ? 'w-full' : ''}`}
       onPointerEnter={(e) => e.pointerType === 'mouse' && setShow(true)}
-      onPointerLeave={() => setShow(false)}
+      onPointerLeave={release}
+      onPointerDown={(e) => {
+        held.current = false;
+        if (e.pointerType === 'mouse' || voters.length === 0) return;
+        setHolding(true);
+      }}
+      onPointerUp={() => setHolding(false)}
+      onPointerCancel={release}
+      onClickCapture={(e) => {
+        if (!held.current) return;
+        held.current = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      // Tabbed to, not merely focused: a closing sheet hands focus back, and that bubble would stay.
+      onKeyUp={(e) => e.key === 'Tab' && setShow(true)}
+      onBlur={release}
+      onKeyDown={(e) => {
+        // iOS sends no click after a hold, which must not swallow the keyboard's.
+        held.current = false;
+        if (e.key === 'Escape') setShow(false);
+      }}
       onContextMenu={(e) => {
         e.preventDefault();
         setShow(true);
       }}
     >
-      <PollTick count={voters.length} ticked={ticked} name={name} onTick={onTick} wide={wide} />
+      <PollTick
+        count={voters.length}
+        ticked={ticked}
+        name={name}
+        onTick={onTick}
+        wide={wide}
+        describedBy={voters.length > 0 ? id : undefined}
+      />
+      {voters.length > 0 && (
+        <span id={id} className="sr-only">
+          Voted by {voters.join(', ')}
+        </span>
+      )}
       {show && voters.length > 0 && (
         <span
           role="tooltip"
