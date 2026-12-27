@@ -16,7 +16,8 @@ npm run dev                  # http://localhost:5173
 The score pads written in code run with no configuration. Those are 7 Wonders, Ticket to Ride,
 Dominion and Dungeon Crawler Carl.
 
-The rest needs the variables below, in `.env.local` (gitignored; no secret belongs in tracked
+`npm run dev` serves no API. So the rest needs `vercel dev` (after `npm run build`) or a deployment,
+with the variables below. Keep them in `.env.local` (gitignored; no secret belongs in tracked
 source):
 
 - the collection, with the other score pads, its filters and random picker, and the word checker on
@@ -83,8 +84,9 @@ source):
 - `ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval:write-up`: the
   write-up drafts (`api/_lib/writeUp.ts`) for five collection games. Sonnet judges each against the
   collection's own write-up, for grounding, house style and being a summary rather than the rules.
-  It fails on any error. It also fails when fewer than 4 of the 5 are free of claims their sources
-  don't support. It reports the drafts' latency.
+  It fails on any error. It also fails unless 4 of the 5 pass each check. Those are:
+  no unsupported claim; a short line; no player count, time or award; nothing repeated. It
+  reports the drafts' latency.
 - `ANTHROPIC_API_KEY=... TURSO_DATABASE_URL=... TURSO_READ_TOKEN=... npm run eval:tools`: the tools
   Claude suggests (`api/_lib/toolIdeas.ts`) for four collection games, one with a score pad the site
   already has. Sonnet judges each for being useful to that game, buildable by the site and not
@@ -114,7 +116,7 @@ the limit.
 The git hooks:
 
 - on commit: lint, Prettier, the layering rules and the type-check;
-- on push: the tests a push can affect, plus the build.
+- on push: the tests a push can affect, type coverage and the build.
 
 Both do nothing when `$CI` is set. Where the Claude rules link to a jbhirsh/ci clone, a check
 isn't repeated on content it already passed on. That covers the type-check, layering rules and
@@ -144,7 +146,7 @@ tests.
   rule, but to none of the harder conditions (`e2e/layout-check.ts`).
 - Answer-Quality Eval (`eval.yml`): four evals, each when its own code changes. One is the rules
   assistant against the golden set. One is the write-up drafts against five games' sources (at least
-  4 of 5 grounded). One is the tool suggestions for four games (at least 80% of the tools sound).
+  4 of 5 must pass each check). One is the tool suggestions for four games (at least 80% of the tools sound).
   One is the generated cards for a few made-up games (every one right).
 - `Description Check` (`pr-description.yml`, the row `PR / Description Check`): the PR's description
   held to the shared shape (jbhirsh/ci's `pr-template`).
@@ -203,17 +205,9 @@ The CI tooling is shared with fog-and-frontier and sift from
   - A scan past 40 pages for each worker is refused. Index a longer one with
     `npm run rules-text-layer` and `upload-files`, as before.
   - `vercel.json` gives the function 300 s.
-- **Actions secrets for the files:**
-  - `BLOB_READ_WRITE_TOKEN`: the store's token, from Vercel's Storage tab;
-  - `TURSO_PREVIEW_URL` and `TURSO_PREVIEW_TOKEN`, `TURSO_PRODUCTION_URL` and
-    `TURSO_PRODUCTION_TOKEN`: write tokens, used only by Index files. It hands the script only the
-    chosen environment's pair, as `TURSO_URL` and `TURSO_TOKEN`;
-  - `TURSO_DATABASE_URL` with `TURSO_READ_TOKEN`, for the eval: the preview database's address and a
-    read-only token (`turso db tokens create <preview-db> --read-only`).
-
-  Index files for `production` runs from `main` only. When the `TURSO_PREVIEW_*` pair is missing, a
-  preview run falls back to `PREVIEW_TURSO_DATABASE_URL` and `PREVIEW_TURSO_AUTH_TOKEN`. So the
-  preview pair isn't needed if that token can write.
+- **Actions secrets for the eval:** `TURSO_DATABASE_URL` and `TURSO_READ_TOKEN`, the preview
+  database's address and a read-only token (`turso db tokens create <preview-db> --read-only`).
+  Index files and uploads run on your own computer, not in Actions.
 - **Previews skip pushes that can't change the site.** Vercel's free plan allows 100 deployments a
   day, production's included. There is nothing to set up.
   - `vercel.json`'s `ignoreCommand` (`scripts/vercel-ignore.ts`) skips a preview when nothing the
@@ -228,8 +222,7 @@ The CI tooling is shared with fog-and-frontier and sift from
   smoke test through Vercel Authentication on previews.
 - **`BOT_PR_TOKEN`** is a fine-grained token for this repository. It has Contents, Pull requests and
   Issues read and write and Actions read, and no Workflows permission. It is for:
-  - visual review, which uploads its pictures with it, in a comment on the PR or on a mockup's
-    issue. GitHub attaches files only for a person's token;
+  - visual review, which uploads its pictures with it, in the PR's description or a mockup's issue. GitHub attaches files only for a person's token;
   - Claude autofix, which pushes its fixes and runs `gh` with it, so its pushes start the PR's
     workflows. Actions read is for the failed runs' logs;
   - the README screenshot bot, which opens its PR with it. A PR the default Actions token opens
@@ -257,7 +250,8 @@ The CI tooling is shared with fog-and-frontier and sift from
   GitHub's source menu doesn't list the CI app, so set it through the rulesets REST API, with the
   app's ID.
 - **Pages:** Settings, Pages: Deploy from a branch, `job-reports`, `/ (root)`, for each job's
-  report. `job-reports.yml` publishes them when CI, E2E or the smoke test finishes. So a PR's checks
+  report. `job-reports.yml` publishes them when CI, E2E, the smoke test, the screenshot run or the
+  cold-start bench finishes. So a PR's checks
   list shows no row for it.
 - **The shared Claude rules:** sessions read them from jbhirsh/ci. On your own computer, link them
   once as its `CONTRIBUTING.md` says ("The shared Claude rules").
@@ -307,8 +301,9 @@ The database holds what the page and the rules assistant need:
 
 To add or change a file, see "Adding or replacing a rulebook or box art" below.
 
-**`index files`** is `npm run index-files -- preview production`, started by hand. Naming both reads
-each file once for both. It is safe to run again, and is how a changed file is picked up.
+**`index files`** is `npm run index-files -- preview` or `-- production`, started by hand. Run it once
+for each, with that database's `TURSO_URL` and `TURSO_TOKEN`. It is safe to run again, and is how a
+changed file is picked up.
 
 - It lists the store and reads only what the database doesn't already record. A run reads at most
   250 MB. It leaves alone a rulebook whose size is the recorded one, and a picture at the path its
