@@ -3,13 +3,12 @@
 // cacheable over GET. No rate limit, which would add a write per load.
 
 import { asc, eq, inArray } from 'drizzle-orm';
-import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { bggInfo, gameCards, games, ownerAwards, rulebooks, scorePictures, subGames } from '../_db/schema.js';
 import type { CollectionGame } from '../_db/collectionRules.js';
 import type { Honour } from '../_lib/bgg.js';
 import { blobUrl, storedRulebookPath, type BlobBase } from '../_lib/blobFiles.js';
 import { isSafePicture } from '../_lib/scorePicture.js';
-import { wishlist, type SuggestionsDeps, type WishlistGame } from './suggestions.js';
+import { wishlistOf, wishlistReads, type SuggestionsDeps, type WishlistGame } from './suggestions.js';
 
 interface BggView {
   bggId: number;
@@ -102,22 +101,14 @@ const rulebookView = (base: BlobBase | null, r: typeof rulebooks.$inferSelect) =
   ...changesOf(r.changes),
 });
 
-/** The collection's tables, read at once, as the answer's list; `books` are every game's rulebooks. */
-async function collection(
-  db: LibSQLDatabase,
+/** The collection's tables as the answer's list; `booksOf` are every game's rulebooks. */
+function collection(
+  owned: GameRow[],
+  subs: Array<typeof subGames.$inferSelect>,
   base: BlobBase | null,
-  books: Map<string, Array<typeof rulebooks.$inferSelect>>,
-): Promise<CollectionView[]> {
-  const [owned, subs] = await Promise.all([
-    db
-      .select()
-      .from(games)
-      .where(inArray(games.status, ['owned', 'arriving']))
-      .orderBy(asc(games.position)),
-    db.select().from(subGames).orderBy(asc(subGames.position)),
-  ]);
+  booksOf: Map<string, Array<typeof rulebooks.$inferSelect>>,
+): CollectionView[] {
   const subsOf = byGame(subs);
-  const booksOf = books;
   return owned.map((g) => ({
     id: g.id,
     status: g.status === 'arriving' ? 'ARRIVING' : 'OWNED',
@@ -167,16 +158,24 @@ async function collection(
 
 export async function listGames(deps: Pick<SuggestionsDeps, 'db'>, base: BlobBase | null): Promise<GamesAnswer> {
   const db = await deps.db();
-  const [wanted, books, infos, awards, approved, pictures] = await Promise.all([
-    wishlist(deps),
+  // One batch: one round trip, and one view of the games, so a move can't list a game twice.
+  const [wantedRows, notes, books, infos, awards, approved, pictures, shelfRows, subs] = await db.batch([
+    ...wishlistReads(db),
     db.select().from(rulebooks).orderBy(asc(rulebooks.position)),
     db.select().from(bggInfo),
     db.select().from(ownerAwards),
     db.select().from(gameCards).where(eq(gameCards.status, 'approved')),
     db.select().from(scorePictures).orderBy(asc(scorePictures.name)),
+    db
+      .select()
+      .from(games)
+      .where(inArray(games.status, ['owned', 'arriving']))
+      .orderBy(asc(games.position)),
+    db.select().from(subGames).orderBy(asc(subGames.position)),
   ]);
+  const wanted = wishlistOf(wantedRows, notes);
   const booksOf = byGame(books);
-  const shelf = await collection(db, base, booksOf);
+  const shelf = collection(shelfRows, subs, base, booksOf);
   const honoursOf = new Map(infos.map((i) => [i.bggId, i.honours]));
   const owned = new Map<number, Honour[]>();
   for (const a of awards) {
