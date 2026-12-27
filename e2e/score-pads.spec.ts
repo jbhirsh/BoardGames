@@ -154,6 +154,8 @@ test('Dominion counts only the Kingdom cards picked', async ({ page }) => {
 });
 
 test('Love Letter sets the players, saves them, counts favor tokens and ends the game', async ({ page }) => {
+  // Confetti is motion.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/score/love-letter');
   await page.getByLabel('Player 1 name').fill('Ana');
   await page.getByLabel('Player 2 name').fill('Ben');

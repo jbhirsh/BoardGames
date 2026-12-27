@@ -67,6 +67,8 @@ test('the list is a line a game, which opens in a pop-up; Play inside opens the 
 });
 
 test('cards are still a choice, and the choice is kept in the link', async ({ page }) => {
+  // The pop-up slides away when closed.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
   await page.getByRole('button', { name: 'Show as cards' }).click();
   await expect(page).toHaveURL(/\?v=grid$/);
@@ -256,6 +258,8 @@ const takesTaps44 = async (controls: Locator[]) => {
 };
 
 test('the top of the page leaves room for four games: the title, small covers under it', async ({ page }) => {
+  // The row's pause button shows only while it moves.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
   await expect(page.getByRole('radiogroup', { name: 'Colour theme' })).toHaveCount(0);
   // The reel's pause button sits over the covers' row, keeps its small
@@ -1104,6 +1108,8 @@ test('the timer’s buttons and chips are a thumb’s size, and its turn length 
 });
 
 test('who goes first: the rulebook’s rule, the wheel, the cards and the fingers', async ({ page }) => {
+  // The wheel's spin and the fingers' highlight round.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.addInitScript(() => {
     Math.random = () => 0;
   });

@@ -24,10 +24,8 @@ const ON_FAILURE = {
 } as const;
 
 /**
- * End-to-end tests: the production build via `vite preview`, in WebKit
- * (Safari's engine) on desktop and iPhone. The visual suite likewise. All
- * `/api/*` calls are stubbed (e2e/fixtures.ts), so no network or secrets are
- * needed.
+ * The production build via `vite preview`, in WebKit on desktop and iPhone. `/api/*` is stubbed
+ * (e2e/fixtures.ts). The flows reduce motion, as CI has no graphics chip; tests of motion turn it on.
  */
 export default defineConfig({
   // Linux's WebKit isn't Apple's build: fonts (no SF Pro, so `-apple-system` falls back) and safe-area insets
@@ -82,9 +80,9 @@ export default defineConfig({
     {
       name: 'desktop',
       testIgnore: [VISUAL, PHONE],
-      use: { ...devices['Desktop Safari'], ...ON_FAILURE },
+      use: { ...devices['Desktop Safari'], ...ON_FAILURE, reducedMotion: 'reduce' },
     },
-    { name: 'phone', testMatch: PHONE, use: { ...IPHONE, ...ON_FAILURE } },
+    { name: 'phone', testMatch: PHONE, use: { ...IPHONE, ...ON_FAILURE, reducedMotion: 'reduce' } },
     // The visual suite: every state in both themes, on the desktop and on the
     // iPhone (the same spec, e2e/visual.spec.ts). Reduced motion holds the
     // hero's row of covers still.
