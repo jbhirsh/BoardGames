@@ -56,31 +56,27 @@ export function Field({
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
-    const el = ref.current!;
-    // A plain box takes its height from the copy of its words behind it. So it follows the text's size by itself.
-    if (plain) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value, plain]);
-  useLayoutEffect(() => {
     if (autoFocus) ref.current!.focus();
   }, [autoFocus]);
+  // An empty box, and one ending in a new line, needs a mark to hold that last line.
+  const end = value === '' || value.endsWith('\n') ? '\u200b' : '';
   return (
-    // A textarea over a layer. The layer draws braced words blue under transparent text; `plain` only sizes the box.
+    // A textarea over an unseen copy of its words, which sizes the box at any text size.
+    // Unless `plain`, a layer between them draws the braced words blue under transparent text.
     <div className="relative">
-      {plain ? (
-        <div aria-hidden="true" className={`invisible min-h-11 border border-transparent py-2.25 ${FIELD_TEXT}`}>
-          {`${value}\u200b`}
-        </div>
-      ) : (
+      {!plain && (
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 rounded-lg border border-transparent py-2 text-text ${FIELD_TEXT}`}
+          className={`pointer-events-none absolute inset-0 rounded-lg border border-transparent py-2.25 text-text ${FIELD_TEXT}`}
         >
           <Blue text={value} />
-          {value.endsWith('\n') ? '\u200b' : ''}
+          {end}
         </div>
       )}
+      <div aria-hidden="true" className={`invisible min-h-11 border border-transparent py-2.25 ${FIELD_TEXT}`}>
+        {value}
+        {end}
+      </div>
       <textarea
         ref={ref}
         rows={1}
@@ -88,7 +84,7 @@ export function Field({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onBlur={(e) => onCursor?.(e.currentTarget.selectionStart)}
-        className={`${plain ? 'absolute inset-0 h-full' : 'relative block min-h-10'} w-full resize-none overflow-hidden rounded-lg border border-field bg-bg caret-text placeholder:text-text3 focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)] focus:outline-none ${FIELD_TEXT} ${plain ? 'py-2.25 text-text' : 'py-2 text-transparent'}`}
+        className={`absolute inset-0 size-full resize-none overflow-hidden rounded-lg border border-field bg-bg py-2.25 caret-text placeholder:text-text3 focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)] focus:outline-none ${FIELD_TEXT} ${plain ? 'text-text' : 'text-transparent'}`}
         style={plain ? undefined : { backgroundColor: 'transparent' }}
       />
     </div>
