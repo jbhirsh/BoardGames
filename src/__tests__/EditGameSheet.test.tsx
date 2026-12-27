@@ -57,6 +57,12 @@ function renderSheet(target: EditTarget = fromWishlist(item)) {
   return { reload, onClose, sheet: screen.getByRole('dialog', { name: `Edit ${target.name}` }) };
 }
 
+/** Changes something, so Save has an edit to send. */
+const touch = (sheet: HTMLElement) =>
+  fireEvent.change(within(sheet).getByRole('textbox', { name: 'Short description' }), {
+    target: { value: 'War in the woods.' },
+  });
+
 const stubs = {
   DraftWriteUpDraft: () => ({ writeUpDraft: null }),
   FillInRun: () => ({ fillInRun: { available: true, state: 'NONE', url: null, jobs: [] } }),
@@ -183,11 +189,8 @@ describe('EditGameSheet', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     const sent = operations(spy).filter((o) => ['EditGame', 'MoveGame'].includes(o.operationName ?? ''));
     expect(sent.map((o) => o.operationName)).toEqual(['EditGame', 'MoveGame']);
-    expect(sent[0].variables).toMatchObject({
-      id: 'root',
-      game: 'Root',
-      details: { kw: ['strategy'], short: 'War in the woods.' },
-    });
+    // Only what changed is sent.
+    expect(sent[0].variables).toEqual({ id: 'root', details: { short: 'War in the woods.' } });
     // Players and times the owner left alone aren't sent: an hours label ("1–8 hrs") would be rewritten as minutes.
     expect(sent[0].variables).not.toHaveProperty('details.mins');
     expect(sent[0].variables).not.toHaveProperty('details.min');
@@ -214,6 +217,7 @@ describe('EditGameSheet', () => {
       MoveGame: () => gqlError('Root needs its box art before it can move: edit it first', 'CONFLICT', 409),
     });
     const { sheet, onClose, reload } = renderSheet();
+    touch(sheet);
     fireEvent.click(within(sheet).getByRole('radio', { name: 'Collection' }));
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
     expect(await within(sheet).findByRole('alert')).toHaveTextContent(
@@ -226,6 +230,7 @@ describe('EditGameSheet', () => {
   it('shows a refused edit and moves nothing', async () => {
     const spy = stubGraphql({ ...stubs, EditGame: () => gqlError('owner sign-in required', 'FORBIDDEN', 403) });
     const { sheet, onClose } = renderSheet();
+    touch(sheet);
     fireEvent.click(within(sheet).getByRole('radio', { name: 'Collection' }));
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('owner sign-in required');
@@ -251,10 +256,8 @@ describe('EditGameSheet', () => {
     expect(within(sheet).getByRole('radio', { name: 'Coming soon' })).toBeChecked();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(operations(spy).find((o) => o.operationName === 'EditGame')?.variables).not.toHaveProperty(
-      'arriving',
-      '2026-12-24',
-    );
+    // Nothing changed, so nothing is sent.
+    expect(operations(spy).some((o) => o.operationName === 'EditGame')).toBe(false);
     fireEvent.change(within(sheet).getByLabelText('Arrives'), { target: { value: '2026-12-31' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
@@ -422,6 +425,31 @@ describe('EditGameSheet', () => {
   });
 });
 
+describe('EditGameSheet, after a refused move', () => {
+  it('sends a field changed back, the saved one being the baseline', async () => {
+    const sent: unknown[] = [];
+    stubGraphql({
+      ...stubs,
+      EditGame: (vars) => {
+        sent.push(vars);
+        return { editGame: { id: 'root' } };
+      },
+      MoveGame: () => gqlError('Not now', 'CONFLICT', 409),
+    });
+    const { sheet } = renderSheet();
+    const name = within(sheet).getByRole('textbox', { name: 'Name' });
+    const was = (name as HTMLTextAreaElement).value;
+    fireEvent.change(name, { target: { value: 'Branch' } });
+    fireEvent.click(within(sheet).getByRole('radio', { name: 'Coming soon' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+    await within(sheet).findByRole('alert');
+    fireEvent.change(name, { target: { value: was } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toMatchObject({ game: was });
+  });
+});
+
 describe('EditGameSheet, what it sends and shows', () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -470,22 +498,26 @@ describe('EditGameSheet, what it sends and shows', () => {
     ).not.toBeNull();
   });
 
-  it('sends trimmed words, the short line only when it changed, and no BoardGameGeek id it already has', async () => {
+  it('sends only what changed, trimmed: no untouched name, description, keywords, id or art', async () => {
     const spy = stubGraphql(editStubs);
-    const { sheet, onClose } = renderSheet(fromWishlist({ ...item, desc: 'Woodland war.' }));
-    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Name' }), { target: { value: '  Root  ' } });
+    const { sheet, onClose } = renderSheet();
+    const name = within(sheet).getByRole('textbox', { name: 'Name' });
+    // Spaces alone are no change: nothing is sent.
+    fireEvent.change(name, { target: { value: '  Root  ' } });
     save(sheet);
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(edits(spy)[0].variables).toMatchObject({ game: 'Root', details: { desc: 'Woodland war.' } });
-    expect(detailsOf(spy)).not.toHaveProperty('short');
-    expect(detailsOf(spy)).not.toHaveProperty('bgg');
-    expect(detailsOf(spy)).not.toHaveProperty('art');
+    expect(edits(spy)).toHaveLength(0);
+    fireEvent.change(name, { target: { value: '  Branch  ' } });
+    save(sheet);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
+    expect(edits(spy)[0].variables).toEqual({ id: 'root', game: 'Branch' });
+    fireEvent.change(name, { target: { value: 'Root' } });
     fireEvent.change(within(sheet).getByRole('textbox', { name: 'Short description' }), {
       target: { value: '  Woods.  ' },
     });
     save(sheet);
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
-    expect(detailsOf(spy)).toMatchObject({ short: 'Woods.' });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(3));
+    expect(edits(spy)[1].variables).toEqual({ id: 'root', details: { short: 'Woods.' } });
   });
 
   it('takes players, time, the line and the id from a game picked at BoardGameGeek, and sends them', async () => {
@@ -517,6 +549,7 @@ describe('EditGameSheet, what it sends and shows', () => {
     await pickGame(sheet, found());
     save(sheet);
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(detailsOf(spy)).toMatchObject({ desc: 'A new line.' });
     expect(detailsOf(spy)).not.toHaveProperty('bgg');
   });
 
@@ -671,13 +704,13 @@ describe('EditGameSheet, what it sends and shows', () => {
     fireEvent.click(within(sheet).getByRole('radio', { name: 'Coming soon' }));
     save(sheet);
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(edits(spy)[0].variables).not.toHaveProperty('arriving');
+    expect(edits(spy)).toHaveLength(0);
     expect(moves(spy)[0].variables).toEqual({ id: 'root', to: 'ARRIVING', arriving: null });
     fireEvent.change(within(sheet).getByLabelText('Arrives'), { target: { value: '2026-12-24' } });
     fireEvent.click(within(sheet).getByRole('radio', { name: 'Collection' }));
     save(sheet);
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
-    expect(edits(spy)[1].variables).not.toHaveProperty('arriving');
+    expect(edits(spy)).toHaveLength(0);
     expect(moves(spy)[1].variables).toEqual({ id: 'root', to: 'OWNED', arriving: null });
   });
 
@@ -689,6 +722,7 @@ describe('EditGameSheet, what it sends and shows', () => {
     });
     const { sheet, onClose } = renderSheet();
     const form = within(sheet).getByRole('form', { name: 'Game details' });
+    touch(sheet);
     expect(fireEvent.submit(form)).toBe(false);
     await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Saving…' })).toBeDisabled());
     expect(within(sheet).getByRole('button', { name: 'Delete game' })).toBeDisabled();
@@ -709,6 +743,7 @@ describe('EditGameSheet, what it sends and shows', () => {
       },
     });
     const { sheet } = renderSheet();
+    touch(sheet);
     save(sheet);
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('owner sign-in required');
     expect(within(sheet).getByRole('button', { name: 'Save' })).toBeEnabled();
@@ -726,7 +761,8 @@ describe('EditGameSheet, what it sends and shows', () => {
     const { sheet } = renderSheet();
     fireEvent.click(within(sheet).getByRole('radio', { name: 'Coming soon' }));
     save(sheet);
-    expect(await within(sheet).findByRole('alert')).toHaveTextContent("Saved, but it didn't move: Not now");
+    // Nothing else changed, so nothing was saved first.
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent("It didn't move: Not now");
     expect(within(sheet).getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
@@ -736,18 +772,6 @@ describe('EditGameSheet, what it sends and shows', () => {
     const name = within(sheet).getByLabelText('Name');
     expect(fireEvent.keyDown(name, { key: 'a' })).toBe(true);
     expect(fireEvent.keyDown(name, { key: 'Enter' })).toBe(false);
-  });
-
-  it('trims the description it sends, and sends a short line only when its words changed', async () => {
-    const spy = stubGraphql(editStubs);
-    const { sheet, onClose } = renderSheet(fromWishlist({ ...item, blurb: '  Woodland war.  ', short: 'Woods' }));
-    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Short description' }), {
-      target: { value: 'Woods  ' },
-    });
-    save(sheet);
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(detailsOf(spy)).toMatchObject({ desc: 'Woodland war.' });
-    expect(detailsOf(spy)).not.toHaveProperty('short');
   });
 
   it('keeps the cover picked for a game when the game picked again is the same one', async () => {

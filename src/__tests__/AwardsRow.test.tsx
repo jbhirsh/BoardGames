@@ -111,6 +111,7 @@ describe('the Awards row', () => {
   it('sends no awards when none changed', async () => {
     const spy = stubGraphql(stubs);
     const { sheet, onClose } = renderSheet();
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Name' }), { target: { value: 'Catan Again' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(edits(spy)[0].variables).not.toHaveProperty('awards', expect.anything());

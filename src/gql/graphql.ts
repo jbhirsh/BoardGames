@@ -197,8 +197,8 @@ export type AddGameMutation = { addGame: { lookup: LookupOutcome | null } };
 
 export type EditGameMutationVariables = Exact<{
   id: string;
-  game: string;
-  details: DetailsEdit;
+  game?: string | null | undefined;
+  details?: DetailsEdit | null | undefined;
   arriving?: string | null | undefined;
   awards?: Array<AwardInput> | AwardInput | null | undefined;
 }>;
@@ -769,7 +769,7 @@ export const AddGameDocument = new TypedDocumentString(`
 }
     `) as unknown as TypedDocumentString<AddGameMutation, AddGameMutationVariables>;
 export const EditGameDocument = new TypedDocumentString(`
-    mutation EditGame($id: String!, $game: String!, $details: DetailsEdit!, $arriving: String, $awards: [AwardInput!]) {
+    mutation EditGame($id: String!, $game: String, $details: DetailsEdit, $arriving: String, $awards: [AwardInput!]) {
   editGame(
     id: $id
     game: $game

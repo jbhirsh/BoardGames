@@ -70,6 +70,10 @@ function useAutosize(value: string) {
 export default function EditGameSheet({ target, onClose }: Props) {
   const { reload } = useGames();
   const uid = useId();
+  // The game as the sheet opened on it, or as this sheet last saved it. Only what differs from this
+  // is saved, so an edit made meanwhile (in the database) to another field is kept.
+  const [opened, setOpened] = useState(target);
+  const openedArriving = isIsoDate(opened.arriving) ? opened.arriving : '';
   const [name, setName] = useState(target.name);
   const [min, setMin] = useState(target.min);
   const [max, setMax] = useState(target.max);
@@ -78,14 +82,15 @@ export default function EditGameSheet({ target, onClose }: Props) {
   const [short, setShort] = useState(target.short);
   const [kw, setKw] = useState<Set<KeywordId>>(() => new Set(target.kw));
   const [place, setPlace] = useState<Place>(target.place);
-  const [arriving, setArriving] = useState(isIsoDate(target.arriving) ? target.arriving : '');
+  const [arriving, setArriving] = useState(openedArriving);
   // The BoardGameGeek game the owner picked, saved with the sheet.
   const [picked, setPicked] = useState<PreviewDetails | null>(null);
+  const [savedPick, setSavedPick] = useState<PreviewDetails | null>(null);
   const [art, setArt] = useState<BoxArtPick | null>(null);
   const [artSrc, setArtSrc] = useState<string | null>(null);
   const [open, setOpen] = useState<'art' | 'link' | 'players' | 'minutes' | null>(null);
   const [desc, setDesc] = useState(target.desc);
-  const savedAwards: OwnAward[] = target.awards
+  const savedAwards: OwnAward[] = opened.awards
     .filter((a) => a.own && a.year !== undefined)
     .map((a) => ({ name: a.name, year: a.year ?? 0, result: a.result }));
   const [awards, setAwards] = useState<OwnAward[]>(savedAwards);
@@ -115,35 +120,67 @@ export default function EditGameSheet({ target, onClose }: Props) {
       return next;
     });
 
+  // Only what the owner changed is sent. The rest, as it was, would undo an edit made meanwhile. Sent
+  // times would also rewrite an hours label ("1–8 hrs") as minutes.
+  const sameKw = kw.size === opened.kw.length && opened.kw.every((k) => kw.has(k));
+  const details = {
+    ...(min !== opened.min || max !== opened.max ? { min, max } : {}),
+    ...(mins !== opened.mins || from !== opened.from ? { mins, from } : {}),
+    ...(desc.trim() !== opened.desc.trim() ? { desc: desc.trim() } : {}),
+    ...(short.trim() !== opened.short ? { short: short.trim() } : {}),
+    ...(sameKw ? {} : { kw: [...kw] }),
+    ...(picked && picked !== savedPick && (picked.rpg || picked.bggId !== opened.bgg)
+      ? { bgg: picked.rpg ? `https://boardgamegeek.com/rpgitem/${picked.bggId}` : String(picked.bggId) }
+      : {}),
+    ...(art ? { art } : {}),
+  };
+  const edits = {
+    ...(name.trim() !== opened.name ? { game: name.trim() } : {}),
+    ...(Object.keys(details).length > 0 ? { details } : {}),
+    // An arriving game keeps its date unless changed; moves carry theirs.
+    ...(opened.place === 'arriving' && arriving !== openedArriving ? { arriving } : {}),
+    ...(sameAwards(awards, savedAwards) ? {} : { awards }),
+  };
+  const editing = Object.keys(edits).length > 0;
+
+  /** The sheet stays open on a refused move, so what was just saved is what later changes differ from. */
+  const rebase = () => {
+    const theirs = opened.awards.filter((a) => !a.own || a.year === undefined);
+    setOpened({
+      ...opened,
+      name: name.trim(),
+      min,
+      max,
+      from,
+      mins,
+      desc: desc.trim(),
+      short: short.trim(),
+      kw: [...kw],
+      ...(details.bgg === undefined
+        ? {}
+        : picked?.rpg
+          ? { rpg: picked.bggId, bgg: undefined }
+          : { bgg: picked?.bggId }),
+      ...('arriving' in edits ? { arriving } : {}),
+      ...('awards' in edits ? { awards: [...theirs, ...awards.map((a) => ({ ...a, own: true }))] } : {}),
+    });
+    setSavedPick(picked);
+    setArt(null);
+  };
+
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
+    if (!editing && place === target.place) return onClose();
     setBusy(true);
     setError(null);
-    const dateChanged = arriving !== (isIsoDate(target.arriving) ? target.arriving : '');
-    const edited = await editGame({
-      id: target.id,
-      game: name.trim(),
-      details: {
-        // Only what the owner changed: sending the times as they were would rewrite an hours label ("1–8 hrs") as minutes.
-        ...(min !== target.min || max !== target.max ? { min, max } : {}),
-        ...(mins !== target.mins || from !== target.from ? { mins, from } : {}),
-        desc: desc.trim(),
-        ...(short.trim() !== target.short ? { short: short.trim() } : {}),
-        kw: [...kw],
-        ...(picked && (picked.rpg || picked.bggId !== target.bgg)
-          ? { bgg: picked.rpg ? `https://boardgamegeek.com/rpgitem/${picked.bggId}` : String(picked.bggId) }
-          : {}),
-        ...(art ? { art } : {}),
-      },
-      // An arriving game keeps its date unless changed; moves carry theirs.
-      ...(target.place === 'arriving' && dateChanged ? { arriving } : {}),
-      ...(sameAwards(awards, savedAwards) ? {} : { awards }),
-    });
-    if (!edited.ok) {
-      setBusy(false);
-      setError(edited.error);
-      return;
+    if (editing) {
+      const edited = await editGame({ id: target.id, ...edits });
+      if (!edited.ok) {
+        setBusy(false);
+        setError(edited.error);
+        return;
+      }
     }
     if (place !== target.place) {
       const moved = await moveGame(target.id, place === 'owned' ? 'owned' : 'arriving', {
@@ -151,8 +188,9 @@ export default function EditGameSheet({ target, onClose }: Props) {
       });
       if (!moved.ok) {
         // The edit is saved; the move is what was refused.
+        if (editing) rebase();
         setBusy(false);
-        setError(`Saved, but it didn't move: ${moved.error}`);
+        setError(editing ? `Saved, but it didn't move: ${moved.error}` : `It didn't move: ${moved.error}`);
         reload();
         return;
       }
@@ -356,7 +394,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
             <DescriptionsRow
               target={target}
               onPublished={reload}
-              onShort={(line) => setShort((cur) => (cur.trim() === target.short ? line : cur))}
+              onShort={(line) => setShort((cur) => (cur.trim() === opened.short ? line : cur))}
             />
             <RulebookRow target={target} />
             {target.place !== 'wanted' && <ToolIdeasRow target={target} />}
