@@ -77,6 +77,27 @@ describe('the saved game', () => {
   });
 });
 
+describe('the turn rows’ icons', () => {
+  const pictures = () => [...document.querySelectorAll('[data-picture]')].map((e) => e.getAttribute('data-picture'));
+
+  it('are pictures where a row has one, and drawn glyphs where it has none', () => {
+    const rules = {
+      ...TEAM_GAMES.taboo,
+      kinds: [
+        { id: 'guessed', label: 'Guessed', note: '', points: 1, to: 'self' as const },
+        { id: 'other', label: 'Something else', note: '', points: 1, to: 'other' as const },
+      ],
+    };
+    render(
+      <MemoryRouter>
+        <TeamPad game="taboo" rules={rules} />
+      </MemoryRouter>,
+    );
+    press('Start');
+    expect(pictures()).toEqual(['card-stack']);
+  });
+});
+
 describe('the setup', () => {
   it('falls back to Team 1 and Team 2 for a name of spaces', () => {
     renderPad();

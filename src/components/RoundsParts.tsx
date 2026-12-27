@@ -79,7 +79,8 @@ export function Choice<T extends string | number>({
             aria-pressed={value === o.value}
             onClick={() => onChange(o.value)}
           >
-            <span className={o.tone} data-lint-input={o.tone ? true : undefined}>
+            {/* A player's own colour can't be read on the pressed chip's blue fill. */}
+            <span className={value === o.value ? undefined : o.tone} data-lint-input={o.tone ? true : undefined}>
               {o.name}
             </span>
           </button>

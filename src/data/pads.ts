@@ -1,7 +1,9 @@
 /**
  * The one score pad's descriptions: what each game's players enter and how it adds up. Games with a
  * stored score sheet card are converted to one (`specFromSheet`), and the rest are written here.
- * EndPad draws them; utils/pad.ts adds them up. Scoring Rules still come from the approved cards.
+ * EndPad draws them; utils/pad.ts adds them up. A stored scoreboard card goes to the round pad with
+ * what its game asks beyond it (`specFromScoreboard`). Scoring Rules still come from the approved
+ * cards.
  */
 
 /** The tints an icon can take: theme colours (PadIcon.tsx draws them). */
@@ -35,9 +37,14 @@ type PadGlyph =
 /** A square of the game's cover: left and top edges and side, as fractions of the cover's side. */
 type Crop = readonly [x: number, y: number, side: number];
 
+/** The pictures a row can show (components/scorePictures.ts has their files). */
+export type PictureName = 'plus1' | 'plus3' | 'minus1' | 'no-stick' | 'card-stack' | 'squeaker' | 'carol-bear';
+
 export interface PadIcon {
   glyph: PadGlyph;
   tint: PadTint;
+  /** Drawn in the glyph's place. */
+  picture?: PictureName;
   /** Drawn in the glyph's place while the cover is the one this was cut from (`PadSpec.cover`). */
   crop?: Crop;
 }
@@ -367,6 +374,18 @@ export const CATAN_CITIES_AND_KNIGHTS: LiveSpec = {
   ],
 };
 
+/** The pictures of the team games' turn rows, by each row's label. */
+export const TEAM_PICTURES: Readonly<Record<string, Readonly<Record<string, PictureName>>>> = {
+  taboo: { Guessed: 'card-stack', 'Squeaked or skipped': 'squeaker' },
+  'poetry-for-neanderthals': {
+    '1-point word': 'plus1',
+    '3-point phrase': 'plus3',
+    'Skipped card': 'minus1',
+    'Broken rule': 'no-stick',
+  },
+  'caroling-charades': { 'Carols guessed': 'carol-bear' },
+};
+
 /** The icons of the stored sheet cards whose games have them, by each row's label. */
 const SHEET_ICONS: Readonly<Record<string, { cover?: string; icons: Readonly<Record<string, PadIcon>> }>> = {
   suspicion: {
@@ -418,4 +437,51 @@ export function specFromSheet(card: SheetCardRows, key: string): PadSpec {
       };
     }),
   };
+}
+
+/** A player to name for a round, in a game where rounds are won rather than counted. */
+export interface RoundPick {
+  id: string;
+  /** The question its players answer: "Who won the round?" */
+  label: string;
+  /** What being named is worth. Each of a game's picks is worth a different number. */
+  points: number;
+  /** Asked only with this many players or more (dnup has no second place for two). */
+  from?: number;
+}
+
+/** What a game's rounds ask for beyond what its stored card says. */
+interface RoundExtras {
+  /** A round is entered by naming its players, in place of typing every score. */
+  picks?: readonly RoundPick[];
+  /** A round asks who went out, and that player scores what the others are left holding. */
+  wentOut?: boolean;
+}
+
+/**
+ * The games whose stored scoreboard card asks for more typing than the game needs, by card key.
+ * The card still says how the game ends and who wins.
+ */
+const ROUND_PADS: Readonly<Record<string, RoundExtras>> = {
+  'cards-against-humanity': {
+    picks: [{ id: 'won', label: 'Who won the black card?', points: 1 }],
+    wentOut: false,
+  },
+  'for-the-girls': { picks: [{ id: 'won', label: 'Who won the round?', points: 1 }], wentOut: false },
+  dnup: {
+    picks: [
+      { id: 'first', label: 'Who went out first?', points: 2 },
+      { id: 'second', label: 'Who went out second?', points: 1, from: 3 },
+    ],
+    wentOut: false,
+  },
+  'card-deck.crazy-eights': { wentOut: true },
+};
+
+/** The card a game, or the game inside it, is known by: its saved score and its round's extras. */
+export const cardKeyOf = (slug: string, part: string | undefined) => (part ? `${slug}.${part}` : slug);
+
+/** A stored scoreboard card as a round pad's description, with what its game asks for beyond it. */
+export function specFromScoreboard<Card extends object>(card: Card, key: string): Card & RoundExtras {
+  return { ...card, ...ROUND_PADS[key] };
 }

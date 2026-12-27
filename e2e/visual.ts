@@ -18,6 +18,7 @@ import {
   CUSTOM,
   GAMES_ACROSS,
   GAMES_ADJUSTED,
+  GAMES_WHO_WON,
   HOWTO,
   HOWTO_LAID_OUT,
   NONE,
@@ -138,6 +139,24 @@ async function openLoveLetter(page: Page, taps: string[]): Promise<void> {
     await page.getByLabel(`Player ${i + 1} name`).fill(name);
   await page.getByRole('button', { name: 'Start' }).click();
   for (const tap of taps) await page.getByRole('button', { name: tap }).click();
+}
+
+/** Cards Against Humanity for four, a round in and the next winner picked, with End game under them. */
+async function openWhoWon(page: Page): Promise<void> {
+  await stubOperation(page, 'Games', () => GAMES_WHO_WON);
+  await page.goto('/score/cards-against-humanity');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // No setup card, so it opens on two.
+  await page.getByRole('button', { name: 'Add player' }).click();
+  await page.getByRole('button', { name: 'Add player' }).click();
+  for (const [i, name] of ['Ana', 'Ben', 'Cy', 'Di'].entries())
+    await page.getByLabel(`Player ${i + 1} name`).fill(name);
+  await page.getByRole('button', { name: 'Start' }).click();
+  const won = page.getByRole('group', { name: 'Who won the black card?' });
+  await won.getByRole('button', { name: 'Ben' }).click();
+  await page.getByRole('button', { name: 'Add round 1' }).click();
+  await won.getByRole('button', { name: 'Cy' }).click();
+  await expect(page.getByRole('button', { name: 'End game' })).toBeVisible();
 }
 
 /** The owner on a score pad (#627): her browser and session, LogPlay answering `logged`, the clock held. */
@@ -1816,6 +1835,7 @@ group('MORE', [
       await expect(page.getByRole('status')).toContainText('Player 1 Is So-So At Make Words');
     },
   },
+  { name: 'score-who-won', open: openWhoWon },
   {
     name: 'score-hearts',
     open: async (page) => {

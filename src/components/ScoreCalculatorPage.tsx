@@ -6,6 +6,7 @@ import { usePadPlayers } from '../hooks/usePadPlayers';
 import { useScoringLines } from '../hooks/useScoringLines';
 import { scorePadFor, type ScorePad, HEAD_STARTS } from '../data/scoreCalculators';
 import { CAMPAIGN_GAMES } from '../data/campaignSheet';
+import { cardKeyOf, specFromScoreboard } from '../data/pads';
 import { findGame, opensScorePad } from '../utils/subPages';
 import NotFoundPage from './NotFoundPage';
 import ScorePadFrame from './ScorePadFrame';
@@ -99,7 +100,7 @@ export default function ScoreCalculatorPage() {
           key={`${slug}/${part}`}
           slug={slug}
           part={part}
-          rules={stored}
+          rules={specFromScoreboard(stored, cardKeyOf(slug, part))}
           seats={seats}
           startCount={startCount}
           ruleLines={ruleLines}

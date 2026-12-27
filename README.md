@@ -24,7 +24,8 @@ It installs on a phone and works offline.
   - 7 Wonders with its full scoring model, the quadratic science formula included;
   - Ticket to Ride (US and Europe);
   - Dominion with Intrigue's Victory cards;
-  - round-by-round scores for Uno, Rummy, Hearts, Golf, Spades and Euchre.
+  - round-by-round scores for Uno, Rummy, Hearts, Golf, Spades and Euchre;
+  - one tap for who won the round, in the party games.
 - **Bananagrams word checker**, backed by a bundled word list with a public dictionary for meanings
   and newer words.
 - **A wishlist friends can vote on and add to.** Anyone can suggest a game. The owner gets an email
