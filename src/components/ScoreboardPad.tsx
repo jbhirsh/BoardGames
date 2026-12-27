@@ -7,6 +7,7 @@ import {
   boardStanding,
   boardTarget,
   handIssue,
+  isBlankBoard,
   moonScores,
   moonShooter,
   readBoardSave,
@@ -69,19 +70,16 @@ export default function ScoreboardPad({
     } catch {
       // Unreadable text: a fresh game.
     }
-    return { names: Array.from({ length: startCount }, (_, i) => `Player ${i + 1}`), rounds: [], started: false };
+    const names = Array.from({ length: startCount }, (_, i) => `Player ${i + 1}`);
+    return { names, rounds: [], started: false };
   });
   const [names, setNames] = useState(initial.names);
   const [rounds, setRounds] = useState<number[][]>(initial.rounds);
   const [started, setStarted] = useState(initial.started);
   const blank = (count: number) => ({ boxes: Array<string>(count).fill(''), out: null as number | null, moon: -1 });
-  const [draft, setDraft] = useState(() => blank(initial.names.length));
+  const [draft, setDraft] = useState(() => initial.draft ?? blank(initial.names.length));
   const formId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    storage.set(key, JSON.stringify({ names, rounds, started }));
-  }, [storage, key, names, rounds, started]);
 
   const players = names.length;
   const shown = names.map((n, i) => n.trim() || `Player ${i + 1}`);
@@ -91,6 +89,7 @@ export default function ScoreboardPad({
   const {
     editing,
     said,
+    typed: kept,
     cancel,
     remove,
     save: saveRound,
@@ -103,8 +102,10 @@ export default function ScoreboardPad({
     rounds,
     setRounds,
     setStarted,
+    draft,
     setDraft,
     emptyDraft: () => blank(players),
+    isBlank: isBlankBoard,
     draftOf: (round: number[]) => {
       const shooter = rules.handTotal?.moon ? moonShooter(round, rules.handTotal.points) : null;
       return {
@@ -114,6 +115,11 @@ export default function ScoreboardPad({
       };
     },
   });
+
+  useEffect(() => {
+    const form = isBlankBoard(kept) ? undefined : kept;
+    storage.set(key, JSON.stringify({ names, rounds, started, draft: form }));
+  }, [storage, key, names, rounds, started, kept]);
 
   useEffect(() => {
     if (editing === null) return;

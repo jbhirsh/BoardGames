@@ -7,7 +7,7 @@ type Ask = (a: { title: string; body?: string; yes: string; run: () => void }) =
 
 /**
  * A round pad's actions: save, `edit`, `undoRound`, Cancel, Delete (asks), New game (asks; new
- * play), with screen reader lines. `editing` is the fixed round or null.
+ * play), with screen reader lines. `editing` is the fixed round or null. `typed` is the unsaved round, kept through a fix.
  */
 export function useRoundEditing<Round, Draft>({
   ask,
@@ -15,8 +15,10 @@ export function useRoundEditing<Round, Draft>({
   rounds,
   setRounds,
   setStarted,
+  draft,
   setDraft,
   emptyDraft,
+  isBlank,
   draftOf,
 }: {
   ask: Ask;
@@ -25,19 +27,31 @@ export function useRoundEditing<Round, Draft>({
   setRounds: Dispatch<SetStateAction<Round[]>>;
   /** New game goes back to the players' setup. */
   setStarted: (started: boolean) => void;
+  draft: Draft;
   setDraft: (draft: Draft) => void;
   emptyDraft: () => Draft;
+  /** Whether nothing has been put in the form, so nothing is lost by replacing it. */
+  isBlank: (draft: Draft) => boolean;
   draftOf: (round: Round) => Draft;
 }) {
   const [editing, setEditing] = useState<number | null>(null);
   const [said, setSaid] = useState('');
   const newPlay = useNewPlay();
+  // The new round's form, while the form holds an older round being fixed.
+  const [aside, setAside] = useState<Draft | null>(null);
 
-  const clearDraft = () => setDraft(emptyDraft());
+  const clearDraft = () => {
+    setAside(null);
+    setDraft(emptyDraft());
+  };
+  const giveBack = () => {
+    setDraft(aside ?? emptyDraft());
+    setAside(null);
+  };
 
   function cancel() {
     setEditing(null);
-    clearDraft();
+    giveBack();
     setSaid('');
   }
 
@@ -51,7 +65,7 @@ export function useRoundEditing<Round, Draft>({
         setRounds((prev) => prev.filter((_, i) => i !== at));
         setSaid(`${roundName(at)} deleted.`);
         setEditing(null);
-        clearDraft();
+        giveBack();
       },
     });
   }
@@ -61,13 +75,15 @@ export function useRoundEditing<Round, Draft>({
     unlockSound();
     const at = editing ?? rounds.length;
     setRounds((prev) => (editing === null ? [...prev, made] : prev.map((r, i) => (i === editing ? made : r))));
-    clearDraft();
+    if (editing === null) clearDraft();
+    else giveBack();
     setEditing(null);
     setSaid(`${roundName(at)} ${editing === null ? 'added' : 'saved'}.`);
   }
 
   /** Loads round `i` into the form to fix. */
   function edit(i: number) {
+    if (editing === null) setAside(draft);
     setEditing(i);
     setDraft(draftOf(rounds[i]!));
     setSaid(`Editing ${roundName(i).toLowerCase()}.`);
@@ -93,12 +109,27 @@ export function useRoundEditing<Round, Draft>({
       });
   }
 
-  /** Takes the last round back into the form, to change and add again. */
+  /**
+   * Takes the last round back into the form, to change and add again. The form is replaced, so anything in it
+   * (another round taken back, say) is asked about first.
+   */
   function undoRound() {
-    setDraft(draftOf(rounds.at(-1)!));
-    setRounds((prev) => prev.slice(0, -1));
-    setSaid(`${roundName(rounds.length - 1)} taken back.`);
+    const back = () => {
+      setDraft(draftOf(rounds.at(-1)!));
+      setRounds((prev) => prev.slice(0, -1));
+      setSaid(`${roundName(rounds.length - 1)} taken back.`);
+    };
+    if (isBlank(draft)) back();
+    else
+      ask({
+        title: `Undo ${roundName(rounds.length - 1).toLowerCase()}?`,
+        body: 'The scores in the form are cleared.',
+        yes: 'Replace',
+        run: back,
+      });
   }
 
-  return { editing, said, cancel, remove, save, edit, newGame, undoRound };
+  const typed = editing === null ? draft : aside!;
+
+  return { editing, said, typed, cancel, remove, save, edit, newGame, undoRound };
 }
