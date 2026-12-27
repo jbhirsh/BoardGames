@@ -829,7 +829,7 @@ describe('editGame, moving a game to another BoardGameGeek entry', () => {
     });
   });
 
-  it("replaces the art and year with nothing when the new entry has none, not the old edition's", async () => {
+  it('keeps the picture and blanks the year when the new entry has neither', async () => {
     const bare = Object.fromEntries(
       Object.entries(CONTAINER).filter(([key]) => key !== 'img' && key !== 'year'),
     ) as unknown as Found;
@@ -837,7 +837,7 @@ describe('editGame, moving a game to another BoardGameGeek entry', () => {
       id: 'seti',
       details: { bgg: '453740' },
     });
-    expect(edited).toMatchObject({ bggId: 453740, image: null, year: null });
+    expect(edited).toMatchObject({ bggId: 453740, image: '/images/wishlist/seti.jpg', year: null });
   });
 
   it('counts a stored description with stray whitespace as unchanged when the form sends it back', async () => {

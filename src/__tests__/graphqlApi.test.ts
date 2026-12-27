@@ -273,6 +273,52 @@ describe('the response around every answer', () => {
 });
 
 describe('the games query', () => {
+  // An imported collection game's image: the site's own file, not one a wishlist row may hold.
+  const SHELF = curated({
+    status: 'owned',
+    short: 'Find aliens.',
+    collectionGroup: 'strat',
+    image: '/images/seti.webp',
+  });
+  const SHELF_QUERY = 'query Games { games { collection { id image } } }';
+
+  it('still lists the shelf after a match with no picture, keeping the old image', async () => {
+    const api = api$((d) => ({
+      suggestions: {
+        ...d.suggestions,
+        lookupById: async () => ({
+          outcome: 'found' as const,
+          details: {
+            bggId: 453740,
+            name: 'SETI',
+            min: 1,
+            max: 4,
+            mins: 160,
+            desc: '',
+            kw: [],
+            categories: [],
+            mechanics: [],
+            section: 'strategy' as const,
+          },
+        }),
+      },
+    }));
+    await seed(await api.db(), { gameRows: [SHELF] });
+    const edit = await api.run('mutation { editGame(id: "seti", details: { bgg: "453740" }) { id } }', {}, OWNER);
+    expect(edit.errors).toEqual([]);
+    const { data, errors } = await api.run(SHELF_QUERY);
+    expect(errors).toEqual([]);
+    expect(data).toEqual({ games: { collection: [{ id: 'seti', image: '/images/seti.webp' }] } });
+  });
+
+  it('still lists the shelf when a row has no image', async () => {
+    const api = api$();
+    await seed(await api.db(), { gameRows: [{ ...SHELF, image: null }] });
+    const { data, errors } = await api.run(SHELF_QUERY);
+    expect(errors).toEqual([]);
+    expect(data).toEqual({ games: { collection: [{ id: 'seti', image: '' }] } });
+  });
+
   it('answers anyone over GET with the CSRF header, the same whether or not the owner is signed in', async () => {
     const api = api$();
     await seed(await api.db(), { gameRows: [curated(), curated({ id: 'gone', name: 'Gone', status: 'removed' })] });
