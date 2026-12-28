@@ -6,18 +6,9 @@ import { ScoreIcon } from './ScoreIcons';
 const tintClass: Readonly<Record<PadTint, string>> = {
   blue: 'text-blue',
   green: 'text-ok-fg',
-  gold: 'text-award-fg',
   red: 'text-error-fg',
-  orange: 'text-warn-fg',
-  purple: 'text-version-fg',
   gray: 'text-text3',
 };
-
-/** A cover's square, as a background: its size and place as percentages of the box it fills. */
-const cropClass =
-  'block size-7 flex-none rounded-control border border-border bg-(image:--cover) bg-size-(--crop-size) bg-position-(--crop-at) bg-no-repeat';
-
-const percent = (n: number) => `${(n * 100).toFixed(2)}%`;
 
 /** A picture from the library, or its dark page's version. Its space is held while there is none to draw. */
 function PadPicture({ name }: { name: string }) {
@@ -49,20 +40,8 @@ export function TrainCars({ count }: { count: number }) {
   );
 }
 
-/**
- * A pad row's icon: its picture, or the game's own cover, cut to the crop. A cover whose file name
- * has another hash than `cover` gets the drawn glyph.
- */
-export default function PadIcon({ icon, art, cover }: { icon: Icon; art?: string; cover?: string }) {
+/** A pad row's icon: its picture, or a drawn glyph in its tint. */
+export default function PadIcon({ icon }: { icon: Icon }) {
   if ('picture' in icon) return <PadPicture name={icon.picture} />;
-  const { crop } = icon;
-  if (!crop || !art || !cover || !art.includes(cover))
-    return <ScoreIcon kind={icon.glyph} className={`size-5 ${tintClass[icon.tint]}`} />;
-  const [x, y, side] = crop;
-  const style = {
-    '--cover': `url("${art}")`,
-    '--crop-size': percent(1 / side),
-    '--crop-at': `${percent(x / (1 - side))} ${percent(y / (1 - side))}`,
-  } as CSSProperties;
-  return <span className={cropClass} style={style} aria-hidden="true" data-crop />;
+  return <ScoreIcon kind={icon.glyph} className={`size-5 ${tintClass[icon.tint]}`} />;
 }

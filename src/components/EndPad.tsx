@@ -55,7 +55,6 @@ export default function EndPad({
   ruleLines,
   slug,
   part,
-  art,
   preview = false,
 }: {
   spec: PadSpec & Partial<Pick<CodedPadSpec, 'options' | 'tied'>>;
@@ -65,8 +64,6 @@ export default function EndPad({
   ruleLines: (players: number) => readonly RuleLine[];
   slug: string;
   part?: string;
-  /** The game's cover, for the rows' crops. */
-  art?: string;
   /** The review sheet's sample, in a pop-up. */
   preview?: boolean;
 }) {
@@ -160,8 +157,6 @@ export default function EndPad({
         seats={table}
         unit={unit}
         rules={{ ...rules, lines: rowLines }}
-        art={art}
-        cover={spec.cover}
         open={open}
         onOpen={(square) => {
           setOpen(square);

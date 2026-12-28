@@ -7,24 +7,13 @@
  */
 
 /** The tints an icon can take: theme colours (PadIcon.tsx draws them). */
-export type PadTint = 'blue' | 'green' | 'gold' | 'red' | 'orange' | 'purple' | 'gray';
+export type PadTint = 'blue' | 'green' | 'red' | 'gray';
 
 /** The drawn icons a row can take (ScoreIcons.tsx draws every one). */
-type PadGlyph =
-  'military' | 'gem' | 'mask' | 'cards' | 'battle' | 'bruise' | 'star' | 'skull' | 'person' | 'coin' | 'road';
-
-/** A square of the game's cover: left and top edges and side, as fractions of the cover's side. */
-type Crop = readonly [x: number, y: number, side: number];
+type PadGlyph = 'military' | 'cards' | 'star' | 'skull' | 'person' | 'coin' | 'road';
 
 /** A row's picture, by its name in the database (score_pictures), or a glyph in its tint. */
-export type PadIcon =
-  | { picture: string }
-  | {
-      glyph: PadGlyph;
-      tint: PadTint;
-      /** Drawn in the glyph's place while the cover is the one this was cut from (`PadSpec.cover`). */
-      crop?: Crop;
-    };
+export type PadIcon = { picture: string } | { glyph: PadGlyph; tint: PadTint };
 
 /**
  * How a row's square is filled in. `tick`: any players may have it. `holder`: one player at a time.
@@ -102,8 +91,6 @@ export interface PadSpec {
   fields: readonly PadField[];
   /** What breaks a tie on the total, in order. */
   ties?: readonly PadTie[];
-  /** The hash in the cover's file name that the fields' crops were cut from. */
-  cover?: string;
   /** What the points are called: "VP", or "$", which goes before the number. Read from the rules when absent. */
   unit?: string;
 }
@@ -276,6 +263,7 @@ export const TACO_VS_BURRITO: CodedPadSpec = {
       note: 'Tap each card’s points',
       input: 'tickets',
       cards: '+',
+      icon: { picture: 'tv-meal' },
     },
     {
       id: 'aches',
@@ -283,6 +271,7 @@ export const TACO_VS_BURRITO: CodedPadSpec = {
       note: 'Tap each card’s points',
       input: 'tickets',
       cards: '-',
+      icon: { picture: 'tv-ache' },
     },
     {
       id: 'sauce',
@@ -292,6 +281,7 @@ export const TACO_VS_BURRITO: CodedPadSpec = {
       input: 'count',
       max: 2,
       doubles: ['ingredients', 'aches'],
+      icon: { picture: 'tv-sauce' },
     },
   ],
 };
@@ -466,7 +456,7 @@ export const DOMINION: CodedPadSpec = {
       points: { each: 0 },
       max: 999,
       counted: true,
-      icon: { glyph: 'cards', tint: 'gray' },
+      icon: { picture: 'do-deck' },
       when: 'gardens',
     },
   ],
@@ -678,52 +668,143 @@ export const TEAM_PICTURES: Readonly<Record<string, Readonly<Record<string, stri
   'caroling-charades': { 'Carols guessed': 'carol-bear' },
 };
 
-/** The icons of the stored sheet cards whose games have them, by each row's label. */
-export const SHEET_ICONS: Readonly<Record<string, { cover?: string; icons: Readonly<Record<string, PadIcon>> }>> = {
-  suspicion: {
-    cover: '6be63ef29855',
-    icons: {
-      'Complete gem sets': { glyph: 'gem', tint: 'orange', crop: [0.44, 0.83, 0.13] },
-      'Remaining single gems': { glyph: 'gem', tint: 'red', crop: [0.13, 0.49, 0.12] },
-      'Identities guessed correctly': { glyph: 'mask', tint: 'gray', crop: [0.02, 0.33, 0.2] },
-    },
-  },
-  'throw-throw-burrito': {
-    cover: '594bd5712185',
-    icons: {
-      'Normal card sets': { glyph: 'cards', tint: 'blue', crop: [0.47, 0.42, 0.18] },
-      'Battle card sets': { glyph: 'battle', tint: 'orange', crop: [0.14, 0.41, 0.24] },
-      'Burrito Bruises': { glyph: 'bruise', tint: 'purple' },
-    },
-  },
+/** The pictures of the stored sheet cards' rows, by each row's label. */
+export const SHEET_PICTURES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   cascadia: {
-    icons: {
-      Bear: { picture: 'ca-bear' },
-      Elk: { picture: 'ca-elk' },
-      Salmon: { picture: 'ca-salmon' },
-      Hawk: { picture: 'ca-hawk' },
-      Fox: { picture: 'ca-fox' },
-      'Largest mountain corridor (tiles)': { picture: 'ca-mountain' },
-      'Largest forest corridor (tiles)': { picture: 'ca-forest' },
-      'Largest prairie corridor (tiles)': { picture: 'ca-prairie' },
-      'Largest wetland corridor (tiles)': { picture: 'ca-wetland' },
-      'Largest river corridor (tiles)': { picture: 'ca-river' },
-      'Habitat majority bonus points': { picture: 'ca-bonus' },
-      'Unused Nature Tokens': { picture: 'ca-token' },
-    },
+    Bear: 'ca-bear',
+    Elk: 'ca-elk',
+    Salmon: 'ca-salmon',
+    Hawk: 'ca-hawk',
+    Fox: 'ca-fox',
+    'Largest mountain corridor (tiles)': 'ca-mountain',
+    'Largest forest corridor (tiles)': 'ca-forest',
+    'Largest prairie corridor (tiles)': 'ca-prairie',
+    'Largest wetland corridor (tiles)': 'ca-wetland',
+    'Largest river corridor (tiles)': 'ca-river',
+    'Habitat majority bonus points': 'ca-bonus',
+    'Unused Nature Tokens': 'ca-token',
   },
   harmonies: {
-    icons: {
-      Trees: { picture: 'ha-tree' },
-      Mountains: { picture: 'ha-mountain' },
-      Fields: { picture: 'ha-field' },
-      'Buildings with 3+ colors around': { picture: 'ha-building' },
-      'Water: river (A) or islands (B)': { picture: 'ha-water' },
-      'Animal cards': { picture: 'ha-animal' },
-      "Nature's Spirit card": { picture: 'ha-spirit' },
-    },
+    Trees: 'ha-tree',
+    Mountains: 'ha-mountain',
+    Fields: 'ha-field',
+    'Buildings with 3+ colors around': 'ha-building',
+    'Water: river (A) or islands (B)': 'ha-water',
+    'Animal cards': 'ha-animal',
+    "Nature's Spirit card": 'ha-spirit',
   },
-  'card-deck.go-fish': { icons: { Books: { glyph: 'cards', tint: 'blue' } } },
+  suspicion: {
+    'Complete gem sets': 'su-set',
+    'Remaining single gems': 'su-gem',
+    'Identities guessed correctly': 'su-guess',
+  },
+  'throw-throw-burrito': {
+    'Normal card sets': 'tb-normal',
+    'Battle card sets': 'tb-battle',
+    'Burrito Bruises': 'tb-bruise',
+  },
+  akropolis: {
+    'Houses (value × stars)': 'ak-house',
+    'Markets (value × stars)': 'ak-market',
+    'Barracks (value × stars)': 'ak-barracks',
+    'Temples (value × stars)': 'ak-temple',
+    'Gardens (value × stars)': 'ak-garden',
+    'Stones left': 'ak-stone',
+  },
+  'ark-nova': {
+    'Appeal after final scoring': 'an-appeal',
+    'Target Number (lowest appeal in area)': 'an-target',
+  },
+  container: {
+    'Cash in hand before final scoring': 'co-cash',
+    'Island containers value (after discard)': 'co-island',
+    'Containers on ship and in holding area': 'co-ship',
+    'Containers in harbor district': 'co-harbor',
+    'Outstanding loans': 'co-loan',
+  },
+  'clank-catacombs': {
+    'Artifact value': 'cl-artifact',
+    Gold: 'cl-gold',
+    'Mastery token': 'cl-mastery',
+    'Other tokens': 'cl-idol',
+    'Cards in deck, hand and discard': 'cl-cards',
+  },
+  'dominion-seaside': {
+    Estates: 'estate',
+    Duchies: 'duchy',
+    Provinces: 'province',
+    Islands: 'do-island',
+    Curses: 'curse',
+  },
+  'dominion-prosperity': {
+    Estates: 'estate',
+    Duchies: 'duchy',
+    Provinces: 'province',
+    Colonies: 'do-colony',
+    'VP tokens (total points)': 'do-token',
+    Curses: 'curse',
+  },
+  everdell: {
+    'Card base points': 'ev-card',
+    'Point tokens': 'ev-token',
+    'Purple Prosperity bonuses': 'ev-prosperity',
+    'Journey points': 'ev-journey',
+    'Event points': 'ev-event',
+  },
+  'forest-shuffle': {
+    Trees: 'fs-tree',
+    'Top and bottom dwellers': 'fs-topbottom',
+    'Left and right dwellers': 'fs-leftright',
+    'Cards in your cave': 'fs-cave',
+  },
+  seti: {
+    'Points on the scoring track': 'se-track',
+    'End-of-game scoring cards': 'se-cards',
+    'Gold scoring tiles': 'se-gold',
+    'Alien species scoring': 'se-alien',
+    'Uncompleted objectives (solo rival)': 'se-objective',
+  },
+  'survive-the-island': {
+    'Rescued treasure': 'sv-treasure',
+  },
+  'terraforming-mars': {
+    'Terraform rating (TR)': 'tm-rating',
+    'Awards, 1st place': 'tm-first',
+    'Awards, 2nd place': 'tm-second',
+    'Milestones claimed': 'tm-milestone',
+    'Your greenery tiles': 'tm-greenery',
+    'Greeneries next to your cities': 'tm-city',
+    'Card VPs': 'tm-card',
+  },
+  'the-castles-of-burgundy': {
+    'Victory point track (with 100 / 200 tile)': 'cb-track',
+    'Unsold goods tiles': 'cb-goods',
+    'Silverlings left': 'cb-silver',
+    'Worker tiles left': 'cb-worker',
+    'Yellow tile end-game points': 'cb-yellow',
+  },
+  wingspan: {
+    'Bird cards': 'wi-bird',
+    'Bonus cards': 'wi-bonus',
+    'End-of-round goals': 'wi-goal',
+    'Eggs on bird cards': 'wi-eggs',
+    'Food cached on bird cards': 'wi-food',
+    'Cards tucked under bird cards': 'wi-tucked',
+  },
+  wyrmspan: {
+    'Dragon Guild markers': 'wy-guild',
+    'Printed VP on visible dragons': 'wy-dragon',
+    'End game abilities on visible dragons': 'wy-ability',
+    Eggs: 'wy-egg',
+    'Cached resources': 'wy-cached',
+    'Tucked cards': 'wy-tucked',
+    'Public objectives': 'wy-objective',
+    'Remaining coins': 'wy-coin',
+    'Leftover resources and cards': 'wy-leftover',
+  },
+  'card-deck.go-fish': {
+    Books: 'gf-book',
+  },
 };
 
 /** A stored sheet's rows in a word or two, by label. The full label stays over the keys. */
@@ -742,6 +823,99 @@ const SHEET_SHORTS: Readonly<Record<string, Readonly<Record<string, string>>>> =
     'Water: river (A) or islands (B)': 'Water',
     'Animal cards': 'Animals',
     "Nature's Spirit card": 'Spirit',
+  },
+  suspicion: {
+    'Complete gem sets': 'Gem sets',
+    'Remaining single gems': 'Single gems',
+    'Identities guessed correctly': 'Guesses',
+  },
+  'throw-throw-burrito': {
+    'Normal card sets': 'Normal sets',
+    'Battle card sets': 'Battle sets',
+    'Burrito Bruises': 'Bruises',
+  },
+  akropolis: {
+    'Houses (value × stars)': 'Houses',
+    'Markets (value × stars)': 'Markets',
+    'Barracks (value × stars)': 'Barracks',
+    'Temples (value × stars)': 'Temples',
+    'Gardens (value × stars)': 'Gardens',
+    'Stones left': 'Stones',
+  },
+  'ark-nova': {
+    'Appeal after final scoring': 'Appeal',
+    'Target Number (lowest appeal in area)': 'Target',
+  },
+  container: {
+    'Cash in hand before final scoring': 'Cash',
+    'Island containers value (after discard)': 'Island',
+    'Containers on ship and in holding area': 'Ship',
+    'Containers in harbor district': 'Harbor',
+    'Outstanding loans': 'Loans',
+  },
+  'clank-catacombs': {
+    'Artifact value': 'Artifact',
+    'Mastery token': 'Mastery',
+    'Other tokens': 'Tokens',
+    'Cards in deck, hand and discard': 'Cards',
+  },
+  'dominion-prosperity': {
+    'VP tokens (total points)': 'VP tokens',
+  },
+  everdell: {
+    'Card base points': 'Cards',
+    'Point tokens': 'Tokens',
+    'Purple Prosperity bonuses': 'Prosperity',
+    'Journey points': 'Journeys',
+    'Event points': 'Events',
+  },
+  'forest-shuffle': {
+    'Top and bottom dwellers': 'Top and bottom',
+    'Left and right dwellers': 'Left and right',
+    'Cards in your cave': 'Cave',
+  },
+  seti: {
+    'Points on the scoring track': 'Track',
+    'End-of-game scoring cards': 'Cards',
+    'Gold scoring tiles': 'Gold tiles',
+    'Alien species scoring': 'Aliens',
+    'Uncompleted objectives (solo rival)': 'Objectives',
+  },
+  'survive-the-island': {
+    'Rescued treasure': 'Treasure',
+  },
+  'terraforming-mars': {
+    'Terraform rating (TR)': 'Rating',
+    'Awards, 1st place': '1st place',
+    'Awards, 2nd place': '2nd place',
+    'Milestones claimed': 'Milestones',
+    'Your greenery tiles': 'Greenery',
+    'Greeneries next to your cities': 'Cities',
+    'Card VPs': 'Cards',
+  },
+  'the-castles-of-burgundy': {
+    'Victory point track (with 100 / 200 tile)': 'Track',
+    'Unsold goods tiles': 'Goods',
+    'Silverlings left': 'Silverlings',
+    'Worker tiles left': 'Workers',
+    'Yellow tile end-game points': 'Yellow tiles',
+  },
+  wingspan: {
+    'Bird cards': 'Birds',
+    'End-of-round goals': 'Round goals',
+    'Eggs on bird cards': 'Eggs',
+    'Food cached on bird cards': 'Food',
+    'Cards tucked under bird cards': 'Tucked',
+  },
+  wyrmspan: {
+    'Dragon Guild markers': 'Guild',
+    'Printed VP on visible dragons': 'Dragons',
+    'End game abilities on visible dragons': 'Abilities',
+    'Cached resources': 'Cached',
+    'Tucked cards': 'Tucked',
+    'Public objectives': 'Objectives',
+    'Remaining coins': 'Coins',
+    'Leftover resources and cards': 'Leftovers',
   },
 };
 
@@ -820,14 +994,12 @@ interface SheetCardRows {
 
 /** A stored score sheet card as a pad: its rows, rates and held boxes, with the game's icons. */
 export function specFromSheet(card: SheetCardRows, key: string): PadSpec {
-  const own = SHEET_ICONS[key];
   return {
     sides: 'players',
     best: card.direction,
     ...(SHEET_UNITS[key] && { unit: SHEET_UNITS[key] }),
-    ...(own?.cover === undefined ? {} : { cover: own.cover }),
     fields: card.categories.map((c) => {
-      const icon = own?.icons[c.label];
+      const picture = SHEET_PICTURES[key]?.[c.label];
       const short = SHEET_SHORTS[key]?.[c.label];
       const rule = SHEET_RULES[key]?.[c.label];
       const points = c.rate ? { each: c.rate.points, per: c.rate.count } : c.held === null ? null : { each: c.held };
@@ -837,7 +1009,7 @@ export function specFromSheet(card: SheetCardRows, key: string): PadSpec {
         input: c.held === null ? 'number' : 'holder',
         ...(points ? { points } : {}),
         ...(/\btrack\b/i.test(c.label) ? { track: true as const, note: TRACK_NOTE } : {}),
-        ...(icon ? { icon } : {}),
+        ...(picture ? { icon: { picture } } : {}),
         ...(short ? { short } : {}),
         ...(rule ? { rule } : {}),
       };

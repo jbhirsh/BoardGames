@@ -1,10 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import PadIcon from '../components/PadIcon';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
-import SheetPad from '../components/SheetPad';
-import { ARKHAM, AZUL, DOMINION, SEVEN_WONDERS, TICKET_TO_RIDE, specFromSheet } from '../data/pads';
+import { ARKHAM, AZUL, DOMINION, SEVEN_WONDERS, TICKET_TO_RIDE, TACO_VS_BURRITO, specFromSheet } from '../data/pads';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { COLLECTION } from './helpers/collection';
 import { cells, fill, heads, keys, rowNames, sheet, showResults, square, totals, winners } from './helpers/scoreSheet';
@@ -93,50 +91,29 @@ describe('the pad an address puts up', () => {
 });
 
 describe('a row’s icon', () => {
-  const label = 'Complete gem sets';
-  const card = {
-    type: 'sheet' as const,
-    direction: 'high' as const,
-    categories: [{ id: 'gems', label, rate: null, held: null, sources: [] }],
-  };
-  const { cover, fields } = specFromSheet(card, 'suspicion');
-  const icon = fields[0]!.icon!;
-  const art = `https://store.example/art/suspicion-${cover}.webp`;
-
-  it('is cut from the cover it was drawn on, and drawn otherwise', () => {
-    const { container, rerender } = render(<PadIcon icon={icon} art={art} cover={cover} />);
-    const crop = container.querySelector<HTMLElement>('[data-crop]')!;
-    expect(crop.style.getPropertyValue('--cover')).toBe(`url("${art}")`);
-    expect(crop.style.getPropertyValue('--crop-size')).toBe('769.23%');
-    for (const other of [
-      <PadIcon key="a" icon={icon} art="/art/suspicion-new.webp" cover={cover} />,
-      <PadIcon key="b" icon={icon} cover={cover} />,
-      <PadIcon key="c" icon={icon} art={art} />,
-      <PadIcon key="d" icon={{ glyph: 'coin', tint: 'gold' }} art={art} cover={cover} />,
-    ]) {
-      rerender(other);
-      expect(container.querySelector('[data-crop]')).toBeNull();
-      expect(container.querySelector('svg')).not.toBeNull();
-    }
-    expect(container.querySelector('svg')!.getAttribute('class')).toContain('text-award-fg');
-  });
-
-  it('is cut from the cover its sheet is given', () => {
-    render(
-      <MemoryRouter>
-        <SheetPad slug="suspicion" rules={card} seats={{ min: 2, max: 6 }} ruleLines={() => []} art={art} />
-      </MemoryRouter>,
-    );
-    startPad();
-    expect(sheet().querySelector('[data-crop]')).not.toBeNull();
-  });
-
   it.each([
     ['azul', AZUL],
     ['arkham-horror-remastered', ARKHAM],
+    ['taco-vs-burrito', TACO_VS_BURRITO],
   ])('is a picture on every row of %s', (slug, spec) => {
     show(`/score/${slug}`);
     expect(sheet().querySelectorAll('tbody th img')).toHaveLength(spec.fields.length);
+  });
+
+  it('is a stored sheet’s picture for the row’s label, with its short name', () => {
+    const card = {
+      direction: 'high' as const,
+      categories: ['Remaining coins', 'Something new'].map((label) => ({ id: label, label, rate: null, held: null })),
+    };
+    const icons = (key: string) => specFromSheet(card, key).fields.map((f) => [f.short, f.icon]);
+    expect(icons('wyrmspan')).toEqual([
+      ['Coins', { picture: 'wy-coin' }],
+      [undefined, undefined],
+    ]);
+    expect(icons('another-game')).toEqual([
+      [undefined, undefined],
+      [undefined, undefined],
+    ]);
   });
 });
 
@@ -268,6 +245,7 @@ describe('Dominion', () => {
       'Harem (Farm)': 'harem',
       Mill: 'mill',
       Nobles: 'nobles',
+      'Cards in your deck': 'do-deck',
     });
     expect(DOMINION.fields.at(-1)!.id).toBe('deck');
   });

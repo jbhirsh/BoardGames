@@ -15,7 +15,7 @@ const painting = SCORE_PICTURES.find((p) => p.name === 'gardens')!.image;
 describe('a picture that is safe to save and to answer', () => {
   it('is every one in the library', () => {
     const images = SCORE_PICTURES.flatMap((p) => [p.image, p.dark ?? p.image]);
-    expect(images.length).toBeGreaterThan(100);
+    expect(images.length).toBeGreaterThan(200);
     expect(images.filter((image) => !isSafePicture(image))).toEqual([]);
   });
 
@@ -90,10 +90,9 @@ describe('the pictures the page reads', () => {
     const coded = Object.values(pads)
       .filter((v): v is pads.CodedPadSpec => typeof v === 'object' && 'fields' in v)
       .flatMap((spec) => spec.fields.flatMap((f) => (f.icon && 'picture' in f.icon ? [f.icon.picture] : [])));
-    const sheets = Object.values(pads.SHEET_ICONS).flatMap((of) =>
-      Object.values(of.icons).flatMap((icon) => ('picture' in icon ? [icon.picture] : [])),
+    const stored = [pads.SHEET_PICTURES, pads.TEAM_PICTURES].flatMap((of) =>
+      Object.values(of).flatMap((rows) => Object.values(rows)),
     );
-    const stored = [...sheets, ...Object.values(pads.TEAM_PICTURES).flatMap((rows) => Object.values(rows))];
     expect(coded.length).toBeGreaterThan(20);
     expect([...coded, ...stored, 'train-car'].filter((name) => !library.has(name))).toEqual([]);
   });

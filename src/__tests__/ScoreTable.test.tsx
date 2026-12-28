@@ -13,7 +13,7 @@ import { cells, fill, heads, key, keys, press, sheet, square } from './helpers/s
 const PLAIN: PadField = { id: 'plain', label: 'Plain points', short: 'Plain', input: 'number' };
 const FIELDS: readonly PadField[] = [
   PLAIN,
-  { id: 'under', label: 'Under', input: 'number', negative: true, icon: { glyph: 'coin', tint: 'gold' } },
+  { id: 'under', label: 'Under', input: 'number', negative: true, icon: { glyph: 'star', tint: 'green' } },
   { id: 'few', label: 'Few', input: 'count', points: { each: 2 }, max: 3 },
   { id: 'tickets', label: 'Tickets', input: 'tickets', cars: 3 },
   { id: 'both', label: 'Both', input: 'set', points: { each: 7 }, set: ['plain', 'under'] },

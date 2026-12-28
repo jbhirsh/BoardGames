@@ -12,7 +12,6 @@ export default function SheetPad({
   rules,
   seats,
   ruleLines,
-  art,
   preview,
 }: {
   slug: string;
@@ -21,8 +20,6 @@ export default function SheetPad({
   rules: Sheet;
   seats: { min: number; max: number };
   ruleLines: (players: number) => readonly RuleLine[];
-  /** The game's cover, for the icons' crops. */
-  art?: string;
   /** The review sheet's sample, in a pop-up. */
   preview?: boolean;
 }) {
@@ -35,7 +32,6 @@ export default function SheetPad({
       ruleLines={ruleLines}
       slug={slug}
       part={part}
-      art={art}
       preview={preview}
     />
   );

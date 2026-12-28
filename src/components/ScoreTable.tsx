@@ -55,7 +55,7 @@ const FEW = 3;
 const PRESSABLE = 'a, button, input, summary, [data-testid="score-keys"]';
 
 /** A row's picture and its short name; a route's cars go under its name. */
-function RowName({ field, art, cover, opens }: { field: PadField; art?: string; cover?: string; opens: boolean }) {
+function RowName({ field, opens }: { field: PadField; opens: boolean }) {
   const name = (
     <span
       className={`min-w-0 text-[14px] leading-[calc(10/7)] font-medium wrap-break-word text-text ${opens ? 'underline decoration-text3 decoration-dotted underline-offset-4' : ''}`}
@@ -74,7 +74,7 @@ function RowName({ field, art, cover, opens }: { field: PadField; art?: string; 
     <span className="flex min-w-0 items-center gap-1">
       {field.icon && (
         <span className="grid size-7 flex-none place-items-center">
-          <PadIcon icon={field.icon} art={art} cover={cover} />
+          <PadIcon icon={field.icon} />
         </span>
       )}
       {name}
@@ -102,8 +102,6 @@ export default function ScoreTable({
   seats,
   unit,
   rules,
-  art,
-  cover,
   open,
   onOpen,
   onValue,
@@ -118,9 +116,6 @@ export default function ScoreTable({
   unit: string;
   /** The game's Scoring Rules, which each row's name opens its own lines of. */
   rules: { lines: readonly RuleLine[]; slug: string; part?: string };
-  /** The game's cover, for the rows' crops, and the hash they were cut from. */
-  art?: string;
-  cover?: string;
   /** The square being filled in. */
   open: Square | null;
   onOpen: (square: Square | null) => void;
@@ -323,10 +318,10 @@ export default function ScoreTable({
                       onClick={() => setAbout(f)}
                       className={`flex min-h-11 w-full cursor-pointer items-center rounded-control py-1 text-left ${ringClass}`}
                     >
-                      <RowName field={f} art={art} cover={cover} opens />
+                      <RowName field={f} opens />
                     </button>
                   ) : (
-                    <RowName field={f} art={art} cover={cover} opens={false} />
+                    <RowName field={f} opens={false} />
                   )}
                 </th>
                 {seats.map((s, i) => {
@@ -417,8 +412,6 @@ export default function ScoreTable({
           lines={own.get(about.id) ?? []}
           slug={rules.slug}
           part={rules.part}
-          art={art}
-          cover={cover}
           onClose={() => setAbout(null)}
         />
       )}
