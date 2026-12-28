@@ -457,4 +457,31 @@ describe('New game', () => {
     }
     expect(new Set(log.log.mock.calls.map(([p]) => p.id)).size).toBe(2);
   });
+
+  it('starts a new play too when the saved game it logged is gone', () => {
+    const log = fakeLog();
+    for (let i = 0; i < 2; i++) {
+      const { unmount } = render(withPadLog(pad(), log));
+      startPad();
+      fill('Towns', '1');
+      showResults();
+      unmount();
+      localStorage.removeItem(KEY);
+    }
+    expect(new Set(log.log.mock.calls.map(([p]) => p.id)).size).toBe(2);
+  });
+
+  it('keeps the play of a finished game that is opened again', () => {
+    const log = fakeLog();
+    const { unmount } = render(withPadLog(pad(), log));
+    startPad();
+    fill('Towns', '1');
+    showResults();
+    unmount();
+    render(withPadLog(pad(), log));
+    fill('Towns', '2');
+    showResults();
+    expect(log.log).toHaveBeenCalledTimes(1);
+    expect(log.edit.mock.calls.at(-1)?.[0].id).toBe(log.log.mock.calls[0]![0].id);
+  });
 });
