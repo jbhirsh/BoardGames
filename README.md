@@ -103,7 +103,7 @@ A sortable list view is also available:
   a day. A preview only shows its chat endpoint answers. Both get a votes query. A function that fails at load, a missing file or a revoked key then
   shows as a red check. This came from an incident in July 2026: the chat function crashed at load
   while passing every check before merge.
-- **Mutation testing guards the tests.** Each PR mutates the lines it changed, and a monthly sweep
+- **Mutation testing guards the tests.** Each PR mutates the lines it changed, and a weekly sweep
   covers everything, so a test weakened anywhere shows up.
 
 Working on it: [`CONTRIBUTING.md`](CONTRIBUTING.md).

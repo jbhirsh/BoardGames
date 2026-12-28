@@ -1,6 +1,7 @@
 # Mutation testing (StrykerJS) from jbhirsh/ci (mutation/action.yml); settings in
 # .github/ci.json's `mutation`. StrykerJS is required: keep the job name. PRs gate changed
-# lines on `break`; main pushes refresh the baseline.
+# lines on `break`. Nothing runs after a merge: the weekly sweep (mutation-sweep.yml) tests
+# everything and refreshes main's results.
 #
 # Mutated: src/utils, filter reducer, api/ and components. The StringLiteral mutator is off:
 # noisy in TSX and error text.
@@ -11,13 +12,11 @@ on:
   # which leaves the required check pending forever. A PR with nothing to
   # mutate skips Stryker's steps instead, and the job still reports.
   pull_request:
-  push:
-    branches: [main]
 
 # Queued, not cancelled: Stryker saves results only when a run ends. A waiting run then tests
 # only what changed; GitHub keeps one waiting run per group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || 'merge' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 env:

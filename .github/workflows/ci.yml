@@ -29,6 +29,8 @@ jobs:
   ci:
     name: Lint, Test, Build and Audit
     runs-on: ubuntu-latest
+    # Takes about 7 minutes, 10 at most. This cap only stops hangs.
+    timeout-minutes: 30
     # actions: read for the job summary.
     permissions:
       contents: read
