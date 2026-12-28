@@ -31,6 +31,7 @@
     "eval:cards": "node --env-file-if-exists=.env.local eval/cards/run.ts",
     "box-art": "node --env-file-if-exists=.env.local scripts/fetch-box-art.ts",
     "upload-files": "node --env-file-if-exists=.env.local scripts/upload-files.ts",
+    "score-pictures": "node --env-file-if-exists=.env.local scripts/score-pictures.ts",
     "index-files": "node --env-file-if-exists=.env.local scripts/index-files.ts",
     "pr-gif": "node scripts/gif.mjs",
     "rules-text": "node scripts/extract-rules-text.mjs",

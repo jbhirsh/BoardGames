@@ -1,6 +1,7 @@
 import seed from '../test-fixtures/game-room.fixture.json' with { type: 'json' };
 import { collectionGame, type AnsweredGame } from '../src/data/collection';
 import type { Game } from '../src/data/types';
+import { SCORE_PICTURES } from '../test-fixtures/scorePictures';
 import { artFile, artPath, rulebookFile, rulebookPath } from './fixtures/files';
 
 /**
@@ -126,6 +127,7 @@ export const GAMES_ANSWER = {
       honours: HONOURS[bggId] ?? [],
     })),
     collection: COLLECTION,
+    scorePictures: SCORE_PICTURES,
   },
 };
 

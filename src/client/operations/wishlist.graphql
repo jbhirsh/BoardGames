@@ -87,6 +87,12 @@ query Games {
       kind
       body
     }
+    scorePictures {
+      name
+      image
+      dark
+      framed
+    }
     collection {
       id
       status

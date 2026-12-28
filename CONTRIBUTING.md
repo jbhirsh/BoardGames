@@ -333,6 +333,14 @@ run it, then upload with `--replace` (see the warning below).
 
 The eval grades the text in the **preview** database: run it by hand after indexing new text there.
 
+### Adding or replacing a score sheet picture
+
+The pictures are in the database, not the store (`score_pictures`). Put the picture in
+`test-fixtures/score-pictures.json`, then run `npm run score-pictures -- preview`, and the same with
+`production`. Each run needs that database's `TURSO_URL` and `TURSO_TOKEN`. It adds what is missing
+and names a picture that differs. `--replace` takes the file's. It takes only plain SVG shapes or a
+WebP (`api/_lib/scorePicture.ts`), and refuses all of them if one is anything else.
+
 ### Adding or replacing a rulebook or box art
 
 Put a folder of files together:
