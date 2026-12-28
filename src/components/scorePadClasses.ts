@@ -70,8 +70,6 @@ export const quietButtonClass =
 /** A finished game's New game beside Undo: filled like nextClass, sharing the row. */
 export const finishedNewGameClass = `min-h-11 flex-1 cursor-pointer rounded-control bg-blue-fill px-4.5 py-2.5 text-[16px] font-semibold text-on-fill hover:not-disabled:brightness-108 ${focusOutlineClass}`;
 
-/** What the whole table shares, above the players: the map played, the Kingdom, the players' names. */
-export const setupClass = 'mb-3 flex min-w-0 flex-col gap-3 rounded-panel border border-border bg-surface p-4';
 /** A line of help. */
 export const hintClass = 'text-[14px] leading-normal text-text2';
 

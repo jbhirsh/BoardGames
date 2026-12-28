@@ -62,27 +62,22 @@ describe('the Dominion Kingdom scenario', () => {
     expect(heading.waitFor).toHaveBeenCalled();
   });
 
-  it('deals, sorts, shows both descriptions, picks a card, filters to it and clears, on the after side', async () => {
+  it('picks three, sorts, looks at one, takes it out and deals, on the after side', async () => {
     const { page, gif, taps, scrolled } = fakes('after');
     await scenario.play(page, gif);
     expect(scrolled).toEqual([String(/^Choose Kingdom cards/)]);
     expect(taps).toEqual([
       'Experienced',
       String(/^Choose Kingdom cards/),
-      'View',
-      'Icons',
-      'Deal 10',
-      String(/^Even costs/),
+      String(/^Bandit/),
+      String(/^Cellar/),
+      String(/^Chapel/),
       'Sort',
       'Cost, low to high',
-      'View',
-      'Descriptions',
-      'View',
-      'Icons + descriptions',
-      String(/^Cellar/),
-      'Show only chosen cards',
-      'Show only chosen cards',
-      'Clear choices',
+      'Look at Bandit',
+      'Remove',
+      'Deal 10',
+      String(/^Even costs/),
     ]);
   });
 

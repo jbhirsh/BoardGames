@@ -1,6 +1,8 @@
 import { Fragment, type ReactNode } from 'react';
 import { howtoLayout, type HowtoBlock } from '../utils/howtoLayout';
 import { runsOf, spoken } from '../data/lineMarks';
+import { isPictured } from '../context/cardPicturesValue';
+import { ListCredit, WithCard } from './CardPictures';
 
 interface Look {
   /** The line's bold words and headings stand out from its own colour; a ticked setup step's don't. */
@@ -45,6 +47,9 @@ function Words({ text, look }: { text: string; look: Look }) {
   });
 }
 
+/** The card each row is about, when every row is about one: a list of a game's cards. */
+const cardsOf = (names: readonly string[]) => (names.every(isPictured) ? names : []);
+
 /** A line's list under its first sentence: numbered steps, a table of labels, bullets, a small table or paragraphs. */
 function Block({ lead, block, look }: { lead: string; block: HowtoBlock; look: Look }) {
   const words = (text: string) => <Words text={text} look={look} />;
@@ -68,18 +73,29 @@ function Block({ lead, block, look }: { lead: string; block: HowtoBlock; look: L
         ))}
       </ul>
     );
-  if (block.kind === 'labels')
+  if (block.kind === 'labels') {
+    const cards = cardsOf(block.rows.map((r) => r.label));
     return (
-      <dl className="mt-1 grid grid-cols-[fit-content(55%)_minmax(0,1fr)]">
-        {block.rows.map((row, i) => (
-          <div key={i} className={`col-span-2 grid grid-cols-subgrid py-1.5 ${i > 0 ? 'border-t border-border' : ''}`}>
-            <dt className={`pr-3 ${look.strong}`}>{words(row.label)}</dt>
-            <dd>{words(row.text)}</dd>
-          </div>
-        ))}
-      </dl>
+      <>
+        <dl className="mt-1 grid grid-cols-[fit-content(55%)_minmax(0,1fr)]">
+          {block.rows.map((row, i) => (
+            <div
+              key={i}
+              className={`col-span-2 grid grid-cols-subgrid ${cards.length > 0 ? 'items-center' : ''} py-1.5 ${i > 0 ? 'border-t border-border' : ''}`}
+            >
+              <dt className={`pr-3 ${look.strong}`}>
+                <WithCard name={cards[i]}>{words(row.label)}</WithCard>
+              </dt>
+              <dd>{words(row.text)}</dd>
+            </div>
+          ))}
+        </dl>
+        {cards.length > 0 && <ListCredit />}
+      </>
     );
-  if (block.kind === 'table')
+  }
+  if (block.kind === 'table') {
+    const cards = cardsOf(block.rows.map((r) => r[0]!));
     return (
       <div className="mt-1 overflow-x-auto">
         <table aria-label={spoken(lead) || undefined} className="w-full border-collapse">
@@ -96,16 +112,18 @@ function Block({ lead, block, look }: { lead: string; block: HowtoBlock; look: L
             {block.rows.map((row, i) => (
               <tr key={i} className="border-t border-border">
                 {row.map((cell, j) => (
-                  <td key={j} className="py-1 pr-2 align-top">
-                    {words(cell)}
+                  <td key={j} className={`py-1 pr-2 ${cards.length > 0 ? 'align-middle' : 'align-top'}`}>
+                    <WithCard name={j === 0 ? cards[i] : undefined}>{words(cell)}</WithCard>
                   </td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
+        {cards.length > 0 && <ListCredit />}
       </div>
     );
+  }
   return block.items.map((item, i) => (
     <p key={i} className="mt-1">
       {words(item)}

@@ -64,6 +64,7 @@ import GameEnd from './GameEnd';
 import WordChecker from './WordChecker';
 import SetupCard from './SetupCard';
 import HowToPlay from './HowToPlay';
+import CardPictures from './CardPictures';
 import KingdomSheet from './KingdomSheet';
 import { FIRST_GAME, KINGDOM_SIZE, pickedIn, setsFor } from '../utils/kingdomCards';
 import { useKingdomPicks } from '../hooks/useKingdomPicks';
@@ -704,31 +705,33 @@ function RulesPageFor() {
             onTab={setHelperTab}
             tabs={{
               howto: howtoJson && (
-                <HowToPlay
-                  lines={howtoLinesOf(howtoJson, howtoPlayers, howtoExperiencedNow, game && cardBooks(game))}
-                  counts={howtoCounts}
-                  players={howtoPlayers}
-                  onPlayers={choosePlayers}
-                  tutorial={tutorial ? ytURL(tutorial) : undefined}
-                  levels={
-                    howtoHasLevels
-                      ? {
-                          experienced: howtoExperiencedNow,
-                          onChange: setup?.hasLevels ? setup.setExperienced : setHowtoExperienced,
-                        }
-                      : undefined
-                  }
-                  pdf={book.pdf}
-                  label={book.label}
-                  readerFailed={failed}
-                  onOpen={(c) =>
-                    navigate(rulebookPath(game.slug, book.part, c.page), {
-                      replace: true,
-                      state: { ...arrival, quote: c.quote, endPage: c.endPage },
-                      preventScrollReset: true,
-                    })
-                  }
-                />
+                <CardPictures game={game?.slug} long>
+                  <HowToPlay
+                    lines={howtoLinesOf(howtoJson, howtoPlayers, howtoExperiencedNow, game && cardBooks(game))}
+                    counts={howtoCounts}
+                    players={howtoPlayers}
+                    onPlayers={choosePlayers}
+                    tutorial={tutorial ? ytURL(tutorial) : undefined}
+                    levels={
+                      howtoHasLevels
+                        ? {
+                            experienced: howtoExperiencedNow,
+                            onChange: setup?.hasLevels ? setup.setExperienced : setHowtoExperienced,
+                          }
+                        : undefined
+                    }
+                    pdf={book.pdf}
+                    label={book.label}
+                    readerFailed={failed}
+                    onOpen={(c) =>
+                      navigate(rulebookPath(game.slug, book.part, c.page), {
+                        replace: true,
+                        state: { ...arrival, quote: c.quote, endPage: c.endPage },
+                        preventScrollReset: true,
+                      })
+                    }
+                  />
+                </CardPictures>
               ),
               setup: setupHere && (
                 <SetupCard

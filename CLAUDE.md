@@ -39,7 +39,8 @@ the module.
 - The word checker and the few score pads no card can draw stay code, by slug (`src/data/`).
 - The score sheets' pictures are rows in `score_pictures`, sent with the games query. Code and cards
   name one, and a name with no row shows no picture. `test-fixtures/score-pictures.json` is what the
-  tests draw from and what `npm run score-pictures` fills a database from.
+  tests draw from and what `npm run score-pictures` fills a database from. Dominion's card pictures
+  are rows there too (`kingdom/…`, `kingdom-card/…`), sent only by the `kingdomPictures` query.
 
 ## Traps that cross files
 

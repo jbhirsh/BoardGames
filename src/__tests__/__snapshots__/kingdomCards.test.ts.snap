@@ -1,0 +1,767 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Kingdom cards > say what they do: Artisan 1`] = `
+{
+  "bonus": 0,
+  "cost": 6,
+  "does": [
+    "Gain a card costing up to 5 coins into your hand",
+    "Put a card from your hand onto your deck",
+  ],
+  "name": "Artisan",
+  "scores": undefined,
+  "set": "base",
+  "title": "Artisan",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Bandit 1`] = `
+{
+  "bonus": 0,
+  "cost": 5,
+  "does": [
+    "Gain a Gold",
+    "Attack: other players trash a Silver card or a Gold card",
+  ],
+  "name": "Bandit",
+  "scores": undefined,
+  "set": "base",
+  "title": "Bandit",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Baron 1`] = `
+{
+  "bonus": 1,
+  "cost": 4,
+  "does": [
+    "+1 buy",
+    "Discard an Estate for 4 coins, or gain an Estate",
+  ],
+  "name": "Baron",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Baron",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Bridge 1`] = `
+{
+  "bonus": 2,
+  "cost": 4,
+  "does": [
+    "+1 buy, +1 coin",
+    "All cards cost 1 coin less this turn",
+  ],
+  "name": "Bridge",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Bridge",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Bureaucrat 1`] = `
+{
+  "bonus": 0,
+  "cost": 4,
+  "does": [
+    "Gain a Silver",
+    "Attack: other players put a Victory card on their deck",
+  ],
+  "name": "Bureaucrat",
+  "scores": undefined,
+  "set": "base",
+  "title": "Bureaucrat",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Cellar 1`] = `
+{
+  "bonus": 1,
+  "cost": 2,
+  "does": [
+    "+1 action",
+    "Discard X cards, gain X cards",
+  ],
+  "name": "Cellar",
+  "scores": undefined,
+  "set": "base",
+  "title": "Cellar",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Chapel 1`] = `
+{
+  "bonus": 0,
+  "cost": 2,
+  "does": [
+    "Trash up to 4 cards",
+  ],
+  "name": "Chapel",
+  "scores": undefined,
+  "set": "base",
+  "title": "Chapel",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Conspirator 1`] = `
+{
+  "bonus": 2,
+  "cost": 4,
+  "does": [
+    "+2 coins",
+    "If you played 3 or more Actions, draw a card and get an action",
+  ],
+  "name": "Conspirator",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Conspirator",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Council Room 1`] = `
+{
+  "bonus": 5,
+  "cost": 5,
+  "does": [
+    "+4 cards, +1 buy",
+    "Other players draw a card",
+  ],
+  "name": "Council Room",
+  "scores": undefined,
+  "set": "base",
+  "title": "Council Room",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Courtier 1`] = `
+{
+  "bonus": 5,
+  "cost": 5,
+  "does": [
+    "Up to 4: +1 action, +1 buy, +3 coins, gain a Gold",
+  ],
+  "name": "Courtier",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Courtier",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Courtyard 1`] = `
+{
+  "bonus": 3,
+  "cost": 2,
+  "does": [
+    "+3 cards",
+    "Put a card on your deck",
+  ],
+  "name": "Courtyard",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Courtyard",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Diplomat 1`] = `
+{
+  "bonus": 2,
+  "cost": 4,
+  "does": [
+    "+2 cards",
+    "If you have 5 or fewer cards left, get 2 actions",
+  ],
+  "name": "Diplomat",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Diplomat",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Duke 1`] = `
+{
+  "bonus": 0,
+  "cost": 5,
+  "does": [
+    "1 victory point per Duchy",
+  ],
+  "name": "Duke",
+  "scores": "duke",
+  "set": "intrigue",
+  "title": "Duke",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Festival 1`] = `
+{
+  "bonus": 5,
+  "cost": 5,
+  "does": [
+    "+2 actions, +1 buy, +2 coins",
+  ],
+  "name": "Festival",
+  "scores": undefined,
+  "set": "base",
+  "title": "Festival",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Gardens 1`] = `
+{
+  "bonus": 0,
+  "cost": 4,
+  "does": [
+    "1 victory point per 10 cards in your deck",
+  ],
+  "name": "Gardens",
+  "scores": "gardens",
+  "set": "base",
+  "title": "Gardens",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Harbinger 1`] = `
+{
+  "bonus": 2,
+  "cost": 3,
+  "does": [
+    "+1 card, +1 action",
+    "May put a discard on your deck",
+  ],
+  "name": "Harbinger",
+  "scores": undefined,
+  "set": "base",
+  "title": "Harbinger",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Harem (Farm) 1`] = `
+{
+  "bonus": 2,
+  "cost": 6,
+  "does": [
+    "+2 coins",
+    "2 victory points",
+  ],
+  "name": "Harem (Farm)",
+  "scores": "harem",
+  "set": "intrigue",
+  "title": "Farm",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Ironworks 1`] = `
+{
+  "bonus": 0,
+  "cost": 4,
+  "does": [
+    "Gain a card costing up to 4 coins",
+    "The bonus depends on its type",
+  ],
+  "name": "Ironworks",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Ironworks",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Laboratory 1`] = `
+{
+  "bonus": 3,
+  "cost": 5,
+  "does": [
+    "+2 cards, +1 action",
+  ],
+  "name": "Laboratory",
+  "scores": undefined,
+  "set": "base",
+  "title": "Laboratory",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Library 1`] = `
+{
+  "bonus": 0,
+  "cost": 5,
+  "does": [
+    "Draw until you have 7 cards",
+  ],
+  "name": "Library",
+  "scores": undefined,
+  "set": "base",
+  "title": "Library",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Lurker 1`] = `
+{
+  "bonus": 1,
+  "cost": 2,
+  "does": [
+    "+1 action",
+    "Trash an Action from the Supply, or gain an Action from the trash",
+  ],
+  "name": "Lurker",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Lurker",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Market 1`] = `
+{
+  "bonus": 4,
+  "cost": 5,
+  "does": [
+    "+1 card, +1 action, +1 buy",
+    "+1 coin",
+  ],
+  "name": "Market",
+  "scores": undefined,
+  "set": "base",
+  "title": "Market",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Masquerade 1`] = `
+{
+  "bonus": 2,
+  "cost": 3,
+  "does": [
+    "+2 cards",
+    "Everyone passes a card; you may trash one",
+  ],
+  "name": "Masquerade",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Masquerade",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Merchant 1`] = `
+{
+  "bonus": 2,
+  "cost": 3,
+  "does": [
+    "+1 card, +1 action",
+    "The first Silver you play gives 1 more coin",
+  ],
+  "name": "Merchant",
+  "scores": undefined,
+  "set": "base",
+  "title": "Merchant",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Militia 1`] = `
+{
+  "bonus": 2,
+  "cost": 4,
+  "does": [
+    "+2 coins",
+    "Attack: other players discard down to 3 cards",
+  ],
+  "name": "Militia",
+  "scores": undefined,
+  "set": "base",
+  "title": "Militia",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Mill 1`] = `
+{
+  "bonus": 2,
+  "cost": 4,
+  "does": [
+    "+1 card, +1 action",
+    "1 victory point",
+    "Discard 2 cards, gain 2 coins",
+  ],
+  "name": "Mill",
+  "scores": "mill",
+  "set": "intrigue",
+  "title": "Mill",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Mine 1`] = `
+{
+  "bonus": 0,
+  "cost": 5,
+  "does": [
+    "Trash a Copper card, gain a Silver card to your hand",
+    "Trash a Silver card, gain a Gold card to your hand",
+  ],
+  "name": "Mine",
+  "scores": undefined,
+  "set": "base",
+  "title": "Mine",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Mining Village 1`] = `
+{
+  "bonus": 3,
+  "cost": 4,
+  "does": [
+    "+1 card, +2 actions",
+    "May trash it for 2 coins",
+  ],
+  "name": "Mining Village",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Mining Village",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Minion 1`] = `
+{
+  "bonus": 3,
+  "cost": 5,
+  "does": [
+    "+1 action",
+    "Attack: +2 coins, or you and players with 5 or more cards discard their hands and draw 4 cards",
+  ],
+  "name": "Minion",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Minion",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Moat 1`] = `
+{
+  "bonus": 2,
+  "cost": 2,
+  "does": [
+    "+2 cards",
+    "Blocks Attacks",
+  ],
+  "name": "Moat",
+  "scores": undefined,
+  "set": "base",
+  "title": "Moat",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Moneylender 1`] = `
+{
+  "bonus": 0,
+  "cost": 4,
+  "does": [
+    "Trash a Copper for 3 coins",
+  ],
+  "name": "Moneylender",
+  "scores": undefined,
+  "set": "base",
+  "title": "Moneylender",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Nobles 1`] = `
+{
+  "bonus": 5,
+  "cost": 6,
+  "does": [
+    "+3 cards or +2 actions",
+    "2 victory points",
+  ],
+  "name": "Nobles",
+  "scores": "nobles",
+  "set": "intrigue",
+  "title": "Nobles",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Patrol 1`] = `
+{
+  "bonus": 3,
+  "cost": 5,
+  "does": [
+    "+3 cards",
+    "Reveal 4 cards; Victory and Curse cards go to your hand",
+  ],
+  "name": "Patrol",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Patrol",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Pawn 1`] = `
+{
+  "bonus": 4,
+  "cost": 2,
+  "does": [
+    "Any 2: +1 card, +1 action, +1 buy, +1 coin",
+  ],
+  "name": "Pawn",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Pawn",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Poacher 1`] = `
+{
+  "bonus": 3,
+  "cost": 4,
+  "does": [
+    "+1 card, +1 action, +1 coin",
+    "Discard a card per empty supply pile",
+  ],
+  "name": "Poacher",
+  "scores": undefined,
+  "set": "base",
+  "title": "Poacher",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Remodel 1`] = `
+{
+  "bonus": 0,
+  "cost": 4,
+  "does": [
+    "Trash a card, then gain a card costing up to 2 coins more",
+  ],
+  "name": "Remodel",
+  "scores": undefined,
+  "set": "base",
+  "title": "Remodel",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Replace 1`] = `
+{
+  "bonus": 0,
+  "cost": 5,
+  "does": [
+    "Trash a card, gain one costing up to 2 coins more",
+    "Attack: if you gained a Victory card, other players gain a Curse",
+  ],
+  "name": "Replace",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Replace",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Secret Passage 1`] = `
+{
+  "bonus": 3,
+  "cost": 4,
+  "does": [
+    "+2 cards, +1 action",
+    "Put a card from hand into your deck",
+  ],
+  "name": "Secret Passage",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Secret Passage",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Sentry 1`] = `
+{
+  "bonus": 2,
+  "cost": 5,
+  "does": [
+    "+1 card, +1 action",
+    "Look at the top 2 cards; trash, discard or keep each",
+  ],
+  "name": "Sentry",
+  "scores": undefined,
+  "set": "base",
+  "title": "Sentry",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Shanty Town 1`] = `
+{
+  "bonus": 2,
+  "cost": 3,
+  "does": [
+    "+2 actions",
+    "If you have no Actions in hand, draw 2 cards",
+  ],
+  "name": "Shanty Town",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Shanty Town",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Smithy 1`] = `
+{
+  "bonus": 3,
+  "cost": 4,
+  "does": [
+    "+3 cards",
+  ],
+  "name": "Smithy",
+  "scores": undefined,
+  "set": "base",
+  "title": "Smithy",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Steward 1`] = `
+{
+  "bonus": 4,
+  "cost": 3,
+  "does": [
+    "+2 cards or +2 coins or trash 2 cards",
+  ],
+  "name": "Steward",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Steward",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Swindler 1`] = `
+{
+  "bonus": 2,
+  "cost": 3,
+  "does": [
+    "+2 coins",
+    "Attack: other players trash their top card and gain one of the same cost",
+  ],
+  "name": "Swindler",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Swindler",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Throne Room 1`] = `
+{
+  "bonus": 0,
+  "cost": 4,
+  "does": [
+    "Play an Action twice",
+  ],
+  "name": "Throne Room",
+  "scores": undefined,
+  "set": "base",
+  "title": "Throne Room",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Torturer 1`] = `
+{
+  "bonus": 3,
+  "cost": 5,
+  "does": [
+    "+3 cards",
+    "Attack: other players discard 2 cards or gain a Curse",
+  ],
+  "name": "Torturer",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Torturer",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Trading Post 1`] = `
+{
+  "bonus": 0,
+  "cost": 5,
+  "does": [
+    "Trash 2 cards",
+    "Gain a Silver",
+  ],
+  "name": "Trading Post",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Trading Post",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Upgrade 1`] = `
+{
+  "bonus": 2,
+  "cost": 5,
+  "does": [
+    "+1 card, +1 action",
+    "Trash a card, gain one costing exactly 1 coin more",
+  ],
+  "name": "Upgrade",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Upgrade",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Vassal 1`] = `
+{
+  "bonus": 2,
+  "cost": 3,
+  "does": [
+    "+2 coins",
+    "Play the discarded top card if it is an Action",
+  ],
+  "name": "Vassal",
+  "scores": undefined,
+  "set": "base",
+  "title": "Vassal",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Village 1`] = `
+{
+  "bonus": 3,
+  "cost": 3,
+  "does": [
+    "+1 card, +2 actions",
+  ],
+  "name": "Village",
+  "scores": undefined,
+  "set": "base",
+  "title": "Village",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Wishing Well 1`] = `
+{
+  "bonus": 2,
+  "cost": 3,
+  "does": [
+    "+1 card, +1 action",
+    "Name a card; if the top card matches, put it in your hand",
+  ],
+  "name": "Wishing Well",
+  "scores": undefined,
+  "set": "intrigue",
+  "title": "Wishing Well",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Witch 1`] = `
+{
+  "bonus": 2,
+  "cost": 5,
+  "does": [
+    "+2 cards",
+    "Attack: other players gain a Curse",
+  ],
+  "name": "Witch",
+  "scores": undefined,
+  "set": "base",
+  "title": "Witch",
+}
+`;
+
+exports[`the Kingdom cards > say what they do: Workshop 1`] = `
+{
+  "bonus": 0,
+  "cost": 3,
+  "does": [
+    "Gain a card costing up to 4 coins",
+  ],
+  "name": "Workshop",
+  "scores": undefined,
+  "set": "base",
+  "title": "Workshop",
+}
+`;

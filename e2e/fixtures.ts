@@ -23,6 +23,28 @@ import { SUGGESTION } from './games';
 
 export { SUGGESTION };
 
+/**
+ * Dominion's card pictures as plain colors, a hue each, with a whole card's name on it. The real ones
+ * are only in the databases: this repository is public, and the art isn't ours to give out.
+ */
+const KINGDOM_NAMES = (
+  'Copper,Curse,Duchy,Estate,Gold,Province,Silver,Artisan,Bandit,' +
+  'Bureaucrat,Cellar,Chapel,Council Room,Festival,Gardens,Harbinger,Laboratory,Library,' +
+  'Market,Merchant,Militia,Mine,Moat,Moneylender,Poacher,Remodel,Sentry,' +
+  'Smithy,Throne Room,Vassal,Village,Witch,Workshop,Baron,Bridge,Conspirator,' +
+  'Courtier,Courtyard,Diplomat,Duke,Harem (Farm),Ironworks,Lurker,Masquerade,Mill,' +
+  'Mining Village,Minion,Nobles,Patrol,Pawn,Replace,Secret Passage,Shanty Town,Steward,' +
+  'Swindler,Torturer,Trading Post,Upgrade,Wishing Well'
+).split(',');
+const kingdomPictures = (whole: boolean) =>
+  KINGDOM_NAMES.map((name, i) => {
+    const color = `hsl(${(i * 47) % 360} 40% 45%)`;
+    const svg = whole
+      ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 936"><rect width="600" height="936" rx="33" fill="${color}"/><text x="300" y="90" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="58" font-weight="700" fill="#fff">${name.replace(/ \(.*/, '')}</text></svg>`
+      : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 45"><path fill="${color}" d="M0 0h64v45H0z"/></svg>`;
+    return { name, image: `data:image/svg+xml,${encodeURIComponent(svg)}` };
+  });
+
 /** Stored vote counts; wishlistVotes reports 0 for every other id it is asked about. */
 const VOTE_COUNTS: Record<string, number> = { splendor: 3, [SUGGESTION.id]: 1 };
 
@@ -201,6 +223,7 @@ async function stubBackend(page: Page, baseURL: string, unexpected: string[]): P
   // Signed out: no Better Auth session either.
   await stubAuth(page, '/get-session', () => null);
   await stubOperation(page, 'Games', () => GAMES_WITH_CARDS);
+  await stubOperation(page, 'KingdomPictures', ({ whole }) => ({ kingdomPictures: kingdomPictures(whole === true) }));
   // A count for every id asked about, zeros included; a vote answers the
   // entry's new count.
   await stubOperation(page, 'WishlistVotes', ({ ids }) => ({

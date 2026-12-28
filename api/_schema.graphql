@@ -28,6 +28,9 @@ type Query {
   "The cards the owner approved (#517): the same for every caller, served and kept as games is."
   approvedCards: [ApprovedCard!]!
 
+  "The pictures of Dominion's cards, by card name: small ones for its rules, or the `whole` cards for the Kingdom picker. Apart from `games`, as nothing else shows them."
+  kingdomPictures(whole: Boolean! = false): [KingdomPicture!]!
+
   "Owner: everything waiting on a decision, newest first, the ones whose email never went out included."
   pendingSuggestions: [Suggestion!]!
 
@@ -384,6 +387,12 @@ type ScorePicture {
   dark: String
   "Whether it's a square of painted art, which takes a border."
   framed: Boolean!
+}
+
+"A Dominion card's picture. `image` is a WebP data address."
+type KingdomPicture {
+  name: String!
+  image: String!
 }
 
 "One approved part of a game's card, for visitors: its game's id (its slug, then a dot and the sub-game or tab's slug for a card of one), the part (setup, scoring, calculator or howto) and the card as JSON text."

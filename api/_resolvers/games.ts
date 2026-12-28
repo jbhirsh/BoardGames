@@ -1,14 +1,15 @@
 // Query.games (#290): wishlist, collection (seed's shape, so e2e stubs it) and BGG data.
 // Honors are the BGG id's, or `honours_from`'s, plus the owner's. The approved cards are a second
-// query (approvedCards), as they are bulky and the list draws without them. Every caller gets the same,
+// query (approvedCards), as they are bulky and the list draws without them. Dominion's pictures are a
+// third (kingdomPictures), as only its pages show them. Every caller gets the same,
 // cacheable over GET. No rate limit, which would add a write per load.
 
-import { asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, like, notLike } from 'drizzle-orm';
 import { bggInfo, gameCards, games, ownerAwards, rulebooks, scorePictures, subGames } from '../_db/schema.js';
 import type { CollectionGame } from '../_db/collectionRules.js';
 import type { Honour } from '../_lib/bgg.js';
 import { blobUrl, storedRulebookPath, type BlobBase } from '../_lib/blobFiles.js';
-import { isSafePicture } from '../_lib/scorePicture.js';
+import { isSafeCard, isSafePicture } from '../_lib/scorePicture.js';
 import { wishlistOf, wishlistReads, type SuggestionsDeps, type WishlistGame } from './suggestions.js';
 
 interface BggView {
@@ -156,6 +157,26 @@ function collection(
   }));
 }
 
+/** Where Dominion's pictures are in `score_pictures`: "kingdom/Village", and "kingdom-card/Village" for the whole card. */
+const KINGDOM = ['kingdom/', 'kingdom-card/'] as const;
+
+/** Dominion's pictures, small or `whole`. The art isn't ours, so only paintings at the size shown are kept, never a drawing that scales. */
+export async function listKingdomPictures(
+  deps: Pick<SuggestionsDeps, 'db'>,
+  whole = false,
+): Promise<Array<{ name: string; image: string }>> {
+  const db = await deps.db();
+  const folder = KINGDOM[whole ? 1 : 0];
+  const rows = await db
+    .select()
+    .from(scorePictures)
+    .where(like(scorePictures.name, `${folder}%`))
+    .orderBy(asc(scorePictures.name));
+  return rows
+    .filter((p) => !p.image.startsWith('<') && (whole ? isSafeCard : isSafePicture)(p.image))
+    .map((p) => ({ name: p.name.slice(folder.length), image: p.image }));
+}
+
 export async function listGames(deps: Pick<SuggestionsDeps, 'db'>, base: BlobBase | null): Promise<GamesAnswer> {
   const db = await deps.db();
   // One batch: one round trip, and one view of the games, so a move can't list a game twice.
@@ -164,7 +185,11 @@ export async function listGames(deps: Pick<SuggestionsDeps, 'db'>, base: BlobBas
     db.select().from(rulebooks).orderBy(asc(rulebooks.position)),
     db.select().from(bggInfo),
     db.select().from(ownerAwards),
-    db.select().from(scorePictures).orderBy(asc(scorePictures.name)),
+    db
+      .select()
+      .from(scorePictures)
+      .where(and(...KINGDOM.map((folder) => notLike(scorePictures.name, `${folder}%`))))
+      .orderBy(asc(scorePictures.name)),
     db
       .select()
       .from(games)

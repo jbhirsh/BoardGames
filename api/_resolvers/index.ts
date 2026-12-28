@@ -18,7 +18,7 @@ import { limits } from './limits.js';
 import { timedResolvers } from './timed.js';
 import { fillInRun, startFillIn } from './fillIn.js';
 import { approveRulebook, rulebookReview, turnDownRulebook } from './rulebookReview.js';
-import { approvedCards, listGames } from './games.js';
+import { approvedCards, listGames, listKingdomPictures } from './games.js';
 import { moveGame, type MoveInput } from './moves.js';
 import { removeGame } from './removal.js';
 import { dismissToolIdea, toolIdeas } from './toolIdeas.js';
@@ -87,6 +87,9 @@ const Query = {
   // Over GET and the same for every caller, as games is.
   approvedCards: (_: unknown, __: unknown, ctx: ApiContext) =>
     guarded(...SUGGESTIONS, () => approvedCards(ctx.deps.suggestions)),
+
+  kingdomPictures: (_: unknown, { whole }: { whole: boolean }, ctx: ApiContext) =>
+    guarded(...SUGGESTIONS, () => listKingdomPictures(ctx.deps.suggestions, whole)),
 
   pendingSuggestions: (_: unknown, __: unknown, ctx: ApiContext) =>
     guarded(...SUGGESTIONS, async () => {

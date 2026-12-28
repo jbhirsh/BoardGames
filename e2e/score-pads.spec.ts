@@ -255,3 +255,81 @@ test("Poetry's two-player way adds both players' turns and rates the total", asy
   await page.getByRole('button', { name: 'End the game' }).click();
   await expect(page.getByRole('status')).toContainText('Player 1 Is So-So At Make Words');
 });
+
+test("Dominion's rules show a card's picture beside its name", async ({ page }) => {
+  await page.goto('/score/dominion');
+  await page.getByRole('button', { name: 'Scoring Rules' }).click();
+  const drawn = () =>
+    page.evaluate(() => {
+      const picture = document.querySelector('span[aria-hidden="true"].bg-cover');
+      return picture && getComputedStyle(picture).backgroundImage;
+    });
+  await expect.poll(drawn).toMatch(/^url\("data:image/);
+  await expect(page.getByText('Unofficial fan site, not affiliated with Rio Grande Games.')).toBeVisible();
+});
+
+test("pointing at a card in Dominion's hand shows it whole, with a minus that takes it out", async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 956 });
+  await page.goto('/rules/dominion?p=3');
+  await openSetup(page);
+  await page.getByRole('button', { name: 'Experienced' }).click();
+  await page.getByRole('button', { name: /^Choose Kingdom cards/ }).click();
+  const panel = page.getByRole('dialog', { name: 'Kingdom cards' });
+  await panel.getByRole('button', { name: 'Deal 10' }).click();
+  await panel.getByRole('menuitem', { name: /^Any cards/ }).click();
+  const hand = panel.getByRole('group', { name: 'Your Kingdom' });
+  const held = hand.getByRole('button', { name: /^Look at / });
+  const minus = hand.getByRole('button', { name: /^Remove / });
+  await expect(held).toHaveCount(10);
+  // From one end to the other, there is always one card up, and a press brings up that one.
+  const box = (await hand.boundingBox())!;
+  const middle = box.x + box.width / 2;
+  for (let x = middle - 290; x <= middle + 290; x += 58) {
+    await page.mouse.move(x, box.y + 80);
+    await expect(minus).toHaveCount(1);
+    const name = (await minus.getAttribute('aria-label'))!.replace('Remove ', '');
+    await page.mouse.down();
+    await page.mouse.up();
+    const card = page.getByRole('dialog', { name: `${name}, costs` });
+    await card.getByRole('button', { name: 'Keep' }).click();
+    await expect(card).toBeHidden();
+  }
+  await minus.click();
+  await expect(held).toHaveCount(9);
+  // Tabbing goes from card to minus to card, though the cards slide about under the resting mouse.
+  await held.first().focus();
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+  for (let card = 2; card <= 9; card++) {
+    await page.keyboard.press('Tab');
+    await expect.poll(focused).toMatch(/^Look at /);
+    await page.keyboard.press('Tab');
+    await expect.poll(focused).toMatch(/^Remove /);
+  }
+});
+
+test("Dominion's hand is tabbed through as it lies, and never hides the card in focus", async ({ page }) => {
+  await page.setViewportSize({ width: 402, height: 700 });
+  await page.goto('/rules/dominion?p=3');
+  await openSetup(page);
+  await page.getByRole('button', { name: 'Experienced' }).click();
+  await page.getByRole('button', { name: /^Choose Kingdom cards/ }).click();
+  const panel = page.getByRole('dialog', { name: 'Kingdom cards' });
+  for (const name of [/^Bandit/, /^Cellar/, /^Chapel/, /^Witch/, /^Village/])
+    await panel.getByRole('button', { name }).click();
+  await panel.getByRole('button', { name: 'Sort' }).click();
+  await panel.getByRole('menuitemradio', { name: 'Cost, low to high' }).click();
+  const hand = panel.getByRole('group', { name: 'Your Kingdom' });
+  const looks = hand.getByRole('button', { name: /^Look at / });
+  await expect
+    .poll(() => looks.evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')!.slice(8))))
+    .toEqual(['Cellar', 'Chapel', 'Village', 'Bandit', 'Witch']);
+  // Down the list by Tab: each card's top stays clear of the hand.
+  const cards = panel.getByRole('group', { name: 'Cards' }).getByRole('button');
+  await cards.first().focus();
+  const top = (await hand.boundingBox())!.y;
+  for (let i = 1; i < 12; i++) {
+    await page.keyboard.press('Tab');
+    await expect(cards.nth(i)).toBeFocused();
+    await expect.poll(async () => (await cards.nth(i).boundingBox())!.y).toBeLessThan(top - 40);
+  }
+});
