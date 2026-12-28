@@ -6,6 +6,8 @@ import {
   CARD_SYSTEM,
   citedIn,
   repeatedCitations,
+  siblingLines,
+  paragraphLines,
   cardBlocks,
   checkSources,
   cardPrompt,
@@ -159,7 +161,7 @@ describe('checkSources, a line citing several quotes', () => {
     expect(checkSources(books, [good, again]).sources).toEqual([good]);
   });
 
-  it('keeps at most six', () => {
+  it('keeps at most ten', () => {
     const many = [
       at(1, Q_SETUP),
       at(1, Q_FIRST),
@@ -169,7 +171,13 @@ describe('checkSources, a line citing several quotes', () => {
       at(2, 'A development card is worth 4 points.'),
       at(2, 'You score 1 point for every 3 coins you keep.'),
     ];
-    expect(checkSources(books, many).sources).toHaveLength(6);
+    const more = [
+      at(1, 'Each player takes a board'),
+      at(1, 'The youngest player goes first'),
+      at(1, 'then play passes left.'),
+      at(2, 'for each building you built.'),
+    ];
+    expect(checkSources(books, [...many, ...more]).sources).toHaveLength(10);
   });
 });
 
@@ -1693,5 +1701,92 @@ describe('who starts and the timer, on a drafted setup card', () => {
     });
     expect(card).not.toHaveProperty('teamNames');
     expect(card).not.toHaveProperty('startingTeam');
+  });
+});
+
+/** The listed block between a finding's tags. */
+const listed = (finding: string | undefined, tag: string) => finding?.split(`<${tag}>\n`)[1]?.split(`\n</${tag}>`)[0];
+const rules = (...lines: (string | Record<string, unknown>)[]) => ({
+  rules: lines.map((line) => (typeof line === 'string' ? { text: line } : line)),
+});
+
+describe('siblingLines', () => {
+  const sets = (part: unknown) => listed(siblingLines(part), 'same-opening');
+
+  it('lists the lines of each set that opens with the same three words, marks and case aside', () => {
+    const part = rules(
+      '**A tie** goes to coins.',
+      'Each city scores 2.',
+      'a tie goes to cards.',
+      'Each city scores 3.',
+      'Farms score nothing.',
+    );
+    expect(sets(part)).toBe(
+      '- **A tie** goes to coins.\n- a tie goes to cards.\n\n- Each city scores 2.\n- Each city scores 3.',
+    );
+    expect(siblingLines(part)).toContain('write it as one line');
+  });
+
+  it('reads the lines of a how-to part too', () => {
+    const part = { lines: [{ text: 'On your turn, draw.' }, { text: 'On your turn, play.' }] };
+    expect(sets(part)).toBe('- On your turn, draw.\n- On your turn, play.');
+  });
+
+  it.each([
+    ['open differently', 'A road scores 1.', 'The longest road scores 2.'],
+    ['differ in their third word', 'Each full row scores.', 'Each full column scores.'],
+    ['only share first letters', 'Cities are tallied.', 'Coins are tallied.'],
+    ['differ in their second word', 'A road: one point.', 'A city: two points.'],
+    ['differ in a letter capitals would merge', 'Die Maße zählen.', 'Die Masse zählen.'],
+  ])('leaves alone lines that %s', (_, a, b) => {
+    expect(siblingLines(rules(a, b))).toBeUndefined();
+  });
+
+  it.each([
+    ['counts', [2], [3]],
+    ['outcome', 'win', 'lose'],
+    ['level', 'new', 'experienced'],
+    ['phase', 'Upkeep', 'Mythos'],
+    ['section', 'trees', 'birds'],
+  ])('keeps lines apart that differ in %s', (field, a, b) => {
+    const text = 'The game ends at once.';
+    expect(siblingLines(rules({ text, [field]: a }, { text, [field]: b }))).toBeUndefined();
+    expect(sets(rules({ text, [field]: a }, { text, [field]: a }))).toBe(`- ${text}\n- ${text}`);
+  });
+
+  it('takes a line with no words, and a part with no lines', () => {
+    expect(siblingLines(rules('2 + 2 = 4', 'A road scores 1.'))).toBeUndefined();
+    expect(siblingLines(undefined)).toBeUndefined();
+  });
+
+  it('lists at most twelve sets', () => {
+    const words = 'abcdefghijklm'.split('').map((letter) => `Set ${letter} scores`);
+    const part = rules(...words.flatMap((opening) => [`${opening} one.`, `${opening} two.`]));
+    expect(sets(part)?.split('\n\n')).toHaveLength(12);
+  });
+});
+
+describe('paragraphLines', () => {
+  const paragraphs = (...lines: string[]) => listed(paragraphLines(rules(...lines)), 'paragraphs');
+
+  it('lists a line of three sentences, or past 130 characters', () => {
+    const three = 'Draw. Play. Pass.';
+    const long = 'a'.repeat(131);
+    expect(paragraphs(three, 'Short.', long)).toBe(`- ${three}\n- ${long}`);
+    expect(paragraphLines(rules(three))).toContain('Lay each out');
+  });
+
+  it('counts a sentence that ends in a question or an exclamation', () => {
+    expect(paragraphs('Ready? Go! Stop.')).toBe('- Ready? Go! Stop.');
+  });
+
+  it.each([
+    ['of two sentences', 'Draw. Play.'],
+    ['of 130 characters', 'a'.repeat(130)],
+    ['with no full stop', 'Draw a card'],
+    ['with points that end no sentence', 'Pay 1.5.2.3 coins.'],
+    ['laid out as a list', `Draw. Play. Pass.\n- ${'a'.repeat(131)}`],
+  ])('leaves alone a line %s', (_, text) => {
+    expect(paragraphLines(rules(text))).toBeUndefined();
   });
 });
