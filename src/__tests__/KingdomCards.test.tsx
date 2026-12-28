@@ -35,23 +35,33 @@ describe('a card as pills', () => {
 describe('the Kingdom picker as drawn', () => {
   const picked = ['Cellar', 'Gardens', 'Nobles'];
 
+  // React numbers its ids across the whole file. Renumber them from 0 in each snapshot, so a test
+  // reads the same alone as after the others.
+  const drawn = (container: HTMLElement) => {
+    const ids: string[] = [];
+    return container.innerHTML.replace(/_r_\w+_/g, (id) => {
+      if (!ids.includes(id)) ids.push(id);
+      return `_id_${ids.indexOf(id)}_`;
+    });
+  };
+
   it('draws every card in icons and words, with a few picked', () => {
     const { container } = render(<KingdomPicker expansion picked={picked} onChange={() => {}} />);
-    expect(container.innerHTML).toMatchSnapshot('long');
+    expect(drawn(container)).toMatchSnapshot('long');
   });
 
   it('draws its menus open', () => {
     const { container } = render(<KingdomPicker expansion picked={[]} onChange={() => {}} />);
     fireEvent.click(choice('Sort'));
-    expect(container.innerHTML).toMatchSnapshot('sort menu');
+    expect(drawn(container)).toMatchSnapshot('sort menu');
     fireEvent.click(choice('Deal 10'));
-    expect(container.innerHTML).toMatchSnapshot('random menu');
+    expect(drawn(container)).toMatchSnapshot('random menu');
   });
 
   it('draws every card in icons, with a few picked', () => {
     const { container } = render(<KingdomPicker expansion picked={picked} onChange={() => {}} />);
     fireEvent.click(choice('View'));
     fireEvent.click(choices().getByRole('menuitemradio', { name: 'Icons' }));
-    expect(container.innerHTML).toMatchSnapshot('short');
+    expect(drawn(container)).toMatchSnapshot('short');
   });
 });
