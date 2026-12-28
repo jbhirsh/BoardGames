@@ -53,6 +53,8 @@ const BONUS_FIELDS = [
   bonusField('columns', 'Columns', /complete vertical line/),
   bonusField('colors', 'Colors', /each such color/),
 ];
+/** The rows the Scoring Rules are grouped by: every round has the same rules. */
+const RULE_FIELDS = [{ ...roundField(0), label: 'Rounds' }, ...BONUS_FIELDS];
 
 /**
  * Azul's pad: names, then a sheet with a row a round. A tapped square opens that player's own wall
@@ -90,7 +92,7 @@ export default function AzulPad({ ruleLines }: { ruleLines: (players: number) =>
     if (unscored) newPlay();
   }, [unscored, newPlay]);
 
-  const rules = { lines: ruleLines(game.players.length), slug: 'azul' };
+  const rules = { lines: ruleLines(game.players.length), fields: RULE_FIELDS, slug: 'azul' };
   const show = (square: Square | null) => {
     if (square) setPicked(square.seat);
     setOpen(square);

@@ -1,51 +1,40 @@
 import LineText from './LineText';
+import PadIcon from './PadIcon';
 import { useId, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { cameFromPage } from '../utils/fromList';
 import { rulebookPath } from '../utils/rulebooks';
+import { groupRules, type RuleGroup } from '../utils/ruleGroups';
 import { pageLabel, pageSpoken } from '../utils/pageLabel';
+import type { PadField } from '../data/pads';
 import type { RuleLine } from '../data/scoreCalculators';
 import { hasColumns } from '../utils/howtoLayout';
 import { citesIn } from '../data/setupTypes';
 
-const ENDINGS = { win: 'You win when', lose: 'You lose when', neither: 'The game ends when' } as const;
-
 /**
- * Draw order: scoring lines, then endings under headings, as the game end card does, so conditions
- * read as one.
+ * Rules, each with its page chip: ruled off from each other, or close together under a group's heading.
+ * A line with columns has its chips under it.
  */
-function grouped(lines: readonly RuleLine[]): [RuleLine, string | null][] {
-  return [
-    ...lines.filter((l) => !l.outcome).map((l): [RuleLine, null] => [l, null]),
-    ...(['win', 'lose', 'neither'] as const).flatMap((outcome) =>
-      lines
-        .filter((l) => l.outcome === outcome)
-        .map((l, i): [RuleLine, string | null] => [l, i === 0 ? ENDINGS[outcome] : null]),
-    ),
-  ];
-}
-
-/** Scoring Rules lines, each with its page chip: a line with columns has its chips under it. */
 export function RuleLines({
-  id,
-  hidden,
   lines,
   slug,
   part,
+  close,
 }: {
-  id?: string;
-  hidden?: boolean;
   lines: readonly RuleLine[];
   slug?: string;
   part?: string;
+  close?: boolean;
 }) {
   return (
-    <ul id={id} hidden={hidden}>
-      {grouped(lines).map(([line, heading]) => (
-        <li key={line.text} className="flex flex-wrap items-center border-t border-border first:border-t-0">
-          {heading && <p className="w-full px-4 pt-3 text-[14px] font-semibold text-text2">{heading}</p>}
+    <ul>
+      {lines.map((line) => (
+        <li
+          key={line.text}
+          className={`flex flex-wrap items-center ${close ? '' : 'border-t border-border first:border-t-0'}`}
+        >
           <div
-            className={`min-w-0 py-3 pl-4 text-[16px] leading-[1.4] text-text ${hasColumns(line.text) ? 'w-full pr-4' : 'flex-1 pr-2'}`}
+            className={`min-w-0 pl-4 text-[16px] leading-[1.4] text-text ${close ? 'py-1.5' : 'py-3'} ${hasColumns(line.text) ? 'w-full pr-4' : 'flex-1 pr-2'}`}
           >
             <LineText text={line.text} />
           </div>
@@ -69,17 +58,39 @@ export function RuleLines({
   );
 }
 
+/** A group's heading: its rows' pictures and name. */
+function GroupHeading({ name, rows, optional, pictures }: RuleGroup) {
+  return (
+    <h2 className="flex min-h-7 items-center gap-2 px-4 text-[16px] font-semibold text-text">
+      {pictures.length > 0 && (
+        <span className="flex flex-none gap-1">
+          {pictures.map((picture) => (
+            <PadIcon key={picture} icon={{ picture }} />
+          ))}
+        </span>
+      )}
+      <span className="min-w-0">
+        {name} {optional && <span className="text-[14px] font-normal text-text2">optional</span>}
+        {rows && <span className="block text-[14px] font-normal text-text2">{rows}</span>}
+      </span>
+    </h2>
+  );
+}
+
 /**
- * The "how a pad scores" card: a line per rule with its page chip (none for pad-applied rules).
- * **Starred** numbers draw blue for player-count rules.
+ * The "how a pad scores" card: opens to its rules in groups, the sheet's rows each with their own.
+ * Chips share a width, ending at the chevron. **Starred** numbers draw blue for player-count rules.
  */
 export default function ScoringRules({
   lines,
+  fields,
   slug,
   part,
   title = 'Scoring Rules',
 }: {
   lines: readonly RuleLine[];
+  /** The score sheet's rows, for a game that has one. */
+  fields?: readonly PadField[];
   slug?: string;
   part?: string;
   /** The card's name, Title Case: "Win or lose" beside a pad's scoring. */
@@ -114,7 +125,14 @@ export default function ScoringRules({
           <path d="M3 5.5l5 5 5-5" />
         </svg>
       </button>
-      <RuleLines id={id} hidden={!open} lines={lines} slug={slug} part={part} />
+      <div id={id} hidden={!open}>
+        {groupRules(lines, fields).map((group) => (
+          <div key={group.name} className="border-t border-border pt-3 pb-2">
+            {group.name && <GroupHeading {...group} />}
+            <RuleLines lines={group.lines} slug={slug} part={part} close />
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

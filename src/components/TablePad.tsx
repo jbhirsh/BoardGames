@@ -63,7 +63,7 @@ export default function TablePad({
         onDone={() => {}}
         onNew={newGame}
       />
-      <ScoringRules lines={ruleLines} slug={slug} />
+      <ScoringRules lines={ruleLines} fields={spec.fields} slug={slug} />
     </>
   );
 }

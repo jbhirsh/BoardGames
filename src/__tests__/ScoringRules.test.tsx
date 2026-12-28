@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import ScoringRules from '../components/ScoringRules';
+import type { PadField } from '../data/pads';
+import type { RuleLine } from '../data/scoreCalculators';
 
 describe('the Scoring Rules card', () => {
   const open = (text: string) => {
@@ -110,28 +112,64 @@ describe('the Scoring Rules card', () => {
   });
 });
 
-describe('the endings in the Scoring Rules card', () => {
-  it('draws the lines that only score first, then each kind of ending under one heading', () => {
+describe('the groups in the Scoring Rules card', () => {
+  const group = (name: string) => screen.getByRole('heading', { name }).parentElement!;
+  const rules = (el: HTMLElement) =>
+    within(el)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent);
+  const show = (lines: RuleLine[], fields?: PadField[]) => {
     render(
       <MemoryRouter>
-        <ScoringRules
-          lines={[
-            { text: 'A player has 6 tokens', outcome: 'win' },
-            { text: 'The deck runs out', outcome: 'neither' },
-            { text: 'Score a card a point' },
-            { text: 'A second way', outcome: 'win' },
-            { text: 'The cat explodes', outcome: 'lose' },
-          ]}
-        />
+        <ScoringRules lines={lines} fields={fields} />
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Score a card a point',
-      'You win whenA player has 6 tokens',
-      'A second way',
-      'You lose whenThe cat explodes',
-      'The game ends whenThe deck runs out',
+  };
+
+  it('are each under a heading, how the game ends first', () => {
+    show([
+      { text: 'Score a card a point' },
+      { text: 'A player has 6 tokens', outcome: 'win' },
+      { text: 'The deck runs out', outcome: 'neither' },
+      { text: 'A second way', outcome: 'win' },
     ]);
+    expect(screen.getAllByRole('heading').map((h) => h.textContent!.trim())).toEqual([
+      'The game ends when',
+      'You win when',
+      'Scoring',
+    ]);
+    expect(rules(group('You win when'))).toEqual(['A player has 6 tokens', 'A second way']);
+  });
+
+  it('have no heading when the card’s title says it all', () => {
+    show([{ text: 'Score a card a point' }]);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.getByRole('listitem')).toHaveTextContent('Score a card a point');
+  });
+
+  it('show a row’s picture, the rows a topic covers and what is optional', () => {
+    show(
+      [
+        { text: 'Science: each gear scores.' },
+        { text: 'Science: a set is 7.' },
+        { text: 'Optional rule: a coin is 1.' },
+      ],
+      [
+        { id: 'gear', label: 'Gears', input: 'number', rule: /gear/, icon: { picture: 'science-gear' } },
+        { id: 'set', label: 'Sets', input: 'number', rule: /set/ },
+        { id: 'coin', label: 'Coins', input: 'number', rule: /coin/ },
+      ],
+    );
+    const science = group('Science Gears, Sets');
+    expect(rules(science)).toEqual(['Each gear scores.', 'A set is 7.']);
+    expect(within(science).getByText('Gears, Sets')).toHaveClass('block');
+    // One picture's space, for the one row with a picture.
+    expect(within(science).getByRole('heading').querySelectorAll('.size-7')).toHaveLength(1);
+    expect(rules(group('Coins optional'))).toEqual(['A coin is 1.']);
+    const coins = within(group('Coins optional')).getByRole('heading');
+    // Its words alone: no space for a picture, and no line for a topic's rows.
+    expect(coins.children).toHaveLength(1);
+    expect(coins.querySelector('.block')).toBeNull();
   });
 });

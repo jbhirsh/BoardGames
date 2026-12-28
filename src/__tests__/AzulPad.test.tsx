@@ -6,7 +6,7 @@ import * as tableSound from '../client/tableSound';
 import { SCORE_PICTURES } from '../../test-fixtures/scorePictures';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { fakeLog, savedPlayers, withPadLog } from './helpers/padLog';
-import { cells, heads, keys, rowNames, sheet, square, totals, winners } from './helpers/scoreSheet';
+import { cells, heads, keys, rowNames, ruleHeadings, sheet, square, totals, winners } from './helpers/scoreSheet';
 import { startPad } from './helpers/startPad';
 
 // Azul's pad: a wall to tap for each player's round, then the sheet and the end.
@@ -435,4 +435,18 @@ it('fits the sheet over the wall by the wall’s own height, as it changes', () 
   fireEvent.keyDown(document.body, { key: 'Escape' });
   expect(disconnect).toHaveBeenCalled();
   vi.unstubAllGlobals();
+});
+
+it('heads its rules with the rows they are about, before the names and beside the sheet', () => {
+  const lines = [
+    'Gain 7 points for each complete vertical line of 5 tiles.',
+    'A new wall tile that links with others scores immediately.',
+    'Gain 2 points for each complete horizontal line of 5 tiles.',
+    'Gain 10 points for each such color.',
+  ].map((text) => ({ text }));
+  render(<MemoryRouter>{withPadLog(<AzulPad ruleLines={() => lines} />, fakeLog())}</MemoryRouter>);
+  const headings = ['Rounds', 'Full rows', 'Full columns', 'Full colors'];
+  expect(ruleHeadings()).toEqual(headings);
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  expect(ruleHeadings()).toEqual(headings);
 });

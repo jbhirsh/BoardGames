@@ -89,6 +89,10 @@ export default function EndPad({
   const rowLines =
     spec.options === 'kingdom' ? [...lines, ...intrigue.map((l) => ({ ...l, part: 'intrigue' }))] : lines;
 
+  const fields = fieldsFor(spec, options);
+  // Dominion's rules name cards this Kingdom may not have.
+  const ruleFields = spec.options === 'kingdom' ? spec.fields : fields;
+
   if (!game.started)
     return (
       <PlayersSetup
@@ -103,10 +107,10 @@ export default function EndPad({
         }}
         remember
         {...rules}
+        fields={ruleFields}
       />
     );
 
-  const fields = fieldsFor(spec, options);
   const unit = spec.unit ?? unitIn(lines);
   const players = game.players.map((p, i) => ({
     id: p.id,
@@ -177,7 +181,7 @@ export default function EndPad({
           See results
         </button>
       )}
-      <ScoringRules {...rules} />
+      <ScoringRules {...rules} fields={ruleFields} />
     </>
   );
 }
