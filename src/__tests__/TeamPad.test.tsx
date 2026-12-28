@@ -158,7 +158,7 @@ describe('the setup fields', () => {
 });
 
 describe('a turn', () => {
-  it('counts down to nothing and no further, up to 99 and no further, and writes the sign of a zero', () => {
+  it('counts down to nothing and no further, and writes the sign of a zero', () => {
     renderPad('caroling-charades');
     press('Start');
     expect(screen.getByRole('button', { name: 'Fewer Carols guessed' })).toBeDisabled();
@@ -169,7 +169,12 @@ describe('a turn', () => {
     expect(screen.getByText('+1')).toBeInTheDocument();
     press('Fewer Carols guessed');
     expect(screen.getByRole('button', { name: 'Fewer Carols guessed' })).toBeDisabled();
-    more('Carols guessed', MAX_COUNT - 1);
+  });
+
+  it('counts up to 99 and no further', () => {
+    saveGame('caroling-charades', { draft: [MAX_COUNT - 2] });
+    renderPad('caroling-charades');
+    more('Carols guessed');
     expect(screen.getByRole('button', { name: 'More Carols guessed' })).toBeEnabled();
     more('Carols guessed');
     expect(screen.getByRole('button', { name: 'More Carols guessed' })).toBeDisabled();
@@ -262,9 +267,9 @@ describe('a turn', () => {
   });
 
   it('keeps a count to 99', () => {
+    saveGame('caroling-charades', { draft: [MAX_COUNT - 1] });
     renderPad('caroling-charades');
-    press('Start');
-    more('Carols guessed', MAX_COUNT + 3);
+    more('Carols guessed', 4);
     expect(screen.getByText('+99')).toBeInTheDocument();
   });
 

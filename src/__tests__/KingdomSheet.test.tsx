@@ -10,12 +10,16 @@ const setup = (picked: string[], expansion = false) => {
 };
 
 describe('the Kingdom cards pop-up', () => {
-  it('counts the chosen cards beside the close button, and lists them alone on a tap', () => {
+  it('counts the chosen cards beside the close button', () => {
     const { dialog } = setup(['Cellar', 'Village']);
     const count = within(dialog).getByRole('button', { name: /Show only chosen cards/ });
     expect(count).toHaveTextContent('2 of 10');
     expect(count).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(count);
+  });
+
+  it('lists the chosen cards alone on a tap, and every card again on the next', () => {
+    const { dialog } = setup(['Cellar', 'Village']);
+    fireEvent.click(within(dialog).getByRole('button', { name: /Show only chosen cards/ }));
     const back = within(dialog).getByRole('button', { name: /Show only chosen cards/ });
     expect(back).toHaveAttribute('aria-pressed', 'true');
     expect(within(within(dialog).getByRole('group', { name: 'Cards' })).getAllByRole('button')).toHaveLength(2);

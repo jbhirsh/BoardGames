@@ -6,7 +6,8 @@ import PlayersSetup from '../components/PlayersSetup';
 import { renameSeat } from '../utils/renameSeat';
 
 describe('PlayersSetup, renaming through setNames', () => {
-  it('changes exactly what renameSeat changes, for any names, seat and text', async () => {
+  // 100 cases, in four tests so that each is quick.
+  it.each([1, 2, 3, 4])('changes exactly what renameSeat changes, for any names, seat and text (%i)', async () => {
     const name = fc.string({ maxLength: 12 });
     const table = fc
       .array(name, { minLength: 1, maxLength: 6 })
@@ -27,7 +28,7 @@ describe('PlayersSetup, renaming through setNames', () => {
         });
         expect(next).toEqual(renameSeat(seat, typed)(names));
       }),
-      { numRuns: 100 },
+      { numRuns: 25 },
     );
   });
 });

@@ -708,6 +708,8 @@ describe('Dominion, the details', () => {
   });
 });
 
+const TABOO = 'gameroom:score:taboo';
+
 describe('the team pad', () => {
   const more = (label: string) => click(`More ${label}`);
   const endTurn = () => fireEvent.click(screen.getByRole('button', { name: /^End (turn|the game)/ }));
@@ -821,7 +823,7 @@ describe('the team pad', () => {
     expect(screen.getAllByRole('link', { name: 'Rulebook, p.2' })).toHaveLength(2);
   });
 
-  it('keeps the turns between 1 and 9 and a count between 0 and 99', () => {
+  it('keeps the turns between 1 and 9', () => {
     renderPage('/pad/taboo');
     const turns = () => screen.getByRole('button', { name: 'Fewer turns' }).nextElementSibling;
     while (!screen.getByRole('button', { name: 'Fewer turns' }).hasAttribute('disabled')) click('Fewer turns');
@@ -829,13 +831,24 @@ describe('the team pad', () => {
     while (!screen.getByRole('button', { name: 'More turns' }).hasAttribute('disabled')) click('More turns');
     expect(turns()).toHaveTextContent('9');
     expect(screen.getByRole('button', { name: 'More turns' })).toBeDisabled();
+  });
+
+  it('keeps a count between 0 and 99', () => {
+    renderPage('/pad/taboo');
     click('Start');
     expect(screen.getByRole('button', { name: 'Fewer Cards guessed' })).toBeDisabled();
     more('Cards guessed');
     expect(screen.getByRole('button', { name: 'Fewer Cards guessed' })).toBeEnabled();
     click('Fewer Cards guessed');
     expect(screen.getByRole('button', { name: 'Fewer Cards guessed' })).toBeDisabled();
-    for (let i = 0; i < 99; i++) more('Cards guessed');
+    // From a saved 97, as 99 taps are slow.
+    const saved = JSON.parse(localStorage.getItem(TABOO)!) as { draft: number[] };
+    cleanup();
+    localStorage.setItem(TABOO, JSON.stringify({ ...saved, draft: saved.draft.map((n, i) => (i === 0 ? 97 : n)) }));
+    renderPage('/pad/taboo');
+    more('Cards guessed');
+    expect(screen.getByRole('button', { name: 'More Cards guessed' })).toBeEnabled();
+    more('Cards guessed');
     expect(screen.getByRole('button', { name: 'More Cards guessed' })).toBeDisabled();
     expect(screen.getByText('+99')).toBeInTheDocument();
   });

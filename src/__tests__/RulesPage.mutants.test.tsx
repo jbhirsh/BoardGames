@@ -72,14 +72,16 @@ afterEach(() => {
 const stateOf = (l: { state: unknown }) => l.state;
 
 describe('RulesPage, a game inside the deck', () => {
-  it('asks no count of a game whose setup is the same at every count, and shows the count row for one that is not', () => {
+  it('asks no count of a game whose setup is the same at every count', () => {
     renderRules('/rules/card-deck/golf');
     expect(pop()).toBeNull();
     openSetup();
     const card = screen.getByRole('region', { name: 'Setup for Card Deck' });
     expect(within(card).queryByRole('group', { name: 'Players' })).toBeNull();
     expect(within(card).getAllByRole('checkbox').length).toBeGreaterThan(0);
-    cleanup();
+  });
+
+  it('shows the count row for a game whose setup changes with it', () => {
     saveCount('card-deck.hearts', 4);
     renderRules('/rules/card-deck/hearts');
     expect(pop()).toBeNull();
