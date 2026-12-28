@@ -5,7 +5,7 @@
 
 import { keyOf } from './keys.ts';
 import type { Offered, Open, Page, Step } from './keys.ts';
-import { beforeClick, rethrowHang, settle } from './settle.ts';
+import { beforeClick, click, rethrowHang, settle } from './settle.ts';
 
 /**
  * A panel is a new visible `section` or `region` with an `aria-label` (`region:<name>`); only the
@@ -28,7 +28,6 @@ const FLOW_DEPTH = 3;
  * keys get `page:<parameter values>` after the first.
  */
 export const MAX_PAGES_PER_ROUTE = 12;
-const CLICK_LIMIT_MS = 3000;
 const UNSAFE = /\b(delete|remove|sign out|log out|discard|reset|clear|erase)\b/i;
 
 const VISIBLE = `(el) => {
@@ -122,22 +121,25 @@ async function changedFrom(page: Page): Promise<boolean> {
  *
  * @param page the page, with the steps before this one already replayed
  * @param step the step
+ * @param ready how long its control may take (`click`)
  */
-export async function panelStep(page: Page, step: Step): Promise<void> {
+export async function panelStep(page: Page, step: Step, ready?: number): Promise<void> {
   if (step.kind === 'tab') {
     await beforeClick(page);
-    await page
-      .locator(PANELS)
-      .locator('visible=true')
-      .nth(step.panelAt as number)
-      .locator(TABS)
-      .locator('visible=true')
-      .nth(step.nth)
-      .click({ timeout: CLICK_LIMIT_MS });
+    await click(
+      page
+        .locator(PANELS)
+        .locator('visible=true')
+        .nth(step.panelAt as number)
+        .locator(TABS)
+        .locator('visible=true')
+        .nth(step.nth),
+      ready,
+    );
   } else {
     await page.evaluate(FILL);
     await beforeClick(page);
-    await page.locator('button').locator('visible=true').nth(step.nth).click({ timeout: CLICK_LIMIT_MS });
+    await click(page.locator('button').locator('visible=true').nth(step.nth), ready);
   }
   await settle(page);
 }
