@@ -10,9 +10,9 @@ import type { FilterAction } from '../context/filterReducer';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF } from './helpers/collection';
-import { FEW_GAMES } from './helpers/wishlist';
+import { THREE_GAMES } from './helpers/wishlist';
 
-/** `games` is FEW_GAMES where a test doesn't depend on how many games there are: 8 render faster than 30. */
+/** `games` is THREE_GAMES where a test doesn't depend on how many games there are: 3 render faster than 30. */
 function renderWithFilter(hidden = false, games?: Game[]) {
   return render(
     <MemoryRouter>
@@ -55,12 +55,12 @@ describe('GameCollection scroll behavior', () => {
   });
 
   it('does not scroll on initial render', () => {
-    renderWithFilter(false, FEW_GAMES);
+    renderWithFilter(false, THREE_GAMES);
     expect(scrollToSpy).not.toHaveBeenCalled();
   });
 
   it('scrolls up when a filter changes and the collection header is hidden above the viewport', () => {
-    renderWithFilter(false, FEW_GAMES);
+    renderWithFilter(false, THREE_GAMES);
     stubHeaderHeight(80);
     stubSectionTop(-200);
 
@@ -73,7 +73,7 @@ describe('GameCollection scroll behavior', () => {
   });
 
   it('does not scroll a hidden section, whose geometry is meaningless', () => {
-    renderWithFilter(true, FEW_GAMES);
+    renderWithFilter(true, THREE_GAMES);
     stubHeaderHeight(80);
     stubSectionTop(-200);
 
@@ -85,7 +85,7 @@ describe('GameCollection scroll behavior', () => {
   });
 
   it('does not scroll when the collection header is already in view', () => {
-    renderWithFilter(false, FEW_GAMES);
+    renderWithFilter(false, THREE_GAMES);
     stubHeaderHeight(80);
     stubSectionTop(200);
 
@@ -95,7 +95,7 @@ describe('GameCollection scroll behavior', () => {
   });
 
   it('does not scroll when only the view mode changes', () => {
-    renderWithFilter(false, FEW_GAMES);
+    renderWithFilter(false, THREE_GAMES);
     stubSectionTop(-200);
 
     fireEvent.click(screen.getByRole('button', { name: /Grid view/i }));
@@ -105,7 +105,7 @@ describe('GameCollection scroll behavior', () => {
 
   it('clamps scroll target to 0 when computed position is negative', () => {
     Object.defineProperty(window, 'scrollY', { value: 10, writable: true, configurable: true });
-    renderWithFilter(false, FEW_GAMES);
+    renderWithFilter(false, THREE_GAMES);
     stubHeaderHeight(80);
     stubSectionTop(-5);
 
@@ -129,7 +129,7 @@ describe('GameCollection scroll on a change of filters', () => {
   function renderScrolled() {
     render(
       <MemoryRouter>
-        <CollectionFixture collection={FEW_GAMES}>
+        <CollectionFixture collection={THREE_GAMES}>
           <FilterProvider>
             <div data-sticky-header />
             <Dispatcher />
@@ -177,7 +177,7 @@ describe('GameCollection view switch', () => {
     // Pins the grid/list conditional: ListView renders a <table>, GridView
     // `.games-grid`. ComingSoon follows it, so take the collection section's
     // table.
-    renderWithFilter(false, FEW_GAMES);
+    renderWithFilter(false, THREE_GAMES);
     const collection = () => within(document.getElementById('collection')!);
     expect(collection().getByRole('table')).toBeInTheDocument();
     expect(document.querySelector('.games-grid')).toBeNull();
@@ -208,7 +208,7 @@ describe('GameCollection on a phone', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('lists a line a game for the list view, cards for the grid, and offers both', () => {
-    renderWithFilter(false, FEW_GAMES);
+    renderWithFilter(false, THREE_GAMES);
     expect(document.querySelector('table.games-list')).toBeNull();
     expect(document.querySelector('.games-grid')).toBeNull();
     expect(screen.getByRole('button', { name: 'More about Azul' })).toBeInTheDocument();
@@ -224,7 +224,7 @@ describe('GameCollection on a phone', () => {
   });
 
   it('keeps the heading to its title, count and view toggle: Pick for us and Own/Want are in the bar along the bottom', () => {
-    renderWithFilter(false, FEW_GAMES);
+    renderWithFilter(false, THREE_GAMES);
     const header = document.querySelector('.sec-hd') as HTMLElement;
     expect(header).toHaveTextContent(/games/);
     expect(screen.queryByRole('button', { name: 'Pick for us' })).not.toBeInTheDocument();
@@ -237,24 +237,24 @@ describe('GameCollection header', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('offers the random picker beside the count it picks from', () => {
-    renderWithFilter(false, FEW_GAMES);
+    renderWithFilter(false, THREE_GAMES);
     const header = document.querySelector('.sec-hd') as HTMLElement;
     expect(header).toHaveTextContent(/games/);
     expect(screen.getByRole('button', { name: 'Pick for us' }).closest('.sec-hd')).toBe(header);
   });
   it('has the Own/Want toggle in its heading on a wide screen, and not on a phone, where the bar carries it', () => {
-    renderWithFilter(false, FEW_GAMES);
+    renderWithFilter(false, THREE_GAMES);
     expect(
       within(document.querySelector('.sec-hd') as HTMLElement).getByRole('group', { name: 'Which games to show' }),
     ).toBeInTheDocument();
     cleanup();
     stubMatchMedia(true);
-    renderWithFilter(false, FEW_GAMES);
+    renderWithFilter(false, THREE_GAMES);
     expect(screen.queryByRole('group', { name: 'Which games to show' })).not.toBeInTheDocument();
   });
 
   it('says nothing is wrong with a collection that loaded', () => {
-    renderWithFilter(false, FEW_GAMES);
+    renderWithFilter(false, THREE_GAMES);
     expect(screen.queryByText(/didn't load/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });

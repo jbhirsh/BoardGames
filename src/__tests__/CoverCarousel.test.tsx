@@ -6,7 +6,7 @@ import App, { HomePage } from '../App';
 import CoverCarousel from '../components/CoverCarousel';
 import { FilterProvider } from '../context/FilterContext';
 import { collectionIn, SHELF } from './helpers/collection';
-import { WISHLIST, fewGamesAnswer, answerWith } from './helpers/wishlist';
+import { WISHLIST, answerWith, THREE_GAMES } from './helpers/wishlist';
 import { graphqlFetch } from './helpers/graphqlFetch';
 import { FAVOURITES, SECONDS_PER_COVER, ownCovers, wantCovers } from '../utils/heroCovers';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
@@ -700,7 +700,14 @@ describe('CoverCarousel', () => {
 });
 
 describe('a cover in the home page', () => {
-  beforeEach(() => vi.stubGlobal('fetch', graphqlFetch({ Games: fewGamesAnswer })));
+  // Three games, and the two wishes with the first covers.
+  const wishes = wantCovers(WISHLIST).slice(0, 2);
+  const answer = () =>
+    answerWith(
+      THREE_GAMES.map((g) => g.slug),
+      wishes.map((w) => w.id),
+    );
+  beforeEach(() => vi.stubGlobal('fetch', graphqlFetch({ Games: answer })));
 
   /** Azul's cover, looked for in the row of covers: naming every button on the page takes longer. */
   const azul = () =>
@@ -709,7 +716,7 @@ describe('a cover in the home page', () => {
     });
 
   it("brings its game's row into view and puts focus on its toggle", async () => {
-    vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(['azul', 'catan', 'uno']) }));
+    vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(THREE_GAMES.map((g) => g.slug)) }));
     renderHome();
     await collectionIn();
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');
@@ -720,7 +727,9 @@ describe('a cover in the home page', () => {
     // focus scroll.
     expect(scrolled).toHaveBeenCalledWith(row);
     expect(scrolledHow).toHaveBeenCalledWith({ block: 'start' });
-    expect(screen.getByRole('button', { name: 'More about Azul' })).toHaveFocus();
+    expect(
+      within(document.getElementById('game-azul')!).getByRole('button', { name: 'More about Azul' }),
+    ).toHaveFocus();
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     focus.mockRestore();
     expect(row).toHaveClass('jump-arrive');
@@ -733,7 +742,7 @@ describe('a cover in the home page', () => {
   });
 
   it("brings its game's card into view in the grid, with focus on its name", async () => {
-    vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(['azul', 'catan', 'uno']) }));
+    vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(THREE_GAMES.map((g) => g.slug)) }));
     renderHome('/?v=grid');
     await collectionIn();
     fireEvent.click(azul());
@@ -758,7 +767,9 @@ describe('a cover in the home page', () => {
     await collectionIn();
     fireEvent.click(azul());
     expect(router.state.location.search).toBe('?p=2');
-    expect(screen.getByRole('button', { name: 'More about Azul' })).toHaveFocus();
+    expect(
+      within(document.getElementById('game-azul')!).getByRole('button', { name: 'More about Azul' }),
+    ).toHaveFocus();
   });
 
   describe('dragged', () => {
@@ -826,7 +837,7 @@ describe('a cover in the home page', () => {
   });
 
   it("brings a wishlist entry's card into view in Want mode, clearing a filter that hid it", async () => {
-    const entry = wantCovers(WISHLIST)[0];
+    const [entry] = wishes;
     const router = renderHome('/?c=want&q=zzzz');
     // The entries mount once the games query answers.
     await screen.findByRole('button', { name: 'Suggest a game' });
@@ -839,7 +850,7 @@ describe('a cover in the home page', () => {
   });
 
   it('keeps a filter that still lists the wishlist entry', async () => {
-    const [entry, other] = wantCovers(WISHLIST);
+    const [entry, other] = wishes;
     const router = renderHome(`/?c=want&q=${encodeURIComponent(entry.name)}`);
     await screen.findByRole('button', { name: 'Suggest a game' });
     fireEvent.click(screen.getByRole('button', { name: `Show ${entry.name} in the list` }));

@@ -7,7 +7,7 @@ import { WishlistProvider } from '../context/WishlistContext';
 import { GamesProvider } from '../context/GamesContext';
 import { AuthContext } from '../context/authContextValue';
 import { useFilter } from '../context/useFilter';
-import { FEW_WISHES, WISHLIST, fewWishesAnswer, gamesAnswer, suggested } from './helpers/wishlist';
+import { FEW_WISHES, WISHLIST, answerWith, fewWishesAnswer, gamesAnswer, suggested } from './helpers/wishlist';
 import { collapseFamilies } from '../utils/wishFamilies';
 
 /** What the list shows of these wishes: a family is one entry. */
@@ -21,17 +21,21 @@ type Suggested = { id: string; game: string; name: string; note: string };
 
 /**
  * Wishlist API: vote counts, this browser's votes, suggestions, owner
- * queue, vote results.
+ * queue, vote results. `wishes` answers with only those entries.
  */
 function mockVotes(
   counts: Record<string, number>,
   myVotes: string[] = [],
   suggestions: Suggested[] = [],
-  { pending = [] as Suggested[], voted = 1 } = {},
+  { pending = [] as Suggested[], voted = 1, wishes = [] as string[] } = {},
 ) {
   return stubGraphql({
     Games: () =>
-      fewWishesAnswer(suggestions.map((s) => suggested({ id: s.id, name: s.game, suggestedBy: s.name, note: s.note }))),
+      wishes.length > 0
+        ? answerWith([], wishes)
+        : fewWishesAnswer(
+            suggestions.map((s) => suggested({ id: s.id, name: s.game, suggestedBy: s.name, note: s.note })),
+          ),
     PendingSuggestions: () => ({ pendingSuggestions: pending }),
     PreviewGame: () => ({ previewGame: { outcome: 'NO_MATCH', details: null } }),
     WishlistVotes: ({ ids }) => ({
@@ -78,7 +82,7 @@ describe('Wishlist', () => {
   it('says a vote failed inside the open pop-up, where the keyboard can reach Try again', async () => {
     let up = false;
     stubGraphql({
-      Games: () => fewWishesAnswer(),
+      Games: () => answerWith([], ['lost-cities', 'splendor']),
       PendingSuggestions: () => ({ pendingSuggestions: [] }),
       WishlistVotes: ({ ids }) => ({
         wishlistVotes: { counts: (ids as string[]).map((id) => ({ id, count: 0 })), myVotes: [] },
@@ -120,7 +124,7 @@ describe('Wishlist', () => {
     stubGraphql({
       Games: () => {
         if (fail) throw new TypeError('Failed to fetch');
-        return fewWishesAnswer();
+        return answerWith([], [FEW_WISHES[0].id]);
       },
       WishlistVotes: ({ ids }) => ({
         wishlistVotes: { counts: (ids as string[]).map((id) => ({ id, count: 0 })), myVotes: [] },
@@ -305,7 +309,7 @@ describe('Wishlist', () => {
   });
 
   it('switches to list layout when the filter view is set to list', async () => {
-    mockVotes({});
+    mockVotes({}, [], [], { wishes: [FEW_WISHES[0].id] });
     function ViewToggleTest() {
       const { dispatch } = useFilter();
       return (
@@ -375,7 +379,7 @@ describe('Wishlist', () => {
   it("votes from a phone's line without opening it, and opens it to show the rest", async () => {
     stubMatchMedia(true);
     try {
-      const fetchSpy = mockVotes({});
+      const fetchSpy = mockVotes({}, [], [], { wishes: [FEW_WISHES[0].id, FEW_WISHES[1].id] });
       renderWishlist('/?c=want');
       const item = FEW_WISHES[0];
       await screen.findByText(item.name);
@@ -493,12 +497,12 @@ describe('Wishlist engagement', () => {
   it('holds the vote order while votes are cast, picking it up again on a new sort', async () => {
     const ids = () =>
       Array.from(document.querySelectorAll('[data-item-id]')).map((el) => el.getAttribute('data-item-id'));
-    mockVotes({ splendor: 3 }, [], [], { voted: 9 });
+    mockVotes({ splendor: 3 }, [], [], { voted: 9, wishes: ['lost-cities', 'splendor', 'zombie-burrito'] });
     renderWishlist('/?c=want&s=votes&v=grid');
     const vote = await screen.findByRole('button', { name: 'Vote for Zombie Burrito (0 votes)' });
     await waitFor(() => expect(vote).toBeEnabled());
     const before = ids();
-    expect(before[0]).toBe('splendor');
+    expect(before).toEqual(['splendor', 'lost-cities', 'zombie-burrito']);
 
     fireEvent.click(vote);
     // The count moves; the entry stays where the voter's pointer is.

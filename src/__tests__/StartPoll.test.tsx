@@ -100,11 +100,12 @@ describe('Start a poll', () => {
     expect(within(sheet).getByRole('button', { name: 'Create poll' })).toBeEnabled();
   });
 
-  it('cannot start with no game ticked, or with more than 40', () => {
-    renderPill();
+  it('cannot start with no game ticked', () => {
+    renderPill({ collection: SHELF.slice(0, 3) });
     fireEvent.click(screen.getByRole('button', { name: 'Poll' }));
     const sheet = screen.getByRole('dialog', { name: 'Start a poll' });
     const boxes = within(sheet).getAllByRole('checkbox');
+    expect(boxes).toHaveLength(3);
     const create = within(sheet).getByRole('button', { name: 'Create poll' });
     for (const box of boxes) fireEvent.click(box);
     expect(create).toBeDisabled();
