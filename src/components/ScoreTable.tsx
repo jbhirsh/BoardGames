@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { PadField } from '../data/pads';
 import type { RuleLine } from '../data/scoreCalculators';
-import { entered, fieldPoints, pressKey, sumText, type PadKey, type PadValues } from '../utils/pad';
+import { entered, fieldPoints, pressKey, sumText, timesOf, type PadKey, type PadValues } from '../utils/pad';
 import { rowRules } from '../utils/rowRules';
 import { num, showScore } from '../utils/scoreInput';
 import PadIcon, { TrainCars } from './PadIcon';
@@ -86,6 +86,7 @@ function RowName({ field, art, cover, opens }: { field: PadField; art?: string; 
 function shown(field: PadField, seat: Seat): string | null {
   if (field.input === 'holder') return seat.holds.includes(field.id) ? String(field.points!.each) : null;
   const text = entered(field, seat.values);
+  if (field.doubles) return num(text) ? `×${timesOf(field, seat.values)}` : text || null;
   if (field.counted) return text || null;
   const points = fieldPoints(field, seat.values);
   if (field.input === 'set') return points ? String(points) : null;
@@ -216,7 +217,11 @@ export default function ScoreTable({
     else if (key === 'ArrowRight') move({ ...at, seat: at.seat + 1 });
     else if (field!.input === 'tick' || field!.input === 'holder') return;
     else if (key === 'Backspace') press('delete');
-    else if (/^\d$/.test(key) || (field!.input === 'tickets' && /^[+-]$/.test(key)) || (field!.negative && key === '-'))
+    else if (
+      /^\d$/.test(key) ||
+      (field!.input === 'tickets' && !field!.cards && /^[+-]$/.test(key)) ||
+      (field!.negative && key === '-')
+    )
       press(key as PadKey);
     else return;
     e.preventDefault();
@@ -389,10 +394,14 @@ export default function ScoreTable({
           values={seat.values}
           unit={unit}
           held={seat.holds.includes(field.id)}
-          points={
-            field.counted
-              ? num(entered(field, seat.values))
-              : fieldPoints(field, seat.values, seat.holds.includes(field.id))
+          result={
+            field.doubles
+              ? `×${timesOf(field, seat.values)}`
+              : showScore(
+                  field.counted
+                    ? num(entered(field, seat.values))
+                    : fieldPoints(field, seat.values, seat.holds.includes(field.id)),
+                )
           }
           last={next() === null}
           onKey={press}

@@ -11,7 +11,7 @@ export type PadTint = 'blue' | 'green' | 'gold' | 'red' | 'orange' | 'purple' | 
 
 /** The drawn icons a row can take (ScoreIcons.tsx draws every one). */
 type PadGlyph =
-  'military' | 'gem' | 'mask' | 'cards' | 'battle' | 'bruise' | 'food' | 'star' | 'skull' | 'person' | 'coin' | 'road';
+  'military' | 'gem' | 'mask' | 'cards' | 'battle' | 'bruise' | 'star' | 'skull' | 'person' | 'coin' | 'road';
 
 /** A square of the game's cover: left and top edges and side, as fractions of the cover's side. */
 type Crop = readonly [x: number, y: number, side: number];
@@ -125,6 +125,10 @@ export interface PadField {
   note?: string;
   input: PadInput;
   points?: PadPoints;
+  /** `tickets` only: each digit is a card of its own, added (`+`) or taken off (`-`). */
+  cards?: '+' | '-';
+  /** The rows of cards it doubles, once for every one entered: a Hot Sauce Boss. */
+  doubles?: readonly string[];
   /** The rows a `set` is made from, one of each. */
   set?: readonly string[];
   /** The most it takes. */
@@ -329,14 +333,30 @@ export const TACO_VS_BURRITO: CodedPadSpec = {
   seats: { min: 2, max: 4 },
   sides: 'players',
   best: 'high',
-  cover: '276fa2e63c83',
   fields: [
-    typed(
-      'meal',
-      'Meal points',
-      { glyph: 'food', tint: 'orange', crop: [0.13, 0.68, 0.26] },
-      { short: 'Meal', note: 'After Hot Sauce Boss and Tummy Aches', rule: /meal/ },
-    ),
+    {
+      id: 'ingredients',
+      label: 'Ingredients',
+      note: 'Tap each card’s points',
+      input: 'tickets',
+      cards: '+',
+    },
+    {
+      id: 'aches',
+      label: 'Tummy Aches',
+      note: 'Tap each card’s points',
+      input: 'tickets',
+      cards: '-',
+    },
+    {
+      id: 'sauce',
+      label: 'Hot Sauce Bosses',
+      short: 'Hot Sauce',
+      note: 'Each one doubles the meal',
+      input: 'count',
+      max: 2,
+      doubles: ['ingredients', 'aches'],
+    },
   ],
 };
 
