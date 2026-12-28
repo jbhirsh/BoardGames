@@ -30,6 +30,24 @@ const wishlistItems = (bgg: BggIndex = new Map()): WishlistItem[] => LISTED.map(
 
 export const WISHLIST: WishlistItem[] = wishlistItems();
 
+const FEW_WISH_IDS = [
+  'lost-cities',
+  'nemesis',
+  'splendor',
+  'wyrmspan',
+  'wyrmspan-dragon-academy',
+  'dominion-seaside',
+  'catan-seafarers',
+  'zombie-burrito',
+  'star-realms',
+  'the-crew',
+  'wingspan',
+  'wavelength',
+];
+
+/** 12 wishes, not 39, with two or more of most types, a family and two expansions. */
+export const FEW_WISHES = WISHLIST.filter((w) => FEW_WISH_IDS.includes(w.id));
+
 /** A friend's approved suggestion as the games query answers it, with `over` changed. */
 export const suggested = (over: Partial<ListedGame> = {}): ListedGame => ({
   id: 'sug-1',
@@ -107,11 +125,20 @@ export const gamesAnswer = (
   games: { wishlist: [...LISTED, ...more], bgg, collection: ANSWERED, cards },
 });
 
-/** The query's answer with only FEW_GAMES, for count-independent pages. */
+/** The query's answer with only FEW_GAMES and FEW_WISHES, for count-independent pages. */
 export const fewGamesAnswer = () => {
+  const { games } = fewWishesAnswer();
+  return { games: { ...games, collection: games.collection.filter((g) => FEW_SLUGS.includes(g.id)) } };
+};
+
+/** The query's answer with only FEW_WISHES and `more` after them. */
+export const fewWishesAnswer = (more: ListedGame[] = []) => {
   const answer = gamesAnswer();
   return {
-    games: { ...answer.games, collection: answer.games.collection.filter((g) => FEW_SLUGS.includes(g.id)) },
+    games: {
+      ...answer.games,
+      wishlist: [...answer.games.wishlist.filter((w) => FEW_WISH_IDS.includes(w.id)), ...more],
+    },
   };
 };
 

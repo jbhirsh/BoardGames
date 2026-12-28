@@ -3,9 +3,10 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import KingdomPicker from '../components/KingdomPicker';
 
-function Harness({ start = [] as string[] }) {
+/** The picker and its picks. `base` leaves Intrigue out, as 26 cards draw in half the time of 52. */
+function Harness({ start = [] as string[], base = false }) {
   const [picked, setPicked] = useState<string[]>(start);
-  return <KingdomPicker expansion picked={picked} onChange={setPicked} />;
+  return <KingdomPicker expansion={!base} picked={picked} onChange={setPicked} />;
 }
 
 const cardNames = () =>
@@ -42,7 +43,7 @@ describe('Kingdom picker', () => {
   });
 
   it('picks and puts back a card on a tap, counting the picks', () => {
-    render(<Harness />);
+    render(<Harness base />);
     click(card('Smithy'));
     click(card('Village'));
     expect(card('Smithy')).toHaveAttribute('aria-pressed', 'true');
@@ -114,7 +115,7 @@ describe('Kingdom picker', () => {
 
   it('clears the picks and the Deal 10 highlight', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.3);
-    render(<Harness />);
+    render(<Harness base />);
     click(screen.getByRole('button', { name: 'Deal 10' }));
     click(screen.getByRole('menuitem', { name: /Any cards/ }));
     expect(chosen()).toBe(10);
@@ -125,7 +126,7 @@ describe('Kingdom picker', () => {
   });
 
   it('asks on every tap of Deal 10, and deals any ten or ten spread over the costs', () => {
-    render(<Harness />);
+    render(<Harness base />);
     const random = screen.getByRole('button', { name: 'Deal 10' });
     click(random);
     expect(screen.getByRole('menu', { name: 'Deal 10' })).toBeInTheDocument();
@@ -147,7 +148,7 @@ describe('Kingdom picker', () => {
   });
 
   it('drops the highlight when a card or a set is tapped after a deal', () => {
-    render(<Harness />);
+    render(<Harness base />);
     click(screen.getByRole('button', { name: 'Deal 10' }));
     click(screen.getByRole('menuitem', { name: /Any cards/ }));
     click(card('Smithy'));
@@ -182,15 +183,23 @@ describe('Kingdom picker', () => {
     expect(cardNames()[0]).toBe('Council Room');
   });
 
+  /** Opens the Sort menu, and gives what it offers. */
+  const sortChoices = () => {
+    click(screen.getByRole('button', { name: 'Sort' }));
+    const menu = screen.getByRole('menu', { name: 'Sort by' });
+    return within(menu)
+      .getAllByRole('menuitemradio')
+      .map((i) => i.textContent);
+  };
+
+  it('offers no Game in the Sort menu once Dominion is off, as one set is left', () => {
+    render(<Harness />);
+    click(screen.getByRole('button', { name: 'Dominion' }));
+    expect(sortChoices()).not.toContain('Game');
+  });
+
   it('offers Game in the Sort menu only while both sets show, and falls back to A–Z when it goes', () => {
     render(<Harness />);
-    const sortChoices = () => {
-      click(screen.getByRole('button', { name: 'Sort' }));
-      const menu = screen.getByRole('menu', { name: 'Sort by' });
-      return within(menu)
-        .getAllByRole('menuitemradio')
-        .map((i) => i.textContent);
-    };
     expect(sortChoices()).toContain('Game');
     click(screen.getByRole('menuitemradio', { name: 'Game' }));
     click(screen.getByRole('button', { name: 'Intrigue' }));
@@ -199,13 +208,10 @@ describe('Kingdom picker', () => {
     click(screen.getByRole('menuitemradio', { name: 'Name A–Z' }));
     click(screen.getByRole('button', { name: 'Intrigue' }));
     expect(sortChoices()).toContain('Game');
-    fireEvent.keyDown(document, { key: 'Escape' });
-    click(screen.getByRole('button', { name: 'Dominion' }));
-    expect(sortChoices()).not.toContain('Game');
   });
 
   it('closes a menu on Escape or a press elsewhere, and one opening closes the other', () => {
-    render(<Harness />);
+    render(<Harness base />);
     click(screen.getByRole('button', { name: 'Sort' }));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
@@ -218,7 +224,7 @@ describe('Kingdom picker', () => {
   });
 
   it('shows the icons with their words, the icons alone, or the words alone', () => {
-    render(<Harness />);
+    render(<Harness base />);
     const words = 'Draw until you have 7 cards';
     const view = (name: string) => {
       click(screen.getByRole('button', { name: 'View' }));

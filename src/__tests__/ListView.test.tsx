@@ -131,7 +131,7 @@ describe('ListView', () => {
 
     render(
       <MemoryRouter>
-        <GamesFixture>
+        <GamesFixture games={FEW_GAMES}>
           <FilterProvider>
             <GroupListTest />
           </FilterProvider>
@@ -156,7 +156,7 @@ describe('ListView', () => {
 
     render(
       <MemoryRouter>
-        <GamesFixture>
+        <GamesFixture games={FEW_GAMES}>
           <FilterProvider>
             <EmptyTest />
           </FilterProvider>
@@ -181,7 +181,7 @@ describe('ListView', () => {
 
     render(
       <MemoryRouter>
-        <GamesFixture>
+        <GamesFixture games={FEW_GAMES}>
           <FilterProvider>
             <EmptyTest />
           </FilterProvider>
@@ -194,7 +194,7 @@ describe('ListView', () => {
 
     fireEvent.click(screen.getByText('Clear filters'));
     expect(screen.queryByText('No games match your filters.')).not.toBeInTheDocument();
-    expect(screen.getByText(GAMES[0].name)).toBeInTheDocument();
+    expect(screen.getByText(FEW_GAMES[0].name)).toBeInTheDocument();
   });
 });
 
@@ -213,7 +213,7 @@ function renderListRoutes(entries: string[] = ['/']) {
     [
       {
         element: (
-          <GamesFixture>
+          <GamesFixture games={FEW_GAMES}>
             <FilterProvider>
               <Outlet />
             </FilterProvider>
@@ -299,10 +299,10 @@ describe('ListView open row through a round trip', () => {
       }
       const name = row.querySelector('span.col-name')!.textContent!;
       names.push(name);
-      expect(heading).toBe(GROUPS[GAMES.find((g) => g.name === name)!.group]);
+      expect(heading).toBe(GROUPS[FEW_GAMES.find((g) => g.name === name)!.group]);
     }
     expect(names.length).toBe(new Set(names).size);
-    expect(names.length).toBeLessThan(GAMES.length);
+    expect(names.length).toBeLessThan(FEW_GAMES.length);
     expect(router.state.location.search).toBe('?p=2&s=group');
   });
 
