@@ -9,6 +9,8 @@ import { AuthContext } from '../context/authContextValue';
 import { gamesAnswer, suggested, WISHLIST } from './helpers/wishlist';
 import { stubGraphql } from './helpers/graphqlFetch';
 import { loaded } from './helpers/loaded';
+// Loaded with the file, as the pencil's tests are not about its load.
+import '../components/EditGameSheet';
 
 vi.mock('../components/PdfReader', () => ({
   default: ({ src, title }: { src: string; title: string }) => (
