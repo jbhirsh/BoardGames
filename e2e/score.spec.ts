@@ -65,6 +65,40 @@ test('on a phone the score sheet scrolls sideways with its names and totals pinn
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+for (const [where, width, height] of [
+  ['a phone', 402, 874],
+  ['a narrow window', 1000, 800],
+  ['a desktop', 1470, 956],
+] as const)
+  test(`on ${where} the sheet stays still when the keys open, and they never cover the open square`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await openStarted(page);
+    const keys = page.getByTestId('score-keys');
+    const boxes = () =>
+      sheet(page)
+        .getByRole('columnheader')
+        .or(sheet(page).getByRole('rowheader'))
+        .evaluateAll((cells) => cells.map((c) => c.getBoundingClientRect()).map(({ x, y, width: w }) => [x, y, w]));
+    // The first square opens with the sheet: a second tap closes it.
+    await square(page, 'Military').click();
+    await expect(keys).toHaveCount(0);
+    const closed = await boxes();
+    await square(page, 'Military').click();
+    await expect(keys).toBeVisible();
+    expect(await boxes()).toEqual(closed);
+    for (const row of ['Civilian (Blue)', 'Gears', 'Military'])
+      for (const player of ['Player 1', 'Player 2']) {
+        await square(page, row, player).click();
+        const [open, over] = [await square(page, row, player).boundingBox(), await keys.boundingBox()];
+        const clear = open!.y + open!.height <= over!.y || open!.x + open!.width <= over!.x;
+        expect(clear, `${row}, ${player}`).toBe(true);
+        // Up and down is the only way it moves, and only to clear the keys.
+        expect((await boxes()).map(([x, , w]) => [x, w])).toEqual(closed.map(([x, , w]) => [x, w]));
+      }
+  });
+
 test('Next goes down the sheet and on to the next player, and Done names the winner', async ({ page }) => {
   await page.goto('/score/azul');
   await page.getByRole('button', { name: 'Start' }).click();

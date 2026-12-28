@@ -196,12 +196,37 @@ describe('the sheet', () => {
 
 describe('opening a square', () => {
   it.each([
-    ['at the foot of a phone, bringing the sheet to the top of the screen', undefined, true],
-    ['under the sheet in a pop-up, leaving the page where it is', true, false],
+    ['at the foot of a phone', undefined, true],
+    ['under the sheet in a pop-up', true, false],
   ])('puts its keys %s', (_, inline, docked) => {
     render(<Sheet start={{ row: 0, seat: 0 }} inline={inline} />);
-    expect(screen.getByTestId('score-keys').className.includes('max-sm:fixed')).toBe(docked);
-    expect(scroll.mock.calls.some(([to]) => typeof to === 'object' && to.block === 'start')).toBe(docked);
+    expect(screen.getByTestId('score-keys').className.includes(':fixed')).toBe(docked);
+  });
+
+  /** Lays out the sheet and its keys, as jsdom doesn't. Says how far opening a square moves the page. */
+  const moved = (at: { keys: [left: number, top: number]; sheetTop: number; squareBottom: number }, inline = false) => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.matches('[data-testid="score-keys"]')) return new DOMRect(at.keys[0], at.keys[1], 280, 300);
+      if (this.matches('td button')) return new DOMRect(100, at.squareBottom - 44, 80, 44);
+      return new DOMRect(0, at.sheetTop, 390, 500);
+    });
+    const by = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    render(<Sheet inline={inline} />);
+    fireEvent.click(square('Few', 'Ana'));
+    return by.mock.calls;
+  };
+
+  it.each([
+    ['not at all while the square is clear of the keys', { keys: [0, 500], sheetTop: 200, squareBottom: 500 }, []],
+    ['by what the keys cover, and a gap', { keys: [0, 500], sheetTop: 200, squareBottom: 530 }, [[0, 42]]],
+    ['no further than the sheet’s top', { keys: [0, 500], sheetTop: 200, squareBottom: 900 }, [[0, 200]]],
+    ['not at all with the keys beside the sheet', { keys: [700, 100], sheetTop: 200, squareBottom: 530 }, []],
+  ] as const)('moves the page %s', (_, at, by) => {
+    expect(moved({ ...at, keys: [...at.keys] })).toEqual(by);
+  });
+
+  it('leaves the page where it is in a pop-up', () => {
+    expect(moved({ keys: [0, 500], sheetTop: 200, squareBottom: 530 }, true)).toEqual([]);
   });
 
   it('opens its keys, headed by its row, its player, its sum and its points', () => {
@@ -233,16 +258,16 @@ describe('opening a square', () => {
     expect(onOpen).toHaveBeenLastCalledWith(null);
   });
 
-  it('takes focus, brings the sheet up once, then keeps each square in view', () => {
+  it('takes focus, and keeps each square in view', () => {
     render(<Sheet />);
     expect(scroll).not.toHaveBeenCalled();
     fireEvent.click(square('Plain points', 'Ana'));
     expect(square('Plain points', 'Ana')).toHaveFocus();
-    expect(scroll.mock.calls).toEqual([[{ block: 'start' }], [{ block: 'nearest', inline: 'nearest' }]]);
-    expect(scroll.mock.contexts).toEqual([sheet().parentElement, square('Plain points', 'Ana')]);
+    expect(scroll.mock.calls).toEqual([[{ block: 'nearest', inline: 'nearest' }]]);
+    expect(scroll.mock.contexts).toEqual([square('Plain points', 'Ana')]);
     press('Next');
     expect(square('Under', 'Ana')).toHaveFocus();
-    expect(scroll).toHaveBeenCalledTimes(3);
+    expect(scroll).toHaveBeenCalledTimes(2);
   });
 
   it('shows no keys for a square that is not on the sheet', () => {
