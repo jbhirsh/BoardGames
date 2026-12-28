@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import type { PadOptions, PadSpec, CodedPadSpec } from '../data/pads';
 import type { RuleLine } from '../data/scoreCalculators';
@@ -71,6 +71,12 @@ export default function EndPad({
   const newPlay = useNewPlay();
   const game = useEndGame(storageKey, seats);
   const { options, clear } = useOptions(spec.options);
+  const scored =
+    Object.keys(game.held).length > 0 || game.players.some((p) => Object.values(p.values).some((text) => text !== ''));
+  // A saved game this sheet can't read is dropped, so its play in the log is let go too.
+  useEffect(() => {
+    if (!scored) newPlay();
+  }, [scored, newPlay]);
   const [open, setOpen] = useState<Square | null>(null);
   const [done, setDone] = useState(false);
   // Europe's own rules, on Europe's map.
@@ -114,7 +120,6 @@ export default function EndPad({
     holds: Object.keys(game.held).filter((id) => game.held[id] === p.id),
   }));
   const totals = players.map((p) => padTotals(fields, p.values, p.holds).total);
-  const scored = players.some((p) => p.holds.length > 0 || Object.values(p.values).some((text) => text !== ''));
   const ties = padTies(spec, fields, players);
   const places = padPlaces(spec, totals, ties);
   // Nobody has won, or tied, before anyone has scored.
