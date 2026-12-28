@@ -1,13 +1,14 @@
-# Keeps docs/screenshots/ current. Main pushes changing what they show (`shows` in ci.json)
-# retake them (e2e/readme.shots.ts). Visibly changed ones (over 0.5% of pixels) go in an
-# auto-merge PR from bot/readme-screenshots. With no changes, it closes or updates that PR.
+# Keeps docs/screenshots/ current. Retakes them weekly, with the other sweeps, not after each merge
+# (e2e/readme.shots.ts). Visibly changed ones (over 0.5% of pixels) go in an auto-merge PR from
+# bot/readme-screenshots. With no changes, it closes that PR.
 #
 # Two jobs, so the PR-opening token (BOT_PR_TOKEN) never meets npm.
 name: README screenshots
 
 on:
-  push:
-    branches: [main]
+  schedule:
+    # Mondays 06:00 UTC, with the weekly audit.
+    - cron: "0 6 * * 1"
   workflow_dispatch:
 
 concurrency:
@@ -26,43 +27,30 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      # To find the last finished run.
-      actions: read
     outputs:
-      capture: ${{ steps.decide.outputs.capture }}
       changed: ${{ steps.compare.outputs.changed }}
     steps:
       - uses: actions/checkout@v7
         with:
-          # The commits since the last finished run, to see what changed.
-          fetch-depth: 0
           persist-credentials: false
 
-      - id: decide
-        uses: jbhirsh/ci/readme-screenshots/decide@main
-
       - uses: actions/setup-node@v7
-        if: steps.decide.outputs.capture == 'true'
         with:
           node-version: 24
           cache: npm
 
-      - if: steps.decide.outputs.capture == 'true'
-        run: npm ci
+      - run: npm ci
 
       - name: Install WebKit
-        if: steps.decide.outputs.capture == 'true'
         uses: jbhirsh/ci/playwright-install@main
 
       # Into readme-shots/ (e2e/readme.shots.ts).
       - name: Take the screenshots
-        if: steps.decide.outputs.capture == 'true'
         env:
           README_SHOTS: "1"
         run: npx playwright test --project=readme
 
       - id: compare
-        if: steps.decide.outputs.capture == 'true'
         uses: jbhirsh/ci/readme-screenshots/compare@main
         with:
           fresh: readme-shots
@@ -80,5 +68,5 @@ jobs:
       - uses: jbhirsh/ci/readme-screenshots@main
         with:
           token: ${{ secrets.BOT_PR_TOKEN || github.token }}
-          capture: ${{ needs.capture.outputs.capture }}
+          capture: "true"
           changed: ${{ needs.capture.outputs.changed }}
