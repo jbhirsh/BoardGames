@@ -33,6 +33,37 @@ import compass from '../assets/score-icons/compass.svg';
 import gear from '../assets/score-icons/gear.svg';
 import scienceSet from '../assets/score-icons/science-set.svg';
 import progress from '../assets/score-icons/progress.svg';
+import azulTrack from '../assets/score-icons/azul-track.svg';
+import azulRows from '../assets/score-icons/azul-rows.svg';
+import azulColumns from '../assets/score-icons/azul-columns.svg';
+import azulColors from '../assets/score-icons/azul-colors.svg';
+import ahDoom from '../assets/score-icons/ah-doom.svg';
+import ahTerror from '../assets/score-icons/ah-terror.svg';
+import ahGate from '../assets/score-icons/ah-gate.svg';
+import ahMonster from '../assets/score-icons/ah-monster.svg';
+import ahSurvivor from '../assets/score-icons/ah-survivor.svg';
+import ahReplaced from '../assets/score-icons/ah-replaced.svg';
+import ahLoan from '../assets/score-icons/ah-loan.svg';
+import ahSign from '../assets/score-icons/ah-sign.svg';
+import caBear from '../assets/score-icons/ca-bear.svg';
+import caElk from '../assets/score-icons/ca-elk.svg';
+import caSalmon from '../assets/score-icons/ca-salmon.svg';
+import caHawk from '../assets/score-icons/ca-hawk.svg';
+import caFox from '../assets/score-icons/ca-fox.svg';
+import caMountain from '../assets/score-icons/ca-mountain.svg';
+import caForest from '../assets/score-icons/ca-forest.svg';
+import caPrairie from '../assets/score-icons/ca-prairie.svg';
+import caWetland from '../assets/score-icons/ca-wetland.svg';
+import caRiver from '../assets/score-icons/ca-river.svg';
+import caBonus from '../assets/score-icons/ca-bonus.svg';
+import caToken from '../assets/score-icons/ca-token.svg';
+import haTree from '../assets/score-icons/ha-tree.svg';
+import haMountain from '../assets/score-icons/ha-mountain.svg';
+import haField from '../assets/score-icons/ha-field.svg';
+import haBuilding from '../assets/score-icons/ha-building.svg';
+import haWater from '../assets/score-icons/ha-water.svg';
+import haAnimal from '../assets/score-icons/ha-animal.svg';
+import haSpirit from '../assets/score-icons/ha-spirit.svg';
 import type { PictureName } from '../data/pads';
 
 interface Picture {
@@ -74,4 +105,35 @@ export const PICTURES: Readonly<Record<PictureName, Picture>> = {
   gear: { src: gear },
   'science-set': { src: scienceSet },
   progress: { src: progress },
+  'azul-track': { src: azulTrack },
+  'azul-rows': { src: azulRows },
+  'azul-columns': { src: azulColumns },
+  'azul-colors': { src: azulColors },
+  'ah-doom': { src: ahDoom },
+  'ah-terror': { src: ahTerror },
+  'ah-gate': { src: ahGate },
+  'ah-monster': { src: ahMonster },
+  'ah-survivor': { src: ahSurvivor },
+  'ah-replaced': { src: ahReplaced },
+  'ah-loan': { src: ahLoan },
+  'ah-sign': { src: ahSign },
+  'ca-bear': { src: caBear },
+  'ca-elk': { src: caElk },
+  'ca-salmon': { src: caSalmon },
+  'ca-hawk': { src: caHawk },
+  'ca-fox': { src: caFox },
+  'ca-mountain': { src: caMountain },
+  'ca-forest': { src: caForest },
+  'ca-prairie': { src: caPrairie },
+  'ca-wetland': { src: caWetland },
+  'ca-river': { src: caRiver },
+  'ca-bonus': { src: caBonus },
+  'ca-token': { src: caToken },
+  'ha-tree': { src: haTree },
+  'ha-mountain': { src: haMountain },
+  'ha-field': { src: haField },
+  'ha-building': { src: haBuilding },
+  'ha-water': { src: haWater },
+  'ha-animal': { src: haAnimal },
+  'ha-spirit': { src: haSpirit },
 };

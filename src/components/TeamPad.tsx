@@ -42,17 +42,12 @@ import {
 /** Seconds left at which the timer pill turns amber and blinks. */
 const WARN_SECONDS = 10;
 const noSound = () => {};
-/** A turn row's icon: its picture, if it has one, over a glyph by where its points go. */
+/** A turn row's icon: its picture, or a glyph by where its points go. */
 function turnIcon(to: 'self' | 'other' | 'minus', unit: TeamGameRules['unit'], picture?: PictureName): Icon {
-  const drawn: Icon =
-    to === 'other'
-      ? { glyph: 'person', tint: 'red' }
-      : to === 'minus'
-        ? { glyph: 'skull', tint: 'gray' }
-        : unit === 'cards'
-          ? { glyph: 'cards', tint: 'blue' }
-          : { glyph: 'star', tint: 'green' };
-  return { ...drawn, ...(picture && { picture }) };
+  if (picture) return { picture };
+  if (to === 'other') return { glyph: 'person', tint: 'red' };
+  if (to === 'minus') return { glyph: 'skull', tint: 'gray' };
+  return unit === 'cards' ? { glyph: 'cards', tint: 'blue' } : { glyph: 'star', tint: 'green' };
 }
 const pillClass = 'relative flex h-8 w-29 items-stretch rounded-full text-[16px] font-semibold tabular-nums';
 const pillPartClass =

@@ -49,13 +49,12 @@ export function TrainCars({ count }: { count: number }) {
 }
 
 /**
- * A pad row's icon: the game's own cover, cut to the crop.
- * That holds while the cover is the one it was cut from (`cover`, the hash in its file name).
- * Otherwise it is the drawn glyph in its tint.
+ * A pad row's icon: its picture, or the game's own cover, cut to the crop. A cover whose file name
+ * has another hash than `cover` gets the drawn glyph.
  */
 export default function PadIcon({ icon, art, cover }: { icon: Icon; art?: string; cover?: string }) {
-  const { crop, picture } = icon;
-  if (picture) return <PadPicture name={picture} />;
+  if ('picture' in icon) return <PadPicture name={icon.picture} />;
+  const { crop } = icon;
   if (!crop || !art || !cover || !art.includes(cover))
     return <ScoreIcon kind={icon.glyph} className={`size-5 ${tintClass[icon.tint]}`} />;
   const [x, y, side] = crop;
