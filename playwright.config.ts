@@ -23,6 +23,13 @@ const ON_FAILURE = {
   screenshot: 'only-on-failure',
 } as const;
 
+const EXPECT = {
+  toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled', caret: 'hide' },
+} as const;
+// A screen that isn't shot fails the run (jbhirsh/ci#536). A busy runner can take over
+// Playwright's 5 s to load one. So the shots' waits get a limit that only ends a hang.
+const SHOT_EXPECT = { ...EXPECT, timeout: 30_000 };
+
 /**
  * The production build via `vite preview`, in WebKit on desktop and iPhone. `/api/*` is stubbed
  * (e2e/fixtures.ts). The flows reduce motion, as CI has no graphics chip; tests of motion turn it on.
@@ -70,9 +77,7 @@ export default defineConfig({
   // Locally, the first run writes shots and fails ("A snapshot doesn't
   // exist"). Later runs ignore diffs under 1% of pixels. CI compares
   // nothing here (`ratio` defaults 0).
-  expect: {
-    toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled', caret: 'hide' },
-  },
+  expect: EXPECT,
   // Phone first, so the phone is its own project: e2e/phone.spec.ts runs
   // on iPhone, other specs on desktop (1280x720, 2x). A desktop spec may
   // set phone width too.
@@ -92,6 +97,7 @@ export default defineConfig({
       // What exists on a phone alone (a scenario's `only: 'phone'`).
       grepInvert: /@phone/,
       use: { ...devices['Desktop Safari'], ...DESKTOP },
+      expect: SHOT_EXPECT,
     },
     // The README's screenshots (e2e/readme.shots.ts), only when asked for.
     ...(process.env.README_SHOTS
@@ -101,6 +107,7 @@ export default defineConfig({
       name: 'visual-phone-webkit',
       testMatch: VISUAL,
       use: { ...IPHONE, reducedMotion: 'reduce' },
+      expect: SHOT_EXPECT,
     },
   ],
   webServer: {
