@@ -73,20 +73,6 @@
   --color-gold: rgb(201 162 39);
   /* The same gold as text on the page: 4.5:1 on white, where --color-gold is 2.4:1. */
   --color-gold-text: #7a600f;
-  /* Estate, Duchy and Curse cards in the Kingdom picker, lighter on light pages, darker on dark. */
-  --color-duchy: #b9d4a0;
-  --color-duchy-edge: #7d9b66;
-  --color-estate: #d6e0a8;
-  --color-estate-edge: #a3b274;
-  --color-curse: #d3bfe0;
-  --color-curse-edge: #9d80b4;
-  --color-copper: #dcc0a4;
-  --color-copper-edge: #a9835f;
-  --color-silver: #d6d8dc;
-  --color-silver-edge: #9a9da4;
-  --color-gold-card: #e4d49a;
-  --color-gold-edge: #b39f5e;
-  --color-band-ink: #1d1d1f;
   /* A winner's crown in the play log, and the score sheet's winning
      column's tint, by modifier (bg-win/10). The same in both themes. */
   --color-crown: #ca8a04;
@@ -715,19 +701,6 @@
     --color-text: #f5f5f7;
     --color-text2: #a1a1a6;
     --color-text3: #939398;
-    --color-duchy: #33492a;
-    --color-duchy-edge: #566f44;
-    --color-estate: #4a5430;
-    --color-estate-edge: #6c7a4a;
-    --color-curse: #4a3a5c;
-    --color-curse-edge: #6f5a85;
-    --color-copper: #5c4332;
-    --color-copper-edge: #84593a;
-    --color-silver: #4b4d53;
-    --color-silver-edge: #80838b;
-    --color-gold-card: #5b4b24;
-    --color-gold-edge: #8a733c;
-    --color-band-ink: #c7c7cc;
     --color-blue: #2997ff;
     --color-blue2: #47a6ff;
     --blue-rgb: 41, 151, 255;

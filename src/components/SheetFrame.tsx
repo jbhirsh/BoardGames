@@ -19,6 +19,8 @@ interface Props {
   aside?: ReactNode;
   /** Pinned under the scrolling body (Done, Save and the like). */
   footer?: ReactNode;
+  /** The footer lies over the end of the body, which fades out behind it. The body needs its own room under it (`className`). */
+  floating?: boolean;
   /** A header button beside the ✕ (Edit on the cards sheet), made with `SheetIconButton`. */
   action?: ReactNode;
   /** `md` (480px), `lg` (640px) or `xl` (960px) from `sm` up; a phone's sheet is always full width. */
@@ -114,6 +116,7 @@ export default function SheetFrame({
   onClose,
   aside,
   footer,
+  floating = false,
   action,
   size = 'md',
   bare = false,
@@ -191,7 +194,18 @@ export default function SheetFrame({
             >
               {children}
             </div>
-            {footer !== undefined && <div className="flex-none border-t border-border px-5 pt-3 pb-6">{footer}</div>}
+            {footer !== undefined &&
+              (floating ? (
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-5 px-5 pb-5">
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-32 bg-linear-to-t from-surface from-45% to-transparent"
+                  />
+                  <div className="relative">{footer}</div>
+                </div>
+              ) : (
+                <div className="flex-none border-t border-border px-5 pt-3 pb-6">{footer}</div>
+              ))}
           </>
         )}
       </div>

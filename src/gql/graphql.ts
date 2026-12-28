@@ -318,6 +318,13 @@ export type DiscardGameCardMutation = { discardGameCard: boolean };
 
 export type OwnerCardFragment = { kind: string, status: string, body: string, updatedAt: number, tooLong: Array<{ line: string, note: string }> };
 
+export type KingdomPicturesQueryVariables = Exact<{
+  whole: boolean;
+}>;
+
+
+export type KingdomPicturesQuery = { kingdomPictures: Array<{ name: string, image: string }> };
+
 export type EmailedSuggestionQueryVariables = Exact<{
   id: string;
   game?: string | null | undefined;
@@ -963,6 +970,14 @@ export const DiscardGameCardDocument = new TypedDocumentString(`
   discardGameCard(id: $id, kind: $kind, part: $part)
 }
     `) as unknown as TypedDocumentString<DiscardGameCardMutation, DiscardGameCardMutationVariables>;
+export const KingdomPicturesDocument = new TypedDocumentString(`
+    query KingdomPictures($whole: Boolean!) {
+  kingdomPictures(whole: $whole) {
+    name
+    image
+  }
+}
+    `) as unknown as TypedDocumentString<KingdomPicturesQuery, KingdomPicturesQueryVariables>;
 export const EmailedSuggestionDocument = new TypedDocumentString(`
     query EmailedSuggestion($id: String!, $game: String) {
   emailedSuggestion(id: $id) {

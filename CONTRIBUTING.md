@@ -341,6 +341,18 @@ The pictures are in the database, not the store (`score_pictures`). Put the pict
 and names a picture that differs. `--replace` takes the file's. It takes only plain SVG shapes or a
 WebP (`api/_lib/scorePicture.ts`), and refuses all of them if one is anything else.
 
+Dominion's card pictures are in the same table:
+
+- `kingdom/<card>` ("kingdom/Village") is the small one, a WebP of 192 by 135, three times the size
+  shown.
+- `kingdom-card/<card>` is the whole card the Kingdom picker shows, 600 by 936 and at most 80,000
+  characters.
+
+The games answer leaves both out, and `kingdomPictures` gives them once a page shows one. They are
+based on the publisher's art, so they stay out of this public repository. Every place that shows them
+shows the credit line (`src/components/CardPictures.tsx`). The owner's rows go in by a direct edit of
+the database, preview first. Deleting them takes the pictures off the site.
+
 ### Adding or replacing a rulebook or box art
 
 Put a folder of files together:

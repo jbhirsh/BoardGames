@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { SCORE_PICTURES } from '../../test-fixtures/scorePictures';
 import { scorePictures } from '../../api/_db/schema';
 import { isSafePicture } from '../../api/_lib/scorePicture';
-import { listGames } from '../../api/_resolvers/games';
+import { listGames, listKingdomPictures } from '../../api/_resolvers/games';
 import * as pads from '../data/pads';
 import { readPictures } from '../data/scorePictures';
+import { testApi } from './helpers/api';
 import { testDb } from './helpers/testDb';
 
 const svg = (inside: string, settings = '') =>
@@ -106,6 +107,56 @@ describe('the pictures the page reads', () => {
     );
     expect(coded.length).toBeGreaterThan(20);
     expect([...coded, ...stored, 'train-car'].filter((name) => !library.has(name))).toEqual([]);
+  });
+});
+
+describe("the Kingdom cards' pictures", () => {
+  it('are answered apart from the games, by card name, and only as small paintings', async () => {
+    const db = await testDb();
+    const row = (name: string, image: string) => ({ name, image, dark: null, framed: false });
+    // Longer than a score sheet's picture may be, which a whole card may.
+    const whole = `${painting.replace(/=+$/, '')}${'A'.repeat(12_000)}`;
+    try {
+      await db.db
+        .insert(scorePictures)
+        .values([
+          row('kingdomino', painting),
+          row('kingdom/Village', painting),
+          row('kingdom/Harem (Farm)', painting),
+          row('kingdom/Moat', svg('')),
+          row('kingdom/Witch', 'https://example.com/witch.webp'),
+          row('gardens', painting),
+          row('kingdom-card/Village', whole),
+          row('kingdom-card/Moat', `${whole}${'A'.repeat(68_000)}`),
+        ]);
+      const deps = { db: async () => db.db };
+      expect(await listKingdomPictures(deps)).toEqual([
+        { name: 'Harem (Farm)', image: painting },
+        { name: 'Village', image: painting },
+      ]);
+      const cards = await listKingdomPictures(deps, true);
+      expect(cards.map((c) => [c.name, c.image === whole])).toEqual([['Village', true]]);
+      expect((await listGames(deps, null)).scorePictures.map((p) => p.name)).toEqual(['gardens', 'kingdomino']);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('are answered over GraphQL', async () => {
+    const api = testApi();
+    try {
+      await (
+        await api.db()
+      )
+        .insert(scorePictures)
+        .values({ name: 'kingdom/Village', image: painting, dark: null, framed: false });
+      const { data } = await api.run(
+        'query { kingdomPictures { name image } whole: kingdomPictures(whole: true) { name } }',
+      );
+      expect(data).toEqual({ kingdomPictures: [{ name: 'Village', image: painting }], whole: [] });
+    } finally {
+      api.close();
+    }
   });
 });
 

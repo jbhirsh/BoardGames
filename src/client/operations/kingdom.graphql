@@ -1,0 +1,7 @@
+# Dominion's pictures (hooks/useKingdomPictures.ts): the small ones for its rules, or the whole cards for the Kingdom picker.
+query KingdomPictures($whole: Boolean!) {
+  kingdomPictures(whole: $whole) {
+    name
+    image
+  }
+}

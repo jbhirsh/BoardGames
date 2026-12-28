@@ -1,3 +1,4 @@
+import CardPictures, { WithCard } from './CardPictures';
 import LineText from './LineText';
 import PadIcon from './PadIcon';
 import { useId, useState } from 'react';
@@ -10,6 +11,9 @@ import type { PadField } from '../data/pads';
 import type { RuleLine } from '../data/scoreCalculators';
 import { hasColumns } from '../utils/howtoLayout';
 import { citesIn } from '../data/setupTypes';
+
+/** The card a line is about: "Estate" in "Each Estate is worth 1 victory point." */
+const CARD = /^Each (\w+) is worth/;
 
 /**
  * Rules, each with its page chip: ruled off from each other, or close together under a group's heading.
@@ -36,7 +40,9 @@ export function RuleLines({
           <div
             className={`min-w-0 pl-4 text-[16px] leading-[1.4] text-text ${close ? 'py-1.5' : 'py-3'} ${hasColumns(line.text) ? 'w-full pr-4' : 'flex-1 pr-2'}`}
           >
-            <LineText text={line.text} />
+            <WithCard name={CARD.exec(line.text)?.[1]}>
+              <LineText text={line.text} />
+            </WithCard>
           </div>
           {slug && citesIn(line).length > 0 && (
             <div className={hasColumns(line.text) ? 'flex w-full flex-wrap justify-end' : 'flex shrink-0 flex-col'}>
@@ -126,12 +132,15 @@ export default function ScoringRules({
         </svg>
       </button>
       <div id={id} hidden={!open}>
-        {groupRules(lines, fields).map((group) => (
-          <div key={group.name} className="border-t border-border pt-3 pb-2">
-            {group.name && <GroupHeading {...group} />}
-            <RuleLines lines={group.lines} slug={slug} part={part} close />
-          </div>
-        ))}
+        {/* The pictures are fetched only once it is opened. */}
+        <CardPictures game={open ? slug : undefined}>
+          {groupRules(lines, fields).map((group) => (
+            <div key={group.name} className="border-t border-border pt-3 pb-2">
+              {group.name && <GroupHeading {...group} />}
+              <RuleLines lines={group.lines} slug={slug} part={part} close />
+            </div>
+          ))}
+        </CardPictures>
       </div>
     </section>
   );

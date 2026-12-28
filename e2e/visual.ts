@@ -92,44 +92,21 @@ async function openAcross(page: Page): Promise<void> {
   await firstPageDrawn(page);
 }
 
-/** Dominion's setup card, then Choose cards with ten picked (on Intrigue, both sets'). */
-async function openKingdom(page: Page, { short = false, intrigue = false } = {}): Promise<void> {
+const KINGDOM = ['Cellar', 'Militia', 'Market', 'Gardens', 'Moat', 'Witch', 'Bandit', 'Mine', 'Village', 'Smithy'];
+const INTRIGUE_KINGDOM = [...KINGDOM.filter((n) => !['Moat', 'Witch', 'Mine'].includes(n)), 'Mill', 'Nobles', 'Duke'];
+
+/** Dominion's setup card, then Choose Kingdom cards with ten in the hand (on Intrigue, both sets'). */
+async function openKingdom(page: Page, { intrigue = false, picked = true } = {}): Promise<Locator> {
+  await saveKingdom(page, picked ? (intrigue ? INTRIGUE_KINGDOM : KINGDOM) : []);
   await page.goto(intrigue ? '/rules/dominion/intrigue?p=3' : '/rules/dominion?p=3');
   await openSetup(page);
   // Intrigue's own card has no new-player switch.
   if (!intrigue) await page.getByRole('button', { name: 'Experienced' }).click();
   await page.getByRole('button', { name: /^Choose Kingdom cards/ }).click();
   const panel = page.getByRole('dialog', { name: 'Kingdom cards' });
-  await expect(panel).toBeVisible();
-  if (short) {
-    await panel.getByRole('button', { name: 'View' }).click();
-    await panel.getByRole('menuitemradio', { name: 'Icons', exact: true }).click();
-  }
-  const base = [
-    'Cellar',
-    'Militia',
-    'Market',
-    'Gardens',
-    'Moat',
-    'Witch',
-    'Bandit',
-    'Mine',
-    'Village Costs 3 coins',
-    'Smithy',
-  ];
-  const both = [
-    'Cellar',
-    'Militia',
-    'Market',
-    'Gardens',
-    'Mill',
-    'Nobles',
-    'Bandit',
-    'Duke',
-    'Village Costs 3 coins',
-    'Smithy',
-  ];
-  for (const name of intrigue ? both : base) await panel.getByRole('button', { name, exact: false }).click();
+  // A card says its cost until its picture is in.
+  await expect(panel.getByText(/^Costs \d$/)).toHaveCount(0);
+  return panel;
 }
 
 /** Catan's three players started, the first one a city up. */
@@ -1403,9 +1380,39 @@ async function fillingIn(page: Page) {
 
 /** A game's setup card (#424): Catan at five (the longest), and every line ticked. */
 group('SETUP', [
-  { name: 'rules-setup-dominion-kingdom', open: (page) => openKingdom(page) },
-  { name: 'rules-setup-dominion-kingdom-short', open: (page) => openKingdom(page, { short: true }) },
-  { name: 'rules-setup-dominion-intrigue-kingdom', open: (page) => openKingdom(page, { intrigue: true }) },
+  { name: 'rules-setup-dominion-kingdom', open: async (page) => void (await openKingdom(page)) },
+  // Nothing chosen yet, so no hand.
+  {
+    name: 'rules-setup-dominion-kingdom-empty',
+    open: async (page) => void (await openKingdom(page, { picked: false })),
+  },
+  {
+    name: 'rules-setup-dominion-intrigue-kingdom',
+    open: async (page) => void (await openKingdom(page, { intrigue: true })),
+  },
+  {
+    // An 11th card is refused, and the hand is in the list's order: by cost.
+    name: 'rules-setup-dominion-kingdom-full',
+    open: async (page) => {
+      const panel = await openKingdom(page);
+      await panel.getByRole('button', { name: 'Sort' }).click();
+      await panel.getByRole('menuitemradio', { name: 'Cost, low to high' }).click();
+      // The word goes after 4 s, so time stops first.
+      await page.clock.install({ time: TIMER_START });
+      await page.clock.pauseAt(new Date(TIMER_START.getTime() + 60_000));
+      await panel.getByRole('button', { name: /^Chapel/ }).click();
+      await expect(panel.getByRole('alert')).toBeVisible();
+    },
+  },
+  {
+    // A card from the hand up close.
+    name: 'rules-setup-dominion-kingdom-card',
+    open: async (page) => {
+      const panel = await openKingdom(page);
+      await panel.getByRole('button', { name: 'Look at Witch' }).click();
+      await expect(page.getByRole('dialog', { name: 'Witch, costs 5' })).toBeVisible();
+    },
+  },
   {
     name: 'rules-setup',
     open: async (page) => {

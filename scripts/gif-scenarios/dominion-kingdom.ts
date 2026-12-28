@@ -1,8 +1,8 @@
-// Dominion's Kingdom picker (#427): Deal 10, sort by cost, show each view, tap a card, clear.
+// Dominion's Kingdom picker (#427): pick cards into the hand, sort both, take one out, deal ten.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/dominion-kingdom.ts
 //
-// main's panel is on the score pad, so "before" only holds the setup card.
+// main has no hand, so "before" only holds the setup card.
 import type { Scenario } from '../gif-types.ts';
 
 export default {
@@ -18,7 +18,6 @@ export default {
     await page.getByRole('region', { name: 'Setup for Dominion' }).waitFor();
   },
   play: async (page, gif) => {
-    // main's setup card has no Choose Kingdom cards button: its side holds the card.
     if (gif.side === 'before') return gif.hold(3000);
     await gif.click(page, page.getByRole('button', { name: 'Experienced' }));
     // The line sits below the fold of a phone: scroll it into the clip, then tap it.
@@ -27,26 +26,18 @@ export default {
     await gif.click(page, choose);
     const panel = page.getByRole('dialog', { name: 'Kingdom cards' });
     await gif.hold(1200);
-    await gif.click(page, panel.getByRole('button', { name: 'View' }));
-    await gif.click(page, panel.getByRole('menuitemradio', { name: 'Icons', exact: true }));
-    await gif.click(page, panel.getByRole('button', { name: 'Deal 10' }));
-    await gif.click(page, panel.getByRole('menuitem', { name: /^Even costs/ }));
-    await gif.hold(1200);
+    for (const card of [/^Bandit/, /^Cellar/, /^Chapel/])
+      await gif.click(page, panel.getByRole('button', { name: card }));
+    await gif.hold(1000);
     await gif.click(page, panel.getByRole('button', { name: 'Sort' }));
     await gif.click(page, panel.getByRole('menuitemradio', { name: 'Cost, low to high' }));
     await gif.hold(1200);
-    await gif.click(page, panel.getByRole('button', { name: 'View' }));
-    await gif.click(page, panel.getByRole('menuitemradio', { name: 'Descriptions', exact: true }));
-    await gif.hold(1500);
-    await gif.click(page, panel.getByRole('button', { name: 'View' }));
-    await gif.click(page, panel.getByRole('menuitemradio', { name: 'Icons + descriptions' }));
-    await gif.hold(1500);
-    await gif.click(page, panel.getByRole('button', { name: /^Cellar/ }));
+    await gif.click(page, panel.getByRole('button', { name: 'Look at Bandit' }));
+    await gif.hold(1200);
+    await gif.click(page, page.getByRole('button', { name: 'Remove', exact: true }));
     await gif.hold(1000);
-    await gif.click(page, panel.getByRole('button', { name: 'Show only chosen cards' }));
-    await gif.hold(1200);
-    await gif.click(page, panel.getByRole('button', { name: 'Show only chosen cards' }));
-    await gif.click(page, panel.getByRole('button', { name: 'Clear choices' }));
-    await gif.hold(1200);
+    await gif.click(page, panel.getByRole('button', { name: 'Deal 10' }));
+    await gif.click(page, panel.getByRole('menuitem', { name: /^Even costs/ }));
+    await gif.hold(1500);
   },
 } satisfies Scenario;

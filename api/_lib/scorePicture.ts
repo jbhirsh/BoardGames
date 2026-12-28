@@ -87,6 +87,12 @@ function isSafeDrawing(svg: string): boolean {
 /** A WebP in base64: `RIFF`, any size, then `WEBP`. */
 const PAINTING = /^data:image\/webp;base64,UklGR[A-Za-z0-9+/]{5}[A-Za-z0-9+/]XRUJQ[A-Za-z0-9+/]+={0,2}$/;
 
+/** The longest whole Dominion card. All 52 have to fit in one answer, which Vercel holds to 4.5 MB. */
+const MOST_CARD = 80_000;
+
+/** Whether a whole Dominion card is safe to answer: a WebP. */
+export const isSafeCard = (image: string): boolean => image.length <= MOST_CARD && PAINTING.test(image);
+
 /** Whether a picture is safe to save and to answer: a drawing of our shapes, or a WebP. */
 export function isSafePicture(image: string): boolean {
   if (image.length > MOST) return false;

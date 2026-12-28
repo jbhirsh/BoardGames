@@ -1,19 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { DOMINION } from '../data/pads';
-import {
-  bonusOf,
-  dealKingdom,
-  KINGDOM_LIST,
-  pickedIn,
-  setsFor,
-  sortCards,
-  type KingdomCardInfo,
-  type Pill,
-} from '../utils/kingdomCards';
+import { dealKingdom, KINGDOM_LIST, pickedIn, setsFor, sortCards } from '../utils/kingdomCards';
 
 const named = (name: string) => KINGDOM_LIST.find((c) => c.name === name)!;
-const pills = (c: KingdomCardInfo) => c.rows.flat().filter((p): p is Pill => typeof p !== 'string');
 /** A fixed run of "random" numbers. */
 const counter = (seed: number) => () => {
   seed = (seed * 16807) % 2147483647;
@@ -27,16 +17,8 @@ describe('the Kingdom cards', () => {
     expect(new Set(KINGDOM_LIST.map((c) => c.name)).size).toBe(52);
   });
 
-  it('cost 2 to 6 coins, which a cost coin is drawn for', () => {
+  it('cost 2 to 6 coins', () => {
     for (const c of KINGDOM_LIST) expect([2, 3, 4, 5, 6]).toContain(c.cost);
-  });
-
-  it('give every pill a name to read aloud, and the sentences differ within a card', () => {
-    for (const c of KINGDOM_LIST) {
-      const labels = pills(c).map((p) => p.label);
-      expect(labels.every((l) => l.length > 2)).toBe(true);
-      expect(new Set(labels).size).toBe(labels.length);
-    }
   });
 
   it('mark the cards that score as exactly the pad scores', () => {
@@ -48,30 +30,28 @@ describe('the Kingdom cards', () => {
     }
   });
 
-  it('mark the eight Attacks of the two sets', () => {
-    expect(
-      KINGDOM_LIST.filter((c) => c.attack)
-        .map((c) => c.name)
-        .sort(),
-    ).toEqual(['Bandit', 'Bureaucrat', 'Militia', 'Minion', 'Replace', 'Swindler', 'Torturer', 'Witch']);
+  it('say so on the eight Attacks of the two sets', () => {
+    const attacks = KINGDOM_LIST.filter((c) => c.does.some((line) => line.startsWith('Attack: ')));
+    expect(attacks.map((c) => c.name).sort()).toEqual([
+      'Bandit',
+      'Bureaucrat',
+      'Militia',
+      'Minion',
+      'Replace',
+      'Swindler',
+      'Torturer',
+      'Witch',
+    ]);
   });
 
-  it('say what the other players do with the people icon first', () => {
-    for (const c of KINGDOM_LIST) {
-      for (const p of pills(c).filter((p) => p.label.startsWith('Other players:'))) {
-        expect(p.tokens[0]).toEqual({ icon: 'people' });
-      }
-    }
+  it('add up as bonuses the cards, actions, buys and coins they say they give', () => {
+    const given = (does: readonly string[]) =>
+      [...does.join('; ').matchAll(/\+(\d) (?:card|action|buy|coin)/g)].reduce((sum, m) => sum + Number(m[1]), 0);
+    for (const c of KINGDOM_LIST) expect([c.name, c.bonus]).toEqual([c.name, given(c.does)]);
   });
-});
 
-describe('bonusOf', () => {
-  it('adds the cards, actions, buys and coins a card gives, and nothing for points or other players', () => {
-    expect(bonusOf(named('Smithy'))).toBe(3);
-    expect(bonusOf(named('Market'))).toBe(4);
-    expect(bonusOf(named('Council Room'))).toBe(5);
-    expect(bonusOf(named('Gardens'))).toBe(0);
-    expect(bonusOf(named('Mill'))).toBe(2);
+  it.each(KINGDOM_LIST.map((c) => [c.name, c] as const))('say what they do: %s', (_name, card) => {
+    expect(card).toMatchSnapshot();
   });
 });
 
@@ -80,7 +60,7 @@ describe('sortCards', () => {
     expect(sortCards(KINGDOM_LIST, 'name').map((c) => c.name)[0]).toBe('Artisan');
     const bonus = sortCards(KINGDOM_LIST, 'bonus');
     expect(bonus[0]!.name).toBe('Council Room');
-    for (let i = 1; i < bonus.length; i++) expect(bonusOf(bonus[i - 1]!)).toBeGreaterThanOrEqual(bonusOf(bonus[i]!));
+    for (let i = 1; i < bonus.length; i++) expect(bonus[i - 1]!.bonus).toBeGreaterThanOrEqual(bonus[i]!.bonus);
     const sets = sortCards(KINGDOM_LIST, 'set').map((c) => c.set);
     expect(sets.indexOf('intrigue')).toBe(26);
     expect(sets.lastIndexOf('base')).toBe(25);
@@ -134,5 +114,46 @@ describe('the sets a picker draws from', () => {
     expect(pickedIn(picked, setsFor(false))).toBe(2);
     expect(pickedIn(picked, setsFor(true))).toBe(3);
     expect(pickedIn([], setsFor(true))).toBe(0);
+  });
+});
+
+describe('sortCards on a few cards', () => {
+  const some = ['Upgrade', 'Cellar', 'Mill', 'Courtyard', 'Village', 'Duke'];
+  const cards = some.map((name) => KINGDOM_LIST.find((c) => c.name === name)!).reverse();
+  const sorted = (sort: Parameters<typeof sortCards>[1]) => sortCards(cards, sort).map((c) => c.name);
+
+  it('lists the base game before Intrigue, each A to Z, whatever order it was given', () => {
+    expect(sorted('set')).toEqual(['Cellar', 'Village', 'Courtyard', 'Duke', 'Mill', 'Upgrade']);
+  });
+  it('lists by name even from a reversed list', () => {
+    expect(sorted('name')).toEqual(['Cellar', 'Courtyard', 'Duke', 'Mill', 'Upgrade', 'Village']);
+  });
+  it('lists the most bonuses first, and the lowest cost first', () => {
+    expect(sorted('bonus')).toEqual(['Courtyard', 'Village', 'Mill', 'Upgrade', 'Cellar', 'Duke']);
+    expect(sorted('cost')).toEqual(['Cellar', 'Courtyard', 'Village', 'Mill', 'Duke', 'Upgrade']);
+  });
+  it('lists Harem as Farm, the name its card has now', () => {
+    const names = sortCards(KINGDOM_LIST, 'name').map((c) => c.name);
+    expect(names.indexOf('Harem (Farm)')).toBe(names.indexOf('Festival') - 1);
+  });
+});
+
+describe('dealKingdom with a fixed luck', () => {
+  const pool = KINGDOM_LIST.slice(0, 14);
+  const names = pool.map((c) => c.name);
+  it('keeps the pool order when luck is always the top of the range', () => {
+    expect(dealKingdom(pool, false, () => 0.999)).toEqual(names.slice(0, 10));
+  });
+  it('swaps each place with the first when luck is always the bottom', () => {
+    // i=3: swap 3 and 0, i=2: swap 2 and 0, i=1: swap 1 and 0.
+    expect(dealKingdom(pool.slice(0, 4), false, () => 0)).toEqual([names[1], names[2], names[3], names[0]]);
+  });
+  it('spreads over the cost bands when asked, and not otherwise', () => {
+    const even = dealKingdom(pool, true, () => 0.999);
+    expect(even).not.toEqual(dealKingdom(pool, false, () => 0.999));
+    expect(new Set(even).size).toBe(10);
+  });
+  it('picks every card of a pool smaller than ten', () => {
+    expect(dealKingdom(pool.slice(0, 3), true, () => 0.5).sort()).toEqual(names.slice(0, 3).sort());
   });
 });

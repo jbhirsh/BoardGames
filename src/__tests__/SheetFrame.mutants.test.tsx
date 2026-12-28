@@ -98,6 +98,19 @@ describe('SheetFrame', () => {
     expect(d.querySelector('.border-t')).toContainElement(screen.getByRole('button', { name: 'Go' }));
   });
 
+  it('lets a floating footer lie over the body, with only its buttons in the way', () => {
+    render(
+      <SheetFrame title="T" floating footer={<button type="button">Go</button>} onClose={noop}>
+        <p>Body</p>
+      </SheetFrame>,
+    );
+    const d = screen.getByRole('dialog');
+    expect(d.querySelector('.border-t')).toBeNull();
+    expect(d.querySelector('.absolute.pointer-events-none')).toContainElement(
+      screen.getByRole('button', { name: 'Go' }),
+    );
+  });
+
   it('puts a header action beside the ✕, and leaves the ✕ alone in the header with none', () => {
     const a = render(
       <SheetFrame title="T" onClose={noop}>
