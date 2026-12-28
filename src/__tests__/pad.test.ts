@@ -7,6 +7,7 @@ import {
   DUEL,
   SEVEN_WONDERS,
   specFromSheet,
+  TACO_VS_BURRITO,
   TICKET_TO_RIDE,
   type PadField,
   type PadSpec,
@@ -55,6 +56,16 @@ describe('a row’s points', () => {
     expect(points(TICKET_TO_RIDE, 'tickets', '-9')).toBe(-9);
     expect(points(TICKET_TO_RIDE, 'tickets', '12+')).toBe(12);
     expect(points(TICKET_TO_RIDE, 'tickets')).toBe(0);
+  });
+
+  it('are a meal’s Ingredients less its Tummy Aches, doubled for each Hot Sauce Boss', () => {
+    const meal = { ingredients: '+3+2+3', aches: '-2' };
+    expect(points(TACO_VS_BURRITO, 'ingredients', '+3+2+3')).toBe(8);
+    expect(points(TACO_VS_BURRITO, 'aches', '-2-1')).toBe(-3);
+    expect(['', '1', '2'].map((sauce) => total(TACO_VS_BURRITO, [], { ...meal, sauce }))).toEqual([6, 12, 24]);
+    // Tummy Aches double too
+    expect(total(TACO_VS_BURRITO, [], { ingredients: '+1', aches: '-3', sauce: '1' })).toBe(-4);
+    expect(total(TACO_VS_BURRITO, [], { sauce: '2' })).toBe(0);
   });
 
   it('are the card’s for a tick or for its holder, and none otherwise', () => {
@@ -265,6 +276,14 @@ describe('the sum over the keys', () => {
     expect(sumText(pairs, { p: '6' }, 'points')).toBe('6 ÷ 2 × 5 points');
   });
 
+  it('shows a meal card by card, and what its Hot Sauce Bosses make of it', () => {
+    const meal = { ingredients: '+3+2+3', aches: '-2' };
+    expect(says(TACO_VS_BURRITO, 'ingredients', '+3+2+3')).toBe('3 + 2 + 3 points');
+    expect(says(TACO_VS_BURRITO, 'aches', '-2-1')).toBe('−2 − 1 points');
+    expect(says(TACO_VS_BURRITO, 'sauce', '0', meal)).toBe('Each one doubles the meal');
+    expect(says(TACO_VS_BURRITO, 'sauce', '2', meal)).toBe('6 × 4 = 24 points');
+  });
+
   it('shows the tickets as they are added and taken off', () => {
     expect(says(TICKET_TO_RIDE, 'tickets', '21+8-9')).toBe('21 + 8 − 9 points');
     expect(says(TICKET_TO_RIDE, 'tickets', '-9+8')).toBe('−9 + 8 points');
@@ -305,6 +324,15 @@ describe('a key pressed', () => {
   const tickets = row(TICKET_TO_RIDE, 'tickets');
   const type = (field: PadField, from: string, ...keys: PadKey[]) =>
     keys.reduce((text, key, i) => pressKey(field, text, key, i === 0), from);
+
+  it('adds each digit as a card of its own, and deletes a card whole', () => {
+    const cards = row(TACO_VS_BURRITO, 'ingredients');
+    expect(type(cards, '', '3', '0', '2')).toBe('+3+2');
+    expect(type(cards, '+3', '1', '+', '-')).toBe('+3+1');
+    expect(type(row(TACO_VS_BURRITO, 'aches'), '', '2', '1')).toBe('-2-1');
+    expect(type(cards, '+3+2', 'delete')).toBe('+3');
+    expect(type(cards, '+1'.repeat(23), '2', '3')).toBe(`${'+1'.repeat(23)}+2`);
+  });
 
   it('adds a digit, replacing what a square just opened had, with no leading 0', () => {
     expect(type(track, '', '4', '2')).toBe('42');

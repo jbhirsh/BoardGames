@@ -1,7 +1,6 @@
 import type { ReactNode, Ref } from 'react';
 import type { PadField } from '../data/pads';
 import { choicesOf, entered, sumText, type PadKey, type PadValues } from '../utils/pad';
-import { showScore } from '../utils/scoreInput';
 
 const keyClass =
   'grid min-h-12 cursor-pointer place-items-center rounded-control text-[22px] font-medium tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue active:brightness-90';
@@ -78,7 +77,7 @@ export default function ScoreKeys({
   values,
   unit,
   held,
-  points,
+  result,
   last,
   onKey,
   onChoose,
@@ -94,7 +93,8 @@ export default function ScoreKeys({
   unit: string;
   /** Whether this player holds a `holder`'s card. */
   held: boolean;
-  points: number;
+  /** What the square comes to: its points, or what it multiplies the others by. */
+  result: string;
   /** The sheet's last square, whose Next is Done. */
   last: boolean;
   onKey: (key: PadKey) => void;
@@ -108,7 +108,7 @@ export default function ScoreKeys({
   const yesNo = field.input === 'tick' || field.input === 'holder';
   const chosen = field.input === 'holder' ? Number(held) : Number(entered(field, values));
   const signs =
-    field.input === 'tickets'
+    field.input === 'tickets' && !field.cards
       ? { more: 'Ticket made', less: 'Ticket missed' }
       : field.negative
         ? { less: 'Below zero' }
@@ -128,7 +128,7 @@ export default function ScoreKeys({
           <span className="block text-[16px] font-semibold text-text">{field.label}</span>
           <span className="block text-[14px] text-text2 tabular-nums">{sumText(field, values, unit)}</span>
         </span>
-        <output className="text-[30px] leading-none font-bold text-text tabular-nums">{showScore(points)}</output>
+        <output className="text-[30px] leading-none font-bold text-text tabular-nums">{result}</output>
       </div>
       {choices ? (
         <div className="grid auto-cols-fr grid-flow-col gap-2">

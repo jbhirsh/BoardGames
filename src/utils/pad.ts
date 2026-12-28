@@ -22,6 +22,16 @@ export function ticketsIn(text: string): { points: string; made: boolean }[] {
   }));
 }
 
+/** What a square of tickets or cards adds up to. */
+const sumIn = (text: string) => ticketsIn(text).reduce((sum, t) => sum + (t.made ? 1 : -1) * num(t.points), 0);
+
+/** What a row that doubles others multiplies them by: 4 with two Hot Sauce Bosses. */
+export const timesOf = (field: PadField, values: PadValues) => 2 ** num(entered(field, values));
+
+/** What the rows a row doubles add up to before it does. */
+const doubled = ({ doubles = [] }: PadField, values: PadValues) =>
+  doubles.reduce((sum, id) => sum + sumIn(values[id] ?? ''), 0);
+
 /** What each one entered is worth, where another row says. */
 const worthOf = ({ of = '', per = 1 }: NonNullable<PadField['points']>, values: PadValues) =>
   Math.floor(num(values[of] ?? '') / per);
@@ -30,7 +40,8 @@ const worthOf = ({ of = '', per = 1 }: NonNullable<PadField['points']>, values: 
 export function fieldPoints(field: PadField, values: PadValues, held = false): number {
   const { input, points, set = [] } = field;
   const text = entered(field, values);
-  if (input === 'tickets') return ticketsIn(text).reduce((sum, t) => sum + (t.made ? 1 : -1) * num(t.points), 0);
+  if (input === 'tickets') return sumIn(text);
+  if (field.doubles) return doubled(field, values) * (timesOf(field, values) - 1);
   if (!points) return num(text);
   if (input === 'holder') return held ? points.each : 0;
   if (input === 'set') return points.each * Math.min(...set.map((id) => num(values[id] ?? '')));
@@ -82,6 +93,11 @@ export function sumText(field: PadField, values: PadValues, unit: string): strin
     // A sign just typed waits for its ticket.
     return /\d$/.test(sum) ? `${sum} ${unit}` : sum;
   }
+  if (field.doubles && num(text)) {
+    const before = doubled(field, values);
+    const times = timesOf(field, values);
+    return `${showScore(before)} × ${times} = ${amount(before * times, unit)}`;
+  }
   if (!points || field.counted || input === 'tick' || input === 'holder') return note;
   const { each, per = 1, of, squared } = points;
   const n = num(text);
@@ -128,6 +144,9 @@ const MOST = 9999;
 /** The most one ticket is worth has two digits. */
 const TICKET_DIGITS = 2;
 
+/** The most cards in one square: a meal of every Ingredient. */
+const MOST_CARDS = 24;
+
 /** A key on the pad: a digit, Delete, or a sign (a ticket made or missed; a number below zero). */
 export type PadKey = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | 'delete' | '+' | '-';
 
@@ -142,6 +161,10 @@ function ticketKey(text: string, key: PadKey, fresh: boolean): string {
 
 /** A square's text after a key. `fresh`: the square was just opened, so a digit replaces what it had. */
 export function pressKey(field: PadField, text: string, key: PadKey, fresh: boolean): string {
+  if (field.cards) {
+    if (key === 'delete') return text.slice(0, -2);
+    return text.length < 2 * MOST_CARDS && /[1-9]/.test(key) ? text + field.cards + key : text;
+  }
   if (field.input === 'tickets') return ticketKey(text, key, fresh);
   if (key === 'delete') return fresh ? '' : text.slice(0, -1);
   if (key === '+') return text;

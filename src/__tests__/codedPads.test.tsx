@@ -3,10 +3,11 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import PadIcon from '../components/PadIcon';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
-import { ARKHAM, AZUL, DOMINION, SEVEN_WONDERS, TICKET_TO_RIDE, TACO_VS_BURRITO } from '../data/pads';
+import SheetPad from '../components/SheetPad';
+import { ARKHAM, AZUL, DOMINION, SEVEN_WONDERS, TICKET_TO_RIDE, specFromSheet } from '../data/pads';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { COLLECTION } from './helpers/collection';
-import { cells, fill, heads, rowNames, sheet, showResults, square, totals, winners } from './helpers/scoreSheet';
+import { cells, fill, heads, keys, rowNames, sheet, showResults, square, totals, winners } from './helpers/scoreSheet';
 import { startPad } from './helpers/startPad';
 
 // The score page of each game whose pad is written in code (data/pads.ts).
@@ -92,19 +93,26 @@ describe('the pad an address puts up', () => {
 });
 
 describe('a row’s icon', () => {
-  const icon = TACO_VS_BURRITO.fields.find((f) => f.icon && 'crop' in f.icon)!.icon!;
-  const art = `https://store.example/art/taco-${TACO_VS_BURRITO.cover}.webp`;
+  const label = 'Complete gem sets';
+  const card = {
+    type: 'sheet' as const,
+    direction: 'high' as const,
+    categories: [{ id: 'gems', label, rate: null, held: null, sources: [] }],
+  };
+  const { cover, fields } = specFromSheet(card, 'suspicion');
+  const icon = fields[0]!.icon!;
+  const art = `https://store.example/art/suspicion-${cover}.webp`;
 
   it('is cut from the cover it was drawn on, and drawn otherwise', () => {
-    const { container, rerender } = render(<PadIcon icon={icon} art={art} cover={TACO_VS_BURRITO.cover} />);
+    const { container, rerender } = render(<PadIcon icon={icon} art={art} cover={cover} />);
     const crop = container.querySelector<HTMLElement>('[data-crop]')!;
     expect(crop.style.getPropertyValue('--cover')).toBe(`url("${art}")`);
-    expect(crop.style.getPropertyValue('--crop-size')).toBe('384.62%');
+    expect(crop.style.getPropertyValue('--crop-size')).toBe('769.23%');
     for (const other of [
-      <PadIcon key="a" icon={icon} art="/art/taco-new.webp" cover={TACO_VS_BURRITO.cover} />,
-      <PadIcon key="b" icon={icon} cover={TACO_VS_BURRITO.cover} />,
+      <PadIcon key="a" icon={icon} art="/art/suspicion-new.webp" cover={cover} />,
+      <PadIcon key="b" icon={icon} cover={cover} />,
       <PadIcon key="c" icon={icon} art={art} />,
-      <PadIcon key="d" icon={{ glyph: 'coin', tint: 'gold' }} art={art} cover={TACO_VS_BURRITO.cover} />,
+      <PadIcon key="d" icon={{ glyph: 'coin', tint: 'gold' }} art={art} cover={cover} />,
     ]) {
       rerender(other);
       expect(container.querySelector('[data-crop]')).toBeNull();
@@ -113,10 +121,13 @@ describe('a row’s icon', () => {
     expect(container.querySelector('svg')!.getAttribute('class')).toContain('text-award-fg');
   });
 
-  it('is cut from the page’s cover', () => {
-    const slug = 'taco-vs-burrito';
-    const img = `https://store.example/art/${slug}-${TACO_VS_BURRITO.cover}.webp`;
-    show(`/score/${slug}`, { collection: COLLECTION.map((g) => (g.slug === slug ? { ...g, img } : g)) });
+  it('is cut from the cover its sheet is given', () => {
+    render(
+      <MemoryRouter>
+        <SheetPad slug="suspicion" rules={card} seats={{ min: 2, max: 6 }} ruleLines={() => []} art={art} />
+      </MemoryRouter>,
+    );
+    startPad();
     expect(sheet().querySelector('[data-crop]')).not.toBeNull();
   });
 
@@ -126,6 +137,21 @@ describe('a row’s icon', () => {
   ])('is a picture on every row of %s', (slug, spec) => {
     show(`/score/${slug}`);
     expect(sheet().querySelectorAll('tbody th img')).toHaveLength(spec.fields.length);
+  });
+});
+
+describe('Taco vs Burrito', () => {
+  it('works the meal out from its cards, and doubles it', () => {
+    show('/score/taco-vs-burrito');
+    for (const key of ['3', '2']) fireEvent.click(within(keys()).getByRole('button', { name: key }));
+    expect(within(keys()).queryByRole('button', { name: 'Ticket made' })).toBeNull();
+    fireEvent.click(square('Hot Sauce Bosses'));
+    fireEvent.click(within(keys()).getByRole('button', { name: '2' }));
+    fireEvent.click(square('Hot Sauce Bosses'));
+    expect(keys().querySelector('output')!.textContent).toBe('×4');
+    expect([cells('Ingredients')[0], cells('Hot Sauce Bosses')[0], totals()[0]]).toEqual(['5', '×4', '20']);
+    fireEvent.click(within(keys()).getByRole('button', { name: '0' }));
+    expect([cells('Hot Sauce Bosses')[0], totals()[0]]).toEqual(['0', '5']);
   });
 });
 
