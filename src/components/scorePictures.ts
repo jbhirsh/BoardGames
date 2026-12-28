@@ -6,9 +6,7 @@ import noStick from '../assets/score-icons/no-stick.svg';
 import plus1 from '../assets/score-icons/plus1.svg';
 import plus3 from '../assets/score-icons/plus3.svg';
 import squeaker from '../assets/score-icons/squeaker.svg';
-import route from '../assets/score-icons/route.svg';
 import ticketMade from '../assets/score-icons/ticket-made.svg';
-import ticketMissed from '../assets/score-icons/ticket-missed.svg';
 import longestPath from '../assets/score-icons/longest.svg';
 import station from '../assets/score-icons/station.svg';
 import estate from '../assets/score-icons/estate.webp';
@@ -42,9 +40,7 @@ export const PICTURES: Readonly<Record<PictureName, Picture>> = {
   'card-stack': { src: cardStack },
   squeaker: { src: squeaker },
   'carol-bear': { src: carolBear, framed: true },
-  route: { src: route },
   'ticket-made': { src: ticketMade },
-  'ticket-missed': { src: ticketMissed },
   'longest-path': { src: longestPath },
   station: { src: station },
   estate: { src: estate, dark: estateDark },

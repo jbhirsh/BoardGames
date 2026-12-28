@@ -1,44 +1,141 @@
-// The one score pad's sums (data/pads.ts): each field's points, a player's total and the places.
-// Pure (EndPad).
-import type { PadField, PadSpec } from '../data/pads';
-import { rateNote } from './generatedPads';
-import { num } from './scoreInput';
+// The score sheet's sums (data/pads.ts): each row's points, a player's total, the places and the sum
+// shown over the keys. Pure (ScoreTable, EndPad, TablePad).
+import type { PadField, PadOptions, PadSpec, PadTie } from '../data/pads';
+import { num, showScore } from './scoreInput';
 import { places, type TieBreak } from './standings';
 
-/** A field's points for what was entered: the number itself, or `each` for every `per`. */
-export function fieldPoints(field: PadField, entered: string | undefined): number {
-  const n = num(entered ?? '');
-  const { points } = field;
-  return points ? Math.floor(Math.max(0, n) / (points.per ?? 1)) * points.each : n;
+/** What was entered in each row's square, by the row's id. */
+export type PadValues = Readonly<Record<string, string>>;
+
+/** The rows on this table's sheet. */
+export const fieldsFor = (spec: PadSpec, options: PadOptions): readonly PadField[] =>
+  spec.fields.filter((f) => f.when === undefined || options.has(f.when));
+
+/** A row's text as entered, or what a new player starts with. */
+export const entered = (field: PadField, values: PadValues): string => values[field.id] ?? field.start ?? '';
+
+/** The tickets in a square's text, "21+8-9": each one's points as typed, and whether it was made. */
+export function ticketsIn(text: string): { points: string; made: boolean }[] {
+  return [...text.matchAll(/([+-]?)(\d+)|[+-]/g)].map((m) => ({
+    points: m[2] ?? '',
+    made: !m[0].startsWith('-'),
+  }));
 }
 
-/** A player's points by field and in total. A held field gives its points to the holder alone. */
+/** What each one entered is worth, where another row says. */
+const worthOf = ({ of = '', per = 1 }: NonNullable<PadField['points']>, values: PadValues) =>
+  Math.floor(num(values[of] ?? '') / per);
+
+/** A row's points for what was entered. `held` is whether this player holds a `holder`'s card. */
+export function fieldPoints(field: PadField, values: PadValues, held = false): number {
+  const { input, points, set = [] } = field;
+  const text = entered(field, values);
+  if (input === 'tickets') return ticketsIn(text).reduce((sum, t) => sum + (t.made ? 1 : -1) * num(t.points), 0);
+  if (!points) return num(text);
+  if (input === 'holder') return held ? points.each : 0;
+  if (input === 'set') return points.each * Math.min(...set.map((id) => num(values[id] ?? '')));
+  const n = Math.max(0, num(text));
+  if (points.squared) return n * n * points.each;
+  if (points.of) return n * worthOf(points, values) * points.each;
+  // Adding 0 keeps none of something that costs points at 0, not -0.
+  return Math.floor(n / (points.per ?? 1)) * points.each + 0;
+}
+
+/** A player's points by row and in total. */
 export function padTotals(
-  spec: PadSpec,
-  values: Readonly<Record<string, string>>,
-  holds?: readonly string[],
+  fields: readonly PadField[],
+  values: PadValues,
+  holds: readonly string[] = [],
 ): { points: number[]; total: number } {
-  const points = spec.fields.map((f) =>
-    f.input === 'holder' ? (holds?.includes(f.id) ? f.points!.each : 0) : fieldPoints(f, values[f.id]),
-  );
+  const points = fields.map((f) => fieldPoints(f, values, holds.includes(f.id)));
   return { points, total: points.reduce((a, b) => a + b, 0) };
 }
 
-/** Each sheet's place: total first (lowest first where `best` is low), then the spec's tie-breaks. */
-export function padPlaces(spec: PadSpec, sheets: readonly { points: number[]; total: number }[]): number[] {
-  const sign = spec.best === 'low' ? -1 : 1;
-  const ties: TieBreak[] = (spec.ties ?? []).map((id) => {
-    const at = spec.fields.findIndex((f) => f.id === id);
-    return { label: spec.fields[at].label, values: sheets.map((s) => sign * s.points[at]) };
-  });
-  return places(
-    sheets.map((s) => sign * s.total),
-    ties,
-  );
+/** What a player's square says of its own points: "3 × 4", "21 + 8 − 9". What one is worth while it's empty. */
+export function sumText(field: PadField, values: PadValues): string {
+  const { input, points, note = '' } = field;
+  const text = entered(field, values);
+  if (input === 'tickets') {
+    const tickets = ticketsIn(text);
+    if (!tickets.length) return note;
+    return tickets
+      .map((t, i) => `${t.made ? (i ? '+ ' : '') : i ? '\u2212 ' : '\u2212'}${t.points}`)
+      .join(' ')
+      .trim();
+  }
+  if (!points || field.counted || input === 'tick' || input === 'holder') return note;
+  const { each, per = 1, of, squared } = points;
+  const n = num(text);
+  if (n === 0) {
+    if (note) return note;
+    if (squared) return 'Worth its count, squared';
+    return per === 1 ? `${showScore(each)} each` : `${showScore(each)} for every ${per}`;
+  }
+  if (squared) return `${n} × ${n}`;
+  if (of) return `${n} × ${worthOf(points, values)}`;
+  if (per === 1) return `${n} × ${showScore(each)}`;
+  return `${n} ÷ ${per}${each === 1 ? '' : ` × ${showScore(each)}`}`;
 }
 
-/** What a field's count comes to, in words, under its label: "2 unused food = 1 pt". None for a number typed as is. */
-export function pointsNote({ points, label, input }: PadField): string | null {
-  if (!points || input === 'holder') return null;
-  return rateNote({ label, rate: { count: points.per ?? 1, points: points.each } });
+/** Each player's place: total first (lowest first where `best` is low), then the tie-breaks. */
+export const padPlaces = (spec: PadSpec, totals: readonly number[], ties: readonly TieBreak[]): number[] =>
+  places(spec.best === 'low' ? totals.map((t) => -t) : totals, ties);
+
+/** The spec's tie-breaks on the rows this table plays with, more always being better. */
+export function padTies(
+  spec: PadSpec,
+  fields: readonly PadField[],
+  players: readonly { values: PadValues; holds: readonly string[] }[],
+): TieBreak[] {
+  const sign = spec.best === 'low' ? -1 : 1;
+  const value = ({ by }: PadTie, field: PadField, values: PadValues, held: boolean) => {
+    if (by === 'made') return ticketsIn(entered(field, values)).filter((t) => t.made && num(t.points) > 0).length;
+    return by === 'entered' ? num(entered(field, values)) : sign * fieldPoints(field, values, held);
+  };
+  return (spec.ties ?? []).flatMap((tie) => {
+    const field = fields.find((f) => f.id === tie.id);
+    if (!field) return [];
+    return [
+      {
+        label: tie.label ?? field.label,
+        values: players.map((p) => value(tie, field, p.values, p.holds.includes(field.id))),
+        ...(tie.held && { show: (n: number) => (n > 0 ? 'has it' : "doesn't") }),
+      },
+    ];
+  });
+}
+
+/** The most a square takes when its row doesn't say. */
+const MOST = 9999;
+/** The most one ticket is worth has two digits. */
+const TICKET_DIGITS = 2;
+
+/** A key on the pad: a digit, Delete, or a sign (a ticket made or missed; a number below zero). */
+export type PadKey = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | 'delete' | '+' | '-';
+
+/** A tickets square after a key: a digit goes on the last ticket. A sign, or a square's first digit, starts the next. */
+function ticketKey(text: string, key: PadKey, fresh: boolean): string {
+  if (key === 'delete') return text.slice(0, -1);
+  if (key === '+' || key === '-') return text.replace(/[+-]$/, '') + key;
+  if (fresh && /\d$/.test(text)) return `${text}+${key}`;
+  const digits = /\d*$/.exec(text)![0];
+  return digits.length < TICKET_DIGITS ? text + key : text;
+}
+
+/** A square's text after a key. `fresh`: the square was just opened, so a digit replaces what it had. */
+export function pressKey(field: PadField, text: string, key: PadKey, fresh: boolean): string {
+  if (field.input === 'tickets') return ticketKey(text, key, fresh);
+  if (key === 'delete') return fresh ? '' : text.slice(0, -1);
+  if (key === '+') return text;
+  if (key === '-') return text.startsWith('-') ? text.slice(1) : `-${text}`;
+  const before = fresh && text !== '-' ? '' : text;
+  const next = before.replace(/^(-?)0$/, '$1') + key;
+  return Math.abs(num(next)) > (field.max ?? MOST) ? text : next;
+}
+
+/** The numbers a row can take when they are few enough for a key each: one tap fills the square. */
+const CHOICES_TO = 5;
+export function choicesOf(field: PadField): readonly number[] | null {
+  if (field.input === 'tick' || field.input === 'holder') return [0, 1];
+  return field.max !== undefined && field.max <= CHOICES_TO ? Array.from({ length: field.max + 1 }, (_, n) => n) : null;
 }

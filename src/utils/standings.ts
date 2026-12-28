@@ -1,5 +1,4 @@
-// Places for score pads besides 7 Wonders (utils/sevenWonders.ts): total, then tie-breaks; all
-// level shares.
+// Places for the score pads: total, then tie-breaks; all level shares.
 
 /** A tie-break: what it's called in a note, and each player's value, more being better. */
 export interface TieBreak {

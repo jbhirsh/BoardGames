@@ -1,7 +1,7 @@
 /**
- * The one score pad's descriptions: what each game's players enter and how it adds up. Games with a
+ * The one score sheet's descriptions: what each game's players enter and how it adds up. Games with a
  * stored score sheet card are converted to one (`specFromSheet`), and the rest are written here.
- * EndPad draws them; utils/pad.ts adds them up. A stored scoreboard card goes to the round pad with
+ * EndPad and TablePad draw them (ScoreTable); utils/pad.ts adds them up. A stored scoreboard card goes to the round pad with
  * what its game asks beyond it (`specFromScoreboard`). Scoring Rules still come from the approved
  * cards.
  */
@@ -10,7 +10,7 @@
 export type PadTint = 'blue' | 'green' | 'gold' | 'red' | 'orange' | 'purple' | 'gray';
 
 /** The drawn icons a row can take (ScoreIcons.tsx draws every one). */
-export type PadGlyph =
+type PadGlyph =
   | 'military'
   | 'treasury'
   | 'wonder'
@@ -32,7 +32,10 @@ export type PadGlyph =
   | 'skull'
   | 'person'
   | 'coin'
-  | 'road';
+  | 'road'
+  | 'tablets'
+  | 'compasses'
+  | 'gears';
 
 /** A square of the game's cover: left and top edges and side, as fractions of the cover's side. */
 type Crop = readonly [x: number, y: number, side: number];
@@ -46,9 +49,7 @@ export type PictureName =
   | 'card-stack'
   | 'squeaker'
   | 'carol-bear'
-  | 'route'
   | 'ticket-made'
-  | 'ticket-missed'
   | 'longest-path'
   | 'station'
   | 'estate'
@@ -70,29 +71,75 @@ export interface PadIcon {
   crop?: Crop;
 }
 
+/**
+ * How a row's square is filled in. `tick`: any players may have it. `holder`: one player at a time.
+ * `tickets`: points added and taken off, one by one. `set`: worked out from other rows.
+ */
+type PadInput = 'number' | 'count' | 'tick' | 'holder' | 'tickets' | 'set';
+
+/** What a row's number is worth; without one the number entered is the points. */
+interface PadPoints {
+  /** Points for every `per` (1) entered or held. */
+  each: number;
+  per?: number;
+  /** Every one entered is worth `each` for every `per` in this other row: a Duke's Duchies. */
+  of?: string;
+  /** The number is worth itself times itself: 7 Wonders' science. */
+  squared?: true;
+}
+
+/** What the table picks that changes a pad: the map played, or the Kingdom's scoring cards. */
+export type PadOptions = ReadonlySet<string>;
+
 export interface PadField {
   id: string;
+  /** Its full name, over the keys. */
   label: string;
-  /** A line under the label. */
+  /** Its name on the sheet, a word or two, when the label is longer. */
+  short?: string;
+  /** A line over the keys, while nothing is entered. */
   note?: string;
-  /** `number`: typed. `count`: stepped with minus and plus. `holder`: one player at a time holds it. */
-  input: 'number' | 'count' | 'holder';
-  /** `each` points for every `per` (1) entered or held; without it the number entered is the points. */
-  points?: { each: number; per?: number };
-  /** The most a `count` steps to. */
+  input: PadInput;
+  points?: PadPoints;
+  /** The rows a `set` is made from, one of each. */
+  set?: readonly string[];
+  /** The most it takes. */
   max?: number;
+  /** What a new player starts with. */
+  start?: string;
+  /** Whether it can be typed below zero. */
+  negative?: true;
+  /** Shows what was counted, not points: a deck's size, which only another row uses. */
+  counted?: true;
   icon?: PadIcon;
+  /** A route's length, drawn as its train cars in the icon's place. */
+  cars?: number;
+  /** On the sheet only with this option on (PadOptions). */
+  when?: string;
+}
+
+/** A tie-break: a row, compared by its points, or by what `by` says. */
+export interface PadTie {
+  id: string;
+  /** `entered`: the number typed. `made`: how many tickets were made. */
+  by?: 'entered' | 'made';
+  /** As a tie's note reads it: "broken on tickets completed". */
+  label?: string;
+  /** Its value in the note, for a card held or not: "has it". */
+  held?: true;
 }
 
 export interface PadSpec {
-  /** `players` each have a sheet and are ranked; a `table` shares one score. */
+  /** `players` each have a column and are ranked; a `table` shares one score. */
   sides: 'players' | 'table';
   best: 'high' | 'low';
   fields: readonly PadField[];
-  /** Field ids that break a tie on the total, in order. */
-  ties?: readonly string[];
+  /** What breaks a tie on the total, in order. */
+  ties?: readonly PadTie[];
   /** The hash in the cover's file name that the fields' crops were cut from. */
   cover?: string;
+  /** What the points are called; "pts" when absent. */
+  unit?: string;
 }
 
 /** A pad written here, with what a stored card's setup would otherwise say. */
@@ -100,32 +147,39 @@ export interface CodedPadSpec extends PadSpec {
   /** The game's name, for a header with no games answer. */
   name: string;
   seats: { min: number; max: number };
+  /** Where the pad's options come from: `?map=europe`, or the Kingdom cards picked on setup. */
+  options?: 'map' | 'kingdom';
+  /** Says how each tie was settled, ending with this when nothing here settles it ("1st" is the place). */
+  tied?: (place: string) => string;
 }
 
-const count = (id: string, label: string, each: number, icon: PadIcon, max?: number): PadField => ({
+type Extras = Partial<PadField>;
+
+const count = (id: string, label: string, each: number, icon: PadIcon, extras?: Extras): PadField => ({
   id,
   label,
   input: 'count',
   points: { each },
-  ...(max === undefined ? {} : { max }),
   icon,
+  ...extras,
 });
 
-const typed = (id: string, label: string, icon: PadIcon, note?: string): PadField => ({
+const typed = (id: string, label: string, icon: PadIcon, extras?: Extras): PadField => ({
   id,
   label,
   input: 'number',
   icon,
-  ...(note === undefined ? {} : { note }),
+  ...extras,
 });
 
 /** A typed count that scores `each` for every `per`. */
-const rated = (id: string, label: string, each: number, icon: PadIcon, per = 1): PadField => ({
+const rated = (id: string, label: string, each: number, icon: PadIcon, extras?: Extras, per = 1): PadField => ({
   id,
   label,
   input: 'number',
   points: per === 1 ? { each } : { each, per },
   icon,
+  ...extras,
 });
 
 export const AZUL: CodedPadSpec = {
@@ -139,14 +193,32 @@ export const AZUL: CodedPadSpec = {
       'track',
       'Score track',
       { glyph: 'tile', tint: 'red', crop: [0.405, 0.005, 0.19] },
-      'Points before the end bonuses',
+      { short: 'Track', note: 'Points before the end bonuses' },
     ),
-    count('rows', 'Full rows', 2, { glyph: 'rows', tint: 'blue', crop: [0.205, 0.005, 0.19] }, 5),
-    count('columns', 'Full columns', 7, { glyph: 'columns', tint: 'blue', crop: [0.205, 0.805, 0.19] }, 5),
-    count('colors', 'Full colors', 10, { glyph: 'colors', tint: 'orange', crop: [0.005, 0.005, 0.19] }, 5),
+    count(
+      'rows',
+      'Full rows',
+      2,
+      { glyph: 'rows', tint: 'blue', crop: [0.205, 0.005, 0.19] },
+      { short: 'Rows', max: 5 },
+    ),
+    count(
+      'columns',
+      'Full columns',
+      7,
+      { glyph: 'columns', tint: 'blue', crop: [0.205, 0.805, 0.19] },
+      { short: 'Columns', max: 5 },
+    ),
+    count(
+      'colors',
+      'Full colors',
+      10,
+      { glyph: 'colors', tint: 'orange', crop: [0.005, 0.005, 0.19] },
+      { short: 'Colors', max: 5 },
+    ),
   ],
   // Azul breaks a tie on complete rows.
-  ties: ['rows'],
+  ties: [{ id: 'rows' }],
 };
 
 export const ARKHAM: CodedPadSpec = {
@@ -156,14 +228,44 @@ export const ARKHAM: CodedPadSpec = {
   best: 'high',
   cover: 'ce93612f35d5',
   fields: [
-    typed('doom', 'Doom value', { glyph: 'skull', tint: 'green', crop: [0.36, 0.27, 0.26] }, "Ancient One's highest"),
-    rated('terror', 'Terror value', -1, { glyph: 'skull', tint: 'red', crop: [0.72, 0.1, 0.2] }),
-    rated('gates', 'Unspent gate trophies', 1, { glyph: 'star', tint: 'purple', crop: [0.4, 0.52, 0.18] }),
-    rated('monsters', 'Unspent monster trophies', 1, { glyph: 'skull', tint: 'gray', crop: [0.68, 0.64, 0.24] }, 3),
-    rated('survivors', 'Surviving investigators', 1, { glyph: 'person', tint: 'blue', crop: [0.17, 0.45, 0.2] }),
-    rated('replaced', 'Replaced investigators', -1, { glyph: 'person', tint: 'red', crop: [0.4, 0.55, 0.16] }),
-    rated('loans', 'Unpaid Bank Loans', -1, { glyph: 'coin', tint: 'gold' }),
-    rated('signs', 'Elder Sign unique items used', -1, { glyph: 'star', tint: 'gold' }),
+    typed(
+      'doom',
+      'Doom value',
+      { glyph: 'skull', tint: 'green', crop: [0.36, 0.27, 0.26] },
+      { short: 'Doom', note: "Ancient One's highest" },
+    ),
+    rated('terror', 'Terror value', -1, { glyph: 'skull', tint: 'red', crop: [0.72, 0.1, 0.2] }, { short: 'Terror' }),
+    rated(
+      'gates',
+      'Unspent gate trophies',
+      1,
+      { glyph: 'star', tint: 'purple', crop: [0.4, 0.52, 0.18] },
+      { short: 'Gates' },
+    ),
+    rated(
+      'monsters',
+      'Unspent monster trophies',
+      1,
+      { glyph: 'skull', tint: 'gray', crop: [0.68, 0.64, 0.24] },
+      { short: 'Monsters' },
+      3,
+    ),
+    rated(
+      'survivors',
+      'Surviving investigators',
+      1,
+      { glyph: 'person', tint: 'blue', crop: [0.17, 0.45, 0.2] },
+      { short: 'Survivors' },
+    ),
+    rated(
+      'replaced',
+      'Replaced investigators',
+      -1,
+      { glyph: 'person', tint: 'red', crop: [0.4, 0.55, 0.16] },
+      { short: 'Replaced' },
+    ),
+    rated('loans', 'Unpaid Bank Loans', -1, { glyph: 'coin', tint: 'gold' }, { short: 'Loans' }),
+    rated('signs', 'Elder Sign unique items used', -1, { glyph: 'star', tint: 'gold' }, { short: 'Elder Signs' }),
   ],
 };
 
@@ -174,17 +276,22 @@ export const DUEL: CodedPadSpec = {
   best: 'high',
   cover: '673eb7905a7b',
   fields: [
-    typed('military', 'Military', { glyph: 'military', tint: 'red', crop: [0.22, 0.54, 0.18] }, '0, 2, 5 or 10'),
-    typed('civilian', 'Civilian (Blue)', { glyph: 'civilian', tint: 'blue' }),
-    typed('science', 'Science (Green)', { glyph: 'science', tint: 'green' }),
-    typed('commercial', 'Commercial (Yellow)', { glyph: 'commercial', tint: 'gold' }),
-    typed('guilds', 'Guilds (Purple)', { glyph: 'guilds', tint: 'purple' }),
+    typed(
+      'military',
+      'Military',
+      { glyph: 'military', tint: 'red', crop: [0.22, 0.54, 0.18] },
+      { note: '0, 2, 5 or 10' },
+    ),
+    typed('civilian', 'Civilian (Blue)', { glyph: 'civilian', tint: 'blue' }, { short: 'Civilian' }),
+    typed('science', 'Science (Green)', { glyph: 'science', tint: 'green' }, { short: 'Science' }),
+    typed('commercial', 'Commercial (Yellow)', { glyph: 'commercial', tint: 'gold' }, { short: 'Commerce' }),
+    typed('guilds', 'Guilds (Purple)', { glyph: 'guilds', tint: 'purple' }, { short: 'Guilds' }),
     typed('wonders', 'Wonders', { glyph: 'wonder', tint: 'orange', crop: [0.7, 0.21, 0.24] }),
-    typed('progress', 'Progress tokens', { glyph: 'science', tint: 'gray' }),
-    rated('coins', 'Coins', 1, { glyph: 'treasury', tint: 'gold' }, 3),
+    typed('progress', 'Progress tokens', { glyph: 'science', tint: 'gray' }, { short: 'Progress' }),
+    rated('coins', 'Coins', 1, { glyph: 'treasury', tint: 'gold' }, undefined, 3),
   ],
   // Blue points break a tie.
-  ties: ['civilian'],
+  ties: [{ id: 'civilian' }],
 };
 
 export const TACO_VS_BURRITO: CodedPadSpec = {
@@ -198,9 +305,178 @@ export const TACO_VS_BURRITO: CodedPadSpec = {
       'meal',
       'Meal points',
       { glyph: 'food', tint: 'orange', crop: [0.13, 0.68, 0.26] },
-      'After Hot Sauce Boss and Tummy Aches',
+      { short: 'Meal', note: 'After Hot Sauce Boss and Tummy Aches' },
     ),
   ],
+};
+
+/** 7 Wonders' science: each symbol is worth its count squared, and each set of all three 7 more. */
+const symbol = (id: 'tablets' | 'compasses' | 'gears', label: string, short = label): PadField => ({
+  id,
+  label,
+  short,
+  input: 'number',
+  points: { each: 1, squared: true },
+  icon: { glyph: id, tint: 'green' },
+});
+
+export const SEVEN_WONDERS: CodedPadSpec = {
+  name: '7 Wonders',
+  seats: { min: 2, max: 7 },
+  sides: 'players',
+  best: 'high',
+  unit: 'VP',
+  fields: [
+    typed('military', 'Military', { glyph: 'military', tint: 'red' }, { negative: true }),
+    rated('coins', 'Treasury', 1, { glyph: 'treasury', tint: 'gold' }, { note: '1 for every 3 coins' }, 3),
+    typed('wonder', 'Wonder', { glyph: 'wonder', tint: 'orange' }),
+    typed('civilian', 'Civilian (Blue)', { glyph: 'civilian', tint: 'blue' }, { short: 'Civilian' }),
+    typed('commercial', 'Commercial (Yellow)', { glyph: 'commercial', tint: 'gold' }, { short: 'Commerce' }),
+    typed('guilds', 'Guilds (Purple)', { glyph: 'guilds', tint: 'purple' }, { short: 'Guilds' }),
+    symbol('tablets', 'Tablets'),
+    symbol('compasses', 'Compasses', 'Compass'),
+    symbol('gears', 'Gears'),
+    {
+      id: 'sets',
+      label: 'Science sets',
+      short: 'Sets',
+      input: 'set',
+      points: { each: 7 },
+      set: ['tablets', 'compasses', 'gears'],
+      icon: { glyph: 'science', tint: 'green' },
+    },
+  ],
+  ties: [{ id: 'coins', by: 'entered', label: 'coins' }],
+  tied: (place) => `so they share ${place} place`,
+};
+
+/** A route's points by its length, the Route Scoring Table both rulebooks print. Europe has no 5, only it an 8. */
+const ROUTES: readonly { cars: number; each: number; when?: 'usa' | 'europe' }[] = [
+  { cars: 1, each: 1 },
+  { cars: 2, each: 2 },
+  { cars: 3, each: 4 },
+  { cars: 4, each: 7 },
+  { cars: 5, each: 10, when: 'usa' },
+  { cars: 6, each: 15 },
+  { cars: 8, each: 21, when: 'europe' },
+];
+
+/** The Longest Continuous Path card, the European Express in Europe; tied players each score it. */
+const longestPath = (when: 'usa' | 'europe', label: string, short: string): PadField => ({
+  id: 'longest',
+  label,
+  short,
+  input: 'tick',
+  points: { each: 10 },
+  note: 'Everyone tied scores it',
+  icon: { glyph: 'road', tint: 'gold', picture: 'longest-path' },
+  when,
+});
+
+export const TICKET_TO_RIDE: CodedPadSpec = {
+  name: 'Ticket to Ride',
+  seats: { min: 2, max: 5 },
+  sides: 'players',
+  best: 'high',
+  unit: 'points',
+  options: 'map',
+  fields: [
+    ...ROUTES.map(({ cars, each, when }): PadField => {
+      const trains = `${cars} ${cars === 1 ? 'train' : 'trains'}`;
+      return {
+        id: `route-${cars}`,
+        label: `${cars}-train routes`,
+        short: trains,
+        input: 'count',
+        points: { each },
+        max: 99,
+        cars,
+        ...(when && { when }),
+      };
+    }),
+    {
+      id: 'tickets',
+      label: 'Destination tickets',
+      short: 'Tickets',
+      note: '+ made, \u2212 missed',
+      input: 'tickets',
+      icon: { glyph: 'star', tint: 'green', picture: 'ticket-made' },
+    },
+    longestPath('usa', 'Longest Continuous Path', 'Longest'),
+    longestPath('europe', 'European Express', 'Express'),
+    // Every player starts with all three stations, and most build few.
+    count(
+      'stations',
+      'Stations kept',
+      4,
+      { glyph: 'wonder', tint: 'purple', picture: 'station' },
+      {
+        short: 'Stations',
+        max: 3,
+        start: '3',
+        when: 'europe',
+      },
+    ),
+  ],
+  // Both rulebooks' order, with stations in Europe only.
+  ties: [
+    { id: 'tickets', by: 'made', label: 'tickets completed' },
+    { id: 'stations', by: 'entered', label: 'stations kept' },
+    { id: 'longest', label: 'the longest path card', held: true },
+  ],
+  tied: (place) => `so they share ${place} place`,
+};
+
+/** A Dominion card that scores: what each is worth, and its picture under the drawn icon. */
+const card = (id: string, label: string, points: PadPoints, picture: PictureName, extras?: Extras): PadField => ({
+  id,
+  label,
+  input: 'count',
+  points,
+  max: 99,
+  note: `${points.each} VP each`.replace('-', '\u2212'),
+  icon: { glyph: 'cards', tint: 'green', picture },
+  ...extras,
+});
+
+/** The Kingdom cards that score are on the sheet only when picked: Gardens (base), the rest from Intrigue. */
+export const DOMINION: CodedPadSpec = {
+  name: 'Dominion',
+  seats: { min: 2, max: 6 },
+  sides: 'players',
+  best: 'high',
+  unit: 'VP',
+  options: 'kingdom',
+  fields: [
+    card('estates', 'Estates', { each: 1 }, 'estate'),
+    card('duchies', 'Duchies', { each: 3 }, 'duchy'),
+    card('provinces', 'Provinces', { each: 6 }, 'province'),
+    card('curses', 'Curses', { each: -1 }, 'curse'),
+    card('gardens', 'Gardens', { each: 1, per: 10, of: 'deck' }, 'gardens', {
+      when: 'gardens',
+      note: '1 for every 10 cards in your deck',
+    }),
+    card('duke', 'Duke', { each: 1, of: 'duchies' }, 'duke', { when: 'duke', note: '1 for every Duchy' }),
+    // Prints as Farm since 2023.
+    card('harem', 'Harem (Farm)', { each: 2 }, 'harem', { when: 'harem', short: 'Harem' }),
+    card('mill', 'Mill', { each: 1 }, 'mill', { when: 'mill' }),
+    card('nobles', 'Nobles', { each: 2 }, 'nobles', { when: 'nobles' }),
+    // Last, as Gardens is the only card that counts it.
+    {
+      id: 'deck',
+      label: 'Cards in your deck',
+      short: 'Deck',
+      note: 'For Gardens',
+      input: 'number',
+      points: { each: 0 },
+      max: 999,
+      counted: true,
+      icon: { glyph: 'cards', tint: 'gray' },
+      when: 'gardens',
+    },
+  ],
+  // The rulebook breaks a tie on turns, which no pad sees.
+  tied: (place) => `so they share ${place} place, unless one of them had fewer turns`,
 };
 
 /** The little model a live pad's piece is drawn as. */

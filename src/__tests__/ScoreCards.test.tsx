@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { describe, it, expect } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
 import ScoreCards from '../components/ScoreCards';
 import { TEAM_TEXT } from '../components/timerClasses';
 
@@ -32,7 +32,7 @@ describe('ScoreCards', () => {
   });
 
   it('shades a leader, lights the active card, and draws no icon beside a name', () => {
-    render(<ScoreCards cards={cards} onSelect={undefined} />);
+    render(<ScoreCards cards={cards} />);
     const [ana, ben, cy] = items().map((li) => li.firstElementChild!);
     expect(cy).toHaveClass('sc-win');
     expect(ben).toHaveClass('bg-blue/12');
@@ -41,35 +41,9 @@ describe('ScoreCards', () => {
     expect(cy.querySelector('svg')).toBeNull();
   });
 
-  it('reads as text with no handler: a score is said with its name', () => {
+  it('reads as text: a score is said with its name', () => {
     render(<ScoreCards cards={cards} />);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Ana: 12')).toBeInTheDocument();
-  });
-
-  it('makes each card a button with a handler, pressed when active, and tells which was picked', () => {
-    const onSelect = vi.fn();
-    render(<ScoreCards cards={cards} onSelect={onSelect} />);
-    const ana = screen.getByRole('button', { name: /^Ana / });
-    expect(ana).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('button', { name: /^Ben / })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: /^Ben / })).toHaveClass('active');
-    expect(ana).not.toHaveClass('active');
-    fireEvent.click(ana);
-    expect(onSelect).toHaveBeenCalledWith(0);
-  });
-
-  it("names a button with the score's unit when it has one, and by its text when not", () => {
-    render(
-      <ScoreCards
-        cards={[
-          { name: 'Ana', score: 12, description: '12 VP' },
-          { name: 'Ben', score: 7 },
-        ]}
-        onSelect={vi.fn()}
-      />,
-    );
-    expect(screen.getByRole('button', { name: 'Ana 12 VP' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ben 7' })).toBeInTheDocument();
   });
 });

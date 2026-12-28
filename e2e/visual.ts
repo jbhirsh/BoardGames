@@ -37,6 +37,7 @@ import {
   withCards,
 } from './cards';
 import { saveTable } from './table';
+import { fill, showResults, square, totals } from './scoreSheet';
 
 /**
  * Visual regression's pages and states, in WebKit. Every scenario in a `group` is shot by
@@ -1639,24 +1640,42 @@ group('MORE', [
     open: async (page) => {
       await page.goto('/score/ticket-to-ride');
       await page.getByRole('button', { name: 'Start' }).click();
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(square(page, '1-train routes')).toBeFocused();
     },
   },
   {
-    // Europe's own rows, and a ticket made and one missed.
+    // Europe's own rows, tickets made and one missed, their sum over the keys.
     name: 'score-ticket-to-ride-europe',
     open: async (page) => {
       await page.goto('/score/ticket-to-ride?map=europe');
       await page.getByRole('button', { name: 'Start' }).click();
-      for (const row of ['3-train routes', '8-train routes'])
-        await page.getByRole('button', { name: `More ${row}`, exact: true }).click();
-      for (const [i, points] of ['12', '8'].entries()) {
-        await page.getByRole('button', { name: '+ Add ticket' }).click();
-        await page.getByRole('spinbutton', { name: `Ticket ${i + 1} points` }).fill(points);
-      }
-      await page.getByRole('group', { name: 'Ticket 2' }).getByRole('button', { name: 'Missed' }).click();
-      await page.getByRole('checkbox', { name: /European Express/ }).check();
-      await expect(page.getByText('51 points', { exact: true })).toBeVisible();
+      await fill(page, '3-train routes', '1');
+      await fill(page, '8-train routes', '1', 'Player 2');
+      await fill(page, 'Destination tickets', '12+21-8');
+      await expect(totals(page)).toHaveText(['41', '33']);
+    },
+  },
+  {
+    // The winner crowned, over the same sheet.
+    name: 'score-ticket-to-ride-won',
+    open: async (page) => {
+      await page.goto('/score/ticket-to-ride?map=europe');
+      await page.getByRole('button', { name: 'Start' }).click();
+      await fill(page, '3-train routes', '1');
+      await fill(page, '8-train routes', '1', 'Player 2');
+      await showResults(page);
+      await expect(page.getByText('Player 2 wins.')).toBeVisible();
+    },
+  },
+  {
+    // More players than fit across a phone, on the last one's column.
+    name: 'score-7-wonders-seven',
+    open: async (page) => {
+      await page.goto('/score/7-wonders');
+      for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Add player' }).click();
+      await page.getByRole('button', { name: 'Start' }).click();
+      for (const symbol of ['Tablets', 'Compasses', 'Gears']) await fill(page, symbol, '2', 'Player 7');
+      await expect(totals(page).last()).toHaveText('26');
     },
   },
   {
@@ -1666,10 +1685,9 @@ group('MORE', [
       await saveKingdom(page, ['Gardens', 'Duke', 'Harem (Farm)', 'Mill', 'Nobles']);
       await page.goto('/score/dominion');
       await page.getByRole('button', { name: 'Start' }).click();
-      for (const row of ['Provinces', 'Gardens', 'Nobles'])
-        await page.getByRole('button', { name: `More ${row}`, exact: true }).click();
-      await page.getByRole('spinbutton', { name: 'Cards in your deck' }).fill('35');
-      await expect(page.getByText('11 VP', { exact: true })).toBeVisible();
+      for (const row of ['Provinces', 'Gardens', 'Nobles']) await fill(page, row, '1');
+      await fill(page, 'Cards in your deck', '35');
+      await expect(totals(page)).toHaveText(['11', '0']);
     },
   },
   {
@@ -1706,21 +1724,24 @@ group('MORE', [
     },
   },
   {
+    // A row that takes only a few numbers, with a key for each.
     name: 'score-azul',
     open: async (page) => {
       await page.goto('/score/azul');
       await page.getByRole('button', { name: 'Start' }).click();
-      await page.getByRole('spinbutton', { name: /Score track/ }).fill('42');
-      await page.getByRole('button', { name: 'More Full rows' }).click();
+      await fill(page, 'Score track', '42');
+      await square(page, 'Full rows').click();
+      await expect(page.getByRole('group', { name: 'Full rows, Player 1' })).toBeVisible();
     },
   },
   {
     name: 'score-arkham',
     open: async (page) => {
       await page.goto('/score/arkham-horror-remastered');
-      await page.getByRole('spinbutton', { name: /Doom value/ }).fill('12');
-      await page.getByRole('spinbutton', { name: /Terror value/ }).fill('3');
-      await expect(page.getByRole('region', { name: 'Team score' })).toContainText('9 pts');
+      await fill(page, 'Doom value', '12', 'Team score');
+      await fill(page, 'Terror value', '3', 'Team score');
+      await page.keyboard.press('Escape');
+      await expect(totals(page)).toHaveText('9');
     },
   },
   {
@@ -1935,6 +1956,15 @@ async function cardsReview(page: Page, calculator: unknown, open: string) {
   await settle(page);
 }
 
+/** The review sheet's sample score sheet with its keys open, which sit under it in the pop-up. */
+async function cardsReviewSheetPad(page: Page) {
+  await cardsReview(page, SHEET, 'Score Calculator');
+  const preview = page.getByRole('group', { name: 'Live preview' });
+  await preview.getByRole('button', { name: 'Start' }).click();
+  await preview.getByTestId('score-keys').scrollIntoViewIfNeeded();
+  await settle(page);
+}
+
 /** The review sheet: a rule citing four quotes, two of them folded (#594), then one marked too long (#696). */
 async function cardsReviewQuotes(page: Page) {
   const rules = [
@@ -1999,6 +2029,7 @@ group('CARDS', [
   { name: 'cards-row-custom', open: async (page) => void (await cardsEdit(page, allParts(CUSTOM, 'approved'))) },
   { name: 'cards-review-rules', open: (page) => cardsReview(page, SHEET, 'Scoring Rules') },
   { name: 'cards-review-scoreboard', open: (page) => cardsReview(page, SCOREBOARD, 'Score Calculator') },
+  { name: 'cards-review-sheet-pad', open: cardsReviewSheetPad },
   { name: 'cards-review-quotes', open: (page) => cardsReviewQuotes(page) },
   { name: 'cards-review-setup', open: (page) => cardsReviewSetup(page, false) },
   { name: 'cards-review-setup-edit', open: (page) => cardsReviewSetup(page, true) },
@@ -2037,9 +2068,9 @@ group('CARDS', [
     open: async (page) => {
       await cardsScore(page, SHEET);
       await page.getByRole('button', { name: 'Start' }).click();
-      await page.getByRole('spinbutton', { name: 'Eggs' }).fill('4');
-      await page.getByRole('spinbutton', { name: /^Unused food/ }).fill('5');
-      await expect(page.getByRole('img', { name: /^Unused food points/ })).toBeVisible();
+      await fill(page, 'Eggs', '4');
+      await fill(page, 'Unused food', '5');
+      await expect(totals(page)).toHaveText(['6', '0']);
     },
   },
   {
@@ -2047,10 +2078,9 @@ group('CARDS', [
     open: async (page) => {
       await cardsScore(page, SHEET);
       await page.getByRole('button', { name: 'Start' }).click();
-      await page.getByRole('spinbutton', { name: 'Eggs' }).fill('4');
-      await page.getByRole('list', { name: 'Players' }).getByRole('button').last().click();
-      await page.getByRole('button', { name: 'See results' }).click();
-      await expect(page.getByRole('table', { name: 'Scores by category' })).toBeVisible();
+      await fill(page, 'Eggs', '4');
+      await showResults(page);
+      await expect(page.getByText('Player 1 wins.')).toBeVisible();
     },
   },
   { name: 'cards-teams', open: (page) => cardsScore(page, TEAMS) },

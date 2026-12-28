@@ -1,5 +1,3 @@
-import type { KingdomCard } from './dominion';
-
 /**
  * Dominion's 52 second-edition base and Intrigue Kingdom cards as picker pills, plus the ten-card
  * dealer. Pure; pictures in `KingdomPicker` and `KingdomPills`.
@@ -34,6 +32,9 @@ export interface Pill {
 /** A row of pills; a plain string between them is a muted word ("or", "/", "Any 2:"). */
 export type Row = readonly (Pill | string)[];
 
+/** The Kingdom cards that score, as the score sheet names their rows (data/pads.ts, DOMINION). */
+type ScoringCard = 'gardens' | 'duke' | 'harem' | 'mill' | 'nobles';
+
 export interface KingdomCardInfo {
   readonly name: string;
   readonly set: DominionSet;
@@ -46,7 +47,7 @@ export interface KingdomCardInfo {
   /** A line of plain words for what no pill says. */
   readonly note?: string;
   /** The score pad's Kingdom card this one is, where it scores points. */
-  readonly scores?: KingdomCard;
+  readonly scores?: ScoringCard;
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -96,7 +97,7 @@ const card = (
   set: DominionSet,
   cost: KingdomCardInfo['cost'],
   rows: readonly Row[],
-  rest: { attack?: true; note?: string; scores?: KingdomCard; wide?: true } = {},
+  rest: { attack?: true; note?: string; scores?: ScoringCard; wide?: true } = {},
 ): KingdomCardInfo => ({
   name,
   set,

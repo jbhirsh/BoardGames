@@ -13,6 +13,7 @@ export default function SheetPad({
   seats,
   ruleLines,
   art,
+  preview,
 }: {
   slug: string;
   /** The game inside `slug` these are for, when it has cards of its own (#575). */
@@ -22,6 +23,8 @@ export default function SheetPad({
   ruleLines: (players: number) => readonly RuleLine[];
   /** The game's cover, for the icons' crops. */
   art?: string;
+  /** The review sheet's sample, in a pop-up. */
+  preview?: boolean;
 }) {
   const key = part ? `${slug}.${part}` : slug;
   return (
@@ -33,6 +36,7 @@ export default function SheetPad({
       slug={slug}
       part={part}
       art={art}
+      preview={preview}
     />
   );
 }

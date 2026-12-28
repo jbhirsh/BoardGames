@@ -12,9 +12,12 @@ import { fieldPoints, padTotals } from '../utils/pad';
 type SheetCard = Extract<CalculatorJson, { type: 'sheet' }>;
 const spec = (card: SheetCard) => specFromSheet(card, 'card');
 const categoryPoints = (category: SheetCard['categories'][number], typed: string | undefined) =>
-  fieldPoints(spec({ type: 'sheet', direction: 'high', categories: [category] }).fields[0]!, typed);
+  fieldPoints(
+    spec({ type: 'sheet', direction: 'high', categories: [category] }).fields[0]!,
+    typed === undefined ? {} : { [category.id]: typed },
+  );
 const sheetTotals = (card: SheetCard, values: Record<string, string>, holds: readonly string[] = []) =>
-  padTotals(spec(card), values, holds);
+  padTotals(spec(card).fields, values, holds);
 
 const SRC = { sources: [{ book: 1, page: 1, quote: 'q' }] };
 type Board = Extract<CalculatorJson, { type: 'scoreboard' }>;

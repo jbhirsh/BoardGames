@@ -8,7 +8,6 @@ import { scorePadFor, type ScorePad, HEAD_STARTS } from '../data/scoreCalculator
 import { CAMPAIGN_GAMES } from '../data/campaignSheet';
 import { cardKeyOf, specFromScoreboard } from '../data/pads';
 import { findGame, opensScorePad } from '../utils/subPages';
-import { FINAL_PADS } from '../utils/finalPads';
 import NotFoundPage from './NotFoundPage';
 import ScorePadFrame from './ScorePadFrame';
 import TeamPad from './TeamPad';
@@ -21,13 +20,9 @@ import HandsPad from './HandsPad';
 import EndPad from './EndPad';
 import TablePad from './TablePad';
 import LivePad from './LivePad';
-import FinalPad from './FinalPad';
 
 /** The game a pad scores, as the pad itself knows it, for a header with no answer to name it. */
-const padName = (pad: ScorePad) => {
-  if (pad.kind === 'campaign') return CAMPAIGN_GAMES[pad.game].name;
-  return pad.kind === 'final' ? FINAL_PADS[pad.id].name : pad.spec.name;
-};
+const padName = (pad: ScorePad) => (pad.kind === 'campaign' ? CAMPAIGN_GAMES[pad.game].name : pad.spec.name);
 
 /** The team and category games whose pads were once written in code (#575). */
 const WAS_IN_CODE: ReadonlySet<string> = new Set([
@@ -171,7 +166,6 @@ export default function ScoreCalculatorPage() {
           part={part}
         />
       )}
-      {pad?.kind === 'final' && <FinalPad key={pad.id} id={pad.id} />}
       {pad?.kind === 'campaign' && <CampaignSheetPad key={pad.game} game={pad.game} />}
     </ScorePadFrame>
   );

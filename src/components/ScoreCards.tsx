@@ -8,9 +8,7 @@ interface ScoreCard {
   score: ReactNode;
   /** A line under the name (Spades' bags). */
   note?: ReactNode;
-  /** The score with its unit ("24 VP"), which a button's name says after the name; its text alone when absent. */
-  description?: string;
-  /** The card whose turn it is, or who is being scored: highlighted. */
+  /** The card whose turn it is: highlighted. */
   active?: boolean;
   /** Leads or has won: shaded. */
   leads?: boolean;
@@ -18,8 +16,6 @@ interface ScoreCard {
 
 interface Props {
   cards: readonly ScoreCard[];
-  /** Given, each card is a button that takes the card's place: the way to pick whose scores are open. */
-  onSelect?: (index: number) => void;
   label?: string;
 }
 
@@ -28,10 +24,9 @@ const cardClass =
   'relative flex w-full min-w-0 items-center justify-between gap-2 rounded-panel border px-4 py-2.5 text-left max-xs:flex-col max-xs:items-start max-xs:justify-center';
 
 /**
- * Names and scores, two per row, in TEAM_TEXT colors, on every started pad. Team pads show them;
- * player-at-a-time pads make each a button.
+ * Names and scores, two per row, in TEAM_TEXT colors, on a started pad that keeps score as it's played.
  */
-export default function ScoreCards({ cards, onSelect, label = 'Scores' }: Props) {
+export default function ScoreCards({ cards, label = 'Scores' }: Props) {
   return (
     <ul className="mb-3 grid list-none grid-cols-2 gap-3" aria-label={label}>
       {cards.map((c, i) => {
@@ -41,35 +36,20 @@ export default function ScoreCards({ cards, onSelect, label = 'Scores' }: Props)
           : c.active
             ? 'border-blue bg-blue/12'
             : 'border-border bg-surface';
-        const body = (
-          <>
-            <span className="flex min-w-0 flex-col">
-              <span className={`min-w-0 text-[16px] font-semibold wrap-anywhere ${tone}`}>{c.name}</span>
-              {c.note}
-            </span>{' '}
-            <span
-              className={`flex-none text-[30px] leading-none font-bold tabular-nums ${tone}`}
-              {...(onSelect ? {} : { 'aria-label': `${c.name}: ${c.score}` })}
-            >
-              {c.score}
-            </span>
-          </>
-        );
         return (
           <li key={i} className="min-w-0">
-            {onSelect ? (
-              <button
-                type="button"
-                className={`${cardClass} cursor-pointer ${look} ${c.active ? 'active' : ''}`}
-                aria-pressed={Boolean(c.active)}
-                aria-label={c.description && `${c.name} ${c.description}`}
-                onClick={() => onSelect(i)}
+            <div className={`${cardClass} ${look}`}>
+              <span className="flex min-w-0 flex-col">
+                <span className={`min-w-0 text-[16px] font-semibold wrap-anywhere ${tone}`}>{c.name}</span>
+                {c.note}
+              </span>{' '}
+              <span
+                className={`flex-none text-[30px] leading-none font-bold tabular-nums ${tone}`}
+                aria-label={`${c.name}: ${c.score}`}
               >
-                {body}
-              </button>
-            ) : (
-              <div className={`${cardClass} ${look}`}>{body}</div>
-            )}
+                {c.score}
+              </span>
+            </div>
           </li>
         );
       })}

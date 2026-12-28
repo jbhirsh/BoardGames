@@ -1,5 +1,6 @@
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { test, expect, operationOf } from './fixtures';
+import { fill, totals } from './scoreSheet';
 import { GAMES, GAMES_ANSWER, movedAnswer, wishEntries } from './games';
 import { saveTable } from './table';
 import { GAMES_WITH_CARDS } from './cards';
@@ -225,9 +226,9 @@ test('after a first visit, the installed site lists the collection, checks words
   await page.goto('/score/7-wonders');
   await expect(page.getByRole('heading', { level: 1, name: 'Score Calculator', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Start' }).click();
-  await page.getByRole('spinbutton', { name: /Military/ }).fill('5');
-  await page.getByRole('spinbutton', { name: /Civilian/ }).fill('10');
-  await expect(page.getByText('15 VP', { exact: true })).toBeVisible();
+  await fill(page, 'Military', '5');
+  await fill(page, 'Civilian (Blue)', '10');
+  await expect(totals(page)).toHaveText(['15', '0']);
 
   // The timer and who goes first (#422): code saved at install, cards in the saved games answer.
   await page.goto('/timer/poetry-for-neanderthals');

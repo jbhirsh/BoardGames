@@ -36,7 +36,7 @@ export default {
     await gif.click(page, list.getByRole('button', { name: 'Maya', exact: true }));
     await gif.hold(900);
     await gif.click(page, page.getByRole('button', { name: 'Start' }));
-    await page.getByRole('list', { name: 'Players' }).waitFor();
+    await page.getByRole('table', { name: 'Scores by category' }).waitFor();
     await gif.hold(1500);
   },
 } satisfies Scenario;

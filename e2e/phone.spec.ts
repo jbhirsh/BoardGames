@@ -23,6 +23,7 @@ import {
   type AuthRequest,
   openGameEnd,
 } from './fixtures';
+import { square } from './scoreSheet';
 import { REGISTER_OPTIONS } from './visual';
 import { saveTable } from './table';
 import { HOWTO, QUEST, SETUP, SETUP_FACTS, owned, withCards } from './cards';
@@ -326,8 +327,14 @@ test("a score pad's and the rules page's small controls take taps 44px each way"
     page.getByRole('button', { name: 'Start' }),
   ]);
   await page.getByRole('button', { name: 'Start' }).click();
-  await expect(page.getByRole('button', { name: /^Player 1 / })).toBeVisible();
-  await takesTaps44([page.getByRole('button', { name: /^Player 1 / }), page.getByRole('button', { name: 'New game' })]);
+  await expect(square(page, 'Military')).toBeVisible();
+  await takesTaps44([
+    square(page, 'Military'),
+    page.getByRole('button', { name: 'New game' }),
+    page.getByRole('button', { name: 'Delete', exact: true }),
+    page.getByRole('button', { name: 'Below zero' }),
+    page.getByRole('button', { name: 'Next', exact: true }),
+  ]);
   await page.goto('/score/love-letter');
   await takesTaps44([
     page.getByRole('button', { name: 'Add player' }),

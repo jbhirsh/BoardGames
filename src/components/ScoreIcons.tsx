@@ -9,7 +9,7 @@ const PATHS = {
       <circle cx="12" cy="12" r="4.5" />
     </>
   ),
-  wonder: <path d="M3 20h18M5 20v-4h14v4M8 16v-4h8v4M10.5 12V8h3v4" />,
+  wonder: <path d="M3 18h18M5 18v-4h14v4M8 14v-4h8v4M10.5 10V6h3v4" />,
   civilian: <path d="M3 9l9-5 9 5zM5.5 9v9M10 9v9M14 9v9M18.5 9v9M3 20h18" />,
   commercial: (
     <path d="M4 10l1.5-5h13L20 10M4 10c0 3.5 5.3 3.5 5.3 0 0 3.5 5.4 3.5 5.4 0 0 3.5 5.3 3.5 5.3 0M5 11v9h14v-9M10 20v-5h4v5" />
