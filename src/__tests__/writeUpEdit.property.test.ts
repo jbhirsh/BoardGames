@@ -23,9 +23,10 @@ const section = fc.record({
 
 describe('publishProblem, for anything typed', () => {
   it.each([
-    ['a few sections', { maxLength: 3 }],
-    ['more than a few, past the most allowed', { minLength: 4, maxLength: 7 }],
-  ])('never throws, and passes exactly what the API would, for %s', async (_, size) => {
+    ['a few sections', { maxLength: 3 }, 250],
+    ['more than a few, up to the most allowed', { minLength: 4, maxLength: 5 }, 125],
+    ['more than the most allowed', { minLength: 6, maxLength: 7 }, 125],
+  ])('never throws, and passes exactly what the API would, for %s', async (_, size, numRuns) => {
     await fc.assert(
       fc.property(fc.array(section, size), (typedSections: EditSection[]) => {
         const sheet = publishProblem(typedSections);
@@ -33,7 +34,7 @@ describe('publishProblem, for anything typed', () => {
         const api = typedSections.length === 0 ? null : sectionsProblem(trimmed(typedSections));
         expect(sheet === null).toBe(api === null);
       }),
-      { numRuns: 250 },
+      { numRuns },
     );
   });
 });

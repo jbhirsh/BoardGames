@@ -40,7 +40,12 @@ describe('the one pad', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => vi.restoreAllMocks());
 
-  it('adds typed points and stepped counts, and places the players', () => {
+  const total = () =>
+    within(screen.getByRole('table', { name: 'Scores by category' }))
+      .getByRole('rowheader', { name: 'Total' })
+      .closest('tr');
+
+  it('adds typed points and stepped counts', () => {
     azul();
     press('Start');
     type(/Score track/, '30');
@@ -48,13 +53,18 @@ describe('the one pad', () => {
     press('More Full rows');
     press('More Full rows');
     press('Fewer Full rows');
+    showResults();
+    expect(total()).toHaveTextContent('Total420');
+  });
+
+  it('keeps each player’s own points', () => {
+    azul();
+    press('Start');
+    type(/Score track/, '30');
     press('Next: Player 2');
     type(/Score track/, '45');
     showResults();
-    const total = within(screen.getByRole('table', { name: 'Scores by category' })).getByRole('row', {
-      name: /^Total/,
-    });
-    expect(total).toHaveTextContent('Total4245');
+    expect(total()).toHaveTextContent('Total3045');
   });
 
   it('scores the whole table on one sheet, keeps it and clears it', () => {

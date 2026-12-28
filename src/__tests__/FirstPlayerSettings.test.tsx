@@ -93,7 +93,7 @@ describe('the players menu', () => {
   const open = () => press(/players.*Change/);
   const players = () => saved().players;
 
-  it('steps players down and up, stopping at 2 and at 20', () => {
+  it('steps players down, stopping at 2', () => {
     save({ ...GOOD, players: 3, team: false });
     render(<FirstPlayerPicker />);
     open();
@@ -101,7 +101,15 @@ describe('the players menu', () => {
     expect(players()).toBe(2);
     expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add player' })).toBeEnabled();
-    for (let i = 0; i < 18; i++) press('Add player');
+  });
+
+  it('steps players up, stopping at 20', () => {
+    save({ ...GOOD, players: 18, team: false });
+    render(<FirstPlayerPicker />);
+    open();
+    press('Add player');
+    expect(players()).toBe(19);
+    press('Add player');
     expect(players()).toBe(20);
     expect(screen.queryByRole('button', { name: 'Add player' })).not.toBeInTheDocument();
     expect(removeButtons().at(-1)).toBeEnabled();

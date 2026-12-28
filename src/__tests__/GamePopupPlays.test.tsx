@@ -56,7 +56,7 @@ function popup(game: Game, admin: boolean, shown?: string) {
 describe('a game’s pop-up, for the owner', () => {
   it('logs a play of the game from the calendar beside the ✕', () => {
     render(popup(AZUL, true));
-    fireEvent.click(screen.getByRole('button', { name: 'Log a play of Azul' }));
+    fireEvent.click(screen.getByLabelText('Log a play of Azul', { selector: 'button' }));
     const sheet = screen.getByRole('dialog', { name: 'Log a play of Azul' });
     fireEvent.click(within(sheet).getByRole('button', { name: /^Who played/ }));
     const players = screen.getByRole('dialog', { name: 'Who played' });

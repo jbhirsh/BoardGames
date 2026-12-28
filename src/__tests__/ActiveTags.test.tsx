@@ -62,12 +62,14 @@ describe('ActiveTags', () => {
     fireEvent.click(kwBtn);
 
     // Click a keyword in the dropdown
-    fireEvent.click(screen.getByRole('button', { name: 'Bluffing' }));
+    // By text: naming every keyword's button is slow.
+    fireEvent.click(screen.getByText('Bluffing').closest('button')!);
 
     // An atag for the keyword should exist
-    const activeTag = screen.getByRole('button', { name: /Bluffing.*\u2715/ });
+    const activeTag = screen.getByText(/Bluffing.*\u2715/, { selector: 'button' });
     expect(activeTag).toHaveClass('atag');
     fireEvent.click(activeTag);
+    expect(screen.queryByText(/Bluffing.*\u2715/)).toBeNull();
   });
 
   it('shows a search tag and clears on click', () => {

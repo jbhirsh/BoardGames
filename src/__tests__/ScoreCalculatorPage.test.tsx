@@ -193,7 +193,14 @@ describe('ScoreCalculatorPage', () => {
     expect(cells('Science')).toEqual(['0', '4']);
     expect(cells('Total')).toEqual(['12', '29']);
     expect(cells('Place')).toEqual(['2nd', '1st']);
-    // The winner's column is shaded.
+  });
+
+  it("shades the winner's column, and says how a tie would break when there is none", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /^Player 2 / }));
+    fireEvent.change(screen.getByLabelText(/Civilian/), { target: { value: '25' } });
+    showResults();
+    const sheet = screen.getByRole('table', { name: 'Scores by category' });
     expect(within(sheet).getByRole('columnheader', { name: 'Player 2' })).toHaveClass('sc-win');
     expect(within(sheet).getByRole('columnheader', { name: 'Player 1' })).not.toHaveClass('sc-win');
     expect(screen.queryByText(/tie on \d+ VP/)).not.toBeInTheDocument();
