@@ -129,14 +129,17 @@ describe('App', () => {
     await screen.findByText('Lost Cities');
     scrollTo.mockClear();
 
-    const wantInCollectionHeader = screen.getByRole('button', { name: 'Wishlist' });
+    // The one Own/Want group showing: naming every button on the page takes longer.
+    const wishlist = () =>
+      within(screen.getByRole('group', { name: 'Which games to show' })).getByRole('button', { name: 'Wishlist' });
+    const wantInCollectionHeader = wishlist();
     wantInCollectionHeader.focus();
     fireEvent.click(wantInCollectionHeader);
 
     // The clicked control is now hidden; its wishlist-header twin takes
     // focus.
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Wishlist' })).toHaveFocus());
-    expect(screen.getByRole('button', { name: 'Wishlist' })).not.toBe(wantInCollectionHeader);
+    await waitFor(() => expect(wishlist()).toHaveFocus());
+    expect(wishlist()).not.toBe(wantInCollectionHeader);
     // The URL mirroring the mode isn't a page change: ScrollRestoration
     // mustn't scroll to top.
     expect(scrollTo).not.toHaveBeenCalled();

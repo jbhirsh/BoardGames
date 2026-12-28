@@ -216,17 +216,27 @@ describe('every filter change still reaches the visible list', () => {
     });
   });
 
-  it('keyword mode, clearing and the toggles', async () => {
+  it('keyword mode', async () => {
     renderHome('/?k=strategy,family&d=60');
     await settled();
     act(() => send({ type: 'SET_KEYWORD_MODE', payload: 'and' }));
-    expect(shownGames()).toEqual(filterGames(FEW_GAMES, probe.state).map((g) => g.name));
+    expect(shownGames()).toEqual(expectedGames());
+  });
+
+  it('clearing one filter, then all of them', async () => {
+    renderHome('/?k=family&d=30');
+    await settled();
+    const before = shownGames();
     act(() => send({ type: 'CLEAR_FILTERS', payload: ['duration'] }));
-    expect(shownGames()).toEqual(filterGames(FEW_GAMES, probe.state).map((g) => g.name));
+    expect(shownGames()).toEqual(expectedGames());
+    expect(shownGames()).not.toEqual(before);
     act(() => send({ type: 'CLEAR_ALL' }));
     expect(shownGames()).toHaveLength(FEW_GAMES.length);
+  });
 
-    // The wishlist, hidden until now, shows what the filters leave of it.
+  it('the wishlist, hidden until now, shows what the filters leave of it', async () => {
+    renderHome('/');
+    await settled();
     act(() => send({ type: 'SET_SEARCH', payload: 'the' }));
     act(() => send({ type: 'SET_COLLECTION', payload: 'want' }));
     const wished = [...document.getElementById('collection')!.querySelectorAll('[data-item-id]')].map((el) =>

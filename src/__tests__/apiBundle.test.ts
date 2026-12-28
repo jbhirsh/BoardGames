@@ -211,12 +211,18 @@ describe('the API bundle', () => {
     }
   });
 
-  it('loads every chunk beside only API_EXTERNALS, as the first chat or sign-in loads its own', async () => {
+  // Sign-in's code is the largest part, so it loads in a process of its own.
+  const SIGN_IN = /^chunks\/_(?:auth|session)-/;
+  it.each<[string, (fileName: string) => boolean]>([
+    ["sign-in's chunks", (fileName) => SIGN_IN.test(fileName)],
+    ['every other chunk', (fileName) => !SIGN_IN.test(fileName)],
+  ])('loads %s beside only API_EXTERNALS, as the first request to need it does', async (_which, mine) => {
     // A missing chunk and a failed call (no key) look alike, so import
     // each directly, in its own process.
     const files = chunks
-      .filter((chunk) => !chunk.isEntry)
+      .filter((chunk) => !chunk.isEntry && mine(chunk.fileName))
       .map((chunk) => pathToFileURL(join(dir, 'api/_bundle', chunk.fileName)).href);
+    expect(files).not.toEqual([]);
     const loader = spawn(
       process.execPath,
       ['--input-type=module', '-e', 'await Promise.all(process.argv.slice(1).map((file) => import(file)));', ...files],

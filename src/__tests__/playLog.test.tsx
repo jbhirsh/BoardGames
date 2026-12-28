@@ -52,6 +52,16 @@ const provider = ({ children }: { children: ReactNode }) => (
     <PlayLogProvider>{children}</PlayLogProvider>
   </MemoryRouter>
 );
+// React's own way to its next turn, taken before a test fakes the timers.
+const realImmediate = setImmediate;
+/**
+ * `vi.waitFor`, which looks again only each 50 ms unless told. React then gets a turn: a line can show
+ * just before the effect that starts its fade has run.
+ */
+const soon = async (check: () => void) => {
+  await vi.waitFor(check, { interval: 5 });
+  await new Promise<void>((turn) => realImmediate(turn));
+};
 const stored = () => JSON.parse(localStorage.getItem(QUEUE_KEY) ?? '[]') as unknown[];
 
 describe('PlayLogProvider', () => {
@@ -324,11 +334,11 @@ const line = () => document.querySelector('[data-play-line]');
 
 describe('the saved line', () => {
   it('saves the result as the banner shows, says so with Undo, and fades after a few seconds', async () => {
-    // Fake from the start, so vi.waitFor advances the line's timers 50ms a try.
+    // Fake from the start, so `soon` advances the line's timers 5 ms a try.
     vi.useFakeTimers();
     const spy = stubGraphql(ok);
     render(page(<Banner />));
-    await vi.waitFor(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
+    await soon(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
     act(() => vi.advanceTimersByTime(SAVED_LINE_MS - 500));
     expect(document.querySelector('[data-play-line="saved"]')).not.toHaveClass('opacity-0');
     const sent = operations(spy)[0].variables.play as LoggedPlay;
@@ -426,12 +436,12 @@ describe('the saved line', () => {
     vi.useFakeTimers();
     const spy = stubGraphql(ok);
     const { rerender } = render(page(<Banner />));
-    await vi.waitFor(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
+    await soon(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
     act(() => vi.advanceTimersByTime(1000));
     rerender(page(<Banner result={[players[0], { ...players[1], score: 50 }]} />));
     // Saved all the while the edit is out: the line doesn't blink.
     expect(screen.getByText('Saved to the log')).toBeInTheDocument();
-    await vi.waitFor(() => expect(logged(spy)).toEqual(['LogPlay', 'EditPlay']));
+    await soon(() => expect(logged(spy)).toEqual(['LogPlay', 'EditPlay']));
     act(() => vi.advanceTimersByTime(SAVED_LINE_MS + 300));
     expect(screen.queryByText('Saved to the log')).not.toBeInTheDocument();
   });
@@ -440,17 +450,17 @@ describe('the saved line', () => {
     vi.useFakeTimers();
     stubGraphql(ok);
     const { rerender } = render(page(<Banner />));
-    await vi.waitFor(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
+    await soon(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
     act(() => vi.advanceTimersByTime(SAVED_LINE_MS + 300));
     expect(line()).toBeNull();
     stubGraphql({ EditPlay: () => gqlError('Server error', 'INTERNAL_SERVER_ERROR', 500) });
     rerender(page(<Banner result={[players[0], { ...players[1], score: 50 }]} />));
-    await vi.waitFor(() => expect(screen.getByText('Couldn’t save')).toBeInTheDocument());
+    await soon(() => expect(screen.getByText('Couldn’t save')).toBeInTheDocument());
     act(() => vi.advanceTimersByTime(SAVED_LINE_MS + 300));
     expect(screen.getByText('Couldn’t save')).toBeInTheDocument();
     stubGraphql(ok);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await vi.waitFor(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
+    await soon(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
     expect(line()).not.toHaveClass('opacity-0');
     expect(document.activeElement).toHaveAttribute('data-focus-target', 'play-line');
   });
@@ -459,24 +469,24 @@ describe('the saved line', () => {
     vi.useFakeTimers();
     stubGraphql(ok);
     const { rerender } = render(page(<Banner />));
-    await vi.waitFor(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
+    await soon(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
     act(() => vi.advanceTimersByTime(SAVED_LINE_MS + 300));
     stubGraphql({ EditPlay: () => gqlError('Server error', 'INTERNAL_SERVER_ERROR', 500) });
     rerender(page(<Banner result={[players[0], { ...players[1], score: 50 }]} />));
-    await vi.waitFor(() => expect(screen.getByText('Couldn’t save')).toBeInTheDocument());
+    await soon(() => expect(screen.getByText('Couldn’t save')).toBeInTheDocument());
     stubGraphql(ok);
     act(() => void window.dispatchEvent(new Event('online')));
-    await vi.waitFor(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
+    await soon(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
   });
 
   it('hands focus to the line after Undo, and holds it there until focus leaves', async () => {
     vi.useFakeTimers();
     stubGraphql(ok);
     render(page(<Banner />));
-    await vi.waitFor(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
+    await soon(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
     act(() => vi.advanceTimersByTime(2000));
     fireEvent.click(screen.getByRole('button', { name: 'Undo saving to the log' }));
-    await vi.waitFor(() => expect(screen.getByText('Taken off the log')).toBeInTheDocument());
+    await soon(() => expect(screen.getByText('Taken off the log')).toBeInTheDocument());
     const held = document.activeElement;
     expect(held).toHaveAttribute('data-focus-target', 'play-line');
     // Focus is only handed to it: Tab never stops there.
@@ -497,7 +507,7 @@ describe('the saved line', () => {
     vi.useFakeTimers();
     stubGraphql(ok);
     render(page(<Banner />));
-    await vi.waitFor(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
+    await soon(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
     const undo = screen.getByRole('button', { name: 'Undo saving to the log' });
     act(() => undo.focus());
     act(() => vi.advanceTimersByTime(SAVED_LINE_MS * 2));
@@ -539,7 +549,7 @@ describe('the saved line', () => {
     render(page(<Banner />));
     act(() => vi.advanceTimersByTime(2000));
     await act(async () => answer(Response.json({ data: { logPlay: { id: 'a' } } })));
-    await vi.waitFor(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
+    await soon(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
     act(() => vi.advanceTimersByTime(SAVED_LINE_MS - 500));
     expect(line()).not.toHaveClass('opacity-0');
   });

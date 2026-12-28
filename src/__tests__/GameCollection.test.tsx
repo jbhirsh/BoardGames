@@ -9,6 +9,7 @@ import { useFilter } from '../context/useFilter';
 import type { FilterAction } from '../context/filterReducer';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { CollectionFixture } from './helpers/GamesFixture';
+import { SHELF } from './helpers/collection';
 import { FEW_GAMES } from './helpers/wishlist';
 
 /** `games` is FEW_GAMES where a test doesn't depend on how many games there are: 8 render faster than 30. */
@@ -190,7 +191,10 @@ describe('GameCollection view switch', () => {
 
 describe('GameCollection count', () => {
   it('says "game" for one and "games" for more', () => {
-    renderWithFilter();
+    renderWithFilter(
+      false,
+      SHELF.filter((g) => ['bananagrams', 'azul', 'catan'].includes(g.slug)),
+    );
     expect(screen.getByText(/^\d+ games$/)).toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText('Search games...'), { target: { value: 'Bananagrams' } });
     expect(screen.getByText('1 game')).toBeInTheDocument();
@@ -220,7 +224,7 @@ describe('GameCollection on a phone', () => {
   });
 
   it('keeps the heading to its title, count and view toggle: Pick for us and Own/Want are in the bar along the bottom', () => {
-    renderWithFilter();
+    renderWithFilter(false, FEW_GAMES);
     const header = document.querySelector('.sec-hd') as HTMLElement;
     expect(header).toHaveTextContent(/games/);
     expect(screen.queryByRole('button', { name: 'Pick for us' })).not.toBeInTheDocument();
@@ -230,25 +234,27 @@ describe('GameCollection on a phone', () => {
 });
 
 describe('GameCollection header', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it('offers the random picker beside the count it picks from', () => {
-    renderWithFilter();
+    renderWithFilter(false, FEW_GAMES);
     const header = document.querySelector('.sec-hd') as HTMLElement;
     expect(header).toHaveTextContent(/games/);
     expect(screen.getByRole('button', { name: 'Pick for us' }).closest('.sec-hd')).toBe(header);
   });
   it('has the Own/Want toggle in its heading on a wide screen, and not on a phone, where the bar carries it', () => {
-    renderWithFilter();
+    renderWithFilter(false, FEW_GAMES);
     expect(
       within(document.querySelector('.sec-hd') as HTMLElement).getByRole('group', { name: 'Which games to show' }),
     ).toBeInTheDocument();
     cleanup();
     stubMatchMedia(true);
-    renderWithFilter();
+    renderWithFilter(false, FEW_GAMES);
     expect(screen.queryByRole('group', { name: 'Which games to show' })).not.toBeInTheDocument();
   });
 
   it('says nothing is wrong with a collection that loaded', () => {
-    renderWithFilter();
+    renderWithFilter(false, FEW_GAMES);
     expect(screen.queryByText(/didn't load/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });

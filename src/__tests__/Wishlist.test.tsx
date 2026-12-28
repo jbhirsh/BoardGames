@@ -13,6 +13,7 @@ import { collapseFamilies } from '../utils/wishFamilies';
 /** What the list shows of these wishes: a family is one entry. */
 const ENTRIES = collapseFamilies(FEW_WISHES, FEW_WISHES).items;
 import { WISHLIST_TYPES, WISHLIST_TYPE_ORDER } from '../data/keywords';
+import { textCounts } from './helpers/textCounts';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { operations, stubGraphql } from './helpers/graphqlFetch';
 
@@ -147,11 +148,11 @@ describe('Wishlist', () => {
     for (const item of collapseFamilies(WISHLIST, WISHLIST).items) {
       // Scoped to the item's rows, so lookups don't grow with the list.
       const row = document.querySelector(`[data-item-id="${item.id}"]`) as HTMLElement;
-      expect(within(row).getByText(item.name)).toBeInTheDocument();
+      const texts = textCounts(row);
+      expect(texts.get(item.name)).toBe(1);
       // The full description is in the row's pop-up, which a tap opens.
-      expect(
-        within(row).getAllByText(item.short ?? item.desc.split('. ')[0]!, { exact: false }).length,
-      ).toBeGreaterThan(0);
+      const short = item.short ?? item.desc.split('. ')[0]!;
+      expect([...texts.keys()].filter((text) => text.includes(short))).not.toEqual([]);
     }
   });
 

@@ -66,7 +66,8 @@ function renderRules(path: string, collection: Game[] = TABBED) {
 
 /** The Rule Helper's Setup tab, opening the card first if closed. */
 const setupButton = () => {
-  const toggle = screen.queryByRole('button', { name: 'Rule Helper' });
+  // By its words: naming every button on the page takes longer.
+  const toggle = screen.queryByText('Rule Helper', { selector: 'button' });
   if (toggle) fireEvent.click(toggle);
   return within(screen.getByRole('group', { name: 'Rule Helper' })).getByRole('button', { name: 'Setup' });
 };
@@ -525,6 +526,9 @@ function cleanupAndRender(path: string) {
   return renderRules(path);
 }
 
+/** Dominion alone, as no other game is on its page. */
+const DOMINION = SHELF.filter((g) => g.slug === 'dominion');
+
 describe('the Kingdom cards step on the Dominion setup card', () => {
   const experienced = () => fireEvent.click(within(card()).getByRole('button', { name: 'Experienced' }));
   const choose = () => within(card()).getByRole('button', { name: /^Choose Kingdom cards/ });
@@ -536,7 +540,7 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
   const ticked = () => within(card()).queryAllByRole('checkbox', { checked: true });
 
   it('opens the Kingdom picker in a pop-up, and keeps the picks with the game', () => {
-    renderRules('/rules/dominion?p=3', SHELF);
+    renderRules('/rules/dominion?p=3', DOMINION);
     fireEvent.click(setupButton());
     experienced();
     expect(choose()).toHaveTextContent(/^Choose Kingdom cards$/);
@@ -554,7 +558,7 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
 
   it('ticks the Kingdom step on Done once ten cards are chosen, and not before', () => {
     window.localStorage.setItem('gameroom:score:dominion:deal', JSON.stringify(FIRST_GAME.slice(0, 9)));
-    renderRules('/rules/dominion?p=3', SHELF);
+    renderRules('/rules/dominion?p=3', DOMINION);
     fireEvent.click(setupButton());
     experienced();
     fireEvent.click(choose());
@@ -568,7 +572,7 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
 
   it('counts only the base game cards towards the tick on the Dominion card', () => {
     window.localStorage.setItem('gameroom:score:dominion:deal', JSON.stringify([...FIRST_GAME.slice(0, 9), 'Mill']));
-    renderRules('/rules/dominion?p=3', SHELF);
+    renderRules('/rules/dominion?p=3', DOMINION);
     fireEvent.click(setupButton());
     experienced();
     fireEvent.click(choose());
@@ -578,7 +582,7 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
 
   it("ticks Intrigue's own step from ten cards of both sets", () => {
     window.localStorage.setItem('gameroom:score:dominion:deal', JSON.stringify([...FIRST_GAME.slice(0, 9), 'Mill']));
-    renderRules('/rules/dominion/intrigue?p=3', SHELF);
+    renderRules('/rules/dominion/intrigue?p=3', DOMINION);
     fireEvent.click(setupButton());
     fireEvent.click(choose());
     finish();
@@ -587,7 +591,7 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
 
   it('leaves a step the table ticked itself ticked when Done follows ten cards', () => {
     window.localStorage.setItem('gameroom:score:dominion:deal', JSON.stringify(FIRST_GAME));
-    renderRules('/rules/dominion?p=3', SHELF);
+    renderRules('/rules/dominion?p=3', DOMINION);
     fireEvent.click(setupButton());
     experienced();
     fireEvent.click(choose());
@@ -606,7 +610,7 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
 
   it("takes Intrigue's cards too on Intrigue's own setup card, with the sets to choose between", () => {
     window.localStorage.setItem('gameroom:score:dominion:deal', '["Cellar","Mill"]');
-    renderRules('/rules/dominion/intrigue?p=3', SHELF);
+    renderRules('/rules/dominion/intrigue?p=3', DOMINION);
     fireEvent.click(setupButton());
     // The Intrigue step, not the base game's, takes the button, and counts Intrigue's cards too.
     fireEvent.click(choose());
@@ -618,7 +622,7 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
 
   it("counts only the base game's picks on the Dominion card", () => {
     window.localStorage.setItem('gameroom:score:dominion:deal', '["Cellar","Mill"]');
-    renderRules('/rules/dominion?p=3', SHELF);
+    renderRules('/rules/dominion?p=3', DOMINION);
     fireEvent.click(setupButton());
     experienced();
     fireEvent.click(choose());
@@ -627,7 +631,7 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
   });
 
   it("shows the base game's cards alone on the Dominion card", () => {
-    renderRules('/rules/dominion?p=3', SHELF);
+    renderRules('/rules/dominion?p=3', DOMINION);
     fireEvent.click(setupButton());
     experienced();
     fireEvent.click(choose());
@@ -637,7 +641,7 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
   });
 
   it("offers new players the rulebook's first-game cards, and fills them in, with no Kingdom to choose", () => {
-    renderRules('/rules/dominion?p=3', SHELF);
+    renderRules('/rules/dominion?p=3', DOMINION);
     fireEvent.click(setupButton());
     expect(within(card()).queryByRole('button', { name: /^Choose Kingdom cards/ })).toBeNull();
     expect(within(card()).getByRole('checkbox', { name: /^For a first game use Cellar/ })).toBeInTheDocument();
@@ -653,7 +657,7 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
   });
 
   it('ticks the first-game step, not the Kingdom step, when the pop-up opens from Use these cards', () => {
-    renderRules('/rules/dominion?p=3', SHELF);
+    renderRules('/rules/dominion?p=3', DOMINION);
     fireEvent.click(setupButton());
     fireEvent.click(within(card()).getByRole('button', { name: 'Use these cards' }));
     finish();
@@ -663,7 +667,7 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
   });
 
   it('has no first-game button on Intrigue or another game', () => {
-    renderRules('/rules/dominion/intrigue?p=3', SHELF);
+    renderRules('/rules/dominion/intrigue?p=3', DOMINION);
     fireEvent.click(setupButton());
     expect(within(card()).queryByRole('button', { name: 'Use these cards' })).toBeNull();
   });

@@ -60,7 +60,7 @@ describe('the filter bar on a phone', () => {
     expect(filtersButton()).toHaveClass('active');
   });
 
-  it('opens a sheet with every choice, which applies picks and stays open', () => {
+  it('opens a sheet with every choice', () => {
     renderBar();
     fireEvent.click(filtersButton());
     expect(sheet()).toHaveAttribute('aria-modal', 'true');
@@ -83,7 +83,11 @@ describe('the filter bar on a phone', () => {
     expect(within(sheet()).getByRole('button', { name: `Show ${SHELF.length} games` })).toBeInTheDocument();
     // Nothing to clear yet.
     expect(within(sheet()).queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
+  });
 
+  it('applies picks in the sheet and stays open', () => {
+    renderBar();
+    fireEvent.click(filtersButton());
     fireEvent.click(within(sheet()).getByRole('button', { name: /^Time/ }));
     fireEvent.click(within(sheet()).getByRole('radio', { name: 'Up to 15 min' }));
     fireEvent.change(within(sheet()).getByRole('textbox', { name: 'Number of players' }), { target: { value: '1' } });
