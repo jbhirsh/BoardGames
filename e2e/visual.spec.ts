@@ -3,7 +3,7 @@ import { axeAfterEach, axeViolations, describeViolations } from './axe-check';
 import { test } from './fixtures';
 import { layoutAfterEach } from './layout-check';
 import { motionAfterEach } from './motion-check';
-import { SCENARIOS, prepare, settle, shoot, whyOf } from './visual';
+import { SCENARIOS, prepare, settle, shoot, walkedIn, whyOf } from './visual';
 
 // And checked for motion that ignores the reduced-motion setting (e2e/motion-check.ts).
 motionAfterEach(test);
@@ -61,7 +61,11 @@ for (const scenario of SCENARIOS) {
   };
   // A phone-only state is tagged, and the desktop project leaves out what
   // carries the tag (playwright.config.ts).
-  const why = { type: 'why', description: whyOf(scenario.name) };
-  if (scenario.only === 'phone') test(scenario.name, { tag: '@phone', annotation: why }, bothThemes);
-  else test(scenario.name, { annotation: why }, bothThemes);
+  const whole = walkedIn(scenario.name);
+  const annotation = [
+    { type: 'why', description: whyOf(scenario.name) },
+    ...(whole ? [{ type: 'keys-walked-in', description: whole }] : []),
+  ];
+  if (scenario.only === 'phone') test(scenario.name, { tag: '@phone', annotation }, bothThemes);
+  else test(scenario.name, { annotation }, bothThemes);
 }
