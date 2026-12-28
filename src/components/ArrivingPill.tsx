@@ -10,7 +10,7 @@ import { tapTargetClass } from './sharedClasses';
 export default function ArrivingPill({ name, arriving }: { name: string; arriving: string }) {
   return (
     <Popover
-      className="relative z-10 inline-flex text-gold"
+      className="relative z-10 inline-flex text-gold-text"
       buttonClassName={() =>
         `inline-flex h-6 w-8 cursor-pointer items-center justify-center rounded-full border border-gold/60 bg-surface hover:bg-gold/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass} [&_svg]:size-4`
       }
@@ -20,7 +20,7 @@ export default function ArrivingPill({ name, arriving }: { name: string; arrivin
       above
       trigger={<CalendarIcon />}
     >
-      <span className="text-[14px] font-semibold whitespace-nowrap text-award-fg">
+      <span className="block text-[14px] font-semibold whitespace-nowrap text-award-fg">
         {arriving ? `Arriving ${arrivesText(arriving)}` : 'Arriving soon'}
       </span>
     </Popover>

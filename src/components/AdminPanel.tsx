@@ -154,7 +154,7 @@ function QueueRow({
           }}
         >
           <input
-            className={`${fieldClass} h-8.5 flex-1 font-semibold`}
+            className={`${fieldClass} h-11 flex-1 font-semibold sm:h-8.5`}
             aria-label={`Game name for ${item.name}'s suggestion “${item.game}”`}
             value={game}
             onChange={(e) => {
@@ -217,7 +217,7 @@ function QueueRow({
           />
         )}
         {!lookingUp && notice && (
-          <Notice tone="warning" live={false} className="mt-1">
+          <Notice tone="warning" live={false} className="mt-1 max-w-[60ch]">
             {notice}
             {current?.matches && (
               <>
@@ -318,7 +318,7 @@ function PendingQueue() {
        */}
       <div aria-live="polite">
         {notice && (
-          <Notice tone="warning" live={false} className="mt-3">
+          <Notice tone="warning" live={false} className="mt-3 max-w-[60ch]">
             {notice}
           </Notice>
         )}
@@ -520,7 +520,7 @@ function AddGameForm() {
           />
         )}
         {notice && (
-          <Notice tone="warning" live={false} className="mt-3">
+          <Notice tone="warning" live={false} className="mt-3 max-w-[60ch]">
             {notice}
           </Notice>
         )}
