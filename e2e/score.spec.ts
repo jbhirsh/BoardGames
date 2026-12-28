@@ -110,20 +110,24 @@ test('Next goes down the sheet and on to the next player, and Done names the win
   await expect(square(page, 'Score track, all rounds')).toBeFocused();
   await fill(page, 'Score track, all rounds', '6');
   await next.click();
-  // A row that takes only a few numbers has a key for each, and one tap goes on.
-  for (const row of ['Full rows', 'Full columns', 'Full colors'])
+  // A row that takes only a few numbers has a key for each, and waits for Next.
+  for (const row of ['Full rows', 'Full columns', 'Full colors']) {
     await page
       .getByRole('group', { name: `${row}, Player 1` })
       .getByRole('button', { name: '1', exact: true })
       .click();
+    await next.click();
+  }
   await expect(square(page, 'Score track, all rounds', 'Player 2')).toBeFocused();
   await fill(page, 'Score track, all rounds', '9', 'Player 2');
   await next.click();
-  for (const row of ['Full rows', 'Full columns', 'Full colors'])
+  for (const row of ['Full rows', 'Full columns', 'Full colors']) {
     await page
       .getByRole('group', { name: `${row}, Player 2` })
       .getByRole('button', { name: '0', exact: true })
       .click();
+    await page.getByRole('button', { name: /^(Next|Done)$/ }).click();
+  }
   await expect(totals(page)).toHaveText(['25', '9']);
   await expect(page.getByText('Player 1 wins.')).toBeVisible();
   await expect(page.getByTestId('score-keys')).toHaveCount(0);
