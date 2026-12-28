@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
 
 // pdf.js is the shared worker's (pdfjs/documents.ts, tested on its own): a fake document here.
 const pdf = vi.hoisted(() => ({
@@ -8,6 +8,7 @@ const pdf = vi.hoisted(() => ({
 vi.mock('../pdfjs/documents', () => ({ openDocument: pdf.open }));
 
 import { PAGES_SHOWN, useRulebookPages } from '../hooks/useRulebookPages';
+import { waitForHook } from './helpers/waitForHook';
 
 /** A document of `pages` pages 100 wide, drawing onto whatever canvas it is given. */
 function fakeDoc(pages: number, drawing: () => Promise<void> = async () => {}) {
@@ -28,7 +29,7 @@ describe('useRulebookPages', () => {
     const toDataURL = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/webp;base64,AA');
     const { result } = renderHook(() => useRulebookPages('https://store/x.pdf'));
     expect(result.current).toEqual({ pictures: [], pages: null, failed: false });
-    await waitFor(() => expect(result.current.pictures).toHaveLength(3));
+    await waitForHook(() => expect(result.current.pictures).toHaveLength(3));
     expect(result.current).toEqual({ pictures: Array(3).fill('data:image/webp;base64,AA'), pages: 3, failed: false });
     expect(pdf.open).toHaveBeenCalledWith('https://store/x.pdf');
     expect(toDataURL).toHaveBeenCalledWith('image/webp', 0.7);
@@ -42,7 +43,7 @@ describe('useRulebookPages', () => {
       return 'data:image/webp;base64,AA';
     });
     const { result } = renderHook(() => useRulebookPages('https://store/x.pdf'));
-    await waitFor(() => expect(result.current.pictures).toHaveLength(1));
+    await waitForHook(() => expect(result.current.pictures).toHaveLength(1));
     expect(sizes).toEqual([[480, 720]]);
   });
 
@@ -51,7 +52,7 @@ describe('useRulebookPages', () => {
     pdf.open.mockReturnValue(doc.task);
     vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/webp;base64,AA');
     const { result } = renderHook(() => useRulebookPages('https://store/x.pdf'));
-    await waitFor(() => expect(result.current.pictures).toHaveLength(PAGES_SHOWN));
+    await waitForHook(() => expect(result.current.pictures).toHaveLength(PAGES_SHOWN));
     expect(result.current.pages).toBe(PAGES_SHOWN + 5);
     expect(doc.getPage).toHaveBeenCalledTimes(PAGES_SHOWN);
   });
@@ -59,10 +60,10 @@ describe('useRulebookPages', () => {
   it('says it failed when the PDF will not open or a page will not draw', async () => {
     pdf.open.mockReturnValue({ promise: Promise.reject(new Error('bad')), destroy: vi.fn(async () => {}) });
     const first = renderHook(() => useRulebookPages('https://store/a.pdf'));
-    await waitFor(() => expect(first.result.current.failed).toBe(true));
+    await waitForHook(() => expect(first.result.current.failed).toBe(true));
     pdf.open.mockReturnValue(fakeDoc(2, () => Promise.reject(new Error('draw'))).task);
     const second = renderHook(() => useRulebookPages('https://store/b.pdf'));
-    await waitFor(() => expect(second.result.current).toEqual({ pictures: [], pages: 2, failed: true }));
+    await waitForHook(() => expect(second.result.current).toEqual({ pictures: [], pages: 2, failed: true }));
   });
 
   it('closes the PDF when the review goes, and draws nothing more for it', async () => {
@@ -71,7 +72,7 @@ describe('useRulebookPages', () => {
     pdf.open.mockReturnValue(doc.task);
     vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/webp;base64,AA');
     const { result, unmount } = renderHook(() => useRulebookPages('https://store/x.pdf'));
-    await waitFor(() => expect(doc.getPage).toHaveBeenCalled());
+    await waitForHook(() => expect(doc.getPage).toHaveBeenCalled());
     unmount();
     expect(doc.destroy).toHaveBeenCalled();
     finish();
@@ -85,10 +86,10 @@ describe('useRulebookPages', () => {
     const { result, rerender } = renderHook(({ src }) => useRulebookPages(src), {
       initialProps: { src: 'https://store/a.pdf' },
     });
-    await waitFor(() => expect(result.current.pictures).toHaveLength(1));
+    await waitForHook(() => expect(result.current.pictures).toHaveLength(1));
     pdf.open.mockReturnValue(fakeDoc(2).task);
     rerender({ src: 'https://store/b.pdf' });
-    await waitFor(() => expect(result.current.pages).toBe(2));
+    await waitForHook(() => expect(result.current.pages).toBe(2));
     expect(pdf.open).toHaveBeenLastCalledWith('https://store/b.pdf');
   });
 });

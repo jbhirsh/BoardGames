@@ -8,6 +8,7 @@ import { FilterProvider } from '../context/FilterContext';
 import { AuthContext } from '../context/authContextValue';
 import { gamesAnswer, suggested, WISHLIST } from './helpers/wishlist';
 import { stubGraphql } from './helpers/graphqlFetch';
+import { loaded } from './helpers/loaded';
 
 vi.mock('../components/PdfReader', () => ({
   default: ({ src, title }: { src: string; title: string }) => (
@@ -108,6 +109,7 @@ describe('WishPage, exactly', () => {
     await screen.findByRole('heading', { level: 1, name: 'Azul' });
     expect(document.querySelector('.rules-box-art')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Edit Azul/ }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await loaded(import('../components/EditGameSheet'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

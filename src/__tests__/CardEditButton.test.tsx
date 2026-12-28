@@ -7,6 +7,7 @@ import { CollectionFixture } from './helpers/GamesFixture';
 import { ANSWERED } from './helpers/collection';
 import { stubGraphql } from './helpers/graphqlFetch';
 import { collectionGame } from '../data/collection';
+import { loaded } from './helpers/loaded';
 
 // The owner's pencil on a game card's art opens the edit sheet; nobody else sees it.
 
@@ -34,7 +35,8 @@ describe('CardEditButton', () => {
     renderButton(true, vi.fn(), false, { slug: 'euchre', name: 'Euchre' });
     fireEvent.click(screen.getByLabelText('Edit Root', { selector: 'button' }));
     // The name is checked after: a query by name asks every element in turn, the slow part.
-    expect(await screen.findByRole('dialog', { hidden: true })).toHaveAccessibleName('Edit Euchre');
+    await loaded(import('../components/EditGameSheet'));
+    expect(screen.getByRole('dialog', { hidden: true })).toHaveAccessibleName('Edit Euchre');
     expect(screen.getByRole('heading', { name: 'Edit cards', hidden: true })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Edit game', hidden: true })).toBeNull();
     expect(await screen.findByText('Not drafted')).toBeTruthy();
@@ -48,14 +50,16 @@ describe('CardEditButton', () => {
   it('opens the edit sheet for the owner', async () => {
     renderButton(true);
     fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
-    expect(await screen.findByRole('dialog')).toBeTruthy();
+    await loaded(import('../components/EditGameSheet'));
+    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
   it('closes the sheet, and neither it nor the pencil reaches the row behind', async () => {
     const onRowClick = vi.fn();
     renderButton(true, onRowClick);
     fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
-    fireEvent.click(await screen.findByRole('dialog'));
+    await loaded(import('../components/EditGameSheet'));
+    fireEvent.click(screen.getByRole('dialog'));
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(onRowClick).not.toHaveBeenCalled();

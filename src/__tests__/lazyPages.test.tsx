@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Component, Suspense, type ComponentType, type ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import { RELOAD_KEY } from '../utils/chunkReload';
+import { loaded } from './helpers/loaded';
 
 // Each page's module, stood in for by its name: what lazyPages.ts adds is the
 // loading, not the page.
@@ -55,7 +56,8 @@ describe('lazyPages', () => {
       const Page = (await pages())[name];
       show(Page);
       expect(screen.getByText('Loading')).toBeInTheDocument();
-      expect(await screen.findByRole('heading', { name })).toBeInTheDocument();
+      await loaded(import(`../components/${name}.tsx`));
+      expect(screen.getByRole('heading', { name })).toBeInTheDocument();
       expect(window.sessionStorage.getItem(RELOAD_KEY)).toBeNull();
     },
   );
@@ -74,7 +76,8 @@ describe('lazyPages', () => {
         </Suspense>
       </Boundary>,
     );
-    expect(await screen.findByText('Failed')).toBeInTheDocument();
+    await loaded(import('../components/EmailedDecisionPage'));
+    expect(screen.getByText('Failed')).toBeInTheDocument();
     expect(window.sessionStorage.getItem(RELOAD_KEY)).toBe('1');
   });
 });

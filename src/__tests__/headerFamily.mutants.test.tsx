@@ -14,6 +14,7 @@ import { headerActionsClass } from '../components/sharedClasses';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { addonGame, quickGame } from './testData';
 import { renderRouted } from './routed';
+import { loaded } from './helpers/loaded';
 
 afterEach(() => {
   cleanup();
@@ -194,7 +195,8 @@ describe('the owner’s pencil on a card and a line', () => {
   it('opens the edit sheet on the card’s game', async () => {
     asOwner(<GameCard game={quickGame} />);
     fireEvent.click(screen.getByRole('button', { name: `Edit ${quickGame.name}` }));
-    expect(await screen.findByRole('dialog', { name: `Edit ${quickGame.name}` })).toBeInTheDocument();
+    await loaded(import('../components/EditGameSheet'));
+    expect(screen.getByRole('dialog', { name: `Edit ${quickGame.name}` })).toBeInTheDocument();
   });
 
   it('opens the edit sheet on the line’s game', async () => {
@@ -204,7 +206,8 @@ describe('the owner’s pencil on a card and a line', () => {
       </ul>,
     );
     fireEvent.click(screen.getByRole('button', { name: `Edit ${quickGame.name}` }));
-    expect(await screen.findByRole('dialog', { name: `Edit ${quickGame.name}` })).toBeInTheDocument();
+    await loaded(import('../components/EditGameSheet'));
+    expect(screen.getByRole('dialog', { name: `Edit ${quickGame.name}` })).toBeInTheDocument();
   });
 
   it('marks a game on its way with a calendar, and a game on the shelf with none', () => {

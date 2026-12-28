@@ -7,6 +7,7 @@ import { FilterProvider } from '../context/FilterContext';
 import type { WishlistItem } from '../data/types';
 import { WishlistFixture } from './helpers/WishlistFixture';
 import { WISHLIST } from './helpers/wishlist';
+import { loaded } from './helpers/loaded';
 
 const bare: WishlistItem = { ...WISHLIST[0], expands: undefined, suggestedBy: undefined, kw: [] };
 
@@ -129,6 +130,7 @@ describe('WishLine, for the owner', () => {
       </AuthContext.Provider>,
     );
     fireEvent.click(screen.getByRole('button', { name: `Edit ${bare.name}` }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await loaded(import('../components/EditGameSheet'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

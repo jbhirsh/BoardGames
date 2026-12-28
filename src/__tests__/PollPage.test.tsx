@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { cleanup, render, screen, waitFor, within, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import PollPage from '../components/PollPage';
 import type { PollData } from '../client/pollApi';
@@ -12,6 +12,7 @@ import { setDisplayName } from '../client/displayName';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { AuthContext } from '../context/authContextValue';
 import { gqlError, operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
+import { loaded } from './helpers/loaded';
 
 // The poll page (#291): games, ticks, the first tick's name and errors.
 
@@ -784,13 +785,16 @@ describe('the poll page, for the owner and a mouse', () => {
       </AuthContext.Provider>,
     );
 
-  it("opens the edit sheet from a row's pencil and closes the row's pop-up again", async () => {
+  it("opens the edit sheet from a row's pencil", async () => {
     answers();
     asOwner();
     await screen.findByRole('heading', { level: 1, name: 'Friday night' });
     fireEvent.click(screen.getByRole('button', { name: `Edit ${first.name}` }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    cleanup();
+    await loaded(import('../components/EditGameSheet'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it("closes a row's pop-up again", async () => {
     answers();
     asOwner();
     await screen.findByRole('heading', { level: 1, name: 'Friday night' });
@@ -800,14 +804,18 @@ describe('the poll page, for the owner and a mouse', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it("opens the edit sheet and the pop-up from a card's own controls from the tablet up", async () => {
+  it("opens the edit sheet from a card's own pencil from the tablet up", async () => {
     stubMatchMedia(false);
     answers();
     asOwner();
     await screen.findByRole('heading', { level: 1, name: 'Friday night' });
     fireEvent.click(screen.getByRole('button', { name: `Edit ${first.name}` }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    cleanup();
+    await loaded(import('../components/EditGameSheet'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('opens the pop-up from a card from the tablet up', async () => {
+    stubMatchMedia(false);
     answers();
     asOwner();
     await screen.findByRole('heading', { level: 1, name: 'Friday night' });

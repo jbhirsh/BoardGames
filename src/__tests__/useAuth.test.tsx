@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { renderHook, waitFor, act } from '@testing-library/react';
+import { renderHook, act } from '@testing-library/react';
 import { OWNER_KEY, SESSION_CHANGED, useAuthState, wasOwner } from '../hooks/useAuth';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
+import { waitForHook } from './helpers/waitForHook';
 
 const session = (admin: boolean) => () => ({ session: { admin } });
 
@@ -15,21 +16,21 @@ describe('useAuthState', () => {
     const spy = stubGraphql({ Session: session(true) });
     const { result } = renderHook(() => useAuthState());
     expect(result.current.loaded).toBe(false);
-    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await waitForHook(() => expect(result.current.loaded).toBe(true));
     expect(result.current.admin).toBe(true);
     expect(operations(spy).map((o) => o.operationName)).toEqual(['Session']);
     expect(spy.mock.calls[0][1]?.signal).toEqual(expect.any(AbortSignal));
 
     stubGraphql({ Session: session(false) });
     const { result: out } = renderHook(() => useAuthState());
-    await waitFor(() => expect(out.current.loaded).toBe(true));
+    await waitForHook(() => expect(out.current.loaded).toBe(true));
     expect(out.current.admin).toBe(false);
   });
 
   it('treats a failed check as signed out', async () => {
     stubGraphql({ Session: () => gqlError('Server error', 'INTERNAL_SERVER_ERROR', 500) });
     const { result } = renderHook(() => useAuthState());
-    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await waitForHook(() => expect(result.current.loaded).toBe(true));
     expect(result.current.admin).toBe(false);
   });
 
@@ -47,7 +48,7 @@ describe('useAuthState', () => {
     let admin = false;
     const spy = stubGraphql({ Session: () => ({ session: { admin } }) });
     const { result } = renderHook(() => useAuthState());
-    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await waitForHook(() => expect(result.current.loaded).toBe(true));
     expect(result.current.admin).toBe(false);
     admin = true;
     await act(() => result.current.refresh());
@@ -71,7 +72,7 @@ describe('useAuthState', () => {
       unheard = tell();
     });
     expect(unheard).toBe(false);
-    await waitFor(() => expect(result.current.admin).toBe(true));
+    await waitForHook(() => expect(result.current.admin).toBe(true));
     expect(operations(spy).map((o) => o.operationName)).toEqual(['Session']);
 
     unmount();
@@ -82,7 +83,7 @@ describe('useAuthState', () => {
   it('remembers the owner from each answer, and only an answer clears it', async () => {
     stubGraphql({ Session: session(true) });
     const { result } = renderHook(() => useAuthState());
-    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await waitForHook(() => expect(result.current.loaded).toBe(true));
     expect([wasOwner(), localStorage.getItem(OWNER_KEY)]).toEqual([true, '1']);
 
     stubGraphql({ Session: () => gqlError('Server error', 'INTERNAL_SERVER_ERROR', 500) });
@@ -113,7 +114,7 @@ describe('useAuthState', () => {
     const spy = stubGraphql({ Session: session(true) });
     const { result } = renderHook(() => useAuthState({ remembered: true }));
     expect(result.current.loaded).toBe(false);
-    await waitFor(() => expect(result.current).toMatchObject({ admin: true, loaded: true }));
+    await waitForHook(() => expect(result.current).toMatchObject({ admin: true, loaded: true }));
     expect(operations(spy).map((o) => o.operationName)).toEqual(['Session']);
   });
 });
