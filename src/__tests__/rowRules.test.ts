@@ -225,4 +225,16 @@ describe('the rules about each row', () => {
     expect(specFromSheet(card, 'ark-nova').unit).toBe('VP');
     expect(specFromSheet(card, 'suspicion').unit).toBeUndefined();
   });
+
+  it('are found for Forest Shuffle’s trees, one line a species or all in one', () => {
+    const { fields } = specFromSheet(
+      { direction: 'high', categories: [{ id: 'trees', label: 'Trees', rate: null, held: null }] },
+      'forest-shuffle',
+    );
+    const other = 'Each Moss scores 10 points, but only if you have at least 10 trees.';
+    const apart = ['Each Linden tree scores 1 point.', 'Horse Chestnuts score as a set.'];
+    const merged = '**Trees** score by species:\n- Each Linden: 1 point\n- Each Beech: 5 points';
+    expect(found(fields, lines(...apart, other))).toEqual({ trees: apart });
+    expect(found(fields, lines(merged, other))).toEqual({ trees: [merged] });
+  });
 });

@@ -915,7 +915,7 @@ const SHEET_RULES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = 
     'Purple Prosperity bonuses': /^Purple Prosperity/,
   },
   'forest-shuffle': {
-    Trees: /^Each (Linden|Beech scores|Oak)|^Horse/,
+    Trees: /^\**Trees\b|^Each (Linden|Beech scores|Oak)|^Horse/,
     'Top and bottom dwellers': /visible/,
     'Left and right dwellers': /visible/,
   },
