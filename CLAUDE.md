@@ -166,7 +166,7 @@ the module.
   `setOffline` cut the worker's own fetches too.
 - **Tests that run git must not inherit the hooks' `GIT_*` variables**, or they act on this
   repository. Pre-push unsets them, and such a test strips them itself
-  (`.github/scripts/eval-should-grade.test.mjs`).
+  (`.github/scripts/eval-should-grade.integration.test.mjs`).
 - **The function is a bundle the build command writes** (`npm run build`, `vite build --app`).
   Vercel then compiles `api/graphql.ts` against it and traces it. Vercel runs the build command
   before compiling functions, an order from its own code rather than its docs.
@@ -179,7 +179,7 @@ the module.
     - a package of `LAZY_PACKAGES` (the Anthropic SDK, Better Auth) in a chunk every start loads.
   - Each of `LAZY_PACKAGES` is reached only by an `import()`. So nothing a start loads may import
     one, or `api/_auth.ts`, statically.
-  - `apiBundle.test.ts` loads the bundle beside only `API_EXTERNALS` and checks its answers and
+  - `apiBundle.integration.test.ts` loads the bundle beside only `API_EXTERNALS` and checks its answers and
     spans.
 - **The schema reaches the function only through `vercel.json`'s `includeFiles`.** It is read from
   the working directory, not beside the code, which runs from the bundle.
@@ -259,6 +259,8 @@ the module.
     `eslint.config.js`'s `HOOK_CLASSES`.
 - **Unit tests live in `src/__tests__/`** (Vitest + React Testing Library, jsdom), all in one suite
   and gate. They are pure logic or RTL: no real network, no real browser.
+  - A test that starts a program (git, Node) or a server's process is an integration test. It goes in
+    `*.integration.test.*`, beside its unit tests.
   - A file that needs no DOM starts with `// @vitest-environment node`, which saves about 0.4 s of
     setup each.
   - A CI helper's or a script's test is beside it. It is here instead when it needs the DOM's types.

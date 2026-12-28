@@ -1,20 +1,8 @@
 // @vitest-environment node
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdtemp, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type Anthropic from '@anthropic-ai/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  atPlanLimit,
-  ClaudeFailed,
-  formatTally,
-  newTally,
-  planClient,
-  planEnv,
-  runClaude,
-  type RunClaude,
-} from '../../eval/plan';
+import { atPlanLimit, ClaudeFailed, formatTally, newTally, planClient, planEnv, type RunClaude } from '../../eval/plan';
 import { requestBacks } from '../../api/_lib/cardBacks';
 import { CARD_SYSTEM, requestCards } from '../../api/_lib/cardDraft';
 import { streamRulesAnswer } from '../../api/_lib/rulesAssistant';
@@ -318,31 +306,5 @@ describe('planEnv', () => {
         ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'j',
       }),
     ).toEqual({ PATH: 'p', CLAUDE_CODE_OAUTH_TOKEN: 't' });
-  });
-});
-
-describe('runClaude', () => {
-  /** A folder whose `claude` is this shell script, alone on the PATH. */
-  const withClaude = async (script: string) => {
-    const dir = await mkdtemp(join(tmpdir(), 'claude-'));
-    await writeFile(join(dir, 'claude'), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
-    return { cwd: dir, env: { PATH: `${dir}:/bin:/usr/bin` }, timeout: 10_000 };
-  };
-  it('sends the prompt on its input and resolves to what it printed', async () => {
-    expect(await runClaude([], 'hello', await withClaude('cat'))).toBe('hello');
-  });
-  it('says what claude said when it ends badly, on either stream', async () => {
-    await expect(runClaude([], '', await withClaude('echo over the limit; exit 1'))).rejects.toThrow(
-      'claude ended with 1: over the limit',
-    );
-    await expect(runClaude([], '', await withClaude('echo no login >&2; exit 2'))).rejects.toThrow('no login');
-  });
-  it('says so when it is stopped, and when claude is not there', async () => {
-    await expect(runClaude([], '', { ...(await withClaude('exec tail -f /dev/null')), timeout: 20 })).rejects.toThrow(
-      'no code',
-    );
-    await expect(runClaude([], '', { cwd: tmpdir(), env: { PATH: '/nowhere' }, timeout: 10 })).rejects.toThrow(
-      'claude',
-    );
   });
 });
