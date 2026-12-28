@@ -16,8 +16,8 @@ export const fieldLabelClass = 'text-[12px] font-medium text-text2';
 /** "(optional)" after a label. */
 export const optionalClass = 'font-normal text-text3';
 /**
- * A text field, 16px so iOS doesn't zoom it. Its height is the caller's:
- * h-8.5 for a line, h-auto and py-2 for a text area.
+ * A text field, 16px so iOS doesn't zoom it. Its height is the caller's: h-11 for a form line,
+ * h-auto and py-2 for a text area. The queue's name field drops to h-8.5 from 769px.
  */
 export const fieldClass =
   'min-w-0 rounded-lg border border-field bg-bg px-3 text-[16px] text-text placeholder:text-text3 placeholder:opacity-100 focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)] focus:outline-none';
@@ -28,7 +28,7 @@ export const submitClass = `h-8.5 cursor-pointer rounded-lg border border-blue-f
 /** What a form says after a submit. */
 export const formStatusClass = 'text-[12px] text-text2';
 
-// 30px and 34px tall, each takes taps out to 44px on a phone.
+// 30px tall, but Look up is 44px on a phone and 34px from 769px. Each takes 44px taps on a phone.
 const adminButtonBaseClass = `cursor-pointer rounded-lg border px-3 text-[12px] font-semibold [transition:background_0.15s,border-color_0.15s,color_0.15s] disabled:cursor-wait disabled:opacity-60 ${tapTargetClass}`;
 /** A quiet button's look: outlined, blue on hover. */
 export const quietClass =
@@ -37,7 +37,7 @@ export const quietClass =
 export const adminButtonClass = `${adminButtonBaseClass} h-7.5 border-blue-fill bg-blue-fill text-on-fill`;
 export const adminGhostClass = `${adminButtonBaseClass} h-7.5 ${quietClass}`;
 /** A queued suggestion's Look up, as tall as the name field beside it. */
-export const adminLookUpClass = `${adminButtonBaseClass} h-8.5 ${quietClass}`;
+export const adminLookUpClass = `${adminButtonBaseClass} h-11 sm:h-8.5 ${quietClass}`;
 /** A row of the owner's buttons. */
 export const adminActionsClass = 'flex flex-wrap items-center gap-2';
 /** A quiet line or aside in the owner's tools. */
