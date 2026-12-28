@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest';
-import { configure } from '@testing-library/react';
+import { cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
+import { createElement } from 'react';
 import { vi } from 'vitest';
 
 // Full-page role queries take 300-500ms in jsdom, so the default 1s waitFor allowed too few tries
@@ -49,3 +50,11 @@ if (typeof window !== 'undefined') {
 
 // jsdom's Range lacks getBoundingClientRect: return an empty box, which measuring tests stub.
 if (typeof Range !== 'undefined') Range.prototype.getBoundingClientRect = () => new DOMRect();
+
+// React, jsdom and the role queries each build their tables on first use, about 45 ms. It is no
+// test's own work, so it is done here and not timed as part of the first test.
+if (typeof document !== 'undefined') {
+  render(createElement('button', { className: 'warm', style: { width: 1 }, onClick: () => {} }, 'Warm up'));
+  fireEvent.click(screen.getByRole('button', { name: 'Warm up' }));
+  cleanup();
+}
