@@ -40,9 +40,12 @@ const own = (span: SentSpan) =>
 const request = <T>(work: () => Promise<T>) =>
   Sentry.startSpan({ name: 'GET /api/graphql', op: 'http.server' }, () => timeRequest(work));
 
-/** A clock the test moves: performance.now() answers `clock.now`, on the real clock's scale. */
+/**
+ * A clock the test moves: performance.now() answers `clock.now`, on the real clock's scale. It starts
+ * on a whole ms, so steps of a quarter add up exactly.
+ */
 function stepClock() {
-  const clock = { now: performance.now() };
+  const clock = { now: Math.round(performance.now()) };
   vi.spyOn(performance, 'now').mockImplementation(() => clock.now);
   return clock;
 }
@@ -72,8 +75,8 @@ describe('the spans beside Server-Timing', () => {
       return 'x';
     };
     await request(async () => {
-      timeField('Query.games', 'games', took(0.1));
-      await timeField('Query.session', 'session', async () => took(0.2)());
+      timeField('Query.games', 'games', took(0.25));
+      await timeField('Query.session', 'session', async () => took(0.25)());
       for (const i of [0, 1, 2]) timeField('Game.votes', `games.wishlist.${i}.votes`, took(0.5));
       timeField('Game.bgg', 'games.wishlist.3.bgg', took(FIELD_SPAN_MS));
       await timeField('Game.slow', 'games.wishlist.4.slow', async () => took(2.5)());
