@@ -7,6 +7,7 @@ import { FilterProvider } from '../context/FilterContext';
 import type { WishlistItem } from '../data/types';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF } from './helpers/collection';
+import { loaded } from './helpers/loaded';
 
 const base: WishlistItem = {
   source: 'curated',
@@ -89,6 +90,7 @@ describe('WishPopup, the owner’s pencil', () => {
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Edit Root' }));
-    expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue('Root');
+    await loaded(import('../components/EditGameSheet'));
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Root');
   });
 });

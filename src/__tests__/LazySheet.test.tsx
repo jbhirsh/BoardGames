@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Component, lazy, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import LazySheet from '../components/LazySheet';
+import { loaded } from './helpers/loaded';
 
 afterEach(() => {
   cleanup();
@@ -16,7 +17,8 @@ describe('LazySheet', () => {
         <Sheet />
       </LazySheet>,
     );
-    expect(await screen.findByText('Sheet')).toBeInTheDocument();
+    await loaded(Promise.resolve());
+    expect(screen.getByText('Sheet')).toBeInTheDocument();
   });
 
   it('says so, and can be closed, when the code fails to load', async () => {
@@ -28,7 +30,8 @@ describe('LazySheet', () => {
         <Sheet />
       </LazySheet>,
     );
-    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load');
+    await loaded(Promise.resolve());
+    expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t load');
     fireEvent.click(screen.getByRole('button', { name: 'Close Edit' }));
     expect(onClose).toHaveBeenCalled();
   });
@@ -56,7 +59,8 @@ describe('LazySheet', () => {
         </LazySheet>
       </Outer>,
     );
-    expect(await screen.findByText('Outer')).toBeInTheDocument();
+    await loaded(Promise.resolve());
+    expect(screen.getByText('Outer')).toBeInTheDocument();
     expect(caught).toHaveBeenCalledWith('a bug');
   });
 });

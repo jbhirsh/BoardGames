@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +10,7 @@ import { usePlayLog } from '../context/usePlayLog';
 import { useNewPlay } from '../hooks/useSaveToLog';
 import type { LoggedPlay } from '../utils/playQueue';
 import { gqlError, operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
+import { waitForHook } from './helpers/waitForHook';
 
 // The phone's play log (#627): the save queue and the line under results.
 
@@ -59,7 +60,7 @@ describe('PlayLogProvider', () => {
     const { result } = renderHook(() => usePlayLog(), { wrapper: provider });
     act(() => result.current.log(play('a')));
     expect(result.current.status('a')).toBe('sending');
-    await waitFor(() => expect(result.current.status('a')).toBe('saved'));
+    await waitForHook(() => expect(result.current.status('a')).toBe('saved'));
     expect(operations(spy)).toEqual([
       expect.objectContaining({ operationName: 'LogPlay', variables: { play: play('a') } }),
     ]);
@@ -70,9 +71,9 @@ describe('PlayLogProvider', () => {
     const spy = stubGraphql(ok);
     const { result } = renderHook(() => usePlayLog(), { wrapper: provider });
     act(() => result.current.edit(play('a', { part: 'hearts' })));
-    await waitFor(() => expect(result.current.status('a')).toBe('saved'));
+    await waitForHook(() => expect(result.current.status('a')).toBe('saved'));
     act(() => result.current.remove('a'));
-    await waitFor(() => expect(result.current.status('a')).toBe('undone'));
+    await waitForHook(() => expect(result.current.status('a')).toBe('undone'));
     const { id, part, playedOn, players: sent } = play('a', { part: 'hearts' });
     const edit = { id, part, playedOn, players: sent };
     expect(operations(spy).map((o) => [o.operationName, o.variables])).toEqual([
@@ -91,12 +92,12 @@ describe('PlayLogProvider', () => {
     });
     const { result } = renderHook(() => usePlayLog(), { wrapper: provider });
     act(() => result.current.log(play('a')));
-    await waitFor(() => expect(result.current.status('a')).toBe('queued'));
+    await waitForHook(() => expect(result.current.status('a')).toBe('queued'));
     expect([result.current.waiting, stored()]).toEqual([1, [{ kind: 'log', play: play('a') }]]);
     online = true;
     stubGraphql(ok);
     act(() => void window.dispatchEvent(new Event('online')));
-    await waitFor(() => expect(result.current.status('a')).toBe('saved'));
+    await waitForHook(() => expect(result.current.status('a')).toBe('saved'));
     expect(localStorage.getItem(QUEUE_KEY)).toBeNull();
     expect(operations(spy)).toHaveLength(1);
   });
@@ -106,14 +107,14 @@ describe('PlayLogProvider', () => {
     stubGraphql({ LogPlay: () => gqlError('Server error', 'INTERNAL_SERVER_ERROR', 500) });
     const { result } = renderHook(() => usePlayLog(), { wrapper: provider });
     expect(result.current.status('a')).toBe('queued');
-    await waitFor(() => expect(result.current.status('a')).toBe('failed'));
+    await waitForHook(() => expect(result.current.status('a')).toBe('failed'));
     const spy = stubGraphql(ok);
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
     expect(operations(spy)).toEqual([]);
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
-    await waitFor(() => expect(result.current.status('a')).toBe('saved'));
+    await waitForHook(() => expect(result.current.status('a')).toBe('saved'));
   });
 
   it('sends nothing for a play deleted before its save went', async () => {
@@ -125,7 +126,7 @@ describe('PlayLogProvider', () => {
     });
     const { result } = renderHook(() => usePlayLog(), { wrapper: provider });
     act(() => result.current.log(play('a')));
-    await waitFor(() => expect(result.current.status('a')).toBe('queued'));
+    await waitForHook(() => expect(result.current.status('a')).toBe('queued'));
     const spy = stubGraphql(ok);
     act(() => result.current.remove('a'));
     expect([result.current.status('a'), result.current.waiting]).toEqual(['undone', 0]);
@@ -139,11 +140,11 @@ describe('PlayLogProvider', () => {
       result.current.log(play('a'));
       result.current.log(play('b'));
     });
-    await waitFor(() => expect(result.current.status('a')).toBe('signin'));
+    await waitForHook(() => expect(result.current.status('a')).toBe('signin'));
     expect([result.current.status('b'), result.current.waiting]).toEqual(['signin', 2]);
     stubGraphql(ok);
     act(() => result.current.retry());
-    await waitFor(() => expect(result.current.status('b')).toBe('saved'));
+    await waitForHook(() => expect(result.current.status('b')).toBe('saved'));
     expect(result.current.status('a')).toBe('saved');
   });
 
@@ -160,7 +161,7 @@ describe('PlayLogProvider', () => {
       result.current.log(play('a'));
       result.current.log(play('b'));
     });
-    await waitFor(() => expect(result.current.status('b')).toBe('saved'));
+    await waitForHook(() => expect(result.current.status('b')).toBe('saved'));
     expect(result.current.status('a')).toBe('dropped');
     expect(operations(spy)).toHaveLength(2);
   });
@@ -180,7 +181,7 @@ describe('PlayLogProvider', () => {
     act(() => result.current.remove('a'));
     expect(result.current.waiting).toBe(2);
     await act(async () => answer(Response.json({ data: { logPlay: { id: 'a' } } })));
-    await waitFor(() => expect(result.current.status('a')).toBe('undone'));
+    await waitForHook(() => expect(result.current.status('a')).toBe('undone'));
     expect(operations(spy).map((o) => o.operationName)).toEqual(['LogPlay', 'DeletePlay']);
   });
 
@@ -193,7 +194,7 @@ describe('PlayLogProvider', () => {
     });
     const { result } = renderHook(() => usePlayLog(), { wrapper: provider });
     act(() => result.current.log(play('a')));
-    await waitFor(() => expect(result.current.waiting).toBe(1));
+    await waitForHook(() => expect(result.current.waiting).toBe(1));
     localStorage.setItem('gameroom:plays:current:azul/', '{}');
     localStorage.setItem('gameroom:plays:current:card-deck/hearts', '{}');
     localStorage.setItem('gameroom:theme', 'dark');
@@ -207,7 +208,7 @@ describe('PlayLogProvider', () => {
     stubGraphql({ LogPlay: () => gqlError('That play breaks a rule.', 'INVALID_PLAY', 400) });
     const { result } = renderHook(() => usePlayLog(), { wrapper: provider });
     act(() => result.current.log(play('a')));
-    await waitFor(() => expect(result.current.status('a')).toBe('refused'));
+    await waitForHook(() => expect(result.current.status('a')).toBe('refused'));
     expect(result.current.waiting).toBe(0);
   });
 
@@ -219,13 +220,13 @@ describe('PlayLogProvider', () => {
     });
     const { result } = renderHook(() => usePlayLog(), { wrapper: provider });
     act(() => result.current.edit(play('a')));
-    await waitFor(() => expect(result.current.status('a')).toBe('saved'));
+    await waitForHook(() => expect(result.current.status('a')).toBe('saved'));
     expect(operations(spy).map((o) => [o.operationName, o.variables])).toEqual([
       ['EditPlay', expect.anything()],
       ['LogPlay', { play: play('a') }],
     ]);
     act(() => result.current.remove('a'));
-    await waitFor(() => expect(result.current.status('a')).toBe('undone'));
+    await waitForHook(() => expect(result.current.status('a')).toBe('undone'));
     expect(result.current.waiting).toBe(0);
   });
 
@@ -240,10 +241,10 @@ describe('PlayLogProvider', () => {
       { wrapper: provider },
     );
     act(() => result.current.log(play('a')));
-    await waitFor(() => expect(result.current.status('a')).toBe('signin'));
+    await waitForHook(() => expect(result.current.status('a')).toBe('signin'));
     const spy = stubGraphql(ok);
     act(() => go('/sign-in'));
-    await waitFor(() => expect(result.current.status('a')).toBe('saved'));
+    await waitForHook(() => expect(result.current.status('a')).toBe('saved'));
     expect(operations(spy)).toHaveLength(1);
   });
 
@@ -267,7 +268,7 @@ describe('PlayLogProvider', () => {
       result.current.log(play('c'));
     });
     await act(async () => answer(Response.json({ data: { logPlay: { id: 'a' } } })));
-    await waitFor(() => expect(result.current.status('c')).toBe('saved'));
+    await waitForHook(() => expect(result.current.status('c')).toBe('saved'));
     expect(operations(spy).map((o) => (o.variables.play as LoggedPlay).id)).toEqual(['a', 'c']);
     expect(result.current.waiting).toBe(0);
   });
@@ -345,7 +346,7 @@ describe('the saved line', () => {
     const { rerender } = render(page(<Banner />));
     await screen.findByText('Saved to the log');
     rerender(page(<Banner result={[players[0], { ...players[1], score: 50 }]} />));
-    await waitFor(() => expect(logged(spy)).toEqual(['LogPlay', 'EditPlay']));
+    await waitForHook(() => expect(logged(spy)).toEqual(['LogPlay', 'EditPlay']));
     const [first, second] = operations(spy).map((o) => o.variables.play as LoggedPlay);
     expect(second).toEqual({
       id: first.id,
@@ -370,7 +371,7 @@ describe('the saved line', () => {
     });
     result.current();
     render(page(<Banner />));
-    await waitFor(() => expect(logged(spy)).toEqual(['LogPlay', 'LogPlay']));
+    await waitForHook(() => expect(logged(spy)).toEqual(['LogPlay', 'LogPlay']));
     const [a, b] = operations(spy).map((o) => (o.variables.play as LoggedPlay).id);
     expect(a).not.toBe(b);
   });
@@ -602,7 +603,7 @@ describe('the saved line', () => {
     expect(logged(spy)).toEqual(['LogPlay']);
     cleanup();
     render(page(<Banner />));
-    await waitFor(() => expect(logged(spy)).toEqual(['LogPlay', 'LogPlay']));
+    await waitForHook(() => expect(logged(spy)).toEqual(['LogPlay', 'LogPlay']));
   });
 
   it('says when the server won’t take the play', async () => {

@@ -6,6 +6,7 @@ import WishlistCard from '../components/WishlistCard';
 import { FilterProvider } from '../context/FilterContext';
 import { useFilter } from '../context/useFilter';
 import type { WishlistItem } from '../data/types';
+import { loaded } from './helpers/loaded';
 
 const testItem: WishlistItem = {
   source: 'curated',
@@ -157,7 +158,8 @@ describe('WishlistCard', () => {
   it("opens the edit sheet from the owner's pencil", async () => {
     renderCard({ item: { ...testItem, img: '/art.webp' } }, { admin: true });
     fireEvent.click(screen.getByRole('button', { name: 'Edit Test Wishlist Game' }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await loaded(import('../components/EditGameSheet'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   it('shows a visitor no pencil', () => {

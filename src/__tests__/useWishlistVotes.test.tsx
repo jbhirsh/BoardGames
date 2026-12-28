@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, act, waitFor } from '@testing-library/react';
+import { renderHook, act } from '@testing-library/react';
 import { ANON_ID_RE, getAnonId } from '../client/anonId';
 import { useWishlistVotes, VOTES_BATCH } from '../hooks/useWishlistVotes';
 import { ANON_RE } from '../../api/_lib/ids';
 import { gqlError, operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
+import { waitForHook } from './helpers/waitForHook';
 
 /** The votes API answering from stored counts, this browser's votes, and a vote's new count. */
 function votesApi(
@@ -117,7 +118,7 @@ describe('getAnonId without storage', () => {
     blockStorage();
     const spy = votesApi({ a: 1 }, [], () => ({ vote: { count: 2 } }));
     const { result } = renderHook(() => freshUseWishlistVotes(['a']));
-    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await waitForHook(() => expect(result.current.loaded).toBe(true));
     expect(result.current.counts).toEqual({ a: 1 });
 
     await act(async () => {
@@ -144,7 +145,7 @@ describe('useWishlistVotes', () => {
     const ids = Array.from({ length: VOTES_BATCH + 5 }, (_, i) => `g${i}`);
     const spy = votesApi({ g0: 2, [`g${VOTES_BATCH}`]: 2 }, [`g${VOTES_BATCH}`]);
     const { result } = renderHook(() => useWishlistVotes(ids));
-    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await waitForHook(() => expect(result.current.loaded).toBe(true));
     expect(operations(spy).map((o) => (o.variables.ids as string[]).length)).toEqual([VOTES_BATCH, 5]);
     expect(result.current.counts.g0).toBe(2);
     expect(result.current.counts[`g${VOTES_BATCH}`]).toBe(2);
@@ -155,7 +156,7 @@ describe('useWishlistVotes', () => {
   it('fetches counts and myVotes on mount', async () => {
     const spy = votesApi({ a: 3, b: 1 }, ['b']);
     const { result } = renderHook(() => useWishlistVotes(['a', 'b']));
-    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await waitForHook(() => expect(result.current.loaded).toBe(true));
     expect(result.current.counts).toEqual({ a: 3, b: 1 });
     expect(result.current.myVotes.has('b')).toBe(true);
     expect(result.current.myVotes.has('a')).toBe(false);
@@ -168,7 +169,7 @@ describe('useWishlistVotes', () => {
   it('toggle votes 1 when not yet voted and takes the count the API answers', async () => {
     const spy = votesApi({ a: 3 }, [], () => ({ vote: { count: 4 } }));
     const { result } = renderHook(() => useWishlistVotes(['a']));
-    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await waitForHook(() => expect(result.current.loaded).toBe(true));
 
     await act(async () => {
       await result.current.toggle('a');
@@ -190,7 +191,7 @@ describe('useWishlistVotes', () => {
       () => new Promise((resolve) => (answer = () => resolve({ vote: { count: 9 } }))),
     );
     const { result } = renderHook(() => useWishlistVotes(['a']));
-    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await waitForHook(() => expect(result.current.loaded).toBe(true));
     let first: Promise<void> = Promise.resolve();
     act(() => {
       first = result.current.toggle('a');
@@ -209,7 +210,7 @@ describe('useWishlistVotes', () => {
   it('toggle votes 0 when removing an existing vote', async () => {
     const spy = votesApi({ a: 5 }, ['a'], () => ({ vote: { count: 4 } }));
     const { result } = renderHook(() => useWishlistVotes(['a']));
-    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await waitForHook(() => expect(result.current.loaded).toBe(true));
 
     await act(async () => {
       await result.current.toggle('a');
@@ -224,7 +225,7 @@ describe('useWishlistVotes', () => {
     for (const refused of [true, false]) {
       votesApi({ a: 3 }, [], () => gqlError('unknown itemId', 'NOT_FOUND', 404));
       const { result } = renderHook(() => useWishlistVotes(['a']));
-      await waitFor(() => expect(result.current.loaded).toBe(true));
+      await waitForHook(() => expect(result.current.loaded).toBe(true));
       if (!refused) vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('Failed to fetch'));
       await act(async () => {
         await result.current.toggle('a');
@@ -238,7 +239,7 @@ describe('useWishlistVotes', () => {
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('network'));
     const { result } = renderHook(() => useWishlistVotes(['a']));
-    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await waitForHook(() => expect(result.current.loaded).toBe(true));
     expect(result.current.counts).toEqual({});
     expect(errSpy).toHaveBeenCalledWith('votes: could not load vote counts', expect.any(Error));
   });
@@ -247,7 +248,7 @@ describe('useWishlistVotes', () => {
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     stubGraphql({ WishlistVotes: () => gqlError('Too many ids.') });
     const { result } = renderHook(() => useWishlistVotes(['a']));
-    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await waitForHook(() => expect(result.current.loaded).toBe(true));
     expect(errSpy).toHaveBeenCalledWith('votes: could not load vote counts', new Error('Too many ids.'));
   });
 
@@ -270,7 +271,7 @@ describe('useWishlistVotes', () => {
   it('marks loaded=true immediately when no ids provided', async () => {
     vi.spyOn(globalThis, 'fetch');
     const { result } = renderHook(() => useWishlistVotes([]));
-    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await waitForHook(() => expect(result.current.loaded).toBe(true));
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 });

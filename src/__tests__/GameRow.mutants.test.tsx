@@ -6,6 +6,7 @@ import { FilterProvider } from '../context/FilterContext';
 import { AuthContext } from '../context/authContextValue';
 import { deckGame, quickGame } from './testData';
 import { stubGraphql } from './helpers/graphqlFetch';
+import { loaded } from './helpers/loaded';
 
 afterEach(() => vi.restoreAllMocks());
 // The sheets load lazily: loading their code is setup, not the test's time.
@@ -34,7 +35,8 @@ describe('GameRow, for the owner', () => {
     );
     fireEvent.click(screen.getByLabelText(`Edit ${quickGame.name}`, { selector: 'button' }));
     // The name is checked after: a query by name asks every element in turn, the slow part.
-    const sheet = await screen.findByRole('dialog', { hidden: true });
+    await loaded(import('../components/EditGameSheet'));
+    const sheet = screen.getByRole('dialog', { hidden: true });
     expect(sheet).toHaveAccessibleName(`Edit ${quickGame.name}`);
     expect(within(sheet).getByRole('textbox', { name: 'Name', hidden: true })).toHaveValue(quickGame.name);
     expect(onToggle).not.toHaveBeenCalled();
