@@ -414,6 +414,13 @@ export type AddPollGameMutationVariables = Exact<{
 
 export type AddPollGameMutation = { addPollGame: { id: string, title: string, games: Array<string>, closesAt: number, addedGames: Array<{ key: string, name: string, players: string, dur: string, img: string | null, addedBy: string, awards: Array<{ name: string, year: number | null, result: string }> }>, ballots: Array<{ name: string, picks: Array<string> }>, mine: { name: string, picks: Array<string> } | null } };
 
+export type RulePicturesQueryVariables = Exact<{
+  names: Array<string> | string;
+}>;
+
+
+export type RulePicturesQuery = { rulePictures: Array<{ name: string, image: string, dark: string | null }> };
+
 export type AskRulesSubscriptionVariables = Exact<{
   slug: string;
   message: string;
@@ -1188,6 +1195,15 @@ export const AddPollGameDocument = new TypedDocumentString(`
     picks
   }
 }`) as unknown as TypedDocumentString<AddPollGameMutation, AddPollGameMutationVariables>;
+export const RulePicturesDocument = new TypedDocumentString(`
+    query RulePictures($names: [String!]!) {
+  rulePictures(names: $names) {
+    name
+    image
+    dark
+  }
+}
+    `) as unknown as TypedDocumentString<RulePicturesQuery, RulePicturesQueryVariables>;
 export const AskRulesDocument = new TypedDocumentString(`
     subscription AskRules($slug: String!, $message: String!, $history: [HistoryEntry!], $parts: [String!]) {
   askRules(slug: $slug, message: $message, history: $history, parts: $parts)

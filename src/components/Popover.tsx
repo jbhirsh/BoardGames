@@ -1,9 +1,18 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 
 interface Props {
-  /** Class on the wrapper around the button. */
-  className: string;
+  /** Class on the wrapper around the button. Words in a sentence have none. */
+  className?: string;
   /** The button's classes, open (the panel showing) or not. */
   buttonClassName: (open: boolean) => string;
   /** What the button says to a screen reader. */
@@ -19,6 +28,11 @@ interface Props {
   /** The panel's body. */
   children: ReactNode;
   /**
+   * Its button is words of a sentence, which wrap, as WebKit keeps a real button in one block. Only
+   * a tap opens the panel, a dialog, so the tap that closes it does nothing else.
+   */
+  inText?: boolean;
+  /**
    * For click-acting buttons: the panel is a hover preview describing the
    * button.
    */
@@ -26,11 +40,16 @@ interface Props {
 }
 
 const POP_WIDTH = 260;
+/** One of pictures, opened from words in a sentence: five of a set in a row. */
+const IN_TEXT_WIDTH = 288;
+/** The widest a panel can be on this screen. */
+const widest = (inText: boolean) => Math.min(inText ? IN_TEXT_WIDTH : POP_WIDTH, window.innerWidth - 16);
 const GAP = 6;
 
 /**
  * A button opening a floating list (hover or tap): disclosure semantics, a
  * pinned labelled group, not a tooltip. Clicks don't reach rows behind.
+ * `inText` words in a sentence open a modal dialog instead, on a tap or key only.
  */
 export default function Popover({
   className,
@@ -39,6 +58,7 @@ export default function Popover({
   title,
   quiet = false,
   above: preferAbove = false,
+  inText = false,
   trigger,
   children,
   activate,
@@ -46,8 +66,7 @@ export default function Popover({
   const [pinned, setPinned] = useState(false);
   const [hover, setHover] = useState(false);
   const [pos, setPos] = useState<CSSProperties>({});
-  const wrapRef = useRef<HTMLSpanElement>(null);
-  const btnRef = useRef<HTMLButtonElement>(null);
+  const btnRef = useRef<HTMLElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const id = useId();
   // A preview has nothing to add once the full list it previews is open.
@@ -58,7 +77,7 @@ export default function Popover({
   useLayoutEffect(() => {
     if (!open) return;
     const r = btnRef.current!.getBoundingClientRect();
-    const width = Math.min(POP_WIDTH, window.innerWidth - 16);
+    const width = widest(inText);
     // A quiet panel is as wide as its text, so it is the text's width that keeps it on screen.
     const shown = quiet ? Math.min(width, popRef.current!.offsetWidth) : width;
     const left = Math.max(8, Math.min(r.left, window.innerWidth - shown - 8));
@@ -67,7 +86,7 @@ export default function Popover({
     const above = r.top - GAP - height;
     const top = (preferAbove || below + height > window.innerHeight - 8) && above >= 8 ? above : below;
     setPos({ position: 'fixed', top, left });
-  }, [open, quiet, preferAbove]);
+  }, [open, quiet, preferAbove, inText]);
 
   // Anchored to the button, so scroll, outside clicks or Escape close it.
   useEffect(() => {
@@ -78,25 +97,41 @@ export default function Popover({
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') close();
+      // The dialog is last on the page, with nothing to move to. So a Tab goes on from the words.
+      if (e.key === 'Tab' && inText) {
+        btnRef.current!.focus({ preventScroll: true });
+        close();
+      }
     };
-    const onDown = (e: MouseEvent) => {
+    const onOutside = (e: Event) => {
       const t = e.target as Node;
-      if (!wrapRef.current!.contains(t) && !popRef.current!.contains(t)) close();
+      if (!btnRef.current!.contains(t) && !popRef.current!.contains(t)) close();
     };
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
     document.addEventListener('keydown', onKey);
-    document.addEventListener('mousedown', onDown);
+    // A tap-only panel's cover takes the presses outside it.
+    if (!inText) document.addEventListener('mousedown', onOutside);
     return () => {
       window.removeEventListener('scroll', close, true);
       window.removeEventListener('resize', close);
       document.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('mousedown', onOutside);
     };
-  }, [open]);
+  }, [open, inText]);
+
+  // The dialog takes the focus, and gives it back unless something else has it.
+  useEffect(() => {
+    if (!open || !inText) return;
+    const word = btnRef.current!;
+    popRef.current!.focus({ preventScroll: true });
+    return () => {
+      if (document.activeElement === document.body) word.focus({ preventScroll: true });
+    };
+  }, [open, inText]);
 
   // Measured at its final width before placement.
-  const maxWidth = Math.min(POP_WIDTH, window.innerWidth - 16);
+  const maxWidth = widest(inText);
   const firstPaint: CSSProperties = {
     position: 'fixed',
     top: 0,
@@ -104,40 +139,67 @@ export default function Popover({
     ...(quiet ? { width: 'max-content', maxWidth } : { width: maxWidth }),
   };
 
+  const button = {
+    ref: (el: HTMLElement | null) => {
+      btnRef.current = el;
+    },
+    className: buttonClassName(open),
+    'aria-label': label,
+    'aria-expanded': activate ? activate.expanded : open,
+    'aria-controls': activate ? activate.controls : open ? id : undefined,
+    'aria-describedby': activate && open ? id : undefined,
+    // Taps fire mouseenter then click, never mouseleave, so click owns state after.
+    onClick: (e: MouseEvent) => {
+      e.stopPropagation();
+      setHover(false);
+      if (activate) activate.onClick();
+      else setPinned((p) => !p);
+    },
+  };
+
   return (
-    <span className={className} ref={wrapRef}>
-      <button
-        ref={btnRef}
-        type="button"
-        className={buttonClassName(open)}
-        aria-label={label}
-        aria-expanded={activate ? activate.expanded : open}
-        aria-controls={activate ? activate.controls : open ? id : undefined}
-        aria-describedby={activate && open ? id : undefined}
-        // Taps fire mouseenter then click, never mouseleave, so click owns
-        // state after.
-        onClick={(e) => {
-          e.stopPropagation();
-          setHover(false);
-          if (activate) activate.onClick();
-          else setPinned((p) => !p);
-        }}
-        onMouseEnter={() => setHover(true)}
-        onMouseLeave={() => setHover(false)}
-      >
-        {trigger}
-      </button>
+    <>
+      {inText ? (
+        <span
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            e.currentTarget.click();
+          }}
+          {...button}
+        >
+          {trigger}
+        </span>
+      ) : (
+        <span className={className}>
+          <button type="button" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} {...button}>
+            {trigger}
+          </button>
+        </span>
+      )}
       {open &&
         createPortal(
           // Portal clicks bubble up the React tree to rows, so the wrapper stops them. An aside holds the body-level
           // panel in a landmark.
           <aside>
             <div role="presentation" onClick={(e) => e.stopPropagation()}>
+              {/* Over the page, so a tap that closes the panel can't also tick the step under it. */}
+              {inText && (
+                <div
+                  role="presentation"
+                  className="fixed inset-0 z-399 cursor-default"
+                  onClick={() => setPinned(false)}
+                />
+              )}
               <div
                 id={id}
                 ref={popRef}
-                className="z-400 animate-pop-in rounded-control border border-border bg-surface px-3 py-2.5 text-left font-normal whitespace-normal shadow-(--shadow-lg)"
-                role={activate ? 'tooltip' : 'group'}
+                className="z-400 animate-pop-in rounded-control border border-border bg-surface px-3 py-2.5 text-left font-normal whitespace-normal shadow-(--shadow-lg) outline-none"
+                role={activate ? 'tooltip' : inText ? 'dialog' : 'group'}
+                aria-modal={inText || undefined}
+                tabIndex={inText ? -1 : undefined}
                 aria-labelledby={activate ? undefined : `${id}-title`}
                 style={{ ...firstPaint, ...pos }}
               >
@@ -148,11 +210,17 @@ export default function Popover({
                   {title}
                 </div>
                 {children}
+                {/* A screen reader kept inside the dialog can't reach the cover. */}
+                {inText && (
+                  <button type="button" className="sr-only" onClick={() => setPinned(false)}>
+                    Close
+                  </button>
+                )}
               </div>
             </div>
           </aside>,
           document.body,
         )}
-    </span>
+    </>
   );
 }

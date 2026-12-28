@@ -133,6 +133,13 @@ describe('stubApi', () => {
     expect(body(await stub(`${ORIGIN}/api/graphql`, op('WishlistVotes')))).toEqual({
       data: { wishlistVotes: { counts: [], myVotes: [] } },
     });
+    expect(body(await stub(`${ORIGIN}/api/graphql`, op('RulePictures', { names: ['catan/robber'] })))).toEqual({
+      data: {
+        rulePictures: [
+          { name: 'catan/robber', image: expect.stringMatching(/^data:image\/svg/) as string, dark: null },
+        ],
+      },
+    });
     expect((await stub(`${ORIGIN}/api/graphql`, op('Vote'))).fulfill).toHaveBeenCalledWith({ status: 501 });
     const book = await stub(`${ORIGIN}/rules/catan.pdf`);
     expect(book.fulfill).toHaveBeenCalledWith(expect.objectContaining({ status: 200, contentType: 'application/pdf' }));

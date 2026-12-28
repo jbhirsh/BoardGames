@@ -832,16 +832,16 @@ describe("RulesPage's reader", () => {
     reader.fails = false;
   });
 
-  it('cancels the size request when the page goes away', async () => {
+  it("cancels the size request and the pieces' pictures when the page goes away", async () => {
     const signals: AbortSignal[] = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => {
       signals.push(init!.signal!);
       return new Promise(() => {});
     });
     const { unmount } = renderAt('/rules/catan');
-    await vi.waitFor(() => expect(signals).toHaveLength(1));
+    await vi.waitFor(() => expect(signals).toHaveLength(2));
     unmount();
-    expect(signals[0].aborted).toBe(true);
+    expect(signals.map((s) => s.aborted)).toEqual([true, true]);
   });
 
   it('gives each tab its own reader', async () => {

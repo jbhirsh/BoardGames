@@ -56,6 +56,17 @@ describe('a line’s marks', () => {
     expect(spoken(setupToText(text))).toBe('Decide which team goes first.');
   });
 
+  it('reads a marked piece as its words, with its entry in the list', () => {
+    expect(runsOf('**A {piece 12: 3:1 port}.** {piece: x}')).toEqual([
+      { text: 'A ', kind: 'plain', bold: true },
+      { text: '3:1 port', kind: 'piece', bold: true, piece: 12 },
+      { text: '.', kind: 'plain', bold: true },
+      { text: ' ', kind: 'plain', bold: false },
+      { text: 'piece: x', kind: 'number', bold: false },
+    ]);
+    expect(spoken('Move the {piece 2: robber}.')).toBe('Move the robber.');
+  });
+
   it('writes a setup line’s pieces as one string', () => {
     expect(setupToText(['Take ', { n: '5' }, '. ', { pick: 'Pick a player' }])).toBe('Take {5}. {pick}');
   });

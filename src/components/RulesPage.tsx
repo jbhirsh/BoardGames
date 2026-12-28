@@ -25,6 +25,7 @@ import { ClockIcon, DiceIcon } from './TimerIcons';
 import RulesChatProvider, { AskAiPill, RulesChatPanel } from './RulesChat';
 import { RuleHelperToggle } from './RuleHelper';
 import RulesHelper from './RulesHelper';
+import RulePieces from './RulePieces';
 import RulebookReader from './RulebookReader';
 import RulebookTabs from './RulebookTabs';
 import HouseRules from './HouseRules';
@@ -330,25 +331,27 @@ function RulesPageFor() {
       )}
       <div className="mb-4 flex flex-wrap items-start gap-4">
         {hasHelper && helperOpen && (
-          <RulesHelper
-            game={game}
-            book={book}
-            part={part}
-            group={group}
-            arrival={arrival}
-            cards={cards}
-            setupHere={setupHere}
-            deck={{ deckGame, gameCount, setDeckCount }}
-            end={{ noPoints, calculatorNote, scorePath, gameEnd }}
-            picks={picks}
-            tutorial={tutorial}
-            firstPath={firstPath}
-            failed={failed}
-            onKingdom={(step, preset) => {
-              if (preset) setKingdomPicked([...preset]);
-              setKingdomStep(step);
-            }}
-          />
+          <RulePieces slug={game.slug} part={part}>
+            <RulesHelper
+              game={game}
+              book={book}
+              part={part}
+              group={group}
+              arrival={arrival}
+              cards={cards}
+              setupHere={setupHere}
+              deck={{ deckGame, gameCount, setDeckCount }}
+              end={{ noPoints, calculatorNote, scorePath, gameEnd }}
+              picks={picks}
+              tutorial={tutorial}
+              firstPath={firstPath}
+              failed={failed}
+              onKingdom={(step, preset) => {
+                if (preset) setKingdomPicked([...preset]);
+                setKingdomStep(step);
+              }}
+            />
+          </RulePieces>
         )}
         <RulesChatPanel
           slug={game.slug}

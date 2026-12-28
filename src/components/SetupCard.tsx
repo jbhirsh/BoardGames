@@ -1,5 +1,6 @@
 import ChipColumn from './ChipColumn';
 import LineText from './LineText';
+import { useNamesPiece } from '../context/rulePiecesValue';
 import PageChip from './PageChip';
 import { setupToText, spoken } from '../data/lineMarks';
 import { onBackgroundTap } from '../utils/backgroundTap';
@@ -90,6 +91,7 @@ export default function SetupCard({
 }) {
   const books = rulebooks(game);
   const [showSteps, setShowSteps] = useState(false);
+  const namesPiece = useNamesPiece();
   const folded = setup.done && !showSteps;
   const list = useRef<HTMLUListElement>(null);
   /** Unticks the card for the next game. The tapped button goes away, so the first step takes focus. */
@@ -194,7 +196,13 @@ export default function SetupCard({
               const use = firstGame?.lineId === l.id;
               const text = setupToText(l.text);
               // A link, a button or a list can't sit inside the checkbox button.
-              const holds = choose || use || text.includes('\n') || (whoStarts !== undefined && text.includes('{pick'));
+              const holds =
+                choose ||
+                use ||
+                text.includes('\n') ||
+                (whoStarts !== undefined && text.includes('{pick')) ||
+                // Before its picture is in too, or the box would lose a keyboard's focus as it loads.
+                namesPiece(text);
               const cites = citesIn(l);
               return (
                 <li key={l.id} className="flex items-center border-t border-border py-2 first:border-t-0">

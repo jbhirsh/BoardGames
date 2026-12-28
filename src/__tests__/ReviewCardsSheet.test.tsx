@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router';
 import ReviewCardsSheet from '../components/ReviewCardsSheet';
 import type { OwnerCard } from '../client/gameCardsApi';
+import { stubGraphql } from './helpers/graphqlFetch';
 import { readCard, type CardKind } from '../data/gameCards';
 
 const api = vi.hoisted(() => ({ saveCard: vi.fn(), discardCard: vi.fn() }));
@@ -1320,5 +1321,21 @@ describe('asking before an approved part is discarded', () => {
     const sheet = ask();
     expect(within(sheet).getByText('Discard all the cards?')).toBeVisible();
     expect(within(sheet).getByText(/Visitors stop seeing Setup, Score Calculator as soon as/)).toBeVisible();
+  });
+});
+
+describe("the pictures of a game's pieces", () => {
+  it('stand beside their words in each part, to check with nothing to tap', async () => {
+    const image = 'data:image/webp;base64,UklGRAAAAABXRUJQ';
+    stubGraphql({
+      RulePictures: ({ names }) => ({
+        rulePictures: (names as string[]).map((name) => ({ name, image, dark: null })),
+      }),
+    });
+    const line = { ...SETUP.lines[0], text: ['Place the robber.'] };
+    const sheet = review([owner('setup', 'draft', { ...SETUP, lines: [line] })], [], 'catan');
+    const setup = part(sheet, 'Setup');
+    await waitFor(() => expect(setup.querySelector('li img')).toHaveAttribute('src', image));
+    expect(within(setup).queryByRole('button', { name: /show its picture/ })).not.toBeInTheDocument();
   });
 });

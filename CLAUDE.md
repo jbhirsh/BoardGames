@@ -41,6 +41,7 @@ the module.
   name one, and a name with no row shows no picture. `test-fixtures/score-pictures.json` is what the
   tests draw from and what `npm run score-pictures` fills a database from. Dominion's card pictures
   are rows there too (`kingdom/…`, `kingdom-card/…`), sent only by the `kingdomPictures` query.
+  The rules' pieces are too (`rules/…`), sent only by `rulePictures`.
 
 ## Traps that cross files
 

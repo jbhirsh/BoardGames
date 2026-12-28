@@ -1,8 +1,10 @@
 import { Fragment, type ReactNode } from 'react';
-import { howtoLayout, type HowtoBlock } from '../utils/howtoLayout';
+import { changeWords, howtoLayout, type HowtoBlock } from '../utils/howtoLayout';
 import { runsOf, spoken } from '../data/lineMarks';
 import { isPictured } from '../context/cardPicturesValue';
+import { useMarkPieces } from '../context/rulePiecesValue';
 import { ListCredit, WithCard } from './CardPictures';
+import PieceWord from './PieceWord';
 
 interface Look {
   /** The line's bold words and headings stand out from its own colour; a ticked setup step's don't. */
@@ -36,7 +38,14 @@ function Words({ text, look }: { text: string; look: Look }) {
           {run.text}
         </b>
       );
-    const words = run.kind === 'pick' && look.pick ? <Fragment key={i}>{look.pick(run.text)}</Fragment> : run.text;
+    const words =
+      run.kind === 'pick' && look.pick ? (
+        <Fragment key={i}>{look.pick(run.text)}</Fragment>
+      ) : run.piece !== undefined ? (
+        <PieceWord key={i} words={run.text} entry={run.piece} />
+      ) : (
+        run.text
+      );
     if (run.bold)
       return (
         <b key={i} className={look.strong}>
@@ -141,7 +150,9 @@ export default function LineText({
   pick,
   flags,
 }: { text: string; dim?: boolean } & Pick<Look, 'pick' | 'flags'>) {
-  const { lead, block } = howtoLayout(text);
+  const marking = useMarkPieces();
+  const layout = howtoLayout(text);
+  const { lead, block } = marking ? changeWords(layout, marking()) : layout;
   const look = { strong: dim ? 'font-semibold' : 'font-semibold text-text', pick, flags };
   return (
     <>
