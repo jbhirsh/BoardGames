@@ -102,6 +102,22 @@ describe('the log page', () => {
     expect(screen.getByRole('button', { name: /^Catan/ }).querySelector('svg')).not.toBeNull();
   });
 
+  it('leads to the play stats and the dusty shelf, but not from one game’s plays', async () => {
+    stubPlays();
+    const { unmount } = render(page());
+    await screen.findByText('3 plays');
+    const more = within(screen.getByRole('navigation', { name: 'More from the log' })).getAllByRole('link');
+    expect(more.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Play stats', '/stats'],
+      ['Dusty shelf', '/shelf'],
+    ]);
+    for (const link of more) expect(link.querySelector('svg')).not.toBeNull();
+    unmount();
+    render(page('/plays?game=azul'));
+    await screen.findByText('1 play');
+    expect(screen.queryByRole('navigation')).toBeNull();
+  });
+
   it('marks a play nobody won as lost', async () => {
     stubPlays([play('4', 'pandemic', '2026-12-20', [P('Jess', null), P('Sam', null)])]);
     render(page());

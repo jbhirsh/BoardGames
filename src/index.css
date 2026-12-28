@@ -190,6 +190,10 @@
   --color-google-green: #34a853;
   --color-google-yellow: #fbbc05;
   --color-google-red: #ea4335;
+  /* The stats page's co-op panel, and its Missing the table panel with that panel's quiet text. */
+  --color-coop-bg: #eef6f0;
+  --color-dust-bg: #f3f0ea;
+  --color-dust-text: #66645f;
   --color-text: #1d1d1f;
   --color-text2: #6e6e73;
   /* 4.5:1 or better on --color-bg and --color-bg2 (WCAG AA); #86868B was 3.5:1. */
@@ -270,6 +274,109 @@
   --animate-confetti: confetti 2.2s linear forwards;
   --animate-confetti-ring: confetti-ring 0.7s ease-out forwards;
 
+  /* The stats page: a tower's boxes dropping in, a podium step rising. */
+  --animate-tier-drop: tier-drop 0.45s cubic-bezier(0.3, 1.3, 0.6, 1) backwards;
+  --animate-step-rise: step-rise 0.5s ease-out;
+  /* The dusty shelf: the cloud blown off a box, its card, and the slow life of the bookcase. */
+  --animate-dust-puff: dust-puff 1.5s cubic-bezier(0.12, 0.7, 0.3, 1) forwards;
+  --animate-shelf-card: shelf-card 0.35s ease-out;
+  --animate-mote: mote 9s ease-in-out infinite;
+  --animate-sway: sway 6s ease-in-out infinite;
+  --animate-twinkle: twinkle 5s ease-in-out infinite;
+  --animate-flame: flame 1.6s ease-in-out infinite;
+  --animate-flutter: flutter 5s ease-in-out infinite;
+  --animate-bob: bob 4s ease-in-out infinite;
+  --animate-blink: blink 5s linear infinite;
+
+  @keyframes tier-drop {
+    from {
+      opacity: 0;
+      transform: translateY(-26px);
+    }
+  }
+  @keyframes step-rise {
+    from {
+      transform: translateY(18px);
+    }
+  }
+  @keyframes dust-puff {
+    from {
+      opacity: 0.95;
+      transform: translate(0, 0) scale(0.25);
+    }
+    60% {
+      opacity: 0.5;
+    }
+    to {
+      opacity: 0;
+      transform: translate(var(--dx), var(--dy));
+    }
+  }
+  @keyframes shelf-card {
+    from {
+      opacity: 0.2;
+      transform: translateY(-10px);
+    }
+  }
+  @keyframes mote {
+    50% {
+      transform: translate(8px, 10px);
+    }
+  }
+  @keyframes sway {
+    0%,
+    100% {
+      transform: rotate(-4deg);
+    }
+    50% {
+      transform: rotate(4deg);
+    }
+  }
+  @keyframes twinkle {
+    0%,
+    70%,
+    100% {
+      transform: scale(1);
+    }
+    82% {
+      transform: scale(1.45) rotate(25deg);
+    }
+  }
+  @keyframes flame {
+    40% {
+      transform: scale(0.9, 1.08);
+    }
+    70% {
+      transform: scale(1.05, 0.95);
+    }
+  }
+  @keyframes flutter {
+    0%,
+    100% {
+      transform: rotate(-8deg);
+    }
+    30% {
+      transform: translate(9px, -7px) rotate(10deg);
+    }
+    65% {
+      transform: translate(-7px, 5px) rotate(-16deg);
+    }
+  }
+  @keyframes bob {
+    50% {
+      transform: translateY(5px);
+    }
+  }
+  @keyframes blink {
+    0%,
+    92%,
+    100% {
+      transform: scaleY(1);
+    }
+    96% {
+      transform: scaleY(0.1);
+    }
+  }
   @keyframes crown-drop {
     0% {
       opacity: 0;
@@ -460,6 +567,100 @@
   /* The hero's covers, and their smaller row on a phone. */
   --shadow-cover: 0 8px 24px rgba(0, 0, 0, 0.12);
   --shadow-cover-sm: 0 4px 12px rgba(0, 0, 0, 0.12);
+  /* The stats page and dusty shelf. The scrim keeps white text AA over any box art's glow. The dark
+     theme redefines the stats page's web and much of the shelf. */
+  --stats-scrim: linear-gradient(180deg, rgba(12, 12, 22, 0.62), rgba(12, 12, 22, 0.66) 55%, rgba(12, 12, 22, 0.8));
+  --stats-ground: #26262c;
+  --shadow-tier: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-tier-edge: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -2px 2px rgba(0, 0, 0, 0.22);
+  --shadow-box: 0 6px 14px rgba(0, 0, 0, 0.4);
+  --shadow-step: inset 0 2px 0 rgba(255, 255, 255, 0.4);
+  --podium-1: linear-gradient(180deg, #f8dc7c, #dfb236);
+  --podium-2: linear-gradient(180deg, #e6eaef, #c0c7d0);
+  --podium-3: linear-gradient(180deg, #efc6a2, #d29c6b);
+  --podium-1-ink: #3d2f00;
+  --podium-2-ink: #2b3138;
+  --podium-3-ink: #3f2409;
+  --stats-web: rgba(90, 80, 60, 0.32);
+  /* The dusty shelf's bookcase: its wood, brass, webs and dust, then what stands on it. */
+  --shelf-post: linear-gradient(
+    90deg,
+    #b98450,
+    #d9a76f 4px,
+    #c08a54 13px,
+    #8a5e36 14px,
+    #8a5e36 calc(100% - 14px),
+    #c08a54 calc(100% - 13px),
+    #dcab74 calc(100% - 6px),
+    #a87442
+  );
+  --shelf-back: linear-gradient(180deg, #9a6d42, #ad7d4f);
+  --shelf-lip: linear-gradient(180deg, #e0b07a, #cd9660 55%, #aa7542);
+  --shelf-cornice: linear-gradient(180deg, #e6b882, #c58e58);
+  --shelf-top: linear-gradient(180deg, #a87848, #dcab75);
+  --shelf-edge: rgba(255, 240, 214, 0.85);
+  --shelf-grain: rgba(110, 62, 20, 0.32);
+  --shelf-back-grain: rgba(80, 42, 12, 0.26);
+  --shelf-groove: rgba(0, 0, 0, 0.32);
+  --shelf-ridge: rgba(255, 255, 255, 0.09);
+  --shadow-shelf-lip: 0 5px 8px rgba(70, 38, 10, 0.38);
+  --shadow-shelf-bay:
+    inset 0 22px 24px -12px rgba(60, 30, 5, 0.55), inset 13px 0 15px -9px rgba(60, 30, 5, 0.5),
+    inset -13px 0 15px -9px rgba(60, 30, 5, 0.5);
+  --shadow-shelf-case: 0 14px 34px rgba(90, 55, 20, 0.28);
+  --shadow-shelf-card: 0 6px 20px rgba(20, 10, 0, 0.45);
+  --shadow-shelf-box: 0 2px 5px rgba(20, 10, 0, 0.35);
+  --shadow-shelf-face: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  --shelf-floor: linear-gradient(180deg, rgba(20, 10, 0, 0.6), rgba(20, 10, 0, 0.12));
+  --shelf-shade: rgba(20, 10, 0, 0.5);
+  --shelf-glow: none;
+  --shelf-candle-glow: none;
+  --shelf-sun: linear-gradient(180deg, rgba(255, 246, 214, 0.32), rgba(255, 246, 214, 0));
+  --shelf-lamp: none;
+  --shelf-plate: linear-gradient(180deg, #f3db97, #d2aa4a);
+  --shelf-plate-ink: #33240a;
+  --shadow-shelf-plate:
+    0 1px 2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 0 0 1px rgba(90, 60, 0, 0.35);
+  --shelf-web: rgba(255, 255, 255, 0.72);
+  --shelf-box-web: rgba(255, 255, 255, 0.92);
+  --shelf-dust: #ddd3c3;
+  --shelf-dust-rgb: 216, 206, 190;
+  --shelf-speck: rgba(255, 251, 242, 0.9);
+  --shelf-smear: rgba(50, 36, 26, 0.68);
+  --shelf-puff: #f0e9dd;
+  --shelf-breeze: rgba(255, 255, 255, 0.8);
+  --shelf-mote: #fffbe8;
+  --shelf-sheen: linear-gradient(
+    118deg,
+    rgba(255, 255, 255, 0) 18%,
+    rgba(255, 255, 255, 0.42) 27%,
+    rgba(255, 255, 255, 0.1) 34%,
+    rgba(255, 255, 255, 0) 35%,
+    rgba(255, 255, 255, 0) 39%,
+    rgba(255, 255, 255, 0.24) 42%,
+    rgba(255, 255, 255, 0) 46%
+  );
+  --shelf-side: linear-gradient(90deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.5));
+  --shelf-stem: #5a8a48;
+  --shelf-leaf: #6fa85a;
+  --shelf-leaf-line: rgba(20, 60, 20, 0.35);
+  --shelf-pot: #cf7650;
+  --shelf-pot-rim: #df8b64;
+  --shelf-brass: #dcb558;
+  --shelf-brass-dark: #94701f;
+  --shelf-bulb: #f4ecd8;
+  --shelf-bunny: #c9c2b8;
+  --shelf-bunny-line: #8f867a;
+  --shelf-ink: #2a1d14;
+  --shelf-red: #c33c2e;
+  --shelf-blue: #2f77b8;
+  --shelf-wax: #f4ead6;
+  --shelf-wax-shade: #dccbaa;
+  --shelf-flame: #ffb238;
+  --shelf-gleam: #fff6d2;
+  --shelf-gleam-line: rgba(170, 120, 20, 0.5);
+  --shelf-moth: #e9d9b8;
+  --shelf-moth-line: #8f7a55;
   color-scheme: light;
 }
 
@@ -538,6 +739,9 @@
     --color-gold-text: #c9a227;
     --color-bad-fg: #ff6b6b;
     --color-error-fg: #ff6b6b;
+    --color-coop-bg: #17241b;
+    --color-dust-bg: #211f1c;
+    --color-dust-text: #aaa69e;
     --color-info-fg: #7dbdff;
     --color-info-bg: #16263a;
     --color-info-border: #24476e;
@@ -551,6 +755,63 @@
     --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
     --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5);
     --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.6);
+    --stats-web: rgba(235, 225, 205, 0.3);
+    --shelf-post: linear-gradient(
+      90deg,
+      #5a3820,
+      #75492a 4px,
+      #5a3820 13px,
+      #3a2213 14px,
+      #3a2213 calc(100% - 14px),
+      #5a3820 calc(100% - 13px),
+      #75492a calc(100% - 6px),
+      #4a2d19
+    );
+    --shelf-back: linear-gradient(180deg, #3b2415, #4a2e1b);
+    --shelf-lip: linear-gradient(180deg, #8a5a34, #6f4526 55%, #4d2f1a);
+    --shelf-cornice: linear-gradient(180deg, #8f5e37, #6a4224);
+    --shelf-top: linear-gradient(180deg, #4d301c, #8a5b36);
+    --shelf-edge: rgba(255, 205, 140, 0.55);
+    --shelf-grain: rgba(30, 14, 4, 0.38);
+    --shelf-back-grain: rgba(15, 6, 0, 0.34);
+    --shadow-shelf-lip: 0 5px 9px rgba(0, 0, 0, 0.55);
+    --shadow-shelf-bay:
+      inset 0 22px 26px -12px rgba(0, 0, 0, 0.7), inset 13px 0 16px -8px rgba(0, 0, 0, 0.6),
+      inset -13px 0 16px -8px rgba(0, 0, 0, 0.6);
+    --shadow-shelf-case: 0 0 60px rgba(255, 170, 70, 0.1), 0 18px 40px rgba(0, 0, 0, 0.6);
+    --shelf-glow: radial-gradient(ellipse 240px 120px at 60% 100%, rgba(255, 180, 90, 0.16), rgba(255, 180, 90, 0));
+    --shelf-candle-glow: radial-gradient(
+      circle 190px at calc(100% - 40px) 45%,
+      rgba(255, 180, 80, 0.5),
+      rgba(255, 160, 60, 0)
+    );
+    --shelf-sun: none;
+    --shelf-lamp: radial-gradient(
+      ellipse 230px 420px at 58% 0,
+      rgba(255, 196, 104, 0.36),
+      rgba(255, 170, 70, 0.13) 50%,
+      rgba(255, 170, 70, 0) 100%
+    );
+    --shelf-plate: linear-gradient(180deg, #e6c778, #c49a3c);
+    --shelf-web: rgba(255, 240, 215, 0.5);
+    --shelf-box-web: rgba(255, 246, 230, 0.8);
+    --shelf-dust: #b3a58f;
+    --shelf-dust-rgb: 172, 158, 138;
+    --shelf-speck: rgba(238, 226, 204, 0.75);
+    --shelf-smear: rgba(35, 24, 18, 0.72);
+    --shelf-puff: #cdbea6;
+    --shelf-breeze: rgba(255, 240, 215, 0.55);
+    --shelf-mote: #ffe2a8;
+    --shelf-stem: #4f7440;
+    --shelf-leaf: #4e7a43;
+    --shelf-leaf-line: rgba(10, 30, 10, 0.4);
+    --shelf-pot: #a8583a;
+    --shelf-pot-rim: #bd6a48;
+    --shelf-brass: #cfa347;
+    --shelf-brass-dark: #7d5c1c;
+    --shelf-bulb: #fff1c2;
+    --shelf-bunny: #8d8579;
+    --shelf-bunny-line: #b3aa9c;
     color-scheme: dark;
   }
 }

@@ -13,6 +13,8 @@ import {
   PollPage,
   WishPage,
   PlaysPage,
+  PlayStatsPage,
+  DustyShelfPage,
 } from './lazyPages';
 import NotFoundPage, { RouteError } from './components/NotFoundPage';
 import PageFrame from './components/PageFrame';
@@ -35,6 +37,9 @@ import { opensFirstPlayer, opensRulesPage, opensScorePad, opensTimer } from './u
 // The games query, which every page's collection waits for, asked now
 // rather than from GamesProvider's effect after the first render.
 askGamesEarly();
+
+/** The stats page's Back link goes to the log it counts. */
+const BACK_TO_PLAYS = { to: '/plays', label: 'Plays' };
 
 const decision = (choice: 'approve' | 'deny') => (
   <AuthProvider>
@@ -109,6 +114,21 @@ const router = createBrowserRouter(
         <AuthProvider remembered>
           <PageFrame fallback={<RouteFallback title="Plays" desc="" art={false} />}>
             <PlaysPage />
+          </PageFrame>
+        </AuthProvider>
+      ),
+      // What the play log adds up to; the owner's alone, as the log is.
+      stats: (
+        <AuthProvider remembered>
+          <PageFrame fallback={<RouteFallback title="Play stats" desc="" art={false} />} back={BACK_TO_PLAYS}>
+            <PlayStatsPage />
+          </PageFrame>
+        </AuthProvider>
+      ),
+      shelf: (
+        <AuthProvider remembered>
+          <PageFrame fallback={<RouteFallback title="The dusty shelf" desc="" art={false} />}>
+            <DustyShelfPage />
           </PageFrame>
         </AuthProvider>
       ),

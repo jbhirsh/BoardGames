@@ -22,3 +22,5 @@ export const EmailedDecisionPage = page(() => import('./components/EmailedDecisi
 export const PollPage = page(() => import('./components/PollPage'));
 export const WishPage = page(() => import('./components/WishPage'));
 export const PlaysPage = page(() => import('./components/PlaysPage'));
+export const PlayStatsPage = page(() => import('./components/PlayStatsPage'));
+export const DustyShelfPage = page(() => import('./components/DustyShelfPage'));
