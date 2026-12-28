@@ -1321,6 +1321,31 @@ test('a Card Deck game that seats one count only (Euchre, 4) asks nothing', asyn
   await expect(page.getByRole('button', { name: /^Change:/ })).toBeHidden();
 });
 
+test("a piece's name in a rule opens its picture, and the tap that closes it ticks nothing", async ({ page }) => {
+  await page.goto('/rules/catan?p=4');
+  await openSetup(page, true);
+  const step = page.getByRole('listitem').filter({ hasText: 'robber' }).first();
+  const box = step.getByRole('checkbox');
+  await step.getByRole('button', { name: 'robber, show its picture' }).tap();
+  const picture = page.getByRole('dialog', { name: 'robber' });
+  await expect(picture.getByText('Robber', { exact: true })).toBeInViewport();
+  await expect(box).not.toBeChecked();
+  // On the step's own box, which would tick it.
+  const at = (await box.boundingBox())!;
+  await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+  await expect(picture).toBeHidden();
+  await expect(box).not.toBeChecked();
+  await box.tap();
+  await expect(box).toBeChecked();
+
+  // By keyboard, a Tab closes it and goes on from the word.
+  await step.getByRole('button', { name: 'robber, show its picture' }).press('Enter');
+  await expect(picture).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(picture).toBeHidden();
+  await expect(step.getByRole('button', { name: 'desert, show its picture' })).toBeFocused();
+});
+
 test("Dominion's Kingdom: whole cards three across, the chosen ones held as a hand in the same order, and kept", async ({
   page,
 }) => {

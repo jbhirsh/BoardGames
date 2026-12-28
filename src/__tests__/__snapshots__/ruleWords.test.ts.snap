@@ -1,0 +1,156 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the games' words for their pieces > mark only these words in the fixture's rules 1`] = `
+{
+  "7-wonders": Set {
+    "coins: 7-wonders/coin",
+    "shield: 7-wonders/shield",
+    "shields: 7-wonders/shield",
+    "Wonder: 7-wonders/wonder-pyramid",
+    "Wonder boards: 7-wonders/wonder-pyramid",
+    "Wonder stages: 7-wonders/wonder-pyramid",
+    "Wonder stage: 7-wonders/wonder-pyramid",
+  },
+  "7-wonders/7-wonders-duel": Set {
+    "Wonder: 7-wonders/wonder-pyramid",
+    "coins: 7-wonders/coin",
+    "Wonders: 7-wonders/wonder-pyramid",
+  },
+  "azul": Set {
+    "Factory displays: azul/factory-display",
+    "tiles: azul/tile-blue, azul/tile-yellow, azul/tile-red, azul/tile-black, azul/tile-turquoise",
+    "Factory display: azul/factory-display",
+  },
+  "bananagrams": Set {
+    "tiles: party/banana-tile",
+  },
+  "card-deck": Set {
+    "diamonds: uno-and-cards/diamond",
+    "clubs: uno-and-cards/club-suit",
+    "heart: uno-and-cards/heart",
+    "spades: uno-and-cards/spade",
+  },
+  "cards-against-humanity": Set {
+    "White Cards: party/white-card",
+    "Black Card: party/black-card",
+  },
+  "catan": Set {
+    "desert: catan/desert",
+    "robber: catan/robber",
+    "development cards: catan/development-card",
+    "settlements: catan/settlement",
+    "cities: catan/city",
+    "roads: catan/road",
+    "settlement: catan/settlement",
+    "road: catan/road",
+  },
+  "catan/cities-and-knights": Set {
+    "development cards: catan/development-card",
+    "barbarian ship: catan-cities-and-knights/barbarian-ship",
+    "robber: catan/robber",
+    "settlements: catan/settlement",
+    "cities: catan/city",
+    "roads: catan/road",
+    "knights: catan-cities-and-knights/knight",
+    "settlement: catan/settlement",
+    "road: catan/road",
+    "city: catan/city",
+  },
+  "codenames": Set {
+    "key card: codenames/key-grid",
+    "assassin: codenames/assassin",
+  },
+  "dungeon-crawler-carl-unstoppable": Set {
+    "boss cards: dungeon-crawler-carl-unstoppable/boss",
+    "threat cards: dungeon-crawler-carl-unstoppable/threat",
+    "danger marker: dungeon-crawler-carl-unstoppable/danger-marker",
+    "stairs: dungeon-crawler-carl-unstoppable/stairs",
+    "upgrade cards: dungeon-crawler-carl-unstoppable/upgrade",
+    "gold: dungeon-crawler-carl-unstoppable/gold",
+    "damage tokens: dungeon-crawler-carl-unstoppable/damage",
+    "health marker: dungeon-crawler-carl-unstoppable/health",
+    "mana marker: dungeon-crawler-carl-unstoppable/mana",
+    "gold tokens: dungeon-crawler-carl-unstoppable/gold",
+    "threats: dungeon-crawler-carl-unstoppable/threat",
+    "action point discs: dungeon-crawler-carl-unstoppable/action-points",
+    "health: dungeon-crawler-carl-unstoppable/health",
+    "boss: dungeon-crawler-carl-unstoppable/boss",
+    "bosses: dungeon-crawler-carl-unstoppable/boss",
+    "upgrades: dungeon-crawler-carl-unstoppable/upgrade",
+    "damage: dungeon-crawler-carl-unstoppable/damage",
+    "threat: dungeon-crawler-carl-unstoppable/threat",
+  },
+  "exploding-kittens": Set {
+    "Exploding Kittens: exploding-kittens/bomb",
+    "Defuse: exploding-kittens/defuse",
+    "Exploding Kitten: exploding-kittens/bomb",
+  },
+  "hogwarts-battle": Set {
+    "Health Tracker: hogwarts-battle/heart",
+    "Location cards: hogwarts-battle/location",
+    "Villain cards: hogwarts-battle/villain",
+    "Villain: hogwarts-battle/villain",
+    "Influence tokens: hogwarts-battle/influence-coin",
+    "Villains: hogwarts-battle/villain",
+    "Die: hogwarts-battle/dice",
+  },
+  "mysterium": Set {
+    "clock: mysterium/clock",
+    "ghost: mysterium/ghost",
+  },
+  "one-night-werewolf": Set {
+    "role card: one-night-werewolf/role-card",
+    "Werewolf: one-night-werewolf/wolf",
+  },
+  "pandemic": Set {
+    "research stations: pandemic/research-station",
+    "Outbreaks marker: pandemic/outbreak-marker",
+    "cure markers: pandemic/cure-marker",
+    "infection rate marker: pandemic/infection-marker",
+    "pawns: pandemic/pawn",
+    "Epidemic cards: pandemic/epidemic-card",
+  },
+  "poetry-for-neanderthals": Set {
+    "NO! Stick: poetry-for-neanderthals/club",
+    "point: poetry-for-neanderthals/point-token",
+    "points: poetry-for-neanderthals/point-token",
+    "Player-with-Stick: poetry-for-neanderthals/club",
+  },
+  "risk": Set {
+    "Infantry: risk/soldier",
+    "territory: risk/territory",
+    "territories: risk/territory",
+  },
+  "suspicion": Set {
+    "gem tiles: suspicion/gems",
+  },
+  "taco-goat-cheese-pizza": Set {
+    "Taco: party/taco",
+  },
+  "taco-vs-burrito": Set {
+    "Taco: party/taco",
+    "Burrito: party/burrito",
+  },
+  "throw-throw-burrito": Set {
+    "Burritos: party/burrito",
+    "Burrito: party/burrito",
+  },
+  "ticket-to-ride": Set {
+    "Destination Tickets: ticket-to-ride/ticket",
+    "route: ticket-to-ride/route-pin",
+    "plastic trains: ticket-to-ride/train",
+    "Destination Ticket: ticket-to-ride/ticket",
+    "routes: ticket-to-ride/route-pin",
+    "trains: ticket-to-ride/train",
+  },
+  "truth-or-dare-tower": Set {
+    "blocks: party/tower-block",
+  },
+  "uno": Set {
+    "Draw Two: uno-and-cards/draw-two",
+    "Reverse: uno-and-cards/reverse",
+    "Skip: uno-and-cards/skip",
+    "Wild Draw Four: uno-and-cards/wild-draw-four",
+  },
+}
+`;

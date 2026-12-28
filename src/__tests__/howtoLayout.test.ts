@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import { howtoLayout } from '../utils/howtoLayout';
+import { changeWords, howtoLayout } from '../utils/howtoLayout';
 
 describe('howtoLayout', () => {
   it('leaves a one-line rule as its sentence', () => {
@@ -110,5 +110,33 @@ describe('howtoLayout', () => {
       block: { kind: 'paragraphs', items: ['1. A step.', '- A bullet.'] },
     });
     expect(howtoLayout('First.\nSecond.').block).toEqual({ kind: 'paragraphs', items: ['Second.'] });
+  });
+});
+
+describe('changeWords', () => {
+  const changed = (text: string) => {
+    const said: string[] = [];
+    const layout = changeWords(howtoLayout(text), (words) => {
+      said.push(words);
+      return words.toUpperCase();
+    });
+    return { layout, said };
+  };
+
+  it('changes a sentence alone', () => {
+    expect(changed('Roll.')).toEqual({ layout: { lead: 'ROLL.', block: null }, said: ['Roll.'] });
+  });
+
+  it.each([
+    ['steps', 'Go:\n1. Roll\n2. Move', ['Go:', 'Roll', 'Move']],
+    ['bullets', 'Go:\n- Roll\n- Move', ['Go:', 'Roll', 'Move']],
+    ['labels', 'Go:\n- One: roll\n- Two: move', ['Go:', 'One', 'roll', 'Two', 'move']],
+    ['table', 'Go:\n| a | b |\n| c | d |', ['Go:', 'a', 'b', 'c', 'd']],
+    ['paragraphs', 'Go.\nRoll.', ['Go.', 'Roll.']],
+  ])('changes the words of %s, in reading order, and keeps the layout', (kind, text, words) => {
+    const { layout, said } = changed(text);
+    expect(said).toEqual(words);
+    expect(layout.block!.kind).toBe(kind);
+    expect(layout).toEqual(howtoLayout(text.toUpperCase()));
   });
 });

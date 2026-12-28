@@ -441,12 +441,12 @@ describe('what the row and review say of the parts', () => {
 
 describe('a game with its cards in code', () => {
   it('reads Not drafted and opens the review with no card saved', async () => {
-    const spy = stubGraphql({ GameCards: () => ({ gameCards: [] }) });
+    const spy = stubGraphql({ GameCards: () => ({ gameCards: [] }), RulePictures: () => ({ rulePictures: [] }) });
     render(<CardsRow target={{ ...target, id: 'azul' }} />);
     expect(await screen.findByText('Not drafted')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Review the cards for Azul/ }));
     expect(screen.getByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
-    expect(operations(spy).map((o) => o.operationName)).toEqual(['GameCards']);
+    expect(operations(spy).map((o) => o.operationName)).toEqual(['GameCards', 'RulePictures']);
   });
 });
 

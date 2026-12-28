@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SCORE_PICTURES } from '../../test-fixtures/scorePictures';
 import { scorePictures } from '../../api/_db/schema';
 import { isSafePicture } from '../../api/_lib/scorePicture';
-import { listGames, listKingdomPictures } from '../../api/_resolvers/games';
+import { listGames, listKingdomPictures, listRulePictures } from '../../api/_resolvers/games';
 import * as pads from '../data/pads';
 import { readPictures } from '../data/scorePictures';
 import { testApi } from './helpers/api';
@@ -154,6 +154,56 @@ describe("the Kingdom cards' pictures", () => {
         'query { kingdomPictures { name image } whole: kingdomPictures(whole: true) { name } }',
       );
       expect(data).toEqual({ kingdomPictures: [{ name: 'Village', image: painting }], whole: [] });
+    } finally {
+      api.close();
+    }
+  });
+});
+
+describe("the pictures of a game's pieces", () => {
+  it('are answered by name, only those asked for and safe, apart from the games', async () => {
+    const db = await testDb();
+    const row = (name: string, image: string, dark: string | null = null) => ({ name, image, dark, framed: false });
+    try {
+      await db.db
+        .insert(scorePictures)
+        .values([
+          row('rules/catan/road', painting),
+          row('rules/catan/city', painting, painting),
+          row('rules/catan/ore', painting),
+          row('rules/catan/port', 'https://example.com/port.webp'),
+          row('rules/catan/robber', painting, 'https://example.com/robber.webp'),
+          row('rules/catan/wood', svg('')),
+          row('kingdom/Village', painting),
+          row('gardens', painting),
+        ]);
+      const deps = { db: async () => db.db };
+      const names = ['catan/road', 'catan/city', 'catan/port', 'catan/robber', 'catan/wood', 'catan/none', 'gardens'];
+      expect(await listRulePictures(deps, names)).toEqual([
+        { name: 'catan/city', image: painting, dark: painting },
+        { name: 'catan/road', image: painting, dark: null },
+      ]);
+      expect((await listGames(deps, null)).scorePictures.map((p) => p.name)).toEqual(['gardens']);
+      // The first fifty names are looked up, however many are sent.
+      const many = Array.from({ length: 49 }, (_, i) => `none/${i}`);
+      expect(await listRulePictures(deps, [...many, 'catan/road', 'catan/ore'])).toEqual([
+        { name: 'catan/road', image: painting, dark: null },
+      ]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('are answered over GraphQL', async () => {
+    const api = testApi();
+    try {
+      await (
+        await api.db()
+      )
+        .insert(scorePictures)
+        .values({ name: 'rules/catan/road', image: painting, dark: null, framed: false });
+      const { data } = await api.run('query { rulePictures(names: ["catan/road"]) { name image dark } }');
+      expect(data).toEqual({ rulePictures: [{ name: 'catan/road', image: painting, dark: null }] });
     } finally {
       api.close();
     }

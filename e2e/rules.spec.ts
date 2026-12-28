@@ -454,6 +454,9 @@ test("a game's setup card follows the player filter, ticks off, and a chip opens
   // A chip opens the line's rulebook at its page.
   await card.getByRole('link', { name: 'Base game, p.11' }).first().click();
   await expect(page).toHaveURL(/\/rules\/catan\?p=4&page=11$|\/rules\/catan\?page=11$/);
+  // The page jumps there once the rulebook has loaded: a tick before that lands on whatever moved under it.
+  const cited = page.getByRole('region', { name: 'Catan rules' }).getByRole('group', { name: /^Page 11 of \d+$/ });
+  await expect(cited).toBeFocused();
 
   // Every line ticked: the steps fold into Setup done, and Show steps brings them back, all read as done.
   for (const box of await card.getByRole('checkbox').all()) await box.click();

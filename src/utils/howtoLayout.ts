@@ -71,3 +71,20 @@ export function howtoLayout(text: string): HowtoLayout {
   const [lead, rest] = opensList ? ['', lines] : [lines[0], lines.slice(1)];
   return { lead, block: blockOf(rest) };
 }
+
+/** The same layout with each of its words changed by `change`, in reading order. */
+export function changeWords({ lead, block }: HowtoLayout, change: (words: string) => string): HowtoLayout {
+  const first = change(lead);
+  if (block === null) return { lead: first, block };
+  if (block.kind === 'labels')
+    return {
+      lead: first,
+      block: { ...block, rows: block.rows.map((r) => ({ label: change(r.label), text: change(r.text) })) },
+    };
+  if (block.kind === 'table')
+    return {
+      lead: first,
+      block: { ...block, head: block.head.map((c) => change(c)), rows: block.rows.map((r) => r.map((c) => change(c))) },
+    };
+  return { lead: first, block: { ...block, items: block.items.map((i) => change(i)) } };
+}

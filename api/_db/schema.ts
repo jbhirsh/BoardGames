@@ -258,8 +258,9 @@ export const gameCards = sqliteTable(
 
 /**
  * The library of pictures the score sheets' rows show, by the name a row gives. Dominion's cards
- * are here too ("kingdom/<card>", "kingdom-card/<card>"). Only what `isSafePicture` takes is
- * answered, or `isSafeCard` for a whole card (api/_lib/scorePicture.ts).
+ * ("kingdom/<card>", "kingdom-card/<card>") and the rules' pieces ("rules/<set>/<piece>") are here
+ * too. Only what `isSafePicture` takes is answered, or `isSafeCard` for a whole card
+ * (api/_lib/scorePicture.ts).
  */
 export const scorePictures = sqliteTable('score_pictures', {
   name: text('name').primaryKey(),

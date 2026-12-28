@@ -11,6 +11,7 @@ import { TABBED } from './helpers/tabbed';
 import type { Game } from '../data/types';
 import { CollectionFixture } from './helpers/GamesFixture';
 import type { GamesData } from '../context/gamesContextValue';
+import { stubGraphql } from './helpers/graphqlFetch';
 
 // A pdf.js stand-in (PdfReader.test.tsx covers the reader): records
 // requests, fails on cue.
@@ -115,14 +116,14 @@ describe('the setup card on the rules page', () => {
     expect(switchTo('Experienced')).toHaveAttribute('aria-pressed', 'false');
     expect(switchTo('Experienced')).toHaveClass('text-text3');
     expect(switchTo('Experienced')).not.toHaveClass('bg-surface');
-    expect(boxes().some((b) => /4 Epidemic cards/.test(b.textContent ?? ''))).toBe(true);
+    expect(within(card()).getByRole('checkbox', { name: /4 Epidemic cards/ })).toBeInTheDocument();
     fireEvent.click(switchTo('Experienced'));
     expect(switchTo('Experienced')).toHaveAttribute('aria-pressed', 'true');
     expect(switchTo('Experienced')).toHaveClass('bg-surface', 'text-dark');
     expect(switchTo('New players')).toHaveAttribute('aria-pressed', 'false');
     expect(switchTo('New players')).toHaveClass('text-text3');
     expect(switchTo('New players')).not.toHaveClass('bg-surface');
-    expect(boxes().some((b) => /5 Epidemic cards/.test(b.textContent ?? ''))).toBe(true);
+    expect(within(card()).getByRole('checkbox', { name: /5 Epidemic cards/ })).toBeInTheDocument();
   });
 
   it('keeps the choice of New players or Experienced for the game', () => {
@@ -684,5 +685,37 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
     renderRules('/rules/dominion/intrigue?p=3', DOMINION);
     fireEvent.click(setupButton());
     expect(within(card()).queryByRole('button', { name: 'Use these cards' })).toBeNull();
+  });
+});
+
+describe('a setup step that names a piece', () => {
+  it('keeps its box and the piece as two buttons, and a tap on its words still ticks it', async () => {
+    const image = 'data:image/webp;base64,UklGRAAAAABXRUJQ';
+    stubGraphql({
+      RulePictures: ({ names }) => ({
+        rulePictures: (names as string[]).map((name) => ({ name, image, dark: null })),
+      }),
+    });
+    renderRules('/rules/catan?p=4');
+    fireEvent.click(setupButton());
+    // The same box before the picture is in, so a keyboard on it stays there.
+    const early = within(card()).getByRole('checkbox', { name: /robber/ });
+    early.focus();
+    const piece = await within(card()).findByText('robber', { selector: '[role="button"]' });
+    expect(early).toHaveFocus();
+    const step = piece.closest('li')!;
+    const box = within(step).getByRole('checkbox');
+    expect(box).not.toContainElement(piece);
+    expect(box).toHaveAccessibleName(expect.stringMatching(/robber/));
+    expect(box).not.toHaveAccessibleName(expect.stringMatching(/[{}]/));
+    // A step that names none is one button, words and all.
+    const plain = within(card()).getByText(/^Assemble the sea frame/);
+    expect(plain.closest('[role="checkbox"]')).not.toBeNull();
+    fireEvent.click(piece);
+    expect(screen.getByRole('dialog', { name: 'robber' })).toBeInTheDocument();
+    expect(box).not.toBeChecked();
+    fireEvent.click(piece.closest('[role="presentation"]')!);
+    expect(box).toBeChecked();
+    expect(within(step).getByRole('button', { name: /^robber/ })).toHaveClass('underline');
   });
 });

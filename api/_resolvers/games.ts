@@ -158,6 +158,9 @@ function collection(
   }));
 }
 
+/** A painting `safe` to answer, never a drawing. One edited by hand may be neither. */
+const isPainting = (image: string, safe = isSafePicture) => !image.startsWith('<') && safe(image);
+
 /** Where Dominion's pictures are in `score_pictures`: "kingdom/Village", and "kingdom-card/Village" for the whole card. */
 const KINGDOM = ['kingdom/', 'kingdom-card/'] as const;
 
@@ -174,8 +177,34 @@ export async function listKingdomPictures(
     .where(like(scorePictures.name, `${folder}%`))
     .orderBy(asc(scorePictures.name));
   return rows
-    .filter((p) => !p.image.startsWith('<') && (whole ? isSafeCard : isSafePicture)(p.image))
+    .filter((p) => isPainting(p.image, whole ? isSafeCard : isSafePicture))
     .map((p) => ({ name: p.name.slice(folder.length), image: p.image }));
+}
+
+/** What a piece's picture is named after, in `score_pictures`: "rules/catan/robber". */
+const RULES = 'rules/';
+/** The most pictures asked for at once: over twice what any game's rules name. */
+const MOST_PIECES = 50;
+
+/** The pictures of the pieces asked for (#836). */
+export async function listRulePictures(
+  deps: Pick<SuggestionsDeps, 'db'>,
+  names: readonly string[],
+): Promise<Array<{ name: string; image: string; dark: string | null }>> {
+  const db = await deps.db();
+  const rows = await db
+    .select()
+    .from(scorePictures)
+    .where(
+      inArray(
+        scorePictures.name,
+        names.slice(0, MOST_PIECES).map((n) => RULES + n),
+      ),
+    )
+    .orderBy(asc(scorePictures.name));
+  return rows
+    .filter((p) => isPainting(p.image) && (p.dark === null || isPainting(p.dark)))
+    .map((p) => ({ name: p.name.slice(RULES.length), image: p.image, dark: p.dark }));
 }
 
 export async function listGames(deps: Pick<SuggestionsDeps, 'db'>, base: BlobBase | null): Promise<GamesAnswer> {
@@ -189,7 +218,7 @@ export async function listGames(deps: Pick<SuggestionsDeps, 'db'>, base: BlobBas
     db
       .select()
       .from(scorePictures)
-      .where(and(...KINGDOM.map((folder) => notLike(scorePictures.name, `${folder}%`))))
+      .where(and(...[...KINGDOM, RULES].map((folder) => notLike(scorePictures.name, `${folder}%`))))
       .orderBy(asc(scorePictures.name)),
     db
       .select()

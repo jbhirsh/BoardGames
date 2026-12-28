@@ -20,6 +20,7 @@ export const ANON_ID = 'e2e-anon-00000001';
 import { recordCoverage } from './coverage/record.ts';
 import { GAMES_WITH_CARDS } from './cards';
 import { SUGGESTION } from './games';
+import { pieceDiscs } from './fixtures/pieceDiscs';
 
 export { SUGGESTION };
 
@@ -224,6 +225,7 @@ async function stubBackend(page: Page, baseURL: string, unexpected: string[]): P
   await stubAuth(page, '/get-session', () => null);
   await stubOperation(page, 'Games', () => GAMES_WITH_CARDS);
   await stubOperation(page, 'KingdomPictures', ({ whole }) => ({ kingdomPictures: kingdomPictures(whole === true) }));
+  await stubOperation(page, 'RulePictures', ({ names }) => ({ rulePictures: pieceDiscs(names) }));
   // A count for every id asked about, zeros included; a vote answers the
   // entry's new count.
   await stubOperation(page, 'WishlistVotes', ({ ids }) => ({

@@ -20,6 +20,7 @@ const NOT_HERS = [
   // e2e/fixtures.ts answers these, and an owner stub would hide its answer.
   'BoxArtCovers',
   'KingdomPictures',
+  'RulePictures',
   'ToolIdeas',
 ];
 
@@ -74,7 +75,7 @@ describe("the generated shots' owner stubs", () => {
 
   it('pass on what the e2e fixtures answer', async () => {
     await becomeOwner(page);
-    for (const name of ['BoxArtCovers', 'KingdomPictures', 'ToolIdeas', 'Games', 'ApprovedCards'])
+    for (const name of ['BoxArtCovers', 'KingdomPictures', 'RulePictures', 'ToolIdeas', 'Games', 'ApprovedCards'])
       expect(await ask(name), name).toBe('passed on');
   });
 

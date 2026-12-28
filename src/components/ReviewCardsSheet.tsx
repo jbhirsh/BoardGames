@@ -45,6 +45,7 @@ import { Chip, MoreEvidence, noteClass, Quote } from './CardEvidence';
 import { SetupFactsEditor, SetupFactsView } from './SetupFacts';
 import LineEditor from './LineEditor';
 import LineText from './LineText';
+import RulePieces from './RulePieces';
 import LongNotes from './LongNotes';
 import Notice from './Notice';
 import Segmented from './Segmented';
@@ -631,155 +632,161 @@ export default function ReviewCardsSheet({
       >
         {error && <Notice tone="error">{error}</Notice>}
         {status && <Notice tone="info">{status}</Notice>}
-        <div className="shrink-0 divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
-          {PARTS.map((kind) => {
-            const part = byKind.get(kind);
-            const left = unsourced.filter((u) => u.kind === kind);
-            const panel = `${id}-${kind}`;
-            const status: PartStatus =
-              part?.status === 'approved' && part.card !== null && !reaches(kind)
-                ? { tone: 'warn', mark: 'dot', text: 'Approved · not on the pad' }
-                : partStatus(kind, part, left.length, new Set(part?.tooLong.map((l) => l.line)).size);
-            const unfolded = open === kind && part !== undefined;
-            const custom = part ? customOf([part]) : null;
-            // A draft can be drafted again; an approved part is never replaced (discard it first).
-            const regenerates = part?.status === 'draft' && part.card !== null;
-            return (
-              <section key={kind} aria-label={PART_NAMES[kind]}>
-                {/* The row's own box: its buttons centre on this header, never on the part's open panel below. */}
-                <div className="relative">
-                  <button
-                    type="button"
-                    aria-expanded={unfolded}
-                    aria-controls={panel}
-                    disabled={part === undefined || editing === kind}
-                    onClick={() => setOpen(unfolded ? null : kind)}
-                    className={`flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-default`}
-                  >
-                    <span className="min-w-0 flex-1 leading-4">
-                      <span className="block text-[16px] leading-5 text-text">{PART_NAMES[kind]}</span>
-                      <StatusLine live={false} tone={status.tone} icon={status.mark ? MARKS[status.mark] : null}>
-                        {status.text}
-                      </StatusLine>
-                    </span>
-                    {/* The Regenerate pill sits left of the chevron, Generate at the row's end. An unseen copy keeps
+        <RulePieces slug={gameId} part={partSlug} shown>
+          <div className="shrink-0 divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
+            {PARTS.map((kind) => {
+              const part = byKind.get(kind);
+              const left = unsourced.filter((u) => u.kind === kind);
+              const panel = `${id}-${kind}`;
+              const status: PartStatus =
+                part?.status === 'approved' && part.card !== null && !reaches(kind)
+                  ? { tone: 'warn', mark: 'dot', text: 'Approved · not on the pad' }
+                  : partStatus(kind, part, left.length, new Set(part?.tooLong.map((l) => l.line)).size);
+              const unfolded = open === kind && part !== undefined;
+              const custom = part ? customOf([part]) : null;
+              // A draft can be drafted again; an approved part is never replaced (discard it first).
+              const regenerates = part?.status === 'draft' && part.card !== null;
+              return (
+                <section key={kind} aria-label={PART_NAMES[kind]}>
+                  {/* The row's own box: its buttons centre on this header, never on the part's open panel below. */}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      aria-expanded={unfolded}
+                      aria-controls={panel}
+                      disabled={part === undefined || editing === kind}
+                      onClick={() => setOpen(unfolded ? null : kind)}
+                      className={`flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-default`}
+                    >
+                      <span className="min-w-0 flex-1 leading-4">
+                        <span className="block text-[16px] leading-5 text-text">{PART_NAMES[kind]}</span>
+                        <StatusLine live={false} tone={status.tone} icon={status.mark ? MARKS[status.mark] : null}>
+                          {status.text}
+                        </StatusLine>
+                      </span>
+                      {/* The Regenerate pill sits left of the chevron, Generate at the row's end. An unseen copy keeps
                         words 8px clear at any text size. That keeps "Needs a custom calculator" on one line. */}
-                    {(regenerates || !part) && (
-                      <span
-                        aria-hidden="true"
-                        className={`${regenerates ? pillTightClass : pillBaseClass} invisible -ml-1`}
-                      >
-                        {sparkle}
-                        {regenerates ? 'Regenerate' : generating && drafting.includes(kind) ? 'Drafting…' : 'Generate'}
+                      {(regenerates || !part) && (
+                        <span
+                          aria-hidden="true"
+                          className={`${regenerates ? pillTightClass : pillBaseClass} invisible -ml-1`}
+                        >
+                          {sparkle}
+                          {regenerates
+                            ? 'Regenerate'
+                            : generating && drafting.includes(kind)
+                              ? 'Drafting…'
+                              : 'Generate'}
+                        </span>
+                      )}
+                      {part && <ChevronIcon open={unfolded} />}
+                    </button>
+                    {regenerates && (
+                      <span className="absolute top-1/2 right-11 -translate-y-1/2">
+                        <button
+                          type="button"
+                          className={pillTightClass}
+                          aria-label={`Regenerate ${PART_NAMES[kind]}`}
+                          disabled={locked}
+                          onClick={() => regenerate(kind)}
+                        >
+                          {sparkle}
+                          Regenerate
+                        </button>
                       </span>
                     )}
-                    {part && <ChevronIcon open={unfolded} />}
-                  </button>
-                  {regenerates && (
-                    <span className="absolute top-1/2 right-11 -translate-y-1/2">
-                      <button
-                        type="button"
-                        className={pillTightClass}
-                        aria-label={`Regenerate ${PART_NAMES[kind]}`}
-                        disabled={locked}
-                        onClick={() => regenerate(kind)}
-                      >
-                        {sparkle}
-                        Regenerate
-                      </button>
-                    </span>
-                  )}
-                  {!part && (
-                    <span className="absolute top-1/2 right-4 -translate-y-1/2">
-                      <button
-                        type="button"
-                        className={pillBaseClass}
-                        aria-label={`Generate ${PART_NAMES[kind]}`}
-                        disabled={locked}
-                        onClick={() => onGenerate(kind)}
-                      >
-                        {sparkle}
-                        {generating && drafting.includes(kind) ? 'Drafting…' : 'Generate'}
-                      </button>
-                    </span>
-                  )}
-                </div>
-                {part && (
-                  <div id={panel} hidden={!unfolded}>
-                    {body(kind, part)}
-                    {left.length > 0 && (
-                      <div className="border-t border-border px-4 py-3">
-                        <Notice tone="warning">
-                          Left out, quote not found on its page: {left.map((u) => u.text).join('; ')}
-                        </Notice>
-                      </div>
+                    {!part && (
+                      <span className="absolute top-1/2 right-4 -translate-y-1/2">
+                        <button
+                          type="button"
+                          className={pillBaseClass}
+                          aria-label={`Generate ${PART_NAMES[kind]}`}
+                          disabled={locked}
+                          onClick={() => onGenerate(kind)}
+                        >
+                          {sparkle}
+                          {generating && drafting.includes(kind) ? 'Drafting…' : 'Generate'}
+                        </button>
+                      </span>
                     )}
-                    {custom && (
-                      <div className="border-t border-border px-4 py-3">
-                        <OpenIssueLink
-                          href={customCalculatorIssueUrl(name, custom.reason, custom.sources[0]?.page)}
-                          className={`${partButtonClass} flex w-full items-center justify-center gap-2 border-border bg-transparent text-dark`}
-                        />
-                      </div>
-                    )}
-                    {editing !== kind && (
-                      <div className="flex gap-3 border-t border-border px-4 py-3">
-                        {kind !== 'calculator' && part.card ? (
-                          <div className="flex shrink-0">
+                  </div>
+                  {part && (
+                    <div id={panel} hidden={!unfolded}>
+                      {body(kind, part)}
+                      {left.length > 0 && (
+                        <div className="border-t border-border px-4 py-3">
+                          <Notice tone="warning">
+                            Left out, quote not found on its page: {left.map((u) => u.text).join('; ')}
+                          </Notice>
+                        </div>
+                      )}
+                      {custom && (
+                        <div className="border-t border-border px-4 py-3">
+                          <OpenIssueLink
+                            href={customCalculatorIssueUrl(name, custom.reason, custom.sources[0]?.page)}
+                            className={`${partButtonClass} flex w-full items-center justify-center gap-2 border-border bg-transparent text-dark`}
+                          />
+                        </div>
+                      )}
+                      {editing !== kind && (
+                        <div className="flex gap-3 border-t border-border px-4 py-3">
+                          {kind !== 'calculator' && part.card ? (
+                            <div className="flex shrink-0">
+                              <button
+                                type="button"
+                                className={`${splitLeftClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
+                                aria-label={`Discard ${SHORT[kind]}`}
+                                disabled={locked}
+                                onClick={() => discard([kind])}
+                              >
+                                <BinIcon />
+                              </button>
+                              <button
+                                type="button"
+                                className={`${splitRightClass} ${cursor} border-border bg-transparent text-dark`}
+                                aria-label={`Edit ${SHORT[kind]}`}
+                                disabled={locked}
+                                onClick={() => leave(() => startEdit(kind))}
+                              >
+                                <PencilIcon />
+                              </button>
+                            </div>
+                          ) : (
                             <button
                               type="button"
-                              className={`${splitLeftClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
+                              className={`${partButtonClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
                               aria-label={`Discard ${SHORT[kind]}`}
                               disabled={locked}
                               onClick={() => discard([kind])}
                             >
-                              <BinIcon />
+                              {kind === 'calculator' ? 'Discard' : `Discard ${SHORT[kind]}`}
                             </button>
+                          )}
+                          {part.status === 'draft' && blocked(part) && (
+                            <p className="min-w-0 flex-1 self-center text-[14px] leading-5 text-text2">
+                              Can’t be approved yet: it would drop the Choose Kingdom cards button.
+                            </p>
+                          )}
+                          {part.status === 'draft' && part.card !== null && !blocked(part) && (
                             <button
                               type="button"
-                              className={`${splitRightClass} ${cursor} border-border bg-transparent text-dark`}
-                              aria-label={`Edit ${SHORT[kind]}`}
+                              className={`${partButtonClass} ${cursor} min-w-0 flex-1 border-blue-fill bg-blue-fill text-on-fill`}
+                              aria-label={`Approve ${SHORT[kind]}`}
                               disabled={locked}
-                              onClick={() => leave(() => startEdit(kind))}
+                              onClick={() => void settle([kind], true)}
                             >
-                              <PencilIcon />
+                              Approve
                             </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            className={`${partButtonClass} ${cursor} border-danger-border bg-danger-bg text-danger-fg`}
-                            aria-label={`Discard ${SHORT[kind]}`}
-                            disabled={locked}
-                            onClick={() => discard([kind])}
-                          >
-                            {kind === 'calculator' ? 'Discard' : `Discard ${SHORT[kind]}`}
-                          </button>
-                        )}
-                        {part.status === 'draft' && blocked(part) && (
-                          <p className="min-w-0 flex-1 self-center text-[14px] leading-5 text-text2">
-                            Can’t be approved yet: it would drop the Choose Kingdom cards button.
-                          </p>
-                        )}
-                        {part.status === 'draft' && part.card !== null && !blocked(part) && (
-                          <button
-                            type="button"
-                            className={`${partButtonClass} ${cursor} min-w-0 flex-1 border-blue-fill bg-blue-fill text-on-fill`}
-                            aria-label={`Approve ${SHORT[kind]}`}
-                            disabled={locked}
-                            onClick={() => void settle([kind], true)}
-                          >
-                            Approve
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </section>
-            );
-          })}
-        </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        </RulePieces>
       </SheetFrame>
       {dialog}
     </>

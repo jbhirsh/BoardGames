@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
+import { act, render, screen, fireEvent, within, cleanup } from '@testing-library/react';
 import Popover from '../components/Popover';
 
 // Popover: a button with a floating list. Layout is stubbed and the panel's place
@@ -10,7 +10,7 @@ const sized = (innerWidth: number, innerHeight: number) => {
   vi.stubGlobal('innerHeight', innerHeight);
 };
 const buttonBox = (box: { left: number; top: number; bottom: number }) =>
-  vi.spyOn(HTMLButtonElement.prototype, 'getBoundingClientRect').mockReturnValue({
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
     ...box,
     right: box.left + 20,
     width: 20,
@@ -26,7 +26,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function setup(activate?: { onClick: () => void; expanded: boolean; controls: string }) {
+function setup(activate?: { onClick: () => void; expanded: boolean; controls: string }, inText = false) {
   const outer = vi.fn();
   const view = render(
     <div role="presentation" onClick={outer}>
@@ -37,6 +37,7 @@ function setup(activate?: { onClick: () => void; expanded: boolean; controls: st
         title="Add-ons list"
         trigger={<i>+</i>}
         activate={activate}
+        inText={inText}
       >
         <p>the body</p>
       </Popover>
@@ -44,7 +45,8 @@ function setup(activate?: { onClick: () => void; expanded: boolean; controls: st
     </div>,
   );
   const button = () => screen.getByRole('button', { name: 'Add-ons' });
-  const panel = () => document.querySelector<HTMLElement>('[id]:not([id=""])[role="group"], [role="tooltip"]');
+  const panel = () =>
+    document.querySelector<HTMLElement>('[id]:not([id=""])[role="group"], [role="tooltip"], [role="dialog"]');
   return { ...view, outer, button, panel };
 }
 
@@ -363,5 +365,116 @@ describe('a button that already does something (activate)', () => {
     expect(panel()).toBeNull();
     fireEvent.mouseEnter(button());
     expect(panel()).not.toBeNull();
+  });
+});
+
+describe('a popover on words in a sentence', () => {
+  it('stays shut under a passing pointer', () => {
+    const { button, panel } = setup(undefined, true);
+    fireEvent.mouseEnter(button());
+    expect(panel()).toBeNull();
+  });
+
+  it('closes on a tap anywhere else, which reaches nothing under it', () => {
+    const { button, panel, outer } = setup(undefined, true);
+    fireEvent.click(button());
+    const over = panel()!.previousElementSibling!;
+    expect(over).toHaveClass('fixed', 'inset-0', 'z-399');
+    // The press alone closes nothing: its click would then land on the page.
+    fireEvent.mouseDown(over);
+    expect(panel()).not.toBeNull();
+    fireEvent.click(over);
+    expect(panel()).toBeNull();
+    expect(outer).not.toHaveBeenCalled();
+    expect(over).not.toBeInTheDocument();
+  });
+
+  it('is wider, for a row of pictures, and still kept on the screen', () => {
+    sized(400, 800);
+    buttonBox({ left: 390, top: 100, bottom: 130 });
+    panelHeight(80);
+    const { button, panel } = setup(undefined, true);
+    fireEvent.click(button());
+    expect(panel()!.style.width).toBe('288px');
+    expect(panel()!.style.left).toBe('104px');
+  });
+
+  it('is opened by the keys that press a button, and no other', () => {
+    const { button, panel } = setup(undefined, true);
+    expect(button()).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(button(), { key: 'a' });
+    expect(panel()).toBeNull();
+    // Kept from the page, which Space would scroll.
+    expect(fireEvent.keyDown(button(), { key: ' ' })).toBe(false);
+    expect(panel()).not.toBeNull();
+    fireEvent.keyDown(button(), { key: 'Enter' });
+    expect(panel()).toBeNull();
+  });
+
+  it('is a dialog that takes the focus, and gives it back when it closes', () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    const { button, panel } = setup(undefined, true);
+    fireEvent.click(button());
+    const dialog = screen.getByRole('dialog', { name: 'Add-ons list' });
+    expect(dialog).toBe(panel());
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(dialog).toHaveFocus();
+    expect(dialog).toHaveAttribute('tabindex', '-1');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(button()).toHaveFocus();
+    // Neither may scroll the page, which would close the panel.
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }], [{ preventScroll: true }]]);
+    cleanup();
+    const plain = setup();
+    fireEvent.click(plain.button());
+    expect(plain.panel()).not.toHaveAttribute('aria-modal');
+    expect(plain.panel()).not.toHaveAttribute('tabindex');
+    expect(document.body).toHaveFocus();
+  });
+
+  it('closes on a Tab, which goes on from the words', () => {
+    const { button, panel } = setup(undefined, true);
+    fireEvent.click(button());
+    fireEvent.keyDown(panel()!, { key: 'a' });
+    expect(panel()).not.toBeNull();
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    // Left to the browser, which moves on from what has the focus.
+    expect(fireEvent.keyDown(panel()!, { key: 'Tab' })).toBe(true);
+    expect(panel()).toBeNull();
+    expect(button()).toHaveFocus();
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+    cleanup();
+    const plain = setup();
+    fireEvent.click(plain.button());
+    fireEvent.keyDown(plain.panel()!, { key: 'Tab' });
+    expect(plain.panel()).not.toBeNull();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('has a Close only a screen reader finds, which gives the focus back', () => {
+    const { button, panel, outer } = setup(undefined, true);
+    fireEvent.click(button());
+    const shut = screen.getByRole('button', { name: 'Close' });
+    expect(shut).toHaveClass('sr-only');
+    act(() => shut.focus());
+    expect(panel()).not.toBeNull();
+    fireEvent.click(shut);
+    expect(panel()).toBeNull();
+    expect(button()).toHaveFocus();
+    expect(outer).not.toHaveBeenCalled();
+    cleanup();
+    fireEvent.click(setup().button());
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+  });
+
+  it('closes on Escape, and covers the page only when tap-only', () => {
+    const { button, panel } = setup(undefined, true);
+    fireEvent.click(button());
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(panel()).toBeNull();
+    cleanup();
+    const plain = setup();
+    fireEvent.click(plain.button());
+    expect(plain.panel()!.previousElementSibling).toBeNull();
   });
 });

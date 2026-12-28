@@ -359,6 +359,11 @@ based on the publisher's art, so they stay out of this public repository. Every 
 shows the credit line (`src/components/CardPictures.tsx`). The owner's rows go in by a direct edit of
 the database, preview first. Deleting them takes the pictures off the site.
 
+So are the pictures of the pieces a game's rules name, as `rules/<set>/<piece>`
+("rules/catan/robber"). They are the owner's icons, kept out of this repository too.
+`rulePictures` gives a game's when its rules open. `src/data/rulePieces.ts` lists them with their
+sizes, and `src/data/ruleWords.ts` says which words open each.
+
 ### Adding or replacing a rulebook or box art
 
 Put a folder of files together:

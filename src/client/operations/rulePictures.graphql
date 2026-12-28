@@ -1,0 +1,8 @@
+# The pictures a game's rules open from its pieces' names (hooks/useRulePictures.ts).
+query RulePictures($names: [String!]!) {
+  rulePictures(names: $names) {
+    name
+    image
+    dark
+  }
+}

@@ -5,6 +5,7 @@ import type { Page, Request, Route } from '@playwright/test';
 import seed from '../test-fixtures/game-room.fixture.json' with { type: 'json' };
 import { GAMES_ANSWER } from '../e2e/games.ts';
 import { rulebookFile } from '../e2e/fixtures/files.ts';
+import { pieceDiscs } from '../e2e/fixtures/pieceDiscs.ts';
 import { SCORE_PAD_CARDS } from '../test-fixtures/scorePadCards.ts';
 import { SETUP_CARDS } from '../test-fixtures/setupCards.ts';
 import type { Setup } from './gif-types.ts';
@@ -186,6 +187,7 @@ export async function stubApi(page: Routes, origin: string, fixtures: boolean, l
     if (op?.name === 'Session') return r.fulfill(json({ data: { session: { admin: false } } }));
     if (op?.name === 'Games') return r.fulfill(json(STUB_GAMES));
     if (op?.name === 'ApprovedCards') return r.fulfill(json({ data: cardsIn(STUB_GAMES.data) }));
+    if (op?.name === 'RulePictures') return r.fulfill(json({ data: { rulePictures: pieceDiscs(op.variables.names) } }));
     if (op?.name === 'WishlistVotes') {
       const ids = Array.isArray(op.variables.ids) ? op.variables.ids : [];
       return r.fulfill(
