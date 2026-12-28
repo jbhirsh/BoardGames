@@ -36,7 +36,7 @@ const answers = fc.oneof(
 const CLEAN = [/[a-z][a-z0-9+.-]*:\/\//i, /\bwww\./i, /@/, /<\/?[a-z!]/i, /`/, /\]\(/];
 
 describe('parseIdeas, for any answer', () => {
-  it('never throws, keeps at most three ideas, each plain and within its caps', async () => {
+  it.each([1, 2])('never throws, keeps at most three ideas, each plain and within its caps (part %i)', async () => {
     await fc.assert(
       fc.property(answers, fc.array(fc.string({ maxLength: 20 }), { maxLength: 4 }), (answer, seen) => {
         const parsed = parseIdeas(answer, seen);
@@ -57,7 +57,7 @@ describe('parseIdeas, for any answer', () => {
           }
         }
       }),
-      { numRuns: 400 },
+      { numRuns: 200 },
     );
   });
 
