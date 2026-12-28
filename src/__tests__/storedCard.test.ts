@@ -172,14 +172,14 @@ describe('storedCard', () => {
     }
   });
 
-  it('keeps up to six sources on a line and refuses a seventh', () => {
+  it('keeps up to ten sources on a line and refuses an eleventh', () => {
     const rule = { id: 'r', text: 'A coin is **1** point.', outcome: null, counts: null };
     const at = (page: number) => ({ book: 1, page, quote: `Quote ${page}.` });
-    const six = [1, 2, 3, 4, 5, 6].map(at);
-    expect(storedCard('scoring', { rules: [{ ...rule, sources: six }] })).toEqual({
-      card: { rules: [{ ...rule, sources: six }] },
+    const ten = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(at);
+    expect(storedCard('scoring', { rules: [{ ...rule, sources: ten }] })).toEqual({
+      card: { rules: [{ ...rule, sources: ten }] },
     });
-    expect(storedCard('scoring', { rules: [{ ...rule, sources: [...six, at(7)] }] })).toHaveProperty('problem');
+    expect(storedCard('scoring', { rules: [{ ...rule, sources: [...ten, at(11)] }] })).toHaveProperty('problem');
   });
 
   it('reads a card stored with the older single source as a list of one', () => {

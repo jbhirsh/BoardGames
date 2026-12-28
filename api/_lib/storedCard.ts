@@ -25,7 +25,7 @@ const source = z
     message: 'a quote crosses one page break',
     path: ['endPage'],
   });
-// A line or calculator cites up to six sources, each a place in a rulebook with its words. A line the owner wrote
+// A line or calculator cites up to ten sources, each a place in a rulebook with its words. A line the owner wrote
 // (the review sheet's edit mode) has none.
 const sources = z.array(source).max(SOURCES_MAX);
 const sourced = <T extends z.ZodRawShape>(shape: T) => z.object({ ...shape, sources: sources.min(1) });

@@ -1,9 +1,9 @@
-// A card line or calculator's sources (#594), up to six. Older cards name one: `book`, `page`,
+// A card line or calculator's sources (#594), up to ten. Older cards name one: `book`, `page`,
 // `quote` (null for owner lines), or `source`. `upgradeSources` reads both, so no migration.
 // src/data/gameCards.ts mirrors it.
 
 /** The most sources one line or calculator cites. */
-export const SOURCES_MAX = 6;
+export const SOURCES_MAX = 10;
 
 const plain = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
