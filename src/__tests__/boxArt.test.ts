@@ -192,19 +192,25 @@ describe('downloadArt', () => {
     ]);
   });
 
-  it('takes a picture of exactly the limit, stated or streamed, and refuses one byte more', async () => {
-    const MB = 1024 * 1024;
-    const limit = { maxBytes: MB };
+  const MB = 1024 * 1024;
+  const limit = { maxBytes: MB };
+
+  it('takes a picture of exactly the limit, as its length says', async () => {
     const stated = fetchOf(async () => new Response(bytes(MB), { headers: { 'content-length': String(MB) } }));
-    expect(await downloadArt(URL_, stated, OPEN, limit)).toEqual(bytes(MB));
-    expect(
-      await downloadArt(
-        URL_,
-        fetchOf(async () => streamed(2, MB / 2)),
-        OPEN,
-        limit,
-      ),
-    ).toEqual(bytes(MB));
+    expect(Buffer.compare(await downloadArt(URL_, stated, OPEN, limit), bytes(MB))).toBe(0);
+  });
+
+  it('takes a streamed picture of exactly the limit', async () => {
+    const art = await downloadArt(
+      URL_,
+      fetchOf(async () => streamed(2, MB / 2)),
+      OPEN,
+      limit,
+    );
+    expect(Buffer.compare(art, bytes(MB))).toBe(0);
+  });
+
+  it('refuses a streamed picture just over the limit', async () => {
     expect(
       await failure(
         downloadArt(

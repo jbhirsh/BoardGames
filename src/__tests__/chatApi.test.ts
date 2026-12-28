@@ -461,7 +461,7 @@ describe('the rules assistant daily cap', () => {
       return { success: true };
     },
   });
-  const capped = () => chatApi({ limiter: limiter('chat', 10), dailyLimiter: limiter('chat-global', 500) });
+  const capped = (day = 500) => chatApi({ limiter: limiter('chat', 10), dailyLimiter: limiter('chat-global', day) });
 
   beforeEach(() => {
     down.clear();
@@ -470,9 +470,9 @@ describe('the rules assistant daily cap', () => {
   });
 
   it('trips after the budget is spent, across different IPs', async () => {
-    const { api, streamRulesAnswer } = capped();
-    for (let i = 0; i < 500; i++) {
-      expect((await ask(api, question, `10.0.${i >> 8}.${i & 255}`)).status).toBe(200);
+    const { api, streamRulesAnswer } = capped(20);
+    for (let i = 0; i < 20; i++) {
+      expect((await ask(api, question, `10.0.0.${i}`)).status).toBe(200);
     }
     const res = await ask(api, question, '192.168.1.1');
     expect(res.status).toBe(429);
@@ -480,7 +480,7 @@ describe('the rules assistant daily cap', () => {
       message: 'The rules assistant has reached its limit for today. The rulebook still works.',
       extensions: { code: 'DAILY_LIMIT' },
     });
-    expect(streamRulesAnswer).toHaveBeenCalledTimes(500);
+    expect(streamRulesAnswer).toHaveBeenCalledTimes(20);
   });
 
   it('still limits each IP per minute, and those refusals spend none of the daily budget', async () => {

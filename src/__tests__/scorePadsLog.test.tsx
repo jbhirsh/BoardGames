@@ -94,18 +94,18 @@ describe('who the score page saves for', () => {
     expect(log.log).not.toHaveBeenCalled();
   });
 
-  it('saves nothing for a game not in the collection, and saves one that is however few it holds', () => {
-    const ttr = SHELF.filter((g) => g.slug === 'ticket-to-ride');
-    const { unmount } = renderPage('/score/ticket-to-ride', {
+  it('saves nothing for a game not in the collection', () => {
+    renderPage('/score/ticket-to-ride', {
       shelf: SHELF.filter((g) => g.slug !== 'ticket-to-ride'),
     });
     type(/3-train routes/, '1');
     showResults();
     expect(screen.getByRole('status')).toBeInTheDocument();
     expect(log.log).not.toHaveBeenCalled();
-    unmount();
-    localStorage.clear();
-    renderPage('/score/ticket-to-ride', { shelf: ttr });
+  });
+
+  it('saves a game in the collection, however few it holds', () => {
+    renderPage('/score/ticket-to-ride', { shelf: SHELF.filter((g) => g.slug === 'ticket-to-ride') });
     type(/3-train routes/, '1');
     showResults();
     expect(log.log).toHaveBeenCalledTimes(1);
