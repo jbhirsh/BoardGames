@@ -1679,6 +1679,16 @@ group('MORE', [
     },
   },
   {
+    // A row's name tapped, for how it scores.
+    name: 'score-7-wonders-row-rules',
+    open: async (page) => {
+      await page.goto('/score/7-wonders');
+      await page.getByRole('button', { name: 'Start' }).click();
+      await page.getByRole('button', { name: 'Military, how it scores' }).click();
+      await expect(page.getByRole('dialog', { name: 'Military' })).toBeVisible();
+    },
+  },
+  {
     // Every scoring Kingdom card picked, so each row and the size of the deck shows.
     name: 'score-dominion-kingdom',
     open: async (page) => {

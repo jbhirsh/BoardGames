@@ -283,7 +283,7 @@ describe('the result', () => {
     click('See results');
     expect(winners()).toEqual(['Player 1']);
     expect(cells('Place')).toEqual(['1st', '2nd']);
-    expect(screen.getByRole('status')).toHaveTextContent('Player 1 wins.5 pts');
+    expect(screen.getByRole('status')).toHaveTextContent('Player 1 wins.5 points');
     expect(fanfare).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: 'See results' })).toBeNull();
   });
@@ -298,7 +298,7 @@ describe('the result', () => {
     fireEvent.click(square('Army', 'Player 2'));
     press('+1');
     expect(winners()).toEqual(['Player 2']);
-    expect(screen.getByRole('status')).toHaveTextContent('Player 2 wins.1 pts');
+    expect(screen.getByRole('status')).toHaveTextContent('Player 2 wins.1 point');
   });
 
   it('counts a 0 as a score, and a square emptied again as none', () => {
@@ -380,15 +380,15 @@ describe('a tie', () => {
     tie({}, ['3', '5']);
     expect(cells('Place')).toEqual(['2nd', '1st']);
     expect(
-      screen.getByText('Player 1 and Player 2 tie on 5 pts, broken on coins: Player 1 3, Player 2 5.'),
+      screen.getByText('Player 1 and Player 2 tie on 5 points, broken on coins: Player 1 3, Player 2 5.'),
     ).toBeInTheDocument();
   });
 
   it('is shared when nothing breaks it, both players winning', () => {
     tie({}, ['3', '3']);
     expect(winners()).toEqual(['Player 1', 'Player 2']);
-    expect(screen.getByRole('status')).toHaveTextContent('Player 1 and Player 2 win.5 pts');
-    expect(screen.getByText(/^Player 1 and Player 2 tie on 5 pts/)).toHaveTextContent('so they share 1st place');
+    expect(screen.getByRole('status')).toHaveTextContent('Player 1 and Player 2 win.5 points');
+    expect(screen.getByText(/^Player 1 and Player 2 tie on 5 points/)).toHaveTextContent('so they share 1st place');
   });
 
   it('has no note for a game that says nothing of ties, or before the result', () => {

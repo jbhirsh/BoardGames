@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { PadField } from '../data/pads';
-import { entered, fieldPoints, pressKey, type PadKey, type PadValues } from '../utils/pad';
+import type { RuleLine } from '../data/scoreCalculators';
+import { entered, fieldPoints, pressKey, sumText, type PadKey, type PadValues } from '../utils/pad';
+import { rowRules } from '../utils/rowRules';
 import { num, showScore } from '../utils/scoreInput';
 import PadIcon, { TrainCars } from './PadIcon';
+import RowRulesSheet from './RowRulesSheet';
 import { ScoreIcon } from './ScoreIcons';
 import ScoreKeys from './ScoreKeys';
 import { TEAM_TEXT } from './timerClasses';
@@ -39,9 +42,11 @@ const WIDEST = 6;
 const FEW = 3;
 
 /** A row's picture and its short name; a route's cars go under its name. */
-function RowName({ field, art, cover }: { field: PadField; art?: string; cover?: string }) {
+function RowName({ field, art, cover, opens }: { field: PadField; art?: string; cover?: string; opens: boolean }) {
   const name = (
-    <span className="min-w-0 text-[14px] leading-[calc(10/7)] font-medium wrap-break-word text-text">
+    <span
+      className={`min-w-0 text-[14px] leading-[calc(10/7)] font-medium wrap-break-word text-text ${opens ? 'underline decoration-text3 decoration-dotted underline-offset-4' : ''}`}
+    >
       {field.short ?? field.label}
     </span>
   );
@@ -81,6 +86,8 @@ function shown(field: PadField, seat: Seat): string | null {
 export default function ScoreTable({
   fields,
   seats,
+  unit,
+  rules,
   art,
   cover,
   open,
@@ -93,6 +100,10 @@ export default function ScoreTable({
 }: {
   fields: readonly PadField[];
   seats: readonly Seat[];
+  /** What the points are called: "VP". */
+  unit: string;
+  /** The game's Scoring Rules, which each row's name opens its own lines of. */
+  rules: { lines: readonly RuleLine[]; slug: string; part?: string };
   /** The game's cover, for the rows' crops, and the hash they were cut from. */
   art?: string;
   cover?: string;
@@ -111,6 +122,7 @@ export default function ScoreTable({
   const cell = useRef<HTMLButtonElement>(null);
   // A digit replaces what a square just opened had.
   const [fresh, setFresh] = useState(true);
+  const [about, setAbout] = useState<PadField | null>(null);
   const at = open && fields[open.row] && seats[open.seat] ? open : null;
   const field = at && fields[at.row]!;
   const seat = at && seats[at.seat]!;
@@ -179,6 +191,9 @@ export default function ScoreTable({
     e.preventDefault();
   };
 
+  const own = rowRules(fields, rules.lines);
+  /** What one is worth, for a row the rules have no line about. */
+  const worth = (f: PadField) => sumText(f, {}, unit);
   const few = seats.length <= FEW;
   const long = fields.some((f) => (f.short ?? f.label).length > LONG_NAME);
   // In ems, so larger text gets wider columns, and the sheet scrolls sideways once they don't fit.
@@ -260,12 +275,20 @@ export default function ScoreTable({
           <tbody>
             {fields.map((f, r) => (
               <tr key={f.id}>
-                <th
-                  scope="row"
-                  className={`${pinnedClass} z-1 h-11 p-0 py-1 text-left font-normal`}
-                  aria-label={f.label}
-                >
-                  <RowName field={f} art={art} cover={cover} />
+                <th scope="row" className={`${pinnedClass} z-1 h-11 p-0 text-left font-normal`} aria-label={f.label}>
+                  {own.get(f.id)!.length > 0 || worth(f) ? (
+                    <button
+                      type="button"
+                      aria-label={`${f.short ?? f.label}, how it scores`}
+                      aria-haspopup="dialog"
+                      onClick={() => setAbout(f)}
+                      className={`flex min-h-11 w-full cursor-pointer items-center rounded-control py-1 text-left ${ringClass}`}
+                    >
+                      <RowName field={f} art={art} cover={cover} opens />
+                    </button>
+                  ) : (
+                    <RowName field={f} art={art} cover={cover} opens={false} />
+                  )}
                 </th>
                 {seats.map((s, i) => {
                   const here = at?.row === r && at.seat === i;
@@ -329,6 +352,7 @@ export default function ScoreTable({
           field={field}
           player={seat.name}
           values={seat.values}
+          unit={unit}
           held={seat.holds.includes(field.id)}
           points={
             field.counted
@@ -340,6 +364,18 @@ export default function ScoreTable({
           onChoose={choose}
           onNext={onward}
           inline={inline}
+        />
+      )}
+      {about && (
+        <RowRulesSheet
+          field={about}
+          worth={worth(about)}
+          lines={own.get(about.id) ?? []}
+          slug={rules.slug}
+          part={rules.part}
+          art={art}
+          cover={cover}
+          onClose={() => setAbout(null)}
         />
       )}
     </div>

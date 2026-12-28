@@ -76,6 +76,7 @@ export default function ScoreKeys({
   field,
   player,
   values,
+  unit,
   held,
   points,
   last,
@@ -88,6 +89,8 @@ export default function ScoreKeys({
   /** Whose square it is. */
   player: string;
   values: PadValues;
+  /** What the points are called. */
+  unit: string;
   /** Whether this player holds a `holder`'s card. */
   held: boolean;
   points: number;
@@ -120,7 +123,7 @@ export default function ScoreKeys({
       <div className="mb-3 flex min-h-11 items-center gap-3">
         <span className="min-w-0 flex-1">
           <span className="block text-[16px] font-semibold text-text">{field.label}</span>
-          <span className="block text-[14px] text-text2 tabular-nums">{sumText(field, values)}</span>
+          <span className="block text-[14px] text-text2 tabular-nums">{sumText(field, values, unit)}</span>
         </span>
         <output className="text-[30px] leading-none font-bold text-text tabular-nums">{showScore(points)}</output>
       </div>

@@ -60,7 +60,18 @@ export type PictureName =
   | 'duke'
   | 'harem'
   | 'mill'
-  | 'nobles';
+  | 'nobles'
+  | 'military'
+  | 'treasury'
+  | 'wonder'
+  | 'civilian'
+  | 'commerce'
+  | 'guild'
+  | 'tablet'
+  | 'compass'
+  | 'gear'
+  | 'science-set'
+  | 'progress';
 
 export interface PadIcon {
   glyph: PadGlyph;
@@ -97,6 +108,8 @@ export interface PadField {
   label: string;
   /** Its name on the sheet, a word or two, when the label is longer. */
   short?: string;
+  /** The Scoring Rules lines about it, for a row whose name they don't use. */
+  rule?: RegExp;
   /** A line over the keys, while nothing is entered. */
   note?: string;
   input: PadInput;
@@ -138,7 +151,7 @@ export interface PadSpec {
   ties?: readonly PadTie[];
   /** The hash in the cover's file name that the fields' crops were cut from. */
   cover?: string;
-  /** What the points are called; "pts" when absent. */
+  /** What the points are called: "VP", or "$", which goes before the number. Read from the rules when absent. */
   unit?: string;
 }
 
@@ -193,28 +206,28 @@ export const AZUL: CodedPadSpec = {
       'track',
       'Score track',
       { glyph: 'tile', tint: 'red', crop: [0.405, 0.005, 0.19] },
-      { short: 'Track', note: 'Points before the end bonuses' },
+      { short: 'Track', note: 'Points before the end bonuses', rule: /wall tile|floor line|moved to your wall/ },
     ),
     count(
       'rows',
       'Full rows',
       2,
       { glyph: 'rows', tint: 'blue', crop: [0.205, 0.005, 0.19] },
-      { short: 'Rows', max: 5 },
+      { short: 'Rows', max: 5, rule: /complete horizontal line of/ },
     ),
     count(
       'columns',
       'Full columns',
       7,
       { glyph: 'columns', tint: 'blue', crop: [0.205, 0.805, 0.19] },
-      { short: 'Columns', max: 5 },
+      { short: 'Columns', max: 5, rule: /complete vertical line/ },
     ),
     count(
       'colors',
       'Full colors',
       10,
       { glyph: 'colors', tint: 'orange', crop: [0.005, 0.005, 0.19] },
-      { short: 'Colors', max: 5 },
+      { short: 'Colors', max: 5, rule: /each such color/ },
     ),
   ],
   // Azul breaks a tie on complete rows.
@@ -232,22 +245,28 @@ export const ARKHAM: CodedPadSpec = {
       'doom',
       'Doom value',
       { glyph: 'skull', tint: 'green', crop: [0.36, 0.27, 0.26] },
-      { short: 'Doom', note: "Ancient One's highest" },
+      { short: 'Doom', note: "Ancient One's highest", rule: /base score/ },
     ),
-    rated('terror', 'Terror value', -1, { glyph: 'skull', tint: 'red', crop: [0.72, 0.1, 0.2] }, { short: 'Terror' }),
+    rated(
+      'terror',
+      'Terror value',
+      -1,
+      { glyph: 'skull', tint: 'red', crop: [0.72, 0.1, 0.2] },
+      { short: 'Terror', rule: /base score/ },
+    ),
     rated(
       'gates',
       'Unspent gate trophies',
       1,
       { glyph: 'star', tint: 'purple', crop: [0.4, 0.52, 0.18] },
-      { short: 'Gates' },
+      { short: 'Gates', rule: /each unspent gate/ },
     ),
     rated(
       'monsters',
       'Unspent monster trophies',
       1,
       { glyph: 'skull', tint: 'gray', crop: [0.68, 0.64, 0.24] },
-      { short: 'Monsters' },
+      { short: 'Monsters', rule: /every 3 unspent monster/ },
       3,
     ),
     rated(
@@ -269,26 +288,45 @@ export const ARKHAM: CodedPadSpec = {
   ],
 };
 
+/** 7 Wonders' card colors and symbols, which 7 Wonders Duel shares. */
+const WONDERS_ICONS = {
+  military: { glyph: 'military', tint: 'red', picture: 'military' },
+  treasury: { glyph: 'treasury', tint: 'gold', picture: 'treasury' },
+  wonder: { glyph: 'wonder', tint: 'orange', picture: 'wonder' },
+  civilian: { glyph: 'civilian', tint: 'blue', picture: 'civilian' },
+  commercial: { glyph: 'commercial', tint: 'gold', picture: 'commerce' },
+  guilds: { glyph: 'guilds', tint: 'purple', picture: 'guild' },
+  tablets: { glyph: 'tablets', tint: 'green', picture: 'tablet' },
+  compasses: { glyph: 'compasses', tint: 'green', picture: 'compass' },
+  gears: { glyph: 'gears', tint: 'green', picture: 'gear' },
+  sets: { glyph: 'science', tint: 'green', picture: 'science-set' },
+  progress: { glyph: 'science', tint: 'gray', picture: 'progress' },
+} as const satisfies Record<string, PadIcon>;
+
 export const DUEL: CodedPadSpec = {
   name: '7 Wonders Duel',
   seats: { min: 2, max: 2 },
   sides: 'players',
   best: 'high',
-  cover: '673eb7905a7b',
+  unit: 'VP',
   fields: [
-    typed(
-      'military',
-      'Military',
-      { glyph: 'military', tint: 'red', crop: [0.22, 0.54, 0.18] },
-      { note: '0, 2, 5 or 10' },
-    ),
-    typed('civilian', 'Civilian (Blue)', { glyph: 'civilian', tint: 'blue' }, { short: 'Civilian' }),
-    typed('science', 'Science (Green)', { glyph: 'science', tint: 'green' }, { short: 'Science' }),
-    typed('commercial', 'Commercial (Yellow)', { glyph: 'commercial', tint: 'gold' }, { short: 'Commerce' }),
-    typed('guilds', 'Guilds (Purple)', { glyph: 'guilds', tint: 'purple' }, { short: 'Guilds' }),
-    typed('wonders', 'Wonders', { glyph: 'wonder', tint: 'orange', crop: [0.7, 0.21, 0.24] }),
-    typed('progress', 'Progress tokens', { glyph: 'science', tint: 'gray' }, { short: 'Progress' }),
-    rated('coins', 'Coins', 1, { glyph: 'treasury', tint: 'gold' }, undefined, 3),
+    typed('military', 'Military', WONDERS_ICONS.military, {
+      note: '0, 2, 5 or 10 VP',
+      rule: /military victory points/,
+    }),
+    typed('civilian', 'Civilian (Blue)', WONDERS_ICONS.civilian, { short: 'Civilian', rule: /blue Civilian/ }),
+    typed('science', 'Science (Green)', WONDERS_ICONS.sets, { short: 'Science', rule: /green Scientific/ }),
+    typed('commercial', 'Commercial (Yellow)', WONDERS_ICONS.commercial, {
+      short: 'Commerce',
+      rule: /yellow Commercial/,
+    }),
+    typed('guilds', 'Guilds (Purple)', WONDERS_ICONS.guilds, { short: 'Guilds', rule: /Guild/ }),
+    typed('wonders', 'Wonders', WONDERS_ICONS.wonder, { rule: /from your Wonders/ }),
+    typed('progress', 'Progress tokens', WONDERS_ICONS.progress, {
+      short: 'Progress',
+      rule: /from your Progress|Agriculture|Mathematics/,
+    }),
+    rated('coins', 'Coins', 1, WONDERS_ICONS.treasury, { rule: /set of 3 coins in your/ }, 3),
   ],
   // Blue points break a tie.
   ties: [{ id: 'civilian' }],
@@ -305,7 +343,7 @@ export const TACO_VS_BURRITO: CodedPadSpec = {
       'meal',
       'Meal points',
       { glyph: 'food', tint: 'orange', crop: [0.13, 0.68, 0.26] },
-      { short: 'Meal', note: 'After Hot Sauce Boss and Tummy Aches' },
+      { short: 'Meal', note: 'After Hot Sauce Boss and Tummy Aches', rule: /meal/ },
     ),
   ],
 };
@@ -317,7 +355,8 @@ const symbol = (id: 'tablets' | 'compasses' | 'gears', label: string, short = la
   short,
   input: 'number',
   points: { each: 1, squared: true },
-  icon: { glyph: id, tint: 'green' },
+  icon: WONDERS_ICONS[id],
+  rule: /symbols score their|more identical/,
 });
 
 export const SEVEN_WONDERS: CodedPadSpec = {
@@ -327,12 +366,15 @@ export const SEVEN_WONDERS: CodedPadSpec = {
   best: 'high',
   unit: 'VP',
   fields: [
-    typed('military', 'Military', { glyph: 'military', tint: 'red' }, { negative: true }),
-    rated('coins', 'Treasury', 1, { glyph: 'treasury', tint: 'gold' }, { note: '1 for every 3 coins' }, 3),
-    typed('wonder', 'Wonder', { glyph: 'wonder', tint: 'orange' }),
-    typed('civilian', 'Civilian (Blue)', { glyph: 'civilian', tint: 'blue' }, { short: 'Civilian' }),
-    typed('commercial', 'Commercial (Yellow)', { glyph: 'commercial', tint: 'gold' }, { short: 'Commerce' }),
-    typed('guilds', 'Guilds (Purple)', { glyph: 'guilds', tint: 'purple' }, { short: 'Guilds' }),
+    typed('military', 'Military', WONDERS_ICONS.military, { negative: true, rule: /shield|^Military/ }),
+    rated('coins', 'Treasury', 1, WONDERS_ICONS.treasury, { note: '1 VP for every 3 coins', rule: /^\**Treasury/ }, 3),
+    typed('wonder', 'Wonder', WONDERS_ICONS.wonder, { rule: /^Wonder|Wonder boards/ }),
+    typed('civilian', 'Civilian (Blue)', WONDERS_ICONS.civilian, { short: 'Civilian', rule: /^Civilian/ }),
+    typed('commercial', 'Commercial (Yellow)', WONDERS_ICONS.commercial, {
+      short: 'Commerce',
+      rule: /Commercial|Age III yellow/,
+    }),
+    typed('guilds', 'Guilds (Purple)', WONDERS_ICONS.guilds, { short: 'Guilds', rule: /Guilds?( \(purple\))?:/ }),
     symbol('tablets', 'Tablets'),
     symbol('compasses', 'Compasses', 'Compass'),
     symbol('gears', 'Gears'),
@@ -343,7 +385,8 @@ export const SEVEN_WONDERS: CodedPadSpec = {
       input: 'set',
       points: { each: 7 },
       set: ['tablets', 'compasses', 'gears'],
-      icon: { glyph: 'science', tint: 'green' },
+      icon: WONDERS_ICONS.sets,
+      rule: /3 different symbols/,
     },
   ],
   ties: [{ id: 'coins', by: 'entered', label: 'coins' }],
@@ -369,6 +412,7 @@ const longestPath = (when: 'usa' | 'europe', label: string, short: string): PadF
   input: 'tick',
   points: { each: 10 },
   note: 'Everyone tied scores it',
+  rule: /longest|continuous path|path counts/i,
   icon: { glyph: 'road', tint: 'gold', picture: 'longest-path' },
   when,
 });
@@ -391,6 +435,7 @@ export const TICKET_TO_RIDE: CodedPadSpec = {
         points: { each },
         max: 99,
         cars,
+        rule: /^Score a route|Route Scoring Table|^A route of/,
         ...(when && { when }),
       };
     }),
@@ -400,6 +445,7 @@ export const TICKET_TO_RIDE: CodedPadSpec = {
       short: 'Tickets',
       note: '+ made, \u2212 missed',
       input: 'tickets',
+      rule: /check each Destination|, subtract/,
       icon: { glyph: 'star', tint: 'green', picture: 'ticket-made' },
     },
     longestPath('usa', 'Longest Continuous Path', 'Longest'),
@@ -414,6 +460,7 @@ export const TICKET_TO_RIDE: CodedPadSpec = {
         short: 'Stations',
         max: 3,
         start: '3',
+        rule: /Train Station|Station you/,
         when: 'europe',
       },
     ),
@@ -434,7 +481,6 @@ const card = (id: string, label: string, points: PadPoints, picture: PictureName
   input: 'count',
   points,
   max: 99,
-  note: `${points.each} VP each`.replace('-', '\u2212'),
   icon: { glyph: 'cards', tint: 'green', picture },
   ...extras,
 });
@@ -454,9 +500,9 @@ export const DOMINION: CodedPadSpec = {
     card('curses', 'Curses', { each: -1 }, 'curse'),
     card('gardens', 'Gardens', { each: 1, per: 10, of: 'deck' }, 'gardens', {
       when: 'gardens',
-      note: '1 for every 10 cards in your deck',
+      note: '1 VP for every 10 cards in your deck',
     }),
-    card('duke', 'Duke', { each: 1, of: 'duchies' }, 'duke', { when: 'duke', note: '1 for every Duchy' }),
+    card('duke', 'Duke', { each: 1, of: 'duchies' }, 'duke', { when: 'duke', note: '1 VP for every Duchy' }),
     // Prints as Farm since 2023.
     card('harem', 'Harem (Farm)', { each: 2 }, 'harem', { when: 'harem', short: 'Harem' }),
     card('mill', 'Mill', { each: 1 }, 'mill', { when: 'mill' }),
@@ -467,6 +513,7 @@ export const DOMINION: CodedPadSpec = {
       label: 'Cards in your deck',
       short: 'Deck',
       note: 'For Gardens',
+      rule: /Gardens/,
       input: 'number',
       points: { each: 0 },
       max: 999,
@@ -704,6 +751,59 @@ const SHEET_ICONS: Readonly<Record<string, { cover?: string; icons: Readonly<Rec
   'card-deck.go-fish': { icons: { Books: { glyph: 'cards', tint: 'blue' } } },
 };
 
+/** The Scoring Rules lines about a stored sheet's row, by its label, where its own words don't find them (utils/rowRules.ts). */
+const SHEET_RULES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
+  suspicion: {
+    'Complete gem sets': /complete set of/,
+    'Remaining single gems': /single gem/,
+    'Identities guessed correctly': /correctly identify/,
+  },
+  'ark-nova': { 'Appeal after final scoring': /^Victory Points are your|gain conservation points or appeal/ },
+  cascadia: {
+    ...Object.fromEntries(
+      ['mountain', 'forest', 'prairie', 'wetland', 'river'].map((h) => [
+        `Largest ${h} corridor (tiles)`,
+        /score each habitat type|same habitat corridor/,
+      ]),
+    ),
+    'Habitat majority bonus points': /largest corridor|with a group size/,
+  },
+  container: {
+    'Cash in hand before final scoring': /^Cash you/,
+    'Island containers value (after discard)': /Container Island|two-value|card sets/,
+  },
+  'clank-catacombs': {
+    'Artifact value': /value of your Artifact/,
+    'Other tokens': /Monkey Idol is|Crown is|Chalice|Backpack|Dragon Egg/,
+  },
+  everdell: { 'Card base points': /base point value/, 'Purple Prosperity bonuses': /^Purple Prosperity/ },
+  'forest-shuffle': {
+    Trees: /^Each (Linden|Beech scores|Oak)|^Horse/,
+    'Top and bottom dwellers': /visible/,
+    'Left and right dwellers': /visible/,
+  },
+  harmonies: { 'Water: river (A) or islands (B)': /water:|River length/ },
+  seti: {
+    'Points on the scoring track': /immediately scores|, immediately|gives 5 points|gives that moon/,
+    'Gold scoring tiles': /gold milestone|each gold scoring tile/,
+  },
+  'terraforming-mars': {
+    'Awards, 1st place': /funded award|Awards:|tied for 1st/,
+    'Awards, 2nd place': /[Ss]econd place|Awards:|2nd place/,
+    'Your greenery tiles': /your greenery tiles/,
+    'Greeneries next to your cities': /your city tiles/,
+  },
+  'the-castles-of-burgundy': {
+    'Victory point track (with 100 / 200 tile)': /immediately scores? |phase bonus|Selling goods/,
+    'Unsold goods tiles': /each unsold goods/,
+    'Yellow tile end-game points': /yellow.* end of the game|point-bearing/,
+  },
+  wyrmspan: { 'Tucked cards': /^Each tucked/ },
+};
+
+/** What a stored sheet's points are called, where its rules mostly count something else. */
+const SHEET_UNITS: Readonly<Record<string, string>> = { 'ark-nova': 'VP', 'card-deck.go-fish': 'books' };
+
 /** What a stored score sheet card says of its rows (data/gameCards.ts, which imports this way round). */
 interface SheetCardRows {
   direction: 'high' | 'low';
@@ -721,9 +821,11 @@ export function specFromSheet(card: SheetCardRows, key: string): PadSpec {
   return {
     sides: 'players',
     best: card.direction,
+    ...(SHEET_UNITS[key] && { unit: SHEET_UNITS[key] }),
     ...(own?.cover === undefined ? {} : { cover: own.cover }),
     fields: card.categories.map((c) => {
       const icon = own?.icons[c.label];
+      const rule = SHEET_RULES[key]?.[c.label];
       const points = c.rate ? { each: c.rate.points, per: c.rate.count } : c.held === null ? null : { each: c.held };
       return {
         id: c.id,
@@ -731,6 +833,7 @@ export function specFromSheet(card: SheetCardRows, key: string): PadSpec {
         input: c.held === null ? 'number' : 'holder',
         ...(points ? { points } : {}),
         ...(icon ? { icon } : {}),
+        ...(rule ? { rule } : {}),
       };
     }),
   };

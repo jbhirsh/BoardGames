@@ -22,6 +22,17 @@ import duke from '../assets/score-icons/duke.webp';
 import harem from '../assets/score-icons/harem.webp';
 import mill from '../assets/score-icons/mill.webp';
 import nobles from '../assets/score-icons/nobles.webp';
+import military from '../assets/score-icons/military.svg';
+import treasury from '../assets/score-icons/treasury.svg';
+import wonder from '../assets/score-icons/wonder.svg';
+import civilian from '../assets/score-icons/civilian.svg';
+import commerce from '../assets/score-icons/commerce.svg';
+import guild from '../assets/score-icons/guild.svg';
+import tablet from '../assets/score-icons/tablet.svg';
+import compass from '../assets/score-icons/compass.svg';
+import gear from '../assets/score-icons/gear.svg';
+import scienceSet from '../assets/score-icons/science-set.svg';
+import progress from '../assets/score-icons/progress.svg';
 import type { PictureName } from '../data/pads';
 
 interface Picture {
@@ -52,4 +63,15 @@ export const PICTURES: Readonly<Record<PictureName, Picture>> = {
   harem: { src: harem, framed: true },
   mill: { src: mill, framed: true },
   nobles: { src: nobles, framed: true },
+  military: { src: military },
+  treasury: { src: treasury },
+  wonder: { src: wonder },
+  civilian: { src: civilian },
+  commerce: { src: commerce },
+  guild: { src: guild },
+  tablet: { src: tablet },
+  compass: { src: compass },
+  gear: { src: gear },
+  'science-set': { src: scienceSet },
+  progress: { src: progress },
 };

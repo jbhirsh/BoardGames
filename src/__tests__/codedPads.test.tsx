@@ -123,6 +123,13 @@ describe('a row’s icon', () => {
   });
 });
 
+describe('7 Wonders', () => {
+  it('has a picture on every row', () => {
+    show('/score/7-wonders');
+    expect(Object.keys(pictures())).toEqual(SEVEN_WONDERS.fields.map((f) => f.label));
+  });
+});
+
 describe('Ticket to Ride', () => {
   const US = ['1', '2', '3', '4', '5', '6'];
   const EUROPE = ['1', '2', '3', '4', '6', '8'];
@@ -232,6 +239,24 @@ describe('Dominion', () => {
       Nobles: 'nobles',
     });
     expect(DOMINION.fields.at(-1)!.id).toBe('deck');
+  });
+
+  it('opens a card’s own rule from its name, in the book it is in', () => {
+    pickKingdom('Duke');
+    show('/score/dominion');
+    const page = (label: string) => {
+      click(`${label}, how it scores`);
+      const rules = screen.getByRole('dialog', { name: label });
+      const [link] = within(rules).getAllByRole('link');
+      const seen = [rules.querySelector('li')!.textContent, link!.getAttribute('href')];
+      click(`Close ${label}`);
+      return seen;
+    };
+    expect(page('Estates')).toEqual([
+      expect.stringContaining('Each Estate is worth 1 victory point.'),
+      expect.not.stringContaining('intrigue'),
+    ]);
+    expect(page('Duke')).toEqual([expect.stringContaining('for every Duchy'), expect.stringContaining('intrigue')]);
   });
 
   it('says a tie may go to a player with fewer turns', () => {

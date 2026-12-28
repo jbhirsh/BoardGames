@@ -520,7 +520,7 @@ test('a score sheet card: a row a category, a rate worked out, and the winner cr
   await fill(page, 'Eggs', '4');
   // Five unused food at two a point: two points.
   await fill(page, 'Unused food', '5');
-  await expect(page.getByRole('group', { name: 'Unused food, Player 1' })).toContainText('5 ÷ 2');
+  await expect(page.getByRole('group', { name: 'Unused food, Player 1' })).toContainText('5 ÷ 2 × 1 point');
   await expect(square(page, 'Unused food')).toHaveText('2');
   await expect(totals(page)).toHaveText(['6', '0']);
   await showResults(page);

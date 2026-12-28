@@ -51,17 +51,36 @@ export function padTotals(
   return { points, total: points.reduce((a, b) => a + b, 0) };
 }
 
-/** What a player's square says of its own points: "3 × 4", "21 + 8 − 9". What one is worth while it's empty. */
-export function sumText(field: PadField, values: PadValues): string {
+/** What a game calls its points, when its pad doesn't say: what its rules mention most. */
+export function unitIn(lines: readonly { text: string }[]): string {
+  const text = lines.map((l) => l.text).join('\n');
+  const times = (word: RegExp) => text.match(word)?.length ?? 0;
+  const vp = times(/\bVPs?\b|victory points?\b/gi);
+  const points = times(/\bpoints?\b/gi) - times(/victory points?\b/gi);
+  const money = times(/\$\d/g);
+  if (money > vp + points) return '$';
+  return vp > points ? 'VP' : 'points';
+}
+
+/** A number with its unit: "1 VP", "\u22121 point", "$3". */
+export function amount(n: number, unit: string): string {
+  if (unit === '$') return `${n < 0 ? '\u2212' : ''}$${Math.abs(n)}`;
+  return `${showScore(n)} ${Math.abs(n) === 1 ? unit.replace(/s$/, '') : unit}`;
+}
+
+/** What a player's square says of its own points: "3 × 4 VP", "21 + 8 − 9 points". What one is worth while it's empty. */
+export function sumText(field: PadField, values: PadValues, unit: string): string {
   const { input, points, note = '' } = field;
   const text = entered(field, values);
   if (input === 'tickets') {
     const tickets = ticketsIn(text);
     if (!tickets.length) return note;
-    return tickets
+    const sum = tickets
       .map((t, i) => `${t.made ? (i ? '+ ' : '') : i ? '\u2212 ' : '\u2212'}${t.points}`)
       .join(' ')
       .trim();
+    // A sign just typed waits for its ticket.
+    return /\d$/.test(sum) ? `${sum} ${unit}` : sum;
   }
   if (!points || field.counted || input === 'tick' || input === 'holder') return note;
   const { each, per = 1, of, squared } = points;
@@ -69,12 +88,11 @@ export function sumText(field: PadField, values: PadValues): string {
   if (n === 0) {
     if (note) return note;
     if (squared) return 'Worth its count, squared';
-    return per === 1 ? `${showScore(each)} each` : `${showScore(each)} for every ${per}`;
+    return `${amount(each, unit)} ${per === 1 ? 'each' : `for every ${per}`}`;
   }
-  if (squared) return `${n} × ${n}`;
-  if (of) return `${n} × ${worthOf(points, values)}`;
-  if (per === 1) return `${n} × ${showScore(each)}`;
-  return `${n} ÷ ${per}${each === 1 ? '' : ` × ${showScore(each)}`}`;
+  if (squared) return `${n} × ${amount(n, unit)}`;
+  if (of) return `${n} × ${amount(worthOf(points, values), unit)}`;
+  return `${n}${per === 1 ? '' : ` ÷ ${per}`} × ${amount(each, unit)}`;
 }
 
 /** Each player's place: total first (lowest first where `best` is low), then the tie-breaks. */

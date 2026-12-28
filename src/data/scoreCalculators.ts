@@ -46,6 +46,8 @@ export interface RuleLine extends Cites {
   text: string;
   /** How this line ends the game; absent if not an ending. */
   outcome?: 'win' | 'lose' | 'neither' | null;
+  /** The game inside this one whose rulebook its page is in, when not the page's own. */
+  part?: string;
 }
 
 /** What a team's total is called, from `from` up: Poetry for Neanderthals' ratings (p. 2). */

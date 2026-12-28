@@ -8,8 +8,7 @@ import { useNewPlay } from '../hooks/useSaveToLog';
 import { useScoringLines } from '../hooks/useScoringLines';
 import { useCelebrateOnMount } from '../hooks/useWin';
 import { KINGDOM_LIST } from '../utils/kingdomCards';
-import { fieldsFor, padPlaces, padTies, padTotals } from '../utils/pad';
-import { showScore } from '../utils/scoreInput';
+import { amount, fieldsFor, padPlaces, padTies, padTotals, unitIn } from '../utils/pad';
 import { ordinal, tieNotes } from '../utils/standings';
 import { useConfirm } from './ConfirmSheet';
 import PlayersSetup from './PlayersSetup';
@@ -37,7 +36,7 @@ function Won({ seats, unit }: { seats: readonly Seat[]; unit: string }) {
       <WinBanner
         celebrate={useCelebrateOnMount(true)}
         headline={`${winners.map((s) => s.name).join(' and ')} ${winners.length > 1 ? 'win' : 'wins'}.`}
-        detail={`${showScore(winners[0]!.total)} ${unit}`}
+        detail={amount(winners[0]!.total, unit)}
         result={seats.map((s) => ({ name: s.name, score: s.total, won: s.won === true }))}
       />
     </div>
@@ -82,6 +81,15 @@ export default function EndPad({
   const mapLines = useScoringLines(slug, mapPart);
   const lines = (mapPart ? mapLines : ruleLines)(Math.min(Math.max(game.players.length, seats.min), seats.max));
   const rules = { lines, slug, part: mapPart ?? part };
+  // Intrigue's scoring cards are on Dominion's sheet, and their rules in its own book.
+  const intrigue = useScoringLines(slug, 'intrigue')(null);
+  const rowLines =
+    spec.options === 'kingdom'
+      ? [
+          ...lines,
+          ...intrigue.filter((l) => !lines.some((b) => b.text === l.text)).map((l) => ({ ...l, part: 'intrigue' })),
+        ]
+      : lines;
 
   if (!game.started)
     return (
@@ -101,7 +109,7 @@ export default function EndPad({
     );
 
   const fields = fieldsFor(spec, options);
-  const unit = spec.unit ?? 'pts';
+  const unit = spec.unit ?? unitIn(lines);
   const players = game.players.map((p, i) => ({
     id: p.id,
     name: p.name.trim() || `Player ${i + 1}`,
@@ -123,7 +131,7 @@ export default function EndPad({
     ended && spec.tied
       ? tieNotes(
           players.map((p) => p.name),
-          totals.map((t) => `${showScore(t)} ${unit}`),
+          totals.map((t) => amount(t, unit)),
           totals,
           ties,
           spec.tied,
@@ -150,6 +158,8 @@ export default function EndPad({
       <ScoreTable
         fields={fields}
         seats={table}
+        unit={unit}
+        rules={{ ...rules, lines: rowLines }}
         art={art}
         cover={spec.cover}
         open={open}
