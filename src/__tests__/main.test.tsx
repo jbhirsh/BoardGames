@@ -91,6 +91,8 @@ vi.mock('../lazyPages', () => ({
   PollPage: stand('PollPage'),
   WishPage: stand('WishPage'),
   PlaysPage: stand('PlaysPage'),
+  PlayStatsPage: stand('PlayStatsPage'),
+  DustyShelfPage: stand('DustyShelfPage'),
 }));
 
 /** Loads main.tsx afresh at `path`, rendering into a new #root. */
@@ -135,6 +137,8 @@ describe('the routes', () => {
     ['/deny', 'EmailedDecisionPage'],
     ['/poll/0123456789abcdef', 'PollPage'],
     ['/plays', 'PlaysPage'],
+    ['/stats', 'PlayStatsPage'],
+    ['/shelf', 'DustyShelfPage'],
   ])('%s shows %s, inside the layout', async (path, page) => {
     await open(path);
     expect(await heading()).toHaveTextContent(page);
@@ -206,6 +210,8 @@ describe("a page's loading header", () => {
     ['/deny', 'Deny'],
     ['/poll/0123456789abcdef', 'Game night'],
     ['/plays', 'Plays'],
+    ['/stats', 'Play stats'],
+    ['/shelf', 'The dusty shelf'],
   ])('%s shows the header of %s while its code loads', async (path, title) => {
     await open(path);
     expect(await header()).toHaveTextContent(title);
@@ -228,6 +234,9 @@ describe("a page's frame", () => {
     ['/sign-in', '/'],
     ['/approve', '/'],
     ['/poll/0123456789abcdef', '/'],
+    ['/plays', '/'],
+    ['/stats', '/plays'],
+    ['/shelf', '/'],
   ])('%s keeps one Back link from its loading header to the page', async (path, href) => {
     let arrive!: () => void;
     state.loading = new Promise<void>((resolve) => (arrive = resolve));

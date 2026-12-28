@@ -1,20 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../context/useAuth';
 import { useGames } from '../context/useGames';
 import { usePlayLog } from '../context/usePlayLog';
-import { loadPlays } from '../client/playsApi';
-import {
-  byMonth,
-  lostTogether,
-  playDay,
-  playsCount,
-  winnersFirst,
-  withPending,
-  type ShownPlay,
-} from '../utils/playLog';
+import { usePlays } from '../hooks/usePlays';
+import { byMonth, lostTogether, playDay, playsCount, winnersFirst, type ShownPlay } from '../utils/playLog';
 import { playGameOf, playGames, type PlayGame } from '../utils/playGames';
-import { idOf, localDay, waitingFor, type QueueItem } from '../utils/playQueue';
+import { idOf, localDay, waitingFor } from '../utils/playQueue';
 import type { PlayStatus } from '../context/playLogValue';
 import LogPlayFlow from './LogPlayFlow';
 import LogPlaySheet from './LogPlaySheet';
@@ -22,19 +14,13 @@ import NotFoundPage from './NotFoundPage';
 import Notice, { type NoticeTone } from './Notice';
 import RouteFallback from './RouteFallback';
 import { ScoreIcon } from './ScoreIcons';
-import { ArrowRightSmallIcon, CalendarLineIcon } from './PlayLogIcons';
+import { ArrowRightSmallIcon, CalendarLineIcon, ShelvedIcon, PodiumIcon } from './PlayLogIcons';
 import { ClockIcon, PlusIcon } from './Icons';
 import { linesClass, tapTargetClass } from './sharedClasses';
 import { playCaptionClass } from './playLogClasses';
 
 /** What the page has open over it: Log a play (for one of `games`), or a play's sheet. */
 type Open = { kind: 'log'; games: readonly PlayGame[] } | { kind: 'edit'; game: PlayGame; play: ShownPlay };
-
-/** The server's plays as one answer brought them, and the queue as it stood when that answer was asked for. */
-interface Answer {
-  plays: ShownPlay[];
-  pending: readonly QueueItem[];
-}
 
 /**
  * What to say of unsaved plays: a never-accepted one, else the most
@@ -56,6 +42,10 @@ function queueNote(waiting: (PlayStatus | undefined)[], lost: (PlayStatus | unde
 const logButtonClass = `ml-auto inline-flex h-8 flex-none cursor-pointer items-center gap-2 rounded-full border border-border2 bg-transparent px-3.5 text-[14px] text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-bg3 [&_svg]:size-4 ${tapTargetClass}`;
 
 const chipClass = `inline-flex h-8 cursor-pointer items-center gap-1.5 self-start rounded-full border border-blue/30 bg-blue-bg px-3 text-[14px] text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-blue-bg2 ${tapTargetClass}`;
+
+/** A way to what the log adds up to: the stats page, the dusty shelf. */
+const moreClass =
+  'flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-[14px] font-semibold text-blue shadow-(--shadow-sm) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-bg2';
 
 /** The months: lines on phones, up to four tiles across wider (#645). */
 const tilesClass =
@@ -105,38 +95,16 @@ export default function PlaysPage() {
   const { admin, loaded } = useAuth();
   const { collection } = useGames();
   const log = usePlayLog();
+  const { pending } = log;
   const [params, setParams] = useSearchParams();
   const gameId = params.get('game');
-  const [answer, setAnswer] = useState<Answer | null>(null);
+  const { plays: all, answered, error, retry } = usePlays(admin);
   const navigate = useNavigate();
   // The plays this visit saved, edited or deleted, to say so if one never reaches the log.
   const [queued, setQueued] = useState<readonly string[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  // A fresh object at each Try again, which the list's effect asks again for.
-  const [asks, setAsks] = useState({});
   const [open, setOpen] = useState<Open | null>(null);
   const [today] = useState(() => localDay(new Date()));
 
-  // Asked again as the queue moves (a save, edit or delete has gone), and at Try again.
-  const { pending } = log;
-  useEffect(() => {
-    if (!admin) return;
-    const abort = new AbortController();
-    void loadPlays(abort.signal).then((result) => {
-      if (abort.signal.aborted) return;
-      if (result.ok) {
-        setAnswer({ plays: result.data, pending });
-        setError(null);
-      } else setError(result.error);
-    });
-    return () => abort.abort();
-  }, [admin, pending, asks]);
-
-  // Over the answer: items waiting when asked (kept until the next answer), then unsent ones.
-  const all = useMemo(
-    () => withPending(answer?.plays ?? [], [...(answer?.pending ?? []), ...pending]),
-    [answer, pending],
-  );
   const games = playGames(collection);
 
   if (!loaded) return <RouteFallback title="Plays" desc="" art={false} />;
@@ -147,7 +115,7 @@ export default function PlaysPage() {
   const filterGame = gameId ? playGameOf(collection, gameId, '') : null;
   const remember = (id: string) => setQueued((was) => [...was, id]);
   const gameOf = (play: ShownPlay) => playGameOf(collection, play.gameId, play.part);
-  const empty = answer !== null && filtered.length === 0;
+  const empty = answered && filtered.length === 0;
   const note = queueNote(
     pending.map((item) => log.status(idOf(item))),
     queued.map((id) => log.status(id)),
@@ -171,6 +139,18 @@ export default function PlaysPage() {
           Log a play
         </button>
       </div>
+      {!filterGame && (
+        <nav aria-label="More from the log" className="mb-4 grid grid-cols-2 gap-2 sm:w-max">
+          <Link to="/stats" className={moreClass}>
+            <PodiumIcon />
+            Play stats
+          </Link>
+          <Link to="/shelf" className={moreClass}>
+            <ShelvedIcon />
+            Dusty shelf
+          </Link>
+        </nav>
+      )}
       {filterGame && (
         <button
           type="button"
@@ -200,7 +180,7 @@ export default function PlaysPage() {
         </Notice>
       )}
       {error && (
-        <Notice tone="error" className="mb-4" action={{ label: 'Try again', onClick: () => setAsks({}) }}>
+        <Notice tone="error" className="mb-4" action={{ label: 'Try again', onClick: retry }}>
           {error}
         </Notice>
       )}

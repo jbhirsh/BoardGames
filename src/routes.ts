@@ -18,6 +18,8 @@ export const ROUTES = {
   poll: '/poll/:id',
   wish: '/wish/:id',
   plays: '/plays',
+  stats: '/stats',
+  shelf: '/shelf',
   notFound: '*',
 } as const;
 

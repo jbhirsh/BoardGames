@@ -37,7 +37,7 @@ const POLL = {
  * Her pages the crawl opens though no visitor link leads to their state: one game for each of
  * her states.
  */
-export const HER_PAGES = ['/rules/azul', '/rules/7-wonders', '/rules/catan', '/plays'];
+export const HER_PAGES = ['/rules/azul', '/rules/7-wonders', '/rules/catan', '/plays', '/stats', '/shelf'];
 
 /** Whether each page is the owner's now. The stubs stay on the page; a visitor's load turns this off. */
 const owners = new WeakMap<Page, boolean>();

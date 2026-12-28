@@ -1,5 +1,5 @@
 /**
- * The owner's play log view (#627), for PlaysPage and GamePopup. Server plays are overlaid with
+ * The owner's play log view (#627), for PlaysPage, GamePopup, the stats page and the dusty shelf. Server plays are overlaid with
  * unsent ones (utils/playQueue.ts). Days read against a passed-in today. Pure.
  */
 
@@ -48,7 +48,8 @@ export const winnersFirst = <P extends Pick<LoggedPlayer, 'won'>>(players: reado
   ...players.filter((p) => !p.won),
 ];
 
-const MONTHS = [
+/** The months, January first. */
+export const MONTHS = [
   'January',
   'February',
   'March',
@@ -92,5 +93,34 @@ export const playDay = (day: string, today: string): string => (day === today ? 
 /** A play nobody won: a co-op game the table lost. */
 export const lostTogether = (play: Pick<ShownPlay, 'players'>): boolean => play.players.every((p) => !p.won);
 
+/** "3 wins", "1 win". */
+export const countOf = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
+
 /** "3 plays", "1 play". */
-export const playsCount = (n: number): string => `${n} ${n === 1 ? 'play' : 'plays'}`;
+export const playsCount = (n: number): string => countOf(n, 'play');
+
+/** A game's key among the plays, or its part's (one of a deck's games). */
+export const playKey = (gameId: string, part: string): string => (part ? `${gameId}/${part}` : gameId);
+
+/** Whole days from one day to another. */
+export const daysBetween = (from: string, to: string): number => (Date.parse(to) - Date.parse(from)) / 86_400_000;
+
+/** Whole months from one day to a later one. */
+export function monthsBetween(from: string, to: string): number {
+  const months = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7));
+  return Math.max(0, months(to) - months(from) - Number(to.slice(8) < from.slice(8)));
+}
+
+/** How long ago a day was: "today", "yesterday", "5 days ago", "3 weeks ago", "7 months ago", "2 years ago". */
+export function agoWords(day: string, today: string): string {
+  const days = daysBetween(day, today);
+  const months = monthsBetween(day, today);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 14) return `${days} days ago`;
+  if (months === 0) return `${Math.floor(days / 7)} weeks ago`;
+  return months < 24 ? `${countOf(months, 'month')} ago` : `${Math.floor(months / 12)} years ago`;
+}
+
+/** "Last played 5 days ago". */
+export const lastPlayed = (day: string, today: string): string => `Last played ${agoWords(day, today)}`;

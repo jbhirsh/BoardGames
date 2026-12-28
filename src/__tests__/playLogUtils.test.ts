@@ -1,9 +1,15 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
+  agoWords,
   byMonth,
+  countOf,
+  daysBetween,
+  lastPlayed,
   lostTogether,
+  monthsBetween,
   playDay,
+  playKey,
   playsCount,
   winnersFirst,
   withPending,
@@ -155,10 +161,50 @@ describe('withPending, a campaign play', () => {
   });
 });
 
-describe('playsCount', () => {
-  it('counts plays', () => {
+describe('playsCount and countOf', () => {
+  it('count plays, and anything else', () => {
+    expect([countOf(1, 'win'), countOf(0, 'win'), countOf(2, 'win')]).toEqual(['1 win', '0 wins', '2 wins']);
     expect(playsCount(1)).toBe('1 play');
     expect(playsCount(3)).toBe('3 plays');
+  });
+});
+
+describe('playKey', () => {
+  it('is the game, or the part of it played', () => {
+    expect([playKey('azul', ''), playKey('card-deck', 'hearts')]).toEqual(['azul', 'card-deck/hearts']);
+  });
+});
+
+describe('how long ago', () => {
+  const TODAY = '2027-04-17';
+
+  it('counts days and whole months between two', () => {
+    expect(daysBetween('2027-04-16', TODAY)).toBe(1);
+    expect(daysBetween('2026-04-17', TODAY)).toBe(365);
+    expect(monthsBetween('2027-03-17', TODAY)).toBe(1);
+    expect(monthsBetween('2027-03-18', TODAY)).toBe(0);
+    expect(monthsBetween('2026-03-16', TODAY)).toBe(13);
+    expect(monthsBetween('2027-06-01', TODAY)).toBe(0);
+  });
+
+  it.each([
+    ['2027-04-18', 'today'],
+    [TODAY, 'today'],
+    ['2027-04-16', 'yesterday'],
+    ['2027-04-15', '2 days ago'],
+    ['2027-04-04', '13 days ago'],
+    ['2027-04-03', '2 weeks ago'],
+    ['2027-03-18', '4 weeks ago'],
+    ['2027-03-17', '1 month ago'],
+    ['2025-05-17', '23 months ago'],
+    ['2025-04-17', '2 years ago'],
+    ['2024-04-18', '2 years ago'],
+  ])('says how long ago %s was: %s', (day, words) => {
+    expect(agoWords(day, TODAY)).toBe(words);
+  });
+
+  it('says when a game was last played', () => {
+    expect(lastPlayed('2027-04-12', TODAY)).toBe('Last played 5 days ago');
   });
 });
 

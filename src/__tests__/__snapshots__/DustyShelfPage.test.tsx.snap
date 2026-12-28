@@ -1,0 +1,832 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the dusty shelf > draws a box the same way each time 1`] = `
+<div
+  class="relative -mx-2 mt-4 sm:mx-0"
+>
+  <div
+    aria-hidden="true"
+    class="pointer-events-none relative z-6 h-15.5"
+  >
+    <svg
+      class="absolute top-0 left-2 h-32 w-31.5 overflow-visible"
+      viewBox="0 0 126 128"
+    >
+      <path
+        class="fill-none stroke-(--shelf-stem)"
+        d="M40 34C28 30 20 40 16 58S14 92 10 108M58 32c12-6 24 0 27 14s-2 26 6 40M46 32C42 18 32 10 24 10M54 32c2-14 12-22 22-20M50 32c0-12 0-18 2-26"
+        stroke-linecap="round"
+        stroke-width="1.8"
+      />
+      <path
+        class="fill-(--shelf-leaf) stroke-(--shelf-leaf-line) "
+        d="M0 0C-9-3-10-13-3-16-1-17 0-15 0-14 0-15 1-17 3-16 10-13 9-3 0 0z"
+        stroke-width=".7"
+        transform="translate(24 11) rotate(-60) scale(0.9)"
+      />
+      <path
+        class="fill-(--shelf-leaf) stroke-(--shelf-leaf-line) brightness-85"
+        d="M0 0C-9-3-10-13-3-16-1-17 0-15 0-14 0-15 1-17 3-16 10-13 9-3 0 0z"
+        stroke-width=".7"
+        transform="translate(76 12) rotate(60) scale(0.9)"
+      />
+      <path
+        class="fill-(--shelf-leaf) stroke-(--shelf-leaf-line) brightness-115"
+        d="M0 0C-9-3-10-13-3-16-1-17 0-15 0-14 0-15 1-17 3-16 10-13 9-3 0 0z"
+        stroke-width=".7"
+        transform="translate(52 6) rotate(4) scale(1)"
+      />
+      <path
+        class="fill-(--shelf-leaf) stroke-(--shelf-leaf-line) "
+        d="M0 0C-9-3-10-13-3-16-1-17 0-15 0-14 0-15 1-17 3-16 10-13 9-3 0 0z"
+        stroke-width=".7"
+        transform="translate(37 22) rotate(-34) scale(0.85)"
+      />
+      <path
+        class="fill-(--shelf-leaf) stroke-(--shelf-leaf-line) brightness-85"
+        d="M0 0C-9-3-10-13-3-16-1-17 0-15 0-14 0-15 1-17 3-16 10-13 9-3 0 0z"
+        stroke-width=".7"
+        transform="translate(64 20) rotate(32) scale(0.85)"
+      />
+      <path
+        class="fill-(--shelf-leaf) stroke-(--shelf-leaf-line) brightness-115"
+        d="M0 0C-9-3-10-13-3-16-1-17 0-15 0-14 0-15 1-17 3-16 10-13 9-3 0 0z"
+        stroke-width=".7"
+        transform="translate(24 38) rotate(-120) scale(0.8)"
+      />
+      <path
+        class="fill-(--shelf-leaf) stroke-(--shelf-leaf-line) "
+        d="M0 0C-9-3-10-13-3-16-1-17 0-15 0-14 0-15 1-17 3-16 10-13 9-3 0 0z"
+        stroke-width=".7"
+        transform="translate(16 56) rotate(-70) scale(0.85)"
+      />
+      <path
+        class="fill-(--shelf-leaf) stroke-(--shelf-leaf-line) brightness-85"
+        d="M0 0C-9-3-10-13-3-16-1-17 0-15 0-14 0-15 1-17 3-16 10-13 9-3 0 0z"
+        stroke-width=".7"
+        transform="translate(17 74) rotate(-140) scale(0.8)"
+      />
+      <path
+        class="fill-(--shelf-leaf) stroke-(--shelf-leaf-line) brightness-115"
+        d="M0 0C-9-3-10-13-3-16-1-17 0-15 0-14 0-15 1-17 3-16 10-13 9-3 0 0z"
+        stroke-width=".7"
+        transform="translate(13 90) rotate(-80) scale(0.75)"
+      />
+      <path
+        class="fill-(--shelf-leaf) stroke-(--shelf-leaf-line) "
+        d="M0 0C-9-3-10-13-3-16-1-17 0-15 0-14 0-15 1-17 3-16 10-13 9-3 0 0z"
+        stroke-width=".7"
+        transform="translate(10 107) rotate(-175) scale(0.85)"
+      />
+      <path
+        class="fill-(--shelf-leaf) stroke-(--shelf-leaf-line) brightness-85"
+        d="M0 0C-9-3-10-13-3-16-1-17 0-15 0-14 0-15 1-17 3-16 10-13 9-3 0 0z"
+        stroke-width=".7"
+        transform="translate(82 38) rotate(70) scale(0.8)"
+      />
+      <path
+        class="fill-(--shelf-leaf) stroke-(--shelf-leaf-line) brightness-115"
+        d="M0 0C-9-3-10-13-3-16-1-17 0-15 0-14 0-15 1-17 3-16 10-13 9-3 0 0z"
+        stroke-width=".7"
+        transform="translate(86 56) rotate(120) scale(0.8)"
+      />
+      <path
+        class="fill-(--shelf-leaf) stroke-(--shelf-leaf-line) "
+        d="M0 0C-9-3-10-13-3-16-1-17 0-15 0-14 0-15 1-17 3-16 10-13 9-3 0 0z"
+        stroke-width=".7"
+        transform="translate(88 72) rotate(60) scale(0.75)"
+      />
+      <path
+        class="fill-(--shelf-leaf) stroke-(--shelf-leaf-line) brightness-85"
+        d="M0 0C-9-3-10-13-3-16-1-17 0-15 0-14 0-15 1-17 3-16 10-13 9-3 0 0z"
+        stroke-width=".7"
+        transform="translate(92 86) rotate(165) scale(0.85)"
+      />
+      <path
+        class="fill-(--shelf-leaf) stroke-(--shelf-leaf-line) brightness-115"
+        d="M0 0C-9-3-10-13-3-16-1-17 0-15 0-14 0-15 1-17 3-16 10-13 9-3 0 0z"
+        stroke-width=".7"
+        transform="translate(45 24) rotate(-14) scale(0.8)"
+      />
+      <path
+        class="fill-(--shelf-leaf) stroke-(--shelf-leaf-line) "
+        d="M0 0C-9-3-10-13-3-16-1-17 0-15 0-14 0-15 1-17 3-16 10-13 9-3 0 0z"
+        stroke-width=".7"
+        transform="translate(56 24) rotate(18) scale(0.8)"
+      />
+      <path
+        class="fill-(--shelf-pot)"
+        d="M33 34h34l-4 25a4 4 0 0 1-4 3H41a4 4 0 0 1-4-3z"
+      />
+      <path
+        class="fill-(--shelf-pot-rim)"
+        d="M31 31h38v7H31z"
+      />
+      <path
+        class="fill-black/15"
+        d="M58 38h6l-3.6 22H56z"
+      />
+    </svg>
+    <svg
+      class="absolute bottom-0 left-1/2 h-16.5 w-37.5 -translate-x-[calc(50%-30px)] translate-y-3.5"
+      viewBox="0 0 150 66"
+    >
+      <g
+        class="stroke-(--shelf-brass-dark)"
+      >
+        <path
+          class="fill-none"
+          d="M75 60V34c0-14 0-22-12-22"
+          stroke-linecap="round"
+          stroke-width="4"
+        />
+        <path
+          class="fill-(--shelf-brass)"
+          d="M22 30c0-13 8-20 22-20h44c14 0 22 7 22 20zM66 52h18v8H66z"
+        />
+      </g>
+      <path
+        class="fill-none stroke-white/65"
+        d="M30 24c1-7 6-10 14-10h36"
+        stroke-linecap="round"
+        stroke-width="2"
+      />
+      <path
+        class="fill-(--shelf-bulb)"
+        d="M26 30h80l-3 4H29z"
+      />
+    </svg>
+    <svg
+      class="absolute right-4 -bottom-px h-8.5 w-15.5"
+      viewBox="0 0 62 34"
+    >
+      <path
+        class="fill-(--shelf-red)"
+        d="M12 2a4 4 0 0 1 4 4c0 1-.3 1.800-.8 2.400C19 9.5 23 11 23 13.5c0 1.200-1 1.5-2 1.5h-3.5c.5 2.5 2.5 5 3.5 7 .4.900 0 2-1 2h-5.5c-.8 0-1-.6-1.300-1.300L12 20l-1.200 2.700c-.3.700-.5 1.300-1.300 1.300H4c-1 0-1.400-1.100-1-2 1-2 3-4.5 3.5-7H3c-1 0-2-.3-2-1.5C1 11 5 9.5 8.800 8.400 8.300 7.800 8 7 8 6a4 4 0 0 1 4-4z"
+        transform="translate(4 5) scale(1.12)"
+      />
+      <path
+        class="fill-(--shelf-blue)"
+        d="M12 2a4 4 0 0 1 4 4c0 1-.3 1.800-.8 2.400C19 9.5 23 11 23 13.5c0 1.200-1 1.5-2 1.5h-3.5c.5 2.5 2.5 5 3.5 7 .4.900 0 2-1 2h-5.5c-.8 0-1-.6-1.300-1.300L12 20l-1.200 2.700c-.3.700-.5 1.300-1.300 1.300H4c-1 0-1.400-1.100-1-2 1-2 3-4.5 3.5-7H3c-1 0-2-.3-2-1.5C1 11 5 9.5 8.800 8.400 8.300 7.800 8 7 8 6a4 4 0 0 1 4-4z"
+        transform="translate(37 14) scale(.78)"
+      />
+    </svg>
+    <svg
+      class="absolute right-26 bottom-2 hidden h-4 w-5 animate-flutter fill-(--shelf-moth) stroke-(--shelf-moth-line) dark:block"
+      stroke-linecap="round"
+      viewBox="0 0 20 16"
+    >
+      <path
+        d="M10 8C6 1 1 1 1 5s5 5 9 3c4 2 9 1 9-3s-5-4-9 3zM10 8c-3 2-6 3-5 5s4 0 5-5c1 5 4 7 5 5s-2-3-5-5z"
+        stroke-width=".6"
+      />
+      <path
+        d="M10 5v7M10 5 8 2M10 5l2-3"
+      />
+    </svg>
+  </div>
+  <div
+    class="relative rounded-t-md rounded-b-[3px] shadow-(--shadow-shelf-case)"
+  >
+    <div
+      class="relative z-3 -mx-1 h-5.5 overflow-hidden rounded-t-md bg-(image:--shelf-cornice) shadow-(--shadow-shelf-lip)"
+    >
+      <svg
+        aria-hidden="true"
+        class="absolute inset-0 size-full"
+        data-lint-ok="buried: Jess 2026-12-27 kept the dusty shelf’s wood, cobwebs and dust layered as built"
+        fill="none"
+        preserveAspectRatio="none"
+        viewBox="0 0 386 22"
+      >
+        <path
+          class="stroke-(--shelf-grain)"
+          d="M88.4 11.6c78.6 -2 157.2 -1.9 262 1.1M28.5 2.6c57.7 -1.4 115.4 2.5 192.3 1.3M103.1 18.7c52.7 -0.3 105.4 -2.4 175.6 -2.2M22.2 19.2c55.8 2.6 111.5 0.9 185.9 -0.6M74.2 3.4c109 1.7 218 -1.1 363.4 -1.9M126.7 6.6c50.2 -2.6 100.4 2.7 167.3 -1M84.5 13.7c109.6 2.7 219.2 2.3 365.3 0.2M38.8 14.3c109.5 0.9 219 1.1 364.9 -1.5M64.8 3c48.9 -1.5 97.8 -0.9 163 0.1"
+          stroke-linecap="round"
+          stroke-width=".9"
+        />
+        <path
+          class="stroke-(--shelf-edge)"
+          d="M0 .7h386"
+          stroke-width="1.4"
+        />
+      </svg>
+    </div>
+    <div
+      class="relative bg-(image:--shelf-post) px-3.5"
+    >
+      <div
+        class="relative bg-(image:--shelf-back)"
+        style="height: 123px;"
+      >
+        <span
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-0 overflow-hidden"
+          data-lint-ok="buried: Jess 2026-12-27 kept the dusty shelf’s wood, cobwebs and dust layered as built"
+        >
+          <svg
+            class="absolute inset-0 size-full"
+            fill="none"
+            preserveAspectRatio="xMidYMin slice"
+            viewBox="0 0 358 170"
+          >
+            <path
+              class="stroke-(--shelf-back-grain)"
+              d="M317.2 10.8c0 52.2 1.3 104.4 3.9 174M80.7 51.8c-3.9 30.2 -2.7 60.3 -2.7 100.5M102.1 27.7c3.7 23.9 -2.2 47.9 -1.7 79.8M249.5 17.8c1.8 53.7 3.2 107.5 0.7 179.1M206 7c0.8 45.2 3.4 90.5 3.7 150.8M172.4 51.3c3.5 44.4 2.1 88.8 3.6 148M97.2 39.9c2.9 38.3 3.2 76.6 1.3 127.7M125 8.1c4 30.1 1.4 60.1 3.3 100.2M199.9 50.4c-1.1 24.9 0.8 49.7 3.6 82.9M219.5 15.5c0.3 39.4 3.4 78.9 -2.4 131.5M150.4 10c-4 54.5 -0.4 109.1 -2.8 181.8M327.2 6.3c0.2 48.4 3.3 96.8 -2.1 161.4M347.5 54.7c-2 29.2 -3.9 58.5 -3.5 97.4M171.8 42.5c1.9 58.7 0.1 117.3 2.1 195.6M215.2 -2.2c-2.4 43.6 0.7 87.2 1 145.3M206.9 38.7c-1 27.1 -2.3 54.3 -1.6 90.5M335.6 57.2c2.6 56.2 -3.9 112.5 -2.3 187.5M208.8 13.2c1.1 47.9 0.2 95.9 -1.2 159.8M282.2 8.3c-2.1 36.7 -2 73.3 1.1 122.2M264.2 3.8c-2 39.9 0.7 79.9 0.2 133.2M35.2 38.4c-2.4 56.8 0.4 113.5 0.9 189.2M206.6 33.2c-2.6 25.6 -3.3 51.2 -0.6 85.3M207.9 52.2c0.7 35.1 2.3 70.3 -2.6 117.1M111 -8.2c1.5 41.8 -0.9 83.5 -2.3 139.2M98.9 -6.2c0.1 45.3 -1.9 90.6 -1.7 151M43.4 14.7c3.3 30.8 3.2 61.6 -4 102.7M110.1 24.1c2.3 40.3 3.1 80.6 0.2 134.3M46.7 32.1c2.3 46.6 -3.2 93.1 1.5 155.2M270.9 -3.6c-1.2 24.2 -1.1 48.3 -1 80.5M190.1 56.1c-2.8 31.1 -0.4 62.3 -1.8 103.8M237.3 53c-2 51.1 -2.1 102.2 1.3 170.3M313.2 26.3c-1 48.4 1.8 96.7 -2.3 161.2M196.5 5.5c0.3 34.7 -0.8 69.4 -0.8 115.7M338.3 -2.6c1.3 50.5 -2.4 101 -0.1 168.3"
+            />
+            <path
+              class="stroke-(--shelf-groove)"
+              d="M89 0v170M179 0v170M269 0v170"
+              stroke-width="1.6"
+            />
+            <path
+              class="stroke-(--shelf-ridge)"
+              d="M90.5 0v170M180.5 0v170M270.5 0v170"
+            />
+          </svg>
+          <span
+            class="absolute inset-0 bg-(image:--shelf-candle-glow)"
+          />
+          <span
+            class="absolute inset-0 shadow-(--shadow-shelf-bay)"
+          />
+          <span
+            class="absolute inset-x-0 bottom-0 h-3.25 bg-(image:--shelf-top)"
+          >
+            <span
+              class="absolute inset-0 bg-(--shelf-dust) opacity-10"
+            />
+          </span>
+        </span>
+        <span
+          class="absolute bottom-1.25 block z-1"
+          style="left: 9px; width: 99px; height: 99px;"
+        >
+          <button
+            aria-expanded="false"
+            aria-haspopup="dialog"
+            aria-label="Azul. Last played 1 month ago."
+            class="absolute inset-0 cursor-pointer rounded-sm transition-transform duration-350 before:absolute before:-inset-x-1 before:-bottom-1 before:h-2.25 before:rounded-full before:bg-(--shelf-shade) before:blur-[4px] before:content-[''] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white  origin-bottom-left"
+            id="shelf-box-azul"
+            style="rotate: 0deg;"
+            type="button"
+          >
+            <span
+              class="absolute top-0 left-0 h-2 origin-bottom-left -skew-x-45 bg-(--shelf-brass-dark)"
+              style="width: 91px;"
+            >
+              <span
+                class="absolute inset-0 bg-white/28"
+              />
+            </span>
+            <span
+              class="absolute top-2 w-2 origin-top-left -skew-y-45 bg-(--shelf-brass-dark)"
+              style="left: 91px; height: 91px;"
+            >
+              <span
+                class="absolute inset-0 bg-(image:--shelf-side)"
+              />
+            </span>
+            <span
+              class="absolute top-2 left-0 overflow-hidden rounded-xs bg-art-matte shadow-(--shadow-shelf-box)"
+              style="width: 91px; height: 91px;"
+            >
+              <span
+                class="block size-full filter-(--art-dim)"
+              >
+                <img
+                  alt=""
+                  class="size-full object-cover transition-[filter] duration-800"
+                  src="/art/azul.webp"
+                  style="filter: saturate(0.96);"
+                />
+              </span>
+              <span
+                class="absolute inset-0 transition-opacity duration-800 "
+                data-lint-ok="buried: Jess 2026-12-27 kept the dusty shelf’s wood, cobwebs and dust layered as built"
+                style="background: linear-gradient(172deg, rgba(var(--shelf-dust-rgb), 0.33999999999999997), rgba(var(--shelf-dust-rgb), 0.12) 34%, rgba(var(--shelf-dust-rgb), 0.102));"
+              >
+                <svg
+                  class="absolute inset-0 size-full stroke-(--shelf-speck)"
+                  fill="none"
+                  viewBox="0 0 100 100"
+                >
+                  <path
+                    d="M18.1 72.7h.1M61.6 43.8h.1M90 60.7h.1M40 0.6h.1M34.8 53.5h.1M43.9 4.8h.1M52.3 1.9h.1M33.3 57.8h.1M83.7 43.4h.1M93.8 31.5h.1M7 56.3h.1M62.2 6h.1M58.9 32.2h.1M87.8 65.9h.1M83.3 37.1h.1M7 1.4h.1"
+                    stroke-linecap="round"
+                    stroke-width="1.1"
+                  />
+                  <path
+                    class="opacity-75"
+                    d="M30.1 58.4h.1M6.7 22.6h.1M54.9 76.4h.1"
+                    stroke-linecap="round"
+                    stroke-width="2.2"
+                  />
+                </svg>
+              </span>
+              <span
+                class="absolute inset-0 rounded-xs shadow-(--shadow-shelf-face)"
+              />
+            </span>
+            <span
+              class="absolute inset-0 transition-opacity duration-800 "
+              data-lint-ok="buried: Jess 2026-12-27 kept the dusty shelf’s wood, cobwebs and dust layered as built"
+            >
+              <svg
+                class="absolute -top-0.75 left-0 h-4.25 w-full fill-(--shelf-dust) opacity-50"
+                preserveAspectRatio="none"
+                viewBox="0 0 100 17"
+              >
+                <path
+                  d="M0 11Q5 6.6 10 4.8Q15 6.1 20 5.6Q25 4.8 30 4.6Q35 5.2 40 5.5Q45 6.9 50 5.5Q55 6.1 60 5.8Q65 6.1 70 5.8Q75 7 80 6.3Q85 5.6 90 4.9Q95 6.5 100 6Q95 12.4 90 11.6Q85 12.2 80 12Q75 12.4 70 11.8Q65 11.2 60 11Q55 11.9 50 10.5Q45 11.1 40 10.8Q35 12.3 30 10.6Q25 11.1 20 10.8Q15 11.9 10 11.3Q5 11.6 0 11.1z"
+                />
+              </svg>
+            </span>
+          </button>
+        </span>
+        <span
+          aria-hidden="true"
+          class="absolute bottom-1.25"
+          style="left: 307px;"
+        >
+          <svg
+            class="absolute -bottom-0.75 left-0 h-16.5 w-9 overflow-visible"
+            viewBox="0 0 36 66"
+          >
+            <ellipse
+              class="fill-(--shelf-shade)"
+              cx="18"
+              cy="62"
+              rx="17"
+              ry="4"
+            />
+            <path
+              class="fill-(--shelf-brass) stroke-(--shelf-brass-dark)"
+              d="M3 55h30l-3 7H6z"
+              stroke-width=".8"
+            />
+            <path
+              class="fill-(--shelf-wax)"
+              d="M10 26c0-3 16-3 16 0v29H10z"
+            />
+            <path
+              class="fill-(--shelf-wax-shade)"
+              d="M20 24.5c3 .2 6 .6 6 1.5v29h-6z"
+            />
+            <path
+              class="fill-white/70"
+              d="M10 27c1 5 3 3 3 8s3 4 3-1 2-5 10-7c0-3-16-3-16 0z"
+            />
+            <path
+              class="stroke-(--shelf-ink)"
+              d="M18 24v-6"
+              stroke-linecap="round"
+              stroke-width="1.5"
+            />
+            <g
+              class="hidden origin-[18px_19px] animate-flame dark:block"
+            >
+              <path
+                class="fill-(--shelf-flame)"
+                d="M18 1c5 7 6.5 10 6.5 13a6.5 6.5 0 0 1-13 0C11.5 11 13 8 18 1z"
+              />
+              <path
+                class="fill-(--shelf-gleam)"
+                d="M18 8c2.5 4 3.2 5 3.2 7a3.2 3.2 0 0 1-6.4 0c0-2 .7-3 3.2-7z"
+              />
+            </g>
+          </svg>
+        </span>
+      </div>
+      <div
+        class="relative z-2 -mx-3.5 flex min-h-6.75 items-center justify-center bg-(image:--shelf-lip) px-4 py-0.75 shadow-(--shadow-shelf-lip)"
+      >
+        <svg
+          aria-hidden="true"
+          class="absolute inset-0 size-full"
+          data-lint-ok="buried: Jess 2026-12-27 kept the dusty shelf’s wood, cobwebs and dust layered as built"
+          fill="none"
+          preserveAspectRatio="none"
+          viewBox="0 0 386 27"
+        >
+          <path
+            class="stroke-(--shelf-grain)"
+            d="M29.6 19c78.9 -1.7 157.7 0.1 262.9 -0.3M11.5 18.5c73.5 -2.9 147 -1.6 245 1.9M151.3 4.6c79.3 2.9 158.6 -1.5 264.4 -0.1M160.5 16.5c107.5 -2.6 215.1 2.1 358.4 -2.2M45.7 15.3c63.7 -2.9 127.4 1.6 212.3 -1.5M-14.6 8.7c53.8 2.6 107.7 -1.2 179.5 1.8M33.1 7.5c102.5 -2.1 205.1 -2.7 341.8 1.1M163.7 16.8c27.9 1.4 55.7 0.1 92.9 -1.7M72.3 15.4c35.4 -1.4 70.9 0.4 118.1 0M-3.6 10.3c90.6 0.8 181.2 1.9 302 -1.3M157.4 24.3c56.1 0.6 112.2 2.5 186.9 -1.2"
+            stroke-linecap="round"
+            stroke-width=".9"
+          />
+          <path
+            class="stroke-(--shelf-edge)"
+            d="M0 .7h386"
+            stroke-width="1.4"
+          />
+        </svg>
+        <h2
+          class="relative flex min-h-5 items-center gap-2 rounded-[3px] bg-(image:--shelf-plate) px-1.75 text-[12px] font-semibold tracking-[0.2px] text-(--shelf-plate-ink) shadow-(--shadow-shelf-plate)"
+        >
+          <span
+            class="size-1 flex-none rounded-full bg-(--shelf-brass-dark)"
+          />
+          1 month ago
+          <span
+            class="size-1 flex-none rounded-full bg-(--shelf-brass-dark)"
+          />
+        </h2>
+      </div>
+      <div
+        class="relative bg-(image:--shelf-back)"
+        style="height: 116px;"
+      >
+        <span
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-0 overflow-hidden"
+          data-lint-ok="buried: Jess 2026-12-27 kept the dusty shelf’s wood, cobwebs and dust layered as built"
+        >
+          <svg
+            class="absolute inset-0 size-full"
+            fill="none"
+            preserveAspectRatio="xMidYMin slice"
+            viewBox="0 0 358 170"
+          >
+            <path
+              class="stroke-(--shelf-back-grain)"
+              d="M26.2 36.1c-2.6 56.7 3.2 113.5 -2.8 189.1M113.8 40.1c3.1 28.3 -1.6 56.5 3.1 94.2M341.7 24.9c-2.3 40.5 -1.7 80.9 -1.1 134.9M203.8 -9.7c1 43.7 -3.8 87.3 1.5 145.6M294.5 32.9c4 60 -2.2 120 -1.1 200M212.4 22.1c-1 30.9 -2.6 61.8 -2 102.9M207.2 46.5c-1.4 49.5 -0.7 98.9 1.8 164.9M65.2 6.7c-2.7 37.1 -2.7 74.3 -2 123.8M111.9 31.7c-0.6 22.3 -2.2 44.5 -2.6 74.2M81.1 56.7c-3.7 47.6 -0.7 95.3 -1.8 158.8M51.9 16.9c1.3 37.9 2.4 75.8 1.8 126.3M308 10c3.2 25.4 -0.9 50.8 1.5 84.6M73.6 7c-0.2 58.8 -2.5 117.7 2 196.1M330 28.3c3.3 47.6 2.7 95.2 -1.2 158.6M75.3 47.9c-2 28.3 0.7 56.6 -3.3 94.4M135.8 -7.1c-3 51 2.3 102 -2.1 169.9M279.3 34.9c-3.7 22.5 0.7 45 -2.8 74.9M72.4 16c-3.8 60.1 2 120.1 0.1 200.2M321.4 26.7c0.2 55.2 4 110.5 -2.3 184.1M178.2 43.6c1.8 52.9 -3.4 105.8 -2.6 176.3M204.5 48.7c-1.7 21.4 1.8 42.9 -3 71.5M277.3 17.3c1.9 52.9 -0.1 105.9 1.5 176.5M230.2 16.9c-0.7 46.7 -3.1 93.3 0.1 155.5M322.5 39.6c-2.5 48.3 -1.2 96.6 -1.4 161M334.8 48.6c0.1 40.3 1.1 80.6 2.6 134.3M299.9 15.9c3.6 53.4 3 106.8 0.2 178M5.8 36c-1.5 24.4 -2.8 48.8 1.1 81.4M54.7 -8.9c0.7 23.9 2.7 47.8 -3.6 79.7M161.4 -3.4c-0.2 38.1 -2.3 76.1 -0.6 126.9M83.4 57.6c-2 31.7 1.1 63.3 1.2 105.5M211.8 30c-0.8 37.2 -3.5 74.4 -1.1 124M263.5 8.6c-1.6 46.2 0.3 92.3 -3.7 153.9M11.1 25c1.7 53.7 2.6 107.4 1.6 179M59.9 0.1c3.1 51.2 -3.2 102.3 2.5 170.6"
+            />
+            <path
+              class="stroke-(--shelf-groove)"
+              d="M89 0v170M179 0v170M269 0v170"
+              stroke-width="1.6"
+            />
+            <path
+              class="stroke-(--shelf-ridge)"
+              d="M90.5 0v170M180.5 0v170M270.5 0v170"
+            />
+          </svg>
+          <span
+            class="absolute inset-0 bg-(image:--shelf-glow)"
+          />
+          <span
+            class="absolute inset-0 shadow-(--shadow-shelf-bay)"
+          />
+          <span
+            class="absolute inset-x-0 bottom-0 h-3.25 bg-(image:--shelf-top)"
+          >
+            <span
+              class="absolute inset-0 bg-(--shelf-dust) opacity-0"
+            />
+          </span>
+        </span>
+        <span
+          class="absolute bottom-1.25 block z-1"
+          style="left: 9px; width: 92px; height: 92px;"
+        >
+          <button
+            aria-expanded="false"
+            aria-haspopup="dialog"
+            aria-label="Uno. Last played 2 days ago."
+            class="absolute inset-0 cursor-pointer rounded-sm transition-transform duration-350 before:absolute before:-inset-x-1 before:-bottom-1 before:h-2.25 before:rounded-full before:bg-(--shelf-shade) before:blur-[4px] before:content-[''] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white  origin-bottom-left"
+            id="shelf-box-uno"
+            style="rotate: 0deg;"
+            type="button"
+          >
+            <span
+              class="absolute top-0 left-0 h-2 origin-bottom-left -skew-x-45 bg-(--shelf-brass-dark)"
+              style="width: 84px;"
+            >
+              <span
+                class="absolute inset-0 bg-white/28"
+              />
+            </span>
+            <span
+              class="absolute top-2 w-2 origin-top-left -skew-y-45 bg-(--shelf-brass-dark)"
+              style="left: 84px; height: 84px;"
+            >
+              <span
+                class="absolute inset-0 bg-(image:--shelf-side)"
+              />
+            </span>
+            <span
+              class="absolute top-2 left-0 overflow-hidden rounded-xs bg-art-matte shadow-(--shadow-shelf-box)"
+              style="width: 84px; height: 84px;"
+            >
+              <span
+                class="block size-full filter-(--art-dim)"
+              >
+                <img
+                  alt=""
+                  class="size-full object-cover transition-[filter] duration-800"
+                  src="/art/uno.webp"
+                  style="filter: saturate(1.08);"
+                />
+              </span>
+              <span
+                class="absolute inset-0 bg-(image:--shelf-sheen)"
+              />
+              <span
+                class="absolute inset-0 rounded-xs shadow-(--shadow-shelf-face)"
+              />
+            </span>
+            <svg
+              class="absolute -top-0.75 -right-px size-5.5 animate-twinkle fill-(--shelf-gleam) stroke-(--shelf-gleam-line)"
+              stroke-width=".6"
+              style="animation-delay: 3.6s;"
+              viewBox="0 0 22 22"
+            >
+              <path
+                d="M11 0c.8 6.5 3 9.5 11 11-8 1.5-10.2 4.5-11 11C10.2 15.5 8 12.5 0 11 8 9.5 10.2 6.5 11 0z"
+              />
+            </svg>
+          </button>
+        </span>
+        <span
+          aria-hidden="true"
+          class="absolute bottom-1.25"
+          style="left: 307px;"
+        >
+          <svg
+            class="absolute -bottom-0.75 left-0 size-11 overflow-visible"
+            viewBox="0 0 44 44"
+          >
+            <ellipse
+              class="fill-(--shelf-shade)"
+              cx="21"
+              cy="42"
+              rx="21"
+              ry="3"
+            />
+            <path
+              class="fill-white"
+              d="M2 24l5-4h19l-4 4z"
+            />
+            <path
+              class="fill-(--shelf-wax-shade)"
+              d="M22 24l4-4v18l-4 4z"
+            />
+            <rect
+              class="fill-(--shelf-wax)"
+              height="18"
+              rx="2"
+              width="20"
+              x="2"
+              y="24"
+            />
+            <path
+              class="stroke-(--shelf-red)"
+              d="M7 29h0M17 29h0M12 33h0M7 37h0M17 37h0"
+              stroke-linecap="round"
+              stroke-width="3.4"
+            />
+            <path
+              class="fill-(--shelf-blue)"
+              d="M28 30l3-3h12v12l-3 3H28.5a1.5 1.5 0 0 1-1.5-1.5V31.5z"
+            />
+            <path
+              class="fill-white/25"
+              d="M28 30l3-3h12l-3 3z"
+            />
+            <path
+              class="fill-black/35"
+              d="M40 30l3-3v12l-3 3z"
+            />
+            <path
+              class="stroke-white"
+              d="M30.5 33.5h0M36.5 38.5h0"
+              stroke-linecap="round"
+              stroke-width="2.6"
+            />
+          </svg>
+        </span>
+      </div>
+      <div
+        class="relative z-2 -mx-3.5 flex min-h-6.75 items-center justify-center bg-(image:--shelf-lip) px-4 py-0.75 shadow-(--shadow-shelf-lip)"
+      >
+        <svg
+          aria-hidden="true"
+          class="absolute inset-0 size-full"
+          data-lint-ok="buried: Jess 2026-12-27 kept the dusty shelf’s wood, cobwebs and dust layered as built"
+          fill="none"
+          preserveAspectRatio="none"
+          viewBox="0 0 386 27"
+        >
+          <path
+            class="stroke-(--shelf-grain)"
+            d="M101.4 23.1c89.2 2.3 178.4 1.6 297.3 0.6M171.4 20.7c69.2 2.4 138.4 -0.9 230.7 0.2M143.2 20.2c116.8 -1.6 233.7 -1.2 389.4 0.3M82.4 13.5c84.7 2.8 169.4 2.9 282.3 -1.6M119.2 21c97.2 -0.5 194.4 -2.6 324 0.9M95.4 11.3c115.8 -0.8 231.6 1.2 386 -2.4M51.7 14.7c35.2 0.6 70.5 0.3 117.5 1.4M159.9 12.9c43.9 2.4 87.8 -2.9 146.4 0.3M19.1 9.7c29.5 -1 59.1 -1.8 98.5 1.3M113.5 24.3c109.2 -2.2 218.5 -1.1 364.2 -0.9M-16 17.9c111 -1.4 221.9 -1.4 369.9 2.3"
+            stroke-linecap="round"
+            stroke-width=".9"
+          />
+          <path
+            class="stroke-(--shelf-edge)"
+            d="M0 .7h386"
+            stroke-width="1.4"
+          />
+        </svg>
+        <h2
+          class="relative flex min-h-5 items-center gap-2 rounded-[3px] bg-(image:--shelf-plate) px-1.75 text-[12px] font-semibold tracking-[0.2px] text-(--shelf-plate-ink) shadow-(--shadow-shelf-plate)"
+        >
+          <span
+            class="size-1 flex-none rounded-full bg-(--shelf-brass-dark)"
+          />
+          Played in the last month
+          <span
+            class="size-1 flex-none rounded-full bg-(--shelf-brass-dark)"
+          />
+        </h2>
+      </div>
+    </div>
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-x-0 top-0 z-4 h-160 max-h-full overflow-hidden"
+    >
+      <span
+        class="absolute -top-10 left-[16%] h-155 w-18.5 origin-top -skew-x-24 bg-(image:--shelf-sun)"
+      />
+      <span
+        class="absolute -top-10 left-[39%] h-155 w-18.5 origin-top -skew-x-24 bg-(image:--shelf-sun)"
+      />
+      <span
+        class="absolute inset-x-0 top-1.5 h-150 bg-(image:--shelf-lamp)"
+      />
+      <span
+        class="absolute animate-mote rounded-full bg-(--shelf-mote) opacity-60"
+        style="left: 48.9%; top: 498.7px; width: 2.9px; height: 2.9px; animation-duration: 14.3s;"
+      />
+      <span
+        class="absolute animate-mote rounded-full bg-(--shelf-mote) opacity-60"
+        style="left: 79.9%; top: 499px; width: 2.9px; height: 2.9px; animation-duration: 10.6s;"
+      />
+      <span
+        class="absolute animate-mote rounded-full bg-(--shelf-mote) opacity-60"
+        style="left: 13.1%; top: 398.6px; width: 2.6px; height: 2.6px; animation-duration: 7.7s;"
+      />
+      <span
+        class="absolute animate-mote rounded-full bg-(--shelf-mote) opacity-60"
+        style="left: 76.2%; top: 256px; width: 2.8px; height: 2.8px; animation-duration: 11s;"
+      />
+      <span
+        class="absolute animate-mote rounded-full bg-(--shelf-mote) opacity-60"
+        style="left: 76.2%; top: 139px; width: 2.3px; height: 2.3px; animation-duration: 14.1s;"
+      />
+      <span
+        class="absolute animate-mote rounded-full bg-(--shelf-mote) opacity-60"
+        style="left: 40.1%; top: 46.5px; width: 1.8px; height: 1.8px; animation-duration: 7.8s;"
+      />
+      <span
+        class="absolute animate-mote rounded-full bg-(--shelf-mote) opacity-60"
+        style="left: 15.7%; top: 100.8px; width: 1.6px; height: 1.6px; animation-duration: 7.3s;"
+      />
+      <span
+        class="absolute animate-mote rounded-full bg-(--shelf-mote) opacity-60"
+        style="left: 68.6%; top: 118.2px; width: 2.4px; height: 2.4px; animation-duration: 12.9s;"
+      />
+      <span
+        class="absolute animate-mote rounded-full bg-(--shelf-mote) opacity-60"
+        style="left: 83.4%; top: 172.8px; width: 2.4px; height: 2.4px; animation-duration: 13.7s;"
+      />
+      <span
+        class="absolute animate-mote rounded-full bg-(--shelf-mote) opacity-60"
+        style="left: 36%; top: 144.4px; width: 2.7px; height: 2.7px; animation-duration: 12.6s;"
+      />
+      <span
+        class="absolute animate-mote rounded-full bg-(--shelf-mote) opacity-60"
+        style="left: 19.9%; top: 177.4px; width: 3.5px; height: 3.5px; animation-duration: 13s;"
+      />
+      <span
+        class="absolute animate-mote rounded-full bg-(--shelf-mote) opacity-60"
+        style="left: 65.7%; top: 243.1px; width: 2.5px; height: 2.5px; animation-duration: 11.2s;"
+      />
+      <span
+        class="absolute animate-mote rounded-full bg-(--shelf-mote) opacity-60"
+        style="left: 17.4%; top: 376.7px; width: 2.5px; height: 2.5px; animation-duration: 13.7s;"
+      />
+      <span
+        class="absolute animate-mote rounded-full bg-(--shelf-mote) opacity-60"
+        style="left: 70.4%; top: 372.2px; width: 2.5px; height: 2.5px; animation-duration: 8.2s;"
+      />
+      <span
+        class="absolute animate-mote rounded-full bg-(--shelf-mote) opacity-60"
+        style="left: 62.4%; top: 362.4px; width: 3.1px; height: 3.1px; animation-duration: 14.6s;"
+      />
+      <span
+        class="absolute animate-mote rounded-full bg-(--shelf-mote) opacity-60"
+        style="left: 24%; top: 478.6px; width: 2.1px; height: 2.1px; animation-duration: 8.9s;"
+      />
+    </div>
+    <div
+      class="relative -mx-1 h-6 rounded-b-[3px] bg-(image:--shelf-cornice)"
+    />
+  </div>
+  <div
+    aria-hidden="true"
+    class="relative h-6"
+  >
+    <span
+      class="absolute inset-x-1 top-0 h-4.75 bg-(image:--shelf-floor)"
+    />
+    <span
+      class="absolute top-0 left-0 h-5 w-8.5 rounded-b-lg bg-(image:--shelf-lip)"
+    />
+    <span
+      class="absolute top-0 right-0 h-5 w-8.5 rounded-b-lg bg-(image:--shelf-lip)"
+    />
+    <svg
+      class="absolute -top-2.25 left-[65%] h-8.5 w-11.5 animate-bob overflow-visible fill-(--shelf-bunny) stroke-(--shelf-bunny-line)"
+      viewBox="0 0 46 34"
+    >
+      <path
+        d="M15 15C10 4 12 0 15 1s5 7 5 12M26 13c0-6 3-13 7-12s2 8-2 14"
+      />
+      <path
+        d="M5 28c-3-1-3-5 0-6-1-4 3-7 6-6 2-4 8-5 11-3 4-3 10-1 12 3 4-1 7 3 6 6 3 1 3 5 0 6-1 3-5 4-8 3H12c-3 1-6 0-7-3z"
+        stroke-dasharray="3 1.5"
+      />
+      <g
+        class="origin-[23px_21px] animate-blink fill-(--shelf-ink) stroke-none"
+      >
+        <circle
+          cx="17.5"
+          cy="21"
+          r="2"
+        />
+        <circle
+          cx="28.5"
+          cy="21"
+          r="2"
+        />
+      </g>
+      <path
+        class="fill-none stroke-(--shelf-ink)"
+        d="M21.5 24.5l1.5 1.3 1.5-1.3"
+        stroke-linecap="round"
+        stroke-width="1.2"
+      />
+    </svg>
+  </div>
+</div>
+`;
+
+exports[`the dusty shelf > hangs cobwebs and a spider in the dustiest bays, and lights a candle in others 1`] = `
+<span
+  class="absolute bottom-0 left-0 block w-14.5 origin-top animate-sway"
+  style="height: 115px;"
+>
+  <svg
+    class="absolute top-0 left-2 h-27.5 w-11 overflow-visible"
+    viewBox="0 0 44 110"
+  >
+    <path
+      class="stroke-(--shelf-web)"
+      d="M22-1V62"
+    />
+    <path
+      class="fill-none stroke-(--shelf-ink)"
+      d="M16 68l-8-6-3 6M15 72l-10-1-3 7M15 76l-9 4-1 7M17 79l-6 7 1 6M28 68l8-6 3 6M29 72l10-1 3 7M29 76l9 4 1 7M27 79l6 7-1 6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      stroke-width="1.7"
+    />
+    <g
+      class="fill-(--shelf-ink)"
+    >
+      <circle
+        cx="22"
+        cy="68"
+        r="6.5"
+      />
+      <ellipse
+        cx="22"
+        cy="78"
+        rx="8.5"
+        ry="9"
+      />
+    </g>
+    <path
+      class="fill-(--shelf-red)"
+      d="m22 72.5 3 4-3 4-3-4z"
+    />
+    <circle
+      class="fill-white"
+      cx="19.3"
+      cy="67.5"
+      r="2.3"
+    />
+    <circle
+      class="fill-white"
+      cx="24.7"
+      cy="67.5"
+      r="2.3"
+    />
+    <circle
+      class="fill-black"
+      cx="18.7"
+      cy="68"
+      r="1.1"
+    />
+    <circle
+      class="fill-black"
+      cx="24.1"
+      cy="68"
+      r="1.1"
+    />
+  </svg>
+</span>
+`;

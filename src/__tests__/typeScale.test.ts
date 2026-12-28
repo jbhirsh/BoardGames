@@ -23,6 +23,11 @@ const DISPLAY_OVERRIDES = [
     reason: "the home hero's heading from 721px to 1199px, where 80 would meet the theme picker",
   },
   { file: 'src/components/TableTimer.tsx', size: 96, reason: "the table timer's digits, read across a table" },
+  {
+    file: 'src/components/playStats/MostPlayed.tsx',
+    size: 72,
+    reason: 'how many plays the most played game has, as large as its design drew it',
+  },
 ];
 
 const SRC = join(__dirname, '..');
@@ -81,7 +86,7 @@ describe('the type scale', () => {
     expect(all.length).toBeGreaterThan(200);
   });
 
-  it('sets no font size outside 12, 14, 16, 22 and 30, bar the two approved display overrides', () => {
+  it('sets no font size outside 12, 14, 16, 22 and 30, bar the approved display overrides', () => {
     const stray = all.filter(
       (s) => !SCALE.includes(s.size) && !DISPLAY_OVERRIDES.some((o) => o.file === s.file && o.size === s.size),
     );

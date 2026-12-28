@@ -16,6 +16,8 @@ interface Props {
    * code draws its full-screen not-found page, with no frame.
    */
   opens?: (params: Params, games: GamesData) => boolean;
+  /** Where Back goes from a page under another; the collection without it. */
+  back?: { to: string; label: string };
   /** The page, loaded on first open (lazyPages.ts). */
   children: ReactNode;
 }
@@ -24,7 +26,7 @@ interface Props {
  * Every non-home page's frame: column, Back link, Suspense page. Back stays
  * outside Suspense: swapping links broke presses spanning both.
  */
-export default function PageFrame({ fallback, opens, children }: Props) {
+export default function PageFrame({ fallback, opens, back, children }: Props) {
   const params = useParams();
   const location = useLocation();
   const games = useGames();
@@ -36,7 +38,7 @@ export default function PageFrame({ fallback, opens, children }: Props) {
   return (
     <div className={pageClass}>
       {/* A block of its own. As a flex item on a won pad, the link sat 2px higher. */}
-      <div>{deck ? <BackLink to={`/rules/${deck.slug}`} label={deck.name} /> : <BackLink />}</div>
+      <div>{deck ? <BackLink to={`/rules/${deck.slug}`} label={deck.name} /> : <BackLink {...back} />}</div>
       <Suspense fallback={fallback}>{children}</Suspense>
     </div>
   );
