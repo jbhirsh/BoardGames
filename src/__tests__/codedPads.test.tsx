@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
-import { ARKHAM, AZUL, DOMINION, SEVEN_WONDERS, TICKET_TO_RIDE, TACO_VS_BURRITO, specFromSheet } from '../data/pads';
+import { ARKHAM, DOMINION, SEVEN_WONDERS, TICKET_TO_RIDE, TACO_VS_BURRITO, specFromSheet } from '../data/pads';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { COLLECTION } from './helpers/collection';
 import { cells, fill, heads, keys, rowNames, sheet, showResults, square, totals, winners } from './helpers/scoreSheet';
@@ -56,13 +56,19 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('the pad an address puts up', () => {
   it.each([
-    ['/score/azul', AZUL.fields.length, ['Player 1 0', 'Player 2 0']],
     ['/score/7-wonders', SEVEN_WONDERS.fields.length, ['Player 1 0', 'Player 2 0']],
     ['/score/arkham-horror-remastered', ARKHAM.fields.length, ['Team score 0']],
   ])('%s', (at, rows, columns) => {
     show(at);
     expect(rowNames()).toHaveLength(rows);
     expect(heads()).toEqual(columns);
+  });
+
+  it('is Azul’s own, a round at a time', () => {
+    show('/score/azul');
+    expect(rowNames()).toEqual(['Round 1']);
+    expect(heads()).toEqual(['Player 1 0', 'Player 2 0']);
+    expect(screen.getByRole('group', { name: 'Round 1, Player 1' })).toBeInTheDocument();
   });
 
   it('is the live pad for Catan, seating its own number of players', () => {
@@ -84,15 +90,14 @@ describe('the pad an address puts up', () => {
   });
 
   it('keeps each game apart, under its own name', () => {
-    show('/score/azul');
-    fill('Score track, all rounds', '30');
-    expect(localStorage.getItem('gameroom:score:pad:azul')).toContain('"track":"30"');
+    show('/score/dominion');
+    fill('Provinces', '3');
+    expect(localStorage.getItem('gameroom:score:pad:dominion')).toContain('"provinces":"3"');
   });
 });
 
 describe('a row’s icon', () => {
   it.each([
-    ['azul', AZUL],
     ['arkham-horror-remastered', ARKHAM],
     ['taco-vs-burrito', TACO_VS_BURRITO],
   ])('is a picture on every row of %s', (slug, spec) => {
@@ -319,6 +324,6 @@ describe('7 Wonders', () => {
 });
 
 it('has a short name wherever a coded pad’s full one would not fit', () => {
-  for (const { fields } of [AZUL, ARKHAM, DOMINION, SEVEN_WONDERS, TICKET_TO_RIDE])
+  for (const { fields } of [ARKHAM, DOMINION, SEVEN_WONDERS, TICKET_TO_RIDE])
     for (const f of fields) expect((f.short ?? f.label).length).toBeLessThanOrEqual(11);
 });

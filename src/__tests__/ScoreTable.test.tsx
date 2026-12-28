@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import RowRulesSheet from '../components/RowRulesSheet';
 import ScoreTable, { type Seat, type Square } from '../components/ScoreTable';
@@ -605,5 +605,144 @@ describe('a row’s name', () => {
     expect(about('Plain')).toBeNull();
     expect([...sheet().querySelectorAll('.underline')].map((n) => n.textContent)).toEqual(['Few', 'Both']);
     expect(screen.getByRole('rowheader', { name: 'Plain points' })).toHaveTextContent('Plain');
+  });
+});
+
+describe('a panel in place of the keys', () => {
+  const FEW_ROWS = FIELDS.slice(0, 2);
+  /** The sheet with a panel for its open square, and a name to tap. */
+  function Panelled({ start = null, onPick }: { start?: Square | null; onPick?: (seat: number) => void }) {
+    const [open, setOpen] = useState<Square | null>(start);
+    const ref = useRef<HTMLDivElement>(null);
+    return (
+      <ScoreTable
+        fields={FEW_ROWS}
+        seats={['Ana', 'Ben'].map((name, id) => ({ id, name, values: {}, holds: [], total: id, won: id === 1 }))}
+        unit="points"
+        rules={{ lines: [], slug: 'azul' }}
+        open={open}
+        onOpen={(to) => {
+          onOpen(to);
+          setOpen(to);
+        }}
+        onNew={onNew}
+        panel={{ keys: open && <div ref={ref} tabIndex={-1} data-testid="panel" />, ref }}
+        onPick={onPick}
+      />
+    );
+  }
+  const panel = () => screen.queryByTestId('panel');
+
+  it('takes the focus without moving the page, and hands it back the same way', () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    render(<Panelled start={{ row: 0, seat: 0 }} />);
+    expect(panel()).toHaveFocus();
+    expect(keys()).toBeNull();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(panel()).toBeNull();
+    expect(square('Plain points', 'Ana')).toHaveFocus();
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }], [{ preventScroll: true }]]);
+  });
+
+  it('leaves the focus where it has already gone', () => {
+    render(<Panelled start={{ row: 0, seat: 0 }} />);
+    const fresh = screen.getByRole('button', { name: 'New game' });
+    fresh.focus();
+    fireEvent.click(square('Plain points', 'Ana'));
+    expect(panel()).toBeNull();
+    expect(fresh).toHaveFocus();
+  });
+
+  it('hears Escape only while it is open', () => {
+    render(<Panelled />);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onOpen).not.toHaveBeenCalled();
+    fireEvent.click(square('Plain points', 'Ana'));
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onOpen.mock.calls).toEqual([[{ row: 0, seat: 0 }], [null]]);
+  });
+
+  it('stops hearing Escape once the sheet is gone', () => {
+    const { unmount } = render(<Panelled start={{ row: 0, seat: 0 }} />);
+    unmount();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('leaves its square no keys to type', () => {
+    render(<Panelled start={{ row: 0, seat: 0 }} />);
+    fireEvent.keyDown(square('Plain points', 'Ana'), { key: 'ArrowDown' });
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('highlights the winner while no player is picked and no square is open', () => {
+    render(<Panelled onPick={vi.fn<(seat: number) => void>()} />);
+    const lit = () => ['Ana0', 'Ben1'].map((name) => screen.getByRole('button', { name }).getAttribute('aria-pressed'));
+    expect(lit()).toEqual(['false', 'true']);
+    fireEvent.click(square('Plain points', 'Ana'));
+    expect(lit()).toEqual(['true', 'false']);
+  });
+});
+
+describe('the sheet’s own keys', () => {
+  it('are typed on the open square alone, which hears its own Escape', () => {
+    render(<Sheet start={{ row: 0, seat: 0 }} />);
+    fireEvent.keyDown(square('Under', 'Ben'), { key: '5' });
+    expect(cells('Plain points')).toEqual(['', '']);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('never take the focus back once it has left', () => {
+    render(<Sheet start={{ row: 0, seat: 0 }} />);
+    square('Plain points', 'Ana').blur();
+    fireEvent.click(square('Plain points', 'Ana'));
+    expect(keys()).toBeNull();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('take no focus themselves', () => {
+    render(<Sheet start={{ row: 0, seat: 0 }} />);
+    expect(keys()).not.toHaveAttribute('tabindex');
+  });
+});
+
+describe('a row’s name', () => {
+  const name = (row: string) => within(sheet()).getByRole('rowheader', { name: row });
+  const sample = (pictures?: Record<string, ReactNode>) =>
+    render(
+      <ScoreTable
+        fields={[PLAIN, FIELDS[2]!]}
+        seats={[{ id: 0, name: 'Ana', values: {}, holds: [], total: 0 }]}
+        unit="points"
+        rules={{ lines: [], slug: 'azul' }}
+        open={null}
+        onOpen={onOpen}
+        onNew={onNew}
+        pictures={pictures}
+      />,
+    );
+
+  it('keeps no space for a picture it has none of', () => {
+    sample();
+    expect(name('Plain points').querySelector('.size-7')).toBeNull();
+  });
+
+  it('is underlined only where it opens its rules', () => {
+    sample();
+    expect(within(name('Plain points')).queryByRole('button')).toBeNull();
+    expect(name('Plain points').querySelector('.underline')).toBeNull();
+    expect(within(name('Few')).getByRole('button').querySelector('.underline')).not.toBeNull();
+  });
+
+  it('stands a little further from a picture that changes with the game', () => {
+    const apart = () => ['Plain points', 'Few'].map((row) => name(row).querySelector('.gap-1\\.5') !== null);
+    sample();
+    expect(apart()).toEqual([false, false]);
+    cleanup();
+    sample({ plain: <i data-testid="wall" /> });
+    expect(apart()).toEqual([true, true]);
+    expect(within(name('Plain points')).getByTestId('wall')).toBeInTheDocument();
   });
 });

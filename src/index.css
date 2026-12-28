@@ -181,6 +181,13 @@
   --color-catan-token: #fbf3dc;
   --color-catan-token-ink: #2b2412;
   --color-catan-token-hot: #a3211a;
+  /* Azul's tiles in the score sheet's small walls, at 3:1 on the sheet. The light theme's yellow and
+     white fall short, but each is still told from an empty space. */
+  --color-azul-blue: #2f6fbd;
+  --color-azul-yellow: #e09f1f;
+  --color-azul-red: #c9402f;
+  --color-azul-black: #30363f;
+  --color-azul-white: #86c8cf;
   /* Vote red, both themes: on-fill text 4.7:1 (#D63C48's 4.57:1 was too close). Tints:
      bg-vote/10. */
   --color-vote: #d33945;
@@ -492,6 +499,11 @@
     --color-catan-sand: #cdbb8a;
     --color-catan-sea: #0e2638;
     --color-catan-wave: #2f6388;
+    --color-azul-blue: #4a90e2;
+    --color-azul-yellow: #eeb13c;
+    --color-azul-red: #e0533f;
+    --color-azul-black: #8a95a5;
+    --color-azul-white: #eef3f2;
     --color-bg: #111113;
     --color-bg2: #242428;
     --color-bg3: #2c2c2e;

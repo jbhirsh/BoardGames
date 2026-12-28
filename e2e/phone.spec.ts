@@ -23,7 +23,8 @@ import {
   type AuthRequest,
   openGameEnd,
 } from './fixtures';
-import { square } from './scoreSheet';
+import { saveAzul, wallSpace } from './azul';
+import { sheet, square } from './scoreSheet';
 import { REGISTER_OPTIONS } from './visual';
 import { saveTable } from './table';
 import { HOWTO, QUEST, SETUP, SETUP_FACTS, owned, withCards } from './cards';
@@ -1388,4 +1389,26 @@ test('the owner edits who starts and the timer on a setup card, and Save keeps t
   const body = JSON.parse(stored.cards[0]!.body) as { turnSeconds: number; starter?: unknown };
   expect(body.turnSeconds).toBe(65);
   expect(body.starter).toBeUndefined();
+});
+
+test("Azul's wall leaves the sheet above it on a phone, and closes on a tap on empty space", async ({ page }) => {
+  await saveAzul(page, 4);
+  await page.goto('/score/azul');
+  await page.getByRole('button', { name: 'Score round 5' }).tap();
+  const wall = page.getByRole('group', { name: 'Round 5, Ana' });
+  // The round's square is in view over the wall, down to the last round.
+  const [open, over] = [await square(page, 'Round 5', 'Ana').boundingBox(), await wall.boundingBox()];
+  expect(open!.y).toBeGreaterThan(0);
+  expect(open!.y + open!.height).toBeLessThanOrEqual(over!.y);
+  await wallSpace(page, 1, 5).tap();
+  const score = await square(page, 'Round 5', 'Ana').textContent();
+  await page.getByText('Floor line').tap();
+  await expect(wall).toBeVisible();
+  // The page's own margin, beside the sheet.
+  await page.touchscreen.tap(6, open!.y + open!.height / 2);
+  await expect(wall).toHaveCount(0);
+  await expect(square(page, 'Round 5', 'Ana')).toHaveText(score!);
+  // A name tapped shows that player's walls.
+  await sheet(page).getByRole('button', { name: /^Cy/ }).tap();
+  await expect(page.getByRole('img', { name: 'Cy’s wall after round 4' })).toBeVisible();
 });

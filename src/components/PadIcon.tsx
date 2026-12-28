@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useGames } from '../context/useGames';
 import type { PadIcon as Icon, PadTint } from '../data/pads';
 import { ScoreIcon } from './ScoreIcons';
@@ -10,17 +10,17 @@ const tintClass: Readonly<Record<PadTint, string>> = {
   gray: 'text-text3',
 };
 
-/** A picture from the library, or its dark page's version. Its space is held while there is none to draw. */
-function PadPicture({ name }: { name: string }) {
+/** A picture from the library, or its dark page's version. While there is none to draw, `blank`, or its space held. */
+export function PadPicture({ name, size = 'size-7', blank }: { name: string; size?: string; blank?: ReactNode }) {
   const picture = useGames().pictures?.get(name);
-  if (!picture) return <span className="block size-7 flex-none" />;
+  if (!picture) return blank ?? <span className={`block flex-none ${size}`} />;
   return (
     <picture className="block flex-none">
       {picture.dark && <source srcSet={picture.dark} media="(prefers-color-scheme: dark)" />}
       <img
         src={picture.src}
         alt=""
-        className={`block size-7 ${picture.framed ? 'rounded-control border border-border' : ''}`}
+        className={`block ${size} ${picture.framed ? 'rounded-control border border-border' : ''}`}
         data-picture={name}
       />
     </picture>

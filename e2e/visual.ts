@@ -36,8 +36,9 @@ import {
   allParts,
   withCards,
 } from './cards';
+import { saveAzul } from './azul';
 import { saveTable } from './table';
-import { fill, showResults, square, totals } from './scoreSheet';
+import { fill, sheet, showResults, square, totals } from './scoreSheet';
 
 /**
  * Visual regression's pages and states, in WebKit. Every scenario in a `group` is shot by
@@ -1628,13 +1629,13 @@ group('MORE', [
     },
   },
   {
-    // One whose number is a running total off the board says so first.
+    // What one round scores, from its name.
     name: 'score-azul-row-rules',
     open: async (page) => {
+      await saveAzul(page, 3);
       await page.goto('/score/azul');
-      await page.getByRole('button', { name: 'Start' }).click();
-      await page.getByRole('button', { name: 'Rounds, how it scores' }).click();
-      await expect(page.getByRole('dialog', { name: 'Score track, all rounds' })).toBeVisible();
+      await page.getByRole('button', { name: 'Round 1, how it scores' }).click();
+      await expect(page.getByRole('dialog', { name: 'Round 1' })).toBeVisible();
     },
   },
   {
@@ -1683,14 +1684,32 @@ group('MORE', [
     },
   },
   {
-    // A row that takes only a few numbers, with a key for each.
+    // A player's round: the tiles they placed on their own wall, and their floor line.
     name: 'score-azul',
     open: async (page) => {
+      await saveAzul(page, 3, { tapped: true });
       await page.goto('/score/azul');
-      await page.getByRole('button', { name: 'Start' }).click();
-      await fill(page, 'Score track, all rounds', '42');
-      await square(page, 'Full rows').click();
-      await expect(page.getByRole('group', { name: 'Full rows, Player 1' })).toBeVisible();
+      await page.getByRole('button', { name: 'Score round 4' }).click();
+      await expect(page.getByRole('group', { name: 'Round 4, Ana' })).toBeVisible();
+    },
+  },
+  {
+    // Between rounds, each round's picture the highlighted player's wall after it.
+    name: 'score-azul-sheet',
+    open: async (page) => {
+      await saveAzul(page, 3);
+      await page.goto('/score/azul');
+      await sheet(page).getByRole('button', { name: /^Cy/ }).click();
+      await expect(page.getByRole('img', { name: 'Cy’s wall after round 3' })).toBeVisible();
+    },
+  },
+  {
+    // A full row ended the game: the bonuses filled in, and the winner.
+    name: 'score-azul-won',
+    open: async (page) => {
+      await saveAzul(page, 5);
+      await page.goto('/score/azul');
+      await expect(page.getByRole('status')).toContainText('wins');
     },
   },
   {

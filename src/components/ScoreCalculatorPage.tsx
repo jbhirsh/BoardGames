@@ -17,6 +17,7 @@ import CalculatorNote from './CalculatorNote';
 import ScoreboardPad from './ScoreboardPad';
 import SheetPad from './SheetPad';
 import HandsPad from './HandsPad';
+import AzulPad from './AzulPad';
 import EndPad from './EndPad';
 import TablePad from './TablePad';
 import LivePad from './LivePad';
@@ -143,6 +144,7 @@ export default function ScoreCalculatorPage() {
           slug={slug}
         />
       )}
+      {pad?.kind === 'azul' && <AzulPad key={slug} ruleLines={ruleLines} />}
       {pad?.kind === 'live' && (
         <LivePad
           key={`${slug}/${part}`}

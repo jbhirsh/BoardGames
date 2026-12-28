@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARKHAM,
-  AZUL,
   DOMINION,
   DUEL,
   SEVEN_WONDERS,
@@ -30,6 +29,19 @@ import {
 } from '../utils/pad';
 import { places } from '../utils/standings';
 
+/** A running total off the board, then lines that score a few points each and break a tie. */
+const TILES: PadSpec = {
+  sides: 'players',
+  best: 'high',
+  fields: [
+    { id: 'track', label: 'Score track', input: 'number', track: true, note: 'Where your marker ended' },
+    { id: 'rows', label: 'Full rows', input: 'count', points: { each: 2 }, max: 5 },
+    { id: 'columns', label: 'Full columns', input: 'count', points: { each: 7 }, max: 5 },
+    { id: 'colors', label: 'Full colors', input: 'count', points: { each: 10 }, max: 5 },
+  ],
+  ties: [{ id: 'rows' }],
+};
+
 const row = (spec: PadSpec, id: string): PadField => spec.fields.find((f) => f.id === id)!;
 /** A row's points for a number typed in it. */
 const points = (spec: PadSpec, id: string, text?: string, others: PadValues = {}) =>
@@ -39,8 +51,8 @@ const total = (spec: PadSpec, options: string[], values: PadValues) =>
 
 describe('a row’s points', () => {
   it('are the number typed, or so many for every so many', () => {
-    expect(points(AZUL, 'track', '41')).toBe(41);
-    expect(points(AZUL, 'colors', '2')).toBe(20);
+    expect(points(TILES, 'track', '41')).toBe(41);
+    expect(points(TILES, 'colors', '2')).toBe(20);
     expect(points(DUEL, 'coins', '8')).toBe(2);
     expect(points(DUEL, 'coins')).toBe(0);
     expect(points(ARKHAM, 'terror', '4')).toBe(-4);
@@ -87,7 +99,7 @@ describe('a row’s points', () => {
     expect(points(TICKET_TO_RIDE, 'stations')).toBe(12);
     expect(points(TICKET_TO_RIDE, 'stations', '1')).toBe(4);
     expect(entered(row(TICKET_TO_RIDE, 'stations'), {})).toBe('3');
-    expect(entered(row(AZUL, 'track'), {})).toBe('');
+    expect(entered(row(TILES, 'track'), {})).toBe('');
   });
 
   it('square each science symbol and add 7 for each set of all three', () => {
@@ -192,7 +204,7 @@ describe('places', () => {
   };
 
   it('break a tie on the named row', () => {
-    expect(placed(AZUL, [], [{ track: '10', rows: '1' }, { track: '8', rows: '2' }, {}])).toEqual([2, 1, 3]);
+    expect(placed(TILES, [], [{ track: '10', rows: '1' }, { track: '8', rows: '2' }, {}])).toEqual([2, 1, 3]);
   });
 
   it('put the lowest first where low wins, its tie-break the lower too', () => {
@@ -264,7 +276,7 @@ describe('the sum over the keys', () => {
     sumText(row(spec, id), { ...others, ...(text !== undefined && { [id]: text }) }, spec.unit ?? 'points');
 
   it('says what one is worth, or the row’s own note, until something is typed', () => {
-    expect(says(AZUL, 'columns')).toBe('7 points each');
+    expect(says(TILES, 'columns')).toBe('7 points each');
     expect(says(ARKHAM, 'terror')).toBe('−1 point each');
     expect(says(DUEL, 'coins')).toBe('1 VP for every 3');
     expect(says(SEVEN_WONDERS, 'coins')).toBe('1 VP for every 3 coins');
@@ -274,7 +286,7 @@ describe('the sum over the keys', () => {
   });
 
   it('shows the multiplication, or the division for a rate', () => {
-    expect(says(AZUL, 'columns', '2')).toBe('2 × 7 points');
+    expect(says(TILES, 'columns', '2')).toBe('2 × 7 points');
     expect(says(ARKHAM, 'terror', '4')).toBe('4 × −1 point');
     expect(says(SEVEN_WONDERS, 'gears', '3')).toBe('3 × 3 VP');
     expect(says(DOMINION, 'gardens', '2', { deck: '39' })).toBe('2 × 3 VP');
@@ -298,7 +310,7 @@ describe('the sum over the keys', () => {
   });
 
   it('is the note alone for points typed as they are, a deck’s size, or a card held', () => {
-    expect(says(AZUL, 'track', '9')).toBe('Where your marker ended, before the end bonuses');
+    expect(says(TILES, 'track', '9')).toBe('Where your marker ended');
     expect(says(SEVEN_WONDERS, 'wonder', '9')).toBe('');
     expect(says(DOMINION, 'deck', '39')).toBe('For Gardens');
     expect(says(TICKET_TO_RIDE, 'longest', '1')).toBe('Everyone tied scores it');
@@ -328,7 +340,7 @@ describe('what the points are called', () => {
 });
 
 describe('a key pressed', () => {
-  const track = row(AZUL, 'track');
+  const track = row(TILES, 'track');
   const military = row(SEVEN_WONDERS, 'military');
   const tickets = row(TICKET_TO_RIDE, 'tickets');
   const type = (field: PadField, from: string, ...keys: PadKey[]) =>
@@ -388,11 +400,11 @@ describe('a key pressed', () => {
 
 describe('a key for each number', () => {
   it('is for a row that takes five or fewer, or a card held or not', () => {
-    expect(choicesOf(row(AZUL, 'rows'))).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(choicesOf(row(TILES, 'rows'))).toEqual([0, 1, 2, 3, 4, 5]);
     expect(choicesOf(row(TICKET_TO_RIDE, 'stations'))).toEqual([0, 1, 2, 3]);
     expect(choicesOf(row(TICKET_TO_RIDE, 'longest'))).toEqual([0, 1]);
     expect(choicesOf({ id: 'road', label: 'Road', input: 'holder' })).toEqual([0, 1]);
     expect(choicesOf(row(DOMINION, 'estates'))).toBeNull();
-    expect(choicesOf(row(AZUL, 'track'))).toBeNull();
+    expect(choicesOf(row(TILES, 'track'))).toBeNull();
   });
 });

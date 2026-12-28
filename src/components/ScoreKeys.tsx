@@ -1,9 +1,9 @@
 import type { ReactNode, Ref } from 'react';
 import type { PadField } from '../data/pads';
 import { choicesOf, entered, sumText, type PadKey, type PadValues } from '../utils/pad';
+import KeysFrame from './KeysFrame';
+import { keyClass, nextKeyClass } from './scorePadClasses';
 
-const keyClass =
-  'grid min-h-11 cursor-pointer place-items-center rounded-control tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue active:brightness-90';
 const plainClass = 'bg-bg3 text-[22px] font-medium text-text';
 
 const signClass = 'grid-flow-col justify-center gap-1 bg-bg3 text-[14px] font-medium text-text';
@@ -104,25 +104,19 @@ export default function ScoreKeys({
   const columns = six ? 'grid-cols-4' : 'grid-cols-3';
   const wide = six || choices?.length === 4;
   const next = (
-    <Key className={`bg-blue-fill text-[16px] font-semibold text-on-fill ${wide ? 'col-span-2' : ''}`} onPress={onNext}>
+    <Key className={`${nextKeyClass} ${wide ? 'col-span-2' : ''}`} onPress={onNext}>
       {last ? 'Done' : 'Next'}
     </Key>
   );
-  const keys = (
-    <div
+  return (
+    <KeysFrame
       ref={ref}
-      role="group"
-      aria-label={`${field.label}, ${player}`}
-      data-testid="score-keys"
-      className={`border-border bg-surface px-4 pt-3 ${inline ? 'mt-3 rounded-panel border pb-4' : 'rounded-t-[22px] border-t pb-[calc(16px+env(safe-area-inset-bottom,0px))] shadow-(--shadow-md) max-[1344px]:fixed max-[1344px]:inset-x-0 max-[1344px]:bottom-0 max-[1344px]:z-20 max-[1344px]:px-[max(16px,calc(50%-200px))] min-[1344px]:sticky min-[1344px]:top-4 min-[1344px]:rounded-panel min-[1344px]:border min-[1344px]:pb-4'}`}
+      label={`${field.label}, ${player}`}
+      title={field.label}
+      sum={sumText(field, values, unit)}
+      result={result}
+      inline={inline}
     >
-      <div className="mb-3 flex min-h-11 items-center gap-3">
-        <span className="min-w-0 flex-1">
-          <span className="block text-[16px] font-semibold text-text">{field.label}</span>
-          <span className="block text-[14px] text-text2 tabular-nums">{sumText(field, values, unit)}</span>
-        </span>
-        <output className="text-[30px] leading-none font-bold text-text tabular-nums">{result}</output>
-      </div>
       {choices ? (
         <div className={`grid gap-2 ${choices.length < 4 ? 'auto-cols-fr grid-flow-col' : columns}`}>
           {choices.map((n) => (
@@ -169,14 +163,6 @@ export default function ScoreKeys({
           </div>
         </>
       )}
-    </div>
-  );
-  // In the page's empty margin where it has room, so the sheet's columns never make way for the keys.
-  return inline ? (
-    keys
-  ) : (
-    <div className="min-[1344px]:absolute min-[1344px]:inset-y-0 min-[1344px]:left-full min-[1344px]:ml-4 min-[1344px]:w-70">
-      {keys}
-    </div>
+    </KeysFrame>
   );
 }
