@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { KINGDOM_CARDS } from '../utils/dominion';
+import { DOMINION } from '../data/pads';
 import {
   bonusOf,
   dealKingdom,
@@ -41,9 +41,10 @@ describe('the Kingdom cards', () => {
 
   it('mark the cards that score as exactly the pad scores', () => {
     const scoring = KINGDOM_LIST.flatMap((c) => (c.scores ? [c.scores] : [])).sort();
-    expect(scoring).toEqual(KINGDOM_CARDS.map((c) => c.key).sort());
+    const rows = DOMINION.fields.filter((f) => f.when && !f.counted);
+    expect(scoring).toEqual(rows.map((f) => f.when).sort());
     for (const c of KINGDOM_LIST.filter((c) => c.scores)) {
-      expect(KINGDOM_CARDS.find((k) => k.key === c.scores)!.name).toBe(c.name);
+      expect(rows.find((f) => f.when === c.scores)!.label).toBe(c.name);
     }
   });
 

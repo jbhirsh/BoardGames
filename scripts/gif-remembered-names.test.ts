@@ -84,7 +84,7 @@ describe('the remembered-names scenario', () => {
       ['type', 'M', 250],
       ['click', `${list} > button Maya`],
       ['click', 'button Start'],
-      ['waitFor', 'list Players'],
+      ['waitFor', 'table Scores by category'],
     ]);
   });
 });

@@ -4,7 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
 import { places, type TieBreak } from '../utils/standings';
-import { SCIENCE_SYMBOLS, breakdown, scienceScore, standings, type Tally } from '../utils/sevenWonders';
+import { SEVEN_WONDERS } from '../data/pads';
+import { padPlaces, padTies, padTotals, type PadValues } from '../utils/pad';
 import { cleanInput, isBoxText, num } from '../utils/scoreInput';
 
 const score = fc.integer({ min: -50, max: 200 });
@@ -85,42 +86,52 @@ describe('places (properties)', () => {
 });
 
 const count = fc.integer({ min: 0, max: 20 });
-const tally: fc.Arbitrary<Tally> = fc.record({
-  military: fc.integer({ min: -6, max: 18 }),
-  coins: fc.integer({ min: 0, max: 60 }),
-  wonder: fc.integer({ min: 0, max: 20 }),
-  civilian: fc.integer({ min: 0, max: 40 }),
-  commercial: fc.integer({ min: 0, max: 20 }),
-  guilds: fc.integer({ min: 0, max: 30 }),
-  symbols: fc.record({ tablets: count, compasses: count, gears: count }),
-});
+const { fields } = SEVEN_WONDERS;
+const SYMBOLS = ['tablets', 'compasses', 'gears'];
+/** A player's typed 7 Wonders column. */
+const column: fc.Arbitrary<PadValues> = fc
+  .record(Object.fromEntries(fields.filter((f) => f.input !== 'set').map((f) => [f.id, count])))
+  .map((typed) => Object.fromEntries(Object.entries(typed).map(([id, n]) => [id, String(n)])));
 
 describe('7 Wonders sheet (properties)', () => {
   it('totals exactly its rows', async () => {
     await fc.assert(
-      fc.property(tally, (t) => {
-        const { total, ...rows } = breakdown(t);
-        expect(total).toBe(Object.values(rows).reduce((sum, vp) => sum + vp, 0));
+      fc.property(column, (values) => {
+        const { points, total } = padTotals(fields, values);
+        expect(total).toBe(points.reduce((sum, vp) => sum + vp, 0));
       }),
     );
   });
 
-  it('never scores less science for one more symbol', async () => {
+  it('never scores less for one more science symbol', async () => {
     await fc.assert(
-      fc.property(tally, fc.constantFrom(...SCIENCE_SYMBOLS), ({ symbols }, symbol) => {
-        expect(scienceScore({ ...symbols, [symbol]: symbols[symbol] + 1 })).toBeGreaterThan(scienceScore(symbols));
+      fc.property(column, fc.constantFrom(...SYMBOLS), (values, symbol) => {
+        const more = { ...values, [symbol]: String(num(values[symbol]!) + 1) };
+        expect(padTotals(fields, more).total).toBeGreaterThan(padTotals(fields, values).total);
       }),
     );
   });
 
   it('places by total, then coins, with players level on both sharing', async () => {
     await fc.assert(
-      fc.property(fc.array(fc.record({ total: score, coins: count }), { minLength: 1, maxLength: 8 }), (scores) => {
-        const byPlayer = new Map(standings(scores).map((s) => [s.player, s.place]));
-        expect([...byPlayer.keys()].sort((a, b) => a - b)).toEqual(scores.map((_, i) => i));
+      fc.property(fc.array(column, { minLength: 1, maxLength: 7 }), (columns) => {
+        const scores = columns.map((values) => ({
+          total: padTotals(fields, values).total,
+          coins: num(values.coins!),
+        }));
+        const ties = padTies(
+          SEVEN_WONDERS,
+          fields,
+          columns.map((values) => ({ values, holds: [] })),
+        );
+        const placed = padPlaces(
+          SEVEN_WONDERS,
+          scores.map((s) => s.total),
+          ties,
+        );
         scores.forEach((s, i) => {
           const better = scores.filter((o) => o.total > s.total || (o.total === s.total && o.coins > s.coins));
-          expect(byPlayer.get(i)).toBe(1 + better.length);
+          expect(placed[i]).toBe(1 + better.length);
         });
       }),
     );

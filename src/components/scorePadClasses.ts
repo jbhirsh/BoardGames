@@ -20,29 +20,13 @@ export const rowClass = 'flex items-center justify-between gap-3 [&>.sc-field]:f
 export const labelClass = 'flex items-center gap-2 text-[14px] font-medium text-text';
 /** labelClass for a player's own box: its colour comes from the player's TEAM_TEXT instead. */
 export const playerLabelClass = 'flex items-center gap-2 text-[14px] font-medium';
-/**
- * A label and muted notes. Phones: notes on a second line, aligning rows. Wider: same line,
- * wrapping in line with it.
- */
-export const labelTextClass = 'flex flex-wrap items-baseline gap-x-3 max-sm:flex-col max-sm:items-start max-sm:gap-y-1';
-/** The notes on a label's second line: what one is worth, and what they come to. */
-export const notesClass = 'flex flex-wrap items-baseline gap-x-3';
 /** A muted note: what a row is worth, what a group comes to. */
 export const noteClass = 'text-[14px] font-normal text-text3';
-/** A muted note after a title's text, on its line. */
-export const titleNoteClass = `${noteClass} ml-1`;
-/** A muted note in a label's text, kept on one line. */
-export const labelNoteClass = `${noteClass} whitespace-nowrap`;
-/** A note's points, with room for two digits so a 9 going to 10 can't wrap it. */
-export const pointsClass = 'inline-block min-w-[6ch]';
 /** A box and what sits beside it. */
 export const inputWrapClass = 'flex items-center gap-2 [&>.sc-field]:flex-none';
-/** A rule between a group and the next thing in the form. */
-export const dividedClass = 'border-t border-border pt-3';
 
-/** A box's frame: its category's colour (--box-color) or the plain border. */
-const boxFrameClass =
-  'rounded-control border-2 border-(--box-color,var(--color-field)) bg-bg [transition:border-color_0.15s,box-shadow_0.15s]';
+/** A box's frame. */
+const boxFrameClass = 'rounded-control border-2 border-field bg-bg [transition:border-color_0.15s,box-shadow_0.15s]';
 const boxTextClass = 'text-[16px] text-text outline-none';
 /** 16px so iOS doesn't zoom: a pad has ten of these in a column. */
 const inputClass = `min-h-11 ${boxFrameClass} ${boxTextClass} focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)]`;
@@ -62,14 +46,9 @@ export const numberInputClass = `${inputClass} ${numberClass} px-2.5`;
  * ch.
  */
 export const fieldClass = `sc-field block w-[5.5em] overflow-hidden text-center text-[16px] leading-[normal] whitespace-nowrap ${boxFrameClass} focus-within:border-blue focus-within:shadow-[0_0_0_3px_var(--color-blue-bg2)]`;
-/** A worked-out box (LockedField): a field's frame, but it grows with its text rather than hiding it. */
-export const lockedClass = `sc-field min-w-[5.5em] text-center text-[16px] leading-[normal] whitespace-nowrap ${boxFrameClass}`;
 /** The input inside a field (fieldClass). */
 export const fieldInputClass = `${numberClass} ${boxTextClass} -mx-(--reach) min-h-10 w-[calc(var(--chars,1)*1ch+2*var(--reach))] px-(--reach) tabular-nums [--reach:6em] [transition:border-color_0.15s,box-shadow_0.15s] supports-[field-sizing:content]:field-sizing-content supports-[field-sizing:content]:w-auto`;
 
-/** The player's total under their boxes. */
-export const totalClass =
-  'mt-1 flex items-center justify-between border-t-2 border-border pt-3 text-[16px] font-bold text-text';
 /**
  * Hands the pad on (Next, See results), or adds a round; filled. At the
  * end of its row, and on a phone the form's whole width, in reach of
@@ -95,24 +74,11 @@ export const finishedNewGameClass = `min-h-11 flex-1 cursor-pointer rounded-cont
 export const setupClass = 'mb-3 flex min-w-0 flex-col gap-3 rounded-panel border border-border bg-surface p-4';
 /** A line of help. */
 export const hintClass = 'text-[14px] leading-normal text-text2';
-/** A group of boxes (a fieldset), its legend groupTitleClass. */
-export const groupClass = 'flex min-w-0 flex-col gap-3';
-export const groupTitleClass = 'mb-2 text-[14px] font-bold text-text';
 
 /** A row of choice buttons, one pressed at a time. */
 export const segClass = 'flex flex-wrap gap-2';
-const segButtonBaseClass = choiceChipClass;
 /** A choice button. */
-export const segButtonClass = `${segButtonBaseClass} px-3.5`;
-/**
- * A choice button sharing its row out with the others (a ticket's Made and Missed). The chip's own
- * px-3 comes later in the stylesheet, so its padding needs the `!` to fit a picture on a phone.
- */
-export const sharedSegButtonClass = `${segButtonBaseClass} px-1.5!`;
-/** A 44px × that takes a row away. */
-export const removeClass = `size-11 flex-none cursor-pointer rounded-control border border-border bg-transparent text-[22px] text-text2 ${focusOutlineClass}`;
-/** + Add a row (a ticket, a player). */
-export const addRowClass = `min-h-11 cursor-pointer self-start rounded-control border border-dashed border-blue-tint/45 bg-transparent px-4 text-[14px] font-semibold text-blue ${focusOutlineClass}`;
+export const segButtonClass = `${choiceChipClass} px-3.5`;
 /** A checkbox row: the box, then its text and any note under it. */
 export const checkClass =
   'flex min-h-11 cursor-pointer items-center gap-3 text-[14px] font-medium text-text [&>span]:flex [&>span]:flex-col';
@@ -144,11 +110,6 @@ const totalRowClass = 'border-t-2 border-b border-border text-[16px]';
 /** The Total row's heading, and each player's total in bold blue. */
 export const sheetTotalHeadClass = `${sheetRowHeadBaseClass} ${totalRowClass} bg-surface`;
 export const sheetTotalCellClass = `${cellClass} ${totalRowClass} text-center font-bold text-blue`;
-/** The Place row's heading, and each player's place, muted. */
-export const sheetPlaceHeadClass = `${sheetRowHeadBaseClass} bg-surface text-[14px]`;
-export const sheetPlaceCellClass = `${cellClass} text-center text-[14px] text-text2`;
-/** The winner's column, shaded. */
-export const winClass = 'sc-win bg-win/10';
 /** The more a cell holds, under its score: "7 coins", "2 bags". */
 export const sheetSubClass = 'block text-[12px] text-text3';
 /** How a tie was broken, under the sheet. */

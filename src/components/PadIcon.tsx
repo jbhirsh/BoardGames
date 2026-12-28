@@ -20,10 +20,8 @@ const cropClass =
 
 const percent = (n: number) => `${(n * 100).toFixed(2)}%`;
 
-const pictureSize = { row: 'size-7', line: 'size-6', chip: 'size-5' } as const;
-
-/** A picture, or its dark page's version, sized for a form's row, a line of text or a choice chip. */
-export function PadPicture({ name, size = 'row' }: { name: PictureName; size?: keyof typeof pictureSize }) {
+/** A picture, or its dark page's version. */
+function PadPicture({ name }: { name: PictureName }) {
   const { src, dark, framed = false } = PICTURES[name];
   return (
     <picture className="block flex-none">
@@ -31,17 +29,17 @@ export function PadPicture({ name, size = 'row' }: { name: PictureName; size?: k
       <img
         src={src}
         alt=""
-        className={`block ${pictureSize[size]} ${framed ? 'rounded-control border border-border' : ''}`}
+        className={`block size-7 ${framed ? 'rounded-control border border-border' : ''}`}
         data-picture={name}
       />
     </picture>
   );
 }
 
-/** A route as the board shows it: its train cars end to end, each 12px, in room for the longest (eight). */
+/** A route as the board shows it: its train cars end to end, each 12px. */
 export function TrainCars({ count }: { count: number }) {
   return (
-    <span className="block w-24 flex-none" data-cars={count} aria-hidden="true">
+    <span className="block flex-none" data-cars={count} aria-hidden="true">
       <span
         className="block h-2.25 bg-(image:--car) bg-size-[12px_9px] bg-repeat-x"
         style={{ '--car': `url("${trainCar}")`, width: count * 12 } as CSSProperties}

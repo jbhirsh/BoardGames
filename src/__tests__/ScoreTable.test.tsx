@@ -1,0 +1,406 @@
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import ScoreTable, { type Seat, type Square } from '../components/ScoreTable';
+import type { PadField } from '../data/pads';
+import { cells, fill, heads, key, keys, press, sheet, square } from './helpers/scoreSheet';
+
+// The score sheet and its keys (ScoreKeys): what a square shows, each row's keys, Next, and typing.
+
+const PLAIN: PadField = { id: 'plain', label: 'Plain points', short: 'Plain', input: 'number' };
+const FIELDS: readonly PadField[] = [
+  PLAIN,
+  { id: 'under', label: 'Under', input: 'number', negative: true, icon: { glyph: 'coin', tint: 'gold' } },
+  { id: 'few', label: 'Few', input: 'count', points: { each: 2 }, max: 3 },
+  { id: 'tickets', label: 'Tickets', input: 'tickets', cars: 3 },
+  { id: 'both', label: 'Both', input: 'set', points: { each: 7 }, set: ['plain', 'under'] },
+  { id: 'bonus', label: 'Bonus', input: 'tick', points: { each: 10 } },
+  { id: 'road', label: 'Road', input: 'holder', points: { each: 4 } },
+  { id: 'deck', label: 'Deck', input: 'number', counted: true, points: { each: 0 } },
+];
+
+const onDone = vi.fn<() => void>();
+const onNew = vi.fn<() => void>();
+const onOpen = vi.fn<(square: Square | null) => void>();
+
+/** The sheet with squares that keep what is entered. */
+function Sheet({
+  fields = FIELDS,
+  names = ['Ana', 'Ben'],
+  seat = {},
+  start = null,
+  inline,
+}: {
+  fields?: readonly PadField[];
+  names?: string[];
+  seat?: Partial<Seat>;
+  start?: Square | null;
+  inline?: boolean;
+}) {
+  const [open, setOpen] = useState<Square | null>(start);
+  const [values, setValues] = useState<Record<string, string>[]>(names.map(() => ({})));
+  const [road, setRoad] = useState<number | null>(null);
+  return (
+    <ScoreTable
+      fields={fields}
+      seats={names.map((name, i) => ({
+        id: i,
+        name,
+        values: values[i]!,
+        holds: road === i ? ['road'] : [],
+        total: i,
+        ...seat,
+      }))}
+      open={open}
+      onOpen={(to) => {
+        onOpen(to);
+        setOpen(to);
+      }}
+      onValue={(at, id, text) => setValues((all) => all.map((v, i) => (i === at ? { ...v, [id]: text } : v)))}
+      onHold={(at, _, held) => setRoad(held ? at : null)}
+      onDone={onDone}
+      onNew={onNew}
+      inline={inline}
+    />
+  );
+}
+
+const openSquare = () => {
+  const open = within(sheet())
+    .getAllByRole('button')
+    .filter((b) => b.getAttribute('aria-pressed') === 'true');
+  return open.map((b) => b.getAttribute('aria-label')!.replace(/^[^,]*, /, ''))[0] ?? null;
+};
+const typeKeys = (...names: string[]) =>
+  names.forEach((name) => fireEvent.keyDown(document.activeElement!, { key: name }));
+
+let scroll: Mock<Element['scrollIntoView']>;
+beforeEach(() => {
+  scroll = vi.fn<Element['scrollIntoView']>();
+  Element.prototype.scrollIntoView = scroll;
+});
+afterEach(() => {
+  delete (Element.prototype as Partial<Element>).scrollIntoView;
+  vi.clearAllMocks();
+});
+
+describe('the sheet', () => {
+  it('has a column a player, headed by their name and total, and a row a field', () => {
+    render(<Sheet />);
+    expect(heads()).toEqual(['Ana 0', 'Ben 1']);
+    expect(
+      within(sheet())
+        .getAllByRole('rowheader')
+        .map((h) => [h.textContent, h.getAttribute('aria-label')]),
+    ).toEqual([
+      ['Plain', 'Plain points'],
+      ...['Under', 'Few', 'Tickets', 'Both', 'Bonus', 'Road', 'Deck'].map((n) => [n, n]),
+    ]);
+    expect(cells('Plain points')).toEqual(['', '']);
+    expect(keys()).toBeNull();
+  });
+
+  it('draws a row’s icon, or its cars', () => {
+    render(<Sheet />);
+    const head = (name: string) => within(sheet()).getByRole('rowheader', { name });
+    expect(head('Under').querySelector('svg')).not.toBeNull();
+    expect(head('Plain points').querySelector('svg')).toBeNull();
+    expect(head('Tickets').querySelector('[data-cars]')).not.toBeNull();
+    expect(head('Few').querySelector('[data-cars]')).toBeNull();
+  });
+
+  it('shows each square’s points, and a counted row’s count', () => {
+    render(<Sheet />);
+    expect(square('Plain points', 'Ana')).toHaveAccessibleName('Empty, Plain points, Ana');
+    fill('Plain points', '7', 'Ana');
+    fill('Under', '-3', 'Ana');
+    fill('Few', '2', 'Ana');
+    fill('Tickets', '9-4', 'Ana');
+    fill('Bonus', '+10', 'Ana');
+    fill('Road', '+4', 'Ana');
+    fill('Deck', '40', 'Ana');
+    expect(square('Few', 'Ana')).toHaveAccessibleName('4, Few, Ana');
+    expect(['Plain points', 'Under', 'Few', 'Tickets', 'Bonus', 'Road', 'Deck'].map((r) => cells(r)[0])).toEqual([
+      '7',
+      '−3',
+      '4',
+      '5',
+      '10',
+      '4',
+      '40',
+    ]);
+    fill('Road', '+4', 'Ben');
+    expect(cells('Road')).toEqual(['', '4']);
+    fill('Road', '0', 'Ben');
+    expect(cells('Road')).toEqual(['', '']);
+  });
+
+  it('works out a set, with nothing to tap', () => {
+    render(<Sheet />);
+    const both = () => within(sheet()).getByRole('img', { name: /, Both, Ana, worked out$/ });
+    expect(both()).toHaveAccessibleName('Empty, Both, Ana, worked out');
+    fill('Plain points', '2', 'Ana');
+    fill('Under', '1', 'Ana');
+    expect(both()).toHaveAccessibleName('7, Both, Ana, worked out');
+  });
+
+  it('crowns the winner and gives each player a place, once there is one', () => {
+    const { rerender } = render(<Sheet />);
+    expect(within(sheet()).queryByRole('rowheader', { name: 'Place' })).toBeNull();
+    expect(document.querySelector('.text-crown')).toBeNull();
+    rerender(<Sheet seat={{ place: '1st', won: true }} />);
+    expect(cells('Place')).toEqual(['1st', '1st']);
+    expect(document.querySelectorAll('.text-crown')).toHaveLength(2);
+  });
+
+  it('shortens Player 1 to P1 past three players, and leaves names alone', () => {
+    const names = (n: string[]) => {
+      const { unmount } = render(<Sheet names={n} />);
+      const shown = heads().map((h) => h.replace(/ \d+$/, ''));
+      unmount();
+      return shown;
+    };
+    expect(names(['Player 1', 'Player 2', 'Cy'])).toEqual(['Player 1', 'Player 2', 'Cy']);
+    expect(names(['Player 1', 'Player 2', 'Cy', 'Player One'])).toEqual(['P1', 'P2', 'Cy', 'Player One']);
+  });
+
+  it('is wider for more players and for long names, so it scrolls rather than squeezes', () => {
+    const width = (fields: readonly PadField[], n: number, name = 'N') => {
+      const { unmount } = render(<Sheet fields={fields} names={Array.from({ length: n }, () => name)} />);
+      const w = sheet().style.minWidth;
+      unmount();
+      return w;
+    };
+    expect(width([PLAIN], 2)).toBe('15em');
+    expect(width([PLAIN], 7)).toBe('26.25em');
+    expect(width([{ ...PLAIN, short: undefined }], 2)).toBe('17em');
+    expect(width([{ ...PLAIN, short: 'Nine char' }], 2)).toBe('15em');
+    // the longest word of a name, up to a limit, past which it breaks
+    expect(width([PLAIN], 2, 'Alexandria Jo')).toBe('18em');
+    expect(width([PLAIN], 2, 'Wolfeschlegelsteinhausen')).toBe('19em');
+  });
+
+  it('asks for a new game', () => {
+    render(<Sheet />);
+    fireEvent.click(screen.getByRole('button', { name: 'New game' }));
+    expect(onNew).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('opening a square', () => {
+  it.each([
+    ['at the foot of a phone, bringing the sheet to the top of the screen', undefined, true],
+    ['under the sheet in a pop-up, leaving the page where it is', true, false],
+  ])('puts its keys %s', (_, inline, docked) => {
+    render(<Sheet start={{ row: 0, seat: 0 }} inline={inline} />);
+    expect(screen.getByTestId('score-keys').className.includes('max-sm:fixed')).toBe(docked);
+    expect(scroll.mock.calls.some(([to]) => typeof to === 'object' && to.block === 'start')).toBe(docked);
+  });
+
+  it('opens its keys, headed by its row, its player, its sum and its points', () => {
+    render(<Sheet />);
+    fireEvent.click(square('Few', 'Ben'));
+    expect(screen.getByRole('group', { name: 'Few, Ben' })).toBe(keys());
+    expect(keys()).toHaveTextContent('Few2 each');
+    expect(within(keys()).getByRole('status')).toHaveTextContent('0');
+    press('3');
+    fireEvent.click(square('Few', 'Ben'));
+    expect(keys()).toHaveTextContent('Few3 × 2');
+    expect(within(keys()).getByRole('status')).toHaveTextContent('6');
+  });
+
+  it('shows what a counted row counts, and a held card’s points', () => {
+    render(<Sheet />);
+    fill('Deck', '40', 'Ana');
+    expect(within(keys()).getByRole('status')).toHaveTextContent('40');
+    fill('Road', '+4', 'Ana');
+    fireEvent.click(square('Road', 'Ana'));
+    expect(within(keys()).getByRole('status')).toHaveTextContent('4');
+  });
+
+  it('closes on another tap', () => {
+    render(<Sheet />);
+    fireEvent.click(square('Few', 'Ana'));
+    fireEvent.click(square('Few', 'Ana'));
+    expect(keys()).toBeNull();
+    expect(onOpen).toHaveBeenLastCalledWith(null);
+  });
+
+  it('takes focus, brings the sheet up once, then keeps each square in view', () => {
+    render(<Sheet />);
+    expect(scroll).not.toHaveBeenCalled();
+    fireEvent.click(square('Plain points', 'Ana'));
+    expect(square('Plain points', 'Ana')).toHaveFocus();
+    expect(scroll.mock.calls).toEqual([[{ block: 'start' }], [{ block: 'nearest', inline: 'nearest' }]]);
+    expect(scroll.mock.contexts).toEqual([sheet().parentElement, square('Plain points', 'Ana')]);
+    press('Next');
+    expect(square('Under', 'Ana')).toHaveFocus();
+    expect(scroll).toHaveBeenCalledTimes(3);
+  });
+
+  it('shows no keys for a square that is not on the sheet', () => {
+    const { unmount } = render(<Sheet start={{ row: 99, seat: 0 }} />);
+    expect(keys()).toBeNull();
+    unmount();
+    render(<Sheet start={{ row: 0, seat: 5 }} />);
+    expect(keys()).toBeNull();
+  });
+});
+
+describe('the keys', () => {
+  const names = () =>
+    within(keys())
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label') ?? b.textContent);
+  const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+
+  it('are the digits, Delete and Next, with the signs a row takes', () => {
+    render(<Sheet />);
+    fireEvent.click(square('Plain points', 'Ana'));
+    expect(names()).toEqual([...digits, 'Delete', 'Next']);
+    fireEvent.click(square('Under', 'Ana'));
+    expect(names()).toEqual([...digits, 'Delete', 'Below zero', 'Next']);
+    fireEvent.click(square('Tickets', 'Ana'));
+    expect(names()).toEqual([...digits, 'Delete', 'Ticket made', 'Ticket missed', 'Next']);
+  });
+
+  it('are one for each number where a row takes few, the one it has pressed', () => {
+    render(<Sheet />);
+    const pressed = () =>
+      within(keys())
+        .getAllByRole('button', { pressed: true })
+        .map((b) => b.textContent);
+    fireEvent.click(square('Few', 'Ana'));
+    expect(names()).toEqual(['0', '1', '2', '3']);
+    press('2');
+    fireEvent.click(square('Few', 'Ana'));
+    expect(pressed()).toEqual(['2']);
+    fireEvent.click(square('Bonus', 'Ana'));
+    expect(names()).toEqual(['0', '+10']);
+    expect(pressed()).toEqual(['0']);
+    fireEvent.click(square('Road', 'Ana'));
+    expect(names()).toEqual(['0', '+4']);
+    press('+4');
+    fireEvent.click(square('Road', 'Ana'));
+    expect(pressed()).toEqual(['+4']);
+  });
+
+  it('replace what a square just opened had, then add to it', () => {
+    render(<Sheet />);
+    fill('Plain points', '42', 'Ana');
+    press('Delete');
+    expect(cells('Plain points')).toEqual(['4', '']);
+    fireEvent.click(square('Plain points', 'Ben'));
+    fireEvent.click(square('Plain points', 'Ana'));
+    press('9');
+    expect(cells('Plain points')).toEqual(['9', '']);
+  });
+});
+
+describe('Next', () => {
+  it('goes down the column past a set, one tap of a number doing the same, then to the next player', () => {
+    render(<Sheet start={{ row: 0, seat: 0 }} />);
+    const seen = [openSquare()];
+    const step = (name: string) => {
+      press(name);
+      seen.push(openSquare());
+    };
+    step('Next');
+    step('Next');
+    step('1');
+    step('Next');
+    step('+10');
+    step('0');
+    step('Next');
+    expect(seen).toEqual([
+      'Plain points, Ana',
+      'Under, Ana',
+      'Few, Ana',
+      'Tickets, Ana',
+      'Bonus, Ana',
+      'Road, Ana',
+      'Deck, Ana',
+      'Plain points, Ben',
+    ]);
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('is Done on the last square, which closes the keys and finishes the sheet', () => {
+    render(<Sheet start={{ row: 7, seat: 1 }} />);
+    expect(within(keys()).queryByRole('button', { name: 'Next' })).toBeNull();
+    fireEvent.click(key('Done'));
+    expect(keys()).toBeNull();
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts the next player at the first row with something to enter', () => {
+    render(<Sheet fields={[FIELDS[4]!, PLAIN]} start={{ row: 1, seat: 0 }} />);
+    press('Next');
+    expect(openSquare()).toBe('Plain points, Ben');
+  });
+});
+
+describe('typing at a computer', () => {
+  it('fills the open square, and Enter goes on', () => {
+    render(<Sheet start={{ row: 0, seat: 0 }} />);
+    typeKeys('4', '2', '5', 'Backspace', 'Enter');
+    expect(cells('Plain points')).toEqual(['42', '']);
+    typeKeys('-', '3', 'Enter');
+    expect(cells('Under')).toEqual(['−3', '']);
+    expect(openSquare()).toBe('Few, Ana');
+  });
+
+  it('takes a ticket’s signs, a minus only below zero, and nothing else', () => {
+    render(<Sheet start={{ row: 3, seat: 0 }} />);
+    typeKeys('9', '-', '4', '+', '1');
+    expect(cells('Tickets')).toEqual(['6', '']);
+    fireEvent.click(square('Plain points', 'Ana'));
+    typeKeys('-', '+', 'x', '7', 'F5');
+    expect(cells('Plain points')).toEqual(['7', '']);
+    fireEvent.click(square('Under', 'Ana'));
+    typeKeys('+', '8');
+    expect(cells('Under')).toEqual(['8', '']);
+  });
+
+  it('goes on after a click on the keys, which take no focus from the square', () => {
+    render(<Sheet start={{ row: 0, seat: 0 }} />);
+    expect(fireEvent.mouseDown(key('4'))).toBe(false);
+  });
+
+  it('moves with the arrows, staying on the sheet, and Escape closes the keys', () => {
+    render(<Sheet start={{ row: 0, seat: 0 }} />);
+    typeKeys('ArrowUp', 'ArrowLeft');
+    expect(openSquare()).toBe('Plain points, Ana');
+    typeKeys('ArrowRight');
+    expect(openSquare()).toBe('Plain points, Ben');
+    typeKeys('ArrowRight', 'ArrowDown');
+    expect(openSquare()).toBe('Under, Ben');
+    typeKeys('ArrowDown', 'ArrowDown', 'ArrowDown');
+    expect(openSquare()).toBe('Bonus, Ben');
+    typeKeys('ArrowUp', 'ArrowLeft');
+    expect(openSquare()).toBe('Tickets, Ana');
+    fireEvent.click(square('Deck', 'Ana'));
+    typeKeys('ArrowDown');
+    expect(openSquare()).toBe('Deck, Ana');
+    typeKeys('Escape');
+    expect(keys()).toBeNull();
+  });
+
+  it('leaves a card’s own keys, and the browser’s shortcuts, alone', () => {
+    render(<Sheet start={{ row: 5, seat: 0 }} />);
+    typeKeys('1', 'Backspace');
+    fireEvent.click(square('Road', 'Ana'));
+    typeKeys('1');
+    expect([cells('Bonus'), cells('Road')]).toEqual([
+      ['', ''],
+      ['', ''],
+    ]);
+    fireEvent.click(square('Plain points', 'Ana'));
+    const cell = square('Plain points', 'Ana');
+    for (const held of ['metaKey', 'ctrlKey', 'altKey']) fireEvent.keyDown(cell, { key: '1', [held]: true });
+    expect(cells('Plain points')).toEqual(['', '']);
+    // A key it takes is the sheet's alone; one it doesn't is still the browser's.
+    expect(fireEvent.keyDown(cell, { key: '1' })).toBe(false);
+    expect(fireEvent.keyDown(cell, { key: 'Tab' })).toBe(true);
+  });
+});

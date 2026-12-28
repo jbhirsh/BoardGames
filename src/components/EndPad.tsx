@@ -1,39 +1,53 @@
-import { useCallback, useEffect, useId, useState } from 'react';
-import type { PadSpec } from '../data/pads';
+import { useState } from 'react';
+import { useSearchParams } from 'react-router';
+import type { PadOptions, PadSpec, CodedPadSpec } from '../data/pads';
 import type { RuleLine } from '../data/scoreCalculators';
-import { useStorage } from '../hooks/useStorage';
-import { padPlaces, padTotals } from '../utils/pad';
-import { ordinal } from '../utils/standings';
-import PadFields from './PadFields';
-import PadIcon from './PadIcon';
-import PlayerScorePad, { ScoreSheet, type Fields, type PadPlayer } from './PlayerScorePad';
+import { useEndGame } from '../hooks/useEndGame';
+import { useKingdomPicks } from '../hooks/useKingdomPicks';
+import { useNewPlay } from '../hooks/useSaveToLog';
+import { useScoringLines } from '../hooks/useScoringLines';
+import { useCelebrateOnMount } from '../hooks/useWin';
+import { KINGDOM_LIST } from '../utils/kingdomCards';
+import { fieldsFor, padPlaces, padTies, padTotals } from '../utils/pad';
+import { showScore } from '../utils/scoreInput';
+import { ordinal, tieNotes } from '../utils/standings';
+import { useConfirm } from './ConfirmSheet';
+import PlayersSetup from './PlayersSetup';
+import ScoreTable, { type Seat, type Square } from './ScoreTable';
+import ScoringRules from './ScoringRules';
+import WinBanner from './WinBanner';
+import { tieNoteClass, wideNextClass } from './scorePadClasses';
 
-/** A player at the pad: what was entered in each field's box, by the field's id. */
-interface EndPlayer extends PadPlayer {
-  values: Record<string, string>;
+/** What the table picked that changes the sheet, and how a new game clears it. */
+function useOptions(from: CodedPadSpec['options']): { options: PadOptions; clear: () => void } {
+  const [search] = useSearchParams();
+  const [map] = useState(() => (search.get('map') === 'europe' ? 'europe' : 'usa'));
+  const [picked, setPicked] = useKingdomPicks();
+  if (from === 'map') return { options: new Set([map]), clear: () => {} };
+  if (from !== 'kingdom') return { options: new Set(), clear: () => {} };
+  const scoring = KINGDOM_LIST.flatMap((c) => (c.scores && picked.includes(c.name) ? [c.scores] : []));
+  return { options: new Set(scoring), clear: () => setPicked([]) };
 }
 
-const blank = (): Fields<EndPlayer> => ({ values: {} });
-// A saved `values` of null or nothing throws in Object.values, which the pad's loader reads as no saved game.
-const valid = (p: Record<string, unknown>) =>
-  typeof p.values === 'object' && Object.values(p.values as object).every((v: unknown) => typeof v === 'string');
-
-/** Who holds what, as saved: a field id's player id, kept for the pad's held fields only. */
-function readHeld(text: string | null, spec: PadSpec): Record<string, number> {
-  try {
-    const saved = JSON.parse(text ?? 'null') as Record<string, unknown> | null;
-    const held = new Set(spec.fields.flatMap((f) => (f.input === 'holder' ? [f.id] : [])));
-    return Object.fromEntries(
-      Object.entries(saved ?? {}).filter((e): e is [string, number] => held.has(e[0]) && Number.isInteger(e[1])),
-    );
-  } catch {
-    return {};
-  }
+/** The winner's banner, new each time the sheet is finished, so its fanfare plays then. */
+function Won({ seats, unit }: { seats: readonly Seat[]; unit: string }) {
+  const winners = seats.filter((s) => s.won);
+  return (
+    <div className="mb-3">
+      <WinBanner
+        celebrate={useCelebrateOnMount(true)}
+        headline={`${winners.map((s) => s.name).join(' and ')} ${winners.length > 1 ? 'win' : 'wins'}.`}
+        detail={`${showScore(winners[0]!.total)} ${unit}`}
+        result={seats.map((s) => ({ name: s.name, score: s.total, won: s.won === true }))}
+      />
+    </div>
+  );
 }
 
 /**
- * The one pad for a game scored once, at the end (data/pads.ts).
- * It is PlayerScorePad with a box per field, then a printed-style Results and Scoring Rules.
+ * The pad for a game scored once, at the end (data/pads.ts): names, then one sheet (ScoreTable).
+ * Ticket to Ride's map is the address's (`?map=europe`). Dominion's Kingdom is setup's, and New
+ * game clears it.
  */
 export default function EndPad({
   spec,
@@ -43,95 +57,124 @@ export default function EndPad({
   slug,
   part,
   art,
+  preview = false,
 }: {
-  spec: PadSpec;
+  spec: PadSpec & Partial<Pick<CodedPadSpec, 'options' | 'tied'>>;
   /** Where the game in progress is kept. */
   storageKey: string;
   seats: { min: number; max: number };
   ruleLines: (players: number) => readonly RuleLine[];
   slug: string;
   part?: string;
-  /** The game's cover, for the fields' crops. */
+  /** The game's cover, for the rows' crops. */
   art?: string;
+  /** The review sheet's sample, in a pop-up. */
+  preview?: boolean;
 }) {
-  const unit = 'pts';
-  const form = useId();
-  const storage = useStorage();
-  const heldKey = `${storageKey}:held`;
-  // Who holds each held field (Longest Road), by player id: one player at a time, so a tick moves it.
-  const [held, setHeld] = useState<Record<string, number>>(() => readHeld(storage.get(heldKey), spec));
-  useEffect(() => {
-    storage.set(heldKey, JSON.stringify(held));
-  }, [storage, heldKey, held]);
-  // A player taken out, or a game that started over, holds nothing: a new player never inherits an id's points.
-  const keepHolders = useCallback(
-    (ids: number[]) =>
-      setHeld((prev) => {
-        const kept = Object.entries(prev).filter(([, who]) => ids.includes(who));
-        return kept.length === Object.keys(prev).length ? prev : Object.fromEntries(kept);
-      }),
-    [],
-  );
-  const holdsOf = (id: number) => Object.keys(held).filter((f) => held[f] === id);
-  const hasScores = (p: EndPlayer) => Object.values(p.values).some((v) => v !== '') || holdsOf(p.id).length > 0;
+  const { ask, dialog } = useConfirm();
+  const newPlay = useNewPlay();
+  const game = useEndGame(storageKey, seats);
+  const { options, clear } = useOptions(spec.options);
+  const [open, setOpen] = useState<Square | null>(null);
+  const [done, setDone] = useState(false);
+  // Europe's own rules, on Europe's map.
+  const mapPart = spec.options === 'map' && options.has('europe') ? 'europe' : undefined;
+  const mapLines = useScoringLines(slug, mapPart);
+  const lines = (mapPart ? mapLines : ruleLines)(Math.min(Math.max(game.players.length, seats.min), seats.max));
+  const rules = { lines, slug, part: mapPart ?? part };
+
+  if (!game.started)
+    return (
+      <PlayersSetup
+        names={game.players.map((p) => p.name)}
+        onRename={game.rename}
+        seats={seats}
+        onAdd={game.add}
+        onRemove={game.remove}
+        onStart={() => {
+          game.start();
+          setOpen({ row: 0, seat: 0 });
+        }}
+        remember
+        {...rules}
+      />
+    );
+
+  const fields = fieldsFor(spec, options);
+  const unit = spec.unit ?? 'pts';
+  const players = game.players.map((p, i) => ({
+    id: p.id,
+    name: p.name.trim() || `Player ${i + 1}`,
+    values: p.values,
+    holds: Object.keys(game.held).filter((id) => game.held[id] === p.id),
+  }));
+  const totals = players.map((p) => padTotals(fields, p.values, p.holds).total);
+  const scored = players.some((p) => p.holds.length > 0 || Object.values(p.values).some((text) => text !== ''));
+  const ties = padTies(spec, fields, players);
+  const places = padPlaces(spec, totals, ties);
+  // Nobody has won, or tied, before anyone has scored.
+  const ended = done && scored;
+  const table: Seat[] = players.map((p, i) => ({
+    ...p,
+    total: totals[i]!,
+    ...(ended && { place: ordinal(places[i]!), won: places[i] === 1 }),
+  }));
+  const notes =
+    ended && spec.tied
+      ? tieNotes(
+          players.map((p) => p.name),
+          totals.map((t) => `${showScore(t)} ${unit}`),
+          totals,
+          ties,
+          spec.tied,
+        )
+      : [];
+
+  const newGame = () => {
+    const run = () => {
+      newPlay();
+      game.again();
+      clear();
+      setOpen(null);
+      setDone(false);
+    };
+    if (scored)
+      ask({ title: 'Start a new game?', body: 'Every score is cleared. The players stay.', yes: 'Start over', run });
+    else run();
+  };
+
   return (
-    <PlayerScorePad<EndPlayer>
-      storageKey={storageKey}
-      minPlayers={seats.min}
-      maxPlayers={seats.max}
-      blank={blank}
-      valid={valid}
-      hasScores={hasScores}
-      unit={unit}
-      total={(p) => padTotals(spec, p.values, holdsOf(p.id)).total}
-      onNewGame={() => setHeld({})}
-      onPlayers={keepHolders}
-      onClear={(id) => setHeld((prev) => Object.fromEntries(Object.entries(prev).filter(([, who]) => who !== id)))}
-      form={(player, update) => (
-        <PadFields
-          spec={spec}
-          form={form}
-          art={art}
-          values={player.values}
-          onValue={(id, text) => update({ values: { ...player.values, [id]: text } })}
-          holds={(id) => held[id] === player.id}
-          onHold={(id, on) =>
-            setHeld((prev) => {
-              const rest = Object.fromEntries(Object.entries(prev).filter(([field]) => field !== id));
-              return on ? { ...rest, [id]: player.id } : rest;
-            })
-          }
-        />
+    <>
+      {dialog}
+      {ended && <Won seats={table} unit={unit} />}
+      <ScoreTable
+        fields={fields}
+        seats={table}
+        art={art}
+        cover={spec.cover}
+        open={open}
+        onOpen={(square) => {
+          setOpen(square);
+          // A square opened again takes the result down until the sheet is finished again.
+          if (square) setDone(false);
+        }}
+        onValue={game.enter}
+        onHold={game.hold}
+        onDone={() => setDone(true)}
+        onNew={newGame}
+        inline={preview}
+      />
+      {notes.map((note) => (
+        <p key={note} className={tieNoteClass}>
+          {note}
+        </p>
+      ))}
+      {!open && !ended && scored && (
+        <button type="button" className={`${wideNextClass} mt-3`} onClick={() => setDone(true)}>
+          See results
+        </button>
       )}
-      results={(players) => {
-        const sheets = players.map((p) => padTotals(spec, p.values, holdsOf(p.id)));
-        const totals = sheets.map((s) => s.total);
-        const placed = padPlaces(spec, sheets);
-        const scored = players.some(hasScores);
-        return (
-          <ScoreSheet
-            players={players}
-            rows={spec.fields.map((f, k) => ({
-              key: f.id,
-              label: f.icon ? (
-                <span className="flex items-center gap-2">
-                  <PadIcon icon={f.icon} art={art} cover={spec.cover} />
-                  {f.label}
-                </span>
-              ) : (
-                f.label
-              ),
-              cells: sheets.map((s) => s.points[k]),
-            }))}
-            totals={totals}
-            scores={totals}
-            places={placed.map((p) => (scored ? ordinal(p) : '–'))}
-            won={placed.map((p) => scored && p === 1)}
-            unit={unit}
-          />
-        );
-      }}
-      rules={{ lines: ruleLines, slug, part }}
-    />
+      <ScoringRules {...rules} />
+    </>
   );
 }

@@ -34,7 +34,7 @@ export default function CalculatorPreview({
         {card.type === 'scoreboard' && (
           <ScoreboardPad slug="preview" rules={specFromScoreboard(card, cardKey)} seats={SEATS} ruleLines={() => []} />
         )}
-        {card.type === 'sheet' && <SheetPad slug="preview" rules={card} seats={SEATS} ruleLines={() => []} />}
+        {card.type === 'sheet' && <SheetPad slug="preview" rules={card} seats={SEATS} ruleLines={() => []} preview />}
         {card.type === 'hands' && <HandsPad slug="preview" rules={card} ruleLines={() => []} />}
         {card.type === 'categories' && <CategoryPad game="preview" rules={{ ...card, name, rules: () => [] }} />}
         {card.type === 'teams' && <TeamPad game="preview" rules={teamRulesOf(card, name, () => [])} preview />}

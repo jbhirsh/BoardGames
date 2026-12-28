@@ -1,14 +1,9 @@
-import type { Page } from '@playwright/test';
 import { test, expect, openSetup, openGameEnd } from './fixtures';
+import { fill, places, sheet, showResults, totals } from './scoreSheet';
 
 // The pads past 7 Wonders (score.spec.ts has those), on a phone, as they're
 // played at the table.
 test.use({ viewport: { width: 390, height: 844 } });
-
-/** Presses a counting row's plus `times` over. */
-async function stepUp(page: Page, name: string, times: number) {
-  for (let i = 0; i < times; i++) await page.getByRole('button', { name: `More ${name}`, exact: true }).click();
-}
 
 test("a deck's Hearts is scored hand by hand from its rules page, to the end", async ({ page }) => {
   await page.goto('/rules/card-deck/hearts');
@@ -116,29 +111,23 @@ test('Spades scores partnerships, and Euchre the makers', async ({ page }) => {
 test("Ticket to Ride scores each player's routes and tickets on the map played", async ({ page }) => {
   await page.goto('/score/ticket-to-ride?map=europe');
   await page.getByRole('button', { name: 'Start' }).click();
-  await stepUp(page, '8-train routes', 1);
-  await stepUp(page, '4-train routes', 2);
-  await page.getByRole('button', { name: '+ Add ticket' }).click();
-  await page.getByRole('spinbutton', { name: 'Ticket 1 points' }).fill('20');
-  // 21 + 14 + 20 + 12
-  await expect(page.getByText('67 points', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Next: Player 2' }).click();
-  await stepUp(page, '6-train routes', 2);
-  await page.getByRole('checkbox', { name: /European Express/ }).check();
-  await page.getByRole('button', { name: 'See results' }).click();
-  const sheet = page.getByRole('table', { name: 'Scores by category' });
-  const row = (name: string) =>
-    sheet.getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) });
-  // Player 2's three stations, never built, are 12 more.
-  await expect(row('Total').getByRole('cell')).toHaveText(['67', '52']);
-  await expect(row('Place').getByRole('cell')).toHaveText(['1st', '2nd']);
+  await fill(page, '4-train routes', '2');
+  await fill(page, '8-train routes', '1');
+  await fill(page, 'Destination tickets', '21+8-9');
+  await expect(page.getByRole('group', { name: 'Destination tickets, Player 1' })).toContainText('21 + 8 − 9');
+  await fill(page, '6-train routes', '2', 'Player 2');
+  await fill(page, 'European Express', '+10', 'Player 2');
+  // 14 + 21 + 20 + 12; Player 2's three stations, never built, are 12 more.
+  await expect(totals(page)).toHaveText(['67', '52']);
+  await showResults(page);
+  await expect(places(page)).toHaveText(['1st', '2nd']);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
 test('Dominion counts only the Kingdom cards picked', async ({ page }) => {
   await page.goto('/score/dominion');
   await page.getByRole('button', { name: 'Start' }).click();
-  await expect(page.getByRole('button', { name: 'More Gardens' })).toHaveCount(0);
+  await expect(sheet(page).getByRole('rowheader', { name: 'Gardens' })).toHaveCount(0);
   // The table picks its Kingdom on the setup card, in the Choose Kingdom cards pop-up.
   await page.goto('/rules/dominion?p=3');
   await openSetup(page);
@@ -150,12 +139,12 @@ test('Dominion counts only the Kingdom cards picked', async ({ page }) => {
     .click();
   await page.getByRole('button', { name: 'Done' }).click();
   await page.goto('/score/dominion');
-  await stepUp(page, 'Provinces', 5);
-  await stepUp(page, 'Gardens', 2);
-  await page.getByRole('spinbutton', { name: 'Cards in your deck' }).fill('35');
-  await expect(page.getByText('36 VP', { exact: true })).toBeVisible();
+  await fill(page, 'Provinces', '5');
+  await fill(page, 'Gardens', '2');
+  await fill(page, 'Cards in your deck', '35');
+  await expect(totals(page)).toHaveText(['36', '0']);
   await page.reload();
-  await expect(page.getByText('36 VP', { exact: true })).toBeVisible();
+  await expect(totals(page)).toHaveText(['36', '0']);
 });
 
 test('Love Letter sets the players, saves them, counts favor tokens and ends the game', async ({ page }) => {

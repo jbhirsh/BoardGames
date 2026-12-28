@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import { readCards } from '../data/gameCards';
 import { CollectionFixture } from './helpers/GamesFixture';
-import { showResults } from './helpers/startPad';
+import { cells, fill, showResults, totals, winners } from './helpers/scoreSheet';
 
 // The Score Calculators drawn from a game's approved cards (#517), through the page as a visitor opens it.
 
@@ -109,52 +109,16 @@ describe('a score sheet from a stored card', () => {
     ],
   };
 
-  it('works a rate out in a locked box and totals the categories', () => {
+  it('scores each category as the card says, and crowns the highest total', () => {
     renderCard(calculator(sheet));
     press('Start');
-    type('Birds', '34');
-    type('Unused food', '5');
-    expect(screen.getByRole('img', { name: 'Unused food points: 2 pts, worked out' })).toBeInTheDocument();
-    expect(screen.getByText('2 unused food = 1 pt')).toBeInTheDocument();
-    expect(screen.getByText('36 pts')).toBeInTheDocument();
-    // A locked box is no field to type in.
-    expect(screen.getAllByRole('spinbutton')).toHaveLength(2);
-  });
-
-  const second = () => fireEvent.click(within(screen.getByRole('list', { name: 'Players' })).getAllByRole('button')[1]);
-  const results = () => screen.getByRole('region', { name: 'Results' });
-
-  it('shows each player a place and a row for each category, the highest total first', () => {
-    renderCard(calculator(sheet));
-    press('Start');
-    type('Birds', '10');
-    second();
-    type('Birds', '20');
-    type('Unused food', '4');
+    fill('Birds', '34');
+    fill('Unused food', '5');
+    fill('Birds', '20', 'Player 2');
+    expect(cells('Unused food')).toEqual(['2', '']);
+    expect(totals()).toEqual(['36', '20']);
     showResults();
-    expect(results()).toHaveTextContent('1st');
-    expect(results()).toHaveTextContent('2nd');
-    expect(within(results()).getAllByRole('row').length).toBeGreaterThanOrEqual(3);
-    expect(results()).toHaveTextContent('22');
-  });
-
-  it('puts the lowest total first on a sheet where fewer points win', () => {
-    renderCard(calculator({ ...sheet, direction: 'low' }));
-    press('Start');
-    type('Birds', '10');
-    second();
-    type('Birds', '20');
-    showResults();
-    const rows = within(results()).getAllByRole('row');
-    expect(rows.some((row) => row.textContent?.includes('1st'))).toBe(true);
-    expect(results().textContent!.indexOf('1st')).toBeLessThan(results().textContent!.indexOf('2nd'));
-  });
-
-  it('shows no places before anything is scored', () => {
-    renderCard(calculator(sheet));
-    press('Start');
-    showResults();
-    expect(results()).not.toHaveTextContent('1st');
+    expect(winners()).toEqual(['Player 1']);
   });
 
   it('starts over when the saved game is not a list of players with text boxes', () => {

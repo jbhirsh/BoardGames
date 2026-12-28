@@ -1,0 +1,347 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import type { PadField } from '../data/pads';
+import { entered, fieldPoints, pressKey, type PadKey, type PadValues } from '../utils/pad';
+import { num, showScore } from '../utils/scoreInput';
+import PadIcon, { TrainCars } from './PadIcon';
+import { ScoreIcon } from './ScoreIcons';
+import ScoreKeys from './ScoreKeys';
+import { TEAM_TEXT } from './timerClasses';
+
+/** A column of the sheet: a player, or the whole table. */
+export interface Seat {
+  id: number;
+  name: string;
+  values: PadValues;
+  /** The `holder` rows this player holds the card of. */
+  holds: readonly string[];
+  total: number;
+  /** Their place, "1st", once the game is scored. */
+  place?: string;
+  won?: boolean;
+}
+
+/** A square: its row and its column. */
+export interface Square {
+  row: number;
+  seat: number;
+}
+
+const ringClass = 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue';
+/** The names column stays put while a big table's columns scroll under it. */
+const pinnedClass = 'sticky left-0 bg-bg';
+
+/** A longer row name than this, with no short one, takes more lines and a wider column. */
+const LONG_NAME = 9;
+/** About a letter's width in a player's name, and the widest a column gets for one, in the sheet's ems. */
+const LETTER = 0.55;
+const WIDEST = 6;
+/** The most players whose totals are drawn large. */
+const FEW = 3;
+
+/** A row's picture and its short name; a route's cars go under its name. */
+function RowName({ field, art, cover }: { field: PadField; art?: string; cover?: string }) {
+  const name = (
+    <span className="min-w-0 text-[14px] leading-[calc(10/7)] font-medium wrap-break-word text-text">
+      {field.short ?? field.label}
+    </span>
+  );
+  if (field.cars)
+    return (
+      <span className="flex flex-col gap-1">
+        {name}
+        <TrainCars count={field.cars} />
+      </span>
+    );
+  return (
+    <span className="flex items-center gap-1">
+      {field.icon && (
+        <span className="grid size-7 flex-none place-items-center">
+          <PadIcon icon={field.icon} art={art} cover={cover} />
+        </span>
+      )}
+      {name}
+    </span>
+  );
+}
+
+/** What a square shows: its points, a count for a row only another uses, or nothing yet. */
+function shown(field: PadField, seat: Seat): string | null {
+  if (field.input === 'holder') return seat.holds.includes(field.id) ? String(field.points!.each) : null;
+  const text = entered(field, seat.values);
+  if (field.counted) return text || null;
+  const points = fieldPoints(field, seat.values);
+  if (field.input === 'set') return points ? String(points) : null;
+  return text === '' ? null : showScore(points);
+}
+
+/**
+ * The score sheet for every pad scored at the end: players across, what scores down. A tapped square
+ * opens its keys (ScoreKeys). Next goes down the column, then to the next player.
+ */
+export default function ScoreTable({
+  fields,
+  seats,
+  art,
+  cover,
+  open,
+  onOpen,
+  onValue,
+  onHold,
+  onDone,
+  onNew,
+  inline = false,
+}: {
+  fields: readonly PadField[];
+  seats: readonly Seat[];
+  /** The game's cover, for the rows' crops, and the hash they were cut from. */
+  art?: string;
+  cover?: string;
+  /** The square being filled in. */
+  open: Square | null;
+  onOpen: (square: Square | null) => void;
+  onValue: (seat: number, id: string, text: string) => void;
+  onHold: (seat: number, id: string, held: boolean) => void;
+  /** Past the last square. */
+  onDone: () => void;
+  onNew: () => void;
+  /** Inside a pop-up: the keys sit under the sheet, not at the foot of the screen. */
+  inline?: boolean;
+}) {
+  const sheet = useRef<HTMLDivElement>(null);
+  const cell = useRef<HTMLButtonElement>(null);
+  // A digit replaces what a square just opened had.
+  const [fresh, setFresh] = useState(true);
+  const at = open && fields[open.row] && seats[open.seat] ? open : null;
+  const field = at && fields[at.row]!;
+  const seat = at && seats[at.seat]!;
+  const isOpen = at !== null;
+  const docked = isOpen && !inline;
+  const row = at?.row;
+  const column = at?.seat;
+
+  // Opening the keys brings the sheet to the top of a phone, so both fit; each square then stays in view.
+  useEffect(() => {
+    if (isOpen && !inline) sheet.current?.scrollIntoView?.({ block: 'start' });
+  }, [isOpen, inline]);
+  useEffect(() => {
+    cell.current?.focus({ preventScroll: true });
+    cell.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [row, column]);
+
+  const go = (next: Square | null) => {
+    setFresh(true);
+    onOpen(next);
+  };
+  /** The next row down with something to enter, or null at the foot of the column. */
+  const below = (from: number, step = 1): number | null => {
+    for (let r = from + step; fields[r]; r += step) if (fields[r].input !== 'set') return r;
+    return null;
+  };
+  const next = (): Square | null => {
+    const down = below(at!.row);
+    if (down !== null) return { ...at!, row: down };
+    return at!.seat + 1 < seats.length ? { row: below(-1)!, seat: at!.seat + 1 } : null;
+  };
+  const onward = () => {
+    const to = next();
+    go(to);
+    if (!to) onDone();
+  };
+  const press = (key: PadKey) => {
+    onValue(at!.seat, field!.id, pressKey(field!, entered(field!, seat!.values), key, fresh));
+    setFresh(false);
+  };
+  const choose = (n: number) => {
+    if (field!.input === 'holder') onHold(at!.seat, field!.id, n === 1);
+    else onValue(at!.seat, field!.id, String(n));
+    onward();
+  };
+
+  const typed = (e: KeyboardEvent) => {
+    if (!at || e.metaKey || e.ctrlKey || e.altKey) return;
+    const { key } = e;
+    const move = (to: Square | null) => {
+      if (to && seats[to.seat]) go(to);
+    };
+    const up = below(at.row, -1);
+    const down = below(at.row);
+    if (key === 'Enter') onward();
+    else if (key === 'Escape') go(null);
+    else if (key === 'ArrowUp') move(up === null ? null : { ...at, row: up });
+    else if (key === 'ArrowDown') move(down === null ? null : { ...at, row: down });
+    else if (key === 'ArrowLeft') move({ ...at, seat: at.seat - 1 });
+    else if (key === 'ArrowRight') move({ ...at, seat: at.seat + 1 });
+    else if (field!.input === 'tick' || field!.input === 'holder') return;
+    else if (key === 'Backspace') press('delete');
+    else if (/^\d$/.test(key) || (field!.input === 'tickets' && /^[+-]$/.test(key)) || (field!.negative && key === '-'))
+      press(key as PadKey);
+    else return;
+    e.preventDefault();
+  };
+
+  const few = seats.length <= FEW;
+  const long = fields.some((f) => (f.short ?? f.label).length > LONG_NAME);
+  // In ems, so larger text gets wider columns, and the sheet scrolls sideways once they don't fit.
+  const nameWidth = long ? 9 : 7;
+  const names = seats.map((s) => (few ? s.name : s.name.replace(/^Player (?=\d)/, 'P')));
+  // A name wraps between its words, so a column is as wide as the longest one.
+  const letters = Math.max(...names.flatMap((n) => n.split(/\s+/)).map((w) => w.length));
+  const seatWidth = Math.min(WIDEST, Math.max(few ? 4 : 2.75, letters * LETTER));
+  const width = `${nameWidth + seats.length * seatWidth}em`;
+  return (
+    // A screen tall while the keys are open, so there is room to bring the sheet to the top.
+    <div className={`${inline ? '' : 'sm:flex sm:items-start sm:gap-4'} ${docked ? 'max-sm:min-h-svh' : ''}`}>
+      <div
+        ref={sheet}
+        className={`relative min-w-0 flex-1 scrollbar-none overflow-auto text-[16px] [&::-webkit-scrollbar]:hidden ${docked ? 'max-sm:max-h-[calc(100svh-148px-10em-env(safe-area-inset-bottom,0px))]' : ''}`}
+      >
+        <table className="w-full table-fixed border-separate border-spacing-0" style={{ minWidth: width }}>
+          <caption className="sr-only">Scores by category</caption>
+          <colgroup>
+            <col style={{ width: `${nameWidth}em` }} />
+            {seats.map((s) => (
+              <col key={s.id} />
+            ))}
+          </colgroup>
+          <thead>
+            <tr>
+              <td className={`${pinnedClass} top-0 z-3 p-0 align-bottom`}>
+                <button
+                  type="button"
+                  aria-label="New game"
+                  onClick={onNew}
+                  className={`mb-1 grid size-11 cursor-pointer items-center rounded-control text-text2 ${ringClass}`}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="size-6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M4.75 4v5h5M5.35 9A7.5 7.5 0 1 1 4.45 13" />
+                  </svg>
+                </button>
+              </td>
+              {seats.map((s, i) => {
+                const lit = at ? at.seat === i : s.won;
+                return (
+                  <th key={s.id} scope="col" className="sticky top-0 z-2 h-20 bg-bg p-0 font-normal">
+                    <span
+                      className={`flex h-full flex-col items-center justify-end gap-1 rounded-t-panel px-0.5 pt-3 ${few ? 'pb-3' : 'pb-4'} ${lit ? 'bg-surface' : ''}`}
+                    >
+                      <span
+                        className={`max-w-full text-center text-[14px] leading-[calc(10/7)] font-semibold wrap-break-word ${TEAM_TEXT[i % TEAM_TEXT.length]}`}
+                        data-lint-input
+                      >
+                        {names[i]}
+                        {s.won && (
+                          <ScoreIcon
+                            kind="winner"
+                            className="ml-1 inline-block size-3.5 fill-current align-[-2px] text-crown"
+                          />
+                        )}
+                      </span>
+                      <span
+                        data-testid="player-total"
+                        className={`leading-none font-bold tabular-nums ${few ? 'text-[30px]' : 'text-[22px]'} ${lit ? 'text-text' : 'text-text2'}`}
+                      >
+                        {showScore(s.total)}
+                      </span>
+                    </span>
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {fields.map((f, r) => (
+              <tr key={f.id}>
+                <th
+                  scope="row"
+                  className={`${pinnedClass} z-1 h-11 p-0 py-1 text-left font-normal`}
+                  aria-label={f.label}
+                >
+                  <RowName field={f} art={art} cover={cover} />
+                </th>
+                {seats.map((s, i) => {
+                  const here = at?.row === r && at.seat === i;
+                  const lit = at ? at.seat === i : s.won;
+                  const text = shown(f, s);
+                  const foot = r === fields.length - 1 && !s.place;
+                  const said = `${text ?? 'Empty'}, ${f.label}, ${s.name}`;
+                  const mark = text ?? <span className={`size-1 rounded-full ${here ? 'bg-on-fill' : 'bg-border2'}`} />;
+                  return (
+                    <td key={s.id} className={`h-11 p-0 ${lit ? 'bg-surface' : ''} ${foot ? 'rounded-b-panel' : ''}`}>
+                      {f.input === 'set' ? (
+                        <span
+                          role="img"
+                          aria-label={`${said}, worked out`}
+                          className="grid h-11 place-items-center text-[16px] text-text2 tabular-nums"
+                        >
+                          {mark}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          ref={here ? cell : undefined}
+                          aria-pressed={here}
+                          aria-label={said}
+                          onClick={() => go(here ? null : { row: r, seat: i })}
+                          onKeyDown={here ? typed : undefined}
+                          className={`grid h-11 w-full cursor-pointer scroll-mt-[calc(40px+3em)] scroll-mb-3 place-items-center rounded-control text-[16px] tabular-nums ${ringClass} ${here ? 'active bg-blue-fill font-semibold text-on-fill' : f.counted ? 'text-text2' : 'text-text'}`}
+                          style={{ scrollMarginLeft: `${nameWidth}em` }}
+                        >
+                          {mark}
+                        </button>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+          {seats.some((s) => s.place) && (
+            <tfoot>
+              <tr>
+                <th scope="row" className={`${pinnedClass} h-11 p-0 text-left text-[14px] font-medium text-text2`}>
+                  Place
+                </th>
+                {seats.map((s) => (
+                  <td
+                    key={s.id}
+                    className={`h-11 rounded-b-panel p-0 text-center text-[14px] text-text2 ${s.won ? 'bg-surface' : ''}`}
+                  >
+                    {s.place}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </div>
+      {field && seat && (
+        <ScoreKeys
+          key={field.id}
+          field={field}
+          player={seat.name}
+          values={seat.values}
+          held={seat.holds.includes(field.id)}
+          points={
+            field.counted
+              ? num(entered(field, seat.values))
+              : fieldPoints(field, seat.values, seat.holds.includes(field.id))
+          }
+          last={next() === null}
+          onKey={press}
+          onChoose={choose}
+          onNext={onward}
+          inline={inline}
+        />
+      )}
+    </div>
+  );
+}

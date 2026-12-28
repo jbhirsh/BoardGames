@@ -745,13 +745,13 @@ describe('the score page picks only its own pad', () => {
       </CollectionFixture>,
     );
 
-  it('draws 7 Wonders science on its own page and on no other', () => {
+  it('draws 7 Wonders’ sheet on its own page and on no other', () => {
     const { unmount } = page('7-wonders');
     startPad();
-    expect(screen.getByRole('group', { name: 'Science (Green)' })).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: 'Science sets' })).toBeInTheDocument();
     unmount();
     page('taboo');
-    expect(screen.queryByRole('group', { name: 'Science (Green)' })).toBeNull();
+    expect(screen.queryByRole('rowheader', { name: 'Science sets' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
   });
 });

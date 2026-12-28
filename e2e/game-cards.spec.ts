@@ -9,6 +9,7 @@ import {
   refusal,
   stubOperation,
 } from './fixtures';
+import { fill, showResults, square, totals } from './scoreSheet';
 import { movedAnswer } from './games';
 import {
   CATEGORIES,
@@ -512,20 +513,18 @@ test('a scoreboard card: players and Start, no setup controls, rounds to the tar
   await expect(page.getByText('Ana wins.')).toBeVisible();
 });
 
-test('a score sheet card: one box a category, a rate worked out in a locked box, Results ranked', async ({ page }) => {
+test('a score sheet card: a row a category, a rate worked out, and the winner crowned', async ({ page }) => {
   await stubOperation(page, 'Games', () => withCards(['setup', SETUP], ['scoring', SCORING], ['calculator', SHEET]));
   await page.goto(`/score/${QUEST}`);
   await page.getByRole('button', { name: 'Start' }).click();
-  await page.getByRole('spinbutton', { name: 'Eggs' }).fill('4');
-  await page.getByRole('spinbutton', { name: /^Unused food/ }).fill('5');
-  // Five unused food at two a point: two points, in a box the player cannot type in.
-  await expect(page.getByRole('img', { name: 'Unused food points: 2 pts, worked out' })).toBeVisible();
-  await expect(page.getByRole('spinbutton')).toHaveCount(2);
-  await page.getByRole('list', { name: 'Players' }).getByRole('button').last().click();
-  await page.getByRole('button', { name: 'See results' }).click();
-  const results = page.getByRole('table', { name: 'Scores by category' });
-  const total = results.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Total' }) });
-  await expect(total.getByRole('cell')).toHaveText(['6', '0']);
+  await fill(page, 'Eggs', '4');
+  // Five unused food at two a point: two points.
+  await fill(page, 'Unused food', '5');
+  await expect(page.getByRole('group', { name: 'Unused food, Player 1' })).toContainText('5 ÷ 2');
+  await expect(square(page, 'Unused food')).toHaveText('2');
+  await expect(totals(page)).toHaveText(['6', '0']);
+  await showResults(page);
+  await expect(page.getByText('Player 1 wins.')).toBeVisible();
 });
 
 test('a teams card opens the team calculator, and a none card shows its Scoring Rules on the rules page', async ({
@@ -660,15 +659,10 @@ test('a hearts scoreboard keeps Love Letter’s tokens, a held box moves between
   await stubOperation(page, 'Games', () => withCards(['setup', SETUP], ['scoring', SCORING], ['calculator', HELD]));
   await page.goto(`/score/${QUEST}`);
   await page.getByRole('button', { name: 'Start' }).click();
-  await page.getByRole('checkbox', { name: /Longest Road/ }).check();
-  await page.getByRole('list', { name: 'Players' }).getByRole('button').last().click();
-  await page.getByRole('checkbox', { name: /Longest Road/ }).check();
-  await page.getByRole('button', { name: 'See results' }).click();
-  const total = page
-    .getByRole('table', { name: 'Scores by category' })
-    .getByRole('row')
-    .filter({ has: page.getByRole('rowheader', { name: 'Total' }) });
-  await expect(total.getByRole('cell')).toHaveText(['0', '2']);
+  await fill(page, 'Longest Road', '+2');
+  await expect(totals(page)).toHaveText(['2', '0']);
+  await fill(page, 'Longest Road', '+2', 'Player 2');
+  await expect(totals(page)).toHaveText(['0', '2']);
 
   await stubOperation(page, 'Games', () => withCards(['setup', SETUP], ['scoring', SCORING], ['calculator', HANDS]));
   await page.goto(`/score/${QUEST}`);

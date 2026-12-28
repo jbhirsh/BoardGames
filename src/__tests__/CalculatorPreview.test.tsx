@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router';
 import CalculatorPreview from '../components/CalculatorPreview';
 import type { PlayableCalculator } from '../data/gameCards';
+import { fill, rowNames, totals } from './helpers/scoreSheet';
 
 // The live preview in the review sheet (#517): the real pad for the card's type, played in memory.
 
@@ -92,12 +93,12 @@ describe('CalculatorPreview', () => {
     expect(localStorage.length).toBe(0);
   });
 
-  it('draws the score sheet with a box for each category, the rate worked out beside it', () => {
+  it('draws the score sheet with a row for each category, the rate worked out', () => {
     show(SHEET);
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
-    fireEvent.change(screen.getByLabelText(/^Eggs/, { selector: 'input' }), { target: { value: '5' } });
-    expect(screen.getByRole('img', { name: 'Eggs points: 5 pts, worked out' })).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Bonus/)).toBeInTheDocument();
+    fill('Eggs', '5');
+    expect(rowNames()).toEqual(['Eggs', 'Bonus']);
+    expect(totals()).toEqual(['5', '0']);
     expect(localStorage.length).toBe(0);
   });
 

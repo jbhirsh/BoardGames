@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect, stubOperation, answerStream } from './fixtures';
+import { fill } from './scoreSheet';
 import { collectionIn, settle } from './visual';
 import { saveTable } from './table';
 
@@ -95,6 +96,8 @@ test('word checker', async ({ page }) => {
 test('7 Wonders score calculator', async ({ page }) => {
   await page.goto('/score/7-wonders');
   await page.getByRole('button', { name: 'Start' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await fill(page, 'Military', '5');
+  await fill(page, 'Treasury', '7');
+  await fill(page, 'Wonder', '10');
   await shot(page, 'score-calculator');
 });

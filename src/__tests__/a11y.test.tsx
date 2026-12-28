@@ -4,7 +4,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { axe } from 'vitest-axe';
 import * as matchers from 'vitest-axe/matchers';
 import App, { HomePage } from '../App';
-import { startPad, showResults } from './helpers/startPad';
+import { fill, showResults } from './helpers/scoreSheet';
+import { startPad } from './helpers/startPad';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import SignInPage from '../components/SignInPage';
 import RulesPage from '../components/RulesPage';
@@ -251,7 +252,7 @@ describe('accessibility', () => {
   );
 
   it.each(['/score/ticket-to-ride?map=europe', '/score/dominion'])(
-    '%s has no axe violations, form and results',
+    '%s has no axe violations, its keys open and with a result',
     async (path) => {
       localStorage.setItem('gameroom:score:dominion:deal', '["Gardens"]');
       const router = createMemoryRouter([{ path: '/score/:slug/:part?', element: <ScoreCalculatorPage /> }], {
@@ -260,9 +261,7 @@ describe('accessibility', () => {
       const { container } = render(<RouterProvider router={router} />);
       expect(await axe(container, axeOptions)).toHaveNoViolations();
       startPad();
-      if (path.includes('ticket-to-ride')) {
-        fireEvent.click(screen.getByRole('button', { name: '+ Add ticket' }));
-      }
+      fill(path.includes('ticket-to-ride') ? 'Destination tickets' : 'Estates', '9');
       expect(await axe(container, axeOptions)).toHaveNoViolations();
       showResults();
       expect(await axe(container, axeOptions)).toHaveNoViolations();
