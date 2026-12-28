@@ -39,7 +39,7 @@ const unit: Box = [0, 0, 1, 1];
 const reading = (text: string, box: Box = [0.1, 0.1, 0.5, 0.3]): Reading => ({ near: 'x', text, box });
 const wide = (t: string, s: number) => t.length * s * 0.5;
 
-/** 400x600 pages; `withPicture` pages have a 100x60 picture 40 from left and top. */
+/** 100x150 pages, small so each draws fast; `withPicture` pages have a 25x15 picture 10 from left and top. */
 async function samplePdf(pages = 2, withPicture: readonly number[] = []): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -47,15 +47,15 @@ async function samplePdf(pages = 2, withPicture: readonly number[] = []): Promis
   canvas.getContext('2d').fillRect(0, 0, 10, 6);
   const image = await doc.embedPng(canvas.toBuffer('image/png'));
   for (let i = 1; i <= pages; i++) {
-    const page = doc.addPage([400, 600]);
-    page.drawText(`Page ${i} rules`, { x: 40, y: 450, size: 18, font });
-    if (withPicture.includes(i)) page.drawImage(image, { x: 40, y: 500, width: 100, height: 60 });
+    const page = doc.addPage([100, 150]);
+    page.drawText(`Page ${i} rules`, { x: 10, y: 112.5, size: 4.5, font });
+    if (withPicture.includes(i)) page.drawImage(image, { x: 10, y: 125, width: 25, height: 15 });
   }
   return doc.save();
 }
 
 /** The sample's picture as fractions of its page. */
-const samplePicture: Box = [0.1, 40 / 600, 0.35, 100 / 600];
+const samplePicture: Box = [0.1, 10 / 150, 0.35, 25 / 150];
 
 async function textOf(bytes: Uint8Array, number: number): Promise<string> {
   const doc = await getDocument({ data: bytes.slice(), verbosity: 0 }).promise;
@@ -295,8 +295,9 @@ describe('writeReadings', () => {
         [3, []],
       ]),
     );
-    expect(await textOf(out, 1)).toContain('Mountain 0 1 3 7');
-    expect(await textOf(out, 1)).toContain('Page 1 rules');
+    const first = await textOf(out, 1);
+    expect(first).toContain('Mountain 0 1 3 7');
+    expect(first).toContain('Page 1 rules');
     expect(await textOf(out, 2)).toBe(await textOf(bytes, 2));
     expect(await textOf(out, 3)).toBe(await textOf(bytes, 3));
     expect((await PDFDocument.load(out)).getPageCount()).toBe(3);
