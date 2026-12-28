@@ -43,8 +43,6 @@ export default function ScoreCalculatorPage() {
   const game = findGame(games, slug);
   const sub = game?.subgames?.find((s) => s.slug === part);
   const gameName = game?.name ?? slug;
-  // A part with its own box art shows that.
-  const art = sub?.img ?? game?.img;
   const pad = scorePadFor(slug, part);
   const cards = cardsOf(games.cards, slug, part);
   const stored = pad === undefined && isPlayable(cards?.calculator) ? cards.calculator : undefined;
@@ -95,15 +93,7 @@ export default function ScoreCalculatorPage() {
         />
       )}
       {stored?.type === 'sheet' && (
-        <SheetPad
-          key={`${slug}/${part}`}
-          slug={slug}
-          part={part}
-          rules={stored}
-          seats={seats}
-          ruleLines={ruleLines}
-          art={art}
-        />
+        <SheetPad key={`${slug}/${part}`} slug={slug} part={part} rules={stored} seats={seats} ruleLines={ruleLines} />
       )}
       {stored?.type === 'teams' && (
         <TeamPad
@@ -142,7 +132,6 @@ export default function ScoreCalculatorPage() {
           ruleLines={ruleLines}
           slug={slug}
           part={part}
-          art={art}
         />
       )}
       {pad?.kind === 'pad' && pad.spec.sides === 'table' && (
@@ -152,7 +141,6 @@ export default function ScoreCalculatorPage() {
           storageKey={`gameroom:score:pad:${slug}`}
           ruleLines={ruleLines(null)}
           slug={slug}
-          art={art}
         />
       )}
       {pad?.kind === 'live' && (

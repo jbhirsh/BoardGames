@@ -11,8 +11,6 @@ export default function RowRulesSheet({
   lines,
   slug,
   part,
-  art,
-  cover,
   onClose,
 }: {
   field: PadField;
@@ -21,15 +19,9 @@ export default function RowRulesSheet({
   lines: readonly RuleLine[];
   slug: string;
   part?: string;
-  art?: string;
-  cover?: string;
   onClose: () => void;
 }) {
-  const icon = field.cars ? (
-    <TrainCars count={field.cars} />
-  ) : (
-    field.icon && <PadIcon icon={field.icon} art={art} cover={cover} />
-  );
+  const icon = field.cars ? <TrainCars count={field.cars} /> : field.icon && <PadIcon icon={field.icon} />;
   return (
     <SheetFrame title={field.label} icon={icon} onClose={onClose}>
       {(field.track || lines.length === 0) && (

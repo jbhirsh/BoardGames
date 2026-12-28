@@ -25,13 +25,11 @@ export default function TablePad({
   storageKey,
   ruleLines,
   slug,
-  art,
 }: {
   spec: PadSpec;
   storageKey: string;
   ruleLines: readonly RuleLine[];
   slug: string;
-  art?: string;
 }) {
   const storage = useStorage();
   const { ask, dialog } = useConfirm();
@@ -58,8 +56,6 @@ export default function TablePad({
         seats={[{ id: 0, name: 'Team score', values, holds: [], total }]}
         unit={spec.unit ?? unitIn(ruleLines)}
         rules={{ lines: ruleLines, slug }}
-        art={art}
-        cover={spec.cover}
         open={open}
         onOpen={setOpen}
         onValue={(_, id, text) => setValues((prev) => ({ ...prev, [id]: text }))}
