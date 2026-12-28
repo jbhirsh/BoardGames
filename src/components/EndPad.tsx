@@ -87,12 +87,7 @@ export default function EndPad({
   // Intrigue's scoring cards are on Dominion's sheet, and their rules in its own book.
   const intrigue = useScoringLines(slug, 'intrigue')(null);
   const rowLines =
-    spec.options === 'kingdom'
-      ? [
-          ...lines,
-          ...intrigue.filter((l) => !lines.some((b) => b.text === l.text)).map((l) => ({ ...l, part: 'intrigue' })),
-        ]
-      : lines;
+    spec.options === 'kingdom' ? [...lines, ...intrigue.map((l) => ({ ...l, part: 'intrigue' }))] : lines;
 
   if (!game.started)
     return (
@@ -142,10 +137,8 @@ export default function EndPad({
 
   const newGame = () => {
     const run = () => {
-      newPlay();
       game.again();
       clear();
-      setOpen(null);
       setDone(false);
     };
     if (scored)
@@ -166,7 +159,7 @@ export default function EndPad({
         onOpen={(square) => {
           setOpen(square);
           // A square opened again takes the result down until the sheet is finished again.
-          if (square) setDone(false);
+          setDone(false);
         }}
         onValue={game.enter}
         onHold={game.hold}

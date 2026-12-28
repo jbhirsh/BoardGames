@@ -36,7 +36,7 @@ const KEYS_GAP = 12;
 function covered(keys: HTMLElement, square: HTMLElement): number {
   const over = keys.getBoundingClientRect();
   const { left, bottom } = square.getBoundingClientRect();
-  return over.left <= left && over.top < bottom ? bottom - over.top : 0;
+  return over.left <= left ? Math.max(0, bottom - over.top) : 0;
 }
 
 const ringClass = 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue';
@@ -160,7 +160,6 @@ export default function ScoreTable({
     const tapped = (e: PointerEvent) => {
       const over = [...document.querySelectorAll('[role="dialog"]')].some((d) => !d.contains(whole.current));
       if (over || (e.target as Element).closest(PRESSABLE)) return;
-      setFresh(true);
       onOpen(null);
     };
     document.addEventListener('pointerup', tapped);
@@ -230,7 +229,7 @@ export default function ScoreTable({
   const nameWidth = long ? 9 : 7;
   const names = seats.map((s) => (few ? s.name : s.name.replace(/^Player (?=\d)/, 'P')));
   // A name wraps between its words, so a column is as wide as the longest one.
-  const letters = Math.max(...names.flatMap((n) => n.split(/\s+/)).map((w) => w.length));
+  const letters = Math.max(...names.flatMap((n) => n.split(/\s/)).map((w) => w.length));
   const seatWidth = Math.min(WIDEST, Math.max(few ? 4 : 2.75, letters * LETTER));
   const width = `${nameWidth + seats.length * seatWidth}em`;
   return (
@@ -380,21 +379,21 @@ export default function ScoreTable({
           )}
         </table>
       </div>
-      {field && seat && (
+      {field && (
         <ScoreKeys
           key={field.id}
           field={field}
-          player={seat.name}
-          values={seat.values}
+          player={seat!.name}
+          values={seat!.values}
           unit={unit}
-          held={seat.holds.includes(field.id)}
+          held={seat!.holds.includes(field.id)}
           result={
             field.doubles
-              ? `×${timesOf(field, seat.values)}`
+              ? `×${timesOf(field, seat!.values)}`
               : showScore(
                   field.counted
-                    ? num(entered(field, seat.values))
-                    : fieldPoints(field, seat.values, seat.holds.includes(field.id)),
+                    ? num(entered(field, seat!.values))
+                    : fieldPoints(field, seat!.values, seat!.holds.includes(field.id)),
                 )
           }
           last={next() === null}
@@ -409,7 +408,7 @@ export default function ScoreTable({
         <RowRulesSheet
           field={about}
           worth={worth(about)}
-          lines={own.get(about.id) ?? []}
+          lines={own.get(about.id)!}
           slug={rules.slug}
           part={rules.part}
           onClose={() => setAbout(null)}

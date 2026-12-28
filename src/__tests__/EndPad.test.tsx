@@ -46,7 +46,7 @@ const SPEC: CodedPadSpec = {
   tied: (place) => `so they share ${place} place`,
 };
 
-const pad = (spec: Partial<CodedPadSpec> = {}) => {
+const pad = (spec: Partial<CodedPadSpec> = {}, preview?: boolean) => {
   const all = { ...SPEC, ...spec };
   return (
     <MemoryRouter>
@@ -56,6 +56,7 @@ const pad = (spec: Partial<CodedPadSpec> = {}) => {
         seats={all.seats}
         ruleLines={(players) => [{ text: `Rules for ${players}.` }]}
         slug="azul"
+        preview={preview}
       />
     </MemoryRouter>
   );
@@ -169,6 +170,15 @@ describe('the setup', () => {
     startPad();
     expect(square('Towns', 'Player 1')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it.each([
+    ['at the foot of the screen', undefined, true],
+    ['under the sheet in the review pop-up', true, false],
+  ])('opens the keys %s', (_, preview, docked) => {
+    render(pad({}, preview));
+    startPad();
+    expect(keys().className.includes(':fixed')).toBe(docked);
   });
 
   it('adds players to the most, takes them back to the fewest and renames them', () => {

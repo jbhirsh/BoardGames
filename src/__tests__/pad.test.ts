@@ -47,6 +47,13 @@ describe('a row’s points', () => {
     expect(points(SEVEN_WONDERS, 'military', '-3')).toBe(-3);
   });
 
+  it('are so many times the square, or another row’s count, where the card says', () => {
+    const each = (points: PadField['points'], values: PadValues) =>
+      fieldPoints({ id: 'a', label: 'A', input: 'number', points }, values);
+    expect(each({ each: 2, squared: true }, { a: '3' })).toBe(18);
+    expect(each({ each: 2, of: 'b' }, { a: '3', b: '5' })).toBe(30);
+  });
+
   it('are 0, never −0, for none of something that costs points', () => {
     expect(Object.is(points(DOMINION, 'curses'), 0)).toBe(true);
   });
@@ -305,6 +312,7 @@ describe('what the points are called', () => {
 
   it('is what the rules mention most', () => {
     expect(unit('Each Estate is worth 1 victory point.')).toBe('VP');
+    expect(unit('Each Estate is worth 1 VP.')).toBe('VP');
     expect(unit('Each milestone is worth 5 VPs.', 'Count the VPs on your cards.', 'Ten points.')).toBe('VP');
     expect(unit('Move along the victory point track.', 'Each tile scores 1 point.', 'Score 4 points.')).toBe('points');
     expect(unit('Each container earns $3.', 'Each loan costs $11.', 'The most points win.')).toBe('$');
@@ -314,7 +322,8 @@ describe('what the points are called', () => {
   it('is singular for one, and a dollar sign goes first', () => {
     expect([1, -1, 2, 0].map((n) => amount(n, 'points'))).toEqual(['1 point', '−1 point', '2 points', '0 points']);
     expect([1, 6].map((n) => amount(n, 'VP'))).toEqual(['1 VP', '6 VP']);
-    expect([3, -11].map((n) => amount(n, '$'))).toEqual(['$3', '−$11']);
+    expect([3, 0, -11].map((n) => amount(n, '$'))).toEqual(['$3', '$0', '−$11']);
+    expect(amount(1, 'stars')).toBe('1 star');
   });
 });
 
@@ -330,7 +339,7 @@ describe('a key pressed', () => {
     expect(type(cards, '', '3', '0', '2')).toBe('+3+2');
     expect(type(cards, '+3', '1', '+', '-')).toBe('+3+1');
     expect(type(row(TACO_VS_BURRITO, 'aches'), '', '2', '1')).toBe('-2-1');
-    expect(type(cards, '+3+2', 'delete')).toBe('+3');
+    expect(type(cards, '+3+2+1', 'delete')).toBe('+3+2');
     expect(type(cards, '+1'.repeat(23), '2', '3')).toBe(`${'+1'.repeat(23)}+2`);
   });
 

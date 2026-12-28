@@ -29,8 +29,8 @@ const sumIn = (text: string) => ticketsIn(text).reduce((sum, t) => sum + (t.made
 export const timesOf = (field: PadField, values: PadValues) => 2 ** num(entered(field, values));
 
 /** What the rows a row doubles add up to before it does. */
-const doubled = ({ doubles = [] }: PadField, values: PadValues) =>
-  doubles.reduce((sum, id) => sum + sumIn(values[id] ?? ''), 0);
+const doubled = (rows: readonly string[], values: PadValues) =>
+  rows.reduce((sum, id) => sum + sumIn(values[id] ?? ''), 0);
 
 /** What each one entered is worth, where another row says. */
 const worthOf = ({ of = '', per = 1 }: NonNullable<PadField['points']>, values: PadValues) =>
@@ -38,13 +38,13 @@ const worthOf = ({ of = '', per = 1 }: NonNullable<PadField['points']>, values: 
 
 /** A row's points for what was entered. `held` is whether this player holds a `holder`'s card. */
 export function fieldPoints(field: PadField, values: PadValues, held = false): number {
-  const { input, points, set = [] } = field;
+  const { input, points } = field;
   const text = entered(field, values);
   if (input === 'tickets') return sumIn(text);
-  if (field.doubles) return doubled(field, values) * (timesOf(field, values) - 1);
+  if (field.doubles) return doubled(field.doubles, values) * (timesOf(field, values) - 1);
   if (!points) return num(text);
   if (input === 'holder') return held ? points.each : 0;
-  if (input === 'set') return points.each * Math.min(...set.map((id) => num(values[id] ?? '')));
+  if (input === 'set') return points.each * Math.min(...field.set!.map((id) => num(values[id] ?? '')));
   const n = Math.max(0, num(text));
   if (points.squared) return n * n * points.each;
   if (points.of) return n * worthOf(points, values) * points.each;
@@ -94,7 +94,7 @@ export function sumText(field: PadField, values: PadValues, unit: string): strin
     return /\d$/.test(sum) ? `${sum} ${unit}` : sum;
   }
   if (field.doubles && num(text)) {
-    const before = doubled(field, values);
+    const before = doubled(field.doubles, values);
     const times = timesOf(field, values);
     return `${showScore(before)} × ${times} = ${amount(before * times, unit)}`;
   }
@@ -178,5 +178,6 @@ export function pressKey(field: PadField, text: string, key: PadKey, fresh: bool
 const CHOICES_TO = 5;
 export function choicesOf(field: PadField): readonly number[] | null {
   if (field.input === 'tick' || field.input === 'holder') return [0, 1];
-  return field.max !== undefined && field.max <= CHOICES_TO ? Array.from({ length: field.max + 1 }, (_, n) => n) : null;
+  const { max = Infinity } = field;
+  return max <= CHOICES_TO ? Array.from({ length: max + 1 }, (_, n) => n) : null;
 }
