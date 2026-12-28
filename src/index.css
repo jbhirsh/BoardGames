@@ -594,6 +594,12 @@
   }
 }
 
+/* A score sheet's page gets taller and shorter as its keys open and close. Its scrollbar always has its place, or
+   every column would shift as it comes and goes. */
+:root:has([data-score-sheet]) {
+  overflow-y: scroll;
+}
+
 /* Thin hairline-colour scrollbars everywhere; no class reaches the page's own. */
 ::-webkit-scrollbar {
   width: 6px;

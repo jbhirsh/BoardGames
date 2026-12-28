@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import type { PadField } from '../data/pads';
 import { choicesOf, entered, sumText, type PadKey, type PadValues } from '../utils/pad';
 import { showScore } from '../utils/scoreInput';
@@ -84,6 +84,7 @@ export default function ScoreKeys({
   onChoose,
   onNext,
   inline,
+  ref,
 }: {
   field: PadField;
   /** Whose square it is. */
@@ -101,6 +102,7 @@ export default function ScoreKeys({
   onNext: () => void;
   /** Inside a pop-up: under the sheet, not at the foot of the screen. */
   inline: boolean;
+  ref?: Ref<HTMLDivElement>;
 }) {
   const choices = choicesOf(field);
   const yesNo = field.input === 'tick' || field.input === 'holder';
@@ -113,12 +115,13 @@ export default function ScoreKeys({
         : null;
   // Next takes the column's keys the row has no use for.
   const nextAt = signs?.more ? 'row-start-4' : signs ? 'row-span-2 row-start-3' : 'row-span-3 row-start-2';
-  return (
+  const keys = (
     <div
+      ref={ref}
       role="group"
       aria-label={`${field.label}, ${player}`}
       data-testid="score-keys"
-      className={`border-border bg-surface px-4 pt-3 ${inline ? 'mt-3 rounded-panel border pb-4' : 'rounded-t-[22px] border-t pb-[calc(16px+env(safe-area-inset-bottom,0px))] shadow-(--shadow-md) max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 sm:sticky sm:top-4 sm:w-70 sm:flex-none sm:rounded-panel sm:border sm:pb-4'}`}
+      className={`border-border bg-surface px-4 pt-3 ${inline ? 'mt-3 rounded-panel border pb-4' : 'rounded-t-[22px] border-t pb-[calc(16px+env(safe-area-inset-bottom,0px))] shadow-(--shadow-md) max-[1344px]:fixed max-[1344px]:inset-x-0 max-[1344px]:bottom-0 max-[1344px]:z-20 max-[1344px]:px-[max(16px,calc(50%-200px))] min-[1344px]:sticky min-[1344px]:top-4 min-[1344px]:rounded-panel min-[1344px]:border min-[1344px]:pb-4'}`}
     >
       <div className="mb-3 flex min-h-11 items-center gap-3">
         <span className="min-w-0 flex-1">
@@ -169,6 +172,14 @@ export default function ScoreKeys({
           </Key>
         </div>
       )}
+    </div>
+  );
+  // In the page's empty margin where it has room, so the sheet's columns never make way for the keys.
+  return inline ? (
+    keys
+  ) : (
+    <div className="min-[1344px]:absolute min-[1344px]:inset-y-0 min-[1344px]:left-full min-[1344px]:ml-4 min-[1344px]:w-70">
+      {keys}
     </div>
   );
 }

@@ -29,6 +29,16 @@ export interface Square {
   seat: number;
 }
 
+/** Between the open square and the keys under it, in px. */
+const KEYS_GAP = 12;
+
+/** How much of a square the keys are over, or would be once it's scrolled to. Beside the sheet they never are. */
+function covered(keys: HTMLElement, square: HTMLElement): number {
+  const over = keys.getBoundingClientRect();
+  const { left, bottom } = square.getBoundingClientRect();
+  return over.left <= left && over.top < bottom ? bottom - over.top : 0;
+}
+
 const ringClass = 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue';
 /** The names column stays put while a big table's columns scroll under it. */
 const pinnedClass = 'sticky left-0 bg-bg';
@@ -58,7 +68,7 @@ function RowName({ field, art, cover, opens }: { field: PadField; art?: string; 
       </span>
     );
   return (
-    <span className="flex items-center gap-1">
+    <span className="flex min-w-0 items-center gap-1">
       {field.icon && (
         <span className="grid size-7 flex-none place-items-center">
           <PadIcon icon={field.icon} art={art} cover={cover} />
@@ -120,6 +130,7 @@ export default function ScoreTable({
 }) {
   const sheet = useRef<HTMLDivElement>(null);
   const cell = useRef<HTMLButtonElement>(null);
+  const keys = useRef<HTMLDivElement>(null);
   // A digit replaces what a square just opened had.
   const [fresh, setFresh] = useState(true);
   const [about, setAbout] = useState<PadField | null>(null);
@@ -131,14 +142,16 @@ export default function ScoreTable({
   const row = at?.row;
   const column = at?.seat;
 
-  // Opening the keys brings the sheet to the top of a phone, so both fit; each square then stays in view.
+  // The sheet stays where it is when the keys open, unless they would cover the square. Then it moves up by just
+  // enough, never past the top of the screen.
   useEffect(() => {
-    if (isOpen && !inline) sheet.current?.scrollIntoView?.({ block: 'start' });
-  }, [isOpen, inline]);
-  useEffect(() => {
-    cell.current?.focus({ preventScroll: true });
-    cell.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }, [row, column]);
+    const square = cell.current;
+    if (!square) return;
+    square.focus({ preventScroll: true });
+    const hidden = docked ? covered(keys.current!, square) : 0;
+    if (hidden) window.scrollBy(0, Math.min(hidden + KEYS_GAP, sheet.current!.getBoundingClientRect().top));
+    square.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [row, column, docked]);
 
   const go = (next: Square | null) => {
     setFresh(true);
@@ -204,11 +217,11 @@ export default function ScoreTable({
   const seatWidth = Math.min(WIDEST, Math.max(few ? 4 : 2.75, letters * LETTER));
   const width = `${nameWidth + seats.length * seatWidth}em`;
   return (
-    // A screen tall while the keys are open, so there is room to bring the sheet to the top.
-    <div className={`${inline ? '' : 'sm:flex sm:items-start sm:gap-4'} ${docked ? 'max-sm:min-h-svh' : ''}`}>
+    // A screen tall while the keys are at its foot: room to bring the sheet to the top.
+    <div data-score-sheet={inline ? undefined : ''} className={`relative ${docked ? 'max-[1344px]:min-h-svh' : ''}`}>
       <div
         ref={sheet}
-        className={`relative min-w-0 flex-1 scrollbar-none overflow-auto text-[16px] [&::-webkit-scrollbar]:hidden ${docked ? 'max-sm:max-h-[calc(100svh-148px-10em-env(safe-area-inset-bottom,0px))]' : ''}`}
+        className={`relative scrollbar-none overflow-auto text-[16px] [&::-webkit-scrollbar]:hidden ${docked ? 'max-[1344px]:max-h-[calc(100svh-148px-10em-env(safe-area-inset-bottom,0px))]' : ''}`}
       >
         <table className="w-full table-fixed border-separate border-spacing-0" style={{ minWidth: width }}>
           <caption className="sr-only">Scores by category</caption>
@@ -364,6 +377,7 @@ export default function ScoreTable({
           onChoose={choose}
           onNext={onward}
           inline={inline}
+          ref={keys}
         />
       )}
       {about && (
