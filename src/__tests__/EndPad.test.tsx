@@ -46,7 +46,7 @@ const SPEC: CodedPadSpec = {
   tied: (place) => `so they share ${place} place`,
 };
 
-const pad = (spec: Partial<CodedPadSpec> = {}, preview?: boolean) => {
+const pad = (spec: Partial<CodedPadSpec> = {}, preview?: boolean, rule?: string) => {
   const all = { ...SPEC, ...spec };
   return (
     <MemoryRouter>
@@ -54,7 +54,7 @@ const pad = (spec: Partial<CodedPadSpec> = {}, preview?: boolean) => {
         spec={all}
         storageKey={KEY}
         seats={all.seats}
-        ruleLines={(players) => [{ text: `Rules for ${players}.` }]}
+        ruleLines={(players) => [{ text: rule ?? `Rules for ${players}.` }]}
         slug="azul"
         preview={preview}
       />
@@ -170,6 +170,21 @@ describe('the setup', () => {
     startPad();
     expect(square('Towns', 'Player 1')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('heads a rule by its row, a Kingdom card’s own even when the card is not in this game', () => {
+    const fields: PadField[] = [
+      { id: 'towns', label: 'Towns', input: 'number' },
+      { id: 'duke', label: 'Dukes', input: 'number', when: 'duke' },
+    ];
+    const headings = (options?: CodedPadSpec['options']) => {
+      const { unmount } = render(pad({ fields, options, ties: undefined }, false, 'Each Duke is worth 1 point.'));
+      const shown = [...document.querySelectorAll('h2')].map((h) => h.textContent!.trim());
+      unmount();
+      return shown;
+    };
+    expect(headings('kingdom')).toContain('Dukes');
+    expect(headings()).not.toContain('Dukes');
   });
 
   it.each([

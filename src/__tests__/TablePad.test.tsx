@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import TablePad from '../components/TablePad';
 import { ARKHAM } from '../data/pads';
-import { cells, fill, heads, key, keys, press, square } from './helpers/scoreSheet';
+import { cells, fill, heads, key, keys, press, ruleHeadings, square } from './helpers/scoreSheet';
 
 // The score sheet a whole table shares (Arkham Horror): one column, kept and cleared, and nobody ranked.
 
@@ -40,6 +40,20 @@ describe('the table’s sheet', () => {
     expect(heads()).toEqual(['Team score 17']);
     expect(cells('Terror value')).toEqual(['−2']);
     expect(screen.getByRole('region', { name: 'Scoring rules' })).toHaveTextContent('Sum it.');
+  });
+
+  it('heads each rule with the row it is about', () => {
+    render(
+      <MemoryRouter>
+        <TablePad
+          spec={ARKHAM}
+          storageKey="arkham"
+          ruleLines={[{ text: 'Sum it.' }, { text: 'Add 1 point for each unspent gate trophy.' }]}
+          slug="arkham-horror-remastered"
+        />
+      </MemoryRouter>,
+    );
+    expect(ruleHeadings()).toEqual(['Unspent gate trophies', 'General rules']);
   });
 
   it('closes its keys at Done, ranking nobody', () => {

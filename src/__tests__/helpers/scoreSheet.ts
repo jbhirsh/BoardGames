@@ -61,3 +61,9 @@ export function showResults() {
   if (open) fireEvent.click(open);
   fireEvent.click(screen.getByRole('button', { name: 'See results' }));
 }
+
+/** The headings the Scoring Rules card has its rules under. */
+export const ruleHeadings = () =>
+  within(screen.getByRole('region', { name: 'Scoring rules' }))
+    .getAllByRole('heading', { hidden: true })
+    .map((h) => h.textContent.trim());

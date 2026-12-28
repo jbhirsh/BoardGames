@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import PlayerNames from './PlayerNames';
 import ScoringRules from './ScoringRules';
+import type { PadField } from '../data/pads';
 import type { RuleLine } from '../data/scoreCalculators';
 import { wideNextClass } from './scorePadClasses';
 import { useRememberedNames } from '../hooks/useRememberedNames';
@@ -26,6 +27,7 @@ export default function PlayersSetup({
   onRemove,
   onStart,
   lines,
+  fields,
   slug,
   part,
   label = 'Players',
@@ -43,6 +45,8 @@ export default function PlayersSetup({
   onStart: () => void;
   /** The rules to close under Start. */
   lines?: readonly RuleLine[];
+  /** The score sheet's rows, which group them. */
+  fields?: readonly PadField[];
   slug?: string;
   part?: string;
   /** The section's name, for what the names are called ("Partnerships"). */
@@ -79,7 +83,7 @@ export default function PlayersSetup({
           Start
         </button>
       </section>
-      {lines && <ScoringRules lines={lines} slug={slug} part={part} />}
+      {lines && <ScoringRules lines={lines} fields={fields} slug={slug} part={part} />}
     </>
   );
 }
