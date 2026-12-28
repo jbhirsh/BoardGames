@@ -99,6 +99,9 @@ interface PadPoints {
   squared?: true;
 }
 
+/** Over the keys of a row read off the board's own track, and first in what its name opens. */
+const TRACK_NOTE = 'Where your marker ended, before the end bonuses';
+
 /** What the table picks that changes a pad: the map played, or the Kingdom's scoring cards. */
 export type PadOptions = ReadonlySet<string>;
 
@@ -118,6 +121,8 @@ export interface PadField {
   set?: readonly string[];
   /** The most it takes. */
   max?: number;
+  /** A running total read off the board once the last round is scored. Its rules say what moved it. */
+  track?: true;
   /** What a new player starts with. */
   start?: string;
   /** Whether it can be typed below zero. */
@@ -204,9 +209,14 @@ export const AZUL: CodedPadSpec = {
   fields: [
     typed(
       'track',
-      'Score track',
+      'Score track, all rounds',
       { glyph: 'tile', tint: 'red', crop: [0.405, 0.005, 0.19] },
-      { short: 'Track', note: 'Points before the end bonuses', rule: /wall tile|floor line|moved to your wall/ },
+      {
+        short: 'Rounds',
+        note: TRACK_NOTE,
+        track: true,
+        rule: /wall tile|floor line|moved to your wall|below 0/,
+      },
     ),
     count(
       'rows',
@@ -412,7 +422,7 @@ const longestPath = (when: 'usa' | 'europe', label: string, short: string): PadF
   input: 'tick',
   points: { each: 10 },
   note: 'Everyone tied scores it',
-  rule: /longest|continuous path|path counts/i,
+  rule: /longest|^A continuous path|path counts|path length/i,
   icon: { glyph: 'road', tint: 'gold', picture: 'longest-path' },
   when,
 });
@@ -460,7 +470,7 @@ export const TICKET_TO_RIDE: CodedPadSpec = {
         short: 'Stations',
         max: 3,
         start: '3',
-        rule: /Train Station|Station you/,
+        rule: /Train Station/,
         when: 'europe',
       },
     ),
@@ -758,7 +768,10 @@ const SHEET_RULES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = 
     'Remaining single gems': /single gem/,
     'Identities guessed correctly': /correctly identify/,
   },
-  'ark-nova': { 'Appeal after final scoring': /^Victory Points are your|gain conservation points or appeal/ },
+  'ark-nova': {
+    'Appeal after final scoring': /^Victory Points are your|gain conservation points or appeal/,
+    'Target Number (lowest appeal in area)': /Target Number|lowest appeal value/,
+  },
   cascadia: {
     ...Object.fromEntries(
       ['mountain', 'forest', 'prairie', 'wetland', 'river'].map((h) => [
@@ -774,9 +787,15 @@ const SHEET_RULES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = 
   },
   'clank-catacombs': {
     'Artifact value': /value of your Artifact/,
+    'Mastery token': /takes a Mastery token/,
+    'Cards in deck, hand and discard': /score the cards in your deck|Haunted Prisoner/,
     'Other tokens': /Monkey Idol is|Crown is|Chalice|Backpack|Dragon Egg/,
   },
-  everdell: { 'Card base points': /base point value/, 'Purple Prosperity bonuses': /^Purple Prosperity/ },
+  everdell: {
+    'Point tokens': /points of your point tokens/,
+    'Card base points': /base point value/,
+    'Purple Prosperity bonuses': /^Purple Prosperity/,
+  },
   'forest-shuffle': {
     Trees: /^Each (Linden|Beech scores|Oak)|^Horse/,
     'Top and bottom dwellers': /visible/,
@@ -832,6 +851,7 @@ export function specFromSheet(card: SheetCardRows, key: string): PadSpec {
         label: c.label,
         input: c.held === null ? 'number' : 'holder',
         ...(points ? { points } : {}),
+        ...(/\btrack\b/i.test(c.label) ? { track: true as const, note: TRACK_NOTE } : {}),
         ...(icon ? { icon } : {}),
         ...(rule ? { rule } : {}),
       };

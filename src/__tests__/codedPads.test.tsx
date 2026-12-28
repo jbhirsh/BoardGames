@@ -86,7 +86,7 @@ describe('the pad an address puts up', () => {
 
   it('keeps each game apart, under its own name', () => {
     show('/score/azul');
-    fill('Score track', '30');
+    fill('Score track, all rounds', '30');
     expect(localStorage.getItem('gameroom:score:pad:azul')).toContain('"track":"30"');
   });
 });

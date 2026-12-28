@@ -1689,6 +1689,16 @@ group('MORE', [
     },
   },
   {
+    // One whose number is a running total off the board says so first.
+    name: 'score-azul-row-rules',
+    open: async (page) => {
+      await page.goto('/score/azul');
+      await page.getByRole('button', { name: 'Start' }).click();
+      await page.getByRole('button', { name: 'Rounds, how it scores' }).click();
+      await expect(page.getByRole('dialog', { name: 'Score track, all rounds' })).toBeVisible();
+    },
+  },
+  {
     // Every scoring Kingdom card picked, so each row and the size of the deck shows.
     name: 'score-dominion-kingdom',
     open: async (page) => {
@@ -1739,7 +1749,7 @@ group('MORE', [
     open: async (page) => {
       await page.goto('/score/azul');
       await page.getByRole('button', { name: 'Start' }).click();
-      await fill(page, 'Score track', '42');
+      await fill(page, 'Score track, all rounds', '42');
       await square(page, 'Full rows').click();
       await expect(page.getByRole('group', { name: 'Full rows, Player 1' })).toBeVisible();
     },
