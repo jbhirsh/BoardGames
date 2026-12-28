@@ -116,6 +116,11 @@ const FEW_SLUGS = [
  */
 export const FEW_GAMES = WEIGHED_GAMES.filter((g) => FEW_SLUGS.includes(g.slug));
 
+const THREE_SLUGS = ['azul', 'catan', 'uno'];
+
+/** Azul, Catan and Uno, for a test that needs only some games: three draw in half the time of eight. */
+export const THREE_GAMES = FEW_GAMES.filter((g) => THREE_SLUGS.includes(g.slug));
+
 /** The games query's answer: the seed's wishlist and `more` games after it, `bgg` (FIXTURE_BGG by default), and the seed's collection. */
 export const gamesAnswer = (
   more: ListedGame[] = [],
@@ -124,12 +129,6 @@ export const gamesAnswer = (
 ) => ({
   games: { wishlist: [...LISTED, ...more], bgg, collection: ANSWERED, cards },
 });
-
-/** The query's answer with only FEW_GAMES and FEW_WISHES, for count-independent pages. */
-export const fewGamesAnswer = () => {
-  const { games } = fewWishesAnswer();
-  return { games: { ...games, collection: games.collection.filter((g) => FEW_SLUGS.includes(g.id)) } };
-};
 
 /** The query's answer with only FEW_WISHES and `more` after them. */
 export const fewWishesAnswer = (more: ListedGame[] = []) => {
@@ -141,6 +140,9 @@ export const fewWishesAnswer = (more: ListedGame[] = []) => {
     },
   };
 };
+
+/** The query's answer with only THREE_GAMES, Lost Cities and Splendor. */
+export const threeGamesAnswer = () => answerWith(THREE_SLUGS, ['lost-cities', 'splendor']);
 
 /** The query's answer with only these games and wishes, for a page a test scans whole or walks. */
 export const answerWith = (games: string[], wishes: string[] = []) => {

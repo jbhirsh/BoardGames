@@ -1,9 +1,9 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import App, { HomePage } from '../App';
 import { focusSection, focusTarget } from '../client/focus';
-import { answerWith, FEW_GAMES, fewGamesAnswer } from './helpers/wishlist';
+import { answerWith, THREE_GAMES, threeGamesAnswer } from './helpers/wishlist';
 import { graphqlFetch } from './helpers/graphqlFetch';
 import { gameAnchor } from '../utils/heroCovers';
 
@@ -91,14 +91,13 @@ describe("the home page's focus targets", () => {
   const marked = (el: Element, target: string) => expect(el).toHaveAttribute('data-focus-target', target);
 
   it("marks the section headings, the Own/Want buttons and each row's landing spot, on a shelf of three", async () => {
-    const slugs = ['catan', 'azul', 'uno'];
-    const games = FEW_GAMES.filter((g) => slugs.includes(g.slug));
-    vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(slugs) }));
+    const games = THREE_GAMES;
+    vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(games.map((g) => g.slug)) }));
     renderHome('/');
     // Waits on the row's own id: a role query over the whole page, asked again and again, was slow.
     await waitFor(() => expect(document.getElementById(gameAnchor(games[0]!.slug))).not.toBeNull());
-    marked(screen.getByRole('heading', { level: 2, name: 'Our Collection' }), 'title');
     const section = document.getElementById('collection')!;
+    marked(within(section).getByRole('heading', { level: 2, name: 'Our Collection' }), 'title');
     marked(within(section).getByRole('button', { name: 'Collection' }), 'own-toggle');
     marked(within(section).getByRole('button', { name: 'Wishlist' }), 'want-toggle');
     for (const game of games) {
@@ -110,11 +109,11 @@ describe("the home page's focus targets", () => {
   });
 
   it("marks every card's name in the grid", async () => {
-    vi.stubGlobal('fetch', graphqlFetch({ Games: fewGamesAnswer }));
+    vi.stubGlobal('fetch', graphqlFetch({ Games: threeGamesAnswer }));
     renderHome('/?v=grid');
-    await waitFor(() => expect(document.getElementById(gameAnchor(FEW_GAMES[0]!.slug))).not.toBeNull());
-    for (const game of FEW_GAMES) {
-      marked(within(document.getElementById(`game-${game.slug}`)!).getByRole('heading', { name: game.name }), 'item');
+    await waitFor(() => expect(document.getElementById(gameAnchor(THREE_GAMES[0]!.slug))).not.toBeNull());
+    for (const game of THREE_GAMES) {
+      marked(within(document.getElementById(`game-${game.slug}`)!).getByText(game.name, { selector: 'h3' }), 'item');
     }
   });
 });

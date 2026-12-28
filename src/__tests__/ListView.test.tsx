@@ -59,7 +59,8 @@ describe('ListView', () => {
     const rows = Array.from(document.querySelectorAll<HTMLElement>('tr.game-row'));
     expect(rows).toHaveLength(GAMES.length);
     for (const row of rows) {
-      expect(within(row).queryAllByRole('link', { name: /^Rules/ })).toHaveLength(0);
+      const links = [...row.querySelectorAll('a')];
+      expect(links.filter((a) => /^Rules/.test(a.getAttribute('aria-label') ?? a.textContent))).toHaveLength(0);
       expect(row.querySelector('td.col-actions')!.children).toHaveLength(1);
     }
   });

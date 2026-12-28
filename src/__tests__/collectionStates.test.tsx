@@ -12,7 +12,7 @@ import { RulesFallback } from '../components/RouteFallback';
 import { FilterProvider } from '../context/FilterContext';
 import type { GamesData } from '../context/gamesContextValue';
 import { opensRulesPage } from '../utils/subPages';
-import { FEW_GAMES } from './helpers/wishlist';
+import { THREE_GAMES } from './helpers/wishlist';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { WishlistFixture } from './helpers/WishlistFixture';
 import { FAILED, LOADING } from './helpers/collection';
@@ -100,8 +100,8 @@ describe('the home page without the collection', () => {
   });
 
   it('counts the games once the collection is in', () => {
-    home({ collection: FEW_GAMES }, <GameCollection />);
-    expect(screen.getByText(`${FEW_GAMES.length} games`)).toBeInTheDocument();
+    home({ collection: THREE_GAMES }, <GameCollection />);
+    expect(screen.getByText(`${THREE_GAMES.length} games`)).toBeInTheDocument();
     expect(screen.queryByLabelText('Loading the collection')).not.toBeInTheDocument();
   });
 

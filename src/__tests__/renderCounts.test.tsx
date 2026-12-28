@@ -6,7 +6,7 @@ import App, { HomePage } from '../App';
 import { useFilter } from '../context/useFilter';
 import type { FilterAction } from '../context/filterReducer';
 import type { FilterState } from '../data/types';
-import { FEW_WISHES, FEW_GAMES, fewGamesAnswer } from './helpers/wishlist';
+import { FEW_WISHES, FEW_GAMES, answerWith } from './helpers/wishlist';
 import { filterGames, filterWishlist } from '../utils/filterGames';
 import { collapseFamilies } from '../utils/wishFamilies';
 import { gameAnchor } from '../utils/heroCovers';
@@ -123,13 +123,24 @@ function since(before: Map<string, number>) {
 const search = () =>
   within(document.querySelector('.filterbar') as HTMLElement).getByPlaceholderText('Search games...');
 
-beforeEach(() => {
-  seen.renders.clear();
+/** The API, whose games query answers with `games`. */
+const stubApi = (games: () => unknown) =>
   stubGraphql({
-    Games: fewGamesAnswer,
+    Games: games,
     Session: () => ({ session: { admin: false } }),
     WishlistVotes: () => ({ wishlistVotes: { counts: [], myVotes: [] } }),
   });
+
+beforeEach(() => {
+  seen.renders.clear();
+  // The wishlist is hidden in most tests, but still must not redraw. Wishes the filters below keep, and a
+  // family, which is built once a vote.
+  stubApi(() =>
+    answerWith(
+      FEW_GAMES.map((g) => g.slug),
+      ['catan-seafarers', 'splendor', 'wingspan', 'wyrmspan'],
+    ),
+  );
 });
 
 afterEach(() => {
@@ -235,6 +246,12 @@ describe('every filter change still reaches the visible list', () => {
   });
 
   it('the wishlist, hidden until now, shows what the filters leave of it', async () => {
+    stubApi(() =>
+      answerWith(
+        ['azul'],
+        FEW_WISHES.map((w) => w.id),
+      ),
+    );
     renderHome('/');
     await settled();
     act(() => send({ type: 'SET_SEARCH', payload: 'the' }));

@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act, isInaccessible } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import App, { HomePage } from '../App';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { textCounts } from './helpers/textCounts';
 import { operations, graphqlFetch } from './helpers/graphqlFetch';
-import { FEW_GAMES, fewGamesAnswer } from './helpers/wishlist';
+import { FEW_GAMES, THREE_GAMES, answerWith, threeGamesAnswer } from './helpers/wishlist';
 import { stubResizeObserver } from './helpers/stubResizeObserver';
 import type { BeforeSendEvent } from '@vercel/analytics';
 
@@ -21,9 +21,9 @@ vi.mock('@vercel/analytics/react', () => ({
   },
 }));
 
-/** The app at `url`, whose games query answers with a few games. */
-function renderApp(url = '/') {
-  vi.stubGlobal('fetch', graphqlFetch({ Games: fewGamesAnswer }));
+/** The app at `url`, whose games query answers with three games, or `games`. */
+function renderApp(url = '/', games = threeGamesAnswer) {
+  vi.stubGlobal('fetch', graphqlFetch({ Games: games }));
   const router = createMemoryRouter(
     [
       {
@@ -35,6 +35,13 @@ function renderApp(url = '/') {
   );
   return render(<RouterProvider router={router} />);
 }
+
+/** The Own/Want buttons on show, of the two sets. By label: a role query reads the whole page. */
+const ownWant = () => {
+  const shown = screen.getAllByLabelText('Which games to show').filter((group) => !isInaccessible(group));
+  expect(shown).toHaveLength(1);
+  return within(shown[0]!);
+};
 
 describe('App', () => {
   afterEach(() => {
@@ -71,11 +78,11 @@ describe('App', () => {
 
   it('shows how many games there are, once the query answers', async () => {
     renderApp();
-    expect(await screen.findByText(`${FEW_GAMES.length} games`)).toBeInTheDocument();
+    expect(await screen.findByText(`${THREE_GAMES.length} games`)).toBeInTheDocument();
   });
 
   it('renders all game names in the list', async () => {
-    renderApp();
+    renderApp('/', () => answerWith(FEW_GAMES.map((g) => g.slug)));
     await screen.findByText(FEW_GAMES[0]!.name);
     const shown = textCounts();
     expect(FEW_GAMES.filter((game) => shown.get(game.name) !== 1)).toEqual([]);
@@ -109,13 +116,10 @@ describe('App', () => {
     await waitFor(() => expect(operations(fetchSpy).some((op) => op.operationName === 'WishlistVotes')).toBe(true));
     const requestsAfterLoad = fetchSpy.mock.calls.length;
 
-    // Page-wide role queries slow as entries grow; look only in the visible
-    // Own/Want group.
-    const toggle = () => within(screen.getByRole('group', { name: 'Which games to show' }));
-    fireEvent.click(toggle().getByRole('button', { name: 'Wishlist' }));
+    fireEvent.click(ownWant().getByRole('button', { name: 'Wishlist' }));
     expect(screen.getByText('Lost Cities')).toBeVisible();
     expect(screen.getByText(/Our Collection/)).not.toBeVisible();
-    fireEvent.click(toggle().getByRole('button', { name: 'Collection' }));
+    fireEvent.click(ownWant().getByRole('button', { name: 'Collection' }));
     expect(screen.getByText(/Our Collection/)).toBeVisible();
     expect(screen.getByText('Lost Cities')).not.toBeVisible();
 
@@ -129,9 +133,7 @@ describe('App', () => {
     await screen.findByText('Lost Cities');
     scrollTo.mockClear();
 
-    // The one Own/Want group showing: naming every button on the page takes longer.
-    const wishlist = () =>
-      within(screen.getByRole('group', { name: 'Which games to show' })).getByRole('button', { name: 'Wishlist' });
+    const wishlist = () => ownWant().getByRole('button', { name: 'Wishlist' });
     const wantInCollectionHeader = wishlist();
     wantInCollectionHeader.focus();
     fireEvent.click(wantInCollectionHeader);
