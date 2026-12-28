@@ -48,13 +48,13 @@ describe('upgradeSources', () => {
     expect(server([1, 'a'])).toEqual([1, 'a']);
   });
 
-  it('holds the same cap of six on both sides', () => {
+  it('holds the same cap of ten on both sides', () => {
     const rules = (n: number) => ({
       rules: [{ id: 'a', text: 'x', counts: null, outcome: null, sources: Array.from({ length: n }, () => SRC) }],
     });
-    expect(SOURCES_MAX).toBe(6);
-    expect(readCard('scoring', JSON.stringify(rules(6)))).not.toBeNull();
-    expect(readCard('scoring', JSON.stringify(rules(7)))).toBeNull();
+    expect(SOURCES_MAX).toBe(10);
+    expect(readCard('scoring', JSON.stringify(rules(10)))).not.toBeNull();
+    expect(readCard('scoring', JSON.stringify(rules(11)))).toBeNull();
   });
 
   it('keeps endPage only for the page after, and the api and the page agree on any sources', async () => {
@@ -93,7 +93,7 @@ describe('upgradeSources', () => {
         text: fc.constant('x'),
         counts: fc.constant(null),
         outcome: fc.constant(null),
-        sources: fc.array(source, { maxLength: 6 }),
+        sources: fc.array(source, { maxLength: 10 }),
       }),
       source.map((s) => ({ id: 'a', text: 'x', counts: null, outcome: null, ...s })),
       fc.constant({ id: 'a', text: 'x', counts: null, outcome: null, book: null, page: null, quote: null }),

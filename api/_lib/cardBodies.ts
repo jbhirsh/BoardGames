@@ -14,7 +14,7 @@ export interface Source {
   quote: string;
 }
 
-/** A line's or calculator's sources: up to six places in the rulebooks, none for a line the owner wrote. */
+/** A line's or calculator's sources: up to ten places in the rulebooks, none for a line the owner wrote. */
 export interface Cited {
   sources: Source[];
 }

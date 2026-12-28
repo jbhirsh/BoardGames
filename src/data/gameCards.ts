@@ -1,7 +1,7 @@
 /**
  * Stored game cards (#517, game_cards), readers and adapters. Drafted by api/_lib/cardDraft.ts, owner-approved per
  * part, in the games answer. Kinds: setup (SetupCardJson), scoring (ScoringJson), calculator (CalculatorJson). Lines
- * cite up to six server-verified `sources` (`book` 1 is own; cardBooks). `{ n }` varies by count; `{ pick }` links the
+ * cite up to ten server-verified `sources` (`book` 1 is own; cardBooks). `{ n }` varies by count; `{ pick }` links the
  * picker. Readers return null on bad shapes.
  */
 import { numbersPlain } from './lineMarks';
@@ -45,13 +45,13 @@ export interface Source {
 }
 
 /** The most sources one line or calculator cites (api/_lib/cardSources.ts says the same). */
-const SOURCES_MAX = 6;
+const SOURCES_MAX = 10;
 /** A turn on the timer, in seconds: the timer's own bounds (utils/tableTimer.ts), held equal by a test. */
 export const TURN_MIN = 5;
 export const TURN_MAX = 600;
 
 /**
- * A line's sources: up to six (#594). Owner-written lines (#517 edit mode) have none, so no chip or quote.
+ * A line's sources: up to ten (#594). Owner-written lines (#517 edit mode) have none, so no chip or quote.
  */
 interface Cited {
   sources: Source[];
@@ -339,7 +339,7 @@ const isSource = (v: unknown): boolean =>
   int(v.page, 1) &&
   (v.endPage === undefined || v.endPage === (v.page as number) + 1) &&
   str(v.quote, 1200);
-/** A line's sources: none (a line the owner wrote), or up to six, each whole. */
+/** A line's sources: none (a line the owner wrote), or up to ten, each whole. */
 const isCited = (v: unknown): boolean => obj(v) && list(v.sources, isSource, SOURCES_MAX);
 /** A calculator's or sheet box's sources: at least one. */
 const isCitedOnce = (v: unknown): boolean => isCited(v) && (v as { sources: unknown[] }).sources.length > 0;
