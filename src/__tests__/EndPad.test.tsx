@@ -326,6 +326,16 @@ describe('the result', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Player 2 wins.1 point');
   });
 
+  it('has the focus once it shows, from See results and from Done', () => {
+    started();
+    fill('Towns', '5');
+    showResults();
+    expect(document.activeElement).toHaveTextContent(/^Player 1 wins\.5 points$/);
+    fill('Army', '+1', 'Player 2');
+    press('Done');
+    expect(document.activeElement).toHaveTextContent(/^Player 1 wins\.5 points$/);
+  });
+
   it('counts a 0 as a score, and a square emptied again as none', () => {
     started();
     fill('Towns', '5');

@@ -265,8 +265,11 @@ export default function ScoreTable({
     const up = below(at.row, -1);
     const down = below(at.row);
     if (key === 'Enter') onward();
-    else if (key === 'Escape') go(null);
-    else if (key === 'ArrowUp') move(up === null ? null : { ...at, row: up });
+    else if (key === 'Escape') {
+      // The review sheet around a preview would close on it too.
+      e.stopPropagation();
+      go(null);
+    } else if (key === 'ArrowUp') move(up === null ? null : { ...at, row: up });
     else if (key === 'ArrowDown') move(down === null ? null : { ...at, row: down });
     else if (key === 'ArrowLeft') move({ ...at, seat: at.seat - 1 });
     else if (key === 'ArrowRight') move({ ...at, seat: at.seat + 1 });
