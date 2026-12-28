@@ -92,7 +92,8 @@ afterEach(() => {
 
 const mergeable = (c: KingdomCardInfo) =>
   c.rows.length > 1 && c.rows.flat().filter((p) => typeof p !== 'string' && !p.count).length > 1;
-const subject = KINGDOM_LIST.find(mergeable)!;
+// From the base set, as a picker showing 26 cards draws in half the time.
+const subject = KINGDOM_LIST.find((c) => c.set === 'base' && mergeable(c))!;
 // `hidden` skips the visibility check, the costly part across 52 cards.
 const tile = (name: string) =>
   screen.getByRole('button', { name: (label: string) => label.startsWith(name), hidden: true });
@@ -102,7 +103,7 @@ describe('a card whose rows join into one line when they fit', () => {
   const fits: Measure = { width: 40, top: 0 };
   const firstPill = (subject.rows.flat().find((p) => typeof p !== 'string') as Pill).label;
   const render1 = () => {
-    const view = render(<KingdomPicker expansion picked={[]} onChange={() => {}} />);
+    const view = render(<KingdomPicker expansion={false} picked={[]} onChange={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'View', hidden: true }));
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Icons', hidden: true }));
     return view;
@@ -164,7 +165,7 @@ describe('a card whose rows join into one line when they fit', () => {
   it('watches only cards that can join, and lets go of them on unmount', () => {
     measures(() => fits, room);
     const { unmount } = render1();
-    const joinable = KINGDOM_LIST.filter(mergeable).length;
+    const joinable = KINGDOM_LIST.filter((c) => c.set === 'base' && mergeable(c)).length;
     expect(observers).toHaveLength(joinable);
     unmount();
     expect(observers.every((o) => o.disconnect.mock.calls.length === 1)).toBe(true);
@@ -202,14 +203,14 @@ describe('what a tap on a chip or Clear choices leaves behind', () => {
 
   it('empties the picks and puts the highlight out on Clear choices', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.999);
-    const { rerender } = render(<KingdomPicker expansion picked={[]} onChange={onChange} />);
+    const { rerender } = render(<KingdomPicker expansion={false} picked={[]} onChange={onChange} />);
     fireEvent.click(screen.getByRole('button', { name: 'Deal 10' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Any cards/ }));
-    rerender(<KingdomPicker expansion picked={['Cellar']} onChange={onChange} />);
+    rerender(<KingdomPicker expansion={false} picked={['Cellar']} onChange={onChange} />);
     fireEvent.click(screen.getByRole('button', { name: 'Clear choices' }));
     expect(onChange).toHaveBeenLastCalledWith([]);
     // The pad keeps one pick: the highlight must already be out.
-    rerender(<KingdomPicker expansion picked={['Cellar']} onChange={onChange} />);
+    rerender(<KingdomPicker expansion={false} picked={['Cellar']} onChange={onChange} />);
     expect(screen.getByRole('button', { name: 'Deal 10' })).toHaveAttribute('aria-pressed', 'false');
   });
 });

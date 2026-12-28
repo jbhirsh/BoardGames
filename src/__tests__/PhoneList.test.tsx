@@ -7,7 +7,7 @@ import PhoneListView from '../components/PhoneListView';
 import WishLine from '../components/WishLine';
 import WishlistPhoneListView from '../components/WishlistPhoneListView';
 import { FilterProvider } from '../context/FilterContext';
-import { WEIGHED_GAMES, WISHLIST } from './helpers/wishlist';
+import { FEW_GAMES, FEW_WISHES, WISHLIST } from './helpers/wishlist';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { WISHLIST_TYPES } from '../data/keywords';
 import { groupItems } from '../utils/filterGames';
@@ -17,7 +17,7 @@ import type { WishlistItem } from '../data/types';
 function renderGames(url = '/') {
   return render(
     <MemoryRouter initialEntries={[url]}>
-      <GamesFixture>
+      <GamesFixture games={FEW_GAMES}>
         <FilterProvider>
           <WishlistFixture>
             <PhoneListView />
@@ -45,7 +45,7 @@ describe('PhoneListView', () => {
     expect(line).toHaveAttribute('id', 'game-azul');
     // The fixture's made-up weight word (helpers/wishlist); real weights
     // come from the query.
-    const azul = WEIGHED_GAMES.find((g) => g.slug === 'azul')!;
+    const azul = FEW_GAMES.find((g) => g.slug === 'azul')!;
     expect(azul.weight).toBe(2.4);
     expect(line.querySelector('.line-meta')).toHaveTextContent('2–4 30–45 minDifficulty: Medium');
     // Play is the right arrow; tools are in the tap-opened pop-up.
@@ -199,7 +199,7 @@ describe('WishlistPhoneListView', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('puts each group under its heading, entries a level below, and opens one at a time', () => {
-    const groups = groupItems(WISHLIST, WISHLIST_TYPE_ORDER, (w) => w.type);
+    const groups = groupItems(FEW_WISHES, WISHLIST_TYPE_ORDER, (w) => w.type);
     renderWithFilter(
       <WishlistPhoneListView
         groups={groups}

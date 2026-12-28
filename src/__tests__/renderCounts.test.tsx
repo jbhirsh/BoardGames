@@ -6,8 +6,7 @@ import App, { HomePage } from '../App';
 import { useFilter } from '../context/useFilter';
 import type { FilterAction } from '../context/filterReducer';
 import type { FilterState } from '../data/types';
-import { SHELF } from './helpers/collection';
-import { WISHLIST, gamesAnswer, FEW_GAMES, fewGamesAnswer } from './helpers/wishlist';
+import { FEW_WISHES, FEW_GAMES, fewGamesAnswer } from './helpers/wishlist';
 import { filterGames, filterWishlist } from '../utils/filterGames';
 import { collapseFamilies } from '../utils/wishFamilies';
 import { gameAnchor } from '../utils/heroCovers';
@@ -127,7 +126,7 @@ const search = () =>
 beforeEach(() => {
   seen.renders.clear();
   stubGraphql({
-    Games: () => gamesAnswer(),
+    Games: fewGamesAnswer,
     Session: () => ({ session: { admin: false } }),
     WishlistVotes: () => ({ wishlistVotes: { counts: [], myVotes: [] } }),
   });
@@ -154,7 +153,6 @@ describe('what a filter change re-renders', () => {
   );
 
   it('a new sort moves the cards without redrawing any of them', async () => {
-    stubGraphql({ Games: fewGamesAnswer, WishlistVotes: () => ({ wishlistVotes: { counts: [], myVotes: [] } }) });
     renderHome('/?v=grid');
     await settled();
     const before = new Map(seen.renders);
@@ -179,7 +177,7 @@ describe('what a filter change re-renders', () => {
   it('a search that lights a keyword lights it on the cards', async () => {
     renderHome('/?v=grid');
     await settled();
-    const card = document.getElementById(gameAnchor(SHELF.find((g) => g.kw.includes('strategy'))!.slug))!;
+    const card = document.getElementById(gameAnchor(FEW_GAMES.find((g) => g.kw.includes('strategy'))!.slug))!;
     const pill = () => within(card).getByRole('button', { name: 'Strategy' });
     expect(pill()).toHaveAttribute('aria-pressed', 'false');
     fireEvent.change(search(), { target: { value: 'strat' } });
@@ -194,27 +192,31 @@ describe('every filter change still reaches the visible list', () => {
       .map((b) => b.getAttribute('aria-label')!.replace('More about ', ''));
   const shownCards = () =>
     [...document.getElementById('collection')!.querySelectorAll('.card-name')].map((h) => h.textContent);
-  const expectedGames = () => filterGames(SHELF, probe.state).map((g) => g.name);
+  const expectedGames = () => filterGames(FEW_GAMES, probe.state).map((g) => g.name);
 
-  it.each<[string, FilterAction]>([
-    ['players', { type: 'SET_PLAYERS', payload: 4 }],
+  describe.each<[string, FilterAction]>([
+    ['players', { type: 'SET_PLAYERS', payload: 5 }],
     ['duration', { type: 'SET_DURATION', payload: 30 }],
     ['keyword', { type: 'TOGGLE_KEYWORD', payload: 'party' }],
     ['search', { type: 'SET_SEARCH', payload: 'co' }],
     ['sort', { type: 'SET_SORT', payload: 'long' }],
     ['column sort', { type: 'SET_COLUMN_SORT', payload: 'players' }],
     ['filters', { type: 'SET_FILTERS', payload: { duration: 60, players: 2 } }],
-  ])('a change of %s, in the list and the grid', async (_name, action) => {
-    renderHome('/?k=strategy');
-    await settled();
-    act(() => send(action));
-    expect(shownGames()).toEqual(expectedGames());
-    act(() => send({ type: 'SET_VIEW', payload: 'grid' }));
-    expect(shownCards()).toEqual(expectedGames());
+  ])('a change of %s', (_name, action) => {
+    it.each([
+      ['list', '', shownGames],
+      ['grid', '&v=grid', shownCards],
+    ])('in the %s', async (_view, param, shown) => {
+      renderHome(`/?k=family${param}`);
+      await settled();
+      const before = shown();
+      act(() => send(action));
+      expect(shown()).toEqual(expectedGames());
+      expect(shown()).not.toEqual(before);
+    });
   });
 
   it('keyword mode, clearing and the toggles', async () => {
-    stubGraphql({ Games: fewGamesAnswer, WishlistVotes: () => ({ wishlistVotes: { counts: [], myVotes: [] } }) });
     renderHome('/?k=strategy,family&d=60');
     await settled();
     act(() => send({ type: 'SET_KEYWORD_MODE', payload: 'and' }));
@@ -230,7 +232,9 @@ describe('every filter change still reaches the visible list', () => {
     const wished = [...document.getElementById('collection')!.querySelectorAll('[data-item-id]')].map((el) =>
       el.getAttribute('data-item-id'),
     );
-    expect(wished).toEqual(collapseFamilies(filterWishlist(WISHLIST, probe.state), WISHLIST).items.map((w) => w.id));
+    expect(wished).toEqual(
+      collapseFamilies(filterWishlist(FEW_WISHES, probe.state), FEW_WISHES).items.map((w) => w.id),
+    );
     expect(screen.getByText(`${wished.length} games`)).toBeInTheDocument();
   });
 });

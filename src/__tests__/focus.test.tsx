@@ -3,8 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import App, { HomePage } from '../App';
 import { focusSection, focusTarget } from '../client/focus';
-import { collectionIn, SHELF } from './helpers/collection';
-import { answerWith, FEW_GAMES } from './helpers/wishlist';
+import { answerWith, FEW_GAMES, fewGamesAnswer } from './helpers/wishlist';
 import { graphqlFetch } from './helpers/graphqlFetch';
 import { gameAnchor } from '../utils/heroCovers';
 
@@ -111,9 +110,10 @@ describe("the home page's focus targets", () => {
   });
 
   it("marks every card's name in the grid", async () => {
+    vi.stubGlobal('fetch', graphqlFetch({ Games: fewGamesAnswer }));
     renderHome('/?v=grid');
-    await collectionIn();
-    for (const game of SHELF) {
+    await waitFor(() => expect(document.getElementById(gameAnchor(FEW_GAMES[0]!.slug))).not.toBeNull());
+    for (const game of FEW_GAMES) {
       marked(within(document.getElementById(`game-${game.slug}`)!).getByRole('heading', { name: game.name }), 'item');
     }
   });

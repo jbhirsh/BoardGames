@@ -2,11 +2,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import App, { HomePage } from '../App';
-import { SHELF } from './helpers/collection';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { textCounts } from './helpers/textCounts';
 import { operations, graphqlFetch } from './helpers/graphqlFetch';
-import { fewGamesAnswer } from './helpers/wishlist';
+import { FEW_GAMES, fewGamesAnswer } from './helpers/wishlist';
 import { stubResizeObserver } from './helpers/stubResizeObserver';
 import type { BeforeSendEvent } from '@vercel/analytics';
 
@@ -22,7 +21,9 @@ vi.mock('@vercel/analytics/react', () => ({
   },
 }));
 
+/** The app at `url`, whose games query answers with a few games. */
 function renderApp(url = '/') {
+  vi.stubGlobal('fetch', graphqlFetch({ Games: fewGamesAnswer }));
   const router = createMemoryRouter(
     [
       {
@@ -51,7 +52,6 @@ describe('App', () => {
   });
 
   it("publishes the sticky header's height for the table head to park under", async () => {
-    vi.stubGlobal('fetch', graphqlFetch({ Games: fewGamesAnswer }));
     const observer = stubResizeObserver();
     try {
       document.documentElement.style.removeProperty('--thead-top');
@@ -69,24 +69,19 @@ describe('App', () => {
     expect(screen.getByText(/Our Collection/)).toBeInTheDocument();
   });
 
-  it('shows the correct total game count in hero', async () => {
+  it('shows how many games there are, once the query answers', async () => {
     renderApp();
-    const count = SHELF.length.toString();
-    // The count reads inside the hero sentence, not a standalone stat,
-    // once the query answers.
-    const elements = await screen.findAllByText(new RegExp(`\\b${count}\\b`));
-    expect(elements.length).toBeGreaterThanOrEqual(1);
+    expect(await screen.findByText(`${FEW_GAMES.length} games`)).toBeInTheDocument();
   });
 
   it('renders all game names in the list', async () => {
     renderApp();
-    await screen.findByText(SHELF[0].name);
+    await screen.findByText(FEW_GAMES[0]!.name);
     const shown = textCounts();
-    expect(SHELF.filter((game) => shown.get(game.name) !== 1)).toEqual([]);
+    expect(FEW_GAMES.filter((game) => shown.get(game.name) !== 1)).toEqual([]);
   });
 
   it('shows only the owned games by default, and the wishlist in want mode', async () => {
-    vi.stubGlobal('fetch', graphqlFetch({ Games: fewGamesAnswer }));
     renderApp();
     expect(await screen.findByText('Azul')).toBeVisible();
     // The wishlist stays mounted but hidden, so its rows exist without showing.
@@ -105,9 +100,8 @@ describe('App', () => {
   });
 
   it('the toggle switches between the two lists without refetching either', async () => {
-    vi.stubGlobal('fetch', graphqlFetch({ Games: fewGamesAnswer }));
-    const fetchSpy = vi.spyOn(globalThis, 'fetch');
     renderApp();
+    const fetchSpy = vi.mocked(globalThis.fetch);
     // Both sections have loaded (the wishlist body mounts after suggestions).
     expect(await screen.findByText('Lost Cities')).not.toBeVisible();
     // An effect sends the votes request after the row is in the DOM. Wait, or
@@ -129,7 +123,6 @@ describe('App', () => {
   });
 
   it('toggling keeps the scroll position and hands focus to the twin control', async () => {
-    vi.stubGlobal('fetch', graphqlFetch({ Games: fewGamesAnswer }));
     const scrollTo = vi.fn();
     window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
     renderApp();

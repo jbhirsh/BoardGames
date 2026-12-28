@@ -7,11 +7,11 @@ import { WishlistProvider } from '../context/WishlistContext';
 import { GamesProvider } from '../context/GamesContext';
 import { AuthContext } from '../context/authContextValue';
 import { useFilter } from '../context/useFilter';
-import { WISHLIST, gamesAnswer, suggested } from './helpers/wishlist';
+import { FEW_WISHES, WISHLIST, fewWishesAnswer, gamesAnswer, suggested } from './helpers/wishlist';
 import { collapseFamilies } from '../utils/wishFamilies';
 
-/** What the list shows of the seed wishlist: a family is one entry. */
-const ENTRIES = collapseFamilies(WISHLIST, WISHLIST).items;
+/** What the list shows of these wishes: a family is one entry. */
+const ENTRIES = collapseFamilies(FEW_WISHES, FEW_WISHES).items;
 import { WISHLIST_TYPES, WISHLIST_TYPE_ORDER } from '../data/keywords';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { operations, stubGraphql } from './helpers/graphqlFetch';
@@ -30,7 +30,7 @@ function mockVotes(
 ) {
   return stubGraphql({
     Games: () =>
-      gamesAnswer(suggestions.map((s) => suggested({ id: s.id, name: s.game, suggestedBy: s.name, note: s.note }))),
+      fewWishesAnswer(suggestions.map((s) => suggested({ id: s.id, name: s.game, suggestedBy: s.name, note: s.note }))),
     PendingSuggestions: () => ({ pendingSuggestions: pending }),
     PreviewGame: () => ({ previewGame: { outcome: 'NO_MATCH', details: null } }),
     WishlistVotes: ({ ids }) => ({
@@ -79,7 +79,7 @@ describe('Wishlist', () => {
     stubGraphql({
       Games: () => {
         if (fail) throw new TypeError('Failed to fetch');
-        return gamesAnswer();
+        return fewWishesAnswer();
       },
       WishlistVotes: ({ ids }) => ({
         wishlistVotes: { counts: (ids as string[]).map((id) => ({ id, count: 0 })), myVotes: [] },
@@ -90,18 +90,21 @@ describe('Wishlist', () => {
     expect(notice).toHaveTextContent("The wishlist didn't load.");
     // Not an empty list, nor "no games match", nor a count of none.
     expect(screen.queryByText(/0 games/)).toBeNull();
-    expect(screen.queryByText(WISHLIST[0].name)).toBeNull();
+    expect(screen.queryByText(FEW_WISHES[0].name)).toBeNull();
     fail = false;
     fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
-    await screen.findByText(WISHLIST[0].name);
+    await screen.findByText(FEW_WISHES[0].name);
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('renders all wishlist items in the default list layout', async () => {
-    mockVotes({});
+    stubGraphql({
+      Games: () => gamesAnswer(),
+      WishlistVotes: () => ({ wishlistVotes: { counts: [], myVotes: [] } }),
+    });
     renderWishlist();
     await screen.findByText(WISHLIST[0].name);
-    for (const item of ENTRIES) {
+    for (const item of collapseFamilies(WISHLIST, WISHLIST).items) {
       // Scoped to the item's rows, so lookups don't grow with the list.
       const row = document.querySelector(`[data-item-id="${item.id}"]`) as HTMLElement;
       expect(within(row).getByText(item.name)).toBeInTheDocument();
@@ -113,10 +116,10 @@ describe('Wishlist', () => {
   });
 
   it('shows vote counts next to each item', async () => {
-    const counts = Object.fromEntries(WISHLIST.map((w, i) => [w.id, i + 1]));
+    const counts = Object.fromEntries(FEW_WISHES.map((w, i) => [w.id, i + 1]));
     mockVotes(counts);
     renderWishlist();
-    await screen.findByText(WISHLIST[0].name);
+    await screen.findByText(FEW_WISHES[0].name);
     await waitFor(() => {
       for (const item of ENTRIES) {
         // Match the full label, or a prefix hits expansions. Scoped to the
@@ -131,14 +134,14 @@ describe('Wishlist', () => {
     });
   });
 
-  const expectedGroups = WISHLIST_TYPE_ORDER.filter((t) => WISHLIST.some((w) => w.type === t)).map(
+  const expectedGroups = WISHLIST_TYPE_ORDER.filter((t) => FEW_WISHES.some((w) => w.type === t)).map(
     (t) => WISHLIST_TYPES[t],
   );
 
   it('groups the grid by type under the group sort, in the configured type order', async () => {
     mockVotes({});
     renderWishlist('/?c=want&s=group&v=grid');
-    await screen.findByText(WISHLIST[0].name);
+    await screen.findByText(FEW_WISHES[0].name);
 
     // Group headings only: the suggestion form has its own h3.
     const headings = Array.from(document.querySelectorAll('.group-hd')).map((h) => h.textContent);
@@ -150,7 +153,7 @@ describe('Wishlist', () => {
       const ids = Array.from(group.querySelectorAll('[data-item-id]')).map((el) => el.getAttribute('data-item-id'));
       expect(ids.length).toBeGreaterThan(0);
       for (const id of ids) {
-        expect(WISHLIST_TYPES[WISHLIST.find((w) => w.id === id)!.type]).toBe(label);
+        expect(WISHLIST_TYPES[FEW_WISHES.find((w) => w.id === id)!.type]).toBe(label);
       }
     }
   });
@@ -158,7 +161,7 @@ describe('Wishlist', () => {
   it("groups the table by type with the collection's group rows, and each row belongs to its group", async () => {
     mockVotes({});
     renderWishlist('/?c=want&s=group');
-    await screen.findByText(WISHLIST[0].name);
+    await screen.findByText(FEW_WISHES[0].name);
     const rows = Array.from(document.querySelectorAll('tbody tr.list-group-row, tbody tr.game-row'));
     const labels = rows.filter((r) => r.classList.contains('list-group-row')).map((r) => r.textContent);
     expect(labels).toEqual(expectedGroups);
@@ -169,38 +172,33 @@ describe('Wishlist', () => {
         continue;
       }
       const id = row.getAttribute('data-item-id')!;
-      expect(WISHLIST_TYPES[WISHLIST.find((w) => w.id === id)!.type]).toBe(current);
+      expect(WISHLIST_TYPES[FEW_WISHES.find((w) => w.id === id)!.type]).toBe(current);
     }
   });
 
   it('sorts items within a group by vote count under the group sort, highest first', async () => {
-    const byId = Object.fromEntries(WISHLIST.map((w, i) => [w.id, WISHLIST.length - i]));
-    // Give the last item of the first group the top score so sort has work to do.
-    const firstType = WISHLIST_TYPE_ORDER.find((t) => WISHLIST.some((w) => w.type === t))!;
-    const inGroup = WISHLIST.filter((w) => w.type === firstType);
-    const star = inGroup[inGroup.length - 1];
-    const counts: Record<string, number> = {};
-    WISHLIST.forEach((w) => {
-      counts[w.id] = w.id === star.id ? 999 : byId[w.id];
-    });
-    mockVotes(counts);
+    // Votes in an order that is neither A to Z nor its reverse.
+    const strategy = ENTRIES.filter((w) => w.type === 'strategy').sort((a, b) => a.name.localeCompare(b.name));
+    expect(strategy.length).toBeGreaterThan(3);
+    const [none, second, first, third] = strategy.map((w) => w.name);
+    const votes: Record<string, number> = { [first!]: 3, [second!]: 2, [third!]: 1 };
+    mockVotes(Object.fromEntries(strategy.map((w) => [w.id, votes[w.name] ?? 0])));
     renderWishlist('/?c=want&s=group&v=grid');
 
-    await waitFor(() => {
-      const first = screen.getAllByRole('heading', { level: 4 })[0]?.textContent;
-      expect(first).toBe(star.name);
-    });
-    const names = screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent);
-    // The rest of that group follows in descending vote order.
-    const groupNames = names.slice(0, inGroup.length);
-    const groupCounts = groupNames.map((n) => counts[WISHLIST.find((w) => w.name === n)!.id]);
-    expect(groupCounts).toEqual([...groupCounts].sort((a, b) => b - a));
+    const shown = () => {
+      const heading = screen.getByRole('heading', { level: 3, name: WISHLIST_TYPES.strategy });
+      return within(heading.parentElement!)
+        .getAllByRole('heading', { level: 4 })
+        .map((h) => h.textContent);
+    };
+    const rest = strategy.slice(4).map((w) => w.name);
+    await waitFor(() => expect(shown()).toEqual([first, second, third, none, ...rest]));
   });
 
   it('orders each group by a column sort clicked on top of the group sort', async () => {
     mockVotes({});
     renderWishlist('/?c=want&s=group');
-    await screen.findByText(WISHLIST[0].name);
+    await screen.findByText(FEW_WISHES[0].name);
     const name = screen.getByRole('columnheader', { name: /^Name/ });
     fireEvent.click(name);
     fireEvent.click(name);
@@ -225,7 +223,7 @@ describe('Wishlist', () => {
   it('lists items flat in A to Z order under the default sort, in both layouts', async () => {
     mockVotes({});
     const { unmount } = renderWishlist();
-    await screen.findByText(WISHLIST[0].name);
+    await screen.findByText(FEW_WISHES[0].name);
     expect(document.querySelectorAll('.list-group-row')).toHaveLength(0);
     const rowNames = Array.from(document.querySelectorAll('tr.game-row .col-name-wrap .col-name')).map(
       (n) => n.textContent ?? '',
@@ -234,7 +232,7 @@ describe('Wishlist', () => {
     unmount();
 
     renderWishlist('/?c=want&v=grid');
-    await screen.findByText(WISHLIST[0].name);
+    await screen.findByText(FEW_WISHES[0].name);
     expect(document.querySelectorAll('.group-hd')).toHaveLength(0);
     // Flat grid: card headings sit directly under the section h2, so they are h3.
     const names = screen
@@ -262,7 +260,7 @@ describe('Wishlist', () => {
     renderWishlist('/?c=want&q=zzzz-no-such-game');
     await screen.findByText('No wishlist games match your filters.');
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    await screen.findByText(WISHLIST[0].name);
+    await screen.findByText(FEW_WISHES[0].name);
   });
 
   it('switches to list layout when the filter view is set to list', async () => {
@@ -289,7 +287,7 @@ describe('Wishlist', () => {
       </MemoryRouter>,
     );
 
-    await screen.findByText(WISHLIST[0].name);
+    await screen.findByText(FEW_WISHES[0].name);
     // Default view is 'list' per initialFilterState: the collection's table.
     expect(container.querySelector('.table-wrap table.games-list')).toBeInTheDocument();
     expect(container.querySelector('thead')).toHaveTextContent('Name');
@@ -307,7 +305,7 @@ describe('Wishlist', () => {
     try {
       mockVotes({});
       renderWishlist('/?c=want');
-      await screen.findByText(WISHLIST[0].name);
+      await screen.findByText(FEW_WISHES[0].name);
       expect(document.querySelector('table.games-list')).toBeNull();
       expect(document.querySelector('.lines [data-testid="wishlist-item"]')).not.toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Show as cards' }));
@@ -338,7 +336,7 @@ describe('Wishlist', () => {
     try {
       const fetchSpy = mockVotes({});
       renderWishlist('/?c=want');
-      const item = WISHLIST[0];
+      const item = FEW_WISHES[0];
       await screen.findByText(item.name);
       const vote = await screen.findByRole('button', { name: `Vote for ${item.name} (0 votes)` });
       await waitFor(() => expect(vote).toBeEnabled());
@@ -356,22 +354,22 @@ describe('Wishlist', () => {
   });
 
   it('POSTs a vote when the vote button is clicked', async () => {
-    const fetchSpy = mockVotes({ [WISHLIST[0].id]: 0 });
+    const fetchSpy = mockVotes({ [FEW_WISHES[0].id]: 0 });
     const votes = () => operations(fetchSpy).filter((o) => o.operationName === 'Vote');
 
     renderWishlist();
-    await screen.findByText(WISHLIST[0].name);
+    await screen.findByText(FEW_WISHES[0].name);
 
     const item = screen
       .getAllByTestId('wishlist-item')
-      .find((el) => el.getAttribute('data-item-id') === WISHLIST[0].id)!;
+      .find((el) => el.getAttribute('data-item-id') === FEW_WISHES[0].id)!;
     const voteBtn = within(item).getByRole('button', { name: /Vote for/ });
     await waitFor(() => expect(voteBtn).toBeEnabled());
 
     fireEvent.click(voteBtn);
 
     await waitFor(() => expect(votes()).toHaveLength(1));
-    expect(votes()[0].variables).toMatchObject({ itemId: WISHLIST[0].id, vote: 1 });
+    expect(votes()[0].variables).toMatchObject({ itemId: FEW_WISHES[0].id, vote: 1 });
   });
 
   it('renders approved friend suggestions in their own group in their own group', async () => {
@@ -390,9 +388,9 @@ describe('Wishlist', () => {
 
   it('shows no count and no entries while the games query is still out', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}));
-    renderWishlist(`/?c=want&q=${encodeURIComponent(WISHLIST[0].name)}`);
+    renderWishlist(`/?c=want&q=${encodeURIComponent(FEW_WISHES[0].name)}`);
     expect(screen.queryByText(/^\d+ games?$/)).not.toBeInTheDocument();
-    expect(screen.queryByText(WISHLIST[0].name)).not.toBeInTheDocument();
+    expect(screen.queryByText(FEW_WISHES[0].name)).not.toBeInTheDocument();
   });
 
   it('hides itself and drops the anchor id when the collection is showing', async () => {
@@ -401,7 +399,7 @@ describe('Wishlist', () => {
     const section = container.querySelector('section.wishlist')!;
     expect(section).toHaveAttribute('hidden');
     expect(section).not.toHaveAttribute('id');
-    expect(await screen.findByText(WISHLIST[0].name)).not.toBeVisible();
+    expect(await screen.findByText(FEW_WISHES[0].name)).not.toBeVisible();
   });
 
   it('shows the suggestion form but no owner tools when signed out', async () => {
@@ -438,8 +436,7 @@ describe('Wishlist engagement', () => {
   it('sorts by most votes, ties in name order, as one flat list', async () => {
     mockVotes({ splendor: 3, wingspan: 5, 'lost-cities': 3 });
     renderWishlist('/?c=want&s=votes&v=grid');
-    // Poll Wingspan's card only: a role query over all 39 takes half a
-    // second.
+    // Poll Wingspan's card only: a role query over them all is slow.
     await waitFor(() => {
       const card = document.querySelector<HTMLElement>('[data-item-id="wingspan"]');
       expect(card && within(card).getByRole('button', { name: 'Vote for Wingspan (5 votes)' })).toBeInTheDocument();
@@ -447,7 +444,7 @@ describe('Wishlist engagement', () => {
     const ids = Array.from(document.querySelectorAll('[data-item-id]')).map((el) => el.getAttribute('data-item-id'));
     expect(ids.slice(0, 3)).toEqual(['wingspan', 'lost-cities', 'splendor']);
     // The rest, unvoted, follow A→Z.
-    const rest = ids.slice(3).map((id) => WISHLIST.find((w) => w.id === id)!.name);
+    const rest = ids.slice(3).map((id) => FEW_WISHES.find((w) => w.id === id)!.name);
     expect(rest).toEqual([...rest].sort((a, b) => a.localeCompare(b)));
     expect(screen.queryByRole('heading', { level: 3, name: WISHLIST_TYPES.strategy })).not.toBeInTheDocument();
   });
@@ -496,7 +493,7 @@ describe('Wishlist engagement', () => {
   it('opens one row at a time in the list view, and closes it again', async () => {
     mockVotes({});
     renderWishlist('/?c=want&v=list');
-    const [first, second] = WISHLIST;
+    const [first, second] = FEW_WISHES;
     fireEvent.click(await screen.findByRole('button', { name: `More about ${first.name}` }));
     expect(screen.getByRole('button', { name: `More about ${first.name}` })).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(screen.getByRole('button', { name: `More about ${second.name}` }));
@@ -508,7 +505,7 @@ describe('Wishlist engagement', () => {
   it('says what an expansion needs in the list view, without an Expansion tag', async () => {
     mockVotes({});
     renderWishlist('/?c=want&v=list');
-    await screen.findByText(WISHLIST[0].name);
+    await screen.findByText(FEW_WISHES[0].name);
     const row = document.querySelector('tr[data-item-id="dominion-seaside"]') as HTMLElement;
     expect(within(row).queryByText('Expansion')).not.toBeInTheDocument();
     expect(within(row).getAllByText(/Needs Dominion, which you already own\./)[0]).toBeInTheDocument();
