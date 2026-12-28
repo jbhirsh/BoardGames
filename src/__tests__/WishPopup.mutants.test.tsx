@@ -8,6 +8,8 @@ import type { WishlistItem } from '../data/types';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF } from './helpers/collection';
 import { loaded } from './helpers/loaded';
+// Loaded with the file, as the pencil's tests are not about its load.
+import '../components/EditGameSheet';
 
 const base: WishlistItem = {
   source: 'curated',

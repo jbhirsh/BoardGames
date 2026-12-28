@@ -13,6 +13,8 @@ import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { AuthContext } from '../context/authContextValue';
 import { gqlError, operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
 import { loaded } from './helpers/loaded';
+// Loaded with the file, as the pencil's tests are not about its load.
+import '../components/EditGameSheet';
 
 // The poll page (#291): games, ticks, the first tick's name and errors.
 

@@ -8,6 +8,8 @@ import type { WishlistItem } from '../data/types';
 import { WishlistFixture } from './helpers/WishlistFixture';
 import { WISHLIST } from './helpers/wishlist';
 import { loaded } from './helpers/loaded';
+// Loaded with the file, as the pencil's tests are not about its load.
+import '../components/EditGameSheet';
 
 const bare: WishlistItem = { ...WISHLIST[0], expands: undefined, suggestedBy: undefined, kw: [] };
 

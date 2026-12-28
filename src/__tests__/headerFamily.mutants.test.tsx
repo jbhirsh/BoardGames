@@ -15,6 +15,8 @@ import { CollectionFixture } from './helpers/GamesFixture';
 import { addonGame, quickGame } from './testData';
 import { renderRouted } from './routed';
 import { loaded } from './helpers/loaded';
+// Loaded with the file, as the pencil's tests are not about its load.
+import '../components/EditGameSheet';
 
 afterEach(() => {
   cleanup();
