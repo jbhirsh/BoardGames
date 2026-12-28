@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import PadIcon from '../components/PadIcon';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
-import { ARKHAM, AZUL, DOMINION, SEVEN_WONDERS, TICKET_TO_RIDE } from '../data/pads';
+import { ARKHAM, AZUL, DOMINION, SEVEN_WONDERS, TICKET_TO_RIDE, TACO_VS_BURRITO } from '../data/pads';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { COLLECTION } from './helpers/collection';
 import { cells, fill, heads, rowNames, sheet, showResults, square, totals, winners } from './helpers/scoreSheet';
@@ -92,19 +92,19 @@ describe('the pad an address puts up', () => {
 });
 
 describe('a row’s icon', () => {
-  const icon = AZUL.fields[0]!.icon!;
-  const art = `https://store.example/art/azul-${AZUL.cover}.webp`;
+  const icon = TACO_VS_BURRITO.fields.find((f) => f.icon && 'crop' in f.icon)!.icon!;
+  const art = `https://store.example/art/taco-${TACO_VS_BURRITO.cover}.webp`;
 
   it('is cut from the cover it was drawn on, and drawn otherwise', () => {
-    const { container, rerender } = render(<PadIcon icon={icon} art={art} cover={AZUL.cover} />);
+    const { container, rerender } = render(<PadIcon icon={icon} art={art} cover={TACO_VS_BURRITO.cover} />);
     const crop = container.querySelector<HTMLElement>('[data-crop]')!;
     expect(crop.style.getPropertyValue('--cover')).toBe(`url("${art}")`);
-    expect(crop.style.getPropertyValue('--crop-size')).toBe('526.32%');
+    expect(crop.style.getPropertyValue('--crop-size')).toBe('384.62%');
     for (const other of [
-      <PadIcon key="a" icon={icon} art="/art/azul-new.webp" cover={AZUL.cover} />,
-      <PadIcon key="b" icon={icon} cover={AZUL.cover} />,
+      <PadIcon key="a" icon={icon} art="/art/taco-new.webp" cover={TACO_VS_BURRITO.cover} />,
+      <PadIcon key="b" icon={icon} cover={TACO_VS_BURRITO.cover} />,
       <PadIcon key="c" icon={icon} art={art} />,
-      <PadIcon key="d" icon={{ glyph: 'coin', tint: 'gold' }} art={art} cover={AZUL.cover} />,
+      <PadIcon key="d" icon={{ glyph: 'coin', tint: 'gold' }} art={art} cover={TACO_VS_BURRITO.cover} />,
     ]) {
       rerender(other);
       expect(container.querySelector('[data-crop]')).toBeNull();
@@ -113,13 +113,19 @@ describe('a row’s icon', () => {
     expect(container.querySelector('svg')!.getAttribute('class')).toContain('text-award-fg');
   });
 
-  it.each([
-    ['azul', AZUL.cover],
-    ['arkham-horror-remastered', ARKHAM.cover],
-  ])('is cut from the page’s cover for %s', (slug, cover) => {
-    const img = `https://store.example/art/${slug}-${cover}.webp`;
+  it('is cut from the page’s cover', () => {
+    const slug = 'taco-vs-burrito';
+    const img = `https://store.example/art/${slug}-${TACO_VS_BURRITO.cover}.webp`;
     show(`/score/${slug}`, { collection: COLLECTION.map((g) => (g.slug === slug ? { ...g, img } : g)) });
     expect(sheet().querySelector('[data-crop]')).not.toBeNull();
+  });
+
+  it.each([
+    ['azul', AZUL],
+    ['arkham-horror-remastered', ARKHAM],
+  ])('is a picture on every row of %s', (slug, spec) => {
+    show(`/score/${slug}`);
+    expect(sheet().querySelectorAll('tbody th img')).toHaveLength(spec.fields.length);
   });
 });
 

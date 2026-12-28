@@ -11,31 +11,7 @@ export type PadTint = 'blue' | 'green' | 'gold' | 'red' | 'orange' | 'purple' | 
 
 /** The drawn icons a row can take (ScoreIcons.tsx draws every one). */
 type PadGlyph =
-  | 'military'
-  | 'treasury'
-  | 'wonder'
-  | 'civilian'
-  | 'commercial'
-  | 'guilds'
-  | 'science'
-  | 'tile'
-  | 'rows'
-  | 'columns'
-  | 'colors'
-  | 'gem'
-  | 'mask'
-  | 'cards'
-  | 'battle'
-  | 'bruise'
-  | 'food'
-  | 'star'
-  | 'skull'
-  | 'person'
-  | 'coin'
-  | 'road'
-  | 'tablets'
-  | 'compasses'
-  | 'gears';
+  'military' | 'gem' | 'mask' | 'cards' | 'battle' | 'bruise' | 'food' | 'star' | 'skull' | 'person' | 'coin' | 'road';
 
 /** A square of the game's cover: left and top edges and side, as fractions of the cover's side. */
 type Crop = readonly [x: number, y: number, side: number];
@@ -71,16 +47,48 @@ export type PictureName =
   | 'compass'
   | 'gear'
   | 'science-set'
-  | 'progress';
+  | 'progress'
+  | 'azul-track'
+  | 'azul-rows'
+  | 'azul-columns'
+  | 'azul-colors'
+  | 'ah-doom'
+  | 'ah-terror'
+  | 'ah-gate'
+  | 'ah-monster'
+  | 'ah-survivor'
+  | 'ah-replaced'
+  | 'ah-loan'
+  | 'ah-sign'
+  | 'ca-bear'
+  | 'ca-elk'
+  | 'ca-salmon'
+  | 'ca-hawk'
+  | 'ca-fox'
+  | 'ca-mountain'
+  | 'ca-forest'
+  | 'ca-prairie'
+  | 'ca-wetland'
+  | 'ca-river'
+  | 'ca-bonus'
+  | 'ca-token'
+  | 'ha-tree'
+  | 'ha-mountain'
+  | 'ha-field'
+  | 'ha-building'
+  | 'ha-water'
+  | 'ha-animal'
+  | 'ha-spirit';
 
-export interface PadIcon {
-  glyph: PadGlyph;
-  tint: PadTint;
-  /** Drawn in the glyph's place. */
-  picture?: PictureName;
-  /** Drawn in the glyph's place while the cover is the one this was cut from (`PadSpec.cover`). */
-  crop?: Crop;
-}
+/** A row's picture, or a glyph in its tint where it has none yet. */
+export type PadIcon =
+  | { picture: PictureName }
+  | {
+      glyph: PadGlyph;
+      tint: PadTint;
+      /** Drawn in the glyph's place while the cover is the one this was cut from (`PadSpec.cover`). */
+      crop?: Crop;
+    };
 
 /**
  * How a row's square is filled in. `tick`: any players may have it. `holder`: one player at a time.
@@ -205,12 +213,11 @@ export const AZUL: CodedPadSpec = {
   seats: { min: 2, max: 4 },
   sides: 'players',
   best: 'high',
-  cover: '00abbc4f3439',
   fields: [
     typed(
       'track',
       'Score track, all rounds',
-      { glyph: 'tile', tint: 'red', crop: [0.405, 0.005, 0.19] },
+      { picture: 'azul-track' },
       {
         short: 'Rounds',
         note: TRACK_NOTE,
@@ -222,21 +229,21 @@ export const AZUL: CodedPadSpec = {
       'rows',
       'Full rows',
       2,
-      { glyph: 'rows', tint: 'blue', crop: [0.205, 0.005, 0.19] },
+      { picture: 'azul-rows' },
       { short: 'Rows', max: 5, rule: /complete horizontal line of/ },
     ),
     count(
       'columns',
       'Full columns',
       7,
-      { glyph: 'columns', tint: 'blue', crop: [0.205, 0.805, 0.19] },
+      { picture: 'azul-columns' },
       { short: 'Columns', max: 5, rule: /complete vertical line/ },
     ),
     count(
       'colors',
       'Full colors',
       10,
-      { glyph: 'colors', tint: 'orange', crop: [0.005, 0.005, 0.19] },
+      { picture: 'azul-colors' },
       { short: 'Colors', max: 5, rule: /each such color/ },
     ),
   ],
@@ -249,68 +256,43 @@ export const ARKHAM: CodedPadSpec = {
   seats: { min: 1, max: 8 },
   sides: 'table',
   best: 'high',
-  cover: 'ce93612f35d5',
   fields: [
     typed(
       'doom',
       'Doom value',
-      { glyph: 'skull', tint: 'green', crop: [0.36, 0.27, 0.26] },
+      { picture: 'ah-doom' },
       { short: 'Doom', note: "Ancient One's highest", rule: /base score/ },
     ),
-    rated(
-      'terror',
-      'Terror value',
-      -1,
-      { glyph: 'skull', tint: 'red', crop: [0.72, 0.1, 0.2] },
-      { short: 'Terror', rule: /base score/ },
-    ),
-    rated(
-      'gates',
-      'Unspent gate trophies',
-      1,
-      { glyph: 'star', tint: 'purple', crop: [0.4, 0.52, 0.18] },
-      { short: 'Gates', rule: /each unspent gate/ },
-    ),
+    rated('terror', 'Terror value', -1, { picture: 'ah-terror' }, { short: 'Terror', rule: /base score/ }),
+    rated('gates', 'Unspent gate trophies', 1, { picture: 'ah-gate' }, { short: 'Gates', rule: /each unspent gate/ }),
     rated(
       'monsters',
       'Unspent monster trophies',
       1,
-      { glyph: 'skull', tint: 'gray', crop: [0.68, 0.64, 0.24] },
+      { picture: 'ah-monster' },
       { short: 'Monsters', rule: /every 3 unspent monster/ },
       3,
     ),
-    rated(
-      'survivors',
-      'Surviving investigators',
-      1,
-      { glyph: 'person', tint: 'blue', crop: [0.17, 0.45, 0.2] },
-      { short: 'Survivors' },
-    ),
-    rated(
-      'replaced',
-      'Replaced investigators',
-      -1,
-      { glyph: 'person', tint: 'red', crop: [0.4, 0.55, 0.16] },
-      { short: 'Replaced' },
-    ),
-    rated('loans', 'Unpaid Bank Loans', -1, { glyph: 'coin', tint: 'gold' }, { short: 'Loans' }),
-    rated('signs', 'Elder Sign unique items used', -1, { glyph: 'star', tint: 'gold' }, { short: 'Elder Signs' }),
+    rated('survivors', 'Surviving investigators', 1, { picture: 'ah-survivor' }, { short: 'Survivors' }),
+    rated('replaced', 'Replaced investigators', -1, { picture: 'ah-replaced' }, { short: 'Replaced' }),
+    rated('loans', 'Unpaid Bank Loans', -1, { picture: 'ah-loan' }, { short: 'Loans' }),
+    rated('signs', 'Elder Sign unique items used', -1, { picture: 'ah-sign' }, { short: 'Elder Signs' }),
   ],
 };
 
 /** 7 Wonders' card colors and symbols, which 7 Wonders Duel shares. */
 const WONDERS_ICONS = {
-  military: { glyph: 'military', tint: 'red', picture: 'military' },
-  treasury: { glyph: 'treasury', tint: 'gold', picture: 'treasury' },
-  wonder: { glyph: 'wonder', tint: 'orange', picture: 'wonder' },
-  civilian: { glyph: 'civilian', tint: 'blue', picture: 'civilian' },
-  commercial: { glyph: 'commercial', tint: 'gold', picture: 'commerce' },
-  guilds: { glyph: 'guilds', tint: 'purple', picture: 'guild' },
-  tablets: { glyph: 'tablets', tint: 'green', picture: 'tablet' },
-  compasses: { glyph: 'compasses', tint: 'green', picture: 'compass' },
-  gears: { glyph: 'gears', tint: 'green', picture: 'gear' },
-  sets: { glyph: 'science', tint: 'green', picture: 'science-set' },
-  progress: { glyph: 'science', tint: 'gray', picture: 'progress' },
+  military: { picture: 'military' },
+  treasury: { picture: 'treasury' },
+  wonder: { picture: 'wonder' },
+  civilian: { picture: 'civilian' },
+  commercial: { picture: 'commerce' },
+  guilds: { picture: 'guild' },
+  tablets: { picture: 'tablet' },
+  compasses: { picture: 'compass' },
+  gears: { picture: 'gear' },
+  sets: { picture: 'science-set' },
+  progress: { picture: 'progress' },
 } as const satisfies Record<string, PadIcon>;
 
 export const DUEL: CodedPadSpec = {
@@ -423,7 +405,7 @@ const longestPath = (when: 'usa' | 'europe', label: string, short: string): PadF
   points: { each: 10 },
   note: 'Everyone tied scores it',
   rule: /longest|^A continuous path|path counts|path length/i,
-  icon: { glyph: 'road', tint: 'gold', picture: 'longest-path' },
+  icon: { picture: 'longest-path' },
   when,
 });
 
@@ -456,7 +438,7 @@ export const TICKET_TO_RIDE: CodedPadSpec = {
       note: '+ made, \u2212 missed',
       input: 'tickets',
       rule: /check each Destination|, subtract/,
-      icon: { glyph: 'star', tint: 'green', picture: 'ticket-made' },
+      icon: { picture: 'ticket-made' },
     },
     longestPath('usa', 'Longest Continuous Path', 'Longest'),
     longestPath('europe', 'European Express', 'Express'),
@@ -465,7 +447,7 @@ export const TICKET_TO_RIDE: CodedPadSpec = {
       'stations',
       'Stations kept',
       4,
-      { glyph: 'wonder', tint: 'purple', picture: 'station' },
+      { picture: 'station' },
       {
         short: 'Stations',
         max: 3,
@@ -491,7 +473,7 @@ const card = (id: string, label: string, points: PadPoints, picture: PictureName
   input: 'count',
   points,
   max: 99,
-  icon: { glyph: 'cards', tint: 'green', picture },
+  icon: { picture },
   ...extras,
 });
 
@@ -758,7 +740,53 @@ const SHEET_ICONS: Readonly<Record<string, { cover?: string; icons: Readonly<Rec
       'Burrito Bruises': { glyph: 'bruise', tint: 'purple' },
     },
   },
+  cascadia: {
+    icons: {
+      Bear: { picture: 'ca-bear' },
+      Elk: { picture: 'ca-elk' },
+      Salmon: { picture: 'ca-salmon' },
+      Hawk: { picture: 'ca-hawk' },
+      Fox: { picture: 'ca-fox' },
+      'Largest mountain corridor (tiles)': { picture: 'ca-mountain' },
+      'Largest forest corridor (tiles)': { picture: 'ca-forest' },
+      'Largest prairie corridor (tiles)': { picture: 'ca-prairie' },
+      'Largest wetland corridor (tiles)': { picture: 'ca-wetland' },
+      'Largest river corridor (tiles)': { picture: 'ca-river' },
+      'Habitat majority bonus points': { picture: 'ca-bonus' },
+      'Unused Nature Tokens': { picture: 'ca-token' },
+    },
+  },
+  harmonies: {
+    icons: {
+      Trees: { picture: 'ha-tree' },
+      Mountains: { picture: 'ha-mountain' },
+      Fields: { picture: 'ha-field' },
+      'Buildings with 3+ colors around': { picture: 'ha-building' },
+      'Water: river (A) or islands (B)': { picture: 'ha-water' },
+      'Animal cards': { picture: 'ha-animal' },
+      "Nature's Spirit card": { picture: 'ha-spirit' },
+    },
+  },
   'card-deck.go-fish': { icons: { Books: { glyph: 'cards', tint: 'blue' } } },
+};
+
+/** A stored sheet's rows in a word or two, by label. The full label stays over the keys. */
+const SHEET_SHORTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  cascadia: {
+    'Largest mountain corridor (tiles)': 'Mountain',
+    'Largest forest corridor (tiles)': 'Forest',
+    'Largest prairie corridor (tiles)': 'Prairie',
+    'Largest wetland corridor (tiles)': 'Wetland',
+    'Largest river corridor (tiles)': 'River',
+    'Habitat majority bonus points': 'Bonuses',
+    'Unused Nature Tokens': 'Tokens',
+  },
+  harmonies: {
+    'Buildings with 3+ colors around': 'Buildings',
+    'Water: river (A) or islands (B)': 'Water',
+    'Animal cards': 'Animals',
+    "Nature's Spirit card": 'Spirit',
+  },
 };
 
 /** The Scoring Rules lines about a stored sheet's row, by its label, where its own words don't find them (utils/rowRules.ts). */
@@ -844,6 +872,7 @@ export function specFromSheet(card: SheetCardRows, key: string): PadSpec {
     ...(own?.cover === undefined ? {} : { cover: own.cover }),
     fields: card.categories.map((c) => {
       const icon = own?.icons[c.label];
+      const short = SHEET_SHORTS[key]?.[c.label];
       const rule = SHEET_RULES[key]?.[c.label];
       const points = c.rate ? { each: c.rate.points, per: c.rate.count } : c.held === null ? null : { each: c.held };
       return {
@@ -853,6 +882,7 @@ export function specFromSheet(card: SheetCardRows, key: string): PadSpec {
         ...(points ? { points } : {}),
         ...(/\btrack\b/i.test(c.label) ? { track: true as const, note: TRACK_NOTE } : {}),
         ...(icon ? { icon } : {}),
+        ...(short ? { short } : {}),
         ...(rule ? { rule } : {}),
       };
     }),
