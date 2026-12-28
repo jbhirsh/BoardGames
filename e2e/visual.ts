@@ -2188,3 +2188,24 @@ const scrollToStart = (target: Locator) =>
   target.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
 
 export const SCENARIOS: readonly Scenario[] = ALL;
+
+/**
+ * Screens whose long list another screen tabs through whole, so their keyboard walk takes only a
+ * few items alike (keys-check.ts). Tabbing through every card was 6% of this run.
+ */
+const WALKED_IN: Readonly<Record<string, string>> = {
+  'card-awards-open': 'home-grid',
+  'card-pager-addon': 'home-grid',
+  'coming-soon-moved': 'home-grid',
+  'home-grid-foot': 'home-grid',
+  'wishlist-foot': 'wishlist',
+  'wishlist-votes': 'wishlist',
+};
+
+/** The screen that walks `name`'s list whole, if `name` is one of those above. */
+export const walkedIn = (name: string): string | undefined => WALKED_IN[name];
+
+// A renamed or removed screen must not leave a list that no walk covers.
+for (const [name, whole] of Object.entries(WALKED_IN))
+  if (!registered.has(name) || !registered.has(whole) || whole in WALKED_IN)
+    throw new Error(`visual.ts: ${name} is walked in ${whole}, so both must exist and ${whole} must walk whole.`);
