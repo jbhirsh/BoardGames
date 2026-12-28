@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { hasColumns } from '../utils/howtoLayout';
 import LineText from '../components/LineText';
 
 const TABLE = '| Age | Points |\n| I | 1 |';
@@ -32,5 +33,14 @@ describe('a rule card line', () => {
     );
     expect(screen.getByRole('link').textContent).toBe('Choose a Hero');
     expect(screen.getAllByText('Choose').map((el) => el.tagName)).toEqual(['MARK']);
+  });
+});
+
+describe('hasColumns', () => {
+  it('is true only for a label list or a table', () => {
+    expect(hasColumns('After the vote:\n- One has most: They die')).toBe(true);
+    expect(hasColumns('Guilds:\n| Guild | VP |\n| Spies | 1 |')).toBe(true);
+    expect(hasColumns('One line.')).toBe(false);
+    expect(hasColumns('Blight:\n- The card runs out.\n- The island has none.')).toBe(false);
   });
 });

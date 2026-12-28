@@ -54,6 +54,12 @@ function blockOf(lines: readonly string[]): HowtoBlock {
   return { kind: 'paragraphs', items: [...lines] };
 }
 
+/** Whether a line has columns, which need the card's whole width: its page chips go under it. */
+export function hasColumns(text: string): boolean {
+  const kind = howtoLayout(text).block?.kind;
+  return kind === 'labels' || kind === 'table';
+}
+
 /** The layout of a line's text: its first line as the lead, unless that line already opens the list. */
 export function howtoLayout(text: string): HowtoLayout {
   const lines = text

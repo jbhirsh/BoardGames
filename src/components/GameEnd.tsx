@@ -6,6 +6,7 @@ import { CalculatorIcon } from './Icons';
 import LineChips from './LineChips';
 import LineText from './LineText';
 import { CountChips } from './SetupCard';
+import { hasColumns } from '../utils/howtoLayout';
 import { headerButtonClass, headerButtonLiveClass } from './sharedClasses';
 
 const WIN = (
@@ -61,12 +62,14 @@ function Line({
   readerFailed: boolean;
   onOpen: (cite: Cite) => void;
 }) {
+  const text = conditionOf(line);
+  const wide = hasColumns(text);
   return (
-    <li className="flex items-center border-t border-border pl-4 first:border-t-0">
-      <div className="min-w-0 flex-1 py-3 pr-2 text-[14px] leading-[1.4] text-text">
-        <LineText text={conditionOf(line)} />
+    <li className={`flex items-center border-t border-border pl-4 first:border-t-0 ${wide ? 'flex-wrap' : ''}`}>
+      <div className={`min-w-0 py-3 text-[14px] leading-[1.4] text-text ${wide ? 'w-full pr-4' : 'flex-1 pr-2'}`}>
+        <LineText text={text} />
       </div>
-      <LineChips cites={citesIn(line)} pdf={pdf} label={label} readerFailed={readerFailed} onOpen={onOpen} />
+      <LineChips cites={citesIn(line)} pdf={pdf} label={label} readerFailed={readerFailed} onOpen={onOpen} row={wide} />
     </li>
   );
 }

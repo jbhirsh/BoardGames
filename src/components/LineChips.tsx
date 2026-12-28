@@ -12,6 +12,7 @@ export default function LineChips({
   label,
   readerFailed,
   onOpen,
+  row,
 }: {
   cites: readonly Cite[];
   pdf: string;
@@ -19,10 +20,12 @@ export default function LineChips({
   label: string;
   readerFailed: boolean;
   onOpen: (cite: Cite) => void;
+  /** Sit under the line rather than beside it. */
+  row?: boolean;
 }) {
   if (cites.length === 0) return null;
   return (
-    <ChipColumn>
+    <ChipColumn row={row}>
       {cites.map((c, i) => (
         <PageChip
           key={`${i} ${c.page}`}

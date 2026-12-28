@@ -70,7 +70,7 @@ function Block({ lead, block, look }: { lead: string; block: HowtoBlock; look: L
     );
   if (block.kind === 'labels')
     return (
-      <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)]">
+      <dl className="mt-1 grid grid-cols-[fit-content(55%)_minmax(0,1fr)]">
         {block.rows.map((row, i) => (
           <div key={i} className={`col-span-2 grid grid-cols-subgrid py-1.5 ${i > 0 ? 'border-t border-border' : ''}`}>
             <dt className={`pr-3 ${look.strong}`}>{words(row.label)}</dt>

@@ -5,6 +5,7 @@ import { cameFromPage } from '../utils/fromList';
 import { rulebookPath } from '../utils/rulebooks';
 import { pageLabel, pageSpoken } from '../utils/pageLabel';
 import type { RuleLine } from '../data/scoreCalculators';
+import { hasColumns } from '../utils/howtoLayout';
 import { citesIn } from '../data/setupTypes';
 
 const ENDINGS = { win: 'You win when', lose: 'You lose when', neither: 'The game ends when' } as const;
@@ -25,9 +26,8 @@ function grouped(lines: readonly RuleLine[]): [RuleLine, string | null][] {
 }
 
 /**
- * The "how a pad scores" card: opens to a line per rule with its page chip (none for pad-applied
- * rules). Chips share a width, ending at the chevron. **Starred** numbers draw blue for
- * player-count rules.
+ * The "how a pad scores" card: a line per rule with its page chip (none for pad-applied rules).
+ * A line with columns has its chips under it. **Starred** numbers draw blue for player-count rules.
  */
 export default function ScoringRules({
   lines,
@@ -74,11 +74,13 @@ export default function ScoringRules({
         {grouped(lines).map(([line, heading]) => (
           <li key={line.text} className="flex flex-wrap items-center border-t border-border first:border-t-0">
             {heading && <p className="w-full px-4 pt-3 text-[14px] font-semibold text-text2">{heading}</p>}
-            <div className="min-w-0 flex-1 py-3 pr-2 pl-4 text-[16px] leading-[1.4] text-text">
+            <div
+              className={`min-w-0 py-3 pl-4 text-[16px] leading-[1.4] text-text ${hasColumns(line.text) ? 'w-full pr-4' : 'flex-1 pr-2'}`}
+            >
               <LineText text={line.text} />
             </div>
             {slug && citesIn(line).length > 0 && (
-              <div className="flex shrink-0 flex-col">
+              <div className={hasColumns(line.text) ? 'flex w-full flex-wrap justify-end' : 'flex shrink-0 flex-col'}>
                 {citesIn(line).map((c, i) => (
                   <RuleChip
                     key={`${i} ${c.page}`}
