@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useConfirm } from './ConfirmSheet';
 import { playEnd, unlockSound } from '../client/tableSound';
 import type { SafeStorage } from '../client/safeStorage';
-import { TEAM_PICTURES, type PadIcon as Icon, type PictureName } from '../data/pads';
+import { TEAM_PICTURES, type PadIcon as Icon } from '../data/pads';
 import type { TeamGameRules } from '../data/scoreCalculators';
 import { useStorage } from '../hooks/useStorage';
 import { useTableTimer } from '../hooks/useTableTimer';
@@ -43,7 +43,7 @@ import {
 const WARN_SECONDS = 10;
 const noSound = () => {};
 /** A turn row's icon: its picture, or a glyph by where its points go. */
-function turnIcon(to: 'self' | 'other' | 'minus', unit: TeamGameRules['unit'], picture?: PictureName): Icon {
+function turnIcon(to: 'self' | 'other' | 'minus', unit: TeamGameRules['unit'], picture?: string): Icon {
   if (picture) return { picture };
   if (to === 'other') return { glyph: 'person', tint: 'red' };
   if (to === 'minus') return { glyph: 'skull', tint: 'gray' };

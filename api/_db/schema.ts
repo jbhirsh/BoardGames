@@ -257,6 +257,20 @@ export const gameCards = sqliteTable(
 );
 
 /**
+ * The library of pictures the score sheets' rows show, by the name a row gives. Only what
+ * `isSafePicture` (api/_lib/scorePicture.ts) takes is saved or answered.
+ */
+export const scorePictures = sqliteTable('score_pictures', {
+  name: text('name').primaryKey(),
+  /** A drawing's SVG, or a painting as a WebP data address. */
+  image: text('image').notNull(),
+  /** The one for a dark page, where the plain one is hard to see. */
+  dark: text('dark'),
+  /** A square of painted art, which takes a border. */
+  framed: integer('framed', { mode: 'boolean' }).notNull().default(false),
+});
+
+/**
  * A tool Claude suggests for a game (#391), to open as a GitHub issue or dismiss. The site
  * never writes to GitHub. Dismissed ideas stay, so aren't suggested again. Apart like
  * `write_up_drafts`.

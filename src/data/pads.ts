@@ -16,73 +16,9 @@ type PadGlyph =
 /** A square of the game's cover: left and top edges and side, as fractions of the cover's side. */
 type Crop = readonly [x: number, y: number, side: number];
 
-/** The pictures a row can show (components/scorePictures.ts has their files). */
-export type PictureName =
-  | 'plus1'
-  | 'plus3'
-  | 'minus1'
-  | 'no-stick'
-  | 'card-stack'
-  | 'squeaker'
-  | 'carol-bear'
-  | 'ticket-made'
-  | 'longest-path'
-  | 'station'
-  | 'estate'
-  | 'duchy'
-  | 'province'
-  | 'curse'
-  | 'gardens'
-  | 'duke'
-  | 'harem'
-  | 'mill'
-  | 'nobles'
-  | 'military'
-  | 'treasury'
-  | 'wonder'
-  | 'civilian'
-  | 'commerce'
-  | 'guild'
-  | 'tablet'
-  | 'compass'
-  | 'gear'
-  | 'science-set'
-  | 'progress'
-  | 'azul-track'
-  | 'azul-rows'
-  | 'azul-columns'
-  | 'azul-colors'
-  | 'ah-doom'
-  | 'ah-terror'
-  | 'ah-gate'
-  | 'ah-monster'
-  | 'ah-survivor'
-  | 'ah-replaced'
-  | 'ah-loan'
-  | 'ah-sign'
-  | 'ca-bear'
-  | 'ca-elk'
-  | 'ca-salmon'
-  | 'ca-hawk'
-  | 'ca-fox'
-  | 'ca-mountain'
-  | 'ca-forest'
-  | 'ca-prairie'
-  | 'ca-wetland'
-  | 'ca-river'
-  | 'ca-bonus'
-  | 'ca-token'
-  | 'ha-tree'
-  | 'ha-mountain'
-  | 'ha-field'
-  | 'ha-building'
-  | 'ha-water'
-  | 'ha-animal'
-  | 'ha-spirit';
-
-/** A row's picture, or a glyph in its tint where it has none yet. */
+/** A row's picture, by its name in the database (score_pictures), or a glyph in its tint. */
 export type PadIcon =
-  | { picture: PictureName }
+  | { picture: string }
   | {
       glyph: PadGlyph;
       tint: PadTint;
@@ -487,7 +423,7 @@ export const TICKET_TO_RIDE: CodedPadSpec = {
 };
 
 /** A Dominion card that scores: what each is worth, and its picture under the drawn icon. */
-const card = (id: string, label: string, points: PadPoints, picture: PictureName, extras?: Extras): PadField => ({
+const card = (id: string, label: string, points: PadPoints, picture: string, extras?: Extras): PadField => ({
   id,
   label,
   input: 'count',
@@ -731,7 +667,7 @@ export const CATAN_CITIES_AND_KNIGHTS: LiveSpec = {
 };
 
 /** The pictures of the team games' turn rows, by each row's label. */
-export const TEAM_PICTURES: Readonly<Record<string, Readonly<Record<string, PictureName>>>> = {
+export const TEAM_PICTURES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   taboo: { Guessed: 'card-stack', 'Squeaked or skipped': 'squeaker' },
   'poetry-for-neanderthals': {
     '1-point word': 'plus1',
@@ -743,7 +679,7 @@ export const TEAM_PICTURES: Readonly<Record<string, Readonly<Record<string, Pict
 };
 
 /** The icons of the stored sheet cards whose games have them, by each row's label. */
-const SHEET_ICONS: Readonly<Record<string, { cover?: string; icons: Readonly<Record<string, PadIcon>> }>> = {
+export const SHEET_ICONS: Readonly<Record<string, { cover?: string; icons: Readonly<Record<string, PadIcon>> }>> = {
   suspicion: {
     cover: '6be63ef29855',
     icons: {

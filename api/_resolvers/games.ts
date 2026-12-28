@@ -4,10 +4,11 @@
 
 import { asc, eq, inArray } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
-import { bggInfo, gameCards, games, ownerAwards, rulebooks, subGames } from '../_db/schema.js';
+import { bggInfo, gameCards, games, ownerAwards, rulebooks, scorePictures, subGames } from '../_db/schema.js';
 import type { CollectionGame } from '../_db/collectionRules.js';
 import type { Honour } from '../_lib/bgg.js';
 import { blobUrl, storedRulebookPath, type BlobBase } from '../_lib/blobFiles.js';
+import { isSafePicture } from '../_lib/scorePicture.js';
 import { wishlist, type SuggestionsDeps, type WishlistGame } from './suggestions.js';
 
 interface BggView {
@@ -60,6 +61,7 @@ export interface GamesAnswer {
   bgg: BggView[];
   collection: CollectionView[];
   cards: ApprovedCard[];
+  scorePictures: Array<typeof scorePictures.$inferSelect>;
 }
 
 /** Rows grouped by their game's id, in the order they came. */
@@ -165,12 +167,13 @@ async function collection(
 
 export async function listGames(deps: Pick<SuggestionsDeps, 'db'>, base: BlobBase | null): Promise<GamesAnswer> {
   const db = await deps.db();
-  const [wanted, books, infos, awards, approved] = await Promise.all([
+  const [wanted, books, infos, awards, approved, pictures] = await Promise.all([
     wishlist(deps),
     db.select().from(rulebooks).orderBy(asc(rulebooks.position)),
     db.select().from(bggInfo),
     db.select().from(ownerAwards),
     db.select().from(gameCards).where(eq(gameCards.status, 'approved')),
+    db.select().from(scorePictures).orderBy(asc(scorePictures.name)),
   ]);
   const booksOf = byGame(books);
   const shelf = await collection(db, base, booksOf);
@@ -212,5 +215,7 @@ export async function listGames(deps: Pick<SuggestionsDeps, 'db'>, base: BlobBas
       kind: c.kind,
       body: JSON.stringify(c.body),
     })),
+    // One edited by hand may not be safe: its row then shows its name alone.
+    scorePictures: pictures.filter((p) => isSafePicture(p.image) && (p.dark === null || isSafePicture(p.dark))),
   };
 }

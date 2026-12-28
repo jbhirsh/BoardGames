@@ -74,6 +74,7 @@ const STUB_GAMES = {
       })),
       // Each game's difficulty and honours, the stubs' made-up ones (e2e/games.ts), so a card and a pop-up show them.
       bgg: GAMES_ANSWER.games.bgg,
+      scorePictures: GAMES_ANSWER.games.scorePictures,
       // Without a rulebook's store address, a game has no play page or link.
       collection: seed.collection.map((g) => ({
         ...g,

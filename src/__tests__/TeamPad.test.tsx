@@ -90,7 +90,9 @@ describe('the turn rows’ icons', () => {
     };
     render(
       <MemoryRouter>
-        <TeamPad game="taboo" rules={rules} />
+        <CollectionFixture>
+          <TeamPad game="taboo" rules={rules} />
+        </CollectionFixture>
       </MemoryRouter>,
     );
     press('Start');

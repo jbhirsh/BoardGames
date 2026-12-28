@@ -1,0 +1,117 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import { SCORE_PICTURES } from '../../test-fixtures/scorePictures';
+import { scorePictures } from '../../api/_db/schema';
+import { isSafePicture } from '../../api/_lib/scorePicture';
+import { listGames } from '../../api/_resolvers/games';
+import * as pads from '../data/pads';
+import { readPictures } from '../data/scorePictures';
+import { testDb } from './helpers/testDb';
+
+const svg = (inside: string, settings = '') =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"${settings}>${inside}</svg>`;
+const painting = SCORE_PICTURES.find((p) => p.name === 'gardens')!.image;
+
+describe('a picture that is safe to save and to answer', () => {
+  it('is every one in the library', () => {
+    const images = SCORE_PICTURES.flatMap((p) => [p.image, p.dark ?? p.image]);
+    expect(images.length).toBeGreaterThan(100);
+    expect(images.filter((image) => !isSafePicture(image))).toEqual([]);
+  });
+
+  it.each([
+    ['a shape', '<path d="M0 0h9" stroke-linecap="round"/>'],
+    ['a shape that points inside the drawing', '<defs><clipPath id="a"/></defs><g clip-path="url(#a)"></g>'],
+    ['shapes on lines of their own', '\n  <g>\n <rect width="9"/>\n</g>\n'],
+  ])('is %s', (_, inside) => {
+    expect(isSafePicture(svg(inside))).toBe(true);
+  });
+
+  it.each([
+    ['a script', svg('<script>alert(1)</script>')],
+    ['an empty script', svg('<script/>')],
+    ['a page inside it', svg('<foreignObject></foreignObject>')],
+    ['a style', svg('<style></style>')],
+    ['an outside picture', svg('<image href="https://example.com/a.png"/>')],
+    ['a reused shape', svg('<use href="#a"/>')],
+    ['a link', svg('<a></a>')],
+    ['an event', svg('<g onload="alert(1)"/>')],
+    ['an event on the whole drawing', svg('', ' onload="alert(1)"')],
+    ['a style setting', svg('<g style="fill:red"/>')],
+    ['an address outside', svg('<g fill="url(https://example.com/a)"/>')],
+    ['an address outside, in capitals', svg('<g fill="URL(//example.com/a)"/>')],
+    ['a script address', svg('<g fill="javascript:alert(1)"/>')],
+    ['a hidden letter', svg('<g fill="&#117;rl(a)"/>')],
+    ['an escaped letter', svg('<g fill="\\75rl(a)"/>')],
+    ['another namespace', '<svg xmlns="http://www.w3.org/1999/xhtml"></svg>'],
+    ['words', svg('Hello')],
+    ['a comment', svg('<!-- a -->')],
+    ['an entity', '<!DOCTYPE svg [<!ENTITY a "b">]><svg></svg>'],
+    ['a drawing in a drawing', svg('<svg></svg>')],
+    ['a shape alone', '<path d="M0 0"/>'],
+    ['a shape left open', svg('<g>')],
+    ['shapes closed in the wrong order', svg('<g><defs></g></defs>')],
+    ['a closing tag with a setting', svg('<g></g id="a">')],
+    ['a closing tag that also closes itself', svg('<g></g/>')],
+    ['a drawing cut short', '<svg viewBox="0 0 9 9">'],
+    ['anything after the drawing', `${svg('')}<script/>`],
+    ['anything before it', `x${svg('')}`],
+    ['a huge one', svg('<g/>'.repeat(3_000))],
+    ['nothing', ''],
+    ['a page as a data address', 'data:text/html;base64,UklGRjIHAABXRUJQVlA4'],
+    ['another file called WebP', `data:image/webp;base64,${btoa('<html>'.repeat(9))}`],
+    ['a painting with more after it', `${painting}"><script>`],
+    ['a painting with more before it', `x${painting}`],
+    ['a web address', 'https://example.com/a.webp'],
+  ])('is not %s', (_, image) => {
+    expect(isSafePicture(image)).toBe(false);
+  });
+});
+
+describe('the pictures the page reads', () => {
+  it('are image addresses, by name', () => {
+    const pictures = readPictures([
+      { name: 'a', image: svg('<g fill="#fff"/>'), dark: null, framed: false },
+      { name: 'b', image: painting, dark: svg(''), framed: true },
+    ]);
+    expect([...pictures.keys()]).toEqual(['a', 'b']);
+    const plain = pictures.get('a')!;
+    expect(plain).toEqual({ src: expect.stringMatching(/^data:image\/svg\+xml,%3Csvg/) as string, framed: false });
+    expect(decodeURIComponent(plain.src.split(',')[1]!)).toBe(svg('<g fill="#fff"/>'));
+    expect(pictures.get('b')).toEqual({
+      src: painting,
+      dark: `data:image/svg+xml,${encodeURIComponent(svg(''))}`,
+      framed: true,
+    });
+  });
+
+  it('are in the library, whichever a row names', () => {
+    const library = new Set(SCORE_PICTURES.map((p) => p.name));
+    const coded = Object.values(pads)
+      .filter((v): v is pads.CodedPadSpec => typeof v === 'object' && 'fields' in v)
+      .flatMap((spec) => spec.fields.flatMap((f) => (f.icon && 'picture' in f.icon ? [f.icon.picture] : [])));
+    const sheets = Object.values(pads.SHEET_ICONS).flatMap((of) =>
+      Object.values(of.icons).flatMap((icon) => ('picture' in icon ? [icon.picture] : [])),
+    );
+    const stored = [...sheets, ...Object.values(pads.TEAM_PICTURES).flatMap((rows) => Object.values(rows))];
+    expect(coded.length).toBeGreaterThan(20);
+    expect([...coded, ...stored, 'train-car'].filter((name) => !library.has(name))).toEqual([]);
+  });
+});
+
+describe('the games answer', () => {
+  it('gives the library by name, without one made unsafe by hand', async () => {
+    const picture = (name: string, image: string, dark: string | null = null) => ({ name, image, dark, framed: false });
+    const [good, bad] = [svg(''), svg('<script/>')];
+    const db = await testDb();
+    try {
+      await db.db
+        .insert(scorePictures)
+        .values([picture('b', good), picture('a', good, painting), picture('c', bad), picture('d', good, bad)]);
+      const { scorePictures: answered } = await listGames({ db: async () => db.db }, null);
+      expect(answered).toEqual([picture('a', good, painting), picture('b', good)]);
+    } finally {
+      db.close();
+    }
+  });
+});

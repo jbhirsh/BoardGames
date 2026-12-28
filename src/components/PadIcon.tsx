@@ -1,8 +1,7 @@
 import type { CSSProperties } from 'react';
-import type { PadIcon as Icon, PadTint, PictureName } from '../data/pads';
+import { useGames } from '../context/useGames';
+import type { PadIcon as Icon, PadTint } from '../data/pads';
 import { ScoreIcon } from './ScoreIcons';
-import { PICTURES } from './scorePictures';
-import trainCar from '../assets/score-icons/train-car.svg';
 
 const tintClass: Readonly<Record<PadTint, string>> = {
   blue: 'text-blue',
@@ -20,16 +19,17 @@ const cropClass =
 
 const percent = (n: number) => `${(n * 100).toFixed(2)}%`;
 
-/** A picture, or its dark page's version. */
-function PadPicture({ name }: { name: PictureName }) {
-  const { src, dark, framed = false } = PICTURES[name];
+/** A picture from the library, or its dark page's version. Its space is held while there is none to draw. */
+function PadPicture({ name }: { name: string }) {
+  const picture = useGames().pictures?.get(name);
+  if (!picture) return <span className="block size-7 flex-none" />;
   return (
     <picture className="block flex-none">
-      {dark && <source srcSet={dark} media="(prefers-color-scheme: dark)" />}
+      {picture.dark && <source srcSet={picture.dark} media="(prefers-color-scheme: dark)" />}
       <img
-        src={src}
+        src={picture.src}
         alt=""
-        className={`block size-7 ${framed ? 'rounded-control border border-border' : ''}`}
+        className={`block size-7 ${picture.framed ? 'rounded-control border border-border' : ''}`}
         data-picture={name}
       />
     </picture>
@@ -38,11 +38,12 @@ function PadPicture({ name }: { name: PictureName }) {
 
 /** A route as the board shows it: its train cars end to end, each 12px. */
 export function TrainCars({ count }: { count: number }) {
+  const car = useGames().pictures?.get('train-car')?.src;
   return (
     <span className="block flex-none" data-cars={count} aria-hidden="true">
       <span
         className="block h-2.25 bg-(image:--car) bg-size-[12px_9px] bg-repeat-x"
-        style={{ '--car': `url("${trainCar}")`, width: count * 12 } as CSSProperties}
+        style={{ '--car': car && `url("${car}")`, width: count * 12 } as CSSProperties}
       />
     </span>
   );

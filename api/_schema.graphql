@@ -369,6 +369,18 @@ type Games {
   collection: [CollectionGame!]!
   "The cards the owner approved (#517)."
   cards: [ApprovedCard!]!
+  "The pictures the score sheets' rows show."
+  scorePictures: [ScorePicture!]!
+}
+
+"A score sheet's picture, which a row names. An `image` is a drawing's SVG, or a painting as a WebP data address."
+type ScorePicture {
+  name: String!
+  image: String!
+  "The one for a dark page, where the plain one is hard to see."
+  dark: String
+  "Whether it's a square of painted art, which takes a border."
+  framed: Boolean!
 }
 
 "One approved part of a game's card, for visitors: its game's id (its slug, then a dot and the sub-game or tab's slug for a card of one), the part (setup, scoring, calculator or howto) and the card as JSON text."

@@ -4,16 +4,18 @@ import type { GamesQuery } from '../gql/graphql';
 import { collectionWithBgg, indexBgg, toWishlistItem } from '../utils/bggInfo';
 import { knownStatuses, readCollection } from '../utils/collectionAnswer';
 import { readCards } from '../data/gameCards';
+import { readPictures } from '../data/scorePictures';
 import type { CollectionStatus } from '../data/types';
 import { GamesContext } from './gamesContextValue';
 
 /**
- * The answer, from network or service worker cache. Older clients saved it without collection or
- * cards (#517): no cards, none approved.
+ * The answer, from network or service worker cache. Older clients saved it without collection,
+ * cards (#517) or score pictures: none of them, then.
  */
-type Answer = Omit<GamesQuery['games'], 'collection' | 'cards'> & {
+type Answer = Omit<GamesQuery['games'], 'collection' | 'cards' | 'scorePictures'> & {
   collection?: GamesQuery['games']['collection'];
   cards?: GamesQuery['games']['cards'];
+  scorePictures?: GamesQuery['games']['scorePictures'];
 };
 
 /** One ask: the first, a reload's (`fresh`), or one more once the service worker takes control. */
@@ -70,6 +72,7 @@ export function GamesProvider({ children }: { children: ReactNode }) {
       collection: collectionWithBgg(shelf, bgg),
       comingSoon: collectionWithBgg(comingSoon, bgg),
       cards: readCards(answer.data?.cards ?? []),
+      pictures: readPictures(answer.data?.scorePictures ?? []),
       collectionStatus,
       loaded: answer.loaded,
       failed: answer.loaded && !answer.data,
