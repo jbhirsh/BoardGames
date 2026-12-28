@@ -208,6 +208,7 @@ export default function TableTimer({
             <button
               type="button"
               onClick={() => setSheet('order')}
+              aria-haspopup="dialog"
               aria-label={`${teamName(team)}'s turn. Show the turn order`}
               className={`relative inline-flex h-8 cursor-pointer items-center gap-2 rounded-full pr-2.5 pl-3.5 text-[14px] font-semibold shadow-(--shadow-sm) after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${teamClass(team - 1)} ${teamInkClass(team - 1, 'text')}`}
             >
@@ -222,6 +223,7 @@ export default function TableTimer({
               type="button"
               className={iconChipClass}
               onClick={() => setSheet('settings')}
+              aria-haspopup="dialog"
               aria-label={`Turn length ${lengthWords(state.length)}. Change settings`}
             >
               <ClockIcon />
@@ -232,6 +234,7 @@ export default function TableTimer({
                 type="button"
                 className={iconChipClass}
                 onClick={() => setSheet('settings')}
+                aria-haspopup="dialog"
                 aria-label={`${teams} teams. Change settings`}
               >
                 <PeopleIcon />
