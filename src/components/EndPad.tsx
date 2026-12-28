@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import type { PadOptions, PadSpec, CodedPadSpec } from '../data/pads';
 import type { RuleLine } from '../data/scoreCalculators';
@@ -28,11 +28,16 @@ function useOptions(from: CodedPadSpec['options']): { options: PadOptions; clear
   return { options: new Set(scoring), clear: () => setPicked([]) };
 }
 
-/** The winner's banner, new each time the sheet is finished, so its fanfare plays then. */
+/**
+ * The winner's banner, new each time the sheet is finished, so its fanfare plays then. It takes the
+ * focus from See results or the keys, which go. The page doesn't scroll.
+ */
 function Won({ seats, unit }: { seats: readonly Seat[]; unit: string }) {
   const winners = seats.filter((s) => s.won);
+  const banner = useRef<HTMLDivElement>(null);
+  useEffect(() => banner.current!.focus({ preventScroll: true }), []);
   return (
-    <div className="mb-3">
+    <div ref={banner} tabIndex={-1} className="mb-3 outline-none">
       <WinBanner
         celebrate={useCelebrateOnMount(true)}
         headline={`${winners.map((s) => s.name).join(' and ')} ${winners.length > 1 ? 'win' : 'wins'}.`}

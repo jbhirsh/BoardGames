@@ -507,6 +507,16 @@ describe('typing at a computer', () => {
     expect(keys()).toBeNull();
   });
 
+  it('keeps Escape from the pop-up around it, but no other key', () => {
+    const heard = vi.fn<(key: string) => void>();
+    const listen = (e: KeyboardEvent) => heard(e.key);
+    document.addEventListener('keydown', listen);
+    render(<Sheet start={{ row: 0, seat: 0 }} />);
+    typeKeys('ArrowRight', 'Escape');
+    document.removeEventListener('keydown', listen);
+    expect(heard.mock.calls).toEqual([['ArrowRight']]);
+  });
+
   it('closes on a tap on empty space, keeping what was typed, but not on the keys or under a pop-up', () => {
     render(<Sheet start={{ row: 0, seat: 0 }} />);
     typeKeys('4', '2');
