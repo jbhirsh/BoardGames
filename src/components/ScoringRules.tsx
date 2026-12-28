@@ -25,9 +25,53 @@ function grouped(lines: readonly RuleLine[]): [RuleLine, string | null][] {
   ];
 }
 
+/** Scoring Rules lines, each with its page chip: a line with columns has its chips under it. */
+export function RuleLines({
+  id,
+  hidden,
+  lines,
+  slug,
+  part,
+}: {
+  id?: string;
+  hidden?: boolean;
+  lines: readonly RuleLine[];
+  slug?: string;
+  part?: string;
+}) {
+  return (
+    <ul id={id} hidden={hidden}>
+      {grouped(lines).map(([line, heading]) => (
+        <li key={line.text} className="flex flex-wrap items-center border-t border-border first:border-t-0">
+          {heading && <p className="w-full px-4 pt-3 text-[14px] font-semibold text-text2">{heading}</p>}
+          <div
+            className={`min-w-0 py-3 pl-4 text-[16px] leading-[1.4] text-text ${hasColumns(line.text) ? 'w-full pr-4' : 'flex-1 pr-2'}`}
+          >
+            <LineText text={line.text} />
+          </div>
+          {slug && citesIn(line).length > 0 && (
+            <div className={hasColumns(line.text) ? 'flex w-full flex-wrap justify-end' : 'flex shrink-0 flex-col'}>
+              {citesIn(line).map((c, i) => (
+                <RuleChip
+                  key={`${i} ${c.page}`}
+                  slug={slug}
+                  part={line.part ?? part}
+                  page={c.page}
+                  endPage={c.endPage}
+                  quote={c.quote}
+                />
+              ))}
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * The "how a pad scores" card: a line per rule with its page chip (none for pad-applied rules).
- * A line with columns has its chips under it. **Starred** numbers draw blue for player-count rules.
+ * **Starred** numbers draw blue for player-count rules.
  */
 export default function ScoringRules({
   lines,
@@ -70,32 +114,7 @@ export default function ScoringRules({
           <path d="M3 5.5l5 5 5-5" />
         </svg>
       </button>
-      <ul id={id} hidden={!open}>
-        {grouped(lines).map(([line, heading]) => (
-          <li key={line.text} className="flex flex-wrap items-center border-t border-border first:border-t-0">
-            {heading && <p className="w-full px-4 pt-3 text-[14px] font-semibold text-text2">{heading}</p>}
-            <div
-              className={`min-w-0 py-3 pl-4 text-[16px] leading-[1.4] text-text ${hasColumns(line.text) ? 'w-full pr-4' : 'flex-1 pr-2'}`}
-            >
-              <LineText text={line.text} />
-            </div>
-            {slug && citesIn(line).length > 0 && (
-              <div className={hasColumns(line.text) ? 'flex w-full flex-wrap justify-end' : 'flex shrink-0 flex-col'}>
-                {citesIn(line).map((c, i) => (
-                  <RuleChip
-                    key={`${i} ${c.page}`}
-                    slug={slug}
-                    part={part}
-                    page={c.page}
-                    endPage={c.endPage}
-                    quote={c.quote}
-                  />
-                ))}
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
+      <RuleLines id={id} hidden={!open} lines={lines} slug={slug} part={part} />
     </section>
   );
 }

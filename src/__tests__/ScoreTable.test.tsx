@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import ScoreTable, { type Seat, type Square } from '../components/ScoreTable';
 import type { PadField } from '../data/pads';
+import type { RuleLine } from '../data/scoreCalculators';
 import { cells, fill, heads, key, keys, press, sheet, square } from './helpers/scoreSheet';
 
 // The score sheet and its keys (ScoreKeys): what a square shows, each row's keys, Next, and typing.
@@ -30,12 +31,14 @@ function Sheet({
   seat = {},
   start = null,
   inline,
+  lines = [],
 }: {
   fields?: readonly PadField[];
   names?: string[];
   seat?: Partial<Seat>;
   start?: Square | null;
   inline?: boolean;
+  lines?: readonly RuleLine[];
 }) {
   const [open, setOpen] = useState<Square | null>(start);
   const [values, setValues] = useState<Record<string, string>[]>(names.map(() => ({})));
@@ -51,6 +54,8 @@ function Sheet({
         total: i,
         ...seat,
       }))}
+      unit="points"
+      rules={{ lines, slug: 'azul' }}
       open={open}
       onOpen={(to) => {
         onOpen(to);
@@ -201,11 +206,11 @@ describe('opening a square', () => {
     render(<Sheet />);
     fireEvent.click(square('Few', 'Ben'));
     expect(screen.getByRole('group', { name: 'Few, Ben' })).toBe(keys());
-    expect(keys()).toHaveTextContent('Few2 each');
+    expect(keys()).toHaveTextContent('Few2 points each');
     expect(within(keys()).getByRole('status')).toHaveTextContent('0');
     press('3');
     fireEvent.click(square('Few', 'Ben'));
-    expect(keys()).toHaveTextContent('Few3 × 2');
+    expect(keys()).toHaveTextContent('Few3 × 2 points');
     expect(within(keys()).getByRole('status')).toHaveTextContent('6');
   });
 
@@ -402,5 +407,30 @@ describe('typing at a computer', () => {
     // A key it takes is the sheet's alone; one it doesn't is still the browser's.
     expect(fireEvent.keyDown(cell, { key: '1' })).toBe(false);
     expect(fireEvent.keyDown(cell, { key: 'Tab' })).toBe(true);
+  });
+});
+
+describe('a row’s name', () => {
+  const about = (label: string) => screen.queryByRole('button', { name: `${label}, how it scores` });
+
+  it('opens the rules about that row, over the sheet', () => {
+    const lines = [{ text: 'Each road is worth 4 points.' }, { text: 'Most points wins.', outcome: 'win' as const }];
+    render(<Sheet lines={lines} start={{ row: 0, seat: 1 }} />);
+    fireEvent.click(about('Road')!);
+    const rules = screen.getByRole('dialog', { name: 'Road' });
+    expect(within(rules).getAllByRole('listitem')).toHaveLength(1);
+    expect(rules).toHaveTextContent('Each road is worth 4 points.');
+    fireEvent.click(within(rules).getByRole('button', { name: 'Close Road' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // The square being filled in is still open.
+    expect(openSquare()).toBe('Plain points, Ben');
+  });
+
+  it('says what one is worth when no rule is about it, and is plain words when nothing is known', () => {
+    render(<Sheet />);
+    fireEvent.click(about('Few')!);
+    expect(screen.getByRole('dialog', { name: 'Few' })).toHaveTextContent('2 points each');
+    expect(about('Plain')).toBeNull();
+    expect(screen.getByRole('rowheader', { name: 'Plain points' })).toHaveTextContent('Plain');
   });
 });

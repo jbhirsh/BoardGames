@@ -30,6 +30,20 @@ test('the 7 Wonders calculator totals a player and crowns the winner', async ({ 
   await expect(places(page)).toHaveText(['1st', '2nd']);
 });
 
+test('a row’s name opens how it scores, with the square being filled in still open after', async ({ page }) => {
+  await openStarted(page);
+  await fill(page, 'Treasury', '7');
+  const keys = page.getByRole('group', { name: 'Treasury, Player 1' });
+  await expect(keys).toContainText('7 ÷ 3 × 1 VP');
+  await page.getByRole('button', { name: 'Military, how it scores' }).click();
+  const rules = page.getByRole('dialog', { name: 'Military' });
+  await expect(rules.getByRole('listitem').first()).toContainText('Victory token');
+  await expect(rules.getByRole('link').first()).toHaveAttribute('href', /^\/rules\/7-wonders\?page=/);
+  await rules.getByRole('button', { name: 'Close Military' }).click();
+  await expect(rules).toHaveCount(0);
+  await expect(keys).toBeVisible();
+});
+
 test('on a phone the score sheet scrolls sideways with its names and totals pinned', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/score/7-wonders');

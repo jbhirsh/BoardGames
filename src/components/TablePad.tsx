@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PadSpec } from '../data/pads';
 import type { RuleLine } from '../data/scoreCalculators';
 import { useStorage } from '../hooks/useStorage';
-import { padTotals } from '../utils/pad';
+import { padTotals, unitIn } from '../utils/pad';
 import { useConfirm } from './ConfirmSheet';
 import ScoreTable, { type Square } from './ScoreTable';
 import ScoringRules from './ScoringRules';
@@ -56,6 +56,8 @@ export default function TablePad({
       <ScoreTable
         fields={spec.fields}
         seats={[{ id: 0, name: 'Team score', values, holds: [], total }]}
+        unit={spec.unit ?? unitIn(ruleLines)}
+        rules={{ lines: ruleLines, slug }}
         art={art}
         cover={spec.cover}
         open={open}

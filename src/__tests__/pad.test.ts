@@ -21,6 +21,8 @@ import {
   padTotals,
   pressKey,
   sumText,
+  amount,
+  unitIn,
   ticketsIn,
   type PadKey,
   type PadValues,
@@ -241,31 +243,31 @@ describe('places', () => {
 
 describe('the sum over the keys', () => {
   const says = (spec: PadSpec, id: string, text?: string, others: PadValues = {}) =>
-    sumText(row(spec, id), { ...others, ...(text !== undefined && { [id]: text }) });
+    sumText(row(spec, id), { ...others, ...(text !== undefined && { [id]: text }) }, spec.unit ?? 'points');
 
   it('says what one is worth, or the row’s own note, until something is typed', () => {
-    expect(says(AZUL, 'columns')).toBe('7 each');
-    expect(says(ARKHAM, 'terror')).toBe('−1 each');
-    expect(says(DUEL, 'coins')).toBe('1 for every 3');
-    expect(says(SEVEN_WONDERS, 'coins')).toBe('1 for every 3 coins');
+    expect(says(AZUL, 'columns')).toBe('7 points each');
+    expect(says(ARKHAM, 'terror')).toBe('−1 point each');
+    expect(says(DUEL, 'coins')).toBe('1 VP for every 3');
+    expect(says(SEVEN_WONDERS, 'coins')).toBe('1 VP for every 3 coins');
     expect(says(SEVEN_WONDERS, 'gears')).toBe('Worth its count, squared');
-    expect(says(DOMINION, 'duke', '0', { duchies: '3' })).toBe('1 for every Duchy');
+    expect(says(DOMINION, 'duke', '0', { duchies: '3' })).toBe('1 VP for every Duchy');
     expect(says(TICKET_TO_RIDE, 'tickets')).toBe('+ made, − missed');
   });
 
   it('shows the multiplication, or the division for a rate', () => {
-    expect(says(AZUL, 'columns', '2')).toBe('2 × 7');
-    expect(says(ARKHAM, 'terror', '4')).toBe('4 × −1');
-    expect(says(SEVEN_WONDERS, 'gears', '3')).toBe('3 × 3');
-    expect(says(DOMINION, 'gardens', '2', { deck: '39' })).toBe('2 × 3');
-    expect(says(DUEL, 'coins', '8')).toBe('8 ÷ 3');
+    expect(says(AZUL, 'columns', '2')).toBe('2 × 7 points');
+    expect(says(ARKHAM, 'terror', '4')).toBe('4 × −1 point');
+    expect(says(SEVEN_WONDERS, 'gears', '3')).toBe('3 × 3 VP');
+    expect(says(DOMINION, 'gardens', '2', { deck: '39' })).toBe('2 × 3 VP');
+    expect(says(DUEL, 'coins', '8')).toBe('8 ÷ 3 × 1 VP');
     const pairs: PadField = { id: 'p', label: 'Pairs', input: 'number', points: { each: 5, per: 2 } };
-    expect(sumText(pairs, { p: '6' })).toBe('6 ÷ 2 × 5');
+    expect(sumText(pairs, { p: '6' }, 'points')).toBe('6 ÷ 2 × 5 points');
   });
 
   it('shows the tickets as they are added and taken off', () => {
-    expect(says(TICKET_TO_RIDE, 'tickets', '21+8-9')).toBe('21 + 8 − 9');
-    expect(says(TICKET_TO_RIDE, 'tickets', '-9+8')).toBe('−9 + 8');
+    expect(says(TICKET_TO_RIDE, 'tickets', '21+8-9')).toBe('21 + 8 − 9 points');
+    expect(says(TICKET_TO_RIDE, 'tickets', '-9+8')).toBe('−9 + 8 points');
     expect(says(TICKET_TO_RIDE, 'tickets', '21+')).toBe('21 +');
   });
 
@@ -275,7 +277,25 @@ describe('the sum over the keys', () => {
     expect(says(DOMINION, 'deck', '39')).toBe('For Gardens');
     expect(says(TICKET_TO_RIDE, 'longest', '1')).toBe('Everyone tied scores it');
     const road: PadField = { id: 'road', label: 'Longest Road', input: 'holder', points: { each: 2 } };
-    expect(sumText(road, {})).toBe('');
+    expect(sumText(road, {}, 'points')).toBe('');
+  });
+});
+
+describe('what the points are called', () => {
+  const unit = (...texts: string[]) => unitIn(texts.map((text) => ({ text })));
+
+  it('is what the rules mention most', () => {
+    expect(unit('Each Estate is worth 1 victory point.')).toBe('VP');
+    expect(unit('Each milestone is worth 5 VPs.', 'Count the VPs on your cards.', 'Ten points.')).toBe('VP');
+    expect(unit('Move along the victory point track.', 'Each tile scores 1 point.', 'Score 4 points.')).toBe('points');
+    expect(unit('Each container earns $3.', 'Each loan costs $11.', 'The most points win.')).toBe('$');
+    expect(unit()).toBe('points');
+  });
+
+  it('is singular for one, and a dollar sign goes first', () => {
+    expect([1, -1, 2, 0].map((n) => amount(n, 'points'))).toEqual(['1 point', '−1 point', '2 points', '0 points']);
+    expect([1, 6].map((n) => amount(n, 'VP'))).toEqual(['1 VP', '6 VP']);
+    expect([3, -11].map((n) => amount(n, '$'))).toEqual(['$3', '−$11']);
   });
 });
 
