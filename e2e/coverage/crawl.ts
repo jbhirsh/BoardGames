@@ -12,7 +12,7 @@ import type { Core } from './panels.ts';
 import { look, ownerPass, ownerSwitch, press } from './owner.ts';
 import type { Lead, Owner } from './owner.ts';
 import { inferPatterns, patternOf } from './patterns.ts';
-import { beforeClick, rethrowHang, settle, watch } from './settle.ts';
+import { CLICK_LIMIT_MS, HANDLED_LIMIT_MS, beforeClick, click, rethrowHang, settle, watch } from './settle.ts';
 
 const MAX_PAGES = 120;
 const MAX_TRIGGERS = 60;
@@ -21,8 +21,6 @@ const PER_LOOK = 2;
 /** Rounds of pages found inside panels, each looked at in turn, before the crawl stops following them. */
 const PANEL_ROUNDS = 3;
 const DEPTH = 2;
-/** How long a click waits for its control to be ready: a limit, never the success path. */
-const CLICK_LIMIT_MS = 3000;
 /** A link to a file, not a page. */
 const FILE = /\.(pdf|png|jpe?g|gif|webp|avif|svg|ico|zip|json|xml|txt|webmanifest|mp4|webm|mp3)$/i;
 /**
@@ -244,12 +242,12 @@ async function triggersOf(page: Page, scope: Scope): Promise<{ name: string; inA
 }
 
 /** The nth visible trigger inside `scope`, in the order `triggersOf` lists them. */
-async function triggerLocator(page: Page, scope: Scope, nth: number): Promise<Locator> {
+async function triggerLocator(page: Page, scope: Scope, nth: number, ready: number): Promise<Locator> {
   let root = page.locator('body');
   if (scope === 'popup') {
     // The same pop-up triggersExpression reads from, once one is open (a condition wait, its limit only a hang's end).
     await page.waitForFunction(`(${POPUP_LIST}).length > 0`, undefined, {
-      timeout: CLICK_LIMIT_MS,
+      timeout: ready,
     });
     const at = (await page.evaluate(INNERMOST)) as { id: string } | { nth: number };
     root = 'id' in at ? page.locator(`[id=${JSON.stringify(at.id)}]`) : page.locator(POPUPS).nth(at.nth);
@@ -258,9 +256,9 @@ async function triggerLocator(page: Page, scope: Scope, nth: number): Promise<Lo
 }
 
 /** Clicks the nth trigger, and waits out what that sets going. */
-async function clickTrigger(page: Page, scope: Scope, nth: number): Promise<void> {
+async function clickTrigger(page: Page, scope: Scope, nth: number, ready = CLICK_LIMIT_MS): Promise<void> {
   await beforeClick(page);
-  await (await triggerLocator(page, scope, nth)).click({ timeout: CLICK_LIMIT_MS });
+  await click(await triggerLocator(page, scope, nth, ready), ready);
   await settle(page);
 }
 
@@ -343,9 +341,10 @@ export async function replay(
   for (const step of steps) {
     if (step.kind === 'switch') await ownerSwitch(page, path, seams.owner!);
     else if (step.kind === 'owner') {
-      if (!(await press(page, step, seams.owner!))) throw new Error(`"${step.name}" opened nothing`);
-    } else if (step.kind) await panelStep(page, step);
-    else await clickTrigger(page, step.scope, step.nth);
+      if (!(await press(page, step, seams.owner!, true))) throw new Error(`"${step.name}" opened nothing`);
+    } else if (step.kind) await panelStep(page, step, HANDLED_LIMIT_MS);
+    // A replayed control was clicked before, so a slow page isn't taken for a covered control.
+    else await clickTrigger(page, step.scope, step.nth, HANDLED_LIMIT_MS);
   }
 }
 
