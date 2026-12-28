@@ -142,14 +142,12 @@ jobs:
           test -z "$(git status --porcelain drizzle/)"
           node -e "const { entries } = require('./drizzle/meta/_journal.json'); entries.forEach((e, i) => { if (i > 0 && e.when <= entries[i - 1].when) throw new Error(e.tag + ' is older than ' + entries[i - 1].tag + ': delete it and run npm run db:generate again'); });"
 
-      # Includes the axe-core accessibility suite (src/__tests__/a11y.test.tsx).
-      #
-      # A worker for each of the runner's 4 cores, where Vitest's default is 3 (#676).
-      #
-      # JUnit feeds the job summary; `default` and `github-actions` keep the log and annotations,
-      # which naming any reporter would drop.
+      # Includes the axe suite (src/__tests__/a11y.test.tsx). test-limits/ fails a test
+      # over 500 ms. 4 workers, one per core (#676). JUnit feeds the job summary.
       - name: Unit tests with coverage
-        run: npx vitest run --coverage --maxWorkers=4 --reporter=default --reporter=github-actions --reporter=junit --outputFile.junit=reports/junit.xml
+        uses: jbhirsh/ci/test-limits@main
+        with:
+          run: npx vitest run --coverage --maxWorkers=4 --reporter=default --reporter=github-actions --reporter=junit --outputFile.junit=reports/junit.xml
 
       # Fails a source file the coverage run above didn't measure, unless
       # .github/ci.json's unmeasured.files gives its reason (jbhirsh/ci#35).
