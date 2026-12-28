@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import cardBack from '../assets/dominion/card-back.png';
 import coin1 from '../assets/dominion/coin-1.png';
 import coin2 from '../assets/dominion/coin-2.png';
@@ -170,11 +170,6 @@ function TokenView({ token, icon }: { token: Token; icon: number }) {
  * the icons alone, as in a note's words.
  */
 export function KingdomPill({ pill, bare = false }: { pill: Pill; bare?: boolean }) {
-  const style: CSSProperties = {
-    gap: 4,
-    paddingInline: pill.count ? 0 : 6,
-    ...(pill.count ? { width: 52 } : {}),
-  };
   if (bare)
     return (
       <>
@@ -187,8 +182,7 @@ export function KingdomPill({ pill, bare = false }: { pill: Pill; bare?: boolean
     <span
       role="img"
       aria-label={pill.label}
-      style={style}
-      className={`box-border inline-flex h-6 flex-none items-center justify-center rounded-full border border-border bg-bg text-[14px] leading-6 whitespace-nowrap text-text sm:zoom-[1.143] dark:text-text2`}
+      className={`box-border inline-flex h-6 flex-none items-center justify-center gap-1 rounded-full border border-border bg-bg text-[14px] leading-6 whitespace-nowrap text-text sm:zoom-[1.143] dark:text-text2 ${pill.count ? 'w-13' : 'px-1.5'}`}
     >
       {pill.tokens.map((t, i) => (
         <TokenView key={i} token={t} icon={16} />
