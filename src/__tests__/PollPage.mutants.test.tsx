@@ -63,33 +63,23 @@ const lead = () => header().querySelector('.text-award-fg');
 const findLeader = () => screen.findByRole('status', { busy: false });
 
 describe('the poll page, exactly', () => {
-  it('writes the leader into the header, tied or not, in the singular for one vote', async () => {
-    answers({
-      Poll: () => ({
-        poll: poll({
-          ballots: [
-            { name: 'Sam', picks: [second.slug] },
-            { name: 'Dana', picks: [third.slug] },
-          ],
-        }),
-      }),
-    });
+  it.each([
+    [
+      'tied',
+      [
+        { name: 'Sam', picks: [second.slug] },
+        { name: 'Dana', picks: [third.slug] },
+      ],
+      `${second.name} · ${third.name} tied with 1 vote`,
+    ],
+    ['ahead by one vote, in the singular', [{ name: 'Sam', picks: [second.slug] }], `${second.name} leads with 1 vote`],
+    ['ahead by more', poll().ballots, `${second.name} leads with 2 votes`],
+  ])('writes the leader into the header, %s', async (_how, ballots, words) => {
+    answers({ Poll: () => ({ poll: poll({ ballots }) }) });
     renderPage();
     await findLeader();
-    expect(lead()?.textContent).toBe(`🏆 ${second.name} · ${third.name} tied with 1 vote`);
-    expect(screen.getByRole('status').textContent).toBe(`🏆${second.name} · ${third.name} tied with 1 vote`);
-    cleanup();
-    answers({ Poll: () => ({ poll: poll({ ballots: [{ name: 'Sam', picks: [second.slug] }] }) }) });
-    renderPage();
-    await findLeader();
-    expect(lead()?.textContent).toBe(`🏆 ${second.name} leads with 1 vote`);
-    expect(screen.getByRole('status').textContent).toBe(`🏆${second.name} leads with 1 vote`);
-    cleanup();
-    answers();
-    renderPage();
-    await findLeader();
-    expect(lead()?.textContent).toBe(`🏆 ${second.name} leads with 2 votes`);
-    expect(screen.getByRole('status').textContent).toBe(`🏆${second.name} leads with 2 votes`);
+    expect(lead()?.textContent).toBe(`🏆 ${words}`);
+    expect(screen.getByRole('status').textContent).toBe(`🏆${words}`);
   });
 
   it('names no leader before anyone has voted', async () => {

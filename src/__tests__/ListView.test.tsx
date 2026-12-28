@@ -35,16 +35,18 @@ describe('ListView', () => {
   });
 
   it('has a level (difficulty) column that sorts lightest first, then heaviest', () => {
-    renderListView();
+    // The Card Deck has no weight of its own: it goes by its games'.
+    const games = GAMES.filter((g) => ['card-deck', 'catan', 'uno', 'azul'].includes(g.slug));
+    renderListView(games);
     const header = screen.getByRole('columnheader', { name: /Level/ });
     const firstRowName = () => screen.getAllByRole('row')[1].querySelector('span.col-name')!.textContent;
     fireEvent.click(header);
     // sortItems' order (tested separately), decks by their games; group
     // order ignored.
-    expect(firstRowName()).toBe(sortItems(GAMES, 'weight-asc', () => 0)[0].name);
+    expect(firstRowName()).toBe(sortItems(games, 'weight-asc', () => 0)[0].name);
     expect(header).toHaveClass('sort-asc');
     fireEvent.click(header);
-    expect(firstRowName()).toBe(sortItems(GAMES, 'weight-desc', () => 0)[0].name);
+    expect(firstRowName()).toBe(sortItems(games, 'weight-desc', () => 0)[0].name);
     expect(header).toHaveClass('sort-desc');
     // Each game's row reads its weight.
     const row = screen.getAllByRole('row').find((r) => r.querySelector('span.col-name')?.textContent === 'Catan')!;

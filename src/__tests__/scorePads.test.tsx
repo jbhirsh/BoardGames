@@ -196,8 +196,30 @@ describe('Ticket to Ride', () => {
     eu.forEach((h) => expect(h).toContain('europe'));
   });
 
-  it("plays Europe's map from ?map=europe, and ranks the table with the rulebook's tie-breaks", () => {
-    const { unmount } = renderPage('/score/ticket-to-ride?map=europe');
+  /** Europe's two players as the pad saves them. */
+  const europeans = () => {
+    const none = Object.fromEntries([1, 2, 3, 4, 5, 6, 8].map((l) => [l, '']));
+    return [
+      {
+        name: 'Player 1',
+        routes: { ...none, 4: '1' },
+        tickets: [{ points: '5', made: true }],
+        longest: false,
+        // Player 1 never touched their stations: all three kept.
+        stations: '3',
+      },
+      {
+        name: 'Player 2',
+        routes: { ...none, 6: '1' },
+        tickets: [{ points: '3', made: false }],
+        longest: false,
+        stations: '1',
+      },
+    ];
+  };
+
+  it("plays Europe's map from ?map=europe, and saves the table", () => {
+    renderPage('/score/ticket-to-ride?map=europe');
     type(/4-train/, '1');
     click('+ Add ticket');
     type('Ticket 1 points', '5');
@@ -207,14 +229,19 @@ describe('Ticket to Ride', () => {
     type('Ticket 1 points', '3');
     click('Missed', group('Ticket 1'));
     type(/Stations kept/, '1');
-    unmount();
+    const saved: unknown = JSON.parse(localStorage.getItem('gameroom:score:ticket-to-ride')!);
+    const players = europeans().map((player) => ({ id: expect.any(Number) as number, ...player }));
+    expect(saved).toEqual({ players, active: 1, started: true });
+  });
 
+  it("reopens Europe's table, and ranks it with the rulebook's tie-breaks", () => {
+    const players = europeans().map((player, id) => ({ id, ...player }));
+    localStorage.setItem('gameroom:score:ticket-to-ride', JSON.stringify({ players, active: 1, started: true }));
     renderPage('/score/ticket-to-ride?map=europe');
     expect(box(/Stations kept/)).toBeInTheDocument();
     showResults();
     expect(cells('Routes')).toEqual(['7', '15']);
     expect(cells('Tickets missed')).toEqual(['0', '−3']);
-    // Player 1 never touched their stations: all three kept.
     expect(cells('Stations')).toEqual(['12', '4']);
     expect(cells('Total')).toEqual(['24', '16']);
     expect(cells('Place')).toEqual(['1st', '2nd']);

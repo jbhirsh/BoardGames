@@ -702,12 +702,18 @@ describe('CoverCarousel', () => {
 describe('a cover in the home page', () => {
   beforeEach(() => vi.stubGlobal('fetch', graphqlFetch({ Games: fewGamesAnswer })));
 
+  /** Azul's cover, looked for in the row of covers: naming every button on the page takes longer. */
+  const azul = () =>
+    within(document.querySelector<HTMLElement>('.hero-reel-view')!).getByRole('button', {
+      name: 'Show Azul in the list',
+    });
+
   it("brings its game's row into view and puts focus on its toggle", async () => {
     vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(['azul', 'catan', 'uno']) }));
     renderHome();
-    await screen.findByRole('button', { name: 'Show Azul in the list' });
+    await collectionIn();
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');
-    fireEvent.click(screen.getByRole('button', { name: 'Show Azul in the list' }));
+    fireEvent.click(azul());
     const row = document.getElementById('game-azul')!;
     expect(row.tagName).toBe('TR');
     // Scroll to view top (scroll margin) by page scroll, not a second
@@ -727,9 +733,10 @@ describe('a cover in the home page', () => {
   });
 
   it("brings its game's card into view in the grid, with focus on its name", async () => {
+    vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(['azul', 'catan', 'uno']) }));
     renderHome('/?v=grid');
-    await screen.findByRole('button', { name: 'Show Azul in the list' });
-    fireEvent.click(screen.getByRole('button', { name: 'Show Azul in the list' }));
+    await collectionIn();
+    fireEvent.click(azul());
     const card = document.getElementById('game-azul')!;
     expect(card).toHaveClass('game-card');
     expect(scrolled).toHaveBeenCalledWith(card);
@@ -740,7 +747,7 @@ describe('a cover in the home page', () => {
     const router = renderHome('/?q=catan&v=grid');
     await collectionIn();
     expect(document.getElementById('game-azul')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Show Azul in the list' }));
+    fireEvent.click(azul());
     expect(router.state.location.search).toBe('?v=grid');
     expect(scrolled).toHaveBeenCalledWith(document.getElementById('game-azul'));
     expect(screen.getByRole('heading', { name: 'Azul' })).toHaveFocus();
@@ -749,7 +756,7 @@ describe('a cover in the home page', () => {
   it('keeps the filters when its game is already listed', async () => {
     const router = renderHome('/?p=2');
     await collectionIn();
-    fireEvent.click(screen.getByRole('button', { name: 'Show Azul in the list' }));
+    fireEvent.click(azul());
     expect(router.state.location.search).toBe('?p=2');
     expect(screen.getByRole('button', { name: 'More about Azul' })).toHaveFocus();
   });
@@ -764,7 +771,7 @@ describe('a cover in the home page', () => {
       track.getAnimations = () => [anim as unknown as Animation];
       Object.defineProperty(track, 'scrollWidth', { value: 2000 });
       view.setPointerCapture = vi.fn();
-      const cover = screen.getByRole('button', { name: 'Show Azul in the list' });
+      const cover = azul();
       fireEvent.pointerDown(cover, { pointerId: 1, isPrimary: true, button: 0, clientX: 500 });
       return cover;
     }
@@ -812,7 +819,7 @@ describe('a cover in the home page', () => {
   it('starts the ring over when the same cover is clicked again', async () => {
     renderHome();
     await collectionIn();
-    const cover = screen.getByRole('button', { name: 'Show Azul in the list' });
+    const cover = azul();
     fireEvent.click(cover);
     fireEvent.click(cover);
     expect(document.getElementById('game-azul')).toHaveClass('jump-arrive');

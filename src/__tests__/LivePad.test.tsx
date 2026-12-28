@@ -35,7 +35,9 @@ const adds =
   (one: string, name = 'Player 1') =>
   (label: string) =>
     label.endsWith(`Add a ${one} for ${name}`);
-const add = (one: string, name = 'Player 1') => press(adds(one, name));
+// The chosen player's own buttons, looked for in their tray: a name for every button on the pad takes longer.
+const add = (one: string, name = 'Player 1') =>
+  fireEvent.click(within(tray(name)).getByRole('button', { name: adds(one, name) }));
 const award = (name: string) => press((label) => label.startsWith(name));
 const colours = () =>
   within(screen.getByRole('group', { name: 'Colours' }))
@@ -99,7 +101,7 @@ describe('LivePad', () => {
     expect(screen.getByRole('button', { name: /Player 2 lost Longest Road/ })).toBeInTheDocument();
   });
 
-  it('crowns the winner, undoes the winning point and starts over', () => {
+  it('crowns the winner', () => {
     show();
     fireEvent.click(screen.getByRole('radio', { name: 'Dice log' }));
     press('Rolled 8');
@@ -112,6 +114,24 @@ describe('LivePad', () => {
     expect(result).toHaveTextContent('Crowned in red with 10 points, 8 clear of Player 2');
     expect(screen.getByRole('list', { name: 'Standings' })).toHaveTextContent('4 cards, Road, Army');
     expect(screen.getByText('Number of the night: 8').parentElement).toHaveTextContent('Rolled once out of 1');
+  });
+
+  it('undoes the winning point and starts over', () => {
+    // Player 1 a point short: two settlements, both awards and three cards.
+    const start = { settlements: 2, cities: 0, cards: 0 };
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        names: ['Player 1', 'Player 2', 'Player 3'],
+        colors: [0, 1, 2],
+        game: { hands: [{ ...start, cards: 3 }, start, start], held: { road: 0, army: 0 } },
+        rolls: [],
+        started: true,
+      }),
+    );
+    show();
+    add('card');
+    expect(screen.getByRole('region', { name: 'Result' })).toHaveTextContent('Player 1 rules the island');
     press('Undo that point');
     expect(tray()).toHaveTextContent('9 of 10');
     expect(players()[0]).toHaveTextContent('1 to go');
