@@ -141,7 +141,10 @@ describe('cutCover', () => {
   });
 
   it('writes the webp at the art quality and effort', async () => {
-    const noisy = await picture(120, 120, (x, y) => [(x * 37 + y * 11) % 256, (x * y) % 256, (x * 7 + y * 53) % 256]);
+    // Noise shows the quality and effort. A strip of it is enough, and the rest encodes fast.
+    const noisy = await picture(120, 120, (x, y) =>
+      x < 12 ? [(x * 37 + y * 11) % 256, (x * y) % 256, (x * 7 + y * 53) % 256] : BLUE,
+    );
     const { data, info } = await sharp(noisy).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     const want = await sharp(data, { raw: info })
       .resize(ART_SIZE, ART_SIZE)
