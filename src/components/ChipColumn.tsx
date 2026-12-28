@@ -6,15 +6,15 @@ const SHOWN = 2;
 
 /**
  * A line's page chips: two, then "+N" and "Fewer", keeping height bounded on
- * all cards.
+ * all cards. A `row` of them sits under a line with columns.
  */
-export default function ChipColumn({ children }: { children: ReactNode }) {
+export default function ChipColumn({ children, row }: { children: ReactNode; row?: boolean }) {
   const chips = Children.toArray(children);
   const [open, setOpen] = useState(false);
   const fold = chips.length > SHOWN + 1;
   const shown = fold && !open ? chips.slice(0, SHOWN) : chips;
   return (
-    <div className="flex shrink-0 flex-col">
+    <div className={row ? 'flex w-full flex-wrap items-center justify-end' : 'flex shrink-0 flex-col'}>
       {shown}
       {fold && (
         <button

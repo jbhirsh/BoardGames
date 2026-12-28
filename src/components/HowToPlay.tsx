@@ -5,6 +5,7 @@ import TutorialButton from './TutorialButton';
 import LineChips from './LineChips';
 import LineText from './LineText';
 import Segmented from './Segmented';
+import { hasColumns } from '../utils/howtoLayout';
 
 /** A section's lines in runs of one phase each: a turn's lines under their phase's heading, numbered again in each. */
 function runsOf(lines: readonly HowtoLine[]): { phase: string | null; lines: HowtoLine[] }[] {
@@ -90,9 +91,10 @@ export default function HowToPlay({
                 )}
                 <ul>
                   {run.lines.map((l, i) => {
+                    const wide = hasColumns(l.text);
                     return (
-                      <li key={l.id} className="flex items-center pl-4">
-                        <span className="flex min-w-0 flex-1 items-start gap-3 py-2">
+                      <li key={l.id} className={`flex items-center pl-4 ${wide ? 'flex-wrap' : ''}`}>
+                        <span className={`flex min-w-0 items-start gap-3 py-2 ${wide ? 'w-full pr-4' : 'flex-1'}`}>
                           {key === 'turn' && (
                             <span
                               aria-hidden="true"
@@ -111,6 +113,7 @@ export default function HowToPlay({
                           label={label}
                           readerFailed={readerFailed}
                           onOpen={onOpen}
+                          row={wide}
                         />
                       </li>
                     );
