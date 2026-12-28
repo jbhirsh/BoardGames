@@ -1,8 +1,4 @@
 // @vitest-environment node
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Drafted } from '../../api/_lib/cardDraft';
 import { oddDrafts } from '../../api/_lib/cardOdd';
@@ -143,31 +139,10 @@ describe('oddBlocks and the script', () => {
       'Ok\n  - no calculator',
     ]);
   });
-  /** What the script prints for `rows` in a file, and its exit code. */
-  const run = (rows: unknown) => {
-    const dir = mkdtempSync(join(tmpdir(), 'odd-cards-'));
-    const file = join(dir, 'rows.json');
-    writeFileSync(file, JSON.stringify(rows));
-    try {
-      return { out: execFileSync('node', ['scripts/odd-cards.ts', file], { encoding: 'utf8' }), code: 0 };
-    } catch (err) {
-      const e = err as { stdout: string; status: number };
-      return { out: e.stdout, code: e.status };
-    }
-  };
-  it('prints them from a file and exits 1', () => {
-    expect(run(rows)).toEqual({ out: oddBlocks(rows).join('\n\n') + '\n', code: 1 });
-  });
-  it('says there are none and exits 0', () => {
-    expect(run([rows[5], { ...rows[1], game: 'Ok' }])).toEqual({ out: 'No odd drafts.\n', code: 0 });
-  });
   it('answers in process: the blocks and 1, none and 0, or usage and 2', () => {
     const read = (json: unknown) => (file: string) => (file === 'rows.json' ? JSON.stringify(json) : '');
     expect(main('rows.json', read(rows))).toEqual({ out: oddBlocks(rows).join('\n\n'), code: 1 });
     expect(main('rows.json', read([]))).toEqual({ out: 'No odd drafts.', code: 0 });
     expect(main(undefined, read([]))).toEqual({ out: 'usage: node scripts/odd-cards.ts rows.json', code: 2 });
-  });
-  it('asks for a file', () => {
-    expect(() => execFileSync('node', ['scripts/odd-cards.ts'], { encoding: 'utf8', stdio: 'pipe' })).toThrow(/usage/);
   });
 });

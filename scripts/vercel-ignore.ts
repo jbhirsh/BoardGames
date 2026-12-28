@@ -77,7 +77,11 @@ export function fetchCommit(url: string, ref: string, cwd?: string): string | nu
 }
 
 /** A first push's base: its pull request's base branch (a stacked PR's is the one below), else main. */
-export async function firstPushBase(env: Env, fetchApi: typeof fetch = fetch): Promise<string | null> {
+export async function firstPushBase(
+  env: Env,
+  fetchApi: typeof fetch = fetch,
+  fetchInto: (url: string, ref: string) => string | null = fetchCommit,
+): Promise<string | null> {
   const { VERCEL_GIT_REPO_OWNER: owner, VERCEL_GIT_REPO_SLUG: repo, VERCEL_GIT_PULL_REQUEST_ID: pull } = env;
   if (!owner || !repo || !NAME.test(owner) || !NAME.test(repo)) return null;
   let ref = 'main';
@@ -98,7 +102,7 @@ export async function firstPushBase(env: Env, fetchApi: typeof fetch = fetch): P
       return null;
     }
   }
-  return fetchCommit(`https://github.com/${owner}/${repo}.git`, ref);
+  return fetchInto(`https://github.com/${owner}/${repo}.git`, ref);
 }
 
 /** Whether the build should run: false only when every changed file is ignorable. */

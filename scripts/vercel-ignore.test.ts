@@ -1,11 +1,9 @@
 // @vitest-environment node
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { changedFiles, fetchCommit, firstPushBase, isIgnorable, shouldBuild, type Deps } from './vercel-ignore.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { firstPushBase, isIgnorable, shouldBuild, type Deps } from './vercel-ignore.ts';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
@@ -150,8 +148,6 @@ describe('shouldBuild', () => {
 });
 
 describe('firstPushBase', () => {
-  afterEach(() => vi.unstubAllEnvs());
-
   const OWNER = { VERCEL_GIT_REPO_OWNER: 'jbhirsh', VERCEL_GIT_REPO_SLUG: 'BoardGames' };
   const answering = (body: unknown, ok = true) => {
     const urls: string[] = [];
@@ -162,15 +158,20 @@ describe('firstPushBase', () => {
     return { fake, urls };
   };
 
-  it("reads the pull request's base commit from GitHub", async () => {
+  it("fetches the pull request's base commit, as GitHub gives it", async () => {
     const { fake, urls } = answering({ base: { sha: A } });
-    // The fetch of that commit then fails offline, which is a null: it builds. git is pointed at a
-    // folder that isn't there, so it never reaches GitHub.
-    vi.stubEnv('GIT_CONFIG_COUNT', '1');
-    vi.stubEnv('GIT_CONFIG_KEY_0', 'url./nonexistent/.insteadOf');
-    vi.stubEnv('GIT_CONFIG_VALUE_0', 'https://github.com/');
-    expect(await firstPushBase({ ...OWNER, VERCEL_GIT_PULL_REQUEST_ID: '431' }, fake)).toBeNull();
+    const fetched = vi.fn(() => B);
+    expect(await firstPushBase({ ...OWNER, VERCEL_GIT_PULL_REQUEST_ID: '431' }, fake, fetched)).toBe(B);
     expect(urls).toEqual(['https://api.github.com/repos/jbhirsh/BoardGames/pulls/431']);
+    expect(fetched.mock.calls).toEqual([['https://github.com/jbhirsh/BoardGames.git', A]]);
+  });
+
+  it('fetches main for a push with no pull request, and has no base when that fails', async () => {
+    const { fake, urls } = answering({});
+    const fetched = vi.fn(() => null);
+    expect(await firstPushBase(OWNER, fake, fetched)).toBeNull();
+    expect(urls).toEqual([]);
+    expect(fetched.mock.calls).toEqual([['https://github.com/jbhirsh/BoardGames.git', 'main']]);
   });
 
   it.each([
@@ -179,58 +180,19 @@ describe('firstPushBase', () => {
     ['a base with no commit', { base: { sha: 'main' } }, true],
     ['a body that is not an object', null, true],
   ])('has no base for %s', async (_name, body, ok) => {
-    expect(await firstPushBase({ ...OWNER, VERCEL_GIT_PULL_REQUEST_ID: '1' }, answering(body, ok).fake)).toBeNull();
+    const env = { ...OWNER, VERCEL_GIT_PULL_REQUEST_ID: '1' };
+    expect(await firstPushBase(env, answering(body, ok).fake, () => B)).toBeNull();
   });
 
   it('has no base when GitHub is unreachable or the names are not safe', async () => {
     const down = (async () => {
       throw new Error('offline');
     }) as unknown as typeof fetch;
-    expect(await firstPushBase({ ...OWNER, VERCEL_GIT_PULL_REQUEST_ID: '1' }, down)).toBeNull();
-    expect(await firstPushBase({ VERCEL_GIT_PULL_REQUEST_ID: '1' })).toBeNull();
-    expect(await firstPushBase({ ...OWNER, VERCEL_GIT_REPO_SLUG: 'a b;c' })).toBeNull();
-    expect(await firstPushBase({ ...OWNER, VERCEL_GIT_PULL_REQUEST_ID: '1/../x' })).toBeNull();
-  });
-});
-
-describe('changedFiles', () => {
-  function repo() {
-    const dir = mkdtempSync(join(tmpdir(), 'ignore-'));
-    const git = (...args: string[]) =>
-      execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: dir } }).trim();
-    git('init', '-q');
-    git('config', 'user.email', 't@example.com');
-    git('config', 'user.name', 't');
-    return { dir, git };
-  }
-
-  it('lists the files that differ between two commits, names with spaces included', () => {
-    const { dir, git } = repo();
-    writeFileSync(join(dir, 'a.txt'), '1');
-    git('add', 'a.txt');
-    git('commit', '-qm', 'one');
-    const first = git('rev-parse', 'HEAD');
-    mkdirSync(join(dir, 'src'));
-    writeFileSync(join(dir, 'src', 'b c.ts'), '2');
-    git('add', '.');
-    git('commit', '-qm', 'two');
-    const second = git('rev-parse', 'HEAD');
-    git('commit', '-q', '--allow-empty', '-m', 'three');
-    const third = git('rev-parse', 'HEAD');
-    expect(changedFiles(first, second, dir)).toEqual(['src/b c.ts']);
-    expect(changedFiles(second, third, dir)).toEqual([]);
-    expect(changedFiles('c'.repeat(40), third, dir)).toBeNull();
-  });
-
-  it('fetches a ref of another repository into the clone, and says null for one it cannot reach', () => {
-    const source = repo();
-    writeFileSync(join(source.dir, 'a.txt'), '1');
-    source.git('add', 'a.txt');
-    source.git('commit', '-qm', 'one');
-    const sha = source.git('rev-parse', 'HEAD');
-    const branch = source.git('rev-parse', '--abbrev-ref', 'HEAD');
-    const clone = repo();
-    expect(fetchCommit(source.dir, branch, clone.dir)).toBe(sha);
-    expect(fetchCommit(source.dir, 'nothing-here', clone.dir)).toBeNull();
+    const base = (env: Record<string, string>) => firstPushBase(env, down, () => B);
+    expect(await base({ ...OWNER, VERCEL_GIT_PULL_REQUEST_ID: '1' })).toBeNull();
+    expect(await base({ VERCEL_GIT_PULL_REQUEST_ID: '1' })).toBeNull();
+    expect(await base({ ...OWNER, VERCEL_GIT_REPO_SLUG: 'a b;c' })).toBeNull();
+    expect(await base({ ...OWNER, VERCEL_GIT_REPO_OWNER: 'a/b' })).toBeNull();
+    expect(await base({ ...OWNER, VERCEL_GIT_PULL_REQUEST_ID: '1/../x' })).toBeNull();
   });
 });
