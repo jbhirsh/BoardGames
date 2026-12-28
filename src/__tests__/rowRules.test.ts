@@ -55,6 +55,63 @@ describe('the rules about each row', () => {
     });
   });
 
+  it('go to the row a line names first, once each', () => {
+    const duke = 'Each Duke is worth 1 victory point for every Duchy you have.';
+    const rules = lines('Each Duchy is worth 3 victory points.', duke, 'Each Duchy is worth 3 victory points.');
+    expect(found([row('Duchies'), row('Duke')], rules)).toEqual({ Duchies: [rules[0]!.text], Duke: [duke] });
+  });
+
+  it('leave out a line on its name that says nothing of points', () => {
+    const rules = lines('Each Bruise is worth -1 point.', 'The round is over when the last Bruise is given out.');
+    expect(found([row('Bruises')], rules)).toEqual({ Bruises: [rules[0]!.text] });
+  });
+
+  it('hide none that names a row, however it is worded', () => {
+    const rules = lines(
+      'At the end of the game, add the points of each Destination Ticket you completed.',
+      'At the end of the game, subtract the points of each Destination Ticket you did not.',
+      'Each Station lets you use a route of another player to complete a Destination Ticket.',
+      'Score 4 points for each Train Station you have not used.',
+      'You draw more tickets on your turn.',
+    );
+    const [made, missed, use, kept] = rules.map((l) => l.text);
+    const europe = found(fieldsFor(TICKET_TO_RIDE, new Set(['europe'])), rules);
+    expect(europe['tickets']).toEqual([made, missed]);
+    expect(europe['stations']).toEqual([use, kept]);
+  });
+
+  it('take in each line with a row’s own word as its subject, and no other', () => {
+    const [round, blue, elks, elkCard, tree, long] = [
+      'At the end of each round, score that goal.',
+      'Blue goal side: score 1 point per item.',
+      'Elk groups score by size.',
+      'Two of the elk cards:\n- Card A: straight lines\n- Card B: the shapes shown',
+      'Each tree scores 1 point.',
+      'Whenever anyone at all plays a big card near an elk, wait.',
+    ];
+    const rules = lines(round!, blue!, elks!, elkCard!, tree!, long!);
+    expect(found([row('End-of-round goals'), row('Elk groups'), row('Trees')], rules)).toEqual({
+      'End-of-round goals': [round, blue],
+      'Elk groups': [elks, elkCard],
+      Trees: [tree],
+    });
+  });
+
+  it('are the ones for its own size, in a sentence or a table', () => {
+    const [any, short, long] = [
+      'Score a route as soon as you claim it.',
+      'A route of 1 space scores 1 point, and 3 spaces score 4 points.',
+      'A route of 4 spaces scores 7 points, and 6 spaces score 15 points.',
+    ];
+    const table = 'Routes score by length:\n| Cars | Points |\n| 3 | 4 |\n| 4 | 7 |';
+    const four = row('4-train routes', { rule: /route/i });
+    expect(found([four], lines(any!, short!, long!, table))).toEqual({
+      '4-train routes': [any, long, 'Routes score by length:\n| Cars | Points |\n| 4 | 7 |'],
+    });
+    const symbols = '| Symbols | Points |\n| 1 | 1 |\n| 2 | 4 |';
+    expect(found([row('Gears', { rule: /Symbols/ })], lines(symbols))).toEqual({ Gears: [symbols] });
+  });
+
   it('leave out how the game ends and who wins a tie', () => {
     const rules: RuleLine[] = [
       { text: 'Each Stone is worth 1 point.' },
@@ -65,8 +122,10 @@ describe('the rules about each row', () => {
   });
 
   it('are the ones a row says are its own, or its name’s once those are reworded', () => {
-    const rules = lines('Compare shields each Age.', 'Military: add up your tokens.');
-    expect(found([row('Military', { rule: /shield/ })], rules)).toEqual({ Military: [rules[0]!.text] });
+    const rules = lines('Compare shields each Age.', 'Military: add up your points.');
+    expect(found([row('Military', { rule: /shield/ })], rules)).toEqual({ Military: rules.map((l) => l.text) });
+    const other = lines('Compare shields each Age.', 'Add up your points.');
+    expect(found([row('Military', { rule: /shield/ })], other)).toEqual({ Military: [other[0]!.text] });
     expect(found([row('Military', { rule: /swords/ })], rules)).toEqual({ Military: [rules[1]!.text] });
   });
 
@@ -74,6 +133,22 @@ describe('the rules about each row', () => {
     const rules = lines('VP tokens are worth their VP.', 'Each tile counts.');
     expect(found([row('Points on the track (each tile)')], rules)).toEqual({ 'Points on the track (each tile)': [] });
     expect(found([row('Total VP')], rules)).toEqual({ 'Total VP': [rules[0]!.text] });
+  });
+
+  it('come after what a running total on the board is', () => {
+    const card = {
+      direction: 'high' as const,
+      categories: ['Points on the scoring track', 'Tracked goods'].map((label) => ({
+        id: label,
+        label,
+        rate: null,
+        held: null,
+      })),
+    };
+    expect(specFromSheet(card, 'seti').fields.map((f) => [f.track, f.note])).toEqual([
+      [true, 'Where your marker ended, before the end bonuses'],
+      [undefined, undefined],
+    ]);
   });
 
   it('are named for a stored sheet whose labels differ from its rules', () => {

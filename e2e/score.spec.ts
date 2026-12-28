@@ -69,8 +69,8 @@ test('Next goes down the sheet and on to the next player, and Done names the win
   await page.goto('/score/azul');
   await page.getByRole('button', { name: 'Start' }).click();
   const next = page.getByRole('button', { name: 'Next', exact: true });
-  await expect(square(page, 'Score track')).toBeFocused();
-  await fill(page, 'Score track', '6');
+  await expect(square(page, 'Score track, all rounds')).toBeFocused();
+  await fill(page, 'Score track, all rounds', '6');
   await next.click();
   // A row that takes only a few numbers has a key for each, and one tap goes on.
   for (const row of ['Full rows', 'Full columns', 'Full colors'])
@@ -78,8 +78,8 @@ test('Next goes down the sheet and on to the next player, and Done names the win
       .getByRole('group', { name: `${row}, Player 1` })
       .getByRole('button', { name: '1', exact: true })
       .click();
-  await expect(square(page, 'Score track', 'Player 2')).toBeFocused();
-  await fill(page, 'Score track', '9', 'Player 2');
+  await expect(square(page, 'Score track, all rounds', 'Player 2')).toBeFocused();
+  await fill(page, 'Score track, all rounds', '9', 'Player 2');
   await next.click();
   for (const row of ['Full rows', 'Full columns', 'Full colors'])
     await page

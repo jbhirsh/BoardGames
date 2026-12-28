@@ -272,7 +272,7 @@ describe('the sum over the keys', () => {
   });
 
   it('is the note alone for points typed as they are, a deck’s size, or a card held', () => {
-    expect(says(AZUL, 'track', '9')).toBe('Points before the end bonuses');
+    expect(says(AZUL, 'track', '9')).toBe('Where your marker ended, before the end bonuses');
     expect(says(SEVEN_WONDERS, 'wonder', '9')).toBe('');
     expect(says(DOMINION, 'deck', '39')).toBe('For Gardens');
     expect(says(TICKET_TO_RIDE, 'longest', '1')).toBe('Everyone tied scores it');

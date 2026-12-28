@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import RowRulesSheet from '../components/RowRulesSheet';
 import ScoreTable, { type Seat, type Square } from '../components/ScoreTable';
 import type { PadField } from '../data/pads';
 import type { RuleLine } from '../data/scoreCalculators';
@@ -407,6 +409,21 @@ describe('typing at a computer', () => {
     // A key it takes is the sheet's alone; one it doesn't is still the browser's.
     expect(fireEvent.keyDown(cell, { key: '1' })).toBe(false);
     expect(fireEvent.keyDown(cell, { key: 'Tab' })).toBe(true);
+  });
+});
+
+describe('a row read off the board’s track', () => {
+  it('says so ahead of the rules that moved its marker', () => {
+    const field: PadField = { id: 't', label: 'Score track', input: 'number', track: true, note: 'Where it ended' };
+    const pop = (lines: RuleLine[]) => (
+      <RowRulesSheet field={field} worth="" lines={lines} slug="azul" onClose={vi.fn()} />
+    );
+    const { rerender } = render(pop([{ text: 'A tile scores 1 point.' }]), { wrapper: MemoryRouter });
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'Where it ended.What moved it during playA tile scores 1 point.',
+    );
+    rerender(pop([]));
+    expect(screen.getByRole('dialog')).toHaveTextContent(/Where it ended\.$/);
   });
 });
 
