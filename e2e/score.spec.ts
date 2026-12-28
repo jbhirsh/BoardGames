@@ -42,6 +42,10 @@ test('a row’s name opens how it scores, with the square being filled in still 
   await rules.getByRole('button', { name: 'Close Military' }).click();
   await expect(rules).toHaveCount(0);
   await expect(keys).toBeVisible();
+  // A tap on empty space closes the keys, and the square keeps its number
+  await page.getByRole('heading', { level: 1 }).click();
+  await expect(keys).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Treasury, Player 1/ })).toHaveText('2');
 });
 
 test('on a phone the score sheet scrolls sideways with its names and totals pinned', async ({ page }) => {

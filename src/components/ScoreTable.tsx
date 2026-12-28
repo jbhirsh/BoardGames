@@ -51,6 +51,9 @@ const WIDEST = 6;
 /** The most players whose totals are drawn large. */
 const FEW = 3;
 
+/** What a tap is for itself, so it isn't one on empty space. */
+const PRESSABLE = 'a, button, input, summary, [data-testid="score-keys"]';
+
 /** A row's picture and its short name; a route's cars go under its name. */
 function RowName({ field, art, cover, opens }: { field: PadField; art?: string; cover?: string; opens: boolean }) {
   const name = (
@@ -128,6 +131,7 @@ export default function ScoreTable({
   /** Inside a pop-up: the keys sit under the sheet, not at the foot of the screen. */
   inline?: boolean;
 }) {
+  const whole = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const cell = useRef<HTMLButtonElement>(null);
   const keys = useRef<HTMLDivElement>(null);
@@ -152,6 +156,20 @@ export default function ScoreTable({
     if (hidden) window.scrollBy(0, Math.min(hidden + KEYS_GAP, sheet.current!.getBoundingClientRect().top));
     square.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [row, column, docked]);
+
+  // A tap on empty space closes the keys. A scroll ends in no pointerup. iOS sends no click for a tap on what
+  // can't be pressed.
+  useEffect(() => {
+    if (!isOpen) return;
+    const tapped = (e: PointerEvent) => {
+      const over = [...document.querySelectorAll('[role="dialog"]')].some((d) => !d.contains(whole.current));
+      if (over || (e.target as Element).closest(PRESSABLE)) return;
+      setFresh(true);
+      onOpen(null);
+    };
+    document.addEventListener('pointerup', tapped);
+    return () => document.removeEventListener('pointerup', tapped);
+  }, [isOpen, onOpen]);
 
   const go = (next: Square | null) => {
     setFresh(true);
@@ -218,7 +236,11 @@ export default function ScoreTable({
   const width = `${nameWidth + seats.length * seatWidth}em`;
   return (
     // A screen tall while the keys are at its foot: room to bring the sheet to the top.
-    <div data-score-sheet={inline ? undefined : ''} className={`relative ${docked ? 'max-[1344px]:min-h-svh' : ''}`}>
+    <div
+      ref={whole}
+      data-score-sheet={inline ? undefined : ''}
+      className={`relative ${docked ? 'max-[1344px]:min-h-svh' : ''}`}
+    >
       <div
         ref={sheet}
         className={`relative scrollbar-none overflow-auto text-[16px] [&::-webkit-scrollbar]:hidden ${docked ? 'max-[1344px]:max-h-[calc(100svh-148px-10em-env(safe-area-inset-bottom,0px))]' : ''}`}

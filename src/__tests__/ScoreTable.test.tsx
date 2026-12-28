@@ -418,6 +418,33 @@ describe('typing at a computer', () => {
     expect(keys()).toBeNull();
   });
 
+  it('closes on a tap on empty space, keeping what was typed, but not on the keys or under a pop-up', () => {
+    render(<Sheet start={{ row: 0, seat: 0 }} />);
+    typeKeys('4', '2');
+    fireEvent.pointerUp(screen.getByTestId('score-keys'));
+    fireEvent.pointerUp(square('Under', 'Ana'));
+    fireEvent.click(screen.getByRole('button', { name: 'Few, how it scores' }));
+    fireEvent.pointerUp(document.body);
+    fireEvent.click(screen.getByRole('button', { name: 'Close Few' }));
+    expect(openSquare()).toBe('Plain points, Ana');
+    fireEvent.pointerUp(document.body);
+    expect(keys()).toBeNull();
+    expect(cells('Plain points')).toEqual(['42', '']);
+    fireEvent.pointerUp(document.body);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes on a tap beside it in the pop-up it is in', () => {
+    render(
+      <div role="dialog">
+        <p>Beside</p>
+        <Sheet start={{ row: 0, seat: 0 }} inline />
+      </div>,
+    );
+    fireEvent.pointerUp(screen.getByText('Beside'));
+    expect(keys()).toBeNull();
+  });
+
   it('leaves a card’s own keys, and the browser’s shortcuts, alone', () => {
     render(<Sheet start={{ row: 5, seat: 0 }} />);
     typeKeys('1', 'Backspace');
