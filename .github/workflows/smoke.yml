@@ -67,6 +67,7 @@ jobs:
     needs: perf-probe
     if: ${{ !cancelled() && (github.event_name != 'deployment_status' || github.event.deployment_status.state == 'success') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Probe the GraphQL API's rules chat, votes, games and session, and sign-in, on the target deployment
         env:

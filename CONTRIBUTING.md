@@ -137,7 +137,7 @@ tests.
   at first. It reviews the draft once the other checks pass (`review-when-green.yml`), or with the
   `claude-review` label. It then runs on every push of a ready PR. This repo's guide is
   `.github/claude-review.md`.
-- StrykerJS (`mutation.yml`): mutation testing of the lines a PR changed; the monthly full sweep
+- StrykerJS (`mutation.yml`): mutation testing of the lines a PR changed; the weekly full sweep
   (`mutation-sweep.yml`) isn't a PR check.
 - E2E Tests (Playwright) (`e2e.yml`): the e2e suite in WebKit, on a desktop and an iPhone.
 - `PR / Visual changes`: the screenshots and visual review, on one row. It is a commit status,
