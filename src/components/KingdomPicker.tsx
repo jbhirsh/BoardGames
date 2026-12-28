@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useMenu } from '../hooks/useMenu';
 import {
   KINGDOM_SIZE,
@@ -183,7 +183,8 @@ function WordsBody({ info }: { info: KingdomCardInfo }) {
   );
 }
 
-function KingdomCardTile({
+/** Memoized, so a tap draws the card it changes and not all 52. */
+const KingdomCardTile = memo(function KingdomCardTile({
   info,
   picked,
   view,
@@ -192,14 +193,15 @@ function KingdomCardTile({
   info: KingdomCardInfo;
   picked: boolean;
   view: KingdomView;
-  onToggle: () => void;
+  /** Kept between renders, or every card is drawn again. */
+  onToggle: (name: string) => void;
 }) {
   return (
     <button
       type="button"
       aria-pressed={picked}
       data-lint-ok="same-size: Jess 2026-12-15 asked that cards in one grid row share a height, rows may differ"
-      onClick={onToggle}
+      onClick={() => onToggle(info.name)}
       className={`box-border flex min-w-0 cursor-pointer flex-col gap-2 rounded-control border px-2.25 py-2.75 text-left text-text ${spanClass(info, view)} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue dark:text-text/80 ${picked ? 'border-blue/70 bg-blue-bg ring-1 ring-blue/70' : offClass}`}
     >
       <span className="flex items-start gap-2 text-[14px] font-medium">
@@ -218,7 +220,7 @@ function KingdomCardTile({
       )}
     </button>
   );
-}
+});
 
 /** Icon view columns: two where a phone pill is too wide; four-pill rows always. */
 const spanClass = (info: KingdomCardInfo, view: KingdomView): string => {
@@ -317,6 +319,12 @@ export default function KingdomPicker({
     }
     onChange(picked.includes(name) ? picked.filter((n) => n !== name) : [...picked, name]);
   };
+  // The cards' one handler, which taps with the picks as last drawn.
+  const toggle = useRef(toggleCard);
+  useLayoutEffect(() => {
+    toggle.current = toggleCard;
+  });
+  const onToggle = useCallback((name: string) => toggle.current(name), []);
   const deal = (evenCosts: boolean) => {
     setDealt(true);
     onChange(dealKingdom(shown, evenCosts, Math.random));
@@ -460,7 +468,7 @@ export default function KingdomPicker({
             info={info}
             picked={inPlay.includes(info.name)}
             view={view}
-            onToggle={() => toggleCard(info.name)}
+            onToggle={onToggle}
           />
         ))}
       </div>

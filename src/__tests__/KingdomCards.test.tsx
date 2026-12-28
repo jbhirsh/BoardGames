@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { beforeAll, describe, expect, it } from 'vitest';
 import KingdomPicker from '../components/KingdomPicker';
+import { choice, choices } from './helpers/kingdom';
 import { PillRow } from '../components/KingdomPills';
 import { KINGDOM_LIST } from '../utils/kingdomCards';
 
@@ -41,16 +42,16 @@ describe('the Kingdom picker as drawn', () => {
 
   it('draws its menus open', () => {
     const { container } = render(<KingdomPicker expansion picked={[]} onChange={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Sort' }));
+    fireEvent.click(choice('Sort'));
     expect(container.innerHTML).toMatchSnapshot('sort menu');
-    fireEvent.click(screen.getByRole('button', { name: 'Deal 10' }));
+    fireEvent.click(choice('Deal 10'));
     expect(container.innerHTML).toMatchSnapshot('random menu');
   });
 
   it('draws every card in icons, with a few picked', () => {
     const { container } = render(<KingdomPicker expansion picked={picked} onChange={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'View' }));
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Icons' }));
+    fireEvent.click(choice('View'));
+    fireEvent.click(choices().getByRole('menuitemradio', { name: 'Icons' }));
     expect(container.innerHTML).toMatchSnapshot('short');
   });
 });
