@@ -198,7 +198,6 @@ export default function ScoreTable({
   const choose = (n: number) => {
     if (field!.input === 'holder') onHold(at!.seat, field!.id, n === 1);
     else onValue(at!.seat, field!.id, String(n));
-    onward();
   };
 
   const typed = (e: KeyboardEvent) => {
@@ -248,7 +247,7 @@ export default function ScoreTable({
     >
       <div
         ref={sheet}
-        className={`relative scrollbar-none overflow-auto text-[16px] [&::-webkit-scrollbar]:hidden ${docked ? 'max-[1344px]:max-h-[calc(100svh-148px-10em-env(safe-area-inset-bottom,0px))]' : ''}`}
+        className={`relative scrollbar-none overflow-auto text-[16px] [&::-webkit-scrollbar]:hidden ${docked ? 'max-[1344px]:max-h-[calc(100svh-184px-10em-env(safe-area-inset-bottom,0px))]' : ''}`}
       >
         <table className="w-full table-fixed border-separate border-spacing-0" style={{ minWidth: width }}>
           <caption className="sr-only">Scores by category</caption>

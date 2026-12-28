@@ -291,12 +291,12 @@ describe('the result', () => {
   it('shows from Done on the last square, but not for a sheet with nothing entered', () => {
     started();
     fireEvent.click(square('Army', 'Player 2'));
-    press('0');
+    press('0', 'Done');
     expect(keys()).toBeNull();
     expect(winners()).toEqual([]);
     expect(screen.queryByRole('status')).toBeNull();
     fireEvent.click(square('Army', 'Player 2'));
-    press('+1');
+    press('+1', 'Done');
     expect(winners()).toEqual(['Player 2']);
     expect(screen.getByRole('status')).toHaveTextContent('Player 2 wins.1 point');
   });

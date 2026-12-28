@@ -174,7 +174,7 @@ export function pressKey(field: PadField, text: string, key: PadKey, fresh: bool
   return Math.abs(num(next)) > (field.max ?? MOST) ? text : next;
 }
 
-/** The numbers a row can take when they are few enough for a key each: one tap fills the square. */
+/** The numbers a row can take when they are few enough for a key each. */
 const CHOICES_TO = 5;
 export function choicesOf(field: PadField): readonly number[] | null {
   if (field.input === 'tick' || field.input === 'holder') return [0, 1];

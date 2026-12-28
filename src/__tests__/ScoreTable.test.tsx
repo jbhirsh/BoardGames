@@ -236,7 +236,6 @@ describe('opening a square', () => {
     expect(keys()).toHaveTextContent('Few2 points each');
     expect(within(keys()).getByRole('status')).toHaveTextContent('0');
     press('3');
-    fireEvent.click(square('Few', 'Ben'));
     expect(keys()).toHaveTextContent('Few3 × 2 points');
     expect(within(keys()).getByRole('status')).toHaveTextContent('6');
   });
@@ -246,7 +245,6 @@ describe('opening a square', () => {
     fill('Deck', '40', 'Ana');
     expect(within(keys()).getByRole('status')).toHaveTextContent('40');
     fill('Road', '+4', 'Ana');
-    fireEvent.click(square('Road', 'Ana'));
     expect(within(keys()).getByRole('status')).toHaveTextContent('4');
   });
 
@@ -284,16 +282,16 @@ describe('the keys', () => {
     within(keys())
       .getAllByRole('button')
       .map((b) => b.getAttribute('aria-label') ?? b.textContent);
-  const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+  const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
   it('are the digits, Delete and Next, with the signs a row takes', () => {
     render(<Sheet />);
     fireEvent.click(square('Plain points', 'Ana'));
-    expect(names()).toEqual([...digits, 'Delete', 'Next']);
+    expect(names()).toEqual([...digits, 'Delete', '0', 'Next']);
     fireEvent.click(square('Under', 'Ana'));
-    expect(names()).toEqual([...digits, 'Delete', 'Below zero', 'Next']);
+    expect(names()).toEqual(['Below zero', ...digits, 'Delete', '0', 'Next']);
     fireEvent.click(square('Tickets', 'Ana'));
-    expect(names()).toEqual([...digits, 'Delete', 'Ticket made', 'Ticket missed', 'Next']);
+    expect(names()).toEqual(['Ticket made', 'Ticket missed', ...digits, 'Delete', '0', 'Next']);
   });
 
   it('are one for each number where a row takes few, the one it has pressed', () => {
@@ -303,17 +301,17 @@ describe('the keys', () => {
         .getAllByRole('button', { pressed: true })
         .map((b) => b.textContent);
     fireEvent.click(square('Few', 'Ana'));
-    expect(names()).toEqual(['0', '1', '2', '3']);
-    press('2');
-    fireEvent.click(square('Few', 'Ana'));
+    expect(names()).toEqual(['0', '1', '2', '3', 'Next']);
+    expect(within(keys()).queryByRole('button', { pressed: true })).toBeNull();
+    press('3', '2');
     expect(pressed()).toEqual(['2']);
+    expect(openSquare()).toBe('Few, Ana');
     fireEvent.click(square('Bonus', 'Ana'));
-    expect(names()).toEqual(['0', '+10']);
+    expect(names()).toEqual(['0', '+10', 'Next']);
     expect(pressed()).toEqual(['0']);
     fireEvent.click(square('Road', 'Ana'));
-    expect(names()).toEqual(['0', '+4']);
+    expect(names()).toEqual(['0', '+4', 'Next']);
     press('+4');
-    fireEvent.click(square('Road', 'Ana'));
     expect(pressed()).toEqual(['+4']);
   });
 
@@ -330,20 +328,20 @@ describe('the keys', () => {
 });
 
 describe('Next', () => {
-  it('goes down the column past a set, one tap of a number doing the same, then to the next player', () => {
+  it('goes down the column past a set, waiting after a tapped number, then to the next player', () => {
     render(<Sheet start={{ row: 0, seat: 0 }} />);
     const seen = [openSquare()];
-    const step = (name: string) => {
-      press(name);
+    const step = (...names: string[]) => {
+      press(...names, 'Next');
       seen.push(openSquare());
     };
-    step('Next');
-    step('Next');
+    step();
+    step();
     step('1');
-    step('Next');
+    step();
     step('+10');
     step('0');
-    step('Next');
+    step();
     expect(seen).toEqual([
       'Plain points, Ana',
       'Under, Ana',

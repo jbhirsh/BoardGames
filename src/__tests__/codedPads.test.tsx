@@ -147,7 +147,6 @@ describe('Taco vs Burrito', () => {
     expect(within(keys()).queryByRole('button', { name: 'Ticket made' })).toBeNull();
     fireEvent.click(square('Hot Sauce Bosses'));
     fireEvent.click(within(keys()).getByRole('button', { name: '2' }));
-    fireEvent.click(square('Hot Sauce Bosses'));
     expect(keys().querySelector('output')!.textContent).toBe('×4');
     expect([cells('Ingredients')[0], cells('Hot Sauce Bosses')[0], totals()[0]]).toEqual(['5', '×4', '20']);
     fireEvent.click(within(keys()).getByRole('button', { name: '0' }));
