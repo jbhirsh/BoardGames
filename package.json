@@ -52,7 +52,7 @@
     "@sentry/node": "^11.28.0",
     "@sentry/react": "^11.28.0",
     "@vercel/analytics": "^2.0.1",
-    "@vercel/blob": "^2.9.0",
+    "@vercel/blob": "^3.0.1",
     "better-auth": "1.8.0-beta.13",
     "drizzle-orm": "^0.45.4",
     "drizzle-zod": "^0.8.3",
