@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { wallSpace } from './azul';
 import { GAMES_WHO_WON } from './cards';
 import { test, expect, stubOperation } from './fixtures';
 import { fill, places, sheet, showResults, square, totals } from './scoreSheet';
@@ -104,33 +105,87 @@ for (const [where, width, height] of [
   });
 
 test('Next goes down the sheet and on to the next player, and Done names the winner', async ({ page }) => {
-  await page.goto('/score/azul');
+  await page.goto('/score/taco-vs-burrito');
   await page.getByRole('button', { name: 'Start' }).click();
   const next = page.getByRole('button', { name: 'Next', exact: true });
-  await expect(square(page, 'Score track, all rounds')).toBeFocused();
-  await fill(page, 'Score track, all rounds', '6');
-  await next.click();
-  // A row that takes only a few numbers has a key for each, and waits for Next.
-  for (const row of ['Full rows', 'Full columns', 'Full colors']) {
-    await page
-      .getByRole('group', { name: `${row}, Player 1` })
-      .getByRole('button', { name: '1', exact: true })
-      .click();
+  for (const [player, meal, sauces, last] of [
+    ['Player 1', '6', '1', 'Next'],
+    ['Player 2', '9', '0', 'Done'],
+  ] as const) {
+    await expect(square(page, 'Ingredients', player)).toBeFocused();
+    await fill(page, 'Ingredients', meal, player);
     await next.click();
+    await next.click();
+    // A row that takes only a few numbers has a key for each, and waits for Next.
+    const keys = page.getByRole('group', { name: `Hot Sauce Bosses, ${player}` });
+    await keys.getByRole('button', { name: sauces, exact: true }).click();
+    await keys.getByRole('button', { name: last }).click();
   }
-  await expect(square(page, 'Score track, all rounds', 'Player 2')).toBeFocused();
-  await fill(page, 'Score track, all rounds', '9', 'Player 2');
-  await next.click();
-  for (const row of ['Full rows', 'Full columns', 'Full colors']) {
-    await page
-      .getByRole('group', { name: `${row}, Player 2` })
-      .getByRole('button', { name: '0', exact: true })
-      .click();
-    await page.getByRole('button', { name: /^(Next|Done)$/ }).click();
-  }
-  await expect(totals(page)).toHaveText(['25', '9']);
+  await expect(totals(page)).toHaveText(['12', '9']);
   await expect(page.getByText('Player 1 wins.')).toBeVisible();
   await expect(page.getByTestId('score-keys')).toHaveCount(0);
+});
+
+test('a game of Azul scores itself from the tiles tapped, through a reload, to the winner', async ({ page }) => {
+  await page.goto('/score/azul');
+  await page.getByRole('button', { name: 'Start' }).click();
+  const key = (name: string) => page.getByRole('button', { name, exact: true });
+  // The first player fills the top row, a tile a round, and the second places nothing after round 1.
+  const others = (round: number) => expect(page.getByRole('group', { name: `Round ${round}, Player 2` })).toBeVisible();
+  await wallSpace(page, 1, 1).click();
+  await key('Next').click();
+  await others(1);
+  await wallSpace(page, 3, 3).click();
+  await key('Done').click();
+  await key('Score round 2').click();
+  await wallSpace(page, 1, 2).click();
+  // The tile tapped, and whose turn it is, are kept.
+  await page.reload();
+  await key('Score round 2').click();
+  await expect(wallSpace(page, 1, 2)).toHaveAttribute('aria-pressed', 'true');
+  await expect(wallSpace(page, 1, 1)).toBeDisabled();
+  await key('Next').click();
+  await others(2);
+  await key('Done').click();
+  for (const round of [3, 4, 5]) {
+    await key(`Score round ${round}`).click();
+    await wallSpace(page, 1, round).click();
+    await key('Next').click();
+    await others(round);
+    await key('Floor space 3, minus 2').click();
+    await key('Done').click();
+  }
+  // 1 + 2 + 3 + 4 + 5, and 2 for the row. The floor line takes the other back to 0.
+  await expect(totals(page)).toHaveText(['17', '0']);
+  await expect(places(page)).toHaveText(['1st', '2nd']);
+  await expect(page.getByText('Player 1 wins.')).toBeVisible();
+  // A fix opens the sheet again, and Done ends it again.
+  await square(page, 'Round 5', 'Player 2').click();
+  await expect(page.getByText('Player 1 wins.')).toHaveCount(0);
+  await key('Floor space 1, minus 1').click();
+  await key('Done').click();
+  await expect(totals(page)).toHaveText(['17', '0']);
+  await expect(page.getByText('Player 1 wins.')).toBeVisible();
+});
+
+test('a round of Azul takes only a keyboard', async ({ page }) => {
+  await page.goto('/score/azul');
+  await page.getByRole('button', { name: 'Start' }).press('Enter');
+  const wall = (player: string) => page.getByRole('group', { name: `Round 1, ${player}` });
+  await expect(wall('Player 1')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(wallSpace(page, 1, 1)).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(totals(page)).toHaveText(['1', '0']);
+  // Escape goes back to the square, which opens the wall again.
+  await page.keyboard.press('Escape');
+  await expect(square(page, 'Round 1')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(wall('Player 1')).toBeFocused();
+  await page.getByRole('button', { name: 'Next', exact: true }).press('Enter');
+  await expect(wall('Player 2')).toBeFocused();
+  await page.getByRole('button', { name: 'Done', exact: true }).press('Enter');
+  await expect(square(page, 'Round 1', 'Player 2')).toBeFocused();
 });
 
 test("Catan's pad keeps score as the table builds, and crowns the winner", async ({ page }) => {

@@ -135,48 +135,8 @@ const rated = (id: string, label: string, each: number, icon: PadIcon, extras?: 
   ...extras,
 });
 
-export const AZUL: CodedPadSpec = {
-  name: 'Azul',
-  seats: { min: 2, max: 4 },
-  sides: 'players',
-  best: 'high',
-  fields: [
-    typed(
-      'track',
-      'Score track, all rounds',
-      { picture: 'azul-track' },
-      {
-        short: 'Rounds',
-        note: TRACK_NOTE,
-        track: true,
-        rule: /wall tile|floor line|moved to your wall|below 0/,
-      },
-    ),
-    count(
-      'rows',
-      'Full rows',
-      2,
-      { picture: 'azul-rows' },
-      { short: 'Rows', max: 5, rule: /complete horizontal line of/ },
-    ),
-    count(
-      'columns',
-      'Full columns',
-      7,
-      { picture: 'azul-columns' },
-      { short: 'Columns', max: 5, rule: /complete vertical line/ },
-    ),
-    count(
-      'colors',
-      'Full colors',
-      10,
-      { picture: 'azul-colors' },
-      { short: 'Colors', max: 5, rule: /each such color/ },
-    ),
-  ],
-  // Azul breaks a tie on complete rows.
-  ties: [{ id: 'rows' }],
-};
+/** Azul's pad works each round out from its tiles (AzulPad), so it has no rows here. */
+export const AZUL: Pick<CodedPadSpec, 'name' | 'seats'> = { name: 'Azul', seats: { min: 2, max: 4 } };
 
 export const ARKHAM: CodedPadSpec = {
   name: 'Arkham Horror: Remastered',

@@ -1,7 +1,7 @@
 /**
  * Coded score pads at /score/<slug>, for screens no card draws.
- * Each is a description in data/pads.ts, save Dungeon Crawler Carl's campaign sheet, so a new game
- * needs only its description.
+ * Each is a description in data/pads.ts, so a new game needs only that. Dungeon Crawler Carl's
+ * campaign sheet and Azul's walls are the exceptions.
  * Other games use approved cards (data/gameCards.ts).
  */
 
@@ -23,7 +23,10 @@ import type { Cites } from './setupTypes';
 
 /** Which pad a game has. */
 export type ScorePad =
-  { kind: 'campaign'; game: CampaignGameId } | { kind: 'pad'; spec: CodedPadSpec } | { kind: 'live'; spec: LiveSpec };
+  | { kind: 'campaign'; game: CampaignGameId }
+  | { kind: 'pad'; spec: CodedPadSpec }
+  | { kind: 'live'; spec: LiveSpec }
+  | { kind: 'azul'; spec: typeof AZUL };
 
 /** The games a campaign sheet is kept for: the game's slug in the collection (data/campaignSheet.ts). */
 export type CampaignGameId = 'dungeon-crawler-carl-unstoppable';
@@ -101,7 +104,7 @@ const PADS: ReadonlyMap<string, ScorePad> = new Map<string, ScorePad>([
   ['ticket-to-ride', { kind: 'pad', spec: TICKET_TO_RIDE }],
   ['dominion', { kind: 'pad', spec: DOMINION }],
   ['dungeon-crawler-carl-unstoppable', { kind: 'campaign', game: 'dungeon-crawler-carl-unstoppable' }],
-  ['azul', { kind: 'pad', spec: AZUL }],
+  ['azul', { kind: 'azul', spec: AZUL }],
   ['arkham-horror-remastered', { kind: 'pad', spec: ARKHAM }],
   ['7-wonders/7-wonders-duel', { kind: 'pad', spec: DUEL }],
   ['taco-vs-burrito', { kind: 'pad', spec: TACO_VS_BURRITO }],

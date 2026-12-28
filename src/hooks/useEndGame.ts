@@ -69,7 +69,7 @@ function loadGame(storage: SafeStorage, key: string, seats: { min: number; max: 
 }
 
 /**
- * A game scored on one sheet at the end (EndPad): its players, their entries and who holds a held
+ * A game scored on one sheet (EndPad, AzulPad): its players, their entries and who holds a held
  * card. Kept in storage, so it survives a reload, a back-swipe or a discarded tab.
  */
 export function useEndGame(key: string, seats: { min: number; max: number }) {

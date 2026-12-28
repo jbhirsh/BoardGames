@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import type { PadField } from '../data/pads';
 import type { RuleLine } from '../data/scoreCalculators';
 import { entered, fieldPoints, pressKey, sumText, timesOf, type PadKey, type PadValues } from '../utils/pad';
@@ -55,7 +63,17 @@ const FEW = 3;
 const PRESSABLE = 'a, button, input, summary, [data-testid="score-keys"]';
 
 /** A row's picture and its short name; a route's cars go under its name. */
-function RowName({ field, opens }: { field: PadField; opens: boolean }) {
+function RowName({
+  field,
+  opens,
+  picture,
+  wide,
+}: {
+  field: PadField;
+  opens: boolean;
+  picture?: ReactNode;
+  wide: boolean;
+}) {
   const name = (
     <span
       className={`min-w-0 text-[14px] leading-[calc(10/7)] font-medium wrap-break-word text-text ${opens ? 'underline decoration-text3 decoration-dotted underline-offset-4' : ''}`}
@@ -71,10 +89,10 @@ function RowName({ field, opens }: { field: PadField; opens: boolean }) {
       </span>
     );
   return (
-    <span className="flex min-w-0 items-center gap-1">
-      {field.icon && (
+    <span className={`flex min-w-0 items-center ${wide ? 'gap-1.5' : 'gap-1'}`}>
+      {(picture || field.icon) && (
         <span className="grid size-7 flex-none place-items-center">
-          <PadIcon icon={field.icon} />
+          {picture ?? (field.icon && <PadIcon icon={field.icon} />)}
         </span>
       )}
       {name}
@@ -94,8 +112,9 @@ function shown(field: PadField, seat: Seat): string | null {
 }
 
 /**
- * The score sheet for every pad scored at the end: players across, what scores down. A tapped square
- * opens its keys (ScoreKeys). Next goes down the column, then to the next player.
+ * The score sheet: players across, what scores down. A tapped square opens its keys (ScoreKeys).
+ * Next goes down the column, then to the next player. With a `panel` (Azul's), it opens that, which
+ * says where Next goes.
  */
 export default function ScoreTable({
   fields,
@@ -109,6 +128,10 @@ export default function ScoreTable({
   onDone,
   onNew,
   inline = false,
+  panel,
+  pictures,
+  picked,
+  onPick,
 }: {
   fields: readonly PadField[];
   seats: readonly Seat[];
@@ -119,18 +142,28 @@ export default function ScoreTable({
   /** The square being filled in. */
   open: Square | null;
   onOpen: (square: Square | null) => void;
-  onValue: (seat: number, id: string, text: string) => void;
-  onHold: (seat: number, id: string, held: boolean) => void;
+  /** These three are the keys', so a sheet with a `panel` needs none. */
+  onValue?: (seat: number, id: string, text: string) => void;
+  onHold?: (seat: number, id: string, held: boolean) => void;
   /** Past the last square. */
-  onDone: () => void;
+  onDone?: () => void;
   onNew: () => void;
   /** Inside a pop-up: the keys sit under the sheet, not at the foot of the screen. */
   inline?: boolean;
+  /** Fills in the open square, in place of the keys: Azul's wall. It takes the focus while it's open. */
+  panel?: { keys: ReactNode; ref: RefObject<HTMLDivElement | null> };
+  /** Pictures that change with the game, by row id, in place of a row's icon. */
+  pictures?: Readonly<Record<string, ReactNode>>;
+  /** The column highlighted while no square is open. The winners' when absent. */
+  picked?: number;
+  /** Makes each player's name a button that highlights their column. */
+  onPick?: (seat: number) => void;
 }) {
   const whole = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const cell = useRef<HTMLButtonElement>(null);
-  const keys = useRef<HTMLDivElement>(null);
+  const ownKeys = useRef<HTMLDivElement>(null);
+  const keys = panel?.ref ?? ownKeys;
   // A digit replaces what a square just opened had.
   const [fresh, setFresh] = useState(true);
   const [about, setAbout] = useState<PadField | null>(null);
@@ -141,17 +174,36 @@ export default function ScoreTable({
   const docked = isOpen && !inline;
   const row = at?.row;
   const column = at?.seat;
+  const hasPanel = panel !== undefined;
+  const litColumn = column ?? picked;
+  const isLit = (s: Seat, i: number) => (litColumn === undefined ? s.won === true : litColumn === i);
+
+  // The sheet above a panel takes what the panel leaves of a phone's screen.
+  useLayoutEffect(() => {
+    if (!docked || !hasPanel) return;
+    const [above, below] = [sheet.current!, keys.current!];
+    const fit = () => above.style.setProperty('--panel', `${below.offsetHeight}px`);
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(below);
+    return () => ro.disconnect();
+  }, [docked, hasPanel, row, column, keys]);
 
   // The sheet stays where it is when the keys open, unless they would cover the square. Then it moves up by just
   // enough, never past the top of the screen.
   useEffect(() => {
     const square = cell.current;
     if (!square) return;
-    square.focus({ preventScroll: true });
+    (hasPanel ? keys.current! : square).focus({ preventScroll: true });
     const hidden = docked ? covered(keys.current!, square) : 0;
     if (hidden) window.scrollBy(0, Math.min(hidden + KEYS_GAP, sheet.current!.getBoundingClientRect().top));
     square.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }, [row, column, docked]);
+    if (!hasPanel) return;
+    // A panel takes the focus with it when it closes, so its square has it back.
+    return () => {
+      if (document.activeElement === document.body) square.focus({ preventScroll: true });
+    };
+  }, [row, column, docked, hasPanel, keys]);
 
   // A tap on empty space closes the keys. A scroll ends in no pointerup. iOS sends no click for a tap on what
   // can't be pressed.
@@ -165,6 +217,16 @@ export default function ScoreTable({
     document.addEventListener('pointerup', tapped);
     return () => document.removeEventListener('pointerup', tapped);
   }, [isOpen, onOpen]);
+
+  // The open square hears Escape itself, but not while a panel has the focus.
+  useEffect(() => {
+    if (!isOpen || !hasPanel) return;
+    const escape = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('[role="dialog"]')) onOpen(null);
+    };
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [isOpen, hasPanel, onOpen]);
 
   const go = (next: Square | null) => {
     setFresh(true);
@@ -183,15 +245,15 @@ export default function ScoreTable({
   const onward = () => {
     const to = next();
     go(to);
-    if (!to) onDone();
+    if (!to) onDone!();
   };
   const press = (key: PadKey) => {
-    onValue(at!.seat, field!.id, pressKey(field!, entered(field!, seat!.values), key, fresh));
+    onValue!(at!.seat, field!.id, pressKey(field!, entered(field!, seat!.values), key, fresh));
     setFresh(false);
   };
   const choose = (n: number) => {
-    if (field!.input === 'holder') onHold(at!.seat, field!.id, n === 1);
-    else onValue(at!.seat, field!.id, String(n));
+    if (field!.input === 'holder') onHold!(at!.seat, field!.id, n === 1);
+    else onValue!(at!.seat, field!.id, String(n));
   };
 
   const typed = (e: KeyboardEvent) => {
@@ -232,6 +294,7 @@ export default function ScoreTable({
   const letters = Math.max(...names.flatMap((n) => n.split(/\s/)).map((w) => w.length));
   const seatWidth = Math.min(WIDEST, Math.max(few ? 4 : 2.75, letters * LETTER));
   const width = `${nameWidth + seats.length * seatWidth}em`;
+  const Head = onPick ? 'button' : 'span';
   return (
     // A screen tall while the keys are at its foot: room to bring the sheet to the top.
     <div
@@ -241,7 +304,7 @@ export default function ScoreTable({
     >
       <div
         ref={sheet}
-        className={`relative scrollbar-none overflow-auto text-[16px] [&::-webkit-scrollbar]:hidden ${docked ? 'max-[1344px]:max-h-[calc(100svh-184px-10em-env(safe-area-inset-bottom,0px))]' : ''}`}
+        className={`relative scrollbar-none overflow-auto text-[16px] [&::-webkit-scrollbar]:hidden ${docked ? (hasPanel ? 'max-[1344px]:max-h-[calc(100svh-var(--panel))]' : 'max-[1344px]:max-h-[calc(100svh-184px-10em-env(safe-area-inset-bottom,0px))]') : ''}`}
       >
         <table className="w-full table-fixed border-separate border-spacing-0" style={{ minWidth: width }}>
           <caption className="sr-only">Scores by category</caption>
@@ -275,11 +338,12 @@ export default function ScoreTable({
                 </button>
               </td>
               {seats.map((s, i) => {
-                const lit = at ? at.seat === i : s.won;
+                const lit = isLit(s, i);
                 return (
                   <th key={s.id} scope="col" className="sticky top-0 z-2 h-20 bg-bg p-0 font-normal">
-                    <span
-                      className={`flex h-full flex-col items-center justify-end gap-1 rounded-t-panel px-0.5 pt-3 ${few ? 'pb-3' : 'pb-4'} ${lit ? 'bg-surface' : ''}`}
+                    <Head
+                      {...(onPick && { type: 'button', 'aria-pressed': lit, onClick: () => onPick(i) })}
+                      className={`flex size-full flex-col items-center justify-end gap-1 rounded-t-panel px-0.5 pt-3 ${few ? 'pb-3' : 'pb-4'} ${lit ? 'bg-surface' : ''} ${onPick ? `cursor-pointer ${ringClass}` : ''}`}
                     >
                       <span
                         className={`max-w-full text-center text-[14px] leading-[calc(10/7)] font-semibold wrap-break-word ${TEAM_TEXT[i % TEAM_TEXT.length]}`}
@@ -299,7 +363,7 @@ export default function ScoreTable({
                       >
                         {showScore(s.total)}
                       </span>
-                    </span>
+                    </Head>
                   </th>
                 );
               })}
@@ -317,15 +381,15 @@ export default function ScoreTable({
                       onClick={() => setAbout(f)}
                       className={`flex min-h-11 w-full cursor-pointer items-center rounded-control py-1 text-left ${ringClass}`}
                     >
-                      <RowName field={f} opens />
+                      <RowName field={f} picture={pictures?.[f.id]} wide={pictures !== undefined} opens />
                     </button>
                   ) : (
-                    <RowName field={f} opens={false} />
+                    <RowName field={f} picture={pictures?.[f.id]} wide={pictures !== undefined} opens={false} />
                   )}
                 </th>
                 {seats.map((s, i) => {
                   const here = at?.row === r && at.seat === i;
-                  const lit = at ? at.seat === i : s.won;
+                  const lit = isLit(s, i);
                   const text = shown(f, s);
                   const foot = r === fields.length - 1 && !s.place;
                   const said = `${text ?? 'Empty'}, ${f.label}, ${s.name}`;
@@ -347,7 +411,7 @@ export default function ScoreTable({
                           aria-pressed={here}
                           aria-label={said}
                           onClick={() => go(here ? null : { row: r, seat: i })}
-                          onKeyDown={here ? typed : undefined}
+                          onKeyDown={here && !panel ? typed : undefined}
                           className={`grid h-11 w-full cursor-pointer scroll-mt-[calc(40px+3em)] scroll-mb-3 place-items-center rounded-control text-[16px] tabular-nums ${ringClass} ${here ? 'active bg-blue-fill font-semibold text-on-fill' : f.counted ? 'text-text2' : 'text-text'}`}
                           style={{ scrollMarginLeft: `${nameWidth}em` }}
                         >
@@ -366,10 +430,10 @@ export default function ScoreTable({
                 <th scope="row" className={`${pinnedClass} h-11 p-0 text-left text-[14px] font-medium text-text2`}>
                   Place
                 </th>
-                {seats.map((s) => (
+                {seats.map((s, i) => (
                   <td
                     key={s.id}
-                    className={`h-11 rounded-b-panel p-0 text-center text-[14px] text-text2 ${s.won ? 'bg-surface' : ''}`}
+                    className={`h-11 rounded-b-panel p-0 text-center text-[14px] text-text2 ${isLit(s, i) ? 'bg-surface' : ''}`}
                   >
                     {s.place}
                   </td>
@@ -379,7 +443,8 @@ export default function ScoreTable({
           )}
         </table>
       </div>
-      {field && (
+      {panel?.keys}
+      {field && !panel && (
         <ScoreKeys
           key={field.id}
           field={field}
@@ -401,7 +466,7 @@ export default function ScoreTable({
           onChoose={choose}
           onNext={onward}
           inline={inline}
-          ref={keys}
+          ref={ownKeys}
         />
       )}
       {about && (

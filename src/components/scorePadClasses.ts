@@ -136,3 +136,9 @@ export const recentFootClass = 'mt-1 border-t border-border pt-1';
 /** Clear all, in danger text. */
 export const recentClearClass =
   'flex min-h-11 w-full cursor-pointer items-center rounded-lg px-2.5 text-[16px] text-danger-fg focus-visible:outline-2 focus-visible:outline-blue can-hover:hover:bg-bg2';
+
+/** A key of the score sheet's: a digit, a floor space, or Next. */
+export const keyClass =
+  'grid min-h-11 cursor-pointer place-items-center rounded-control tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue active:brightness-90';
+/** Next, or Done, on keyClass. */
+export const nextKeyClass = 'bg-blue-fill text-[16px] font-semibold text-on-fill';
