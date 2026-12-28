@@ -132,7 +132,7 @@ tests.
   pins, writing and fixed waits. Lint, Prettier, layering, type-check and type coverage. Also drift in
   the GraphQL codegen and database migrations.
   Then unit tests with coverage (the axe suite included), unmeasured source files, build and
-  `npm audit --omit=dev` (critical only).
+  `npm audit --omit=dev` (critical only). jbhirsh/ci's `test-limits/` fails a test over 500 ms.
 - Claude Review (`claude-review.yml`): jbhirsh/ci's AI review. It is skipped (and passes) on a draft
   at first. It reviews the draft once the other checks pass (`review-when-green.yml`), or with the
   `claude-review` label. It then runs on every push of a ready PR. This repo's guide is
