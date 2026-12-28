@@ -284,5 +284,8 @@ describe('a hand of a set total', () => {
   it('asks about the moon when one box holds the whole hand', () => {
     expect(handIssue(['26', '0', '0', '0'], total)).toContain('did they shoot the moon?');
     expect(handIssue(['26', '', '', ''], total)).toContain('did they shoot the moon?');
+    expect(handIssue(['20', '6'], total)).toBeNull();
+    expect(handIssue(['26', '1'], total)).toBe('These add up to 27. A hand holds 26.');
+    expect(handIssue(['26', '0'], { ...total, moon: false })).toBeNull();
   });
 });

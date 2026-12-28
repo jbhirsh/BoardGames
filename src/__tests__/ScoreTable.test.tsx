@@ -6,6 +6,7 @@ import RowRulesSheet from '../components/RowRulesSheet';
 import ScoreTable, { type Seat, type Square } from '../components/ScoreTable';
 import type { PadField } from '../data/pads';
 import type { RuleLine } from '../data/scoreCalculators';
+import { TEAM_TEXT } from '../components/timerClasses';
 import { cells, fill, heads, key, keys, press, sheet, square } from './helpers/scoreSheet';
 
 // The score sheet and its keys (ScoreKeys): what a square shows, each row's keys, Next, and typing.
@@ -22,6 +23,7 @@ const FIELDS: readonly PadField[] = [
   { id: 'deck', label: 'Deck', input: 'number', counted: true, points: { each: 0 } },
 ];
 
+const onValue = vi.fn<() => void>();
 const onDone = vi.fn<() => void>();
 const onNew = vi.fn<() => void>();
 const onOpen = vi.fn<(square: Square | null) => void>();
@@ -63,7 +65,10 @@ function Sheet({
         onOpen(to);
         setOpen(to);
       }}
-      onValue={(at, id, text) => setValues((all) => all.map((v, i) => (i === at ? { ...v, [id]: text } : v)))}
+      onValue={(at, id, text) => {
+        onValue();
+        setValues((all) => all.map((v, i) => (i === at ? { ...v, [id]: text } : v)));
+      }}
       onHold={(at, _, held) => setRoad(held ? at : null)}
       onDone={onDone}
       onNew={onNew}
@@ -169,6 +174,7 @@ describe('the sheet', () => {
     };
     expect(names(['Player 1', 'Player 2', 'Cy'])).toEqual(['Player 1', 'Player 2', 'Cy']);
     expect(names(['Player 1', 'Player 2', 'Cy', 'Player One'])).toEqual(['P1', 'P2', 'Cy', 'Player One']);
+    expect(names(['Top Player 1', 'B', 'C', 'D'])).toEqual(['Top Player 1', 'B', 'C', 'D']);
   });
 
   it('is wider for more players and for long names, so it scrolls rather than squeezes', () => {
@@ -182,9 +188,51 @@ describe('the sheet', () => {
     expect(width([PLAIN], 7)).toBe('26.25em');
     expect(width([{ ...PLAIN, short: undefined }], 2)).toBe('17em');
     expect(width([{ ...PLAIN, short: 'Nine char' }], 2)).toBe('15em');
+    expect(width([PLAIN, { ...PLAIN, id: 'long', short: undefined }], 2)).toBe('17em');
     // the longest word of a name, up to a limit, past which it breaks
     expect(width([PLAIN], 2, 'Alexandria Jo')).toBe('18em');
     expect(width([PLAIN], 2, 'Wolfeschlegelsteinhausen')).toBe('19em');
+  });
+
+  it('keeps the names column as wide as its names, and a square clear of it', () => {
+    render(<Sheet />);
+    const columns = [...sheet().querySelectorAll('col')].map((c) => c.style.width);
+    expect(columns).toEqual(['7em', '', '']);
+    expect(square('Few', 'Ana').style.scrollMarginLeft).toBe('7em');
+  });
+
+  it('gives each player a color of their own', () => {
+    const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+    render(<Sheet names={names} />);
+    const colors = [...sheet().querySelectorAll('[data-lint-input]')].map(
+      (n) => TEAM_TEXT.filter((c) => n.classList.contains(c))[0],
+    );
+    expect(colors).toEqual([...TEAM_TEXT, TEAM_TEXT[0]]);
+  });
+
+  /** Whose columns are lit, and which rows' squares end them in round corners. */
+  const lit = () => {
+    const rows = [...sheet().querySelectorAll('tbody tr, tfoot tr')].map((r) => [...r.querySelectorAll('td')]);
+    const heads = [...sheet().querySelectorAll('[data-lint-input]')].map((n) => n.parentElement!);
+    return {
+      heads: heads.map((h) => h.classList.contains('bg-surface')),
+      squares: rows.map((r) => r.map((c) => c.classList.contains('bg-surface'))),
+      rounded: rows.flatMap((r, i) => (r.every((c) => c.classList.contains('rounded-b-panel')) ? [i] : [])),
+    };
+  };
+  it('lights the column being filled in, down to its last square', () => {
+    render(<Sheet start={{ row: 0, seat: 1 }} />);
+    const { heads, squares, rounded } = lit();
+    expect(heads).toEqual([false, true]);
+    expect(squares).toEqual(FIELDS.map(() => [false, true]));
+    expect(rounded).toEqual([7]);
+  });
+
+  it('lights the winner’s once there is one, down to the place', () => {
+    const { rerender } = render(<Sheet />);
+    expect(lit()).toMatchObject({ heads: [false, false], rounded: [7] });
+    rerender(<Sheet seat={{ place: '1st', won: true }} />);
+    expect(lit()).toMatchObject({ heads: [true, true], rounded: [8] });
   });
 
   it('asks for a new game', () => {
@@ -219,6 +267,8 @@ describe('opening a square', () => {
   it.each([
     ['not at all while the square is clear of the keys', { keys: [0, 500], sheetTop: 200, squareBottom: 500 }, []],
     ['by what the keys cover, and a gap', { keys: [0, 500], sheetTop: 200, squareBottom: 530 }, [[0, 42]]],
+    ['nor while there is room between', { keys: [0, 600], sheetTop: 200, squareBottom: 530 }, []],
+    ['by it too under the first column', { keys: [100, 500], sheetTop: 200, squareBottom: 530 }, [[0, 42]]],
     ['no further than the sheet’s top', { keys: [0, 500], sheetTop: 200, squareBottom: 900 }, [[0, 200]]],
     ['not at all with the keys beside the sheet', { keys: [700, 100], sheetTop: 200, squareBottom: 530 }, []],
   ] as const)('moves the page %s', (_, at, by) => {
@@ -259,8 +309,10 @@ describe('opening a square', () => {
   it('takes focus, and keeps each square in view', () => {
     render(<Sheet />);
     expect(scroll).not.toHaveBeenCalled();
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
     fireEvent.click(square('Plain points', 'Ana'));
     expect(square('Plain points', 'Ana')).toHaveFocus();
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
     expect(scroll.mock.calls).toEqual([[{ block: 'nearest', inline: 'nearest' }]]);
     expect(scroll.mock.contexts).toEqual([square('Plain points', 'Ana')]);
     press('Next');
@@ -313,6 +365,39 @@ describe('the keys', () => {
     expect(names()).toEqual(['0', '+4', 'Next']);
     press('+4');
     expect(pressed()).toEqual(['+4']);
+  });
+
+  it('are drawn, a sign or a mark where there is no number', () => {
+    render(<Sheet start={{ row: 3, seat: 0 }} />);
+    const marked = within(keys())
+      .getAllByRole('button')
+      .filter((b) => b.querySelector('path'));
+    expect(marked.map((b) => b.getAttribute('aria-label'))).toEqual(['Ticket made', 'Ticket missed', 'Delete']);
+    press('9', 'Ticket made', '4');
+    expect(cells('Tickets')).toEqual(['13', '']);
+  });
+
+  it.each([
+    ['one line for three or fewer', 2, 'grid-flow-col', false],
+    ['two for four, Next filling the second', 3, 'grid-cols-3', true],
+    ['two for five', 4, 'grid-cols-3', false],
+    ['two for six, Next filling the second', 5, 'grid-cols-4', true],
+  ])('take %s', (_, max, line, wide) => {
+    render(<Sheet fields={[{ ...PLAIN, max }]} start={{ row: 0, seat: 0 }} />);
+    const next = key('Next');
+    expect(next.parentElement).toHaveClass(line);
+    expect(next.classList.contains('col-span-2')).toBe(wide);
+    press('1');
+    const ringed = within(keys())
+      .getAllByRole('button')
+      .filter((b) => b.classList.contains('ring-2'));
+    expect(ringed).toEqual([key('1')]);
+  });
+
+  it('replace what a square opened on starts with', () => {
+    render(<Sheet fields={[{ ...PLAIN, start: '5' }]} start={{ row: 0, seat: 0 }} />);
+    press('2');
+    expect(cells('Plain points')).toEqual(['2', '5']);
   });
 
   it('replace what a square just opened had, then add to it', () => {
@@ -385,10 +470,16 @@ describe('typing at a computer', () => {
     typeKeys('9', '-', '4', '+', '1');
     expect(cells('Tickets')).toEqual(['6', '']);
     fireEvent.click(square('Plain points', 'Ana'));
-    typeKeys('-', '+', 'x', '7', 'F5');
+    typeKeys('-', '+', 'x', '7', 'F5', '5th');
     expect(cells('Plain points')).toEqual(['7', '']);
     fireEvent.click(square('Under', 'Ana'));
-    typeKeys('+', '8');
+    onValue.mockClear();
+    typeKeys('+', 'x');
+    fireEvent.click(square('Tickets', 'Ana'));
+    typeKeys('+x', 'x+');
+    expect(onValue).not.toHaveBeenCalled();
+    fireEvent.click(square('Under', 'Ana'));
+    typeKeys('8');
     expect(cells('Under')).toEqual(['8', '']);
   });
 
@@ -445,9 +536,10 @@ describe('typing at a computer', () => {
 
   it('leaves a card’s own keys, and the browser’s shortcuts, alone', () => {
     render(<Sheet start={{ row: 5, seat: 0 }} />);
-    typeKeys('1', 'Backspace');
+    typeKeys('1');
     fireEvent.click(square('Road', 'Ana'));
     typeKeys('1');
+    expect(onValue).not.toHaveBeenCalled();
     expect([cells('Bonus'), cells('Road')]).toEqual([
       ['', ''],
       ['', ''],
@@ -493,11 +585,25 @@ describe('a row’s name', () => {
     expect(openSquare()).toBe('Plain points, Ben');
   });
 
+  it('heads its rules with its picture, and leaves out what one is worth when they say it', () => {
+    render(<Sheet lines={[{ text: 'Each Few scores twice.' }, { text: 'Under: score 1 point.' }]} />);
+    fireEvent.click(about('Few')!);
+    const few = screen.getByRole('dialog', { name: 'Few' });
+    expect(few).not.toHaveTextContent('2 points each');
+    const pictures = few.querySelectorAll('svg').length;
+    fireEvent.click(within(few).getByRole('button', { name: 'Close Few' }));
+    fireEvent.click(about('Under')!);
+    const under = screen.getByRole('dialog', { name: 'Under' });
+    expect(under.querySelectorAll('svg')).toHaveLength(pictures + 1);
+  });
+
   it('says what one is worth when no rule is about it, and is plain words when nothing is known', () => {
     render(<Sheet />);
     fireEvent.click(about('Few')!);
     expect(screen.getByRole('dialog', { name: 'Few' })).toHaveTextContent('2 points each');
+    expect(screen.queryByRole('list')).toBeNull();
     expect(about('Plain')).toBeNull();
+    expect([...sheet().querySelectorAll('.underline')].map((n) => n.textContent)).toEqual(['Few', 'Both']);
     expect(screen.getByRole('rowheader', { name: 'Plain points' })).toHaveTextContent('Plain');
   });
 });

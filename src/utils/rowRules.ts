@@ -40,19 +40,18 @@ const ENOUGH = 0.5;
 const sizeOf = (label: string) => /^\d+(?=-)/.exec(label)?.[0];
 
 /** The numbers a text names, less those that are points: 4 and 6 in "4 spaces score 7 points, 6 score 15 points". */
-const sizesIn = (text: string) => new Set([...text.matchAll(/\b\d+\b(?!\s*(points?|VPs?)\b)/gi)].map(([size]) => size));
+const sizesIn = (text: string) => [...text.matchAll(/\b\d+\b(?! (points?|VPs?)\b)/gi)].map(([size]) => size);
 
-const TABLE_ROW = /^\|\s*([^|]*?)\s*\|/;
+/** A table's row for one size: "| 4 | 7 |". */
+const SIZE_ROW = /^\| *(\d+) *\|/;
 
 /** A line for one size: a table keeps that size's row. A line only on other sizes is dropped. */
 function forSize(line: RuleLine, size: string): RuleLine | null {
   const rows = line.text.split('\n');
-  const prose = rows.filter((r) => !TABLE_ROW.test(r)).join('\n');
-  const sizes = sizesIn(prose);
-  if (sizes.size > 0 && !sizes.has(size)) return null;
-  const listed = rows.map((r) => TABLE_ROW.exec(r)?.[1]);
-  if (!listed.includes(size)) return line;
-  return { ...line, text: rows.filter((_, i) => !/^\d+$/.test(listed[i] ?? '') || listed[i] === size).join('\n') };
+  const listed = rows.map((r) => SIZE_ROW.exec(r)?.[1]);
+  const sizes = rows.flatMap((r, i) => listed[i] ?? (r.startsWith('|') ? [] : sizesIn(r)));
+  if (sizes.length > 0 && !sizes.includes(size)) return null;
+  return { ...line, text: rows.filter((_, i) => (listed[i] ?? size) === size).join('\n') };
 }
 
 /** Where what a line is about ends: at its verb, or a colon. */
@@ -64,7 +63,7 @@ const SUBJECT_WORDS = 8;
 
 /** The words of a line's subject: "two of the elk cards" in "Two of the elk cards: ...". */
 const subjectOf = (text: string) =>
-  wordsIn(text.slice(0, SUBJECT_ENDS.exec(text)?.index).split(/\s+/, SUBJECT_WORDS).join(' '));
+  wordsIn(text.slice(0, SUBJECT_ENDS.exec(text)?.index).split(/\s/, SUBJECT_WORDS).join(' '));
 
 /** Each row's words that no other row's name has. Any row can have cards, so that word is never one. */
 function ownWords(named: readonly string[][]): string[][] {

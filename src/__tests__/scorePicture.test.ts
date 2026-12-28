@@ -22,9 +22,18 @@ describe('a picture that is safe to save and to answer', () => {
   it.each([
     ['a shape', '<path d="M0 0h9" stroke-linecap="round"/>'],
     ['a shape that points inside the drawing', '<defs><clipPath id="a"/></defs><g clip-path="url(#a)"></g>'],
+    ['a shape with room between its settings', '<rect  width="9"\n   height="9"/>'],
     ['shapes on lines of their own', '\n  <g>\n <rect width="9"/>\n</g>\n'],
   ])('is %s', (_, inside) => {
     expect(isSafePicture(svg(inside))).toBe(true);
+  });
+
+  it('is at most 12,000 characters', () => {
+    const of = (length: number) => svg(`<path d="${'0'.repeat(length - svg('<path d=""/>').length)}"/>`);
+    expect([of(12_000), of(12_001)].map((image) => [image.length, isSafePicture(image)])).toEqual([
+      [12_000, true],
+      [12_001, false],
+    ]);
   });
 
   it.each([
@@ -40,6 +49,8 @@ describe('a picture that is safe to save and to answer', () => {
     ['a style setting', svg('<g style="fill:red"/>')],
     ['an address outside', svg('<g fill="url(https://example.com/a)"/>')],
     ['an address outside, in capitals', svg('<g fill="URL(//example.com/a)"/>')],
+    ['an address outside, after one inside', svg('<g fill="url(#a) url(//example.com/a)"/>')],
+    ['an address outside, before one inside', svg('<g fill="url(//example.com/a) url(#a)"/>')],
     ['a script address', svg('<g fill="javascript:alert(1)"/>')],
     ['a hidden letter', svg('<g fill="&#117;rl(a)"/>')],
     ['an escaped letter', svg('<g fill="\\75rl(a)"/>')],
