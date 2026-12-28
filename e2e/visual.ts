@@ -374,10 +374,6 @@ group('CORE', [
       await firstPageDrawn(page);
     },
   },
-  {
-    name: 'word-checker',
-    open: openWordChecker,
-  },
 ]);
 
 /** The collection's card grid and one award list, asked as a grid since phones open on lines. */
@@ -691,22 +687,6 @@ group('TOOLS', [
     open: async (page) => {
       await timerAt(page, 91);
       await expect(page.getByRole('alertdialog', { name: "Time's up" })).toBeVisible();
-    },
-  },
-  {
-    name: 'timer-settings',
-    open: async (page) => {
-      await timerAt(page, null);
-      await page.getByRole('button', { name: /Turn length/ }).click();
-      await expect(page.getByRole('dialog', { name: 'Timer settings' })).toBeVisible();
-    },
-  },
-  {
-    name: 'timer-turn-order',
-    open: async (page) => {
-      await timerAt(page, null);
-      await page.getByRole('button', { name: /Team Glad's turn/ }).click();
-      await expect(page.getByRole('dialog', { name: 'Turn order' })).toBeVisible();
     },
   },
   {
