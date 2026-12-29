@@ -1,0 +1,26 @@
+# Throwaway, never merged: finds why the layout lint draws no frame on the /shelf pop-ups.
+name: Shelf stall probe
+on:
+  push:
+    branches: [claude/project-thread-4vv17f-shelf-stall]
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: Shelf stall probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: jbhirsh/ci/playwright-install@main
+      - uses: jbhirsh/ci/visual-review/layout-lint/setup@main
+      - run: python3 .github/shelf-stall/patch.py
+      - run: nproc
+      - run: npm run test:e2e -- --project=visual-webkit shelf-stall-visual --repeat-each=20 --update-snapshots=all --trace off --reporter=line
