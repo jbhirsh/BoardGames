@@ -63,7 +63,8 @@ Turso holds live production data that outlives every deploy:
   `suggestions` and the `votes`;
 - each game's cards (`game_cards`), both Generate's drafts and the ones the
   owner approved. Only approved rows may reach visitors;
-- the owner's play log (`plays`, `play_players`) and the game night polls;
+- the owner's play log (`plays`, `play_players`), her campaign starts
+  (`campaign_starts`) and the game night polls;
 - BoardGameGeek's `bgg_info` and the owner's own `owner_awards`;
 - the `rate_limits` counters;
 - the `meta` markers (the old one-time copy's `redis-copied`);

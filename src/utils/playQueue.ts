@@ -12,6 +12,14 @@
 /** The longest name the log takes, a pad's box's (PlayerNames.tsx); api/_db/validation.ts's PLAY_NAME_MAX. */
 export const PLAY_NAME_MAX = 24;
 
+/** A name as the log takes it: no control characters, no spaces at the ends, cut to its longest. */
+export const logName = (name: string): string =>
+  name
+    .replace(/\p{Cc}/gu, '')
+    .trim()
+    .slice(0, PLAY_NAME_MAX)
+    .trim();
+
 /** One player as the log keeps them: a total or none, and whether they won. */
 export interface LoggedPlayer {
   name: string;

@@ -94,6 +94,7 @@ vi.mock('../lazyPages', () => ({
   PlaysPage: stand('PlaysPage'),
   PlayStatsPage: stand('PlayStatsPage'),
   DustyShelfPage: stand('DustyShelfPage'),
+  HogwartsCampaignPage: stand('HogwartsCampaignPage'),
 }));
 
 /** Loads main.tsx afresh at `path`, rendering into a new #root. */
@@ -140,6 +141,7 @@ describe('the routes', () => {
     ['/plays', 'PlaysPage'],
     ['/stats', 'PlayStatsPage'],
     ['/shelf', 'DustyShelfPage'],
+    ['/campaign/hogwarts-battle', 'HogwartsCampaignPage'],
   ])('%s shows %s, inside the layout', async (path, page) => {
     await open(path);
     expect(await heading()).toHaveTextContent(page);
@@ -155,15 +157,18 @@ describe('the routes', () => {
     expect(await screen.findByRole('heading', { name: `${page} admin` })).toBeInTheDocument();
   });
 
-  it("asks after the owner's session for the play log only in a browser that was hers", async () => {
+  it.each([
+    ['/plays', 'PlaysPage'],
+    ['/campaign/hogwarts-battle', 'HogwartsCampaignPage'],
+  ])("asks after the owner's session for %s only in a browser that was hers", async (path, page) => {
     // An earlier page's answer marked this browser as hers.
     localStorage.removeItem('gameroom:owner');
-    await open('/plays');
-    expect(await heading()).toHaveTextContent(/^PlaysPage$/);
+    await open(path);
+    expect((await heading()).textContent).toBe(page);
     expect(operations(vi.mocked(fetch)).map((op) => op.operationName)).toEqual(['Games', 'ApprovedCards']);
     localStorage.setItem('gameroom:owner', '1');
-    await open('/plays');
-    expect(await screen.findByRole('heading', { name: 'PlaysPage admin' })).toBeInTheDocument();
+    await open(path);
+    expect(await screen.findByRole('heading', { name: `${page} admin` })).toBeInTheDocument();
     localStorage.removeItem('gameroom:owner');
   });
 
@@ -213,6 +218,7 @@ describe("a page's loading header", () => {
     ['/plays', 'Plays'],
     ['/stats', 'Play stats'],
     ['/shelf', 'The dusty shelf'],
+    ['/campaign/hogwarts-battle', 'Our Hogwarts Battle Campaign'],
   ])('%s shows the header of %s while its code loads', async (path, title) => {
     await open(path);
     expect(await header()).toHaveTextContent(title);
@@ -231,6 +237,7 @@ describe("a page's frame", () => {
     ['/rules/catan', '/'],
     ['/score/7-wonders', '/rules/7-wonders'],
     ['/timer/poetry-for-neanderthals', '/rules/poetry-for-neanderthals'],
+    ['/campaign/hogwarts-battle', '/rules/hogwarts-battle'],
     ['/first', '/'],
     ['/sign-in', '/'],
     ['/approve', '/'],

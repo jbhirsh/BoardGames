@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { eq } from 'drizzle-orm';
-import { games, playPlayers, plays, rulebooks, subGames } from '../../api/_db/schema';
+import { campaignStarts, games, playPlayers, plays, rulebooks, subGames } from '../../api/_db/schema';
 import { ApiError } from '../../api/_resolvers/errors';
 import { deletePlay, editPlay, logPlay, type PlaysDeps } from '../../api/_resolvers/plays';
 import { removeGame } from '../../api/_resolvers/removal';
@@ -444,5 +444,32 @@ describe('removeGame', () => {
     const db = await api.db();
     expect((await db.select().from(plays)).map((p) => p.id)).toEqual([ID_2]);
     expect([...new Set((await db.select().from(playPlayers)).map((p) => p.playId))]).toEqual([ID_2]);
+  });
+});
+
+describe('starting a campaign over', () => {
+  const STARTED = `query($gameId: String!) { campaignStart(gameId: $gameId) }`;
+  const START = `mutation($gameId: String!) { startCampaign(gameId: $gameId) }`;
+
+  it('answers null until it is started, then when, and keeps the plays', async () => {
+    await shelf();
+    await owner(LOG, { play: play() });
+    expect(await owner(STARTED, { gameId: 'azul' })).toMatchObject({ data: { campaignStart: null }, errors: [] });
+    expect(await owner(START, { gameId: 'azul' })).toMatchObject({ data: { startCampaign: NOW }, errors: [] });
+    expect(await owner(STARTED, { gameId: 'azul' })).toMatchObject({ data: { campaignStart: NOW } });
+    // A second time moves it, with one row a game.
+    expect(await owner(START, { gameId: 'azul' })).toMatchObject({ data: { startCampaign: NOW }, errors: [] });
+    const db = await api.db();
+    expect(await db.select().from(campaignStarts)).toEqual([{ gameId: 'azul', startedAt: NOW }]);
+    expect(await db.select().from(plays)).toHaveLength(1);
+  });
+
+  it('is the owner’s alone, and only for a game in the collection', async () => {
+    await shelf();
+    for (const query of [STARTED, START]) {
+      expect((await api.run(query, { gameId: 'azul' })).errors).not.toEqual([]);
+    }
+    expect(codeOf(await owner(START, { gameId: 'wingspan' }))).toBe('NOT_IN_COLLECTION');
+    expect(codeOf(await owner(START, { gameId: 'no-such-game' }))).toBe('NO_GAME');
   });
 });

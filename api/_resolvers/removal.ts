@@ -8,6 +8,7 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import {
   bggInfo,
+  campaignStarts,
   fillInRuns,
   gameCards,
   games,
@@ -72,7 +73,7 @@ export async function removeGame(deps: Pick<SuggestionsDeps, 'db' | 'files' | 'n
   const still = sql`EXISTS (SELECT 1 FROM ${games} WHERE ${games.id} = ${game.id} AND ${games.status} = ${game.status})`;
   const books = db.select({ key: rulebooks.key }).from(rulebooks).where(eq(rulebooks.gameId, game.id));
   const played = db.select({ id: plays.id }).from(plays).where(eq(plays.gameId, game.id));
-  const [, removedBooks, removedSubs, , , , , , , removedRuns, , , removed] = await db.batch([
+  const [, removedBooks, removedSubs, , , , , , , , removedRuns, , , removed] = await db.batch([
     db.delete(rulebookText).where(and(inArray(rulebookText.key, books), still)),
     db
       .delete(rulebooks)
@@ -88,6 +89,7 @@ export async function removeGame(deps: Pick<SuggestionsDeps, 'db' | 'files' | 'n
     db.delete(gameCards).where(and(eq(gameCards.gameId, game.id), still)),
     db.delete(playPlayers).where(and(inArray(playPlayers.playId, played), still)),
     db.delete(plays).where(and(eq(plays.gameId, game.id), still)),
+    db.delete(campaignStarts).where(and(eq(campaignStarts.gameId, game.id), still)),
     db
       .delete(fillInRuns)
       .where(and(eq(fillInRuns.gameId, game.id), still))

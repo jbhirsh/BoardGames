@@ -188,8 +188,10 @@ export async function fillingIn(page: Page) {
 /** The log's plays at and before the held day (PLAY_DAY), as the mockups drew them. */
 export const PLAY_DAY = new Date('2026-12-21T20:00:00Z');
 
+/** The day `ago` days before it, as the log keeps it. */
+export const playedOn = (ago: number) => new Date(PLAY_DAY.getTime() - ago * 86_400_000).toISOString().slice(0, 10);
+
 export function loggedPlays() {
-  const day = (ago: number) => new Date(PLAY_DAY.getTime() - ago * 86_400_000).toISOString().slice(0, 10);
   const P = (name: string, score: number | null, won = false) => ({ name, score, won });
   const rows: [string, number, ReturnType<typeof P>[]][] = [
     ['7-wonders', 0, [P('Maya', 99, true), P('Jess', 97), P('Sam', 65)]],
@@ -208,16 +210,26 @@ export function loggedPlays() {
     id: `00000000-0000-4000-8000-00000000000${i}`,
     gameId,
     part: '',
-    playedOn: day(ago),
+    playedOn: playedOn(ago),
     createdAt: 100 - i,
     players,
   }));
 }
 
-/** The owner's log page (#627), its plays answered by `plays`, the clock held at PLAY_DAY. */
-export async function ownerLog(page: Page, plays = loggedPlays(), path = '/plays', heading = 'Plays'): Promise<void> {
+/** The page as the owner's browser has it: signed in before, and still. */
+export async function asOwner(page: Page): Promise<void> {
   await page.addInitScript(() => localStorage.setItem('gameroom:owner', '1'));
   await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+}
+
+/** The owner's log page (#627), its plays answered by `plays`, the clock held at PLAY_DAY. */
+export async function ownerLog(
+  page: Page,
+  plays: unknown[] = loggedPlays(),
+  path = '/plays',
+  heading = 'Plays',
+): Promise<void> {
+  await asOwner(page);
   await stubOperation(page, 'Plays', () => ({ plays }));
   await page.clock.install({ time: PLAY_DAY });
   await page.goto(path);

@@ -26,7 +26,16 @@ import * as edits from './editGame.js';
 import * as lookups from './lookups.js';
 import * as suggestions from './suggestions.js';
 import { castVote, readVotes } from './votes.js';
-import { deletePlay, editPlay, listPlays, logPlay, type PlayEdit, type PlayInput } from './plays.js';
+import {
+  campaignStart,
+  deletePlay,
+  editPlay,
+  listPlays,
+  logPlay,
+  startCampaign,
+  type PlayEdit,
+  type PlayInput,
+} from './plays.js';
 import * as polls from './polls.js';
 import { findAwards } from './awards.js';
 import { discardGameCard, gameCardsOf, generateGameCards, saveGameCard } from './gameCards.js';
@@ -104,6 +113,12 @@ const Query = {
     guarded(...PLAYS, async () => {
       await requireAdmin(ctx);
       return listPlays(ctx.deps.suggestions, args.gameId);
+    }),
+
+  campaignStart: (_: unknown, args: { gameId: string }, ctx: ApiContext) =>
+    guarded(...PLAYS, async () => {
+      await requireAdmin(ctx);
+      return campaignStart(ctx.deps.suggestions, args.gameId);
     }),
 
   // A read, but it calls BoardGameGeek on the owner's behalf: JSON only, as
@@ -253,6 +268,12 @@ const Mutation = {
     guarded(...PLAYS, async () => {
       await requireAdmin(ctx);
       return deletePlay(ctx.deps.suggestions, args.id);
+    }),
+
+  startCampaign: (_: unknown, args: { gameId: string }, ctx: ApiContext) =>
+    guarded(...PLAYS, async () => {
+      await requireAdmin(ctx);
+      return startCampaign(ctx.deps.suggestions, args.gameId);
     }),
 
   moveGame: (_: unknown, args: MoveInput, ctx: ApiContext) =>

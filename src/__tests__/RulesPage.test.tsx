@@ -20,6 +20,7 @@ import { SETUP_CARDS } from '../../test-fixtures/setupCards';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { readCards } from '../data/gameCards';
 import { captureMessage } from '../client/sentry';
+import { stubGraphql } from './helpers/graphqlFetch';
 
 /** The Download PDF link's name: its words, then its size once known. */
 const DOWNLOAD = /^Download PDF( \d+(\.\d)? [KM]B)?$/;
@@ -3070,6 +3071,25 @@ describe('a game whose extension seats more players (Catan’s 5 and 6)', () => 
   it('needs a card of the game’s own to add them to', () => {
     counts('/rules/night', [more]);
     expect(screen.queryByRole('tab', { name: 'Setup' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the way to the Hogwarts Battle campaign', () => {
+  afterEach(() => localStorage.removeItem('gameroom:owner'));
+
+  it('is on that game’s page for the owner, and no other game’s page asks who she is', async () => {
+    localStorage.setItem('gameroom:owner', '1');
+    const session = vi.fn(() => ({ session: { admin: true } }));
+    stubGraphql({ Session: session });
+    renderAt('/rules/azul', false);
+    await act(async () => {});
+    expect(session).not.toHaveBeenCalled();
+    cleanup();
+    renderAt('/rules/hogwarts-battle', false);
+    expect(await screen.findByRole('link', { name: 'Our Hogwarts Battle Campaign' })).toHaveAttribute(
+      'href',
+      '/campaign/hogwarts-battle',
+    );
   });
 });
 

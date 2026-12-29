@@ -17,6 +17,8 @@ import DifficultyMeta from './DifficultyMeta';
 import { difficultyOf } from '../utils/difficulty';
 import { countMatters } from '../data/setupLines';
 import { tableFactsOf, timerPathOf, firstPathOf, isNote } from '../data/gameCards';
+import CampaignLink from './CampaignLink';
+import { CAMPAIGN_GAME } from '../data/hogwartsCampaign';
 import { findGame, scoreLink } from '../utils/subPages';
 import { rulebooks, rulebookPath, chatParts, chatScope, citedPageParam, starterQuestions } from '../utils/rulebooks';
 import { citationsIn, citedPage, linkCitations, mentionedRulebooks } from '../utils/citations';
@@ -385,6 +387,7 @@ function RulesPageFor() {
           onClose={closePopup}
         />
       )}
+      {game.slug === CAMPAIGN_GAME && <CampaignLink from={pathname} />}
       {game.houseRules && <HouseRules rules={game.houseRules} />}
       <RulebookReader
         book={book}

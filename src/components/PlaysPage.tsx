@@ -1,17 +1,17 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '../context/useAuth';
 import { useGames } from '../context/useGames';
 import { usePlayLog } from '../context/usePlayLog';
 import { usePlays } from '../hooks/usePlays';
 import { byMonth, lostTogether, playDay, playsCount, winnersFirst, type ShownPlay } from '../utils/playLog';
 import { playGameOf, playGames, type PlayGame } from '../utils/playGames';
-import { idOf, localDay, waitingFor } from '../utils/playQueue';
-import type { PlayStatus } from '../context/playLogValue';
+import { localDay, waitingFor } from '../utils/playQueue';
 import LogPlayFlow from './LogPlayFlow';
 import LogPlaySheet from './LogPlaySheet';
 import NotFoundPage from './NotFoundPage';
-import Notice, { type NoticeTone } from './Notice';
+import Notice from './Notice';
+import PlayQueueNotice from './PlayQueueNotice';
 import RouteFallback from './RouteFallback';
 import { ScoreIcon } from './ScoreIcons';
 import { ArrowRightSmallIcon, CalendarLineIcon, ShelvedIcon, PodiumIcon } from './PlayLogIcons';
@@ -21,23 +21,6 @@ import { playCaptionClass } from './playLogClasses';
 
 /** What the page has open over it: Log a play (for one of `games`), or a play's sheet. */
 type Open = { kind: 'log'; games: readonly PlayGame[] } | { kind: 'edit'; game: PlayGame; play: ShownPlay };
-
-/**
- * What to say of unsaved plays: a never-accepted one, else the most
- * pressing pending.
- */
-function queueNote(waiting: (PlayStatus | undefined)[], lost: (PlayStatus | undefined)[]) {
-  const count = waiting.length === 1 ? 'A play waits' : `${waiting.length} plays wait`;
-  if (lost.includes('dropped'))
-    return { tone: 'error', text: "A play wasn't saved, as its game has left the collection" };
-  if (lost.includes('refused')) return { tone: 'error', text: "A play wasn't saved: the log can't take it" };
-  if (waiting.includes('signin'))
-    return { tone: 'warning', text: `${count} on this phone: sign in again to send`, act: 'signin' };
-  if (waiting.includes('failed'))
-    return { tone: 'error', text: `${count} on this phone: sending didn't work`, act: 'retry' };
-  if (waiting.includes('queued')) return { tone: 'info', text: `${count} on this phone, to send once it's online` };
-  return null;
-}
 
 const logButtonClass = `ml-auto inline-flex h-8 flex-none cursor-pointer items-center gap-2 rounded-full border border-border2 bg-transparent px-3.5 text-[14px] text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-bg3 [&_svg]:size-4 ${tapTargetClass}`;
 
@@ -89,17 +72,15 @@ function Players({ play }: { play: ShownPlay }) {
 /**
  * The owner's play log (#627), /plays: newest first by month with totals and
  * winners; tap edits. Log a play picks a game; `?game=` filters. Unsent plays show
- * (utils/playLog.ts), refetched as the queue moves. Others get not-found.
+ * (hooks/usePlays.ts). Others get not-found.
  */
 export default function PlaysPage() {
   const { admin, loaded } = useAuth();
   const { collection } = useGames();
-  const log = usePlayLog();
-  const { pending } = log;
+  const { pending } = usePlayLog();
   const [params, setParams] = useSearchParams();
   const gameId = params.get('game');
   const { plays: all, answered, error, retry } = usePlays(admin);
-  const navigate = useNavigate();
   // The plays this visit saved, edited or deleted, to say so if one never reaches the log.
   const [queued, setQueued] = useState<readonly string[]>([]);
   const [open, setOpen] = useState<Open | null>(null);
@@ -116,10 +97,6 @@ export default function PlaysPage() {
   const remember = (id: string) => setQueued((was) => [...was, id]);
   const gameOf = (play: ShownPlay) => playGameOf(collection, play.gameId, play.part);
   const empty = answered && filtered.length === 0;
-  const note = queueNote(
-    pending.map((item) => log.status(idOf(item))),
-    queued.map((id) => log.status(id)),
-  );
   const logGames = filterGame ? games.filter((g) => g.gameId === filterGame.gameId) : games;
 
   return (
@@ -164,21 +141,7 @@ export default function PlaysPage() {
           </svg>
         </button>
       )}
-      {note && (
-        <Notice
-          tone={note.tone as NoticeTone}
-          className="mb-4"
-          action={
-            note.act === 'signin'
-              ? { label: 'Sign in', onClick: () => void navigate('/sign-in') }
-              : note.act === 'retry'
-                ? { label: 'Try again', onClick: log.retry }
-                : undefined
-          }
-        >
-          {note.text}
-        </Notice>
-      )}
+      <PlayQueueNotice saved={queued} />
       {error && (
         <Notice tone="error" className="mb-4" action={{ label: 'Try again', onClick: retry }}>
           {error}

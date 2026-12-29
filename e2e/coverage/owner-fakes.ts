@@ -37,7 +37,15 @@ const POLL = {
  * Her pages the crawl opens though no visitor link leads to their state: one game for each of
  * her states.
  */
-export const HER_PAGES = ['/rules/azul', '/rules/7-wonders', '/rules/catan', '/plays', '/stats', '/shelf'];
+export const HER_PAGES = [
+  '/rules/azul',
+  '/rules/7-wonders',
+  '/rules/catan',
+  '/plays',
+  '/stats',
+  '/shelf',
+  '/campaign/hogwarts-battle',
+];
 
 /** Whether each page is the owner's now. The stubs stay on the page; a visitor's load turns this off. */
 const owners = new WeakMap<Page, boolean>();
@@ -116,6 +124,8 @@ async function stubs(page: Page): Promise<void> {
     pendingSuggestions: [{ id: '1', game: 'Heat', name: 'Sam', note: 'We played it at the lake.' }],
   }));
   await hers('Plays', () => ({ plays: PLAYS }));
+  await hers('CampaignStart', () => ({ campaignStart: null }));
+  await hers('StartCampaign', () => ({ startCampaign: 0 }));
   await hers('GameCards', ({ gameId, id }) => {
     const game = String(gameId ?? id);
     if (game === 'azul') return { gameCards: allParts(SHEET, 'draft') };

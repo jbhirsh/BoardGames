@@ -36,3 +36,12 @@ query Plays {
     }
   }
 }
+
+# The campaign page (components/HogwartsCampaignPage.tsx): when it was last started over, and starting it over.
+query CampaignStart($gameId: String!) {
+  campaignStart(gameId: $gameId)
+}
+
+mutation StartCampaign($gameId: String!) {
+  startCampaign(gameId: $gameId)
+}

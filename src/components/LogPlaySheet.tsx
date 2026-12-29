@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import SheetFrame from './SheetFrame';
 import PickerSheet from './PickerSheet';
+import PlayDateInput from './PlayDateInput';
 import PlayerNames from './PlayerNames';
 import TickBox from './TickBox';
 import { useConfirm } from './ConfirmSheet';
@@ -13,7 +14,7 @@ import { sheetButtonBase, sheetFieldClass, sheetMainClass } from './formClasses'
 import { playRowClass, playRowLabelClass, playRowValueClass, rowsBoxClass } from './playLogClasses';
 import { usePlayLog } from '../context/usePlayLog';
 import { useRememberedNames } from '../hooks/useRememberedNames';
-import { localDay, PLAY_NAME_MAX, type LoggedPlayer } from '../utils/playQueue';
+import { localDay, logName, type LoggedPlayer } from '../utils/playQueue';
 import { namesToRemember } from '../utils/playerNames';
 import { playDay, winnersFirst, type ShownPlay } from '../utils/playLog';
 import type { PlayGame } from '../utils/playGames';
@@ -26,14 +27,6 @@ const SCORE_MAX = 1_000_000;
 
 /** What an empty seat stands for. */
 const seatName = (i: number) => `Player ${i + 1}`;
-
-/** A name as the log takes it: no control characters, no spaces at the ends, cut to its longest. */
-const logName = (name: string) =>
-  name
-    .replace(/\p{Cc}/gu, '')
-    .trim()
-    .slice(0, PLAY_NAME_MAX)
-    .trim();
 
 /** A seat as the sheet edits it: a name as typed, a total or none, and whether they won. */
 type Seat = LoggedPlayer;
@@ -186,17 +179,7 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
             <span className={playRowLabelClass}>Date</span>
             <span className={playRowValueClass}>{playDay(playedOn, today)}</span>
             <ArrowRightSmallIcon />
-            <input
-              type="date"
-              className="absolute inset-0 size-full cursor-pointer opacity-0"
-              value={playedOn}
-              max={today}
-              required
-              // Safari doesn't always open its picker for a tap on an invisible date input: ask for it.
-              onClick={(e) => e.currentTarget.showPicker?.()}
-              // Cleared (a desktop date box's own clear), the play keeps its day.
-              onChange={(e) => e.target.value && setPlayedOn(e.target.value)}
-            />
+            <PlayDateInput value={playedOn} today={today} onChange={setPlayedOn} />
           </label>
           <Row
             label="Who played"

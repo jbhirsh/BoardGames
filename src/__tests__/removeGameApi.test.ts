@@ -14,6 +14,7 @@ import {
   fillInRuns,
   games,
   ownerAwards,
+  campaignStarts,
   playPlayers,
   plays,
   rulebooks,
@@ -101,6 +102,7 @@ async function left() {
     runs: (await d.select({ id: fillInRuns.gameId }).from(fillInRuns)).map((r) => r.id).sort(),
     plays: (await d.select({ id: plays.gameId }).from(plays)).map((r) => r.id).sort(),
     players: (await d.select({ id: playPlayers.playId }).from(playPlayers)).map((r) => r.id).sort(),
+    starts: (await d.select({ id: campaignStarts.gameId }).from(campaignStarts)).map((r) => r.id).sort(),
   };
 }
 
@@ -197,6 +199,10 @@ async function shelf(status: 'wanted' | 'arriving' | 'owned' = 'owned') {
     { gameId: 'seti', startedAt: 1, status: 'succeeded', pdfPath: SETI_PDF },
     { gameId: 'azul', startedAt: 1, status: 'succeeded', pdfPath: 'fill-in/azul/bbbb.pdf' },
   ]);
+  await db.db.insert(campaignStarts).values([
+    { gameId: 'seti', startedAt: 1 },
+    { gameId: 'azul', startedAt: 2 },
+  ]);
   await db.db.insert(plays).values([
     { id: SETI_PLAY, gameId: 'seti', playedOn: '2026-12-01', createdAt: 1 },
     { id: SETI_PLAY_2, gameId: 'seti', playedOn: '2026-12-02', createdAt: 2 },
@@ -231,6 +237,7 @@ describe('removeGame', () => {
       runs: ['azul'],
       plays: ['azul'],
       players: [AZUL_PLAY],
+      starts: ['azul'],
     });
   });
 

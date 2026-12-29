@@ -4,7 +4,7 @@
 // edits and deletes go through the queue (context/PlayLogContext.tsx), not
 // here. A failure resolves to the API's message and code, never a throw.
 
-import { PlaysDocument } from '../gql/graphql';
+import { CampaignStartDocument, PlaysDocument, StartCampaignDocument } from '../gql/graphql';
 import type { ShownPlay } from '../utils/playLog';
 import { request, type Result } from './graphql';
 
@@ -25,4 +25,18 @@ export async function loadPlays(signal?: AbortSignal): Promise<Result<ShownPlay[
       players: players.map(({ name, score, won }) => ({ name, score: score ?? null, won })),
     })),
   };
+}
+
+/** When the game's campaign was last started over, in ms, or null if never. */
+export async function loadCampaignStart(gameId: string, signal?: AbortSignal): Promise<Result<number | null>> {
+  const result = await request(CampaignStartDocument, { gameId }, signal);
+  if (!result.ok) return result;
+  return { ok: true, data: result.data.campaignStart ?? null };
+}
+
+/** Starts the game's campaign over, answering when. */
+export async function startCampaign(gameId: string): Promise<Result<number>> {
+  const result = await request(StartCampaignDocument, { gameId });
+  if (!result.ok) return result;
+  return { ok: true, data: result.data.startCampaign };
 }
