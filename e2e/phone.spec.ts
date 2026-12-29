@@ -232,6 +232,22 @@ test('the heading keeps one line from 360px, and the bar its one-line labels at 
   }
 });
 
+test('a game’s keywords all show where they fit, each on one line, and the rest fold into +N', async ({ page }) => {
+  await page.goto('/rules/codenames');
+  const more = page.getByRole('button', { name: /^\d+ more: / });
+  await expect(page.getByText('Deduction', { exact: true })).toBeInViewport();
+  await expect(more).toHaveCount(0);
+  await page.goto('/rules/one-night-werewolf');
+  await expect(more).toHaveAccessibleName('2 more: Deduction, Hidden Roles');
+  // Hidden Roles takes more than an equal third here, rather than wrapping.
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/rules/suspicion');
+  const height = async (keyword: string) => (await page.getByText(keyword, { exact: true }).boundingBox())!.height;
+  await expect(page.getByText('Hidden Roles', { exact: true })).toBeInViewport();
+  await expect(more).toHaveCount(0);
+  expect(await height('Hidden Roles')).toBe(await height('Family'));
+});
+
 test('the bar steps aside while the keyboard is up for the search', async ({ page }) => {
   await page.goto('/');
   await expect(bar(page)).toBeVisible();

@@ -26,7 +26,7 @@ export default function KeywordRow({
 }: {
   keywords: readonly KeywordId[];
   className?: string;
-  /** From sm: up (any width with `plain`), pills share the row equally. */
+  /** From sm: up (any width with `plain`), pills grow to fill the row: equal widths, unless a label needs more. */
   spread?: boolean;
   /** A list row's pills (KeywordPill's `tiny`): not buttons, since the row opens on a tap. */
   tiny?: boolean;
@@ -69,9 +69,6 @@ export default function KeywordRow({
   useLayoutEffect(() => {
     const row = rowRef.current!;
     const fit = () => {
-      // From sm: up, each pill needs the widest label; below, its own.
-      const first = row.querySelector('[data-kw]');
-      const equal = spread && first !== null && getComputedStyle(first).flexGrow === '1';
       // Widths never transition: reduced motion's 0.01ms transitions end a frame late and skew measurement.
       row.setAttribute('data-natural', '');
       for (const el of row.querySelectorAll<HTMLElement>('[data-kw]')) {
@@ -99,7 +96,7 @@ export default function KeywordRow({
       }
       const need = (k: number) => {
         const ws = ordered.slice(0, k).map((x) => widths.current.get(x)!);
-        return (equal ? k * Math.max(...ws) : ws.reduce((sum, w) => sum + w, 0)) + Math.max(k - 1, 0) * GAP;
+        return ws.reduce((sum, w) => sum + w, 0) + Math.max(k - 1, 0) * GAP;
       };
       if (need(ordered.length) <= room) return setShown(ordered.length);
       let n = 0;
@@ -118,7 +115,7 @@ export default function KeywordRow({
       cancelAnimationFrame(frame);
       ro.disconnect();
     };
-  }, [ordered, spread, grid]);
+  }, [ordered, grid]);
 
   // The bubble hangs from "+N" within the clipping card, narrowing and sliding to fit.
   useLayoutEffect(() => {
@@ -174,7 +171,7 @@ export default function KeywordRow({
         <span
           key={kw}
           data-kw={kw}
-          className={`inline-flex ${grid ? `w-full *:w-full *:max-w-none group-data-natural/kw:w-auto group-data-natural/kw:justify-self-start group-data-natural/kw:*:w-auto ${full.has(kw) ? 'col-span-2 group-data-natural/kw:col-span-1' : ''}` : ''} ${spread ? (plain ? 'flex-1 shrink-0 transition-none *:w-full *:max-w-none *:transition-none group-data-natural/kw:flex-none group-data-natural/kw:*:w-auto group-data-natural/kw:*:max-w-32' : 'shrink-0 transition-none sm:flex-1 sm:*:w-full sm:*:max-w-none sm:group-data-natural/kw:flex-none sm:group-data-natural/kw:*:w-auto sm:group-data-natural/kw:*:max-w-32') : 'shrink-0'}`}
+          className={`inline-flex whitespace-nowrap ${grid ? `w-full *:w-full *:max-w-none group-data-natural/kw:w-auto group-data-natural/kw:justify-self-start group-data-natural/kw:*:w-auto ${full.has(kw) ? 'col-span-2 group-data-natural/kw:col-span-1' : ''}` : ''} ${spread ? (plain ? 'flex-1 shrink-0 transition-none *:w-full *:max-w-none *:transition-none group-data-natural/kw:flex-none group-data-natural/kw:*:w-auto group-data-natural/kw:*:max-w-32' : 'shrink-0 transition-none sm:flex-1 sm:*:w-full sm:*:max-w-none sm:group-data-natural/kw:flex-none sm:group-data-natural/kw:*:w-auto sm:group-data-natural/kw:*:max-w-32') : 'shrink-0'}`}
         >
           <KeywordPill
             keyword={kw}

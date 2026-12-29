@@ -13,7 +13,6 @@ type Layout = {
   client?: number;
   padLeft?: string;
   padRight?: string;
-  flexGrow?: string;
   widths?: Record<string, number>;
   clip?: { left: number; right: number; width: number } | null;
   more?: { right: number };
@@ -66,7 +65,6 @@ function stub(l: Layout) {
   });
   vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element) => {
     const base = { display: 'block', visibility: 'visible', overflowX: 'visible' };
-    if (el.hasAttribute('data-kw')) return { ...base, flexGrow: layout.flexGrow ?? '0' } as CSSStyleDeclaration;
     if (el.classList.contains('card-kw'))
       return { ...base, paddingLeft: layout.padLeft ?? '', paddingRight: layout.padRight ?? '' } as CSSStyleDeclaration;
     if (el.hasAttribute('data-clip')) return { ...base, overflowX: 'hidden' } as CSSStyleDeclaration;
@@ -202,22 +200,14 @@ describe('KeywordRow fitting', () => {
     expect(pills()).toHaveLength(3);
   });
 
-  it('gives every pill the widest one’s room where they share the row equally', () => {
-    stub({ client: 157, flexGrow: '1' });
+  it('shows all that fit side by side where pills grow to fill the row, a long label taking more', () => {
+    stub({ client: 128 });
+    row({ spread: true });
+    expect(pills()).toHaveLength(3);
+    cleanup();
+    stub({ client: 127 });
     row({ spread: true });
     expect(pills()).toHaveLength(2);
-    cleanup();
-    stub({ client: 158, flexGrow: '1' });
-    row({ spread: true });
-    expect(pills()).toHaveLength(3);
-    cleanup();
-    stub({ client: 128, flexGrow: '0' });
-    row({ spread: true });
-    expect(pills()).toHaveLength(3);
-    cleanup();
-    stub({ client: 128, flexGrow: '1' });
-    row();
-    expect(pills()).toHaveLength(3);
   });
 
   it('shows everything when a pill has no width yet, or the row has none', () => {
