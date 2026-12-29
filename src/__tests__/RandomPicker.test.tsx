@@ -9,6 +9,7 @@ import { cameFromList } from '../utils/fromList';
 import FilterBar from '../components/FilterBar/FilterBar';
 import { FilterProvider } from '../context/FilterContext';
 import { CollectionFixture } from './helpers/GamesFixture';
+import { buttonIn } from './helpers/buttons';
 
 describe('pickRandom', () => {
   const first = () => 0;
@@ -126,7 +127,7 @@ describe('RandomPicker', () => {
 
   it('closes the modal when the close button is clicked', () => {
     renderPicker();
-    act(() => fireEvent.click(screen.getByRole('button', { name: /^Pick for us$/ })));
+    act(() => fireEvent.click(buttonIn(document, /^Pick for us$/)));
     act(() => vi.advanceTimersByTime(2000));
 
     act(() => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
@@ -454,8 +455,10 @@ describe('RandomPicker picks something playable', () => {
     ).length;
     for (let i = 0; i <= total; i++) {
       spin();
-      shown.push(screen.getByRole('dialog').getAttribute('aria-label')!);
-      act(() => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
+      // By its parts: naming every button on the page takes longer.
+      const picked = document.querySelector<HTMLElement>('[role="dialog"]')!;
+      shown.push(picked.getAttribute('aria-label')!);
+      act(() => fireEvent.click(buttonIn(picked, 'Close')));
     }
     // The pick after the list runs out isn't the last one shown.
     expect(shown[total]).not.toBe(shown[total - 1]);

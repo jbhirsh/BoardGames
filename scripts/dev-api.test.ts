@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ViteDevServer } from 'vite';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { devApi } from './dev-api.ts';
 
 type Middleware = (req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void) => void;
@@ -19,6 +19,9 @@ function middleware(load: (id: string) => Promise<unknown>): Middleware {
 }
 
 const request = (url: string) => ({ url }) as IncomingMessage;
+
+/** Resolves at `fn`'s next call: the middleware answers after its load, which gives nothing back to await. */
+const called = (fn: Mock) => new Promise<void>((resolve) => fn.mockImplementationOnce(async () => resolve()));
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -51,14 +54,18 @@ describe('devApi', () => {
     const use = middleware(load);
 
     const next = vi.fn();
+    const failed = called(next);
     use(request('/api/graphql'), {} as ServerResponse, next);
-    await vi.waitFor(() => expect(next).toHaveBeenCalledWith(new Error('boom')));
+    await failed;
+    expect(next).toHaveBeenCalledWith(new Error('boom'));
 
     broken = false;
-    use(request('/api/graphql'), {} as ServerResponse, next);
-    await vi.waitFor(() => expect(handler).toHaveBeenCalledTimes(1));
-    use(request('/api/auth/session'), {} as ServerResponse, next);
-    await vi.waitFor(() => expect(handler).toHaveBeenCalledTimes(2));
+    for (const url of ['/api/graphql', '/api/auth/session']) {
+      const answered = called(handler);
+      use(request(url), {} as ServerResponse, next);
+      await answered;
+    }
+    expect(handler).toHaveBeenCalledTimes(2);
     expect(prepareDevData).toHaveBeenCalledExactlyOnceWith(process.env, 'mine.db');
   });
 });

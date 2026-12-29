@@ -1,8 +1,9 @@
 // A game added while a tick is still going out stays on the poll (#780).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { usePoll } from '../hooks/usePoll';
 import { stubGraphql } from './helpers/graphqlFetch';
+import { waitForHook } from './helpers/waitForHook';
 
 const poll = (games: string[], picks: string[] = []) => ({
   id: '0123456789abcdef',
@@ -34,21 +35,21 @@ describe('usePoll', () => {
       },
     });
     const { result } = renderHook(() => usePoll('0123456789abcdef'));
-    await waitFor(() => expect(result.current.status).toBe('ready'));
+    await waitForHook(() => expect(result.current.status).toBe('ready'));
     act(() => result.current.toggle('a', 'Sam'));
     let added: Promise<string | null>;
     act(() => {
       added = result.current.addGame(1, 'Sam');
     });
     await act(async () => {
-      await waitFor(() => expect(server.picks).toEqual(['a']));
+      await waitForHook(() => expect(server.picks).toEqual(['a']));
       // The add waits its turn: sent beside the tick, either answer could overwrite the other.
       await new Promise((done) => setTimeout(done, 0));
       expect(server.games).toEqual(['a']);
       answerTick();
       await added;
     });
-    await waitFor(() => expect(result.current.poll?.games).toEqual(['a', 'b']));
+    await waitForHook(() => expect(result.current.poll?.games).toEqual(['a', 'b']));
     expect(result.current.mine?.picks).toEqual(['a']);
   });
 
@@ -65,7 +66,7 @@ describe('usePoll', () => {
       },
     });
     const { result } = renderHook(() => usePoll('0123456789abcdef'));
-    await waitFor(() => expect(result.current.status).toBe('ready'));
+    await waitForHook(() => expect(result.current.status).toBe('ready'));
     act(() => result.current.toggle('a', 'Sam'));
     let added: Promise<string | null>;
     act(() => {

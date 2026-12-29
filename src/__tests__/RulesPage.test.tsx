@@ -281,7 +281,11 @@ describe('RulesPage', () => {
       renderAt('/rules/hogwarts-battle');
       openSetup();
       fireEvent.click(buttonsIn(screen.getByLabelText('Versions', { selector: '[role="group"]' }), /./)[1]!);
-      expect(await screen.findByLabelText('Which box are you playing?')).toHaveAttribute('role', 'group');
+      expect(screen.getByLabelText('Which box are you playing?', { selector: '[role="group"]' })).toHaveAttribute(
+        'role',
+        'group',
+      );
+      await act(async () => {});
     });
   });
 

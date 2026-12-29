@@ -579,14 +579,24 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
     expect(onlyChosen(screen.getByRole('dialog', { name: 'Kingdom cards' }))).toHaveTextContent('1 of 10');
   });
 
-  it('ticks the Kingdom step on Done once ten cards are chosen, and not before', () => {
+  /** Dominion's pop-up over nine saved cards. */
+  const nineChosen = () => {
     window.localStorage.setItem('gameroom:score:dominion:deal', JSON.stringify(FIRST_GAME.slice(0, 9)));
     renderRules('/rules/dominion?p=3', DOMINION);
     fireEvent.click(setupButton());
     experienced();
     fireEvent.click(choose());
+  };
+
+  it('leaves the Kingdom step unticked on Done before ten cards are chosen', () => {
+    nineChosen();
     finish();
     expect(ticked()).toHaveLength(0);
+  });
+
+  it('ticks the Kingdom step on a later Done, once ten cards are chosen', () => {
+    nineChosen();
+    finish();
     fireEvent.click(choose());
     fireEvent.click(kingdomCard('Workshop'));
     finish();
