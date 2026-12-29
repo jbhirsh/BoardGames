@@ -13,6 +13,8 @@ function Harness({ start = [] as string[], base = false }) {
 const cardNames = () => kingdomCards().map(cardName);
 const setChip = (name: string) => within(kingdomGroup('Sets')).getByRole('button', { name });
 const click = (el: HTMLElement) => fireEvent.click(el);
+/** The pictures that say this: by label, as a role query names every picture on every card. */
+const pictures = (says: string) => screen.queryAllByLabelText(says);
 const chosen = () => kingdomCards().filter((b) => b.getAttribute('aria-pressed') === 'true').length;
 
 // jsdom draws nothing, so a range has no size; the long description fits its sentences to it.
@@ -22,6 +24,13 @@ beforeAll(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('Kingdom picker', () => {
+  it("is the base game alone, with no sets to choose between, outside Intrigue's page", () => {
+    render(<KingdomPicker picked={['Cellar', 'Mill']} onChange={() => {}} />);
+    expect(screen.queryByRole('group', { name: 'Sets' })).toBeNull();
+    expect(kingdomCards()).toHaveLength(26);
+    expect(chosen()).toBe(1);
+  });
+
   it('lists all 52 cards from A to Z, with none picked', () => {
     render(<Harness />);
     const names = cardNames();
@@ -185,8 +194,8 @@ describe('Kingdom picker', () => {
 
   it('moves into an opened menu on the chosen row, and along it with the arrows', () => {
     render(<Harness />);
-    click(screen.getByRole('button', { name: 'Sort' }));
-    const rows = within(screen.getByRole('menu', { name: 'Sort by' })).getAllByRole('menuitemradio');
+    click(choice('Sort'));
+    const rows = within(choices().getByRole('menu', { name: 'Sort by' })).getAllByRole('menuitemradio');
     expect(rows[0]).toHaveFocus();
     fireEvent.keyDown(rows[0], { key: 'ArrowDown' });
     expect(rows[1]).toHaveFocus();
@@ -220,14 +229,14 @@ describe('Kingdom picker', () => {
     expect(choices().queryByRole('menu')).not.toBeInTheDocument();
   });
 
-  it('shows the icons with their words, the icons alone, or the words alone', () => {
+  const words = 'Draw until you have 7 cards';
+  const view = (name: string) => {
+    click(choice('View'));
+    click(choices().getByRole('menuitemradio', { name }));
+  };
+
+  it('says in the View menu what is showing, and shuts it when one is picked', () => {
     render(<Harness base />);
-    const words = 'Draw until you have 7 cards';
-    const view = (name: string) => {
-      click(choice('View'));
-      click(choices().getByRole('menuitemradio', { name }));
-    };
-    // The menu says which is showing, and shuts when one is picked.
     click(choice('View'));
     const menu = choices().getByRole('menu', { name: 'Show cards as' });
     expect(
@@ -241,9 +250,6 @@ describe('Kingdom picker', () => {
     ]);
     click(within(menu).getByRole('menuitemradio', { name: 'Icons + descriptions' }));
     expect(choices().queryByRole('menu')).not.toBeInTheDocument();
-    // It opens on the icons with their words.
-    expect(screen.getByText(words)).toBeInTheDocument();
-    expect(screen.getAllByRole('img', { name: words })).not.toHaveLength(0);
     view('Icons');
     expect(choice('View')).toBeInTheDocument();
     click(choice('View'));
@@ -255,17 +261,24 @@ describe('Kingdom picker', () => {
     expect(other).not.toBeChecked();
     expect(other).not.toHaveClass('bg-blue-bg');
     expect(other.querySelector('svg')).toBeNull();
-    click(choices().getByRole('menuitemradio', { name: 'Icons' }));
+  });
+
+  it('shows the icons with their words, the icons alone, or the words alone', () => {
+    render(<Harness base />);
+    // It opens on the icons with their words.
+    expect(screen.getByText(words)).toBeInTheDocument();
+    expect(pictures(words)).not.toHaveLength(0);
+    view('Icons');
     expect(screen.queryByText(words)).not.toBeInTheDocument();
-    expect(screen.getAllByRole('img', { name: words })).not.toHaveLength(0);
+    expect(pictures(words)).not.toHaveLength(0);
     view('Descriptions');
     expect(screen.getByText(words)).toBeInTheDocument();
-    expect(screen.queryByRole('img', { name: words })).not.toBeInTheDocument();
+    expect(pictures(words)).toHaveLength(0);
     // A card's note stays with its words.
     expect(kingdomCard('Harbinger')).toHaveTextContent('May put a discard on your deck');
     view('Icons + descriptions');
     expect(screen.getByText(words)).toBeInTheDocument();
-    expect(screen.getAllByRole('img', { name: words })).not.toHaveLength(0);
+    expect(pictures(words)).not.toHaveLength(0);
   });
 
   it("names a card's pills and marks an Attack and a cost", () => {
@@ -278,31 +291,24 @@ describe('Kingdom picker', () => {
     // A note's word drawn as an icon stays for a screen reader.
     expect(within(kingdomCard('Courtyard')).getByText('card', { selector: '.sr-only' })).toBeInTheDocument();
   });
-
-  it("is the base game alone, with no sets to choose between, outside Intrigue's page", () => {
-    render(<KingdomPicker picked={['Cellar', 'Mill']} onChange={() => {}} />);
-    expect(screen.queryByRole('group', { name: 'Sets' })).toBeNull();
-    expect(kingdomCards()).toHaveLength(26);
-    expect(chosen()).toBe(1);
-  });
 });
 
 describe('Kingdom menus from the keyboard', () => {
   it('opens on the chosen row, or the first where a menu chooses nothing', () => {
-    render(<Harness />);
-    click(screen.getByRole('button', { name: 'Sort' }));
-    click(screen.getByRole('menuitemradio', { name: 'Cost, low to high' }));
-    click(screen.getByRole('button', { name: 'Sort' }));
-    expect(screen.getByRole('menuitemradio', { name: 'Cost, low to high' })).toHaveFocus();
-    click(screen.getByRole('button', { name: 'Sort' }));
-    click(screen.getByRole('button', { name: 'Deal 10' }));
-    expect(screen.getAllByRole('menuitem')[0]).toHaveFocus();
+    render(<Harness base />);
+    click(choice('Sort'));
+    click(choices().getByRole('menuitemradio', { name: 'Cost, low to high' }));
+    click(choice('Sort'));
+    expect(choices().getByRole('menuitemradio', { name: 'Cost, low to high' })).toHaveFocus();
+    click(choice('Sort'));
+    click(choice('Deal 10'));
+    expect(choices().getAllByRole('menuitem')[0]).toHaveFocus();
   });
 
   it('takes the arrow keys, and leaves every other key alone', () => {
-    render(<Harness />);
-    click(screen.getByRole('button', { name: 'Sort' }));
-    const rows = screen.getAllByRole('menuitemradio');
+    render(<Harness base />);
+    click(choice('Sort'));
+    const rows = choices().getAllByRole('menuitemradio');
     expect(fireEvent.keyDown(rows[0], { key: 'a' })).toBe(true);
     expect(rows[0]).toHaveFocus();
     expect(fireEvent.keyDown(rows[0], { key: 'ArrowDown' })).toBe(false);

@@ -1,3 +1,4 @@
+import { buttonIn, press } from './helpers/buttons';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, within, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -11,9 +12,11 @@ import { useFilter } from '../context/useFilter';
 import { FEW_WISHES, WISHLIST, answerWith, fewWishesAnswer, gamesAnswer, suggested } from './helpers/wishlist';
 import { collapseFamilies } from '../utils/wishFamilies';
 
-/** What the list shows of these wishes: a family is one entry. */
+/** What the list shows of a wishlist: a family is one entry. */
+const EVERY_ENTRY = collapseFamilies(WISHLIST, WISHLIST);
 const ENTRIES = collapseFamilies(FEW_WISHES, FEW_WISHES).items;
 import { WISHLIST_TYPES, WISHLIST_TYPE_ORDER } from '../data/keywords';
+import { shares } from './helpers/shares';
 import { textCounts } from './helpers/textCounts';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { operations, stubGraphql } from './helpers/graphqlFetch';
@@ -84,44 +87,11 @@ describe('Wishlist', () => {
     vi.restoreAllMocks();
   });
 
-  it('says a vote failed inside the open pop-up, where the keyboard can reach Try again', async () => {
-    let up = false;
-    stubGraphql({
-      Games: () => answerWith([], ['lost-cities', 'splendor']),
-      PendingSuggestions: () => ({ pendingSuggestions: [] }),
-      WishlistVotes: ({ ids }) => ({
-        wishlistVotes: { counts: (ids as string[]).map((id) => ({ id, count: 0 })), myVotes: [] },
-      }),
-      Vote: () => {
-        if (!up) throw new Error('offline');
-        return { vote: { count: 1 } };
-      },
-    });
-    renderWishlist();
-    // Found by label and attribute: a role query over the whole page takes most of the time.
-    const [more] = await screen.findAllByLabelText(/^More about /);
-    const alerts = () => document.querySelectorAll('[role="alert"]');
-    fireEvent.click(more);
-    let dialog = screen.getByLabelText(/^About /);
-    const vote = () => within(dialog).getByRole('button', { name: /^Vote(d)? (·.* )?for / });
-    await waitFor(() => expect(vote()).toBeEnabled());
-    fireEvent.click(vote());
-    let notice = await within(dialog).findByRole('alert');
-    expect(notice).toHaveTextContent("That vote didn't save, so it was undone.");
-    expect(alerts()).toHaveLength(1);
-    // Closed, the list says it; opened again, the pop-up does.
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
-    // jsdom runs no transition: end it, or the close waits out its hang guard.
-    fireEvent.transitionEnd(dialog);
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
-    expect(screen.getByLabelText('Dismiss')).toBeInTheDocument();
-    fireEvent.click(more);
-    dialog = screen.getByLabelText(/^About /);
-    expect(alerts()).toHaveLength(1);
-    notice = within(dialog).getByRole('alert');
-    up = true;
-    fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(within(dialog).queryByRole('alert')).toBeNull());
+  it('shows no count and no entries while the games query is still out', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}));
+    renderWishlist(`/?c=want&q=${encodeURIComponent(FEW_WISHES[0].name)}`);
+    expect(screen.queryByText(/^\d+ games?$/)).not.toBeInTheDocument();
+    expect(screen.queryByText(FEW_WISHES[0].name)).not.toBeInTheDocument();
   });
 
   it("says the wishlist didn't load when the games query fails with nothing saved, and tries again", async () => {
@@ -147,23 +117,30 @@ describe('Wishlist', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('renders all wishlist items in the default list layout', async () => {
-    stubGraphql({
-      Games: () => gamesAnswer(),
-      WishlistVotes: () => ({ wishlistVotes: { counts: [], myVotes: [] } }),
-    });
-    renderWishlist();
-    await screen.findByText(WISHLIST[0].name);
-    for (const item of collapseFamilies(WISHLIST, WISHLIST).items) {
-      // Scoped to the item's rows, so lookups don't grow with the list.
-      const row = document.querySelector(`[data-item-id="${item.id}"]`) as HTMLElement;
-      const texts = textCounts(row);
-      expect(texts.get(item.name)).toBe(1);
-      // The full description is in the row's pop-up, which a tap opens.
-      const short = item.short ?? item.desc.split('. ')[0]!;
-      expect([...texts.keys()].filter((text) => text.includes(short))).not.toEqual([]);
-    }
-  });
+  it.each(shares(EVERY_ENTRY.items, 4))(
+    'renders each wish in the default list layout (part %i)',
+    async (_, entries) => {
+      stubGraphql({
+        Games: () => {
+          const { games } = gamesAnswer();
+          const ids = entries.flatMap((w) => (EVERY_ENTRY.pagesOf.get(w.id) ?? [w]).map((page) => page.id));
+          return { games: { ...games, wishlist: games.wishlist.filter((w) => ids.includes(w.id)) } };
+        },
+        WishlistVotes: () => ({ wishlistVotes: { counts: [], myVotes: [] } }),
+      });
+      renderWishlist();
+      await screen.findByText(entries[0]!.name);
+      for (const item of entries) {
+        // Scoped to the item's rows, so lookups don't grow with the list.
+        const row = document.querySelector(`[data-item-id="${item.id}"]`) as HTMLElement;
+        const texts = textCounts(row);
+        expect(texts.get(item.name)).toBe(1);
+        // The full description is in the row's pop-up, which a tap opens.
+        const short = item.short ?? item.desc.split('. ')[0]!;
+        expect([...texts.keys()].filter((text) => text.includes(short))).not.toEqual([]);
+      }
+    },
+  );
 
   it('shows vote counts next to each item', async () => {
     const counts = Object.fromEntries(FEW_WISHES.map((w, i) => [w.id, i + 1]));
@@ -422,6 +399,60 @@ describe('Wishlist', () => {
     expect(votes()[0].variables).toMatchObject({ itemId: FEW_WISHES[0].id, vote: 1 });
   });
 
+  describe('a vote that failed in a pop-up', () => {
+    const alerts = () => document.querySelectorAll('[role="alert"]');
+    const popup = () => screen.getByLabelText(/^About /);
+
+    /** The list with a wish's pop-up open and its vote failed; `up` lets the next vote through. */
+    async function failVote() {
+      const api = { up: false };
+      stubGraphql({
+        Games: () => answerWith([], ['lost-cities']),
+        PendingSuggestions: () => ({ pendingSuggestions: [] }),
+        WishlistVotes: ({ ids }) => ({
+          wishlistVotes: { counts: (ids as string[]).map((id) => ({ id, count: 0 })), myVotes: [] },
+        }),
+        Vote: () => {
+          if (!api.up) throw new Error('offline');
+          return { vote: { count: 1 } };
+        },
+      });
+      renderWishlist();
+      // Found by label and attribute: a role query over the whole page takes most of the time.
+      const [more] = await screen.findAllByLabelText(/^More about /);
+      fireEvent.click(more!);
+      const vote = () => buttonIn(popup(), /^Vote(d)? (·.* )?for /);
+      await waitFor(() => expect(vote()).toBeEnabled());
+      fireEvent.click(vote());
+      const notice = await within(popup()).findByRole('alert');
+      return { api, more: more!, notice };
+    }
+
+    it('says so inside it, where the keyboard can reach Try again', async () => {
+      const { api, notice } = await failVote();
+      expect(notice).toHaveTextContent("That vote didn't save, so it was undone.");
+      expect(alerts()).toHaveLength(1);
+      api.up = true;
+      press(notice, 'Try again');
+      await waitFor(() => expect(alerts()).toHaveLength(0));
+    });
+
+    it('says so in the list once it closes, and in it again once it opens', async () => {
+      const { api, more } = await failVote();
+      const dialog = popup();
+      press(dialog, 'Close');
+      // jsdom runs no transition: end it, or the close waits out its hang guard.
+      fireEvent.transitionEnd(dialog);
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+      expect(screen.getByLabelText('Dismiss')).toBeInTheDocument();
+      fireEvent.click(more);
+      expect(alerts()).toHaveLength(1);
+      api.up = true;
+      press(within(popup()).getByRole('alert'), 'Try again');
+      await waitFor(() => expect(alerts()).toHaveLength(0));
+    });
+  });
+
   it('renders approved friend suggestions in their own group in their own group', async () => {
     const fetchSpy = mockVotes({}, [], [{ id: 'sug-abc123', game: 'Root', name: 'Alex', note: 'Mean fun' }]);
     renderWishlist('/?c=want&s=group&v=grid');
@@ -434,13 +465,6 @@ describe('Wishlist', () => {
     const voteCall = () => operations(fetchSpy).find((o) => o.operationName === 'WishlistVotes');
     await waitFor(() => expect(voteCall()).toBeDefined());
     expect(voteCall()?.variables.ids).toContain('sug-abc123');
-  });
-
-  it('shows no count and no entries while the games query is still out', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}));
-    renderWishlist(`/?c=want&q=${encodeURIComponent(FEW_WISHES[0].name)}`);
-    expect(screen.queryByText(/^\d+ games?$/)).not.toBeInTheDocument();
-    expect(screen.queryByText(FEW_WISHES[0].name)).not.toBeInTheDocument();
   });
 
   it('hides itself and drops the anchor id when the collection is showing', async () => {
@@ -482,10 +506,10 @@ describe('Wishlist', () => {
       pending: [{ id: 'sug-p', game: 'Ark Nova', name: 'Sam', note: '' }],
     });
     renderWishlist('/?c=want', false, true);
-    expect(await screen.findByRole('region', { name: 'Owner tools' })).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Approve Ark Nova' })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Owner tools')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Approve Ark Nova')).toBeInTheDocument();
     // Each entry's pencil is on its box art; Remove is in the edit sheet.
-    expect(await screen.findByRole('button', { name: 'Edit Root' })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Edit Root')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove Root' })).not.toBeInTheDocument();
   });
 });

@@ -7,8 +7,9 @@ import { sortItems } from '../utils/filterGames';
 import { FilterProvider } from '../context/FilterContext';
 import { useFilter } from '../context/useFilter';
 import { GamesFixture } from './helpers/GamesFixture';
-import { FEW_GAMES, WEIGHED_GAMES as GAMES } from './helpers/wishlist';
+import { FEW_GAMES, THREE_GAMES, WEIGHED_GAMES as GAMES } from './helpers/wishlist';
 import { GROUPS } from '../data/keywords';
+import { shares } from './helpers/shares';
 import { textCounts } from './helpers/textCounts';
 
 /** The state the router's current history entry carries. */
@@ -28,10 +29,10 @@ function renderListView(games = GAMES) {
 }
 
 describe('ListView', () => {
-  it('renders all game names in a table', () => {
-    renderListView();
+  it.each(shares(GAMES, 4))('renders each game’s name in a table (part %i)', (_, games) => {
+    renderListView(games);
     const shown = textCounts();
-    expect(GAMES.filter((game) => shown.get(game.name) !== 1)).toEqual([]);
+    expect(games.filter((game) => shown.get(game.name) !== 1)).toEqual([]);
   });
 
   it('has a level (difficulty) column that sorts lightest first, then heaviest', () => {
@@ -54,10 +55,10 @@ describe('ListView', () => {
     expect(within(row).getByText('Difficulty: Medium')).toBeInTheDocument();
   });
 
-  it('puts no Rules link on a collapsed row: Rules lives in the open panel', () => {
-    renderListView();
+  it.each(shares(GAMES, 4))('puts no Rules link on a collapsed row (part %i): it is in the open panel', (_, games) => {
+    renderListView(games);
     const rows = Array.from(document.querySelectorAll<HTMLElement>('tr.game-row'));
-    expect(rows).toHaveLength(GAMES.length);
+    expect(rows).toHaveLength(games.length);
     for (const row of rows) {
       const links = [...row.querySelectorAll('a')];
       expect(links.filter((a) => /^Rules/.test(a.getAttribute('aria-label') ?? a.textContent))).toHaveLength(0);
@@ -66,9 +67,9 @@ describe('ListView', () => {
   });
 
   it('shows a dash in the difficulty cell of each game BoardGameGeek has not rated', () => {
-    renderListView();
     const unrated = GAMES.filter((g) => g.weight === undefined && !g.subgames?.some((s) => s.weight !== undefined));
     expect(unrated.length).toBeGreaterThan(0);
+    renderListView([...THREE_GAMES, ...unrated]);
     expect(screen.getAllByText('Not rated on BoardGameGeek')).toHaveLength(unrated.length);
     const rows = Array.from(document.querySelectorAll<HTMLElement>('tr.game-row'));
     for (const game of unrated) {
@@ -111,8 +112,8 @@ describe('ListView', () => {
   });
 
   it('toggling a row open and closed', () => {
-    renderListView(FEW_GAMES);
-    const firstGame = FEW_GAMES[0];
+    renderListView(THREE_GAMES);
+    const firstGame = THREE_GAMES[0];
     const row = screen.getByText(firstGame.name).closest('tr')!;
 
     // Click to open
@@ -211,12 +212,12 @@ function PlayersFilter() {
  * The list at `/` with rules and score pages, one FilterProvider as in App,
  * so links return.
  */
-function renderListRoutes(entries: string[] = ['/']) {
+function renderListRoutes(entries: string[] = ['/'], games = THREE_GAMES) {
   const router = createMemoryRouter(
     [
       {
         element: (
-          <GamesFixture games={FEW_GAMES}>
+          <GamesFixture games={games}>
             <FilterProvider>
               <Outlet />
             </FilterProvider>
@@ -289,7 +290,7 @@ describe('ListView open row through a round trip', () => {
   });
 
   it('lists each game once under its own group', async () => {
-    const router = renderListRoutes(['/?p=2&s=group']);
+    const router = renderListRoutes(['/?p=2&s=group'], FEW_GAMES);
     const rows = Array.from(document.querySelectorAll<HTMLElement>('tbody tr.game-row, tbody tr.list-group-row'));
     const names: string[] = [];
     let heading: string | null = null;
@@ -310,7 +311,7 @@ describe('ListView open row through a round trip', () => {
   });
 
   it('heads only the groups with a game showing', () => {
-    renderListRoutes(['/?q=pandemic&s=group']);
+    renderListRoutes(['/?q=pandemic&s=group'], FEW_GAMES);
     expect(document.querySelectorAll('tr.list-group-row')).toHaveLength(1);
   });
 

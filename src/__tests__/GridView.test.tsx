@@ -7,12 +7,13 @@ import { useFilter } from '../context/useFilter';
 import { SHELF } from './helpers/collection';
 import { FEW_GAMES } from './helpers/wishlist';
 import { CollectionFixture } from './helpers/GamesFixture';
+import { shares } from './helpers/shares';
 import { textCounts } from './helpers/textCounts';
 
-function renderGridView() {
+function renderGridView(collection = SHELF) {
   return render(
     <MemoryRouter>
-      <CollectionFixture>
+      <CollectionFixture collection={collection}>
         <FilterProvider>
           <GridView />
         </FilterProvider>
@@ -22,10 +23,10 @@ function renderGridView() {
 }
 
 describe('GridView', () => {
-  it('renders game cards for all games in a flat grid', () => {
-    renderGridView();
+  it.each(shares(SHELF, 4))('renders a game card for each game in a flat grid (part %i)', (_, games) => {
+    renderGridView(games);
     const shown = textCounts();
-    expect(SHELF.filter((game) => shown.get(game.name) !== 1)).toEqual([]);
+    expect(games.filter((game) => shown.get(game.name) !== 1)).toEqual([]);
     expect(document.querySelector('.games-grid')).toBeInTheDocument();
   });
 
