@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router';
 import RulesChatProvider, { HISTORY_SENT, AskAiPill as RulesChatToggle, RulesChatPanel } from '../components/RulesChat';
 import { FROM_LIST } from '../utils/fromList';
 import { renderRouted } from './routed';
+import { press } from './helpers/buttons';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 
 /** The variables the chat sent with its askRules subscription on a fetch call. */
@@ -73,14 +74,14 @@ function statusRegion(): HTMLElement {
 }
 
 function openPanel() {
-  fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
+  press(document, 'Ask AI');
 }
 
 function send(question: string) {
   fireEvent.change(screen.getByPlaceholderText('Ask a question'), {
     target: { value: question },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  press(document, 'Send');
 }
 
 afterEach(() => {

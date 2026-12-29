@@ -7,6 +7,7 @@ import { AuthContext } from '../context/authContextValue';
 import { PlayLogContext } from '../context/playLogValue';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF } from './helpers/collection';
+import { press } from './helpers/buttons';
 import { fakeLog, savedPlayers } from './helpers/padLog';
 import { fill, showResults } from './helpers/scoreSheet';
 import { startPad } from './helpers/startPad';
@@ -59,9 +60,9 @@ function renderPage(
 /** The ids of each play `log` saved, in order. */
 const savedIds = () => log.log.mock.calls.map(([play]) => play.id);
 
-const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const click = (name: string | RegExp) => press(document, name);
 const type = (name: string | RegExp, value: string) =>
-  fireEvent.change(screen.getByRole('spinbutton', { name }), { target: { value } });
+  fireEvent.change(screen.getByLabelText(name, { selector: 'input' }), { target: { value } });
 const typeNames = (names: string[]) =>
   names.forEach((n, i) => fireEvent.change(screen.getByLabelText(`Player ${i + 1} name`), { target: { value: n } }));
 
@@ -96,19 +97,15 @@ describe('who the score page saves for', () => {
   });
 
   it('saves nothing for a game not in the collection', () => {
-    renderPage('/score/ticket-to-ride', {
-      shelf: SHELF.filter((g) => g.slug !== 'ticket-to-ride'),
-    });
-    fill('3-train routes', '1');
-    showResults();
+    heartsOver();
+    renderPage('/score/card-deck/hearts', { shelf: SHELF.filter((g) => g.slug === 'azul') });
     expect(screen.getByRole('status')).toBeInTheDocument();
     expect(log.log).not.toHaveBeenCalled();
   });
 
   it('saves a game in the collection, however few it holds', () => {
-    renderPage('/score/ticket-to-ride', { shelf: SHELF.filter((g) => g.slug === 'ticket-to-ride') });
-    fill('3-train routes', '1');
-    showResults();
+    heartsOver();
+    renderPage('/score/card-deck/hearts', { shelf: SHELF.filter((g) => g.slug === 'card-deck') });
     expect(log.log).toHaveBeenCalledTimes(1);
   });
 
@@ -126,12 +123,11 @@ describe('who the score page saves for', () => {
     renderPage('/score/card-deck/hearts');
     click('New game');
     click('Start');
-    for (let i = 0; i < 4; i++) {
-      type('Ana', '26');
-      type('Ben', '0');
-      type('Cy', '0');
-      click(`Add hand ${i + 1}`);
-    }
+    // One hand of 104 ends it, as four of 26 would.
+    type('Ana', '104');
+    type('Ben', '0');
+    type('Cy', '0');
+    click('Add hand 1');
     expect(log.log).toHaveBeenCalledTimes(2);
     expect(log.log.mock.calls[1][0].id).not.toBe(log.log.mock.calls[0][0].id);
   });

@@ -127,20 +127,23 @@ describe('the sheet', () => {
     fill('Plain points', '7', 'Ana');
     fill('Under', '-3', 'Ana');
     fill('Few', '2', 'Ana');
+    expect(square('Few', 'Ana')).toHaveAccessibleName('4, Few, Ana');
+    expect(['Plain points', 'Under', 'Few'].map((r) => cells(r)[0])).toEqual(['7', '−3', '4']);
+  });
+
+  it('shows the points of tickets, a bonus, a held row and a deck', () => {
+    render(<Sheet />);
     fill('Tickets', '9-4', 'Ana');
     fill('Bonus', '+10', 'Ana');
     fill('Road', '+4', 'Ana');
     fill('Deck', '40', 'Ana');
-    expect(square('Few', 'Ana')).toHaveAccessibleName('4, Few, Ana');
-    expect(['Plain points', 'Under', 'Few', 'Tickets', 'Bonus', 'Road', 'Deck'].map((r) => cells(r)[0])).toEqual([
-      '7',
-      '−3',
-      '4',
-      '5',
-      '10',
-      '4',
-      '40',
-    ]);
+    expect(['Tickets', 'Bonus', 'Road', 'Deck'].map((r) => cells(r)[0])).toEqual(['5', '10', '4', '40']);
+  });
+
+  it('moves the row one player holds from square to square', () => {
+    render(<Sheet />);
+    fill('Road', '+4', 'Ana');
+    expect(cells('Road')).toEqual(['4', '']);
     fill('Road', '+4', 'Ben');
     expect(cells('Road')).toEqual(['', '4']);
     fill('Road', '0', 'Ben');

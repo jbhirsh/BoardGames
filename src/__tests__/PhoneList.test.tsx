@@ -7,6 +7,7 @@ import PhoneListView from '../components/PhoneListView';
 import WishLine from '../components/WishLine';
 import WishlistPhoneListView from '../components/WishlistPhoneListView';
 import { FilterProvider } from '../context/FilterContext';
+import { buttonIn } from './helpers/buttons';
 import { THREE_GAMES, FEW_WISHES, WISHLIST } from './helpers/wishlist';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { WISHLIST_TYPES } from '../data/keywords';
@@ -56,7 +57,7 @@ describe('PhoneListView', () => {
   it('opens one line at a time in a pop-up with the write-up, dots for its add-ons and Play, and a tag there is only a label', () => {
     stubMatchMedia(true); // reduced motion: the pop-up closes at once
     renderGames();
-    fireEvent.click(screen.getByRole('button', { name: 'More about Catan' }));
+    fireEvent.click(buttonIn(document, 'More about Catan'));
     const catan = screen.getByRole('heading', { level: 3, name: 'Catan' }).closest('li')!;
     expect(catan).toHaveClass('open');
     const popup = screen.getByRole('dialog', { name: 'About Catan' });
@@ -66,9 +67,9 @@ describe('PhoneListView', () => {
     expect(within(popup).queryByRole('button', { name: /Abstract|Strategy/ })).toBeNull();
 
     fireEvent.click(within(popup).getByRole('button', { name: 'Close' }));
-    fireEvent.click(screen.getByRole('button', { name: 'More about Azul' }));
+    fireEvent.click(buttonIn(document, 'More about Azul'));
     expect(catan).not.toHaveClass('open');
-    expect(screen.getByRole('button', { name: 'More about Azul' })).toHaveAttribute('aria-expanded', 'true');
+    expect(buttonIn(document, 'More about Azul')).toHaveAttribute('aria-expanded', 'true');
   });
 
   it("groups lines under the grid's headings, and says when nothing fits", () => {

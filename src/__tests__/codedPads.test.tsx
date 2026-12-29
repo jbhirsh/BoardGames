@@ -56,8 +56,8 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('the pad an address puts up', () => {
   it.each([
-    ['/score/7-wonders', SEVEN_WONDERS.fields.length, ['Player 1 0', 'Player 2 0']],
     ['/score/arkham-horror-remastered', ARKHAM.fields.length, ['Team score 0']],
+    ['/score/7-wonders', SEVEN_WONDERS.fields.length, ['Player 1 0', 'Player 2 0']],
   ])('%s', (at, rows, columns) => {
     show(at);
     expect(rowNames()).toHaveLength(rows);

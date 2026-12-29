@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within, act } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import FilterBar from '../components/FilterBar/FilterBar';
 import { FilterProvider } from '../context/FilterContext';
+import { buttonIn } from './helpers/buttons';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { WishlistFixture } from './helpers/WishlistFixture';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
@@ -25,7 +26,7 @@ function renderBar() {
     </MemoryRouter>,
   );
 }
-const pill = (name: string) => screen.getByRole('button', { name: (n) => n.startsWith(name) });
+const pill = (name: string) => buttonIn(document, (label) => label.startsWith(name));
 const sheet = () => screen.queryByRole('dialog', { name: 'Filters' });
 
 describe('the filter bar as the window narrows and widens', () => {
@@ -35,8 +36,8 @@ describe('the filter bar as the window narrows and widens', () => {
     fireEvent.click(pill('Time'));
     expect(pill('Time')).toHaveAttribute('aria-expanded', 'true');
     act(() => media.set(true));
-    expect(within(sheet()!).getByRole('button', { name: /^Time/ })).toHaveAttribute('aria-expanded', 'true');
-    expect(within(sheet()!).getByRole('button', { name: /^Sort/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(buttonIn(sheet()!, /^Time/)).toHaveAttribute('aria-expanded', 'true');
+    expect(buttonIn(sheet()!, /^Sort/)).toHaveAttribute('aria-expanded', 'false');
     act(() => media.set(false));
     expect(sheet()).toBeNull();
     expect(pill('Time')).toHaveAttribute('aria-expanded', 'false');
@@ -48,8 +49,8 @@ describe('the filter bar as the window narrows and widens', () => {
     renderBar();
     fireEvent.click(pill('Sort'));
     act(() => media.set(true));
-    expect(within(sheet()!).getByRole('button', { name: /^Sort/ })).toHaveAttribute('aria-expanded', 'true');
-    expect(within(sheet()!).getByRole('button', { name: /^Time/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(buttonIn(sheet()!, /^Sort/)).toHaveAttribute('aria-expanded', 'true');
+    expect(buttonIn(sheet()!, /^Time/)).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('opens the sheet for the Keywords menu with no menu open in it', () => {
@@ -58,8 +59,8 @@ describe('the filter bar as the window narrows and widens', () => {
     fireEvent.click(pill('Keywords'));
     act(() => media.set(true));
     expect(sheet()).not.toBeNull();
-    expect(within(sheet()!).getByRole('button', { name: /^Sort/ })).toHaveAttribute('aria-expanded', 'false');
-    expect(within(sheet()!).getByRole('button', { name: /^Time/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(buttonIn(sheet()!, /^Sort/)).toHaveAttribute('aria-expanded', 'false');
+    expect(buttonIn(sheet()!, /^Time/)).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('opens no sheet when nothing was open, and forgets what was open once it widens', () => {
@@ -71,7 +72,7 @@ describe('the filter bar as the window narrows and widens', () => {
     fireEvent.click(pill('Time'));
     act(() => media.set(true));
     expect(sheet()).not.toBeNull();
-    fireEvent.click(within(sheet()!).getByRole('button', { name: 'Close Filters' }));
+    fireEvent.click(buttonIn(sheet()!, 'Close Filters'));
     expect(sheet()).toBeNull();
     act(() => media.set(false));
     expect(pill('Time')).toHaveAttribute('aria-expanded', 'false');

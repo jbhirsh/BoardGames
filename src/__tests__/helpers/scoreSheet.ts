@@ -1,16 +1,17 @@
 import { fireEvent, screen, within } from '@testing-library/react';
+import { buttonIn, buttonsIn } from './buttons';
 
 // Reading and filling in the score sheet (ScoreTable) as a table does.
 
-export const sheet = () => screen.getByRole('table', { name: 'Scores by category' });
+export const sheet = () => screen.getByText('Scores by category', { selector: 'caption' }).closest('table')!;
 
 /** A player's square, by its row's full name. */
 export const square = (row: string, player = 'Player 1') =>
-  within(sheet()).getByRole('button', { name: (name) => name.endsWith(`, ${row}, ${player}`) });
+  buttonIn(sheet(), (label) => label.endsWith(`, ${row}, ${player}`));
 
 /** The open square's keys. */
 export const keys = () => screen.queryByTestId('score-keys')!;
-export const key = (name: string) => within(keys()).getByRole('button', { name });
+export const key = (name: string) => buttonIn(keys(), name);
 export const press = (...names: string[]) => names.forEach((name) => fireEvent.click(key(name)));
 
 const NAMED: Readonly<Record<string, string>> = { '+': 'Ticket made' };
@@ -19,8 +20,9 @@ const NAMED: Readonly<Record<string, string>> = { '+': 'Ticket made' };
 export function fill(row: string, text: string, player = 'Player 1') {
   const cell = square(row, player);
   if (cell.getAttribute('aria-pressed') !== 'true') fireEvent.click(cell);
-  const minus = within(keys()).queryByRole('button', { name: 'Ticket missed' }) ? 'Ticket missed' : 'Below zero';
-  if (within(keys()).queryByRole('button', { name: text })) press(text);
+  const has = (name: string) => buttonsIn(keys(), name).length > 0;
+  const minus = has('Ticket missed') ? 'Ticket missed' : 'Below zero';
+  if (has(text)) press(text);
   else press(...[...text].map((c) => (c === '-' ? minus : (NAMED[c] ?? c))));
 }
 
@@ -55,11 +57,9 @@ export const winners = () =>
 
 /** Closes the keys and asks for the result. */
 export function showResults() {
-  const open = within(sheet())
-    .getAllByRole('button')
-    .find((b) => b.getAttribute('aria-pressed') === 'true');
+  const open = sheet().querySelector('button[aria-pressed="true"]');
   if (open) fireEvent.click(open);
-  fireEvent.click(screen.getByRole('button', { name: 'See results' }));
+  fireEvent.click(screen.getByText('See results', { selector: 'button' }));
 }
 
 /** The headings the Scoring Rules card has its rules under. */

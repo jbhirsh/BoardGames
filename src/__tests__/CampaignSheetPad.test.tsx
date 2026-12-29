@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import CampaignSheetPad from '../components/CampaignSheetPad';
+import { press } from './helpers/buttons';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { freshCampaign, recordFloor, type Campaign } from '../utils/campaignSheet';
 
@@ -18,7 +19,9 @@ const mount = () =>
       </MemoryRouter>
     </CollectionFixture>,
   );
-const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const click = (name: string | RegExp) => press(document, name);
+/** Presses a button of the open sheet. */
+const pick = (name: string | RegExp) => press(dialog(), name);
 const put = (saved: unknown) => localStorage.setItem(KEY, JSON.stringify(saved));
 const saved = (): Campaign => JSON.parse(localStorage.getItem(KEY) ?? 'null') as Campaign;
 const clearFloors = (n: number, c = freshCampaign()) =>
@@ -62,9 +65,9 @@ describe('the campaign sheet', () => {
     mount();
     click(/^Party/);
     fireEvent.change(inDialog().getByLabelText('Party name'), { target: { value: 'Donut & Carl' } });
-    fireEvent.click(inDialog().getByRole('button', { name: 'Expert' }));
-    fireEvent.click(inDialog().getByRole('button', { name: '1 crawler' }));
-    fireEvent.click(inDialog().getByRole('button', { name: 'Princess Donut' }));
+    pick('Expert');
+    pick('1 crawler');
+    pick('Princess Donut');
     expect(saved()).toMatchObject({ name: 'Donut & Carl', difficulty: 2, two: false, solo: 1 });
     click('Done');
     expect(screen.getByText('Donut & Carl · Expert · 1 crawler')).toBeInTheDocument();
@@ -79,7 +82,7 @@ describe('the campaign sheet', () => {
       expect(inDialog().getByText('Smush')).toBeInTheDocument();
       expect(inDialog().getByText('Race and class come with the Floor 2 reward.')).toBeInTheDocument();
       expect(inDialog().getByRole('button', { name: /^Race/ })).toHaveAttribute('aria-disabled', 'true');
-      fireEvent.click(inDialog().getByRole('button', { name: /^Race/ }));
+      pick(/^Race/);
       expect(screen.queryByRole('dialog', { name: 'Race' })).not.toBeInTheDocument();
     });
 
@@ -90,13 +93,13 @@ describe('the campaign sheet', () => {
       click(/^Carl/);
       expect(inDialog().getByText('Set by your race card. 10, 2 and 3 until you choose one.')).toBeInTheDocument();
       click(/^Race/);
-      fireEvent.click(inDialog().getByRole('button', { name: /^Cat: 4 health, 5 mana, 5 gold/ }));
-      fireEvent.click(inDialog().getByRole('button', { name: 'Done' }));
+      pick(/^Cat: 4 health, 5 mana, 5 gold/);
+      pick('Done');
       expect(inDialog().getByText('Set by the Cat card.')).toBeInTheDocument();
       click(/^Class/);
-      fireEvent.click(inDialog().getByRole('button', { name: /^Legatus/ }));
-      fireEvent.click(inDialog().getByRole('button', { name: 'Done' }));
-      fireEvent.click(inDialog().getByRole('button', { name: 'Done' }));
+      pick(/^Legatus/);
+      pick('Done');
+      pick('Done');
       expect(screen.getByRole('button', { name: /^Carl/ })).toHaveTextContent('Cat Legatus');
       expect(saved().crawlers[0]).toEqual({ race: 0, cls: 5 });
     });
@@ -107,12 +110,12 @@ describe('the campaign sheet', () => {
       mount();
       click(/Floor 1\s*Record/);
       expect(inDialog().queryByRole('button', { name: /HI ZEV/ })).not.toBeInTheDocument();
-      fireEvent.click(inDialog().getByRole('button', { name: 'Yes' }));
-      fireEvent.click(inDialog().getByRole('button', { name: 'HI ZEV!, 1 XP' }));
-      fireEvent.click(inDialog().getByRole('button', { name: 'What Big Muscles You Have!, 2 XP' }));
-      fireEvent.click(inDialog().getByRole('button', { name: 'Medusadon, 2 XP' }));
+      pick('Yes');
+      pick('HI ZEV!, 1 XP');
+      pick('What Big Muscles You Have!, 2 XP');
+      pick('Medusadon, 2 XP');
       expect(inDialog().getByText('+5')).toBeInTheDocument();
-      fireEvent.click(inDialog().getByRole('button', { name: 'Save floor' }));
+      pick('Save floor');
       expect(screen.getByText('Floor 2 is next')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Floor 1\s*5/ })).toBeInTheDocument();
       expect(screen.getByText('Score so far').nextSibling).toHaveTextContent('5');
@@ -122,13 +125,13 @@ describe('the campaign sheet', () => {
     it('takes a defeat as 3 off, shows what it costs, and keeps the achievements but not the bosses', () => {
       mount();
       click(/Floor 1\s*Record/);
-      fireEvent.click(inDialog().getByRole('button', { name: 'No' }));
+      pick('No');
       expect(inDialog().getByText(/this costs 3 points/)).toBeInTheDocument();
       expect(inDialog().queryByRole('button', { name: /Medusadon/ })).not.toBeInTheDocument();
-      fireEvent.click(inDialog().getByRole('button', { name: 'HI ZEV!, 1 XP' }));
+      pick('HI ZEV!, 1 XP');
       expect(inDialog().getByText('1 defeat').nextSibling).toHaveTextContent('−3');
       expect(inDialog().getByText('This floor, net').nextSibling).toHaveTextContent('−2');
-      fireEvent.click(inDialog().getByRole('button', { name: 'Repeat Floor 1' }));
+      pick('Repeat Floor 1');
       expect(screen.getByText('Floor 1 is next')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Floor 1\s*Record\s*1 defeat/ })).toBeInTheDocument();
       expect(saved().floors[0]).toEqual({ done: false, defeats: 1, ticks: [2], bosses: [] });
@@ -139,7 +142,7 @@ describe('the campaign sheet', () => {
       put(recordFloor(freshCampaign(), 0, { cleared: false, ticks: [], bosses: [] }));
       mount();
       click(/Floor 1\s*Record/);
-      fireEvent.click(inDialog().getByRole('button', { name: 'No' }));
+      pick('No');
       expect(inDialog().getByText('1 defeat').nextSibling).toHaveTextContent('−3');
     });
 
@@ -150,15 +153,15 @@ describe('the campaign sheet', () => {
       const hi = inDialog().getByRole('button', { name: 'HI ZEV!, 1 XP' });
       expect(hi).toHaveAttribute('aria-pressed', 'true');
       expect(inDialog().getByRole('button', { name: 'Yes' })).toHaveAttribute('aria-disabled', 'true');
-      fireEvent.click(inDialog().getByRole('button', { name: 'Slam Down a Potion, 1 XP' }));
+      pick('Slam Down a Potion, 1 XP');
       expect(inDialog().getByRole('button', { name: 'Slam Down a Potion, 1 XP' })).toHaveAttribute(
         'aria-pressed',
         'false',
       );
       expect(inDialog().queryByRole('button', { name: 'Save floor' })).not.toBeInTheDocument();
-      fireEvent.click(inDialog().getByRole('button', { name: 'Edit this floor' }));
-      fireEvent.click(inDialog().getByRole('button', { name: 'Slam Down a Potion, 1 XP' }));
-      fireEvent.click(inDialog().getByRole('button', { name: 'Save floor' }));
+      pick('Edit this floor');
+      pick('Slam Down a Potion, 1 XP');
+      pick('Save floor');
       expect(saved().floors[0]).toEqual({ done: true, defeats: 0, ticks: [2, 3], bosses: [] });
     });
 
@@ -166,9 +169,9 @@ describe('the campaign sheet', () => {
       put(clearFloors(2));
       mount();
       click(/Floor 3\s*Record/);
-      fireEvent.click(inDialog().getByRole('button', { name: 'Yes' }));
+      pick('Yes');
       expect(inDialog().getByRole('region', { name: 'Quests' })).toBeInTheDocument();
-      fireEvent.click(inDialog().getByRole('button', { name: 'Save floor' }));
+      pick('Save floor');
       expect(screen.getByText('Campaign complete')).toBeInTheDocument();
       expect(screen.getByText('Final score').nextSibling).toHaveTextContent('5');
       expect(screen.queryByRole('button', { name: /Floor 4/ })).not.toBeInTheDocument();
@@ -186,16 +189,16 @@ describe('the campaign sheet', () => {
       rich();
       const spendable = () => inDialog().getByText('Spendable XP').nextSibling;
       expect(spendable()).toHaveTextContent('7');
-      fireEvent.click(inDialog().getByRole('button', { name: 'Remove a starting card, 5 XP' }));
+      pick('Remove a starting card, 5 XP');
       expect(spendable()).toHaveTextContent('2');
-      fireEvent.click(inDialog().getByRole('button', { name: 'Remove a starting card, 5 XP' }));
+      pick('Remove a starting card, 5 XP');
       expect(spendable()).toHaveTextContent('7');
     });
 
     it('keeps each crawler’s benefits apart', () => {
       rich();
-      fireEvent.click(inDialog().getByRole('button', { name: 'Master a level 1 card, 4 XP' }));
-      fireEvent.click(inDialog().getByRole('button', { name: 'Princess Donut' }));
+      pick('Master a level 1 card, 4 XP');
+      pick('Princess Donut');
       expect(inDialog().getByRole('button', { name: 'Master a level 1 card, 4 XP' })).toHaveAttribute(
         'aria-pressed',
         'false',
@@ -208,7 +211,7 @@ describe('the campaign sheet', () => {
 
     it('asks an upgrade’s gold cost, charges it plus the extra, and undoes the last one', () => {
       rich();
-      fireEvent.click(inDialog().getByRole('button', { name: '+ gold + 1 XP' }));
+      pick('+ gold + 1 XP');
       const asking = screen.getAllByRole('dialog').at(-1)!;
       expect(within(asking).getByText('Keep it for 3 XP', { exact: false })).toBeInTheDocument();
       fireEvent.click(within(asking).getByRole('button', { name: 'More gold cost' }));

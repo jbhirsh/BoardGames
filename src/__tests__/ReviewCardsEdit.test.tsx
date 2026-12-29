@@ -83,8 +83,8 @@ const part = (sheet: HTMLElement, name: string) => within(sheet).getByRole('regi
 const unfold = (sheet: HTMLElement, name: string) =>
   fireEvent.click(within(part(sheet, name)).getByRole('button', { name: (label: string) => label.startsWith(name) }));
 const edit = (kind = 'Setup') => {
-  if (kind === 'Setup') fireEvent.click(screen.getByRole('button', { name: 'Edit setup', hidden: true }));
-  else fireEvent.click(screen.getByRole('button', { name: 'Edit rules', hidden: true }));
+  if (kind === 'Setup') fireEvent.click(screen.getByLabelText('Edit setup'));
+  else fireEvent.click(screen.getByLabelText('Edit rules'));
 };
 const type = (name: string, text: string) =>
   fireEvent.change(screen.getByRole('textbox', { name }), { target: { value: text } });
@@ -104,6 +104,14 @@ describe('a swipe on the review', () => {
   beforeEach(() => stubMatchMedia(true));
   afterEach(() => vi.unstubAllGlobals());
 
+  it('leaves a sheet with nothing changed where the slide put it, and closes it', () => {
+    review();
+    const box = sheetBox();
+    swipeAway(box);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(box.style.transform).toBe('translateY(110%)');
+  });
+
   it('brings the sheet back when there are edits to ask about', () => {
     review();
     edit();
@@ -112,14 +120,6 @@ describe('a swipe on the review', () => {
     expect(screen.getByRole('dialog', { name: 'Discard your edits?' })).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     expect(document.querySelector<HTMLElement>('[role="dialog"]')!.style.transform).toBe('');
-  });
-
-  it('leaves a sheet with nothing changed where the slide put it, and closes it', () => {
-    review();
-    const box = sheetBox();
-    swipeAway(box);
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(box.style.transform).toBe('translateY(110%)');
   });
 });
 

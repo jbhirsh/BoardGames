@@ -6,6 +6,7 @@ import { AuthContext } from '../context/authContextValue';
 import { FilterProvider } from '../context/FilterContext';
 import { PlayLogContext, type PlayLog } from '../context/playLogValue';
 import type { Game } from '../data/types';
+import { press } from './helpers/buttons';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF } from './helpers/collection';
 import { operations, stubGraphql } from './helpers/graphqlFetch';
@@ -53,30 +54,40 @@ function popup(game: Game, admin: boolean, shown?: string) {
   );
 }
 
-describe('a game’s pop-up, for the owner', () => {
-  it('logs a play of the game from the calendar beside the ✕', async () => {
-    render(popup(AZUL, true));
-    fireEvent.click(screen.getByLabelText('Log a play of Azul', { selector: 'button' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Log a play of Azul' });
-    fireEvent.click(within(sheet).getByRole('button', { name: /^Who played/ }));
-    const players = screen.getByRole('dialog', { name: 'Who played' });
-    fireEvent.change(within(players).getAllByRole('textbox')[0], { target: { value: 'Jess' } });
-    fireEvent.click(within(players).getByRole('checkbox', { name: 'Jess' }));
-    fireEvent.click(within(players).getByRole('button', { name: 'Done' }));
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
-    expect((log.log as ReturnType<typeof fakeLog>['log']).mock.calls[0][0]).toMatchObject({
-      gameId: 'azul',
-      part: '',
-    });
-    expect(screen.queryByRole('dialog', { name: 'Log a play of Azul' })).toBeNull();
+describe('a game’s pop-up, for anyone else', () => {
+  it('has no Log a play, and asks the log nothing', async () => {
+    const spy = stubGraphql({});
+    render(popup(AZUL, false));
+    await act(async () => {});
+    expect(screen.queryByRole('button', { name: /^Log a play/ })).toBeNull();
+    expect(operations(spy)).toEqual([]);
   });
+});
 
+describe('a game’s pop-up, for the owner', () => {
   it('logs the game inside a box that the pop-up is turned to', async () => {
     render(popup(DECK, true, 'Hearts'));
     fireEvent.click(screen.getByRole('button', { name: 'Log a play of Hearts' }));
     expect(await screen.findByRole('dialog', { name: 'Log a play of Hearts' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close Log a play' }));
     expect(screen.queryByRole('dialog', { name: 'Log a play of Hearts' })).toBeNull();
+  });
+
+  it('logs a play of the game from the calendar beside the ✕', async () => {
+    render(popup(AZUL, true));
+    fireEvent.click(screen.getByLabelText('Log a play of Azul', { selector: 'button' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Log a play of Azul' });
+    press(sheet, /^Who played/);
+    const players = screen.getByRole('dialog', { name: 'Who played' });
+    fireEvent.change(within(players).getAllByRole('textbox')[0], { target: { value: 'Jess' } });
+    fireEvent.click(within(players).getByRole('checkbox', { name: 'Jess' }));
+    press(players, 'Done');
+    press(sheet, 'Save');
+    expect((log.log as ReturnType<typeof fakeLog>['log']).mock.calls[0][0]).toMatchObject({
+      gameId: 'azul',
+      part: '',
+    });
+    expect(screen.queryByRole('dialog', { name: 'Log a play of Azul' })).toBeNull();
   });
 
   it.each([
@@ -97,15 +108,5 @@ describe('a game’s pop-up, for the owner', () => {
     expect(within(picker).queryByRole('button', { name: DECK.name })).toBeNull();
     fireEvent.click(within(picker).getByRole('button', { name: 'Hearts' }));
     expect(screen.getByRole('dialog', { name: 'Log a play of Hearts' })).toBeInTheDocument();
-  });
-});
-
-describe('a game’s pop-up, for anyone else', () => {
-  it('has no Log a play, and asks the log nothing', async () => {
-    const spy = stubGraphql({});
-    render(popup(AZUL, false));
-    await act(async () => {});
-    expect(screen.queryByRole('button', { name: /^Log a play/ })).toBeNull();
-    expect(operations(spy)).toEqual([]);
   });
 });

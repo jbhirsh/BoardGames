@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 
 /** Presses Start when the pad is asking for names first; a game already in play has none to press. */
 export function startPad() {
-  const button = screen.queryByRole('button', { name: 'Start' });
+  const button = screen.queryByText('Start', { selector: 'button' });
   if (button) fireEvent.click(button);
 }
 

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import LivePad from '../components/LivePad';
 import { CATAN, CATAN_CITIES_AND_KNIGHTS, type LiveSpec } from '../data/pads';
+import { press as pressIn } from './helpers/buttons';
 
 // LivePad (Catan's): the seats' colours, pieces, awards, Undo, the dice log and the winner.
 
@@ -26,8 +27,7 @@ const show = (spec: LiveSpec = CATAN, start = true) => {
   if (start && button) fireEvent.click(button);
   return view;
 };
-const press = (name: string | RegExp | ((label: string) => boolean)) =>
-  fireEvent.click(screen.getByRole('button', { name }));
+const press = (name: string | RegExp | ((label: string) => boolean)) => pressIn(document, name);
 const players = () => within(screen.getByRole('list', { name: 'Players' })).getAllByRole('button');
 const rows = () => players().map((b) => b.textContent);
 const tray = (name = 'Player 1') => screen.getByRole('region', { name: `${name}’s points` });
@@ -35,9 +35,7 @@ const adds =
   (one: string, name = 'Player 1') =>
   (label: string) =>
     label.endsWith(`Add a ${one} for ${name}`);
-// The chosen player's own buttons, looked for in their tray: a name for every button on the pad takes longer.
-const add = (one: string, name = 'Player 1') =>
-  fireEvent.click(within(tray(name)).getByRole('button', { name: adds(one, name) }));
+const add = (one: string, name = 'Player 1') => pressIn(tray(name), adds(one, name));
 const award = (name: string) => press((label) => label.startsWith(name));
 const colours = () =>
   within(screen.getByRole('group', { name: 'Colours' }))
