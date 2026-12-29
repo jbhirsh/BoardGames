@@ -15,6 +15,8 @@ import { gqlError, operations, stubGraphql, type Handlers } from './helpers/grap
 import { loaded } from './helpers/loaded';
 // Loaded with the file, as the pencil's tests are not about its load.
 import '../components/EditGameSheet';
+import { buttonIn, press } from './helpers/buttons';
+import { waitForHook } from './helpers/waitForHook';
 
 // The poll page (#291): games, ticks, the first tick's name and errors.
 
@@ -49,10 +51,10 @@ function renderPage(over: Partial<React.ComponentProps<typeof CollectionFixture>
   );
 }
 
-const card = (name: string) => screen.getByRole('button', { name: `More about ${name}` }).closest('li')!;
-const gameNames = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+const card = (name: string) => buttonIn(document, `More about ${name}`).closest('li')!;
+const gameNames = () => [...document.querySelectorAll('h2')].map((h) => h.textContent);
 const addGame = () => screen.findByRole('button', { name: 'Add a game' });
-const tickOf = (name: string) => screen.getByRole('button', { name: (label) => label.startsWith(`Vote for ${name}`) });
+const tickOf = (name: string) => buttonIn(document, (label) => label.startsWith(`Vote for ${name}`));
 
 beforeEach(() => {
   localStorage.clear();
@@ -70,7 +72,7 @@ describe('the poll page', () => {
   it('shows its title, the games most voted first, and the leader', async () => {
     answers();
     renderPage();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Friday night' })).toBeInTheDocument();
+    expect(await screen.findByText('Friday night', { selector: 'h1' })).toBeInTheDocument();
     expect(gameNames()).toEqual([second.name, third.name, first.name]);
     expect(screen.getByRole('status')).toHaveTextContent(`${second.name} leads with 2 votes`);
     expect(screen.getByText('2 voted')).toBeInTheDocument();
@@ -80,8 +82,8 @@ describe('the poll page', () => {
   it("opens the collection's pop-up on a tap, with the game's tools and rules", async () => {
     answers();
     renderPage({ collection: WEIGHED_GAMES });
-    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
-    const more = within(card(first.name)).getByRole('button', { name: `More about ${first.name}` });
+    await screen.findByText('Friday night', { selector: 'h1' });
+    const more = buttonIn(card(first.name), `More about ${first.name}`);
     expect(more).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(more);
@@ -225,7 +227,7 @@ describe('the poll page', () => {
     expect(tickOf(third.name)).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(tickOf(first.name));
     await waitFor(() => expect(tickOf(first.name)).toHaveAttribute('aria-pressed', 'false'));
-    await waitFor(() => expect(operations(spy).filter((o) => o.operationName === 'SetBallot')).toHaveLength(2));
+    await waitForHook(() => expect(operations(spy).filter((o) => o.operationName === 'SetBallot')).toHaveLength(2));
     const writes = operations(spy).filter((o) => o.operationName === 'SetBallot');
     expect(writes[0].variables.picks).toEqual([first.slug, third.slug]);
     expect(writes[1].variables.picks).toEqual([third.slug]);
@@ -270,17 +272,17 @@ describe('the poll page', () => {
     await screen.findByRole('heading', { level: 1 });
     fireEvent.click(tickOf(first.name));
     fireEvent.change(await screen.findByLabelText(/first name/), { target: { value: 'Jordan' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Vote' }));
+    press(document, 'Vote');
     await waitFor(() => expect(tickOf(first.name)).toHaveAttribute('aria-pressed', 'true'));
     // A refetch begun now answers after the next write: it is the older, and is dropped.
     late = true;
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
     fireEvent.click(tickOf(second.name));
-    await waitFor(() => expect(operations(spy).filter((o) => o.operationName === 'SetBallot')).toHaveLength(2));
+    await waitForHook(() => expect(operations(spy).filter((o) => o.operationName === 'SetBallot')).toHaveLength(2));
     await waitFor(() => expect(tickOf(second.name)).toHaveAttribute('aria-pressed', 'true'));
     release();
-    await waitFor(() => expect(operations(spy).filter((o) => o.operationName === 'Poll')).toHaveLength(2));
+    await waitForHook(() => expect(operations(spy).filter((o) => o.operationName === 'Poll')).toHaveLength(2));
     expect(tickOf(second.name)).toHaveAttribute('aria-pressed', 'true');
     expect(tickOf(first.name)).toHaveAttribute('aria-pressed', 'true');
   });

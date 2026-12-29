@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import LivePad from '../components/LivePad';
 import { CATAN, CATAN_CITIES_AND_KNIGHTS, type LiveSpec } from '../data/pads';
-import { press as pressIn } from './helpers/buttons';
+import { press as pressIn, buttonsIn } from './helpers/buttons';
 
 // LivePad (Catan's): the seats' colours, pieces, awards, Undo, the dice log and the winner.
 
@@ -28,9 +28,9 @@ const show = (spec: LiveSpec = CATAN, start = true) => {
   return view;
 };
 const press = (name: string | RegExp | ((label: string) => boolean)) => pressIn(document, name);
-const players = () => within(screen.getByRole('list', { name: 'Players' })).getAllByRole('button');
+const players = () => within(screen.getByLabelText('Players', { selector: 'ul, ol' })).getAllByRole('button');
 const rows = () => players().map((b) => b.textContent);
-const tray = (name = 'Player 1') => screen.getByRole('region', { name: `${name}’s points` });
+const tray = (name = 'Player 1') => screen.getByLabelText(`${name}’s points`, { selector: 'section' });
 const adds =
   (one: string, name = 'Player 1') =>
   (label: string) =>
@@ -38,7 +38,7 @@ const adds =
 const add = (one: string, name = 'Player 1') => pressIn(tray(name), adds(one, name));
 const award = (name: string) => press((label) => label.startsWith(name));
 const colours = () =>
-  within(screen.getByRole('group', { name: 'Colours' }))
+  within(screen.getByLabelText('Colours', { selector: '[role="group"]' }))
     .getAllByRole('button')
     .map((b) => b.textContent);
 
@@ -46,23 +46,36 @@ describe('LivePad', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => vi.restoreAllMocks());
 
-  it('seats the players the game takes, each in a colour of their own', () => {
+  it('seats the players the game takes', () => {
     show(CATAN, false);
-    expect(screen.getByRole('heading', { name: 'Who’s settling?' })).toBeInTheDocument();
+    expect(screen.getByText('Who’s settling?', { selector: 'h1, h2, h3, h4' })).toBeInTheDocument();
     press(/Add player/i);
     expect(screen.getAllByRole('textbox')).toHaveLength(4);
-    expect(screen.queryByRole('button', { name: /Add player/i })).not.toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: /Remove/i })[0]);
-    fireEvent.change(screen.getAllByRole('textbox')[0], { target: { value: 'Jess' } });
-    expect(colours()[0]).toBe('JJessBlue, tap to change');
-    press((label) => label.includes('Jess'));
+    expect(buttonsIn(document, /Add player/i)).toEqual([]);
+    fireEvent.click(buttonsIn(document, /Remove/i)[0]!);
+    expect(screen.getAllByRole('textbox')).toHaveLength(3);
+    // Those left keep their colours.
     expect(colours()).toEqual([
-      'JJessOrange, tap to change',
-      'PPlayer 3Blue, tap to change',
+      'PPlayer 2Blue, tap to change',
+      'PPlayer 3Orange, tap to change',
       'PPlayer 4White, tap to change',
     ]);
     press('Start');
-    expect(rows()).toEqual(['JJess2', 'PPlayer 32', 'PPlayer 42']);
+    expect(rows()).toEqual(['PPlayer 22', 'PPlayer 32', 'PPlayer 42']);
+  });
+
+  it('gives each player a colour of their own', () => {
+    show(CATAN, false);
+    fireEvent.change(screen.getAllByRole('textbox')[0], { target: { value: 'Jess' } });
+    expect(colours()[0]).toBe('JJessRed, tap to change');
+    press((label) => label.includes('Jess'));
+    expect(colours()).toEqual([
+      'JJessBlue, tap to change',
+      'PPlayer 2Red, tap to change',
+      'PPlayer 3Orange, tap to change',
+    ]);
+    press('Start');
+    expect(rows()).toEqual(['JJess2', 'PPlayer 22', 'PPlayer 32']);
   });
 
   it('adds, upgrades and undoes for the chosen player', () => {
@@ -107,10 +120,10 @@ describe('LivePad', () => {
     award('Longest Road');
     award('Largest Army');
     for (let i = 0; i < 4; i++) add('card');
-    const result = screen.getByRole('region', { name: 'Result' });
+    const result = screen.getByLabelText('Result', { selector: 'section' });
     expect(result).toHaveTextContent('Player 1 rules the island');
     expect(result).toHaveTextContent('Crowned in red with 10 points, 8 clear of Player 2');
-    expect(screen.getByRole('list', { name: 'Standings' })).toHaveTextContent('4 cards, Road, Army');
+    expect(screen.getByLabelText('Standings', { selector: 'ul, ol' })).toHaveTextContent('4 cards, Road, Army');
     expect(screen.getByText('Number of the night: 8').parentElement).toHaveTextContent('Rolled once out of 1');
   });
 

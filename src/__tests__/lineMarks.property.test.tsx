@@ -14,8 +14,8 @@ const line = fc.array(piece, { maxLength: 14 }).map((parts) => parts.join(''));
 const letters = (text: string) => text.replace(/[^\p{L}]/gu, '');
 
 describe('any stored line', () => {
-  // 300 cases, in three tests so that each is quick.
-  it.each([1, 2, 3])('draws every word it holds, as text and never as its own HTML (%i)', async () => {
+  // 300 cases, in four tests so that each is quick.
+  it.each([1, 2, 3, 4])('draws every word it holds, as text and never as its own HTML (%i)', async () => {
     await fc.assert(
       fc.property(line, (text) => {
         const { container } = render(<LineText text={text} />);
@@ -23,7 +23,7 @@ describe('any stored line', () => {
         expect(letters(container.textContent)).toBe(letters(text.replaceAll('{pick}', 'Pick a player')));
         cleanup();
       }),
-      { numRuns: 100 },
+      { numRuns: 75 },
     );
   });
 

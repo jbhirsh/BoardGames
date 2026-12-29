@@ -88,7 +88,8 @@ describe('ScoreCalculatorPage', () => {
         this.tagName === 'SPAN' ? { top: 101, bottom: 113, height: 12 } : { top: 100, bottom: 117, height: 17 };
       return { ...rect, left: 0, right: 0, width: 0, x: 0, y: rect.top, toJSON: () => ({}) } as DOMRect;
     });
-    const { container } = renderPage();
+    // Any pad's boxes take the nudge: this one has the fewest.
+    const { container } = renderPage('/score/arkham-horror-remastered');
     expect(nudge(container)).toBe('1.5px');
   });
 

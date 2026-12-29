@@ -26,34 +26,34 @@ export function fill(row: string, text: string, player = 'Player 1') {
   else press(...[...text].map((c) => (c === '-' ? minus : (NAMED[c] ?? c))));
 }
 
-/** What a row's squares show, a player each; "" for an empty one. */
-export const cells = (row: string) =>
-  within(within(sheet()).getByRole('rowheader', { name: row }).closest('tr')!)
-    .getAllByRole('cell')
-    .map((c) => c.textContent);
+// The sheet's headings by their markup: a role query over the whole table is slow.
+const headings = (scope: 'row' | 'col') => [...sheet().querySelectorAll<HTMLElement>(`th[scope="${scope}"]`)];
+const labelOf = (h: HTMLElement) => h.getAttribute('aria-label') ?? h.textContent;
+
+/** What a row's squares show, a player each; "" for an empty one. Fails unless one row has that name. */
+export function cells(row: string) {
+  const [found, ...more] = headings('row').filter((h) => labelOf(h) === row);
+  if (!found || more.length) throw new Error(`Not one row "${row}", among: ${rowNames().join(' | ')}`);
+  return [...found.closest('tr')!.cells].slice(1).map((c) => c.textContent);
+}
 
 /** The rows' full names, down the sheet. */
-export const rowNames = () =>
-  within(sheet())
-    .getAllByRole('rowheader')
-    .map((h) => h.getAttribute('aria-label') ?? h.textContent);
+export const rowNames = () => headings('row').map(labelOf);
 
 /** Each player's column heading: name, then total. */
 export const heads = () =>
-  within(sheet())
-    .getAllByRole('columnheader')
-    .map((h) =>
-      [...h.querySelectorAll('[data-lint-input], [data-testid=player-total]')].map((s) => s.textContent).join(' '),
-    );
+  headings('col').map((h) =>
+    [...h.querySelectorAll('[data-lint-input], [data-testid=player-total]')].map((s) => s.textContent).join(' '),
+  );
 
 /** The totals alone. */
 export const totals = () => heads().map((h) => h.split(' ').at(-1));
 
 /** Whose columns carry the winner's crown. */
 export const winners = () =>
-  within(sheet())
-    .getAllByRole('columnheader')
-    .flatMap((h) => (h.querySelector('.text-crown') ? [h.querySelector('[data-lint-input]')!.textContent] : []));
+  headings('col').flatMap((h) =>
+    h.querySelector('.text-crown') ? [h.querySelector('[data-lint-input]')!.textContent] : [],
+  );
 
 /** Closes the keys and asks for the result. */
 export function showResults() {

@@ -3,9 +3,11 @@ import { render, screen, fireEvent, waitFor, within, act, isInaccessible } from 
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import App, { HomePage } from '../App';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
+import { shares } from './helpers/shares';
 import { textCounts } from './helpers/textCounts';
 import { operations, graphqlFetch } from './helpers/graphqlFetch';
 import { FEW_GAMES, answerWith, threeGamesAnswer } from './helpers/wishlist';
+import { buttonIn } from './helpers/buttons';
 import { waitForHook } from './helpers/waitForHook';
 import { stubResizeObserver } from './helpers/stubResizeObserver';
 import type { BeforeSendEvent } from '@vercel/analytics';
@@ -38,10 +40,10 @@ function renderApp(url = '/', games: () => unknown = threeGamesAnswer) {
 }
 
 /** The Own/Want buttons on show, of the two sets. By label: a role query reads the whole page. */
-const ownWant = () => {
+const ownWant = (name: string) => {
   const shown = screen.getAllByLabelText('Which games to show').filter((group) => !isInaccessible(group));
   expect(shown).toHaveLength(1);
-  return within(shown[0]!);
+  return buttonIn(shown[0]!, name);
 };
 
 describe('App', () => {
@@ -83,11 +85,11 @@ describe('App', () => {
     expect(await screen.findByText('2 games')).toBeInTheDocument();
   });
 
-  it('renders all game names in the list', async () => {
-    renderApp('/', () => answerWith(FEW_GAMES.map((g) => g.slug)));
-    await screen.findByText(FEW_GAMES[0]!.name);
+  it.each(shares(FEW_GAMES, 2))('renders all game names in the list (part %i)', async (_, games) => {
+    renderApp('/', () => answerWith(games.map((g) => g.slug)));
+    await screen.findByText(games[0]!.name);
     const shown = textCounts();
-    expect(FEW_GAMES.filter((game) => shown.get(game.name) !== 1)).toEqual([]);
+    expect(games.filter((game) => shown.get(game.name) !== 1)).toEqual([]);
   });
 
   it('shows only the owned games by default, and the wishlist in want mode', async () => {
@@ -108,34 +110,38 @@ describe('App', () => {
     expect(document.getElementById('collection')).toHaveClass('wishlist');
   });
 
-  it('the toggle switches between the two lists without refetching either', async () => {
-    renderApp('/', () => answerWith(['azul'], ['lost-cities']));
+  it.each([
+    ['Wishlist', '/'],
+    ['Collection', '/?c=want'],
+  ] as const)('the toggle switches to %s without refetching either list', async (to, from) => {
+    renderApp(from, () => answerWith(['azul'], ['lost-cities']));
     const fetchSpy = vi.mocked(globalThis.fetch);
+    const shows = (list: 'Collection' | 'Wishlist') => {
+      const [shown, hidden] = [screen.getByText(/Our Collection/), screen.getByText('Lost Cities')];
+      expect(list === 'Collection' ? shown : hidden).toBeVisible();
+      expect(list === 'Collection' ? hidden : shown).not.toBeVisible();
+    };
     // Both sections have loaded (the wishlist body mounts after suggestions).
-    expect(await screen.findByText('Lost Cities')).not.toBeVisible();
+    await screen.findByText('Lost Cities');
+    shows(to === 'Wishlist' ? 'Collection' : 'Wishlist');
     // An effect sends the votes request after the row is in the DOM. Wait, or
     // the baseline races it, looking like a toggle refetch.
     await waitForHook(() => expect(operations(fetchSpy).some((op) => op.operationName === 'WishlistVotes')).toBe(true));
     const requestsAfterLoad = fetchSpy.mock.calls.length;
 
-    fireEvent.click(ownWant().getByRole('button', { name: 'Wishlist' }));
-    expect(screen.getByText('Lost Cities')).toBeVisible();
-    expect(screen.getByText(/Our Collection/)).not.toBeVisible();
-    fireEvent.click(ownWant().getByRole('button', { name: 'Collection' }));
-    expect(screen.getByText(/Our Collection/)).toBeVisible();
-    expect(screen.getByText('Lost Cities')).not.toBeVisible();
-
+    fireEvent.click(ownWant(to));
+    shows(to);
     expect(fetchSpy.mock.calls.length).toBe(requestsAfterLoad);
   });
 
   it('toggling keeps the scroll position and hands focus to the twin control', async () => {
     const scrollTo = vi.fn();
     window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
-    renderApp();
+    renderApp('/', () => answerWith(['azul'], ['lost-cities']));
     await screen.findByText('Lost Cities');
     scrollTo.mockClear();
 
-    const wishlist = () => ownWant().getByRole('button', { name: 'Wishlist' });
+    const wishlist = () => ownWant('Wishlist');
     const wantInCollectionHeader = wishlist();
     wantInCollectionHeader.focus();
     fireEvent.click(wantInCollectionHeader);

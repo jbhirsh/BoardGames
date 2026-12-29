@@ -7,7 +7,7 @@ import DiceLog from '../components/DiceLog';
 import LivePad from '../components/LivePad';
 import { CATAN, CATAN_CITIES_AND_KNIGHTS } from '../data/pads';
 import { newGame, toggle, type LiveGame } from '../utils/livePad';
-import { press as pressIn } from './helpers/buttons';
+import { buttonIn, press as pressIn } from './helpers/buttons';
 import { fakeLog, savedPlayers, withPadLog } from './helpers/padLog';
 
 // What Catan's pad draws for each state: the rows, the tray, the dice log and the screen's resets.
@@ -48,7 +48,7 @@ describe("Catan's player rows", () => {
     render(
       <CatanPlayers spec={CATAN} game={game} names={NAMES} colors={[0, 1, 2]} chosen={chosen} onChoose={() => {}} />,
     );
-    return within(screen.getByRole('list', { name: 'Players' })).getAllByRole('button');
+    return within(screen.getByLabelText('Players', { selector: 'ul, ol' })).getAllByRole('button');
   };
 
   it('marks the chosen row alone', () => {
@@ -98,7 +98,7 @@ describe("Catan's tray", () => {
         undo={null}
       />,
     );
-  const add = (one: string) => screen.getByRole('button', { name: (label) => label.endsWith(`Add a ${one} for Ana`) });
+  const add = (one: string) => buttonIn(document, (label) => label.endsWith(`Add a ${one} for Ana`));
 
   it('draws each piece’s model, with a plus only where one can be had', () => {
     tray(cards(5, 0, 0));
@@ -145,7 +145,7 @@ describe("Catan's tray", () => {
 describe("Catan's dice log", () => {
   const onRolls = vi.fn<(rolls: number[]) => void>();
   const log = (rolls: number[]) => render(<DiceLog rolls={rolls} onRolls={onRolls} />);
-  const token = (n: number) => screen.getByRole('button', { name: `Rolled ${n}` });
+  const token = (n: number) => buttonIn(document, `Rolled ${n}`);
   const chart = () => screen.getByRole('img', { name: /Rolls so far/ });
   /** Each number's bar height and odds mark, as percentages. */
   const bars = () =>
@@ -239,7 +239,7 @@ describe("Catan's screen", () => {
       </MemoryRouter>,
     );
   const start = () => press('Start');
-  const players = () => within(screen.getByRole('list', { name: 'Players' })).getAllByRole('button');
+  const players = () => within(screen.getByLabelText('Players', { selector: 'ul, ol' })).getAllByRole('button');
   const win = () => {
     press(/^Longest Road/);
     press(/^Largest Army/);
@@ -299,7 +299,7 @@ describe("Catan's screen", () => {
     start();
     fireEvent.click(players()[1]);
     win();
-    expect(screen.getByRole('button', { name: 'Undo that point' })).toBeEnabled();
+    expect(buttonIn(document, 'Undo that point')).toBeEnabled();
     again();
     win();
     const saved = savedPlayers(log);

@@ -7,7 +7,7 @@ import PhoneListView from '../components/PhoneListView';
 import WishLine from '../components/WishLine';
 import WishlistPhoneListView from '../components/WishlistPhoneListView';
 import { FilterProvider } from '../context/FilterContext';
-import { buttonIn } from './helpers/buttons';
+import { buttonIn, press } from './helpers/buttons';
 import { THREE_GAMES, FEW_WISHES, WISHLIST } from './helpers/wishlist';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { WISHLIST_TYPES } from '../data/keywords';
@@ -54,19 +54,24 @@ describe('PhoneListView', () => {
     expect(line.querySelector('.card-kw')).toHaveTextContent('Abstract');
   });
 
-  it('opens one line at a time in a pop-up with the write-up, dots for its add-ons and Play, and a tag there is only a label', () => {
+  it('opens a line in a pop-up with the write-up, dots for its add-ons and Play, and a tag there is only a label', () => {
     stubMatchMedia(true); // reduced motion: the pop-up closes at once
     renderGames();
     fireEvent.click(buttonIn(document, 'More about Catan'));
-    const catan = screen.getByRole('heading', { level: 3, name: 'Catan' }).closest('li')!;
-    expect(catan).toHaveClass('open');
-    const popup = screen.getByRole('dialog', { name: 'About Catan' });
-    expect(within(popup).getByRole('group', { name: 'Versions' })).toBeInTheDocument();
+    const popup = screen.getByLabelText('About Catan', { selector: '[role="dialog"]' });
+    expect(within(popup).getByLabelText('Versions', { selector: '[role="group"]' })).toBeInTheDocument();
     expect(within(popup).queryByRole('link', { name: /Watch Catan tutorial/ })).not.toBeInTheDocument();
     expect(within(popup).getAllByRole('link', { name: 'Play Catan' })).toHaveLength(1);
     expect(within(popup).queryByRole('button', { name: /Abstract|Strategy/ })).toBeNull();
+  });
 
-    fireEvent.click(within(popup).getByRole('button', { name: 'Close' }));
+  it('opens one line at a time', () => {
+    stubMatchMedia(true); // reduced motion: the pop-up closes at once
+    renderGames();
+    fireEvent.click(buttonIn(document, 'More about Catan'));
+    const catan = screen.getByText('Catan', { selector: 'h3 *, h3' }).closest('li')!;
+    expect(catan).toHaveClass('open');
+    press(screen.getByLabelText('About Catan', { selector: '[role="dialog"]' }), 'Close');
     fireEvent.click(buttonIn(document, 'More about Azul'));
     expect(catan).not.toHaveClass('open');
     expect(buttonIn(document, 'More about Azul')).toHaveAttribute('aria-expanded', 'true');
@@ -200,7 +205,9 @@ describe('WishlistPhoneListView', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('puts each group under its heading, entries a level below, and opens one at a time', () => {
-    const groups = groupItems(FEW_WISHES, WISHLIST_TYPE_ORDER, (w) => w.type).slice(0, 2);
+    const groups = groupItems(FEW_WISHES, WISHLIST_TYPE_ORDER, (w) => w.type)
+      .slice(0, 2)
+      .map((g) => ({ ...g, items: g.items.slice(0, 2) }));
     renderWithFilter(
       <WishlistPhoneListView
         groups={groups}
@@ -215,11 +222,11 @@ describe('WishlistPhoneListView', () => {
     expect(screen.getByRole('heading', { level: 3, name: WISHLIST_TYPES[first.key!] })).toBeInTheDocument();
     const [a, b] = first.items;
     expect(screen.getByRole('heading', { level: 4, name: a.name })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: `More about ${a.name}` }));
-    fireEvent.click(screen.getByRole('button', { name: `More about ${b.name}` }));
-    expect(screen.getByRole('button', { name: `More about ${a.name}` })).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(screen.getByRole('button', { name: `More about ${b.name}` }));
-    expect(screen.getByRole('button', { name: `More about ${b.name}` })).toBeInTheDocument();
+    press(document, `More about ${a.name}`);
+    press(document, `More about ${b.name}`);
+    expect(buttonIn(document, `More about ${a.name}`)).toHaveAttribute('aria-expanded', 'false');
+    press(document, `More about ${b.name}`);
+    expect(buttonIn(document, `More about ${b.name}`)).toBeInTheDocument();
   });
 
   it('shows each entry its own votes, and none as no votes', () => {

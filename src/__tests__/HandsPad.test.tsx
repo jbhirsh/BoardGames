@@ -5,6 +5,7 @@ import HandsPad from '../components/HandsPad';
 import { TEAM_TEXT } from '../components/timerClasses';
 import { EUCHRE, SPADES } from './helpers/handCards';
 import { fakeLog, savedPlayers, withPadLog } from './helpers/padLog';
+import { buttonIn } from './helpers/buttons';
 
 // HandsPad (#575) for `hands` cards, with Euchre's and Spades' (as utils/handScore.ts is
 // tested).
@@ -30,11 +31,11 @@ const show = (rules = EUCHRE) => {
   if (rules.seats === null && start) fireEvent.click(start);
   return shown;
 };
-const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const press = (name: string | RegExp) => fireEvent.click(buttonIn(document, name));
 const type = (name: string | RegExp, value: string) =>
-  fireEvent.change(screen.getByRole('spinbutton', { name }), { target: { value } });
+  fireEvent.change(screen.getByLabelText(name, { selector: 'input' }), { target: { value } });
 const totals = () =>
-  within(screen.getByRole('list', { name: 'Standings' }))
+  within(screen.getByLabelText('Standings', { selector: 'ul, ol' }))
     .getAllByRole('listitem')
     .map((l) => l.textContent);
 
@@ -99,7 +100,7 @@ describe('Euchre, a game with no seats', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     press('New game');
     press('Start');
-    expect(screen.getByRole('heading', { name: 'Hand 1' })).toBeInTheDocument();
+    expect(screen.getByText('Hand 1', { selector: 'h1, h2, h3, h4' })).toBeInTheDocument();
   });
 
   it('takes the last hand back with Undo', () => {

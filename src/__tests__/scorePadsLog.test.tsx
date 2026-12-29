@@ -136,15 +136,15 @@ describe('who the score page saves for', () => {
 describe('New game on each kind of pad', () => {
   beforeEach(() => vi.spyOn(window, 'confirm').mockReturnValue(true));
 
-  it('Ticket to Ride starts a new play', () => {
-    const players = ['1', ''].map((route, id) => ({ id, name: `Player ${id + 1}`, values: { 'route-3': route } }));
-    localStorage.setItem('gameroom:score:pad:ticket-to-ride', JSON.stringify({ players, started: true }));
-    renderPage('/score/ticket-to-ride');
+  it('a score sheet starts a new play', () => {
+    const players = ['1', ''].map((sauce, id) => ({ id, name: `Player ${id + 1}`, values: { sauce } }));
+    localStorage.setItem('gameroom:score:pad:taco-vs-burrito', JSON.stringify({ players, started: true }));
+    renderPage('/score/taco-vs-burrito');
     showResults();
     expect(savedIds()).toHaveLength(1);
     click('New game');
     startPad();
-    fill('3-train routes', '1');
+    fill('Hot Sauce Bosses', '1');
     showResults();
     expect(new Set(savedIds()).size).toBe(2);
     expect(log.edit).not.toHaveBeenCalled();

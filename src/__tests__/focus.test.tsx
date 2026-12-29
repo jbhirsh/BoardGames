@@ -100,8 +100,8 @@ describe("the home page's focus targets", () => {
     marked(within(section).getByRole('button', { name: 'Wishlist' }), 'want-toggle');
   });
 
-  it("marks each row's landing spot, on a shelf of three", async () => {
-    const games = THREE_GAMES;
+  it("marks each row's landing spot, on a shelf of two", async () => {
+    const games = THREE_GAMES.slice(0, 2);
     vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(games.map((g) => g.slug)) }));
     renderHome('/');
     // Waits on the row's own id: a role query over the whole page, asked again and again, was slow.

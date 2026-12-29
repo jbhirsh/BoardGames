@@ -53,6 +53,12 @@ describe('a stored score sheet', () => {
     expect(cells('Unused food')).toEqual(['2', '']);
     expect(cells('Longest Road')).toEqual(['', '2']);
     expect(totals()).toEqual(['12', '2']);
+  });
+
+  it('is won by the most points where the card says so', () => {
+    show();
+    fill('Birds', '10');
+    fill('Birds', '2', 'Player 2');
     showResults();
     expect(winners()).toEqual(['Player 1']);
   });

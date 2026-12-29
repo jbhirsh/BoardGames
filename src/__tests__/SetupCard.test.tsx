@@ -71,9 +71,9 @@ const setupButton = () => {
   // By its words: naming every button on the page takes longer.
   const toggle = screen.queryByText('Rule Helper', { selector: 'button' });
   if (toggle) fireEvent.click(toggle);
-  return within(screen.getByRole('group', { name: 'Rule Helper' })).getByRole('button', { name: 'Setup' });
+  return buttonIn(screen.getByLabelText('Rule Helper', { selector: '[role="group"]' }), 'Setup');
 };
-const card = () => screen.getByRole('region', { name: /^Setup for / });
+const card = () => screen.getByLabelText(/^Setup for /, { selector: 'section' });
 const boxes = () => within(card()).getAllByRole('checkbox');
 
 describe('the setup card on the rules page', () => {
@@ -82,14 +82,22 @@ describe('the setup card on the rules page', () => {
     expect(screen.queryByRole('button', { name: 'Setup' })).toBeNull();
   });
 
-  it('shows the Setup tab, and the card with the filter’s count only once the Rule Helper is opened', () => {
+  it('shows the Setup tab only while the Rule Helper is open', () => {
     renderRules('/rules/exploding-kittens?p=4');
-    expect(screen.queryByRole('region', { name: /^Setup for / })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Rule Helper' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText(/^Setup for /, { selector: 'section' })).toBeNull();
+    expect(buttonIn(document, 'Rule Helper')).toHaveAttribute('aria-expanded', 'false');
 
     fireEvent.click(setupButton());
-    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toHaveAttribute('aria-expanded', 'true');
-    expect(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '4' })).toHaveAttribute(
+    expect(buttonIn(document, 'Close Rule Helper')).toHaveAttribute('aria-expanded', 'true');
+    expect(card()).toBeInTheDocument();
+    press(document, 'Close Rule Helper');
+    expect(screen.queryByLabelText(/^Setup for /, { selector: 'section' })).toBeNull();
+  });
+
+  it('sets up for the filter’s count', () => {
+    renderRules('/rules/exploding-kittens?p=4');
+    fireEvent.click(setupButton());
+    expect(buttonIn(screen.getByLabelText('Players', { selector: '[role="group"]' }), '4')).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -102,8 +110,6 @@ describe('the setup card on the rules page', () => {
       'Shuffle the deck facedown as the Draw Pile, with room for a discard pile.',
       'Pick a player to go first.',
     ]);
-    fireEvent.click(screen.getByRole('button', { name: 'Close Rule Helper' }));
-    expect(screen.queryByRole('region', { name: /^Setup for / })).toBeNull();
   });
 
   const switchTo = (name: string) => buttonIn(card(), name);
@@ -191,16 +197,18 @@ describe('the setup card on the rules page', () => {
     // A reload that kept no filter: the same count, with the tick where it was.
     cleanupAndRender('/rules/catan');
     fireEvent.click(setupButton());
-    expect(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '5' })).toHaveAttribute(
+    expect(buttonIn(screen.getByLabelText('Players', { selector: '[role="group"]' }), '5')).toHaveAttribute(
       'aria-pressed',
       'true',
     );
     expect(boxes()[0]).toHaveAttribute('aria-checked', 'true');
+  });
 
-    // The filter, when it has a count the card covers, wins over what was left.
-    cleanupAndRender('/rules/catan?p=4');
+  it('takes a count the filter has and the card covers over the one it was last used for', () => {
+    window.localStorage.setItem('gameroom:setup:catan:players', '5');
+    renderRules('/rules/catan?p=4');
     fireEvent.click(setupButton());
-    expect(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '4' })).toHaveAttribute(
+    expect(buttonIn(screen.getByLabelText('Players', { selector: '[role="group"]' }), '4')).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -543,7 +551,7 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
   const choose = () => buttonIn(card(), /^Choose Kingdom cards/);
 
   const finish = () => {
-    const sheet = screen.getByRole('dialog', { name: 'Kingdom cards' });
+    const sheet = screen.getByLabelText('Kingdom cards', { selector: '[role="dialog"]' });
     fireEvent.click(within(sheet).getByText('Done', { selector: 'button' }));
   };
   const ticked = () => within(card()).queryAllByRole('checkbox', { checked: true });

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import ScoreboardPad from '../components/ScoreboardPad';
 import type { CalculatorJson } from '../data/gameCards';
+import { buttonIn } from './helpers/buttons';
 
 // ScoreboardPad: starting player count, per-count targets and the hearts look.
 
@@ -49,10 +50,10 @@ const show = (rules: Partial<Board> = {}, seats = { min: 2, max: 3 }, startCount
       />
     </MemoryRouter>,
   );
-const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const press = (name: string | RegExp) => fireEvent.click(buttonIn(document, name));
 const saved = () => JSON.parse(localStorage.getItem(KEY)!) as { names: string[]; rounds: number[][]; started: boolean };
 const names = () => screen.getAllByRole('textbox').map((t) => (t as HTMLInputElement).value);
-const group = (who: string) => screen.getByRole('group', { name: (n) => n.startsWith(`${who} has`) });
+const group = (who: string) => screen.getByLabelText((n) => n.startsWith(`${who} has`), { selector: '[role="group"]' });
 const hearts = (who: string) => within(group(who)).getAllByRole('button');
 const filled = (who: string) => hearts(who).filter((b) => b.getAttribute('aria-pressed') === 'true').length;
 const tap = (who: string, n: number) => press(`Set ${who} to ${n} ${n === 1 ? 'token' : 'tokens'}`);
@@ -80,22 +81,16 @@ describe('the players a new game starts with', () => {
 describe('a target for each count of players', () => {
   const rules = { target: 99, targetByCount: [{ players: 3, target: 4 }] };
   it('ends the game for three players at their count’s target', () => {
+    const names = ['Player 1', 'Player 2', 'Player 3'];
+    localStorage.setItem(KEY, JSON.stringify({ names, rounds: [[3, 0, 0]], started: true }));
     show(rules, { min: 2, max: 4 }, 3);
-    press('Start');
-    for (const [n, v] of [
-      ['Player 1', '3'],
-      ['Player 2', '0'],
-      ['Player 3', '0'],
-    ] as const)
-      fireEvent.change(screen.getByRole('spinbutton', { name: n }), { target: { value: v } });
-    press('Add round 1');
     expect(screen.queryByRole('status')).toBeNull();
     for (const [n, v] of [
       ['Player 1', '1'],
       ['Player 2', '0'],
       ['Player 3', '0'],
     ] as const)
-      fireEvent.change(screen.getByRole('spinbutton', { name: n }), { target: { value: v } });
+      fireEvent.change(screen.getByLabelText(n, { selector: 'input' }), { target: { value: v } });
     press('Add round 2');
     expect(screen.getByRole('status')).toHaveTextContent('Player 1 wins.4 pts');
   });
@@ -111,8 +106,8 @@ describe('a target for each count of players', () => {
 
 describe('who wins', () => {
   const play = (a: string, b: string) => {
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Player 1' }), { target: { value: a } });
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Player 2' }), { target: { value: b } });
+    fireEvent.change(screen.getByLabelText('Player 1', { selector: 'input' }), { target: { value: a } });
+    fireEvent.change(screen.getByLabelText('Player 2', { selector: 'input' }), { target: { value: b } });
     press(/^Add round/);
   };
   it('names one winner with the total and its unit', () => {

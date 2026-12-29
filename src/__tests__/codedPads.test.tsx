@@ -7,6 +7,7 @@ import { CollectionFixture } from './helpers/GamesFixture';
 import { COLLECTION } from './helpers/collection';
 import { cells, fill, heads, keys, rowNames, sheet, showResults, square, totals, winners } from './helpers/scoreSheet';
 import { startPad } from './helpers/startPad';
+import { press, buttonsIn } from './helpers/buttons';
 
 // The score page of each game whose pad is written in code (data/pads.ts).
 
@@ -33,7 +34,7 @@ const show = (at: string, { start = true, collection = COLLECTION } = {}) => {
   if (start) startPad();
   return view;
 };
-const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const click = (name: string) => press(document, name);
 const pictures = () =>
   Object.fromEntries(
     within(sheet())
@@ -46,7 +47,7 @@ const pictures = () =>
 const pickKingdom = (...names: string[]) => localStorage.setItem(DEAL, JSON.stringify(names));
 const ruleLinks = () => {
   click('Scoring Rules');
-  return within(screen.getByRole('region', { name: 'Scoring rules' }))
+  return within(screen.getByLabelText('Scoring rules', { selector: 'section' }))
     .getAllByRole('link')
     .map((a) => a.getAttribute('href')!);
 };
@@ -193,9 +194,13 @@ describe('Ticket to Ride', () => {
   });
 
   it('breaks a tie on tickets completed, and says so', () => {
+    const players = [{ tickets: '4' }, { 'route-3': '1' }].map((values, id) => ({
+      id,
+      name: `Player ${id + 1}`,
+      values,
+    }));
+    localStorage.setItem('gameroom:score:pad:ticket-to-ride', JSON.stringify({ players, started: true }));
     show('/score/ticket-to-ride');
-    fill('Destination tickets', '4');
-    fill('3-train routes', '1', 'Player 2');
     showResults();
     expect(cells('Place')).toEqual(['1st', '2nd']);
     expect(
@@ -286,12 +291,15 @@ describe('Dominion', () => {
     ).toBeInTheDocument();
   });
 
-  it('clears the Kingdom with the scores on New game, which no other game does', () => {
+  it('keeps the Kingdom on another game’s New game', () => {
     pickKingdom('Mill');
-    const { unmount } = show('/score/7-wonders');
+    show('/score/7-wonders');
     click('New game');
     expect(localStorage.getItem(DEAL)).toBe('["Mill"]');
-    unmount();
+  });
+
+  it('clears the Kingdom with the scores on New game', () => {
+    pickKingdom('Mill');
     show('/score/dominion');
     click('New game');
     startPad();
@@ -300,21 +308,30 @@ describe('Dominion', () => {
 });
 
 describe('7 Wonders', () => {
-  it('goes below zero for Military alone, and works out the science sets', () => {
+  it('goes below zero for Military alone', () => {
     show('/score/7-wonders');
     fill('Military', '-6');
-    for (const symbol of ['Tablets', 'Compasses', 'Gears']) fill(symbol, '1');
     expect(cells('Military')[0]).toBe('−6');
-    expect(within(sheet()).getByRole('img', { name: '7, Science sets, Player 1, worked out' })).toBeInTheDocument();
-    expect(totals()[0]).toBe('4');
+    expect(totals()[0]).toBe('−6');
     fireEvent.click(square('Wonder'));
-    expect(screen.queryByRole('button', { name: 'Below zero' })).toBeNull();
+    expect(buttonsIn(document, 'Below zero')).toEqual([]);
+  });
+
+  it('works out the science sets', () => {
+    show('/score/7-wonders');
+    for (const symbol of ['Tablets', 'Compasses', 'Gears']) fill(symbol, '1');
+    expect(
+      within(sheet()).getByLabelText('7, Science sets, Player 1, worked out', { selector: '[role="img"]' }),
+    ).toBeInTheDocument();
+    expect(totals()[0]).toBe('10');
   });
 
   it('breaks a tie on coins, and says so', () => {
+    const players = ['3', '5'].map((coins, id) => ({ id, name: `Player ${id + 1}`, values: { coins } }));
+    localStorage.setItem('gameroom:score:pad:7-wonders', JSON.stringify({ players, started: true }));
     show('/score/7-wonders');
-    fill('Treasury', '3');
-    fill('Treasury', '5', 'Player 2');
+    // A point for every three.
+    expect(cells('Treasury')).toEqual(['1', '1']);
     showResults();
     expect(winners()).toEqual(['Player 2']);
     expect(

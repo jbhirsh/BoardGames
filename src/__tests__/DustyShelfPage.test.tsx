@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DustyShelfPage from '../components/DustyShelfPage';
 import type { ShownPlay } from '../utils/playLog';
 import { DEPTH } from '../utils/shelfLayout';
-import { buttonIn, buttonsIn } from './helpers/buttons';
+import { buttonIn, buttonsIn, press } from './helpers/buttons';
 import { SHELF } from './helpers/collection';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 import { ownerPage, playOf } from './helpers/ownerPage';
@@ -274,23 +274,23 @@ describe('the dusty shelf', () => {
 
   it('marks one box for tonight, through a change of order', async () => {
     stubPlays();
-    show();
-    await screen.findByText(/^8 games/);
+    show(GAMES.slice(0, 3));
+    await screen.findByText(/^3 games/);
     fireEvent.click(box('Azul'));
-    const tonight = screen.getByRole('button', { name: 'Play it tonight' });
+    const tonight = buttonIn(document, 'Play it tonight');
     expect(tonight).toHaveAttribute('aria-pressed', 'false');
     expect(tonight).toHaveClass('bg-blue-fill');
     expect(box('Azul').querySelector('.fill-blue-fill')).toBeNull();
     fireEvent.click(tonight);
-    expect(screen.getByRole('button', { name: 'On for tonight' })).toHaveAttribute('aria-pressed', 'true');
+    expect(buttonIn(document, 'On for tonight')).toHaveAttribute('aria-pressed', 'true');
     expect(box('Azul')).toHaveAccessibleName('Azul. Last played 1 month ago. On for tonight.');
     expect(box('Azul').querySelector('.fill-blue-fill')).not.toBeNull();
     expect(document.querySelectorAll('button .fill-blue-fill')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'A to Z' }));
+    press(document, 'A to Z');
     // The card closes as its box moves, but the mark stays.
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(box('Azul'));
-    fireEvent.click(screen.getByRole('button', { name: 'On for tonight' }));
+    press(document, 'On for tonight');
     expect(box('Azul')).toHaveAccessibleName('Azul. Last played 1 month ago.');
   });
 

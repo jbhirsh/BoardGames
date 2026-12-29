@@ -58,7 +58,7 @@ function renderRules(
   return { router, ...view };
 }
 
-const pop = () => screen.queryByRole('dialog', { name: 'How many are playing?' });
+const pop = () => screen.queryByLabelText('How many are playing?', { selector: '[role="dialog"]' });
 const saveCount = (key: string, players: number) =>
   localStorage.setItem(`gameroom:players:${key}`, JSON.stringify({ players, part: null }));
 
@@ -69,15 +69,36 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** The Card Deck holding two of its games. */
+const SMALL_DECK = SHELF.filter((g) => g.slug === 'card-deck').map((g) => ({
+  ...g,
+  subgames: g.subgames!.filter((s) => s.slug === 'golf' || s.slug === 'hearts'),
+}));
+
 const stateOf = (l: { state: unknown }) => l.state;
+
+// The smallest page comes first, as a file's first draw is several times slower.
+describe('RulesPage, a game with one group of rulebooks', () => {
+  it('has no pager to turn between groups', () => {
+    const azul = SHELF.find((g) => g.slug === 'azul')!;
+    const one: Game = {
+      ...azul,
+      slug: 'azul-one-group',
+      moreRules: [{ slug: 'extra', label: 'Extra', pdf: '/rules/azul-one-group.extra.pdf' }],
+    };
+    renderRules('/rules/azul-one-group', [one]);
+    expect(screen.queryByRole('group', { name: 'Versions' })).toBeNull();
+  });
+});
 
 describe('RulesPage, a game inside the deck', () => {
   it('asks no count of a game whose setup is the same at every count', () => {
-    renderRules('/rules/card-deck/golf');
+    // Only the games these tests open: the page draws a tab for each game in the deck.
+    renderRules('/rules/card-deck/golf', SMALL_DECK);
     expect(pop()).toBeNull();
     openSetup();
-    const card = screen.getByRole('region', { name: 'Setup for Card Deck' });
-    expect(within(card).queryByRole('group', { name: 'Players' })).toBeNull();
+    const card = screen.getByLabelText('Setup for Card Deck', { selector: 'section' });
+    expect(within(card).queryByLabelText('Players', { selector: '[role="group"]' })).toBeNull();
     expect(within(card).getAllByRole('checkbox').length).toBeGreaterThan(0);
   });
 
@@ -382,7 +403,7 @@ describe('RulesPage, the header’s buttons', () => {
 
 describe('RulesPage, the way back kept across a version', () => {
   const toCitiesAndKnights = () => {
-    const dots = within(screen.getByRole('group', { name: 'Versions' }));
+    const dots = within(screen.getByLabelText('Versions', { selector: '[role="group"]' }));
     fireEvent.click(dots.getByRole('button', { name: 'Cities & Knights' }));
   };
 
@@ -438,18 +459,5 @@ describe('RulesPage, who starts in a deck game’s setup', () => {
       expect(pickLinks(game), game).toHaveLength(0);
       cleanup();
     }
-  });
-});
-
-describe('RulesPage, a game with one group of rulebooks', () => {
-  it('has no pager to turn between groups', () => {
-    const azul = SHELF.find((g) => g.slug === 'azul')!;
-    const one: Game = {
-      ...azul,
-      slug: 'azul-one-group',
-      moreRules: [{ slug: 'extra', label: 'Extra', pdf: '/rules/azul-one-group.extra.pdf' }],
-    };
-    renderRules('/rules/azul-one-group', [one]);
-    expect(screen.queryByRole('group', { name: 'Versions' })).toBeNull();
   });
 });

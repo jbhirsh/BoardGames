@@ -1,15 +1,18 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
+import { buttonsIn, press } from './buttons';
+
+function open(tab: string) {
+  const [toggle] = buttonsIn(document, 'Rule Helper');
+  if (toggle) fireEvent.click(toggle);
+  press(screen.getByLabelText('Rule Helper', { selector: '[role="group"]' }), tab);
+}
 
 /** Opens the Rule Helper if closed, then Setup: the way to a setup card (#624). */
 export function openSetup() {
-  const toggle = screen.queryByRole('button', { name: 'Rule Helper' });
-  if (toggle) fireEvent.click(toggle);
-  fireEvent.click(within(screen.getByRole('group', { name: 'Rule Helper' })).getByRole('button', { name: 'Setup' }));
+  open('Setup');
 }
 
 /** Opens the Rule Helper if closed, then Game end (Score and Scoring Rules). */
 export function openGameEnd() {
-  const toggle = screen.queryByRole('button', { name: 'Rule Helper' });
-  if (toggle) fireEvent.click(toggle);
-  fireEvent.click(within(screen.getByRole('group', { name: 'Rule Helper' })).getByRole('button', { name: 'Game end' }));
+  open('Game end');
 }
