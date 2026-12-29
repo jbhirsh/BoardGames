@@ -37,8 +37,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       pull-requests: read
       statuses: write
+      # To report `Answer-Quality Eval` where eval.yml starts no run.
+      checks: write
     outputs:
       ui: ${{ steps.scope.outputs.ui }}
     steps:
@@ -88,6 +91,29 @@ jobs:
             -f description="Screenshots: the run didn't start: see E2E's first job; rebase or re-run all" \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
           exit 0
+
+      # eval.yml starts only for a PR that changes something graded; this passes its required check
+      # for the others. A failure leaves the check missing, which holds the merge, and doesn't stop
+      # E2E. A fork's token can't report.
+      - name: Fetch the eval's file list
+        id: eval_files
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .github/scripts
+            .github/workflows
+          persist-credentials: false
+
+      - name: Report the eval as not needed
+        if: steps.eval_files.outcome == 'success'
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          AFTER: ${{ github.event.pull_request.head.sha }}
+        run: node .github/scripts/eval-skipped.mjs
 
   e2e:
     needs: scope
