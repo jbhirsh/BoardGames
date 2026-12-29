@@ -8,6 +8,7 @@ import { useFilter } from '../context/useFilter';
 import { SHELF } from './helpers/collection';
 import { WISHLIST } from './helpers/wishlist';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
+import { press } from './helpers/buttons';
 import { CollectionFixture } from './helpers/GamesFixture';
 
 function Probe() {
@@ -88,11 +89,11 @@ describe('the filter bar on a phone', () => {
   it('applies picks in the sheet and stays open', () => {
     renderBar();
     fireEvent.click(filtersButton());
-    fireEvent.click(within(sheet()).getByRole('button', { name: /^Time/ }));
+    press(sheet(), /^Time/);
     fireEvent.click(within(sheet()).getByRole('radio', { name: 'Up to 15 min' }));
     fireEvent.change(within(sheet()).getByRole('textbox', { name: 'Number of players' }), { target: { value: '1' } });
-    fireEvent.click(within(sheet()).getByRole('button', { name: 'Cards' }));
-    fireEvent.click(within(sheet()).getByRole('button', { name: /^Sort/ }));
+    press(sheet(), 'Cards');
+    press(sheet(), /^Sort/);
     fireEvent.click(within(sheet()).getByRole('radio', { name: 'Quickest First' }));
     expect(screen.getByRole('status')).toHaveTextContent('15|1|card-game|quick|or|');
     // Klondike, in the Card Deck, is the one solo card game in 15 minutes.
@@ -134,12 +135,12 @@ describe('the filter bar on a phone', () => {
   it('closes on Done, the close button, Escape or the backdrop, handing focus back', () => {
     renderBar();
     fireEvent.click(filtersButton());
-    fireEvent.click(within(sheet()).getByRole('button', { name: /^Show / }));
+    press(sheet(), /^Show /);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(filtersButton()).toHaveFocus();
 
     fireEvent.click(filtersButton());
-    fireEvent.click(within(sheet()).getByRole('button', { name: 'Close Filters' }));
+    press(sheet(), 'Close Filters');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     fireEvent.click(filtersButton());
@@ -170,9 +171,9 @@ describe('the filter bar on a phone', () => {
   it('shuts an open menu with the sheet, so it reopens with every menu closed', () => {
     renderBar();
     fireEvent.click(filtersButton());
-    fireEvent.click(within(sheet()).getByRole('button', { name: /^Sort/ }));
+    press(sheet(), /^Sort/);
     expect(within(sheet()).getByRole('button', { name: /^Sort/ })).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.click(within(sheet()).getByRole('button', { name: /^Show / }));
+    press(sheet(), /^Show /);
     fireEvent.click(filtersButton());
     expect(within(sheet()).getByRole('button', { name: /^Sort/ })).toHaveAttribute('aria-expanded', 'false');
   });
@@ -231,7 +232,7 @@ describe('the filter bar on a phone', () => {
   it('clears the filters it counts, leaving the search, sort and keyword mode, and keeps focus inside', () => {
     renderBar('/?d=30&p=4&k=party&m=and&s=quick&q=cat');
     fireEvent.click(filtersButton());
-    fireEvent.click(within(sheet()).getByRole('button', { name: 'Clear all' }));
+    press(sheet(), 'Clear all');
     expect(screen.getByRole('status')).toHaveTextContent('all|0||quick|and|cat');
     expect(within(sheet()).queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
     expect(within(sheet()).getByRole('button', { name: /^Show / })).toHaveFocus();
@@ -266,9 +267,9 @@ describe('the filter bar on a phone', () => {
       top = -2500;
       renderBar();
       fireEvent.click(filtersButton());
-      fireEvent.click(within(sheet()).getByRole('button', { name: /^Time/ }));
+      press(sheet(), /^Time/);
       fireEvent.click(within(sheet()).getByRole('radio', { name: 'Up to 15 min' }));
-      fireEvent.click(within(sheet()).getByRole('button', { name: /^Show / }));
+      press(sheet(), /^Show /);
       // First the lock puts the old offset back, then the section comes up.
       expect(vi.mocked(window.scrollTo).mock.calls).toEqual([
         [{ top: 3000, behavior: 'instant' }],

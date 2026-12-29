@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DustyShelfPage from '../components/DustyShelfPage';
 import type { ShownPlay } from '../utils/playLog';
 import { DEPTH } from '../utils/shelfLayout';
+import { buttonIn, buttonsIn } from './helpers/buttons';
 import { SHELF } from './helpers/collection';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 import { ownerPage, playOf } from './helpers/ownerPage';
@@ -34,15 +35,22 @@ const PLAYS = [
 ];
 const stubPlays = (plays: ShownPlay[] = PLAYS) => stubGraphql({ Plays: () => ({ plays }) });
 const show = (games = GAMES) => render(ownerPage(<DustyShelfPage />, { games: { collection: games } }));
-const boxes = () => screen.getAllByRole('button', { name: /\.$/ });
-const box = (name: string) => screen.getByRole('button', { name: (label) => label.startsWith(`${name}. `) });
+const boxes = () => buttonsIn(document, /\.$/);
+const box = (name: string) => buttonIn(document, (label) => label.startsWith(`${name}. `));
 const plates = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
 
 describe('the dusty shelf', () => {
+  it('draws a box the same way each time', async () => {
+    stubPlays();
+    const { container } = show(GAMES.slice(0, 2));
+    await screen.findByText(/^2 games/);
+    expect(container.querySelector('div.relative.mt-4')).toMatchSnapshot();
+  });
+
   it('stands every game on the shelf, dustiest first, with how long since its last play', async () => {
     stubPlays();
     show();
-    expect(await screen.findByRole('button', { name: 'Uno. Last played 2 days ago.' })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Uno. Last played 2 days ago.')).toBeInTheDocument();
     expect(boxes().map((b) => b.getAttribute('aria-label'))).toEqual([
       'Cranium. Never logged.',
       'Risk. Never logged.',
@@ -135,13 +143,6 @@ describe('the dusty shelf', () => {
     });
     expect(look('Risk').smile).toBe(true);
     expect(look('Suspicion').smile).toBe(false);
-  });
-
-  it('draws a box the same way each time', async () => {
-    stubPlays();
-    const { container } = show(GAMES.slice(0, 2));
-    await screen.findByText(/^2 games/);
-    expect(container.querySelector('div.relative.mt-4')).toMatchSnapshot();
   });
 
   it('hangs cobwebs and a spider in the dustiest bays, and lights a candle in others', async () => {

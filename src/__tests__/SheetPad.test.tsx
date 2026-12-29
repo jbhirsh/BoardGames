@@ -39,6 +39,11 @@ const show = (rules: Partial<Sheet> = {}, part?: string) => {
 beforeEach(() => localStorage.clear());
 
 describe('a stored score sheet', () => {
+  it('has the card’s Scoring Rules under it', () => {
+    show();
+    expect(screen.getByRole('region', { name: 'Scoring rules' })).toHaveTextContent('Most points wins.');
+  });
+
   it('has a row a category in the card’s order, each scored as the card says', () => {
     show();
     expect(rowNames()).toEqual(['Birds', 'Longest Road', 'Unused food']);
@@ -65,10 +70,5 @@ describe('a stored score sheet', () => {
     expect(localStorage.getItem('gameroom:score:card:azul')).not.toBeNull();
     show({}, 'hearts');
     expect(localStorage.getItem('gameroom:score:card:azul.hearts')).not.toBeNull();
-  });
-
-  it('has the card’s Scoring Rules under it', () => {
-    show();
-    expect(screen.getByRole('region', { name: 'Scoring rules' })).toHaveTextContent('Most points wins.');
   });
 });

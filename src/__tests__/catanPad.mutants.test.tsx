@@ -7,6 +7,7 @@ import DiceLog from '../components/DiceLog';
 import LivePad from '../components/LivePad';
 import { CATAN, CATAN_CITIES_AND_KNIGHTS } from '../data/pads';
 import { newGame, toggle, type LiveGame } from '../utils/livePad';
+import { press as pressIn } from './helpers/buttons';
 import { fakeLog, savedPlayers, withPadLog } from './helpers/padLog';
 
 // What Catan's pad draws for each state: the rows, the tray, the dice log and the screen's resets.
@@ -28,7 +29,7 @@ vi.mock('../utils/livePad', async (original) => ({
 }));
 
 const NAMES = ['Ana', 'Ben', 'Cy'];
-const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const press = (name: string | RegExp) => pressIn(document, name);
 const classes = (el: Element) => el.getAttribute('class')!.split(' ');
 /** A game where each player holds this many victory cards, over their two settlements. */
 const cards = (...held: number[]): LiveGame => ({

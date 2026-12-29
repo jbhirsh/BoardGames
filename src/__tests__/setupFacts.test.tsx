@@ -9,6 +9,7 @@ import { readCard, type SetupCardJson } from '../data/gameCards';
 import * as page from '../data/gameCards';
 import { cardOf, factsOf, isChanged, longerTurn, rowsOf, shorterTurn, withFacts, type Facts } from '../utils/cardEdit';
 import { MAX_LENGTH, MIN_LENGTH } from '../utils/tableTimer';
+import { buttonIn, press } from './helpers/buttons';
 
 const api = vi.hoisted(() => ({ saveCard: vi.fn(), discardCard: vi.fn() }));
 vi.mock('../client/gameCardsApi', async (importOriginal) => ({
@@ -216,17 +217,18 @@ describe('the review sheet', () => {
   it('edits every fact with Setup’s pencil and saves them on the card', async () => {
     api.saveCard.mockResolvedValue({ ok: true, data: null });
     sheet(SETUP);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit setup' }));
-    const facts = within(screen.getByRole('region', { name: 'Start and timer' }));
-    const save = screen.getByRole('button', { name: 'Save' });
+    press(document, 'Edit setup');
+    const region = screen.getByLabelText('Start and timer', { selector: 'section' });
+    const facts = within(region);
+    const save = buttonIn(document, 'Save');
     expect(save).toBeDisabled();
-    fireEvent.click(facts.getByRole('button', { name: 'Rules say' }));
+    press(region, 'Rules say');
     fireEvent.change(facts.getByLabelText('What the rules say about who starts'), { target: { value: 'Me.' } });
     fireEvent.click(facts.getByRole('switch', { name: 'Teams in Pick a player' }));
     fireEvent.click(facts.getByRole('switch', { name: 'Two-team timer' }));
-    fireEvent.click(facts.getByRole('button', { name: 'More seconds' }));
-    fireEvent.click(facts.getByRole('button', { name: 'More seconds' }));
-    fireEvent.click(facts.getByRole('button', { name: 'Fewer seconds' }));
+    press(region, 'More seconds');
+    press(region, 'More seconds');
+    press(region, 'Fewer seconds');
     fireEvent.change(facts.getByLabelText('First team'), { target: { value: 'Red' } });
     fireEvent.change(facts.getByLabelText('Second team'), { target: { value: 'Blue' } });
     fireEvent.change(facts.getByLabelText('Starting team'), { target: { value: 'Red starts.' } });
