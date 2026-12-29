@@ -27,11 +27,12 @@ on:
   push:
     branches: [main]
 
-# Each run groups by its commit, so none cancels another; main's history fills. job-reports.yml
-# publishes reports and the PR comment on workflow_run, so their queue cancels nothing in the PR's
-# list. Slow numbers are marked as in smoke.yml.
+# A PR's runs group by its number, so a push cancels the older one. Main's group by commit, so
+# its history fills. job-reports.yml publishes reports and the PR comment on workflow_run. Slow
+# numbers are marked as in smoke.yml.
 concurrency:
-  group: bench-${{ github.sha }}
+  group: bench-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
