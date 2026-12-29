@@ -200,7 +200,8 @@ export async function requestIdeas(
 
 // What a field never holds, since a source could plant it (a Markdown link keeps its text).
 const FENCE_RE = /```[\s\S]*?```|`/g;
-const HTML_RE = /<\/?[a-z!][^>]*>|&[a-z]+;|&#\d+;/gi;
+// A tag, else the `<` of one never closed, or an entity.
+const HTML_RE = /<\/?[a-z!][^>]*>|<(?=\/?[a-z!])|&[a-z]+;|&#\d+;/gi;
 const MD_LINK_RE = /\[([^\]]*)\]\([^)]*\)/g;
 const URL_RE = /(?:[a-z][a-z0-9+.-]*:\/\/|\bwww\.)\S*/gi;
 const EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;

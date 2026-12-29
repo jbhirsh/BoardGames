@@ -12,7 +12,17 @@ const planted = fc.oneof(
   fc.webUrl(),
   fc.emailAddress(),
   fc.stringMatching(/^@[A-Za-z0-9_]{1,15}$/),
-  fc.constantFrom('<b>x</b>', '<img src=x onerror=y>', '```js\nalert(1)\n```', '`code`', '[a](http://b.test)', '&amp;'),
+  fc.constantFrom(
+    '<b>x</b>',
+    '<img src=x onerror=y>',
+    '```js\nalert(1)\n```',
+    '`code`',
+    '[a](http://b.test)',
+    '&amp;',
+    '<a',
+    '</b',
+    '<!--',
+  ),
 );
 const field = fc.oneof(
   fc.string({ unit: 'grapheme', maxLength: 90 }),
