@@ -3,6 +3,7 @@ import { useOpenRow } from '../hooks/useOpenRow';
 import { GROUPS } from '../data/keywords';
 import NoResults from './NoResults';
 import GameLine from './GameLine';
+import { Glides, StandIn } from './GlidingResults';
 import { groupHeadingClass, linesClass } from './sharedClasses';
 
 /**
@@ -13,13 +14,21 @@ export default function PhoneListView() {
   const { filteredGames, gameGroups } = useFilterResults();
   const [openRow, toggleRow] = useOpenRow();
 
-  if (filteredGames.length === 0) return <NoResults kind="games" />;
+  if (filteredGames.length === 0) {
+    return (
+      <StandIn>
+        <NoResults kind="games" />
+      </StandIn>
+    );
+  }
 
   return gameGroups.map(({ key, items }) => {
     const list = (
       <ul className={linesClass} key="all">
         {items.map((g) => (
-          <GameLine key={g.name} game={g} isOpen={openRow === g.name} onToggle={toggleRow} />
+          <Glides key={g.name} id={g.slug}>
+            <GameLine game={g} isOpen={openRow === g.name} onToggle={toggleRow} />
+          </Glides>
         ))}
       </ul>
     );

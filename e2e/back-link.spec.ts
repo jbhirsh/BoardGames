@@ -24,11 +24,11 @@ test('Back from a rules page returns to the filtered list where it was left', as
   await page.goto('/');
   await page.getByRole('textbox', { name: 'Number of players' }).fill('2');
   await expect(page).toHaveURL(/\/\?p=2$/);
-  const count = await page
-    .getByRole('region', { name: 'Our Collection' })
-    .getByRole('button', { name: rowToggles })
-    .count();
-  await expect(page.getByText(`${count} games`, { exact: true })).toBeVisible();
+  // The count changes at once, and the rows glide to match it a moment later.
+  const rows = page.getByRole('region', { name: 'Our Collection' }).getByRole('button', { name: rowToggles });
+  const label = page.getByText(/^\d+ games$/).filter({ visible: true });
+  await expect.poll(async () => `${await rows.count()} games`).toBe(await label.textContent());
+  const count = await rows.count();
 
   // Dominion sits well down the list, so coming back at the top would hide it.
   const dominion = page.getByRole('button', { name: /^More about Dominion$/ });
@@ -46,9 +46,7 @@ test('Back from a rules page returns to the filtered list where it was left', as
   await expect(page).toHaveURL(/\/\?p=2$/);
   await expect(page.getByRole('button', { name: /^2 players/ })).toBeVisible();
   await expect(page.getByText(`${count} games`, { exact: true })).toBeVisible();
-  await expect(
-    page.getByRole('region', { name: 'Our Collection' }).getByRole('button', { name: rowToggles }),
-  ).toHaveCount(count);
+  await expect(rows).toHaveCount(count);
   await expect(dominion).toBeInViewport();
   await expect(dominion).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByRole('dialog')).toHaveCount(0);

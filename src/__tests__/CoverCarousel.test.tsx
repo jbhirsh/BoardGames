@@ -1,6 +1,6 @@
 import { WishlistFixture } from './helpers/WishlistFixture';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { act, cleanup, render, screen, within, fireEvent } from '@testing-library/react';
+import { act, cleanup, render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
 import App, { HomePage } from '../App';
 import CoverCarousel from '../components/CoverCarousel';
@@ -762,7 +762,7 @@ describe('a cover in the home page', () => {
     await collectionIn();
     expect(document.getElementById('game-azul')).toBeNull();
     fireEvent.click(azul());
-    expect(router.state.location.search).toBe('?v=grid');
+    await waitFor(() => expect(router.state.location.search).toBe('?v=grid'));
     expect(scrolled).toHaveBeenCalledWith(document.getElementById('game-azul'));
     expect(screen.getByText('Azul', { selector: 'h1, h2, h3, h4' })).toHaveFocus();
   });
@@ -771,6 +771,8 @@ describe('a cover in the home page', () => {
     const router = renderHome('/?p=2');
     await collectionIn();
     fireEvent.click(azul());
+    // The address is written a moment after a change.
+    await act(async () => {});
     expect(router.state.location.search).toBe('?p=2');
     expect(
       within(document.getElementById('game-azul')!).getByRole('button', { name: 'More about Azul' }),
@@ -847,7 +849,7 @@ describe('a cover in the home page', () => {
     // The entries mount once the games query answers.
     await screen.findByText('Suggest a game', { selector: 'button, button *' });
     press(document, `Show ${entry.name} in the list`);
-    expect(router.state.location.search).toBe('?c=want');
+    await waitFor(() => expect(router.state.location.search).toBe('?c=want'));
     const row = document.getElementById(`wish-${entry.id}`)!;
     expect(row).not.toBeNull();
     expect(scrolled).toHaveBeenCalledWith(row);
@@ -859,10 +861,11 @@ describe('a cover in the home page', () => {
     const router = renderHome(`/?c=want&q=${encodeURIComponent(entry.name)}`);
     await screen.findByRole('button', { name: 'Suggest a game' });
     fireEvent.click(screen.getByRole('button', { name: `Show ${entry.name} in the list` }));
+    await act(async () => {});
     expect(new URLSearchParams(router.state.location.search).get('q')).toBe(entry.name);
     // Another entry, hidden by that search, clears it.
     fireEvent.click(screen.getByRole('button', { name: `Show ${other.name} in the list` }));
-    expect(router.state.location.search).toBe('?c=want');
+    await waitFor(() => expect(router.state.location.search).toBe('?c=want'));
     expect(screen.getByRole('button', { name: `More about ${other.name}` })).toHaveFocus();
   });
 

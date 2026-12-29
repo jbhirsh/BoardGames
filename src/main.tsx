@@ -1,7 +1,9 @@
 import './startSentry';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter } from 'react-router';
+// The DOM's own, which can draw a navigation at once (the filters' address, useFilterUrlSync).
+import { RouterProvider } from 'react-router/dom';
 import App, { HomePage } from './App';
 import {
   RulesPage,
@@ -31,11 +33,9 @@ import { reportWorkerFailures } from './client/swFailures';
 import { reportArtFailures } from './client/loadFailures';
 import { opensFirstPlayer, opensRulesPage, opensScorePad, opensTimer } from './utils/subPages';
 
-// The app's entry: error reporting (./startSentry), then the router from routes.ts. Home and
-// not-found are in the main bundle; others lazy (lazyPages.ts) in PageFrame behind RouteFallback.
-// /sign-in is bookmarked, unlinked. Emailed links act only on button press (mail scanners). They,
-// /sign-in and score pads (remembered, #627) have AuthProviders. /poll/:id is secret (vercel.json,
-// routes.ts).
+// The app's entry: error reporting (./startSentry), then routes.ts's router. Home and not-found are in
+// the main bundle, the rest lazy (lazyPages.ts). /sign-in is bookmarked, unlinked. It, emailed links and
+// score pads have AuthProviders. /poll/:id is secret (routes.ts).
 
 // The games query, which every page's collection waits for, asked now
 // rather than from GamesProvider's effect after the first render.

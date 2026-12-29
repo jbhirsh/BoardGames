@@ -8,6 +8,7 @@ import DurationPill from './DurationPill';
 import KeywordRow from './KeywordRow';
 import AwardsBadge, { ListBadge } from './AwardsBadge';
 import ArrivingPill from './ArrivingPill';
+import { FlipCover } from './GlidingResults';
 import DifficultyMeta from './DifficultyMeta';
 import { ClockIcon, UserIcon } from './Icons';
 import { cellClass, nameClass } from './tableClasses';
@@ -91,17 +92,19 @@ export default function TableRowCells({
         <div className="flex items-center gap-3">
           {img && (
             <span className="group/art relative isolate shrink-0">
-              <img
-                className="block size-18 rounded-control border border-border bg-art-matte object-contain filter-(--art-dim)"
-                src={img}
-                alt=""
-                loading="lazy"
-                data-lint-ok={
-                  paged
-                    ? 'buried: Jess 2026-12-24 kept the page dots sitting over the box art and its arrows'
-                    : undefined
-                }
-              />
+              <FlipCover>
+                <img
+                  className="block size-18 rounded-control border border-border bg-art-matte object-contain filter-(--art-dim)"
+                  src={img}
+                  alt=""
+                  loading="lazy"
+                  data-lint-ok={
+                    paged
+                      ? 'buried: Jess 2026-12-24 kept the page dots sitting over the box art and its arrows'
+                      : undefined
+                  }
+                />
+              </FlipCover>
               <ListBadge itemName={name} awards={awards} onOpen={onToggle} />
               {edit}
               {artOverlay}

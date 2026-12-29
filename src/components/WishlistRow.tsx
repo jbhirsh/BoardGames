@@ -12,6 +12,7 @@ import { shortDesc } from '../utils/shortDesc';
 import { needsBase, withNeeds } from '../utils/wishNeeds';
 import { useOwnedGames } from '../context/useGames';
 import { wishAnchor } from '../utils/heroCovers';
+import { glidingRowClass } from './sharedClasses';
 
 interface Props {
   /** The entry; a family's first page. */
@@ -49,7 +50,7 @@ function WishlistRow({
     <>
       <tr
         id={wishAnchor(head.id)}
-        className={`game-row group/row cursor-pointer scroll-mt-[calc(var(--thead-top,91px)+48px)] ${isOpen ? 'open' : ''}`}
+        className={`game-row group/row cursor-pointer scroll-mt-[calc(var(--thead-top,91px)+48px)] ${glidingRowClass} ${isOpen ? 'open' : ''}`}
         onClick={onToggle}
         data-testid="wishlist-item"
         data-item-id={head.id}

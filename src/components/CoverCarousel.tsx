@@ -9,13 +9,13 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
-import { flushSync } from 'react-dom';
 import { useFilter } from '../context/useFilter';
 import { useWishlistItems } from '../context/useWishlistItems';
 import { useGames } from '../context/useGames';
 import { useFilteredWishlist } from '../context/useFilteredWishlist';
 import { REDUCED_MOTION, useMediaQuery } from '../hooks/useMediaQuery';
 import { focusTarget } from '../client/focus';
+import { atOnce } from './glide';
 import { ownCovers, wantCovers, SECONDS_PER_COVER, STILL_COUNT, type HeroCover } from '../utils/heroCovers';
 import { PauseIcon, PlayIcon } from './Icons';
 
@@ -114,7 +114,8 @@ export default function CoverCarousel({ want }: { want: boolean }) {
     const listed = want
       ? filteredWishlist.some((w) => w.id === cover.id)
       : filteredGames.some((g) => g.slug === cover.id);
-    if (!listed) flushSync(() => dispatch({ type: 'CLEAR_ALL' }));
+    // No glide: the card has to be there to jump to.
+    if (!listed) atOnce(() => dispatch({ type: 'CLEAR_ALL' }));
     jumpTo(cover.anchor);
   };
 

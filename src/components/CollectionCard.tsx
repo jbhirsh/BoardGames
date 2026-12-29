@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Award, KeywordId } from '../data/types';
 import type { PagerControls } from '../hooks/useVersionPager';
 import KeywordRow from './KeywordRow';
+import { FlipCover } from './GlidingResults';
 import { NameWithTag } from './KindTag';
 import AwardsBadge from './AwardsBadge';
 import { onBackgroundTap } from '../utils/backgroundTap';
@@ -26,6 +27,7 @@ import {
   cardTitleLayoutClass,
   cornerArtClass,
   metaClass,
+  glideLayerClass,
 } from './sharedClasses';
 
 interface Props {
@@ -131,7 +133,7 @@ export default function CollectionCard({
   return (
     <div
       id={anchor}
-      className={`game-card relative ${popup ? 'cursor-pointer' : ''} ${className} ${cardClass}`}
+      className={`game-card relative ${glideLayerClass} ${popup ? 'cursor-pointer' : ''} ${className} ${cardClass}`}
       role="presentation"
       onClick={popup ? onBackgroundTap(() => setMoreOpen(true)) : undefined}
       {...rootProps}
@@ -164,13 +166,15 @@ export default function CollectionCard({
         </div>
         <div className={cardArtLayoutClass}>
           {art ? (
-            <img
-              src={art}
-              alt={`${name} box art`}
-              data-lint-ok="buried: Jess 2026-12-22 approved the page dots sitting over the box art, as the awards sticker does"
-              className={`${cornerArtClass} ${awarded ? 'outline-2 -outline-offset-2 outline-gold' : ''}`}
-              loading="lazy"
-            />
+            <FlipCover>
+              <img
+                src={art}
+                alt={`${name} box art`}
+                data-lint-ok="buried: Jess 2026-12-22 approved the page dots sitting over the box art, as the awards sticker does"
+                className={`${cornerArtClass} ${awarded ? 'outline-2 -outline-offset-2 outline-gold' : ''}`}
+                loading="lazy"
+              />
+            </FlipCover>
           ) : (
             <span className={`${cornerArtClass} block`} aria-hidden="true" />
           )}

@@ -1,11 +1,11 @@
 import { useId, useRef } from 'react';
 import { useFilterResults } from '../context/useFilter';
 import { useGames } from '../context/useGames';
-import { useKeepSectionInView } from '../hooks/useKeepSectionInView';
 import { useIsPhone } from '../hooks/useIsPhone';
 import ViewToggle from './ViewToggle';
 import ViewFlip from './ViewFlip';
 import CollectionToggle from './CollectionToggle';
+import GlidingResults from './GlidingResults';
 import GridView from './GridView';
 import ListView from './ListView';
 import PhoneListView from './PhoneListView';
@@ -22,6 +22,12 @@ import {
   sectionTitleClass,
 } from './sharedClasses';
 
+/** The collection as rows or cards, from the results GlidingResults shows. */
+function List({ isPhone }: { isPhone: boolean }) {
+  const { state } = useFilterResults();
+  return state.view === 'grid' ? <GridView /> : isPhone ? <PhoneListView /> : <ListView />;
+}
+
 /**
  * The "Collection" view, arriving games below in their own section
  * (ComingSoon). Stays mounted, hidden under the wishlist, keeping the expanded
@@ -36,8 +42,6 @@ export default function GameCollection({ hidden = false }: { hidden?: boolean })
   const isPhone = useIsPhone();
   const sectionRef = useRef<HTMLElement>(null);
   const titleId = useId();
-  useKeepSectionInView(sectionRef, !hidden);
-
   return (
     <>
       {/*
@@ -70,8 +74,10 @@ export default function GameCollection({ hidden = false }: { hidden?: boolean })
             {isPhone ? <ViewFlip /> : <ViewToggle />}
           </div>
         </div>
-        {collectionStatus === 'loaded' &&
-          (state.view === 'grid' ? <GridView /> : isPhone ? <PhoneListView /> : <ListView />)}
+        {/* Keeps the section's top in reach too, as the list it shows lags the filters. */}
+        <GlidingResults section={sectionRef} active={!hidden}>
+          {collectionStatus === 'loaded' && <List isPhone={isPhone} />}
+        </GlidingResults>
         {collectionStatus === 'loading' &&
           (state.view === 'grid' ? (
             <LoadingCards label="Loading the collection" />
