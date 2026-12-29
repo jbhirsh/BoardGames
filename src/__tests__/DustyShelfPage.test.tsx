@@ -224,17 +224,21 @@ describe('the dusty shelf', () => {
     expect(other).not.toHaveClass('scale-107');
     expect(other.parentElement).toHaveClass('z-1');
 
-    const card = screen.getByRole('dialog', { name: 'Mysterium' });
+    const card = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(card).toHaveAccessibleName('Mysterium');
     expect(card).toHaveFocus();
-    expect(within(card).getByRole('heading', { name: 'Mysterium' })).toBeInTheDocument();
+    expect(card.querySelector('h2, h3')).toHaveTextContent(/^Mysterium$/);
     expect(within(card).getByText('Last played 11 months ago')).toHaveClass('text-gold-text');
     expect(within(card).getByText('2–7 players')).toBeInTheDocument();
     expect(within(card).getByText('45 min')).toBeInTheDocument();
-    expect(within(card).getByRole('link', { name: 'Rules' })).toHaveAttribute('href', '/rules/mysterium');
+    expect(within(card).getByText('Rules', { selector: 'a, a *' }).closest('a')).toHaveAttribute(
+      'href',
+      '/rules/mysterium',
+    );
     expect(within(card).getByText(/^The dust settles again/)).toBeInTheDocument();
 
-    fireEvent.click(within(card).getByRole('button', { name: 'Close Mysterium' }));
-    expect(screen.queryByRole('dialog', { name: 'Mysterium' })).toBeNull();
+    press(card, 'Close Mysterium');
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(mysterium).toHaveFocus();
     expect(mysterium.querySelector('.duration-800.opacity-0')).toBeNull();
   });

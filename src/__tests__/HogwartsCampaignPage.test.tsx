@@ -9,13 +9,25 @@ import { GAME_WINDOWS } from '../data/castleDrawing';
 import type { PlayLog } from '../context/playLogValue';
 import type { ShownPlay } from '../utils/playLog';
 import type { LoggedPlay } from '../utils/playQueue';
+import { buttonIn, buttonsIn, press } from './helpers/buttons';
 import { SHELF } from './helpers/collection';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 import { ownerPage } from './helpers/ownerPage';
 import { fakeLog } from './helpers/padLog';
+import { shares } from './helpers/shares';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 
 expect.extend(matchers);
+
+// jsdom has no layout for color-contrast, and a part of a page has no landmarks of its own. Axe compiles its rules
+// on its first scan, done here so no one test waits for it.
+const { violations, passes, incomplete, inapplicable } = await axe(document.createElement('main'), {
+  rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+});
+const RULES = shares(
+  [violations, passes, incomplete, inapplicable].flat().map((rule) => rule.id),
+  4,
+);
 
 // The owner's Hogwarts Battle campaign: its record and castle, and the sheet that logs an attempt.
 
@@ -43,6 +55,8 @@ const PLAYS: ShownPlay[] = [
   attempt(4, 'game-3-monster-1', false, '20', ['Ana', 'Dee'], ['Detention amnesty']),
   attempt(5, 'game-3', false, '21', ['Ana', 'Ben', 'Cy'], ['Stack duplicates', 'Detention amnesty']),
 ].reverse();
+/** One win, with a rule of the Monster Box's to keep. */
+const ONE = [attempt(1, 'game-1', true, '18', ['Ana', 'Ben'], ['Stack duplicates', 'Detention amnesty'])];
 /** All seven won, on the first try. */
 const ALL_WON = Array.from({ length: 7 }, (_, i) => attempt(i, `game-${i + 1}`, true, '18', ['Ana', 'Ben'])).reverse();
 
@@ -72,15 +86,28 @@ const page = (options: Omit<Parameters<typeof ownerPage>[1], 'log'> = {}) =>
 /** The campaign has never been started over. */
 const never = { CampaignStart: () => ({ campaignStart: null }) };
 
+// The page's parts by their markup: a role query over the castle's drawing and every button is slow.
+const region = (name: 'Campaign map' | 'Campaign record') => screen.getByLabelText(name, { selector: 'section' });
+const findMap = () => screen.findByLabelText('Campaign map', { selector: 'section' });
+/** The one element with `role`, failing on none or several. */
+const only = (role: 'status' | 'alert') => {
+  const found = document.querySelectorAll<HTMLElement>(`[role="${role}"]`);
+  expect(found).toHaveLength(1);
+  return found[0]!;
+};
+const findAlert = () => waitFor(() => only('alert'));
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+
 async function show(plays: ShownPlay[] = PLAYS) {
   const spy = stubGraphql({ ...never, Plays: () => ({ plays }) });
   const view = render(page());
-  await screen.findByRole('region', { name: 'Campaign map' });
+  await findMap();
   return { ...view, spy };
 }
 
-const map = () => screen.getByRole('region', { name: 'Campaign map' });
-const stop = (name: RegExp) => within(map()).getByRole('button', { name });
+const map = () => region('Campaign map');
+/** A game's row's button. */
+const stop = (n: number) => map().querySelector<HTMLButtonElement>(`li[data-chapter="game-${n}"] > button`)!;
 /** The tries open under a game, latest first. */
 const tries = () =>
   within(map())
@@ -89,19 +116,35 @@ const tries = () =>
 
 /** Opens the sheet by the button, which names the row that's open. */
 const openSheet = () => {
-  fireEvent.click(screen.getByRole('button', { name: /^Log (an attempt|Game)/ }));
-  return within(screen.getByRole('dialog', { name: /^Log / }));
+  press(document, /^Log (an attempt|Game)/);
+  expect(dialog()).toHaveAccessibleName(/^Log /);
+  return within(dialog()!);
 };
 type Sheet = ReturnType<typeof openSheet>;
-const saveButton = (sheet: Sheet) => sheet.getByRole('button', { name: /^(Save|Pick|Name|At most)/ });
-const checked = (sheet: Sheet, role: 'radio' | 'checkbox') =>
-  sheet
-    .getAllByRole<HTMLInputElement>(role)
+const nameOf = (box: HTMLInputElement) => box.getAttribute('aria-label') ?? box.closest('label')!.textContent;
+const inputs = (role: 'radio' | 'checkbox') => [
+  ...dialog()!.querySelectorAll<HTMLInputElement>(`input[type="${role}"]`),
+];
+/** The sheet's one radio or checkbox whose name starts with `name`. */
+const input = (role: 'radio' | 'checkbox', name: string) => {
+  const found = inputs(role).filter((box) => nameOf(box).startsWith(name));
+  expect(found).toHaveLength(1);
+  return found[0]!;
+};
+const radio = (name: string) => input('radio', name);
+/** A house rule's box, named by the rule alone, not its description. */
+const checkbox = (name: string) => {
+  const box = input('checkbox', name);
+  expect(box).toHaveAccessibleName(name);
+  return box;
+};
+const saveButton = () => buttonIn(dialog()!, /^(Save|Pick|Name|At most)/);
+const checked = (role: 'radio' | 'checkbox') =>
+  inputs(role)
     .filter((box) => box.checked)
-    .map((box) => box.getAttribute('aria-label') ?? box.closest('label')!.textContent);
+    .map(nameOf);
 const whoPlayed = (sheet: Sheet) => within(sheet.getByRole('group', { name: 'Who played' }));
-const addBox = (sheet: Sheet, n: number) =>
-  fireEvent.click(sheet.getByRole('radio', { name: n ? `Monster Box ${n}` : 'No Monster Box' }));
+const addBox = (n: number) => fireEvent.click(radio(n ? `Monster Box ${n}` : 'No Monster Box'));
 /** The name boxes under Who played, one for each seat. */
 const boxes = (sheet: Sheet) => [
   ...sheet.getByRole('group', { name: 'Who played' }).querySelectorAll<HTMLInputElement>('input'),
@@ -126,14 +169,16 @@ const rows = () => [...map().querySelectorAll<HTMLElement>('li[data-chapter]')];
 describe('the campaign page', () => {
   it('shows the record and how each game stands', async () => {
     const { container } = await show();
+    // A box played, and still no section of its own.
+    expect(screen.queryByText('Monster Box of Monsters')).toBeNull();
     expect(document.title).toBe('Our Hogwarts Battle Campaign · The Game Room');
-    expect(screen.getByRole('heading', { level: 1, name: 'Our Hogwarts Battle Campaign' })).toBeInTheDocument();
+    expect(document.querySelector('h1')).toHaveTextContent(/^Our Hogwarts Battle Campaign$/);
     expect(container.querySelector('header img')).toHaveAttribute(
       'src',
       SHELF.find((g) => g.slug === 'hogwarts-battle')!.img,
     );
-    expect(screen.getByRole('region', { name: 'Campaign record' })).toHaveTextContent('2 of 7 games won2 wins3 losses');
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(region('Campaign record')).toHaveTextContent('2 of 7 games won2 wins3 losses');
+    expect(dialog()).toBeNull();
     expect(
       within(map())
         .getAllByRole('button')
@@ -195,9 +240,9 @@ describe('the campaign page', () => {
   it('opens a game’s row at a tap on its window, and brings it into view each time', async () => {
     await show();
     tapWindow(2);
-    expect(stop(/^Game 2/)).toHaveAttribute('aria-expanded', 'true');
+    expect(stop(2)).toHaveAttribute('aria-expanded', 'true');
     tapWindow(2, 18, 18);
-    expect(stop(/^Game 2/)).toHaveAttribute('aria-expanded', 'true');
+    expect(stop(2)).toHaveAttribute('aria-expanded', 'true');
     // A tap on no window does nothing.
     tapWindow(2, 27);
     expect(scrolled.mock.calls).toEqual([
@@ -206,67 +251,78 @@ describe('the campaign page', () => {
     ]);
   });
 
-  it('has no Monster Box section, and a box can be added to any game', async () => {
-    await show();
-    expect(screen.queryByRole('heading', { name: 'Monster Box of Monsters' })).toBeNull();
-    fireEvent.click(stop(/^Game 1/));
+  it('lets a Monster Box be added to any game', async () => {
+    await show(ONE);
+    fireEvent.click(stop(1));
     const sheet = openSheet();
     const group = within(sheet.getByRole('group', { name: 'Add a Monster Box' }));
     expect(group.getAllByRole('radio')).toHaveLength(5);
-    expect(sheet.getByRole('checkbox', { name: 'Detention amnesty' })).toBeDisabled();
-    addBox(sheet, 4);
+    expect(checkbox('Detention amnesty')).toBeDisabled();
+    addBox(4);
     // Kept from last time, and usable now that a box is on the table.
-    expect(sheet.getByRole('checkbox', { name: 'Detention amnesty' })).toBeChecked();
-    // Taking the box off again drops its rule from what's saved.
-    addBox(sheet, 0);
-    expect(sheet.getByRole('checkbox', { name: 'Detention amnesty' })).toBeDisabled();
-    fireEvent.click(sheet.getByRole('radio', { name: 'Won' }));
-    fireEvent.click(saveButton(sheet));
+    expect(checkbox('Detention amnesty')).toBeChecked();
+    addBox(0);
+    expect(checkbox('Detention amnesty')).toBeDisabled();
+  });
+
+  it('drops a Monster Box’s rule from what’s saved once the box is taken off', async () => {
+    await show(ONE);
+    fireEvent.click(stop(1));
+    openSheet();
+    addBox(4);
+    addBox(0);
+    expect(checkbox('Detention amnesty')).toBeDisabled();
+    fireEvent.click(radio('Won'));
+    fireEvent.click(saveButton());
     expect(logged()).toMatchObject({ chapter: 'game-1', houseRules: ['Stack duplicates'] });
   });
 
   it('opens the next game’s tries, and any other’s at a tap, one at a time', async () => {
     await show();
-    expect(stop(/^Game 3/)).toHaveAttribute('aria-expanded', 'true');
+    expect(stop(3)).toHaveAttribute('aria-expanded', 'true');
     expect(tries()).toEqual([
       'Lost, try 2TodayAna, Ben, CyStack duplicatesDetention amnesty',
       'Lost, try 1Dec 20Ana, DeeMonster Box 1Detention amnesty',
     ]);
-    fireEvent.click(stop(/^Game 2/));
-    expect(stop(/^Game 3/)).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(stop(2));
+    expect(stop(3)).toHaveAttribute('aria-expanded', 'false');
     expect(tries()).toEqual([
       'Won, try 2Dec 19Ana, BenStack duplicatesSplit by cost',
       'Lost, try 1Dec 19Ana, BenNo house rules',
     ]);
-    fireEvent.click(stop(/^Game 2/));
+    fireEvent.click(stop(2));
     expect(tries()).toEqual([]);
-    expect(stop(/^Game 2/)).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(stop(/^Game 5/));
+    expect(stop(2)).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('says a game not tried has no tries', async () => {
+    await show();
+    fireEvent.click(stop(5));
     expect(within(map()).getByText('No tries yet.')).toBeInTheDocument();
   });
 
   it('names on its button the game it logs, and the sheet asks for none', async () => {
     await show();
-    const button = () => screen.getByRole('button', { name: /^Log / });
+    const button = () => buttonIn(document, /^Log /);
     expect(button()).toHaveTextContent('Log Game 3');
     tapWindow(6);
     expect(button()).toHaveTextContent('Log Game 6');
     // With no row open, the next to play.
-    fireEvent.click(stop(/^Game 6/));
+    fireEvent.click(stop(6));
     expect(button()).toHaveTextContent('Log Game 3');
-    fireEvent.click(stop(/^Game 2/));
+    fireEvent.click(stop(2));
     expect(button()).toHaveTextContent('Log Game 2');
     const sheet = openSheet();
-    expect(screen.getByRole('dialog', { name: 'Log Game 2' })).toBeInTheDocument();
+    expect(dialog()).toHaveAccessibleName('Log Game 2');
     expect(sheet.queryByRole('group', { name: 'Which game' })).toBeNull();
   });
 
   it('starts at Game 1 with no window lit', async () => {
     await show([]);
     expect(windows().map((w) => w.dataset.won)).not.toContain('true');
-    expect(screen.getByRole('region', { name: 'Campaign record' })).toHaveTextContent('0 of 7 games won0 wins0 losses');
+    expect(region('Campaign record')).toHaveTextContent('0 of 7 games won0 wins0 losses');
     expect(within(map()).getByText('No tries yet.')).toBeInTheDocument();
-    expect(stop(/^Game 1/)).toHaveTextContent('Up next');
+    expect(stop(1)).toHaveTextContent('Up next');
   });
 
   it('says so once every game is won', async () => {
@@ -277,7 +333,7 @@ describe('the campaign page', () => {
     expect(tries()).toEqual([]);
     unmount();
     await show([attempt(1, 'game-1', true, '18', ['Ana', 'Ben']), attempt(2, 'game-2', false, '18', ['Ana', 'Ben'])]);
-    expect(screen.getByRole('region', { name: 'Campaign record' })).toHaveTextContent(/1 win1 loss$/);
+    expect(region('Campaign record')).toHaveTextContent(/1 win1 loss$/);
   });
 
   it('opens a won window on its room, and has people walk the great hall once Game 4 is won', async () => {
@@ -321,21 +377,29 @@ describe('the campaign page', () => {
     expect(rows()[1].querySelector('button svg')).toBeNull();
   });
 
-  // A pass each: axe takes a while over the castle, and over the sheet's fields.
-  const rules = { 'color-contrast': { enabled: false }, region: { enabled: false } };
+  // A share of the rules each: axe takes a while over the castle, and over the sheet's fields.
+  const ruleShare = (values: string[]) => ({ runOnly: { type: 'rule' as const, values } });
 
-  it('has no axe violations', async () => {
-    const { container } = await show();
-    vi.useRealTimers();
-    expect(await axe(container, { rules })).toHaveNoViolations();
-  }, 30_000);
+  it.each(RULES)(
+    'has no axe violations (rules, part %i)',
+    async (_part, rules) => {
+      const { container } = await show();
+      vi.useRealTimers();
+      expect(await axe(container, ruleShare(rules))).toHaveNoViolations();
+    },
+    30_000,
+  );
 
-  it('has no axe violations in its sheet', async () => {
-    await show();
-    vi.useRealTimers();
-    openSheet();
-    expect(await axe(screen.getByRole('dialog'), { rules })).toHaveNoViolations();
-  }, 30_000);
+  it.each(RULES)(
+    'has no axe violations in its sheet (rules, part %i)',
+    async (_part, rules) => {
+      await show();
+      vi.useRealTimers();
+      openSheet();
+      expect(await axe(dialog()!, ruleShare(rules))).toHaveNoViolations();
+    },
+    30_000,
+  );
 });
 
 describe('what the page and its sheet mark', () => {
@@ -344,9 +408,9 @@ describe('what the page and its sheet mark', () => {
   it('stamps the dot of the game just won, and no other', async () => {
     await show();
     expect(dots()).toEqual(Array(7).fill(false));
-    const sheet = openSheet();
-    fireEvent.click(sheet.getByRole('radio', { name: 'Won' }));
-    fireEvent.click(sheet.getByRole('button', { name: 'Save Game 3, won' }));
+    openSheet();
+    fireEvent.click(radio('Won'));
+    fireEvent.click(buttonIn(dialog()!, 'Save Game 3, won'));
     expect(dots()).toEqual([false, false, true, false, false, false, false]);
   });
 
@@ -367,47 +431,47 @@ describe('what the page and its sheet mark', () => {
   it('keeps the picked game checked while the plays don’t load', async () => {
     stubGraphql({ ...never, Plays: () => gqlError('The log is resting') });
     render(page());
-    await screen.findByRole('alert');
-    const sheet = openSheet();
-    fireEvent.click(sheet.getByRole('radio', { name: 'Game 5' }));
-    expect(checked(sheet, 'radio')).toContain('Game 5');
+    await findAlert();
+    openSheet();
+    fireEvent.click(radio('Game 5'));
+    expect(checked('radio')).toContain('Game 5');
   });
 
   it('drops the last note when it cannot start over', async () => {
     stubGraphql({ ...never, Plays: () => ({ plays: PLAYS }), StartCampaign: () => gqlError('The box is stuck') });
     render(page());
-    await screen.findByRole('region', { name: 'Campaign map' });
-    const sheet = openSheet();
-    fireEvent.click(sheet.getByRole('radio', { name: 'Won' }));
-    fireEvent.click(sheet.getByRole('button', { name: 'Save Game 3, won' }));
+    await findMap();
+    openSheet();
+    fireEvent.click(radio('Won'));
+    fireEvent.click(buttonIn(dialog()!, 'Save Game 3, won'));
     expect(screen.getByText(/^Game 3 won/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'New campaign' }));
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start over' })));
+    fireEvent.click(buttonIn(document, 'New campaign'));
+    await act(async () => fireEvent.click(buttonIn(document, 'Start over')));
     expect(screen.queryByText(/^Game 3 won/)).toBeNull();
   });
 
   it('closes the open row on starting over, and says so without a winner’s colour', async () => {
     stubGraphql({ ...never, Plays: () => ({ plays: PLAYS }), StartCampaign: () => ({ startCampaign: 100 }) });
     render(page());
-    await screen.findByRole('region', { name: 'Campaign map' });
-    fireEvent.click(stop(/^Game 2/));
-    fireEvent.click(screen.getByRole('button', { name: 'New campaign' }));
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start over' })));
-    expect(stop(/^Game 2/)).toHaveAttribute('aria-expanded', 'false');
-    expect(stop(/^Game 1/)).toHaveAttribute('aria-expanded', 'true');
+    await findMap();
+    fireEvent.click(stop(2));
+    fireEvent.click(buttonIn(document, 'New campaign'));
+    await act(async () => fireEvent.click(buttonIn(document, 'Start over')));
+    expect(stop(2)).toHaveAttribute('aria-expanded', 'false');
+    expect(stop(1)).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('A new campaign has started.')).toHaveClass('bg-bg2');
   });
 });
 
 describe('starting a new campaign', () => {
   const confirm = () => within(screen.getByRole('dialog', { name: 'Start a new campaign?' }));
-  const ask = () => fireEvent.click(screen.getByRole('button', { name: 'New campaign' }));
-  const record = () => screen.getByRole('region', { name: 'Campaign record' });
+  const ask = () => fireEvent.click(buttonIn(document, 'New campaign'));
+  const record = () => region('Campaign record');
 
   it('counts only the attempts saved since, keeping the group for the next', async () => {
     stubGraphql({ CampaignStart: () => ({ campaignStart: 2 }), Plays: () => ({ plays: PLAYS }) });
     render(page());
-    await screen.findByRole('region', { name: 'Campaign map' });
+    await findMap();
     // Game 1's win and Game 2's loss came before it.
     expect(record()).toHaveTextContent('1 of 7 games won1 win2 losses');
     expect(windows()[0].dataset.won).toBe('false');
@@ -418,7 +482,7 @@ describe('starting a new campaign', () => {
     ask();
     expect(confirm().getByText('The castle goes dark. Your old tries stay in the play log.')).toBeInTheDocument();
     fireEvent.click(confirm().getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(dialog()).toBeNull();
     expect(operations(spy).map((o) => o.operationName)).not.toContain('StartCampaign');
     expect(record()).toHaveTextContent('2 of 7 games won');
   });
@@ -426,25 +490,25 @@ describe('starting a new campaign', () => {
   it('darkens the castle, says so, and starts the next attempt with the same players', async () => {
     stubGraphql({ ...never, Plays: () => ({ plays: PLAYS }), StartCampaign: () => ({ startCampaign: 100 }) });
     render(page());
-    await screen.findByRole('region', { name: 'Campaign map' });
+    await findMap();
     ask();
     await act(async () => fireEvent.click(confirm().getByRole('button', { name: 'Start over' })));
     expect(record()).toHaveTextContent('0 of 7 games won0 wins0 losses');
-    expect(screen.getByRole('status')).toHaveTextContent('A new campaign has started.');
-    expect(screen.queryByRole('button', { name: 'New campaign' })).toBeNull();
+    expect(only('status')).toHaveTextContent('A new campaign has started.');
+    expect(buttonsIn(document, 'New campaign')).toHaveLength(0);
     // The button that asked has gone, so focus moves to one that stays.
-    expect(screen.getByRole('button', { name: /^Log / })).toHaveFocus();
+    expect(buttonIn(document, /^Log /)).toHaveFocus();
     expect(scrolled).not.toHaveBeenCalled();
     const sheet = openSheet();
     expect(players(sheet)).toEqual(['Ana', 'Ben', 'Cy']);
-    expect(checked(sheet, 'checkbox')).toEqual([expect.stringMatching(/^Stack duplicates/)]);
+    expect(checked('checkbox')).toEqual([expect.stringMatching(/^Stack duplicates/)]);
   });
 
   it('is quiet when the page is left before the new campaign starts', async () => {
     let answer: (value: unknown) => void = () => {};
     stubGraphql({ ...never, Plays: () => ({ plays: PLAYS }), StartCampaign: () => new Promise((r) => (answer = r)) });
     const { unmount } = render(page());
-    await screen.findByRole('region', { name: 'Campaign map' });
+    await findMap();
     ask();
     await act(async () => fireEvent.click(confirm().getByRole('button', { name: 'Start over' })));
     unmount();
@@ -460,14 +524,14 @@ describe('starting a new campaign', () => {
       StartCampaign: () => (fail ? gqlError('The box is stuck') : { startCampaign: 100 }),
     });
     render(page());
-    await screen.findByRole('region', { name: 'Campaign map' });
+    await findMap();
     ask();
     await act(async () => fireEvent.click(confirm().getByRole('button', { name: 'Start over' })));
-    expect(screen.getByRole('alert')).toHaveTextContent('The box is stuck');
+    expect(only('alert')).toHaveTextContent('The box is stuck');
     expect(record()).toHaveTextContent('2 of 7 games won');
     fail = false;
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try again' })));
-    expect(screen.queryByRole('alert')).toBeNull();
+    await act(async () => fireEvent.click(buttonIn(document, 'Try again')));
+    expect(document.querySelector('[role="alert"]')).toBeNull();
     expect(record()).toHaveTextContent('0 of 7 games won');
   });
 
@@ -478,12 +542,12 @@ describe('starting a new campaign', () => {
       Plays: () => ({ plays: PLAYS }),
     });
     render(page());
-    expect(await screen.findByRole('alert')).toHaveTextContent('The clock stopped');
-    expect(screen.queryByRole('region')).toBeNull();
+    expect(await findAlert()).toHaveTextContent('The clock stopped');
+    expect(document.querySelector('section[aria-label]')).toBeNull();
     fail = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('region', { name: 'Campaign map' })).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(buttonIn(document, 'Try again'));
+    expect(await findMap()).toBeInTheDocument();
+    expect(document.querySelector('[role="alert"]')).toBeNull();
   });
 });
 
@@ -502,7 +566,7 @@ describe('who sees the campaign, and what it waits for', () => {
   });
 
   const waiting = () => {
-    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+    expect(only('status')).toHaveTextContent('Loading…');
     expect(screen.queryByRole('button')).toBeNull();
   };
   it('shows its header in grey while the session, the games or the plays are asked', async () => {
@@ -522,40 +586,40 @@ describe('who sees the campaign, and what it waits for', () => {
     let fail = true;
     stubGraphql({ ...never, Plays: () => (fail ? gqlError('The log is resting') : { plays: PLAYS }) });
     render(page());
-    expect(await screen.findByRole('alert')).toHaveTextContent('The log is resting');
-    expect(screen.queryByRole('region')).toBeNull();
+    expect(await findAlert()).toHaveTextContent('The log is resting');
+    expect(document.querySelector('section[aria-label]')).toBeNull();
     const sheet = openSheet();
     expect(sheet.getAllByRole('radio').every((r) => !(r as HTMLInputElement).disabled)).toBe(true);
     // With no map to show it on, a save is still said.
-    fireEvent.click(sheet.getByRole('radio', { name: 'Won' }));
-    fireEvent.click(sheet.getByRole('radio', { name: 'Game 5' }));
+    fireEvent.click(radio('Won'));
+    fireEvent.click(radio('Game 5'));
     addTwo(sheet);
-    fireEvent.click(saveButton(sheet));
+    fireEvent.click(saveButton());
     expect(screen.getByText('Game 5 won.')).toBeInTheDocument();
     expect(scrolled).not.toHaveBeenCalled();
-    fireEvent.click(openSheet().getByRole('button', { name: 'Close Log an attempt' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click((openSheet(), buttonIn(dialog()!, 'Close Log an attempt')));
+    expect(dialog()).toBeNull();
     fail = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('region', { name: 'Campaign map' })).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(buttonIn(document, 'Try again'));
+    expect(await findMap()).toBeInTheDocument();
+    expect(document.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('works without the collection, bar the house rules, and offers to load it again', async () => {
     const reload = vi.fn();
     stubGraphql({ ...never, Plays: () => ({ plays: PLAYS }) });
     render(page({ games: { collection: [], comingSoon: [], collectionStatus: 'failed', reload } }));
-    expect(await screen.findByRole('alert')).toHaveTextContent("The collection didn't load");
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await findAlert()).toHaveTextContent("The collection didn't load");
+    fireEvent.click(buttonIn(document, 'Try again'));
     expect(reload).toHaveBeenCalledOnce();
-    expect(screen.getByRole('region', { name: 'Campaign map' })).toBeInTheDocument();
+    expect(map()).toBeInTheDocument();
     const sheet = openSheet();
     expect(sheet.queryByText('House rules')).toBeNull();
-    fireEvent.click(sheet.getByRole('radio', { name: 'Won' }));
-    expect(saveButton(sheet)).toBeEnabled();
+    fireEvent.click(radio('Won'));
+    expect(saveButton()).toBeEnabled();
     // Two to four still, as the box says.
     for (const i of [1, 2]) rename(sheet, i, '');
-    expect(saveButton(sheet)).toHaveTextContent('Name at least 2 players');
+    expect(saveButton()).toHaveTextContent('Name at least 2 players');
   });
 });
 
@@ -564,10 +628,10 @@ describe('logging an attempt', () => {
     localStorage.setItem('gameroom:player-names', JSON.stringify(['Eve', 'ben']));
     await show();
     const sheet = openSheet();
-    expect(screen.getByRole('dialog', { name: 'Log Game 3' })).toBeInTheDocument();
-    expect(checked(sheet, 'radio')).toEqual(['No Monster Box']);
+    expect(dialog()).toHaveAccessibleName('Log Game 3');
+    expect(checked('radio')).toEqual(['No Monster Box']);
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
-    expect(checked(sheet, 'checkbox')).toEqual([expect.stringMatching(/^Stack duplicates/)]);
+    expect(checked('checkbox')).toEqual([expect.stringMatching(/^Stack duplicates/)]);
     expect(players(sheet)).toEqual(['Ana', 'Ben', 'Cy']);
     // An emptied box offers the names this phone remembers, bar those already seated.
     rename(sheet, 0, '');
@@ -575,21 +639,21 @@ describe('logging an attempt', () => {
     expect(offer.queryByRole('button', { name: 'ben' })).toBeNull();
     fireEvent.click(offer.getByRole('button', { name: 'Eve' }));
     expect(players(sheet)).toEqual(['Eve', 'Ben', 'Cy']);
-    expect(sheet.getByRole('checkbox', { name: 'Detention amnesty' })).toBeDisabled();
-    expect(sheet.getByRole('checkbox', { name: 'Epic mode' })).toBeEnabled();
-    expect(sheet.getByRole('checkbox', { name: 'Stack duplicates' })).toHaveAccessibleDescription(/^When a card/);
+    expect(checkbox('Detention amnesty')).toBeDisabled();
+    expect(checkbox('Epic mode')).toBeEnabled();
+    expect(checkbox('Stack duplicates')).toHaveAccessibleDescription(/^When a card/);
     expect(sheet.getByText('Kept from last time')).toBeInTheDocument();
-    expect(saveButton(sheet)).toBeDisabled();
-    expect(saveButton(sheet)).toHaveTextContent('Pick Won or Lost');
+    expect(saveButton()).toBeDisabled();
+    expect(saveButton()).toHaveTextContent('Pick Won or Lost');
   });
 
   it('saves a win: every player won, and the seal and window are stamped', async () => {
     await show();
-    const sheet = openSheet();
-    fireEvent.click(sheet.getByRole('radio', { name: 'Won' }));
-    fireEvent.click(sheet.getByRole('checkbox', { name: 'Epic mode' }));
-    fireEvent.click(sheet.getByRole('checkbox', { name: 'Split by cost' }));
-    fireEvent.click(sheet.getByRole('button', { name: 'Save Game 3, won' }));
+    openSheet();
+    fireEvent.click(radio('Won'));
+    fireEvent.click(checkbox('Epic mode'));
+    fireEvent.click(checkbox('Split by cost'));
+    fireEvent.click(buttonIn(dialog()!, 'Save Game 3, won'));
     expect(logged()).toEqual({
       id: expect.stringMatching(/^[0-9a-f-]{36}$/) as string,
       gameId: 'hogwarts-battle',
@@ -600,11 +664,11 @@ describe('logging an attempt', () => {
       houseRules: ['Split by cost', 'Stack duplicates', 'Epic mode'],
       players: ['Ana', 'Ben', 'Cy'].map((name) => ({ name, score: null, won: true })),
     });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('status')).toHaveTextContent('Game 3 won.');
+    expect(dialog()).toBeNull();
+    expect(only('status')).toHaveTextContent('Game 3 won.');
     expect(screen.getByText('Game 3 won.')).toHaveClass('bg-win/12');
-    expect(stop(/^Game 3/)).toHaveAttribute('aria-expanded', 'true');
-    expect(stop(/^Game 3/).querySelector('.animate-seal-stamp')).not.toBeNull();
+    expect(stop(3)).toHaveAttribute('aria-expanded', 'true');
+    expect(stop(3).querySelector('.animate-seal-stamp')).not.toBeNull();
     expect(map().querySelectorAll('.animate-seal-stamp')).toHaveLength(2);
     expect(scrolled.mock.calls).toEqual([['game-3', { block: 'center' }]]);
     expect(JSON.parse(localStorage.getItem('gameroom:player-names')!)).toEqual(['Ana', 'Ben', 'Cy']);
@@ -615,13 +679,13 @@ describe('logging an attempt', () => {
 
   it('shows an attempt not sent yet, and says when it waits on the phone', async () => {
     const { rerender } = await show();
-    const sheet = openSheet();
-    fireEvent.click(sheet.getByRole('radio', { name: 'Won' }));
-    fireEvent.click(saveButton(sheet));
+    openSheet();
+    fireEvent.click(radio('Won'));
+    fireEvent.click(saveButton());
     log = { ...log, pending: [{ kind: 'log', play: logged() }], waiting: 1, status: () => 'queued' };
     await act(async () => rerender(page()));
     expect(screen.getByText('3 of 7 games won')).toBeInTheDocument();
-    expect(stop(/^Game 4/)).toHaveTextContent('Up next');
+    expect(stop(4)).toHaveTextContent('Up next');
     expect(tries()[0]).toMatch(/^Won, try 3Today/);
     expect(screen.getByText("A play waits on this phone, to send once it's online")).toBeInTheDocument();
   });
@@ -631,20 +695,20 @@ describe('logging an attempt', () => {
     log.status = () => 'refused';
     await show();
     expect(screen.queryByText(/wasn't saved/)).toBeNull();
-    const sheet = openSheet();
-    fireEvent.click(sheet.getByRole('radio', { name: 'Lost' }));
-    fireEvent.click(saveButton(sheet));
-    expect(screen.getByRole('alert')).toHaveTextContent("A play wasn't saved: the log can't take it");
+    openSheet();
+    fireEvent.click(radio('Lost'));
+    fireEvent.click(saveButton());
+    expect(only('alert')).toHaveTextContent("A play wasn't saved: the log can't take it");
   });
 
   it('saves a loss with a Monster Box added, and its own rule, on an earlier day', async () => {
     await show();
     const sheet = openSheet();
-    fireEvent.click(sheet.getByRole('radio', { name: 'Lost' }));
-    addBox(sheet, 2);
-    expect(checked(sheet, 'radio')).toEqual(['Lost', 'Monster Box 2']);
-    expect(sheet.getByRole('checkbox', { name: 'Detention amnesty' })).toBeChecked();
-    fireEvent.click(sheet.getByRole('checkbox', { name: 'Stack duplicates' }));
+    fireEvent.click(radio('Lost'));
+    addBox(2);
+    expect(checked('radio')).toEqual(['Lost', 'Monster Box 2']);
+    expect(checkbox('Detention amnesty')).toBeChecked();
+    fireEvent.click(checkbox('Stack duplicates'));
     expect(sheet.getByText('Today')).toBeInTheDocument();
     const date = sheet.getByLabelText(/^Date/);
     expect(date).toHaveAttribute('max', '2026-12-21');
@@ -652,7 +716,7 @@ describe('logging an attempt', () => {
     fireEvent.click(date);
     fireEvent.change(date, { target: { value: '2026-12-14' } });
     expect(sheet.getByText('Dec 14')).toBeInTheDocument();
-    fireEvent.click(sheet.getByRole('button', { name: 'Save Game 3, lost' }));
+    fireEvent.click(buttonIn(dialog()!, 'Save Game 3, lost'));
     expect(logged()).toMatchObject({
       chapter: 'game-3-monster-2',
       playedOn: '2026-12-14',
@@ -661,42 +725,42 @@ describe('logging an attempt', () => {
     });
     expect(screen.getByText('Game 3 lost. The path will wait for you.')).toHaveClass('bg-bg2');
     expect(map().querySelector('.animate-seal-stamp')).toBeNull();
-    expect(stop(/^Game 3/)).toHaveAttribute('aria-expanded', 'true');
+    expect(stop(3)).toHaveAttribute('aria-expanded', 'true');
     expect(scrolled.mock.calls).toEqual([['game-3', { block: 'center' }]]);
   });
 
   it('keeps the Monster Box added last time', async () => {
     const { unmount } = await show([attempt(1, 'game-1', false, '18', ['Ana', 'Ben'], ['Detention amnesty'])]);
-    let sheet = openSheet();
-    expect(checked(sheet, 'radio')).toEqual(['No Monster Box']);
+    openSheet();
+    expect(checked('radio')).toEqual(['No Monster Box']);
     unmount();
     await show([attempt(2, 'game-1-monster-3', false, '18', ['Ana', 'Ben'], ['Detention amnesty'])]);
-    sheet = openSheet();
-    expect(checked(sheet, 'radio')).toEqual(['Monster Box 3']);
-    expect(sheet.getByRole('checkbox', { name: 'Detention amnesty' })).toBeChecked();
+    openSheet();
+    expect(checked('radio')).toEqual(['Monster Box 3']);
+    expect(checkbox('Detention amnesty')).toBeChecked();
   });
 
   it('stamps no seal for a win of a game already won', async () => {
     await show();
-    fireEvent.click(stop(/^Game 1/));
-    const sheet = openSheet();
-    fireEvent.click(sheet.getByRole('radio', { name: 'Won' }));
-    fireEvent.click(saveButton(sheet));
-    expect(screen.getByRole('status')).toHaveTextContent('Game 1 won.');
+    fireEvent.click(stop(1));
+    openSheet();
+    fireEvent.click(radio('Won'));
+    fireEvent.click(saveButton());
+    expect(only('status')).toHaveTextContent('Game 1 won.');
     expect(map().querySelector('.animate-seal-stamp')).toBeNull();
   });
 
   it('needs two to four players, each with a name', async () => {
     await show();
     const sheet = openSheet();
-    fireEvent.click(sheet.getByRole('radio', { name: 'Won' }));
+    fireEvent.click(radio('Won'));
     fireEvent.click(whoPlayed(sheet).getByRole('button', { name: 'Remove Player 2' }));
     expect(players(sheet)).toEqual(['Ana', 'Cy']);
     // Nobody comes off a table of two.
     expect(whoPlayed(sheet).queryByRole('button', { name: /^Remove/ })).toBeNull();
     rename(sheet, 1, '');
-    expect(saveButton(sheet)).toBeDisabled();
-    expect(saveButton(sheet)).toHaveTextContent('Name at least 2 players');
+    expect(saveButton()).toBeDisabled();
+    expect(saveButton()).toHaveTextContent('Name at least 2 players');
     rename(sheet, 1, 'Dee');
     for (const n of [3, 4]) {
       fireEvent.click(whoPlayed(sheet).getByRole('button', { name: 'Add player' }));
@@ -704,14 +768,14 @@ describe('logging an attempt', () => {
     }
     expect(boxes(sheet)).toHaveLength(4);
     expect(whoPlayed(sheet).queryByRole('button', { name: 'Add player' })).toBeNull();
-    expect(saveButton(sheet)).toBeEnabled();
+    expect(saveButton()).toBeEnabled();
   });
 
   it('holds back a table of five the log already has', async () => {
     await show([attempt(1, 'game-1', false, '18', ['Ana', 'Ben', 'Cy', 'Dee', 'Eve'])]);
-    const sheet = openSheet();
-    fireEvent.click(sheet.getByRole('radio', { name: 'Won' }));
-    expect(saveButton(sheet)).toHaveTextContent('At most 4 players can play');
+    openSheet();
+    fireEvent.click(radio('Won'));
+    expect(saveButton()).toHaveTextContent('At most 4 players can play');
   });
 
   it('starts with empty boxes, leaves repeats out, and remembers who played', async () => {
@@ -719,13 +783,13 @@ describe('logging an attempt', () => {
     const sheet = openSheet();
     expect(sheet.queryByText('Kept from last time')).toBeNull();
     expect(players(sheet)).toEqual(['', '']);
-    fireEvent.click(sheet.getByRole('radio', { name: 'Won' }));
+    fireEvent.click(radio('Won'));
     fireEvent.click(whoPlayed(sheet).getByRole('button', { name: 'Add player' }));
     rename(sheet, 0, ' Fay ');
     rename(sheet, 1, 'fay');
-    expect(saveButton(sheet)).toHaveTextContent('Name at least 2 players');
+    expect(saveButton()).toHaveTextContent('Name at least 2 players');
     rename(sheet, 2, 'Gus');
-    fireEvent.click(saveButton(sheet));
+    fireEvent.click(saveButton());
     expect(logged().players.map((p) => p.name)).toEqual(['Fay', 'Gus']);
     expect(JSON.parse(localStorage.getItem('gameroom:player-names')!)).toEqual(['Fay', 'Gus']);
   });

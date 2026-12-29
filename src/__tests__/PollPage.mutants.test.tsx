@@ -79,7 +79,7 @@ describe('the poll page, exactly', () => {
     renderPage();
     await findLeader();
     expect(lead()?.textContent).toBe(`🏆 ${words}`);
-    expect(screen.getByRole('status').textContent).toBe(`🏆${words}`);
+    expect(document.querySelector('[role="status"]')!.textContent).toBe(`🏆${words}`);
   });
 
   it('names no leader before anyone has voted', async () => {

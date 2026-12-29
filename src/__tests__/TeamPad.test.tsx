@@ -750,10 +750,10 @@ describe('the score page picks only its own pad', () => {
   it('draws 7 Wonders’ sheet on its own page and on no other', () => {
     const { unmount } = page('7-wonders');
     startPad();
-    expect(screen.getByRole('rowheader', { name: 'Science sets' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Science sets', { selector: 'th' })).toBeInTheDocument();
     unmount();
     page('taboo');
-    expect(screen.queryByRole('rowheader', { name: 'Science sets' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Science sets', { selector: 'th' })).toBeNull();
+    expect(screen.getByText('Start', { selector: 'button' })).toBeInTheDocument();
   });
 });
