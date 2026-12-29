@@ -1,0 +1,23 @@
+# Throwaway, never merged: finds why the Codenames header sometimes shows all four chips in CI.
+name: Chip fit probe
+on:
+  push:
+    branches: [claude/project-thread-4vv17f-chip-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: Chip fit probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: jbhirsh/ci/playwright-install@main
+      - run: npx playwright test zz-chip-visual --project=visual-phone-webkit --repeat-each=400 --trace off --reporter=line

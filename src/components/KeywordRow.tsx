@@ -89,6 +89,9 @@ export default function KeywordRow({
       const style = getComputedStyle(row);
       const room = row.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
       row.removeAttribute('data-natural');
+      console.log(
+        `FIT t=${Math.round(performance.now())} spread=${spread} room=${room} equal=${equal} grow=${first && getComputedStyle(first).flexGrow} shown=${row.querySelectorAll('[data-kw]').length} widths=${ordered.map((k) => `${k}:${widths.current.get(k)}`).join(',')}`,
+      );
       if (room > 0) setMeasured(true);
       if (room <= 0 || ordered.some((k) => !widths.current.has(k))) return setShown(ordered.length);
       if (grid) {
