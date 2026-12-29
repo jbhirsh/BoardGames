@@ -4,7 +4,7 @@ import type { Game } from '../../data/types';
 import { readCards } from '../../data/gameCards';
 import { readPictures } from '../../data/scorePictures';
 import { SCORE_PAD_CARDS } from '../../../test-fixtures/scorePadCards';
-import { SCORE_PICTURES } from '../../../test-fixtures/scorePictures';
+import { SMALL_PICTURES } from './scorePictures';
 import { SETUP_CARDS } from '../../../test-fixtures/setupCards';
 import { indexBgg } from '../../utils/bggInfo';
 import { COMING_SOON, SHELF } from './collection';
@@ -12,7 +12,7 @@ import { COLLECTION_BGG, WEIGHED_COMING_SOON, WEIGHED_GAMES, WISHLIST } from './
 
 /** The setup and score cards a game has, as GamesProvider reads them. */
 const CARDS = readCards([...SETUP_CARDS, ...SCORE_PAD_CARDS]);
-const PICTURES = readPictures(SCORE_PICTURES);
+const PICTURES = readPictures(SMALL_PICTURES);
 
 /** The games query's answer already in, with made-up weights for the collection, for a component's own test. */
 export function GamesFixture({ children, games = WEIGHED_GAMES }: { children: ReactNode; games?: Game[] }) {
