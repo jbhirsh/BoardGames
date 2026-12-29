@@ -1,4 +1,4 @@
-import { SCORE_PICTURES } from '../../../test-fixtures/scorePictures';
+import { SMALL_PICTURES } from './scorePictures';
 import seed from '../../../test-fixtures/game-room.fixture.json';
 import { SETUP_CARDS } from '../../../test-fixtures/setupCards';
 import { ANSWERED, COLLECTION, COMING_SOON, SHELF } from './collection';
@@ -128,7 +128,7 @@ export const gamesAnswer = (
   bgg: BggEntry[] = FIXTURE_BGG,
   cards: { gameId: string; kind: string; body: string }[] = SETUP_CARDS,
 ) => ({
-  games: { wishlist: [...LISTED, ...more], bgg, collection: ANSWERED, cards, scorePictures: SCORE_PICTURES },
+  games: { wishlist: [...LISTED, ...more], bgg, collection: ANSWERED, cards, scorePictures: SMALL_PICTURES },
 });
 
 /** The query's answer with only FEW_WISHES and `more` after them. */
