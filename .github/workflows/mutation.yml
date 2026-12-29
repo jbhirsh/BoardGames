@@ -13,8 +13,8 @@ on:
   # mutate skips Stryker's steps instead, and the job still reports.
   pull_request:
 
-# A push cancels the PR's older run, so it takes no more runner time. A cancelled run saves no
-# results. The next one starts from the last saved, or from main's.
+# A push cancels the PR's older run, so it takes no more runner time. The next one starts from what
+# that run had tested, which it saves.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

@@ -37,13 +37,16 @@ on:
         description: Whether the PR can change a screen, when the job that starts its run already asked
         type: string
         default: ""
+      pictures_of:
+        description: An earlier run of the PR to take the pictures from, as no screen changed since
+        type: string
+        default: ""
 
-# Only PR runs are superseded here. Each main commit and mockup has its own group, so GitHub
-# cancels and drops none. The `reuse` job cancels an older main run that no open PR compares
-# against.
+# Only PR runs are superseded here, in a group named for the branch, which pr-close.yml joins on a
+# push. Each main commit and mockup has its own. The `reuse` job cancels a main run no PR needs.
 concurrency:
   group: >-
-    visual-shots-${{ inputs.pr && format('pr-{0}', inputs.pr)
+    visual-shots-${{ inputs.pr && github.ref
     || github.event_name == 'push' && format('push-{0}', github.sha)
     || inputs.mockup_patch != '' && format('mockup-{0}', github.run_id)
     || github.ref }}
@@ -75,12 +78,12 @@ jobs:
         with:
           pr: ${{ inputs.pr }}
 
-  # A push to main reuses a run's shots if its screens can't differ
-  # (jbhirsh/ci's visual-shots/reuse). The job below then skips. A failure
-  # here takes them afresh.
+  # A push to main reuses a run's shots if its screens can't differ. So does a PR's run started with
+  # `pictures_of` (jbhirsh/ci's visual-shots/reuse). The jobs below then skip. A failure here takes
+  # them afresh.
   reuse:
     name: Reuse the screenshots
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || inputs.pictures_of != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -91,20 +94,27 @@ jobs:
     outputs:
       reused: ${{ steps.upload.outcome == 'success' && 'true' || 'false' }}
     steps:
-      # The whole history, to compare the push with the tip before it.
+      # The whole history, to compare main's push with the tip before it. A PR's needs its merge
+      # commit's parents.
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          ref: ${{ inputs.merge_sha || github.sha }}
+          fetch-depth: ${{ inputs.pr && 2 || 0 }}
           persist-credentials: false
 
       - id: find
         continue-on-error: true
         uses: jbhirsh/ci/visual-shots/reuse@main
+        with:
+          pr: ${{ inputs.pr }}
+          pictures-of: ${{ inputs.pictures_of }}
 
       - id: upload
         if: steps.find.outputs.reused == 'true'
         continue-on-error: true
         uses: jbhirsh/ci/visual-shots@main
+        with:
+          pr: ${{ inputs.pr }}
 
   search-desktop:
     needs: [scope, reuse]
@@ -485,8 +495,8 @@ jobs:
           mockup-issue: ${{ env.MOCKUP == 'true' && inputs.mockup_issue || '' }}
           pr: ${{ inputs.pr }}
 
-  # How the PR's one row ends. It checks nothing out and runs none of the PR's
-  # code, so it can hold the CI app's key.
+  # How the PR's one row ends. It also passes the pictures on to a newer commit that changes no
+  # screen. It checks nothing out and runs none of the PR's code, so it can hold the CI app's key.
   status:
     needs: [scope, search-desktop, search-phone, part, crawled-desktop, crawled-phone, shots]
     if: ${{ always() && inputs.pr != '' }}
@@ -495,6 +505,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: read
       statuses: write
     steps:
       - uses: jbhirsh/ci/visual-shots/status@main

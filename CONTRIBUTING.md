@@ -151,6 +151,8 @@ tests.
   - `visual-review.yml` then compares this PR's screenshots with main's, with the before/after table
     in its description. It runs after `visual-shots.yml`, `pr-description.yml` and the GIF run.
   - When no changed file can change a screenshot, the row passes at once, as "No screens taken".
+  - A push that changes no screen keeps the PR's earlier screenshots. A run still taking them
+    finishes (jbhirsh/ci's `visual-shots/earlier.ts`).
 - Answer-Quality Eval (`eval.yml`): four evals, each when its own code changes. One is the rules
   assistant against the golden set. One is the write-up drafts against five games' sources (at least
   4 of 5 must pass each check). One is the tool suggestions for four games (at least 80% of the tools sound).
