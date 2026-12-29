@@ -50,10 +50,10 @@ describe('LivePad', () => {
     show(CATAN, false);
     expect(screen.getByText('Who’s settling?', { selector: 'h1, h2, h3, h4' })).toBeInTheDocument();
     press(/Add player/i);
-    expect(screen.getAllByRole('textbox')).toHaveLength(4);
+    expect(document.querySelectorAll('input:not([type]), input[type="text"]')).toHaveLength(4);
     expect(buttonsIn(document, /Add player/i)).toEqual([]);
     fireEvent.click(buttonsIn(document, /Remove/i)[0]!);
-    expect(screen.getAllByRole('textbox')).toHaveLength(3);
+    expect(document.querySelectorAll('input:not([type]), input[type="text"]')).toHaveLength(3);
     // Those left keep their colours.
     expect(colours()).toEqual([
       'PPlayer 2Blue, tap to change',

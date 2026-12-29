@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { TURN_MAX, TURN_MIN } from '../../api/_lib/cardBodies';
 import { storedCard } from '../../api/_lib/storedCard';
@@ -9,6 +9,7 @@ import { readCard, type SetupCardJson } from '../data/gameCards';
 import * as page from '../data/gameCards';
 import { cardOf, factsOf, isChanged, longerTurn, rowsOf, shorterTurn, withFacts, type Facts } from '../utils/cardEdit';
 import { MAX_LENGTH, MIN_LENGTH } from '../utils/tableTimer';
+import { waitForHook } from './helpers/waitForHook';
 import { buttonIn, press } from './helpers/buttons';
 
 const api = vi.hoisted(() => ({ saveCard: vi.fn(), discardCard: vi.fn() }));
@@ -224,8 +225,8 @@ describe('the review sheet', () => {
     expect(save).toBeDisabled();
     press(region, 'Rules say');
     fireEvent.change(facts.getByLabelText('What the rules say about who starts'), { target: { value: 'Me.' } });
-    fireEvent.click(facts.getByRole('switch', { name: 'Teams in Pick a player' }));
-    fireEvent.click(facts.getByRole('switch', { name: 'Two-team timer' }));
+    fireEvent.click(facts.getByLabelText('Teams in Pick a player'));
+    fireEvent.click(facts.getByLabelText('Two-team timer'));
     press(region, 'More seconds');
     press(region, 'More seconds');
     press(region, 'Fewer seconds');
@@ -233,7 +234,7 @@ describe('the review sheet', () => {
     fireEvent.change(facts.getByLabelText('Second team'), { target: { value: 'Blue' } });
     fireEvent.change(facts.getByLabelText('Starting team'), { target: { value: 'Red starts.' } });
     fireEvent.click(save);
-    await waitFor(() => expect(api.saveCard).toHaveBeenCalled());
+    await waitForHook(() => expect(api.saveCard).toHaveBeenCalled());
     expect(JSON.parse(api.saveCard.mock.calls[0]![2] as string)).toEqual({
       ...SETUP,
       starter: { text: 'Me.', sources: [] },

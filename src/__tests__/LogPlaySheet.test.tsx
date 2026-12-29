@@ -6,6 +6,7 @@ import { PlayLogContext } from '../context/playLogValue';
 import { rememberedNames } from '../client/playerNames';
 import type { ShownPlay } from '../utils/playLog';
 import { localDay } from '../utils/playQueue';
+import { buttonsIn, press } from './helpers/buttons';
 import { fakeLog } from './helpers/padLog';
 
 // Logging and editing a play by hand (#627): what Save and Delete queue
@@ -199,13 +200,15 @@ describe('a new play', () => {
     renderSheet();
     fireEvent.click(row('Who played'));
     const players = sheet('Who played');
-    expect(within(players).getAllByRole('textbox')).toHaveLength(2);
-    fireEvent.click(within(players).getByRole('button', { name: 'Remove Player 2' }));
-    expect(within(players).getAllByRole('textbox')).toHaveLength(1);
-    expect(within(players).queryByRole('button', { name: /^Remove/ })).toBeNull();
-    for (let i = 1; i < 20; i++) fireEvent.click(within(players).getByRole('button', { name: 'Add player' }));
-    expect(within(players).getAllByRole('textbox')).toHaveLength(20);
-    expect(within(players).queryByRole('button', { name: 'Add player' })).toBeNull();
+    // By their markup: a role query over twenty rows, after every tap, is slow.
+    const names = () => players.querySelectorAll('input:not([type]), input[type="text"]');
+    expect(names()).toHaveLength(2);
+    press(players, 'Remove Player 2');
+    expect(names()).toHaveLength(1);
+    expect(buttonsIn(players, /^Remove/)).toHaveLength(0);
+    for (let i = 1; i < 20; i++) press(players, 'Add player');
+    expect(names()).toHaveLength(20);
+    expect(buttonsIn(players, 'Add player')).toHaveLength(0);
   });
 
   it('closes on the ✕ with nothing saved', () => {

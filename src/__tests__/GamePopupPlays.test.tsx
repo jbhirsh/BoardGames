@@ -68,11 +68,12 @@ describe('a game’s pop-up, for anyone else', () => {
 describe('a game’s pop-up, for the owner', () => {
   it('logs the game inside a box that the pop-up is turned to', async () => {
     render(popup(DECK, true, 'Hearts'));
-    fireEvent.click(screen.getByRole('button', { name: 'Log a play of Hearts' }));
+    press(document, 'Log a play of Hearts');
     await loaded(import('../components/LogPlayFlow'));
-    expect(screen.getByRole('dialog', { name: 'Log a play of Hearts' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Close Log a play' }));
-    expect(screen.queryByRole('dialog', { name: 'Log a play of Hearts' })).toBeNull();
+    const sheets = () => screen.queryAllByLabelText('Log a play of Hearts', { selector: '[role="dialog"]' });
+    expect(sheets()).toHaveLength(1);
+    press(document, 'Close Log a play');
+    expect(sheets()).toHaveLength(0);
   });
 
   it('logs a play of the game from the calendar beside the ✕', async () => {

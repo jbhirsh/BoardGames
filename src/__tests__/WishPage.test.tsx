@@ -6,6 +6,7 @@ import { GamesProvider } from '../context/GamesContext';
 import { WishlistProvider } from '../context/WishlistContext';
 import { FilterProvider } from '../context/FilterContext';
 import { AuthContext } from '../context/authContextValue';
+import { waitForHook } from './helpers/waitForHook';
 import { gamesAnswer, suggested, WISHLIST } from './helpers/wishlist';
 import { stubGraphql } from './helpers/graphqlFetch';
 import { captureMessage } from '../client/sentry';
@@ -86,7 +87,7 @@ describe('WishPage', () => {
     stubApi({}, [], [suggested({ rulebooks: [book] })]);
     reader.fails = true;
     renderPage('sug-1');
-    await waitFor(() =>
+    await waitForHook(() =>
       expect(captureMessage).toHaveBeenCalledWith(
         'Rulebook failed to load',
         // The stub answers no request for the file, so the page finds it out of reach.
