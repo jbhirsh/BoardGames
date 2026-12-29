@@ -4,10 +4,29 @@
 name: Rules Assistant Eval
 
 on:
-  # No `paths:` filter: this is a required check, and a filtered workflow never reports. Every push
-  # runs; the job decides inside whether to call models, and skipped steps still pass.
+  # Only a PR that changes something graded starts a run, so no other waits for a runner. E2E's
+  # first job passes this required check for the rest (.github/scripts/eval-skipped.mjs). A file
+  # handed to eval-should-grade.mjs below goes on this list too.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - api/_db/rulesText.ts
+      - api/_lib/cardBacks.ts
+      - api/_lib/cardBodies.ts
+      - api/_lib/cardCoverage.ts
+      - api/_lib/cardDraft.ts
+      - api/_lib/cardNumbers.ts
+      - api/_lib/cardSentences.ts
+      - api/_lib/cardSources.ts
+      - api/_lib/cardText.ts
+      - api/_lib/proseRules.ts
+      - api/_lib/rulesAssistant.ts
+      - api/_lib/toolIdeas.ts
+      - api/_lib/writeUp.ts
+      - api/_lib/writingCheck.ts
+      - eval/**
+      - shared/cards.ts
+      - test-fixtures/game-room.fixture.json
   # Changing this workflow doesn't grade: dispatch by hand. Grading every api/ PR push once hit
   # Gemini's monthly spend cap, blocking production. So evals use the plan first, then their own
   # capped workspace (#339).

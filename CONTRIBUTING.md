@@ -159,10 +159,14 @@ tests.
   - When no changed file can change a screenshot, the row passes at once, as "No screens taken".
   - A push that changes no screen keeps the PR's earlier screenshots. A run still taking them
     finishes (jbhirsh/ci's `visual-shots/earlier.ts`).
-- Answer-Quality Eval (`eval.yml`): four evals, each when its own code changes. One is the rules
-  assistant against the golden set. One is the write-up drafts against five games' sources (at least
-  4 of 5 must pass each check). One is the tool suggestions for four games (at least 80% of the tools sound).
-  One is the generated cards for a few made-up games (every one right).
+- Answer-Quality Eval (`eval.yml`): four evals, each when its own code changes.
+  - A PR that changes none of them starts no job: E2E's first job reports the check as passed.
+  - A fork's PR gets no report. Read its whole diff first, as the next step runs its code with the
+    repo's secrets. Then push its head to a branch here and run `eval.yml` there by hand.
+  - One is the rules assistant against the golden set. One is the write-up drafts against five games'
+    sources (at least 4 of 5 must pass each check). One is the tool suggestions for four games (at
+    least 80% of the tools sound). One is the generated cards for a few made-up games (every one
+    right).
 - `Description Check` (`pr-description.yml`, the row `PR description / Description Check`): the PR's description
   held to the shared shape (jbhirsh/ci's `pr-template`).
 - `Gitleaks` and `Semgrep` (`code-security.yml`, the rows `Code Security / Gitleaks` and

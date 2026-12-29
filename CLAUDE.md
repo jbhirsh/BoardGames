@@ -171,8 +171,9 @@ the module.
   name. It writes the section rules again, and a property test holds them to `collectionRules.ts`'s.
 - **`eval.yml`'s one required job grades four evals**: the rules chat's, the write-up drafts', the
   tool suggestions' and the generated cards'. It grades each only when its own paths change, which
-  its `eval-should-grade.mjs` step lists. A new input to any prompt goes on its list, or a change to
-  it is never graded.
+  its `eval-should-grade.mjs` step lists. A new input to any prompt goes on its list and on the
+  workflow's `paths:`. Otherwise a change to it is never graded. Only a PR touching `paths:` starts the
+  job. For any other, E2E's first job reports it passed (`.github/scripts/eval-skipped.mjs`).
 - **The service worker is blocked in e2e** (`serviceWorkers: 'block'`), as requests it answers never
   reach `page.route`. Only `e2e/offline.spec.ts` lets it run. Its `goOffline` checks that
   `setOffline` cut the worker's own fetches too.
