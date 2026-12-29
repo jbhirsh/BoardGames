@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
+import type { RunOptions } from 'axe-core';
 import { axe } from 'vitest-axe';
 import * as matchers from 'vitest-axe/matchers';
 import App, { HomePage } from '../App';
@@ -13,6 +14,7 @@ import SaveOffline from '../components/SaveOffline';
 import { WISHLIST, answerWith } from './helpers/wishlist';
 import { collectionIn } from './helpers/collection';
 import { CollectionFixture } from './helpers/GamesFixture';
+import { shares } from './helpers/shares';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { graphqlFetch } from './helpers/graphqlFetch';
 import { AuthContext } from '../context/authContextValue';
@@ -33,11 +35,21 @@ const authClient = vi.hoisted(() => ({
 vi.mock('../client/auth', () => authClient);
 
 // color-contrast needs real layout, which jsdom does not compute; skip it.
-const axeOptions = { rules: { 'color-contrast': { enabled: false } } };
-// For a scan of the whole body, which takes in a popover portalled outside
-// the render container. The test renders the app without the page shell's
-// landmarks, so the best-practice "region" rule would flag everything.
-const bodyAxeOptions = { rules: { ...axeOptions.rules, region: { enabled: false } } };
+// Axe describes only the violations, not each element that passes: the matcher reads nothing else.
+const axeOptions: RunOptions = { resultTypes: ['violations'], rules: { 'color-contrast': { enabled: false } } };
+// Axe compiles its rules on its first scan. Done here, no one test waits for it.
+const { violations, passes, incomplete, inapplicable } = await axe(document.createElement('main'), {
+  rules: axeOptions.rules,
+});
+const everyRule = [violations, passes, incomplete, inapplicable].flat().map((rule) => rule.id);
+/** The rules of a full scan, in two shares. A large page has a test for each: together, one full scan. */
+const RULES = shares(everyRule, 2);
+/** In three, for the phone's lists, the largest pages. */
+const PHONE_RULES = shares(everyRule, 3);
+const only = (rules: string[]): RunOptions => ({
+  resultTypes: ['violations'],
+  runOnly: { type: 'rule', values: rules },
+});
 
 // Full-page axe in jsdom flakes past 5s on CI. A timeout cascades: "Axe
 // is already running" next.
@@ -59,77 +71,13 @@ const fewGames = () =>
 
 describe('accessibility', () => {
   afterEach(() => {
+    // A score pad keeps its game, which the next test would open on.
+    localStorage.clear();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  it(
-    'home page with a card paged to a game inside it has no axe violations',
-    async () => {
-      // one game with games inside it: the card under test
-      vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(['hogwarts-battle']) }));
-      const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
-        initialEntries: ['/?v=grid'],
-      });
-      const { container } = render(<RouterProvider router={router} />);
-      await screen.findByRole('button', { name: /^Next: / });
-      fireEvent.click(screen.getAllByRole('button', { name: /^Next: / })[0]!);
-      const results = await axe(container, axeOptions);
-      expect(results).toHaveNoViolations();
-    },
-    TIMEOUT_MS,
-  );
-
-  it(
-    'list row with its pop-up turned to an add-on has no axe violations',
-    async () => {
-      vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(['catan']) }));
-      const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
-        initialEntries: ['/?q=catan'],
-      });
-      render(<RouterProvider router={router} />);
-      await collectionIn();
-      fireEvent.click(screen.getByRole('button', { name: 'More about Catan' }));
-      const popup = screen.getByRole('dialog', { name: 'About Catan' });
-      fireEvent.click(within(within(popup).getByRole('group', { name: 'Versions' })).getAllByRole('button')[1]!);
-      expect(screen.getByRole('heading', { level: 2, name: /^Catan: Cities & Knights/ })).toBeInTheDocument();
-      // The pop-up is portalled onto the body, outside the render container.
-      const results = await axe(document.body, bodyAxeOptions);
-      expect(results).toHaveNoViolations();
-    },
-    TIMEOUT_MS,
-  );
-
-  it(
-    'rules page with the version pager has no axe violations',
-    async () => {
-      const router = createMemoryRouter(
-        [{ element: <App />, children: [{ path: '/rules/:slug/:part?', element: <RulesPage /> }] }],
-        { initialEntries: ['/rules/catan'] },
-      );
-      const { container } = render(<RouterProvider router={router} />);
-      expect(await screen.findByRole('group', { name: 'Versions' })).toBeInTheDocument();
-      const results = await axe(container, axeOptions);
-      expect(results).toHaveNoViolations();
-    },
-    TIMEOUT_MS,
-  );
-
-  it(
-    'rules page of a game that plays box after box has no axe violations',
-    async () => {
-      const router = createMemoryRouter(
-        [{ element: <App />, children: [{ path: '/rules/:slug/:part?', element: <RulesPage /> }] }],
-        { initialEntries: ['/rules/hogwarts-battle/game-4'] },
-      );
-      const { container } = render(<RouterProvider router={router} />);
-      expect(await screen.findByRole('heading', { level: 1, name: 'Hogwarts Battle' })).toBeInTheDocument();
-      const results = await axe(container, axeOptions);
-      expect(results).toHaveNoViolations();
-    },
-    TIMEOUT_MS,
-  );
-
+  // The small pages come first, as the first scans run at half the speed.
   it(
     'Save for offline item has no axe violations in any state',
     async () => {
@@ -148,7 +96,6 @@ describe('accessibility', () => {
     TIMEOUT_MS,
   );
 
-  /** The sign-in page at `entry`, as the owner or not. */
   /** The sign-in page; `passkeyHere`, the device known to hold a passkey (client/passkeyHere.ts). */
   function renderSignIn(admin: boolean, entry = '/sign-in', passkeyHere = false) {
     // A passkey an earlier case added is remembered.
@@ -251,27 +198,38 @@ describe('accessibility', () => {
     TIMEOUT_MS,
   );
 
-  it.each(['/score/ticket-to-ride?map=europe', '/score/dominion'])(
-    '%s has no axe violations, its keys open and with a result',
-    async (path) => {
+  it.each(
+    ['/score/dominion', '/score/ticket-to-ride?map=europe'].flatMap((path) =>
+      (['as it opens', 'with its keys open', 'with a result'] as const).flatMap((state) =>
+        RULES.map(([part, rules]) => [path, state, part, rules] as const),
+      ),
+    ),
+  )(
+    '%s has no axe violations %s (rules, part %i)',
+    async (path, state, _part, rules) => {
       localStorage.setItem('gameroom:score:dominion:deal', '["Gardens"]');
       const router = createMemoryRouter([{ path: '/score/:slug/:part?', element: <ScoreCalculatorPage /> }], {
         initialEntries: [path],
       });
       const { container } = render(<RouterProvider router={router} />);
-      expect(await axe(container, axeOptions)).toHaveNoViolations();
-      startPad();
-      fill(path.includes('ticket-to-ride') ? 'Destination tickets' : 'Estates', '9');
-      expect(await axe(container, axeOptions)).toHaveNoViolations();
-      showResults();
-      expect(await axe(container, axeOptions)).toHaveNoViolations();
+      if (state !== 'as it opens') {
+        startPad();
+        fill(path.includes('ticket-to-ride') ? 'Destination tickets' : 'Estates', '9');
+      }
+      if (state === 'with a result') showResults();
+      expect(await axe(container, only(rules))).toHaveNoViolations();
     },
     TIMEOUT_MS,
   );
 
-  it.each(['uno', 'card-deck/hearts', 'card-deck/golf', 'card-deck/spades', 'card-deck/euchre'])(
-    'the %s score pad has no axe violations, at the setup and once started',
-    async (pad) => {
+  it.each(
+    ['uno', 'card-deck/hearts', 'card-deck/golf', 'card-deck/spades', 'card-deck/euchre'].flatMap((pad) => [
+      [pad, 'at the setup'],
+      [pad, 'once started'],
+    ]),
+  )(
+    'the %s score pad has no axe violations %s',
+    async (pad, state) => {
       const router = createMemoryRouter([{ path: '/score/:slug/:part?', element: <ScoreCalculatorPage /> }], {
         initialEntries: [`/score/${pad}`],
       });
@@ -280,9 +238,76 @@ describe('accessibility', () => {
           <RouterProvider router={router} />
         </CollectionFixture>,
       );
+      if (state === 'once started') startPad();
       expect(await axe(container, axeOptions)).toHaveNoViolations();
-      startPad();
-      expect(await axe(container, axeOptions)).toHaveNoViolations();
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    'rules page with the version pager has no axe violations',
+    async () => {
+      const router = createMemoryRouter(
+        [{ element: <App />, children: [{ path: '/rules/:slug/:part?', element: <RulesPage /> }] }],
+        { initialEntries: ['/rules/catan'] },
+      );
+      const { container } = render(<RouterProvider router={router} />);
+      expect(await screen.findByRole('group', { name: 'Versions' })).toBeInTheDocument();
+      const results = await axe(container, axeOptions);
+      expect(results).toHaveNoViolations();
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    'rules page of a game that plays box after box has no axe violations',
+    async () => {
+      const router = createMemoryRouter(
+        [{ element: <App />, children: [{ path: '/rules/:slug/:part?', element: <RulesPage /> }] }],
+        { initialEntries: ['/rules/hogwarts-battle/game-4'] },
+      );
+      const { container } = render(<RouterProvider router={router} />);
+      expect(await screen.findByRole('heading', { level: 1, name: 'Hogwarts Battle' })).toBeInTheDocument();
+      const results = await axe(container, axeOptions);
+      expect(results).toHaveNoViolations();
+    },
+    TIMEOUT_MS,
+  );
+
+  it.each(RULES)(
+    'home page with a card paged to a game inside it has no axe violations (rules, part %i)',
+    async (_, rules) => {
+      // one game with games inside it: the card under test
+      vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(['hogwarts-battle']) }));
+      const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
+        initialEntries: ['/?v=grid'],
+      });
+      const { container } = render(<RouterProvider router={router} />);
+      const [next] = await screen.findAllByLabelText(/^Next: /);
+      fireEvent.click(next!);
+      const results = await axe(container, only(rules));
+      expect(results).toHaveNoViolations();
+    },
+    TIMEOUT_MS,
+  );
+
+  it.each(RULES)(
+    'list row with its pop-up turned to an add-on has no axe violations (rules, part %i)',
+    async (_, rules) => {
+      vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(['catan']) }));
+      const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
+        initialEntries: ['/?q=catan'],
+      });
+      render(<RouterProvider router={router} />);
+      await collectionIn();
+      fireEvent.click(screen.getByLabelText('More about Catan'));
+      const popup = screen.getByRole('dialog', { name: 'About Catan' });
+      fireEvent.click(within(within(popup).getByRole('group', { name: 'Versions' })).getAllByRole('button')[1]!);
+      expect(within(popup).getByRole('heading', { level: 2, name: /^Catan: Cities & Knights/ })).toBeInTheDocument();
+      // The pop-up is portalled onto the body, outside the render container.
+      // The page there has no shell with landmarks, so "region" would flag everything.
+      const results = await axe(document.body, only(rules.filter((rule) => rule !== 'region')));
+      expect(results).toHaveNoViolations();
     },
     TIMEOUT_MS,
   );
@@ -306,25 +331,25 @@ describe('accessibility on a phone', () => {
     return render(<RouterProvider router={router} />);
   };
 
-  it(
-    'the collection, with the bar and a line open, has no axe violations',
-    async () => {
+  it.each(PHONE_RULES)(
+    'the collection, with the bar and a line open, has no axe violations (rules, part %i)',
+    async (_, rules) => {
       fewGames();
       const { container } = renderHome('/');
       await collectionIn();
-      fireEvent.click(screen.getByRole('button', { name: 'More about Catan' }));
-      expect(await axe(container, axeOptions)).toHaveNoViolations();
+      fireEvent.click(screen.getByLabelText('More about Catan'));
+      expect(await axe(container, only(rules))).toHaveNoViolations();
     },
     OWNER_TIMEOUT_MS,
   );
 
-  it(
-    'the wishlist, with the bar and a line open, has no axe violations',
-    async () => {
+  it.each(PHONE_RULES)(
+    'the wishlist, with the bar and a line open, has no axe violations (rules, part %i)',
+    async (_, rules) => {
       fewGames();
       const { container } = renderHome('/?c=want');
-      fireEvent.click(await screen.findByRole('button', { name: `More about ${WISHLIST[0].name}` }));
-      expect(await axe(container, axeOptions)).toHaveNoViolations();
+      fireEvent.click(await screen.findByLabelText(`More about ${WISHLIST[0].name}`));
+      expect(await axe(container, only(rules))).toHaveNoViolations();
     },
     OWNER_TIMEOUT_MS,
   );

@@ -12,21 +12,19 @@ import { SAVE_ON_OPEN_BELOW } from '../utils/offline';
 const KEYS = seed.collection.flatMap((g) => g.rulebooks.map((r) => r.key));
 
 describe('the rulebook stand-ins', () => {
-  it('are valid PDFs of the page counts the specs name, each hashed as the indexing run hashes a file', async () => {
-    for (const [key, pages] of [
-      ['catan', 16],
-      ['catan.cities-and-knights', 20],
-      ['azul', 6],
-      ['ticket-to-ride', 4],
-      ['ticket-to-ride.europe', 5],
-      ['cranium', 8],
-      ['hogwarts-battle', 3],
-    ] as const) {
-      const file = await rulebookFile(key);
-      expect((await PDFDocument.load(file.bytes)).getPageCount(), key).toBe(pages);
-      expect(file.hash).toBe(contentHash(file.bytes));
-      expect(file.type).toBe('application/pdf');
-    }
+  it.each([
+    ['catan', 16],
+    ['catan.cities-and-knights', 20],
+    ['azul', 6],
+    ['ticket-to-ride', 4],
+    ['ticket-to-ride.europe', 5],
+    ['cranium', 8],
+    ['hogwarts-battle', 3],
+  ])('are valid PDFs, %s of the %i pages the specs name, hashed as the indexing run hashes', async (key, pages) => {
+    const file = await rulebookFile(key);
+    expect((await PDFDocument.load(file.bytes)).getPageCount()).toBe(pages);
+    expect(file.hash).toBe(contentHash(file.bytes));
+    expect(file.type).toBe('application/pdf');
   });
 
   it('are over the 3 MB below which opening saves a rulebook, for the two large books the specs rely on, and under it for the rest', async () => {

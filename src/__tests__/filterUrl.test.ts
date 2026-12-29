@@ -262,17 +262,18 @@ describe('every link reads and writes as it always has', () => {
     ['all', ''],
   ];
 
-  // One test a sort, the longest list, so that none takes long.
-  it.each(S)('covers every combination with s=%s', (s, sOut) => {
-    const mismatches: string[] = [];
-    let checked = 0;
-    for (const [d, dOut] of D)
-      for (const [p, pOut] of P)
-        for (const [k, kOut] of K)
-          for (const [m, mOut] of M)
-            for (const [q, qOut] of Q)
-              for (const [v, vOut] of V)
-                for (const [c, cOut] of C) {
+  // One test a sort and a page, the longest lists, so that none takes long.
+  it.each(S.flatMap(([s, sOut]) => C.map(([c, cOut]) => [s, c, sOut, cOut] as const)))(
+    'covers every combination with s=%s and c=%s',
+    (s, c, sOut, cOut) => {
+      const mismatches: string[] = [];
+      let checked = 0;
+      for (const [d, dOut] of D)
+        for (const [p, pOut] of P)
+          for (const [k, kOut] of K)
+            for (const [m, mOut] of M)
+              for (const [q, qOut] of Q)
+                for (const [v, vOut] of V) {
                   const input = new URLSearchParams();
                   for (const [key, val] of [
                     ['d', d],
@@ -311,9 +312,10 @@ describe('every link reads and writes as it always has', () => {
                   }
                   checked++;
                 }
-    expect(mismatches).toEqual([]);
-    expect(checked).toBe(D.length * P.length * K.length * M.length * Q.length * V.length * C.length);
-  });
+      expect(mismatches).toEqual([]);
+      expect(checked).toBe(D.length * P.length * K.length * M.length * Q.length * V.length);
+    },
+  );
 
   it('reads a base sort as both the sort and the order a column sort returns to', () => {
     for (const s of ['az', 'group', 'quick', 'long', 'votes'] as const) {

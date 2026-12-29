@@ -286,7 +286,16 @@ describe('layout', () => {
 });
 
 describe('writeReadings', () => {
-  it('adds the words as text pdf.js finds, leaves the pages as they were and skips pages with none', async () => {
+  it('adds the words as text pdf.js finds', async () => {
+    const out = await writeReadings(
+      await samplePdf(1),
+      new Map([[1, [reading('Mountain 0 1 3 7', [0.1, 0.4, 0.6, 0.5])]]]),
+    );
+    const first = await textOf(out, 1);
+    expect(first).toContain('Mountain 0 1 3 7');
+    expect(first).toContain('Page 1 rules');
+  });
+  it('leaves the other pages as they were and skips pages with no words', async () => {
     const bytes = await samplePdf(3);
     const out = await writeReadings(
       bytes,
@@ -295,9 +304,6 @@ describe('writeReadings', () => {
         [3, []],
       ]),
     );
-    const first = await textOf(out, 1);
-    expect(first).toContain('Mountain 0 1 3 7');
-    expect(first).toContain('Page 1 rules');
     expect(await textOf(out, 2)).toBe(await textOf(bytes, 2));
     expect(await textOf(out, 3)).toBe(await textOf(bytes, 3));
     expect((await PDFDocument.load(out)).getPageCount()).toBe(3);

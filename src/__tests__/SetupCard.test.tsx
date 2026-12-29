@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, fireEvent, within } from '@testing-librar
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import RulesPage from '../components/RulesPage';
 import { FilterProvider } from '../context/FilterContext';
+import { buttonIn, press } from './helpers/buttons';
 import { SHELF } from './helpers/collection';
 import { kingdomCard, kingdomCards, onlyChosen } from './helpers/kingdom';
 import { FIRST_GAME } from '../utils/kingdomCards';
@@ -104,10 +105,11 @@ describe('the setup card on the rules page', () => {
     expect(screen.queryByRole('region', { name: /^Setup for / })).toBeNull();
   });
 
-  it('offers New players or Experienced where the rulebook sets up two ways, and keeps the choice for the game', () => {
+  const switchTo = (name: string) => buttonIn(card(), name);
+
+  it('offers New players or Experienced where the rulebook sets up two ways', () => {
     renderRules('/rules/pandemic?p=3');
     fireEvent.click(setupButton());
-    const switchTo = (name: string) => within(card()).getByRole('button', { name });
     expect(switchTo('New players')).toHaveAttribute('aria-pressed', 'true');
     expect(switchTo('New players')).toHaveClass('bg-surface', 'text-dark');
     expect(switchTo('Experienced')).toHaveAttribute('aria-pressed', 'false');
@@ -121,6 +123,12 @@ describe('the setup card on the rules page', () => {
     expect(switchTo('New players')).toHaveClass('text-text3');
     expect(switchTo('New players')).not.toHaveClass('bg-surface');
     expect(boxes().some((b) => /5 Epidemic cards/.test(b.textContent ?? ''))).toBe(true);
+  });
+
+  it('keeps the choice of New players or Experienced for the game', () => {
+    renderRules('/rules/pandemic?p=3');
+    fireEvent.click(setupButton());
+    fireEvent.click(switchTo('Experienced'));
     cleanup();
     renderRules('/rules/pandemic?p=3');
     fireEvent.click(setupButton());
@@ -530,8 +538,8 @@ function cleanupAndRender(path: string) {
 const DOMINION = SHELF.filter((g) => g.slug === 'dominion');
 
 describe('the Kingdom cards step on the Dominion setup card', () => {
-  const experienced = () => fireEvent.click(within(card()).getByRole('button', { name: 'Experienced' }));
-  const choose = () => within(card()).getByRole('button', { name: /^Choose Kingdom cards/ });
+  const experienced = () => press(card(), 'Experienced');
+  const choose = () => buttonIn(card(), /^Choose Kingdom cards/);
 
   const finish = () => {
     const sheet = screen.getByRole('dialog', { name: 'Kingdom cards' });
@@ -547,13 +555,19 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
     // A tap on the button doesn't tick the step it sits in.
     expect(ticked()).toHaveLength(0);
     fireEvent.click(choose());
-    const sheet = screen.getByRole('dialog', { name: 'Kingdom cards' });
     fireEvent.click(kingdomCard('Village'));
     expect(window.localStorage.getItem('gameroom:score:dominion:deal')).toBe('["Village"]');
     finish();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens the pop-up on the cards the game already has', () => {
+    window.localStorage.setItem('gameroom:score:dominion:deal', '["Village"]');
+    renderRules('/rules/dominion?p=3', DOMINION);
+    fireEvent.click(setupButton());
+    experienced();
     fireEvent.click(choose());
-    expect(onlyChosen(sheet)).toHaveTextContent('1 of 10');
+    expect(onlyChosen(screen.getByRole('dialog', { name: 'Kingdom cards' }))).toHaveTextContent('1 of 10');
   });
 
   it('ticks the Kingdom step on Done once ten cards are chosen, and not before', () => {

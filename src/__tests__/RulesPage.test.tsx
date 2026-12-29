@@ -153,13 +153,17 @@ describe('RulesPage', () => {
     expect(screen.queryByRole('button', { name: 'Word Checker' })).not.toBeInTheDocument();
   });
 
-  it('links to the score calculator from a game that has one, and only there', () => {
-    const { unmount } = renderAt('/rules/7-wonders');
+  it('links to the score calculator from a game that has one', () => {
+    renderAt('/rules/7-wonders');
     expect(screen.queryByRole('link', { name: 'Score' })).toBeNull();
     openGameEnd();
     expect(screen.getByRole('link', { name: 'Score' })).toHaveAttribute('href', '/score/7-wonders');
-    unmount();
-    renderAt('/rules/catan');
+  });
+
+  it('has no Game end tab, where the link would be, on a game that has no score calculator', () => {
+    renderAt('/rules/codenames');
+    fireEvent.click(screen.getByText('Rule Helper', { selector: 'button' }));
+    expect(screen.queryByRole('button', { name: 'Game end' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Score' })).toBeNull();
   });
 
@@ -182,19 +186,17 @@ describe('RulesPage', () => {
     ).toBeInTheDocument();
   });
 
-  it("links a deck's game to its own pad, and a game's other rulebooks to the game's", () => {
-    const { unmount } = renderAt('/rules/card-deck/hearts');
+  it.each([
+    ["a deck's game, to its own pad", '/rules/card-deck/hearts', '/score/card-deck/hearts'],
+    ["another rulebook, to the game's pad", '/rules/dominion/intrigue', '/score/dominion'],
+    ["another map, to the game's pad on it", '/rules/ticket-to-ride/europe', '/score/ticket-to-ride?map=europe'],
+  ])('links %s', (_what, at, pad) => {
+    renderAt(at);
     openGameEnd();
-    expect(screen.getByRole('link', { name: 'Score' })).toHaveAttribute('href', '/score/card-deck/hearts');
-    unmount();
-    const again = renderAt('/rules/dominion/intrigue');
-    openGameEnd();
-    expect(screen.getByRole('link', { name: 'Score' })).toHaveAttribute('href', '/score/dominion');
-    again.unmount();
-    const europe = renderAt('/rules/ticket-to-ride/europe');
-    openGameEnd();
-    expect(screen.getByRole('link', { name: 'Score' })).toHaveAttribute('href', '/score/ticket-to-ride?map=europe');
-    europe.unmount();
+    expect(screen.getByRole('link', { name: 'Score' })).toHaveAttribute('href', pad);
+  });
+
+  it("links no pad from a deck's game that has none", () => {
     renderAt('/rules/card-deck/spoons');
     expect(screen.queryByRole('link', { name: 'Score' })).toBeNull();
   });

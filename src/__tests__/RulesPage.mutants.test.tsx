@@ -117,35 +117,26 @@ describe('RulesPage, a game inside the deck', () => {
     expect(pop()).toBeNull();
   });
 
-  it('takes a saved count only inside the range the game seats, ends included', () => {
-    for (const [count, shown] of [
-      [3, true],
-      [5, true],
-      [4, true],
-      [2, false],
-      [6, false],
-    ] as const) {
-      saveCount('card-deck.hearts', count);
-      const { unmount } = renderRules('/rules/card-deck/hearts');
-      openSetup();
-      const chips = within(screen.getByRole('region', { name: 'Setup for Card Deck' }))
+  it.each([
+    [3, true],
+    [5, true],
+    [4, true],
+    [2, false],
+    [6, false],
+  ])('takes a saved count only inside the range the game seats, ends included: %i', (count, shown) => {
+    saveCount('card-deck.hearts', count);
+    renderRules('/rules/card-deck/hearts');
+    openSetup();
+    const chips = [
+      ...within(screen.getByRole('region', { name: 'Setup for Card Deck' }))
         .getByRole('group', { name: 'Players' })
-        .querySelectorAll('button');
-      const list = [...chips];
-      expect(list.map((b) => b.textContent)).toEqual(['3', '4', '5']);
-      if (shown) {
-        expect(list.find((b) => b.getAttribute('aria-pressed') === 'true')?.textContent, `${count}`).toBe(`${count}`);
-        expect(pop(), `${count}`).toBeNull();
-      } else {
-        expect(
-          list.some((b) => b.getAttribute('aria-pressed') === 'true'),
-          `${count}`,
-        ).toBe(false);
-        expect(pop(), `${count}`).not.toBeNull();
-      }
-      unmount();
-      localStorage.clear();
-    }
+        .querySelectorAll('button'),
+    ];
+    expect(chips.map((b) => b.textContent)).toEqual(['3', '4', '5']);
+    const pressed = chips.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
+    expect(pressed).toEqual(shown ? [`${count}`] : []);
+    if (shown) expect(pop()).toBeNull();
+    else expect(pop()).not.toBeNull();
   });
 
   it('changes the count from the same row of counts any setup card has', () => {
