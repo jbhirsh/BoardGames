@@ -237,7 +237,7 @@ export default function FirstPlayerPicker({
                   Array.from({ length: teams }, (_, t) => (
                     <li key={`t${t}`} className="flex">
                       <input
-                        className={`h-8 w-full min-w-0 rounded-full px-3.5 text-[14px] font-semibold shadow-(--shadow-sm) outline-none placeholder:text-current placeholder:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${teamClass(t)} ${teamInkClass(t, 'text')}`}
+                        className={`h-8 w-full min-w-0 rounded-full px-3.5 text-[16px] font-semibold shadow-(--shadow-sm) outline-none placeholder:text-current placeholder:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${teamClass(t)} ${teamInkClass(t, 'text')}`}
                         type="text"
                         aria-label={`Team ${'ABCDEF'[t]} name`}
                         placeholder={teamName([], t)}
