@@ -44,6 +44,8 @@ export default function KeywordRow({
   const ordered = useMemo(() => key.split(',').filter(Boolean) as KeywordId[], [key]);
   const rowRef = useRef<HTMLDivElement>(null);
   const widths = useRef<Map<KeywordId, number>>(new Map());
+  // Whether the pills share the row equally. Only a pill in the row can say, so the last answer is kept.
+  const shares = useRef(false);
   const [shown, setShown] = useState(ordered.length);
   const [open, setOpen] = useState(false);
   // Grid: the pills that take a whole row.
@@ -71,7 +73,8 @@ export default function KeywordRow({
     const fit = () => {
       // From sm: up, each pill needs the widest label; below, its own.
       const first = row.querySelector('[data-kw]');
-      const equal = spread && first !== null && getComputedStyle(first).flexGrow === '1';
+      if (first) shares.current = getComputedStyle(first).flexGrow === '1';
+      const equal = spread && shares.current;
       // Widths never transition: reduced motion's 0.01ms transitions end a frame late and skew measurement.
       row.setAttribute('data-natural', '');
       for (const el of row.querySelectorAll<HTMLElement>('[data-kw]')) {

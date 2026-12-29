@@ -103,6 +103,29 @@ const rowEl = () => document.querySelector('.card-kw') as HTMLElement;
 const nextFrame = () => act(() => new Promise((done) => requestAnimationFrame(done)));
 
 describe('KeywordRow fitting', () => {
+  it('still shares the row equally after a moment with room for no pill', async () => {
+    stub({ client: 140, flexGrow: '1' });
+    row({ spread: true });
+    const shown = () => document.querySelectorAll('[data-kw]').length;
+    // Equal shares need 3 × 50 + 8 = 158, though the pills' own widths add to 128.
+    const atFirst = shown();
+    expect(atFirst).toBeLessThan(KEYS.length);
+    const refit = async (client: number) => {
+      layout.client = client;
+      await act(
+        () =>
+          new Promise<void>((done) => {
+            for (const o of observers) o.cb();
+            requestAnimationFrame(() => done());
+          }),
+      );
+    };
+    await refit(20);
+    expect(shown()).toBe(0);
+    await refit(140);
+    expect(shown()).toBe(atFirst);
+  });
+
   it('unfolds again when the pills it folded shrink back, as after a smaller text size', async () => {
     stub({ client: 138 });
     row();
