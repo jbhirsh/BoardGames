@@ -244,16 +244,16 @@ describe('accessibility', () => {
     TIMEOUT_MS,
   );
 
-  it(
-    'rules page with the version pager has no axe violations',
-    async () => {
+  it.each(RULES)(
+    'rules page with the version pager has no axe violations (rules, part %i)',
+    async (_part, rules) => {
       const router = createMemoryRouter(
         [{ element: <App />, children: [{ path: '/rules/:slug/:part?', element: <RulesPage /> }] }],
         { initialEntries: ['/rules/catan'] },
       );
       const { container } = render(<RouterProvider router={router} />);
       expect(await screen.findByRole('group', { name: 'Versions' })).toBeInTheDocument();
-      const results = await axe(container, axeOptions);
+      const results = await axe(container, only(rules));
       expect(results).toHaveNoViolations();
     },
     TIMEOUT_MS,

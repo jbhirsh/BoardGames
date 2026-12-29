@@ -25,7 +25,7 @@ type Suggested = { id: string; game: string; name: string; note: string };
 
 /**
  * Wishlist API: vote counts, this browser's votes, suggestions, owner
- * queue, vote results. `wishes` answers with only those entries.
+ * queue, vote results. `wishes` answers with only those entries and the suggestions.
  */
 function mockVotes(
   counts: Record<string, number>,
@@ -34,12 +34,12 @@ function mockVotes(
   { pending = [] as Suggested[], voted = 1, wishes = [] as string[] } = {},
 ) {
   return stubGraphql({
-    Games: () =>
-      wishes.length > 0
-        ? answerWith([], wishes)
-        : fewWishesAnswer(
-            suggestions.map((s) => suggested({ id: s.id, name: s.game, suggestedBy: s.name, note: s.note })),
-          ),
+    Games: () => {
+      const more = suggestions.map((s) => suggested({ id: s.id, name: s.game, suggestedBy: s.name, note: s.note }));
+      if (wishes.length === 0) return fewWishesAnswer(more);
+      const { games } = answerWith([], wishes);
+      return { games: { ...games, wishlist: [...games.wishlist, ...more] } };
+    },
     PendingSuggestions: () => ({ pendingSuggestions: pending }),
     PreviewGame: () => ({ previewGame: { outcome: 'NO_MATCH', details: null } }),
     WishlistVotes: ({ ids }) => ({
@@ -146,19 +146,17 @@ describe('Wishlist', () => {
     const counts = Object.fromEntries(FEW_WISHES.map((w, i) => [w.id, i + 1]));
     mockVotes(counts);
     renderWishlist();
-    await screen.findByText(FEW_WISHES[0].name);
-    await waitFor(() => {
-      for (const item of ENTRIES) {
-        // Match the full label, or a prefix hits expansions. Scoped to the
-        // item's row, keeping name computation small.
-        const n = counts[item.id];
-        const row = document.querySelector(`[data-item-id="${item.id}"]`) as HTMLElement;
-        const btn = within(row).getByRole('button', {
-          name: `Vote for ${item.name} (${n} ${n === 1 ? 'vote' : 'votes'})`,
-        });
-        expect(btn).toHaveTextContent(String(n));
-      }
-    });
+    // Match the full label, or a prefix hits expansions. Scoped to the
+    // item's row, keeping name computation small.
+    const expectCount = (item: (typeof ENTRIES)[number]) => {
+      const n = counts[item.id];
+      const row = document.querySelector<HTMLElement>(`[data-item-id="${item.id}"]`);
+      const name = `Vote for ${item.name} (${n} ${n === 1 ? 'vote' : 'votes'})`;
+      expect(row && within(row).getByRole('button', { name })).toHaveTextContent(String(n));
+    };
+    // The counts come in one answer: once one shows, the rest do.
+    await waitFor(() => expectCount(ENTRIES[0]!));
+    ENTRIES.forEach(expectCount);
   });
 
   const expectedGroups = WISHLIST_TYPE_ORDER.filter((t) => FEW_WISHES.some((w) => w.type === t)).map(
@@ -504,12 +502,14 @@ describe('Wishlist', () => {
   it("shows the owner tools and every entry's controls when signed in", async () => {
     mockVotes({}, [], [{ id: 'sug-abc123', game: 'Root', name: 'Alex', note: '' }], {
       pending: [{ id: 'sug-p', game: 'Ark Nova', name: 'Sam', note: '' }],
+      wishes: ['splendor'],
     });
     renderWishlist('/?c=want', false, true);
     expect(await screen.findByLabelText('Owner tools')).toBeInTheDocument();
     expect(await screen.findByLabelText('Approve Ark Nova')).toBeInTheDocument();
     // Each entry's pencil is on its box art; Remove is in the edit sheet.
     expect(await screen.findByLabelText('Edit Root')).toBeInTheDocument();
+    expect(screen.getByLabelText('Edit Splendor')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove Root' })).not.toBeInTheDocument();
   });
 });

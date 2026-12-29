@@ -6,6 +6,7 @@ import RulesChatProvider, { HISTORY_SENT, AskAiPill as RulesChatToggle, RulesCha
 import { FROM_LIST } from '../utils/fromList';
 import { renderRouted } from './routed';
 import { press } from './helpers/buttons';
+import { loaded } from './helpers/loaded';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 
 /** The variables the chat sent with its askRules subscription on a fetch call. */
@@ -107,6 +108,19 @@ describe('RulesChat', () => {
     expect(screen.getByRole('button', { name: 'Close Ask AI' })).toBeInTheDocument();
   });
 
+  it('loads no picture an answer names, keeping its words', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => streamResponse(['See ![the board](https://evil.example/x.png?q=1) now.'])),
+    );
+    setup();
+    openPanel();
+    send('How do you set up?');
+    await loaded(import('react-markdown'));
+    await screen.findByText(/See the board now\./, { ignore: '[data-testid="rules-chat-spoken"]' });
+    expect(document.querySelector('img')).toBeNull();
+  });
+
   it('sends only the last HISTORY_SENT messages of a long conversation', async () => {
     let n = 0;
     const fetchMock = vi.fn(async () => streamResponse([`Answer ${++n}.`]));
@@ -123,18 +137,6 @@ describe('RulesChat', () => {
     expect(body.history).toHaveLength(HISTORY_SENT);
     expect(body.history.at(-1)).toEqual({ role: 'MODEL', content: 'Answer 4.' });
     expect(body.history[0]).toEqual({ role: 'USER', content: `Question ${5 - HISTORY_SENT / 2}?` });
-  });
-
-  it('loads no picture an answer names, keeping its words', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => streamResponse(['See ![the board](https://evil.example/x.png?q=1) now.'])),
-    );
-    setup();
-    openPanel();
-    send('How do you set up?');
-    await screen.findByText(/See the board now\./, { ignore: '[data-testid="rules-chat-spoken"]' });
-    expect(document.querySelector('img')).toBeNull();
   });
 
   it('reads a whole answer to a screen reader, once, without its markdown', async () => {
