@@ -13,11 +13,11 @@ on:
   # mutate skips Stryker's steps instead, and the job still reports.
   pull_request:
 
-# Queued, not cancelled: Stryker saves results only when a run ends. A waiting run then tests
-# only what changed; GitHub keeps one waiting run per group.
+# A push cancels the PR's older run, so it takes no more runner time. A cancelled run saves no
+# results. The next one starts from the last saved, or from main's.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
