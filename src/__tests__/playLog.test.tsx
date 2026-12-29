@@ -432,6 +432,15 @@ describe('the saved line', () => {
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
   });
 
+  it('leaves no timer behind once the line is gone from the page', async () => {
+    vi.useFakeTimers();
+    stubGraphql(ok);
+    const { unmount } = render(page(<Banner />));
+    await soon(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('fades on time though the play is edited while the line shows', async () => {
     vi.useFakeTimers();
     const spy = stubGraphql(ok);

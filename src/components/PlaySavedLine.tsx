@@ -56,8 +56,9 @@ function SavedLine({ pad, players }: { pad: PadGame; players: readonly LoggedPla
   const [phase, setPhase] = useState<Phase>('shown');
   const brief = status === 'saved' || status === 'undone';
   // Cleared only by the next status, so a failure or an edit in between doesn't keep a line up.
-  // One left when the banner goes sets the state of nothing.
+  // Cleared too when the line goes, or it fires after the page it was on.
   const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   // Focused, the words don't fade, leaving keyboard users something.
   const focused = useRef(false);
   // A new status shows its line afresh (React's way to reset state from a value).
