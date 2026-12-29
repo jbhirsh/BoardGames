@@ -115,7 +115,7 @@ export default function Bookcase({ games, sort, today, since, tonight, onTonight
               <Fragment key={items[0].game.slug}>
                 <div className="relative bg-(image:--shelf-back)" style={{ height: shelf.tallest + 24 }}>
                   <BayBack shelf={shelf} seed={at + 5} />
-                  {shelf.boxes.map((box, i) => {
+                  {shelf.boxes.map((box) => {
                     const { slug } = box.item.game;
                     return (
                       <ShelfBox
@@ -124,8 +124,6 @@ export default function Bookcase({ games, sort, today, since, tonight, onTonight
                         when={whenWords(box.item, today)}
                         open={box === shown}
                         tonight={slug === tonight}
-                        // Someone's finger got to the second box of the first shelf.
-                        smile={at === 0 && i === 1 && box.item.dust === 4}
                         flip={box.left > inner / 2}
                         onTap={() => setOpen(box === shown ? null : slug)}
                       />

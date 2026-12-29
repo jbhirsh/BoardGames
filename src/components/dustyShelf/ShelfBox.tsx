@@ -48,15 +48,13 @@ interface Props {
   /** Tapped: the dust is off and its card is open. */
   open: boolean;
   tonight: boolean;
-  /** Someone has drawn a face in its dust. */
-  smile: boolean;
   /** The dust blows left: the box stands near the shelf's right end. */
   flip: boolean;
   onTap: () => void;
 }
 
 /** A game's box standing on the shelf under its dust. A tap blows the dust off and opens its card. */
-export default function ShelfBox({ box, when, open, tonight, smile, flip, onTap }: Props) {
+export default function ShelfBox({ box, when, open, tonight, flip, onTap }: Props) {
   const { item, seed, side, lean } = box;
   const { game, dust } = item;
   const edge = { backgroundColor: game.imgEdge };
@@ -128,14 +126,6 @@ export default function ShelfBox({ box, when, open, tonight, smile, flip, onTap 
                   <g className="stroke-(--shelf-box-web)" transform="rotate(180 50 50)">
                     <WebLines size={3400 / side} width={1.7} />
                   </g>
-                )}
-                {smile && (
-                  <path
-                    className="stroke-(--shelf-smear)"
-                    d="M36 58v9M52 57v9M29 76c7 13 26 14 35-2"
-                    strokeWidth="5"
-                    strokeLinecap="round"
-                  />
                 )}
               </svg>
             </span>
