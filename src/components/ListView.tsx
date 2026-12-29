@@ -4,6 +4,7 @@ import GamesTableHead, { COLLECTION_COLUMNS } from './GamesTableHead';
 import GroupedRows from './GroupedRows';
 import { GROUPS } from '../data/keywords';
 import GameRow from './GameRow';
+import { Glides, StandIn } from './GlidingResults';
 import { useOpenRow } from '../hooks/useOpenRow';
 import { tableClass, tableWrapClass } from './tableClasses';
 
@@ -11,7 +12,13 @@ export default function ListView() {
   const { filteredGames, gameGroups } = useFilterResults();
   const [openRow, toggleRow] = useOpenRow();
 
-  if (filteredGames.length === 0) return <NoResults kind="games" />;
+  if (filteredGames.length === 0) {
+    return (
+      <StandIn>
+        <NoResults kind="games" />
+      </StandIn>
+    );
+  }
 
   return (
     <div className={tableWrapClass}>
@@ -22,7 +29,11 @@ export default function ListView() {
             groups={gameGroups}
             labels={GROUPS}
             columns={COLLECTION_COLUMNS}
-            row={(g) => <GameRow key={g.name} game={g} isOpen={openRow === g.name} onToggle={toggleRow} />}
+            row={(g) => (
+              <Glides key={g.name} id={g.slug}>
+                <GameRow game={g} isOpen={openRow === g.name} onToggle={toggleRow} />
+              </Glides>
+            )}
           />
         </tbody>
       </table>

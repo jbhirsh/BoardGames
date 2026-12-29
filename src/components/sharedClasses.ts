@@ -268,3 +268,10 @@ export const INK: Record<'dark' | 'light', Record<string, string>> = {
     '--color-on-fill': '#000000',
   },
 };
+
+// The sorting glide (GlidingResults). A game near the screen keeps a layer of its own.
+export const glideLayerClass = 'data-glide-layer:will-change-transform';
+// A moving row needs its own paper and hairlines. Only while it moves:
+// at rest these shade lines a pixel apart from the browser's borders.
+export const glidingRowClass = `${glideLayerClass} in-data-gliding:bg-surface in-data-gliding:*:border-b-transparent in-data-gliding:not-last-of-type:bg-[linear-gradient(var(--color-border)_0_0)] in-data-gliding:not-last-of-type:bg-size-[100%_1px] in-data-gliding:not-last-of-type:bg-bottom in-data-gliding:not-last-of-type:bg-no-repeat`;
+export const glidingLineClass = `${glideLayerClass} in-data-gliding:bg-surface in-data-gliding:first:rounded-t-panel in-data-gliding:last:rounded-b-panel`;

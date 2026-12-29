@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { useFilter } from '../context/useFilter';
 import type { FilterState } from '../data/types';
 
@@ -20,19 +20,19 @@ export function keepSectionInView(section: HTMLElement) {
  * A section's content key: all filter fields but view, so new fields count and grid/table switches
  * don't scroll. By value, keywords sorted.
  */
-const contentsKey = (state: FilterState) =>
+export const contentsKey = (state: FilterState) =>
   JSON.stringify({ ...state, keywords: [...state.keywords].sort(), view: null });
 
 /**
  * A shrinking section can leave its header hidden under the filter bar; scroll it back. Skips first
- * render and inactive sections (no geometry).
+ * render and inactive sections (no geometry). A layout effect, so a glide's new picture is taken scrolled.
  */
 export function useKeepSectionInView(sectionRef: RefObject<HTMLElement | null>, active = true) {
   const { state } = useFilter();
   const contents = contentsKey(state);
   const isFirstRender = useRef(true);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false;
       return;

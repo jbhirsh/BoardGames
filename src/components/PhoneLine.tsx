@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import type { Award } from '../data/types';
 import { onBackgroundTap } from '../utils/backgroundTap';
 import { ListBadge } from './AwardsBadge';
+import { FlipCover } from './GlidingResults';
+import { glidingLineClass } from './sharedClasses';
 
 interface Props {
   /** The anchor a hero cover leads to. */
@@ -60,7 +62,7 @@ export default function PhoneLine({
   return (
     <li
       id={id}
-      className={`line group/line scroll-mt-[calc(var(--thead-top,91px)+16px)] border-border [&+&]:border-t ${isOpen ? 'open' : ''}`}
+      className={`line group/line scroll-mt-[calc(var(--thead-top,91px)+16px)] border-border [&+&]:border-t ${glidingLineClass} ${isOpen ? 'open' : ''}`}
       {...data}
     >
       <div
@@ -70,13 +72,15 @@ export default function PhoneLine({
       >
         <span className="group/art relative z-10 shrink-0">
           {img ? (
-            <img
-              className={`line-art ${artClass} bg-art-matte filter-(--art-dim)`}
-              src={img}
-              alt=""
-              loading="lazy"
-              data-lint-ok="buried: Jess 2026-12-22 accepted the page dots sitting over a list row's picture, as they do on a card"
-            />
+            <FlipCover>
+              <img
+                className={`line-art ${artClass} bg-art-matte filter-(--art-dim)`}
+                src={img}
+                alt=""
+                loading="lazy"
+                data-lint-ok="buried: Jess 2026-12-22 accepted the page dots sitting over a list row's picture, as they do on a card"
+              />
+            </FlipCover>
           ) : (
             <span className={`line-art line-art--none ${artClass} bg-bg2`} aria-hidden="true" />
           )}

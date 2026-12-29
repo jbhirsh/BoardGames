@@ -7,6 +7,7 @@ import { useGames } from '../../context/useGames';
 import { activeFilters } from '../../utils/relaxFilters';
 import type { FilterField } from '../../utils/filterState';
 import { filterToSearchParams } from '../../utils/filterUrl';
+import { canGlide } from '../glide';
 import { keepSectionInView } from '../../hooks/useKeepSectionInView';
 import { KeywordGroups, MatchAllSwitch, PlayersBox } from './FilterOptions';
 import DurationDropdown from './DurationDropdown';
@@ -56,7 +57,8 @@ export default function FilterSheet({
     const changed = openedWith.current !== filterToSearchParams(state).toString();
     openedWith.current = null;
     const section = document.getElementById('collection');
-    if (changed && section) keepSectionInView(section);
+    // A gliding list scrolls with its own change (GlidingResults), or games would glide from the wrong place.
+    if (changed && section && (state.collection === 'want' || !canGlide())) keepSectionInView(section);
   }, [open, state]);
 
   // Search has its own box in the bar; the button counts, and Clear all

@@ -26,6 +26,7 @@ import {
 } from './fixtures';
 import { saveAzul, wallSpace } from './azul';
 import { sheet, square } from './scoreSheet';
+import { expectGlide, names, watchGlides, underWay } from './glide';
 import { REGISTER_OPTIONS } from './visual';
 import { saveTable } from './table';
 import { HOWTO, QUEST, SETUP, SETUP_FACTS, owned, withCards } from './cards';
@@ -98,6 +99,8 @@ test('cards are still a choice, and the choice is kept in the link', async ({ pa
   await page.goto('/');
   await page.getByRole('button', { name: 'Show as cards' }).click();
   await expect(page).toHaveURL(/\?v=grid$/);
+  // The covers glide into cards. Wait for them, or the tap lands on the old row.
+  await page.waitForFunction(() => document.querySelector('#collection .game-card'));
   await page.getByRole('button', { name: 'More about Azul' }).dispatchEvent('click');
   await expect(page.getByRole('dialog', { name: 'About Azul' }).getByRole('heading', { name: 'Awards' })).toBeVisible();
   await page.getByRole('button', { name: 'Close' }).click();
@@ -588,6 +591,58 @@ test('filters live in a sheet behind one button and survive a reload', async ({ 
     .getByRole('button', { name: `Show ${GAMES.length} games` })
     .click();
   await expect(page).toHaveURL(/\/$/);
+});
+
+// The sorting glide (#859), with motion on. It waits for the sheet to close, and nothing slides in as on a computer.
+test('a sort and a filter from the sheet glide once it closes, from down the list', async ({ page }) => {
+  await watchGlides(page);
+  await page.goto('/');
+  const az = await names(page);
+  await page.evaluate(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...args) {
+      if (this.id.startsWith('game-')) Object.assign(window, { slid: true });
+      return animate.apply(this, args);
+    };
+    window.scrollTo({ top: document.documentElement.scrollHeight / 2, behavior: 'instant' });
+  });
+
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Filters' });
+  await sheet.getByRole('button', { name: /^Sort/ }).click();
+  await sheet.getByRole('radio', { name: /Quickest/ }).click();
+  // Behind the open sheet the list waits.
+  expect(await names(page)).toEqual(az);
+  await expectGlide(page, 'glide', () => sheet.getByRole('button', { name: /^Show / }).click());
+  expect(await names(page)).not.toEqual(az);
+  await expect(page.getByRole('heading', { level: 2, name: 'Our Collection' })).toBeInViewport();
+  expect(await page.evaluate(() => (window as unknown as { slid?: boolean }).slid)).toBeUndefined();
+
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  await sheet.getByRole('button', { name: /^Party/ }).click();
+  await expectGlide(page, 'glide', () => sheet.getByRole('button', { name: /^Show / }).click());
+  await expectGlide(page, 'glide', () => page.getByRole('button', { name: 'Party ✕' }).click());
+  expect((await names(page)).sort()).toEqual([...az].sort());
+});
+
+test('typing a search and switching to cards and back glide on a phone', async ({ page }) => {
+  await watchGlides(page);
+  await page.goto('/');
+  const all = await names(page);
+  const search = page.getByPlaceholder('Search games...');
+  await search.click();
+  // The last letters are typed as the glide for the first ones starts.
+  await expectGlide(page, 'glide', async () => {
+    await search.pressSequentially('cat');
+    await underWay(page);
+    await search.pressSequentially('an');
+  });
+  await expect(search).toHaveValue('catan');
+  await expectGlide(page, 'glide', () => search.fill(''));
+  await expectGlide(page, 'flip', () => page.getByRole('button', { name: 'Show as cards' }).click());
+  expect(await names(page)).toEqual(all);
+  await expectGlide(page, 'flip', () => page.getByRole('button', { name: 'Show as rows' }).click());
+  expect(await names(page)).toEqual(all);
 });
 
 // /sign-in (components/SignInPage.tsx), designed for a phone, with

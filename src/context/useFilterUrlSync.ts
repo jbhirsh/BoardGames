@@ -27,9 +27,12 @@ export function useFilterUrlSync(state: FilterState, dispatch: Dispatch<FilterAc
     const current = loc.pathname + (currentQuery ? `?${currentQuery}` : '');
     if (current === target) return;
     wroteUrlRef.current = true;
-    // The URL mirrors state, not a new page, so ScrollRestoration mustn't reset. Entry state (open
-    // list row) is kept for Back.
-    navigate(target, { replace: true, preventScrollReset: true, state: loc.state });
+    // The URL mirrors state, so scroll and the entry's state (open row) are kept.
+    // At once: the router's transition would claim the glide's turn (GlidingResults).
+    // After the effect, as React can't flush inside one.
+    queueMicrotask(() =>
+      navigate(target, { replace: true, preventScrollReset: true, state: loc.state, flushSync: true }),
+    );
   }, [state, navigate]);
 
   // URL → state: dep is location only; wroteUrlRef skips HYDRATE after our own navigate.

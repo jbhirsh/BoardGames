@@ -46,22 +46,22 @@ describe('FilterProvider URL sync', () => {
     expect(screen.getByTestId('url').textContent).toBe('/?d=15&p=4');
   });
 
-  it('writes filter changes to location.search', () => {
+  it('writes filter changes to location.search', async () => {
     renderProvider('/');
     expect(screen.getByTestId('url').textContent).toBe('/');
 
-    act(() => fireEvent.click(screen.getByText('quick')));
+    await act(async () => fireEvent.click(screen.getByText('quick')));
     expect(screen.getByTestId('url').textContent).toBe('/?d=15');
 
-    act(() => fireEvent.click(screen.getByText('four')));
+    await act(async () => fireEvent.click(screen.getByText('four')));
     expect(screen.getByTestId('url').textContent).toBe('/?d=15&p=4');
   });
 
-  it('clears the query when all filters are removed', () => {
+  it('clears the query when all filters are removed', async () => {
     renderProvider('/?d=15&p=4');
     expect(screen.getByTestId('url').textContent).toBe('/?d=15&p=4');
 
-    act(() => fireEvent.click(screen.getByText('clear')));
+    await act(async () => fireEvent.click(screen.getByText('clear')));
     expect(screen.getByTestId('url').textContent).toBe('/');
   });
 
@@ -78,7 +78,7 @@ describe('FilterProvider URL sync', () => {
     expect(screen.getByTestId('state-players').textContent).toBe('6');
   });
 
-  it('dispatch wins and navigate params are dropped when both fire in the same handler', () => {
+  it('dispatch wins and navigate params are dropped when both fire in the same handler', async () => {
     // A caller dispatching a filter and navigating in one commit: checks
     // effect ordering between refs and both sync effects.
     function DualAction() {
@@ -109,7 +109,7 @@ describe('FilterProvider URL sync', () => {
       </MemoryRouter>,
     );
 
-    act(() => fireEvent.click(screen.getByText('dual')));
+    await act(async () => fireEvent.click(screen.getByText('dual')));
 
     // The wroteUrlRef guard lets dispatch win: state writes the URL first,
     // skipping HYDRATE. Lossy: the navigation's p=3 is dropped, so don't mix

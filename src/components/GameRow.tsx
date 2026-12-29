@@ -10,6 +10,7 @@ import ArtPager from './ArtPager';
 import { useVersionPager } from '../hooks/useVersionPager';
 import { gameAnchor } from '../utils/heroCovers';
 import PlayLink from './PlayLink';
+import { glidingRowClass } from './sharedClasses';
 
 interface Props {
   game: Game;
@@ -36,7 +37,7 @@ function GameRow({ game, isOpen, onToggle: toggleRow }: Props) {
     <>
       <tr
         id={gameAnchor(game.slug)}
-        className={`game-row group/row cursor-pointer scroll-mt-[calc(var(--thead-top,91px)+48px)] ${isOpen ? 'open' : ''}`}
+        className={`game-row group/row cursor-pointer scroll-mt-[calc(var(--thead-top,91px)+48px)] ${glidingRowClass} ${isOpen ? 'open' : ''}`}
         onClick={onToggle}
       >
         <TableRowCells

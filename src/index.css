@@ -1188,3 +1188,79 @@
     color: transparent;
   }
 }
+
+/* The sorting glide (GlidingResults, #859). <html>'s `data-gliding` is `glide` or `flip` (rows to cards).
+   Typing adds `data-typing`. No class reaches the browser's transition layers. */
+:root[data-gliding] {
+  &::view-transition {
+    pointer-events: none;
+  }
+  &::view-transition-group(*) {
+    animation-duration: 0.44s;
+    animation-timing-function: cubic-bezier(0.3, 0.7, 0.35, 1);
+  }
+  &::view-transition-old(root),
+  &::view-transition-new(root) {
+    animation-duration: 0.24s;
+    animation-timing-function: ease-out;
+  }
+  /* A game that stays glides. One that comes or goes fades. */
+  &::view-transition-group(.glide),
+  &::view-transition-group(.cover) {
+    animation-duration: 0.38s;
+  }
+  &::view-transition-old(.glide):not(:only-child),
+  &::view-transition-old(.cover):not(:only-child) {
+    animation: none;
+    opacity: 0;
+  }
+  &::view-transition-new(.glide):not(:only-child),
+  &::view-transition-new(.cover):not(:only-child) {
+    animation: none;
+  }
+  &::view-transition-old(.cover),
+  &::view-transition-new(.cover) {
+    height: 100%;
+    width: 100%;
+    object-fit: contain;
+  }
+  /* The bars stay still, on top. */
+  [data-sticky-header] {
+    view-transition-name: bar;
+  }
+  [data-phone-nav] {
+    view-transition-name: nav;
+  }
+  &::view-transition-group(bar),
+  &::view-transition-group(nav) {
+    z-index: 10;
+  }
+  &::view-transition-old(bar),
+  &::view-transition-old(nav) {
+    animation: none;
+    opacity: 0;
+  }
+  &::view-transition-new(bar),
+  &::view-transition-new(nav) {
+    animation: none;
+  }
+}
+/* A computer's arriving rows slide in (slideIn), so the old ones get out of the way sooner. */
+@media (min-width: 769px) {
+  :root[data-gliding] {
+    &::view-transition-old(root),
+    &::view-transition-new(root) {
+      animation-duration: 0.14s;
+    }
+  }
+}
+/* Typing: quicker, so the list keeps up with the letters. Last, so it wins over the times above. */
+:root[data-gliding][data-typing] {
+  &::view-transition-group(*) {
+    animation-duration: 0.2s;
+  }
+  &::view-transition-old(root),
+  &::view-transition-new(root) {
+    animation-duration: 0.16s;
+  }
+}

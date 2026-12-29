@@ -284,6 +284,25 @@ describe('the filter bar on a phone', () => {
       ]);
     });
 
+    it.each([
+      ['leaves a gliding list to scroll with its own change', 'own', 1],
+      ['still brings the wishlist up, which never glides', 'want', 2],
+    ])('%s', (_, collection, scrolls) => {
+      // A browser that can glide.
+      Object.defineProperty(document, 'startViewTransition', { configurable: true, value: () => {} });
+      vi.stubGlobal('CSS', { supports: () => true });
+      stubMatchMedia((query) => !query.includes('reduced-motion'));
+      top = -2500;
+      renderBar(`/?c=${collection}`);
+      fireEvent.click(filtersButton());
+      press(sheet(), /^Time/);
+      fireEvent.click(within(sheet()).getByRole('radio', { name: 'Up to 15 min' }));
+      press(sheet(), /^Show /);
+      expect(window.scrollTo).toHaveBeenCalledTimes(scrolls);
+      Reflect.deleteProperty(document, 'startViewTransition');
+      vi.unstubAllGlobals();
+    });
+
     it('leaves the page where it was when nothing changed, or the section is in view', () => {
       top = -2500;
       renderBar();
