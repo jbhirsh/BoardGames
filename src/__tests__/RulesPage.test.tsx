@@ -15,6 +15,7 @@ import { COLLECTION } from './helpers/collection';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF } from './helpers/collection';
 import { TABBED } from './helpers/tabbed';
+import { buttonsIn } from './helpers/buttons';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { readCards } from '../data/gameCards';
 import { captureMessage } from '../client/sentry';
@@ -260,17 +261,17 @@ describe('RulesPage', () => {
     it('asks which game in its setup, switching the rulebook, and turns to the Monster Box with the header pager', async () => {
       renderAt('/rules/hogwarts-battle');
       openSetup();
-      const games = within(screen.getByRole('group', { name: 'Which game are you playing?' }));
-      expect(games.getAllByRole('button')).toHaveLength(7);
+      const games = buttonsIn(screen.getByRole('group', { name: 'Which game are you playing?' }), /./);
+      expect(games).toHaveLength(7);
       // The tabs give way to the question while the setup is open.
       expect(screen.queryByRole('navigation', { name: 'Rulebooks' })).not.toBeInTheDocument();
-      fireEvent.click(games.getAllByRole('button')[3]!);
+      fireEvent.click(games[3]!);
       expect(await screen.findByRole('region', { name: / rules$/ })).toHaveAttribute(
         'data-src',
         '/rules/hogwarts-battle.game-4.pdf',
       );
-      fireEvent.click(within(screen.getByRole('group', { name: 'Versions' })).getAllByRole('button')[1]!);
-      expect(await screen.findByRole('group', { name: 'Which box are you playing?' })).toBeInTheDocument();
+      fireEvent.click(buttonsIn(screen.getByRole('group', { name: 'Versions' }), /./)[1]!);
+      expect(await screen.findByLabelText('Which box are you playing?')).toHaveAttribute('role', 'group');
     });
   });
 

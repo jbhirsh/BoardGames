@@ -109,13 +109,13 @@ describe('App', () => {
   });
 
   it('the toggle switches between the two lists without refetching either', async () => {
-    renderApp();
+    renderApp('/', () => answerWith(['azul'], ['lost-cities']));
     const fetchSpy = vi.mocked(globalThis.fetch);
     // Both sections have loaded (the wishlist body mounts after suggestions).
     expect(await screen.findByText('Lost Cities')).not.toBeVisible();
     // An effect sends the votes request after the row is in the DOM. Wait, or
     // the baseline races it, looking like a toggle refetch.
-    await waitFor(() => expect(operations(fetchSpy).some((op) => op.operationName === 'WishlistVotes')).toBe(true));
+    await waitForHook(() => expect(operations(fetchSpy).some((op) => op.operationName === 'WishlistVotes')).toBe(true));
     const requestsAfterLoad = fetchSpy.mock.calls.length;
 
     fireEvent.click(ownWant().getByRole('button', { name: 'Wishlist' }));
