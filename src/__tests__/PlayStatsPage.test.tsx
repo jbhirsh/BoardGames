@@ -6,6 +6,7 @@ import { SHELF } from './helpers/collection';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 import { ownerPage, playOf } from './helpers/ownerPage';
 import { fakeLog } from './helpers/padLog';
+import { buttonIn, press } from './helpers/buttons';
 
 // The owner's play stats: what the log adds up to, and what it opens as it grows.
 
@@ -38,18 +39,18 @@ const PLAYS = [
 ];
 
 const stubPlays = (plays: ShownPlay[] = PLAYS) => stubGraphql({ Plays: () => ({ plays }) });
-const region = (name: string) => screen.getByRole('region', { name });
+const region = (name: string) => screen.getByLabelText(name, { selector: 'section' });
 const texts = (els: HTMLElement[]) => els.map((e) => e.textContent);
 const art = (slug: string) => SHELF.find((g) => g.slug === slug)!.img;
 
 describe('the play stats', () => {
-  it('sums up the whole log first', async () => {
-    stubPlays();
+  it('counts every play until another range is picked', async () => {
+    stubPlays(PLAYS.slice(0, 5));
     render(ownerPage(<PlayStatsPage />));
-    expect(await screen.findByText('14 plays of 7 games since Dec 20, 2026. Only you see this.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Play stats' })).toBeInTheDocument();
-    expect(document.title).toBe('Play stats · The Game Room');
-    const ranges = within(screen.getByRole('group', { name: 'Which plays to count' })).getAllByRole('button');
+    await screen.findByText(/^5 plays/);
+    const ranges = within(screen.getByLabelText('Which plays to count', { selector: '[role="group"]' })).getAllByRole(
+      'button',
+    );
     expect(ranges.map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([
       ['This month', 'false'],
       ['This year', 'false'],
@@ -57,10 +58,18 @@ describe('the play stats', () => {
     ]);
     expect(ranges[2]).toHaveClass('bg-surface');
     expect(ranges[0]).not.toHaveClass('bg-surface');
+  });
+
+  it('sums up the whole log first', async () => {
+    stubPlays();
+    render(ownerPage(<PlayStatsPage />));
+    expect(await screen.findByText('14 plays of 7 games since Dec 20, 2026. Only you see this.')).toBeInTheDocument();
+    expect(screen.getByText('Play stats', { selector: 'h1' })).toBeInTheDocument();
+    expect(document.title).toBe('Play stats · The Game Room');
     expect(screen.queryByText('Still in the box')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Plays so far' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'No plays' })).toBeNull();
+    expect(screen.queryByLabelText('Plays so far', { selector: 'section' })).toBeNull();
+    expect(screen.queryByLabelText('No plays', { selector: 'section' })).toBeNull();
   });
 
   it('stacks a box for each play of the four most played, and shows the one picked', async () => {
@@ -227,26 +236,28 @@ describe('the play stats', () => {
     stubPlays();
     render(ownerPage(<PlayStatsPage />));
     await screen.findByText(/^14 plays/);
-    fireEvent.click(within(region('Most played')).getByRole('button', { name: /Pandemic/ }));
-    fireEvent.click(within(region('Who wins')).getByRole('button', { name: /Theo/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'This month' }));
+    press(region('Most played'), /Pandemic/);
+    press(region('Who wins'), /Theo/);
+    press(document, 'This month');
     expect(screen.getByText('5 plays of 3 games in April. Only you see this.')).toBeInTheDocument();
-    expect(within(region('Most played')).getByRole('button', { name: /Azul/ })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(within(region('Most played')).getByRole('button', { name: /Pandemic/ }));
+    expect(buttonIn(region('Most played'), /Azul/)).toHaveAttribute('aria-pressed', 'true');
+    press(region('Most played'), /Pandemic/);
     expect(within(region('Most played')).getByText('play')).toBeInTheDocument();
     // Nobody but Priya has won twice this month, and Theo hasn't played.
     expect(within(region('Who wins')).getByRole('heading')).toHaveTextContent('Priya wears the crown');
     expect(within(region('Won together')).getByRole('heading')).toHaveTextContent('No team wins yet');
     expect(within(region('Won together')).getByText(/^Won 0 of 1\. Co-op games/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'This year' }));
+    press(document, 'This year');
     expect(screen.getByText('11 plays of 6 games in 2027. Only you see this.')).toBeInTheDocument();
   });
 
-  it('says so when this month has no plays, with a way to log one', async () => {
+  it('sums up a log with no plays this year', async () => {
     stubPlays(PLAYS.filter((p) => p.playedOn < '2027'));
-    const { unmount } = render(ownerPage(<PlayStatsPage />));
-    await screen.findByText(/^3 plays/);
-    unmount();
+    render(ownerPage(<PlayStatsPage />));
+    expect(await screen.findByText(/^3 plays/)).toBeInTheDocument();
+  });
+
+  it('says so when this month has no plays, with a way to log one', async () => {
     stubPlays(PLAYS.slice(5).map((p) => ({ ...p, playedOn: p.playedOn.replace('2027', '2026') })));
     render(ownerPage(<PlayStatsPage />));
     fireEvent.click(await screen.findByRole('button', { name: 'This month' }));
@@ -254,13 +265,13 @@ describe('the play stats', () => {
     expect(within(none).getByText('No plays this month yet')).toBeInTheDocument();
     expect(screen.getByText('0 plays of 0 games in April. Only you see this.')).toBeInTheDocument();
     for (const name of ['Most played', 'Who wins', 'Won together'])
-      expect(screen.queryByRole('region', { name })).toBeNull();
+      expect(screen.queryByLabelText(name, { selector: 'section' })).toBeNull();
     expect(region('Not played lately')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'This year' }));
+    press(document, 'This year');
     expect(within(region('No plays')).getByText('No plays this year yet')).toBeInTheDocument();
-    fireEvent.click(within(region('No plays')).getByRole('button', { name: 'Log a play' }));
-    const picker = screen.getByRole('dialog', { name: 'Log a play' });
-    fireEvent.click(within(picker).getByRole('button', { name: 'Close Log a play' }));
+    press(region('No plays'), 'Log a play');
+    const picker = screen.getByLabelText('Log a play', { selector: '[role="dialog"]' });
+    press(picker, 'Close Log a play');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

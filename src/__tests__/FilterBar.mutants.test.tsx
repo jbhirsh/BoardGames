@@ -27,10 +27,20 @@ function renderBar() {
   );
 }
 const pill = (name: string) => buttonIn(document, (label) => label.startsWith(name));
-const sheet = () => screen.queryByRole('dialog', { name: 'Filters' });
+const sheet = () => screen.queryByLabelText('Filters', { selector: '[role="dialog"]' });
 
 describe('the filter bar as the window narrows and widens', () => {
-  it('carries an open Time or Sort menu into the sheet that opens by itself, and lets go of it on the way back', () => {
+  // The shorter of the two menu tests comes first, as a file's first draw is several times slower.
+  it('carries an open Sort menu into the sheet, and no other menu with it', () => {
+    const media = stubMatchMedia(false);
+    renderBar();
+    fireEvent.click(pill('Sort'));
+    act(() => media.set(true));
+    expect(buttonIn(sheet()!, /^Sort/)).toHaveAttribute('aria-expanded', 'true');
+    expect(buttonIn(sheet()!, /^Time/)).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('carries an open Time menu into the sheet that opens by itself, and lets go of it on the way back', () => {
     const media = stubMatchMedia(false);
     renderBar();
     fireEvent.click(pill('Time'));
@@ -42,15 +52,6 @@ describe('the filter bar as the window narrows and widens', () => {
     expect(sheet()).toBeNull();
     expect(pill('Time')).toHaveAttribute('aria-expanded', 'false');
     expect(pill('Sort')).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('carries the Sort menu too, and no other menu with it', () => {
-    const media = stubMatchMedia(false);
-    renderBar();
-    fireEvent.click(pill('Sort'));
-    act(() => media.set(true));
-    expect(buttonIn(sheet()!, /^Sort/)).toHaveAttribute('aria-expanded', 'true');
-    expect(buttonIn(sheet()!, /^Time/)).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('opens the sheet for the Keywords menu with no menu open in it', () => {

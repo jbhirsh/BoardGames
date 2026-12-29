@@ -5,6 +5,7 @@ import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import { readCards } from '../data/gameCards';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { cells, fill, showResults, totals, winners } from './helpers/scoreSheet';
+import { buttonIn, buttonsIn } from './helpers/buttons';
 
 // The Score Calculators drawn from a game's approved cards (#517), through the page as a visitor opens it.
 
@@ -43,9 +44,9 @@ function renderCard(cards: ReturnType<typeof calculator>, at = '/score/uno') {
     </CollectionFixture>,
   );
 }
-const field = (name: string | RegExp) => screen.getByRole('spinbutton', { name });
+const field = (name: string | RegExp) => screen.getByLabelText(name, { selector: 'input' });
 const type = (name: string | RegExp, value: string) => fireEvent.change(field(name), { target: { value } });
-const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const press = (name: string | RegExp) => fireEvent.click(buttonIn(document, name));
 
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
@@ -72,19 +73,18 @@ describe('a scoreboard from a stored card', () => {
   });
 
   it('adds rounds into totals and names the winner at the target', () => {
+    const names = ['Player 1', 'Player 2'];
+    localStorage.setItem('gameroom:score:card:uno', JSON.stringify({ names, rounds: [[4, 3]], started: true }));
     renderCard(calculator(board));
-    press('Start');
-    type('Player 1', '4');
-    expect(screen.getByRole('button', { name: 'Add round 1' })).toBeDisabled();
-    type('Player 2', '3');
-    press('Add round 1');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     type('Player 1', '7');
+    expect(buttonIn(document, 'Add round 2')).toBeDisabled();
     type('Player 2', '2');
     press('Add round 2');
     const table = within(screen.getByRole('table'));
     expect(table.getAllByRole('row').at(-1)).toHaveTextContent('Total115');
     expect(screen.getByRole('status')).toHaveTextContent('Player 1 wins.');
-    expect(screen.queryByRole('button', { name: /^Add round/ })).not.toBeInTheDocument();
+    expect(buttonsIn(document, /^Add round/)).toEqual([]);
   });
 
   it('takes a round back', () => {

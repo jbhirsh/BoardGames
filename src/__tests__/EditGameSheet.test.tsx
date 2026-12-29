@@ -8,6 +8,7 @@ import { KW } from '../data/keywords';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 import { ANSWERED } from './helpers/collection';
 import { collectionGame } from '../data/collection';
+import { buttonIn, press } from './helpers/buttons';
 
 // The one edit sheet (#456): any game, wherever it lives.
 
@@ -56,7 +57,7 @@ function renderSheet(target: EditTarget = fromWishlist(item)) {
       </GamesContext.Provider>
     </section>,
   );
-  return { reload, onClose, sheet: screen.getByRole('dialog', { name: `Edit ${target.name}` }) };
+  return { reload, onClose, sheet: screen.getByLabelText(`Edit ${target.name}`, { selector: '[role="dialog"]' }) };
 }
 
 /** Changes something, so Save has an edit to send. */
@@ -338,25 +339,30 @@ describe('EditGameSheet', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
-  it('keeps the low end of players and minutes under the high one, whichever is pushed past', () => {
+  it('keeps the low end of players under the high one, whichever is pushed past', () => {
     stubGraphql(stubs);
     const { sheet } = renderSheet();
-    fireEvent.click(within(sheet).getByRole('button', { name: '2–4 players' }));
-    const players = screen.getByRole('dialog', { name: 'Players' });
-    for (let i = 0; i < 3; i++) fireEvent.click(within(players).getByRole('button', { name: 'More fewest' }));
-    expect(within(players).getByRole('group', { name: 'Most' })).toHaveTextContent('5');
-    for (let i = 0; i < 4; i++) fireEvent.click(within(players).getByRole('button', { name: 'Less most' }));
-    expect(within(players).getByRole('group', { name: 'Fewest' })).toHaveTextContent('1');
-    fireEvent.click(within(players).getByRole('button', { name: 'Done' }));
-    expect(within(sheet).getByRole('button', { name: '1 player' })).toBeInTheDocument();
-    fireEvent.click(within(sheet).getByRole('button', { name: '1–1.5 hrs' }));
-    const minutes = screen.getByRole('dialog', { name: 'Minutes' });
-    for (let i = 0; i < 7; i++) fireEvent.click(within(minutes).getByRole('button', { name: 'More shortest' }));
-    expect(within(minutes).getByRole('group', { name: 'Longest' })).toHaveTextContent('95');
-    for (let i = 0; i < 10; i++) fireEvent.click(within(minutes).getByRole('button', { name: 'Less longest' }));
-    expect(within(minutes).getByRole('group', { name: 'Shortest' })).toHaveTextContent('45');
-    fireEvent.click(within(minutes).getByRole('button', { name: 'Done' }));
-    expect(within(sheet).getByRole('button', { name: '45 min' })).toBeInTheDocument();
+    press(sheet, '2–4 players');
+    const players = screen.getByLabelText('Players', { selector: '[role="dialog"]' });
+    for (let i = 0; i < 3; i++) press(players, 'More fewest');
+    expect(within(players).getByLabelText('Most', { selector: '[role="group"]' })).toHaveTextContent('5');
+    for (let i = 0; i < 4; i++) press(players, 'Less most');
+    expect(within(players).getByLabelText('Fewest', { selector: '[role="group"]' })).toHaveTextContent('1');
+    press(players, 'Done');
+    expect(buttonIn(sheet, '1 player')).toBeInTheDocument();
+  });
+
+  it('keeps the low end of minutes under the high one, whichever is pushed past', () => {
+    stubGraphql(stubs);
+    const { sheet } = renderSheet();
+    press(sheet, '1–1.5 hrs');
+    const minutes = screen.getByLabelText('Minutes', { selector: '[role="dialog"]' });
+    for (let i = 0; i < 7; i++) press(minutes, 'More shortest');
+    expect(within(minutes).getByLabelText('Longest', { selector: '[role="group"]' })).toHaveTextContent('95');
+    for (let i = 0; i < 10; i++) press(minutes, 'Less longest');
+    expect(within(minutes).getByLabelText('Shortest', { selector: '[role="group"]' })).toHaveTextContent('45');
+    press(minutes, 'Done');
+    expect(buttonIn(sheet, '45 min')).toBeInTheDocument();
   });
 
   it('keeps the name on one line: a new line from the keyboard is ignored or turned into a space', () => {
@@ -460,7 +466,7 @@ describe('EditGameSheet, what it sends and shows', () => {
   const moves = (spy: ReturnType<typeof stubGraphql>) => operations(spy).filter((o) => o.operationName === 'MoveGame');
   const detailsOf = (spy: ReturnType<typeof stubGraphql>) =>
     (edits(spy).at(-1)?.variables as { details: Record<string, unknown> }).details;
-  const save = (sheet: HTMLElement) => fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+  const save = (sheet: HTMLElement) => press(sheet, 'Save');
   const found = (over: object = {}) => ({
     bggId: 5,
     name: 'Root',
@@ -478,8 +484,8 @@ describe('EditGameSheet, what it sends and shows', () => {
     ...over,
   });
   const pickGame = async (sheet: HTMLElement, details: object) => {
-    fireEvent.click(within(sheet).getByRole('button', { name: /^BoardGameGeek/ }));
-    const link = screen.getByRole('dialog', { name: 'BoardGameGeek' });
+    press(sheet, /^BoardGameGeek/);
+    const link = screen.getByLabelText('BoardGameGeek', { selector: '[role="dialog"]' });
     fireEvent.submit(within(link).getByRole('searchbox').closest('form')!);
     fireEvent.click(await screen.findByRole('button', { name: /^Use Root/ }));
     expect(details).toBeDefined();
@@ -878,7 +884,7 @@ describe('EditGameSheet, what it sends and shows', () => {
       await vi.advanceTimersByTimeAsync(1);
       expect(asked).toBe(2);
       await vi.waitFor(() => expect(within(sheet).getByText('Nothing found')).toBeInTheDocument());
-      expect(within(sheet).getByRole('button', { name: 'Find' })).toBeEnabled();
+      expect(buttonIn(sheet, 'Find')).toBeEnabled();
       await vi.advanceTimersByTimeAsync(60_000);
       expect(asked).toBe(2);
       expect(operations(spy).filter((o) => o.operationName === 'FillInRun')).toHaveLength(2);
@@ -939,23 +945,23 @@ describe('EditGameSheet, saving again after a refused move', () => {
     PreviewGame: () => ({ previewGame: { outcome: 'FOUND', details, matches: null } }),
   });
   const pickGame = async (sheet: HTMLElement) => {
-    fireEvent.click(within(sheet).getByRole('button', { name: /^BoardGameGeek/ }));
-    const link = screen.getByRole('dialog', { name: 'BoardGameGeek' });
+    press(sheet, /^BoardGameGeek/);
+    const link = screen.getByLabelText('BoardGameGeek', { selector: '[role="dialog"]' });
     fireEvent.submit(within(link).getByRole('searchbox').closest('form')!);
     fireEvent.click(await screen.findByRole('button', { name: /^Use Root/ }));
   };
   const soon = (sheet: HTMLElement) => fireEvent.click(within(sheet).getByRole('radio', { name: 'Coming soon' }));
   /** Saves, and waits for the move's refusal: `times` is how many moves have been tried. */
   const saveRefused = async (sheet: HTMLElement, spy: ReturnType<typeof stubGraphql>, times: number) => {
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+    press(sheet, 'Save');
     await waitFor(() => expect(sent(spy, 'MoveGame')).toHaveLength(times));
-    await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Save' })).toBeEnabled());
+    await waitFor(() => expect(buttonIn(sheet, 'Save')).toBeEnabled());
   };
   const step = (sheet: HTMLElement, chip: string, dialog: string, button: string) => {
-    fireEvent.click(within(sheet).getByRole('button', { name: chip }));
-    const open = screen.getByRole('dialog', { name: dialog });
-    fireEvent.click(within(open).getByRole('button', { name: button }));
-    fireEvent.click(within(open).getByRole('button', { name: `Close ${dialog}` }));
+    press(sheet, chip);
+    const open = screen.getByLabelText(dialog, { selector: '[role="dialog"]' });
+    press(open, button);
+    press(open, `Close ${dialog}`);
   };
 
   it('sends none of the typed fields a second time', async () => {
@@ -1148,7 +1154,7 @@ describe('EditGameSheet, leaving with unsaved changes', () => {
   const rename = (sheet: HTMLElement) =>
     fireEvent.change(within(sheet).getByRole('textbox', { name: 'Name' }), { target: { value: 'Branch' } });
   const ways = {
-    '✕': () => fireEvent.click(screen.getByRole('button', { name: 'Close Edit game' })),
+    '✕': () => press(document, 'Close Edit game'),
     Escape: () => fireEvent.keyDown(window, { key: 'Escape' }),
     'a tap outside': () => fireEvent.click(document.querySelector('[role="dialog"]')!.previousElementSibling!),
   };

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, within, act, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import CategoryPad from '../components/CategoryPad';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
@@ -10,6 +10,7 @@ import { SHELF } from './helpers/collection';
 import { CATEGORY_GAMES, TEAM_GAMES, type TeamGameId } from './helpers/padRules';
 import { startPad } from './helpers/startPad';
 import { removeLast } from './helpers/removeLast';
+import { buttonIn, press } from './helpers/buttons';
 
 // Pads ask through useConfirm; here window.confirm's spy answers. ConfirmSheet.test.tsx covers the sheet.
 vi.mock('../components/ConfirmSheet', () => ({
@@ -50,8 +51,7 @@ function renderPage(
   return result;
 }
 
-const click = (name: string | RegExp, within_?: HTMLElement) =>
-  fireEvent.click((within_ ? within(within_) : screen).getByRole('button', { name }));
+const click = (name: string | RegExp, within_?: HTMLElement) => press(within_ ?? document, name);
 
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
@@ -85,7 +85,7 @@ describe('ScoreCalculatorPage names a pad the games query does not bring', () =>
     ['/score/dominion', 'Dominion'],
   ])('calls %s by its own name', (path, name) => {
     renderPage(path, none);
-    expect(screen.getByRole('heading', { level: 1, name: 'Score Calculator' })).toBeInTheDocument();
+    expect(screen.getByText('Score Calculator', { selector: 'h1' })).toBeInTheDocument();
     expect(screen.getByText(name, { selector: 'p, div' })).toBeInTheDocument();
     expect(document.title).toBe(`${name} score · The Game Room`);
   });
@@ -119,7 +119,7 @@ const TABOO = 'gameroom:score:taboo';
 
 describe('the team pad', () => {
   const more = (label: string) => click(`More ${label}`);
-  const endTurn = () => fireEvent.click(screen.getByRole('button', { name: /^End (turn|the game)/ }));
+  const endTurn = () => press(document, /^End (turn|the game)/);
   const score = (name: string) =>
     screen.getByLabelText((label) => label.startsWith(`${name}: `) && /^\d+$/.test(label.slice(name.length + 2)));
 
@@ -366,8 +366,8 @@ describe('the team pad', () => {
 });
 
 describe('the Analyze Me category pad', () => {
-  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-  const chip = (player: string, category: string) => screen.getByRole('button', { name: `${player}: ${category}` });
+  const click = (name: string) => press(document, name);
+  const chip = (player: string, category: string) => buttonIn(document, `${player}: ${category}`);
   const typeNames = (names: string[]) =>
     names.forEach((n, i) => fireEvent.change(screen.getByLabelText(`Player ${i + 1} name`), { target: { value: n } }));
   const start = (path = '/pad/analyze-me') => {

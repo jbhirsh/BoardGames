@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import TablePad from '../components/TablePad';
 import { ARKHAM } from '../data/pads';
 import { cells, fill, heads, key, keys, press, ruleHeadings, square } from './helpers/scoreSheet';
+import { buttonIn } from './helpers/buttons';
 
 // The score sheet a whole table shares (Arkham Horror): one column, kept and cleared, and nobody ranked.
 
@@ -24,22 +25,24 @@ const show = () =>
     </MemoryRouter>,
   );
 const save = (text: string) => localStorage.setItem('arkham', text);
-const newGame = () => fireEvent.click(screen.getByRole('button', { name: 'New game' }));
+const newGame = () => fireEvent.click(buttonIn(document, 'New game'));
 
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
 describe('the table’s sheet', () => {
   it('adds up one column, with its Scoring Rules under it', () => {
+    save(JSON.stringify({ survivors: '3', monsters: '7' }));
     show();
     expect(keys()).toBeNull();
     fill('Doom value', '14', TEAM);
     fill('Terror value', '2', TEAM);
-    fill('Surviving investigators', '3', TEAM);
-    fill('Unspent monster trophies', '7', TEAM);
     expect(heads()).toEqual(['Team score 17']);
     expect(cells('Terror value')).toEqual(['−2']);
-    expect(screen.getByRole('region', { name: 'Scoring rules' })).toHaveTextContent('Sum it.');
+    expect(cells('Surviving investigators')).toEqual(['3']);
+    // A point for every three.
+    expect(cells('Unspent monster trophies')).toEqual(['2']);
+    expect(screen.getByLabelText('Scoring rules', { selector: 'section' })).toHaveTextContent('Sum it.');
   });
 
   it('heads each rule with the row it is about', () => {

@@ -11,6 +11,7 @@ import { FEW_GAMES, THREE_GAMES, WEIGHED_GAMES as GAMES } from './helpers/wishli
 import { GROUPS } from '../data/keywords';
 import { shares } from './helpers/shares';
 import { textCounts } from './helpers/textCounts';
+import { buttonIn } from './helpers/buttons';
 
 /** The state the router's current history entry carries. */
 const entryState = (router: { state: { location: Location<unknown> } }): unknown => router.state.location.state;
@@ -29,7 +30,7 @@ function renderListView(games = GAMES) {
 }
 
 describe('ListView', () => {
-  it.each(shares(GAMES, 4))('renders each game’s name in a table (part %i)', (_, games) => {
+  it.each(shares(GAMES, 6))('renders each game’s name in a table (part %i)', (_, games) => {
     renderListView(games);
     const shown = textCounts();
     expect(games.filter((game) => shown.get(game.name) !== 1)).toEqual([]);
@@ -245,9 +246,7 @@ function renderListRoutes(entries: string[] = ['/'], games = THREE_GAMES) {
 }
 
 const toggleFor = (name: string) =>
-  screen.getByRole('button', {
-    name: (label) => label === `More about ${name}` || label === `More about ${name}`,
-  });
+  buttonIn(document, (label) => label === `More about ${name}` || label === `More about ${name}`);
 const back = () => screen.getByRole('link', { name: /^← The Game Room$/ });
 
 describe('ListView open row through a round trip', () => {

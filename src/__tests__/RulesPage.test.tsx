@@ -15,7 +15,8 @@ import { COLLECTION } from './helpers/collection';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF } from './helpers/collection';
 import { TABBED } from './helpers/tabbed';
-import { buttonsIn } from './helpers/buttons';
+import { buttonIn, buttonsIn, press } from './helpers/buttons';
+import { waitForHook } from './helpers/waitForHook';
 import { SETUP_CARDS } from '../../test-fixtures/setupCards';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { readCards } from '../data/gameCards';
@@ -259,27 +260,35 @@ describe('RulesPage', () => {
   });
 
   describe('a game on box after box', () => {
-    it('asks which game in its setup, switching the rulebook, and turns to the Monster Box with the header pager', async () => {
+    it('asks which game in its setup, switching the rulebook', async () => {
       renderAt('/rules/hogwarts-battle');
       openSetup();
-      const games = buttonsIn(screen.getByRole('group', { name: 'Which game are you playing?' }), /./);
+      const games = buttonsIn(
+        screen.getByLabelText('Which game are you playing?', { selector: '[role="group"]' }),
+        /./,
+      );
       expect(games).toHaveLength(7);
       // The tabs give way to the question while the setup is open.
-      expect(screen.queryByRole('navigation', { name: 'Rulebooks' })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Rulebooks', { selector: 'nav' })).not.toBeInTheDocument();
       fireEvent.click(games[3]!);
-      expect(await screen.findByRole('region', { name: / rules$/ })).toHaveAttribute(
+      expect(await screen.findByLabelText(/ rules$/, { selector: 'section' })).toHaveAttribute(
         'data-src',
         '/rules/hogwarts-battle.game-4.pdf',
       );
-      fireEvent.click(buttonsIn(screen.getByRole('group', { name: 'Versions' }), /./)[1]!);
+    });
+
+    it('turns to the Monster Box with the header pager', async () => {
+      renderAt('/rules/hogwarts-battle');
+      openSetup();
+      fireEvent.click(buttonsIn(screen.getByLabelText('Versions', { selector: '[role="group"]' }), /./)[1]!);
       expect(await screen.findByLabelText('Which box are you playing?')).toHaveAttribute('role', 'group');
     });
   });
 
   describe("a game's versions", () => {
-    const viewer = () => screen.findByRole('region', { name: / rules$/ });
-    const versions = () => screen.getByRole('group', { name: 'Versions' });
-    const dot = (name: string) => within(versions()).getByRole('button', { name });
+    const viewer = () => screen.findByLabelText(/ rules$/, { selector: 'section' });
+    const versions = () => screen.getByLabelText('Versions', { selector: '[role="group"]' });
+    const dot = (name: string) => buttonIn(versions(), name);
 
     beforeEach(() => localStorage.clear());
     afterEach(() => localStorage.clear());
@@ -399,9 +408,9 @@ describe('RulesPage', () => {
   describe('rulebook tabs', () => {
     beforeEach(() => localStorage.clear());
     afterEach(() => localStorage.clear());
-    const tabs = () => screen.getByRole('navigation', { name: 'Rulebooks' });
+    const tabs = () => screen.getByLabelText('Rulebooks', { selector: 'nav' });
     // The reader loads lazily, so it is waited for.
-    const viewer = () => screen.findByRole('region', { name: / rules$/ });
+    const viewer = () => screen.findByLabelText(/ rules$/, { selector: 'section' });
 
     it('names the kind of a tab on the tab that has one, and only where the label does not say it', () => {
       renderAt('/rules/one-night-werewolf');
@@ -889,7 +898,7 @@ describe("RulesPage's reader", () => {
     const chatSays = () =>
       screen.getByPlaceholderText('Ask a question').closest('form')!.previousElementSibling as HTMLElement;
     const tab = (name: RegExp) =>
-      within(screen.getByRole('navigation', { name: 'Rulebooks' })).getByRole('link', { name });
+      within(screen.getByLabelText('Rulebooks', { selector: 'nav' })).getByRole('link', { name });
 
     afterEach(() => {
       delete (navigator as { serviceWorker?: unknown }).serviceWorker;
@@ -931,7 +940,7 @@ describe("RulesPage's reader", () => {
       expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: DOWNLOAD })).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
-      await vi.waitFor(() => expect(chatSays()).toHaveTextContent(OFFLINE + STILL_WORKS));
+      await waitForHook(() => expect(chatSays()).toHaveTextContent(OFFLINE + STILL_WORKS));
     });
 
     it("doesn't send the chat to a rulebook that shows but isn't saved, which can't draw the pages it hasn't fetched", async () => {
@@ -941,22 +950,22 @@ describe("RulesPage's reader", () => {
       renderAt('/rules/catan');
       await screen.findByRole('region', { name: 'Catan rules' });
       fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
-      await vi.waitFor(() => expect(match).toHaveBeenCalledWith('/rules/catan.pdf', expect.anything()));
-      await vi.waitFor(() => expect(chatSays()).toHaveTextContent(new RegExp(`^${OFFLINE}$`)));
+      await waitForHook(() => expect(match).toHaveBeenCalledWith('/rules/catan.pdf', expect.anything()));
+      await waitForHook(() => expect(chatSays()).toHaveTextContent(new RegExp(`^${OFFLINE}$`)));
     });
 
     it('asks again as the browser goes offline, saying the notice whole once it knows', async () => {
       headWith({});
       renderAt('/rules/catan');
-      await screen.findByRole('region', { name: 'Catan rules' });
-      fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
+      await screen.findByLabelText('Catan rules', { selector: 'section' });
+      press(document, 'Ask AI');
       await act(async () => {});
       // Saved in the background since it was opened.
       const match = savedHere('/rules/catan.pdf');
       goOnline(false);
       // Not said and then added to: nothing until it is known.
       expect(chatSays()).toBeEmptyDOMElement();
-      await vi.waitFor(() => expect(chatSays()).toHaveTextContent(OFFLINE + STILL_WORKS));
+      await waitForHook(() => expect(chatSays()).toHaveTextContent(OFFLINE + STILL_WORKS));
       expect(match).toHaveBeenCalledWith('/rules/catan.pdf', expect.anything());
     });
 
@@ -968,7 +977,7 @@ describe("RulesPage's reader", () => {
       renderAt('/rules/catan');
       await screen.findByRole('region', { name: 'Catan rules' });
       fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
-      await vi.waitFor(() => expect(chatSays()).toHaveTextContent(OFFLINE + STILL_WORKS));
+      await waitForHook(() => expect(chatSays()).toHaveTextContent(OFFLINE + STILL_WORKS));
 
       vi.stubGlobal('caches', {
         match: () =>
@@ -1001,7 +1010,7 @@ describe("RulesPage's reader", () => {
       expect(screen.queryByText(NOT_SAVED)).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: DOWNLOAD })).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
-      await vi.waitFor(() => expect(chatSays()).toHaveTextContent(OFFLINE + STILL_WORKS));
+      await waitForHook(() => expect(chatSays()).toHaveTextContent(OFFLINE + STILL_WORKS));
     });
 
     it('gives a rulebook that failed offline another go when the network comes back', async () => {
@@ -1052,10 +1061,10 @@ describe("RulesPage's reader", () => {
             : Promise.resolve(undefined),
       });
       renderAt('/rules/catan');
-      await screen.findByRole('region', { name: 'Catan rules' });
-      fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
+      await screen.findByLabelText('Catan rules', { selector: 'section' });
+      press(document, 'Ask AI');
       fireEvent.click(tab(/Cities & Knights/));
-      await vi.waitFor(() => expect(chatSays()).toHaveTextContent(new RegExp(`^${OFFLINE}$`)));
+      await waitForHook(() => expect(chatSays()).toHaveTextContent(new RegExp(`^${OFFLINE}$`)));
       await act(async () => late(true));
       expect(chatSays()).toHaveTextContent(new RegExp(`^${OFFLINE}$`));
     });
@@ -1161,9 +1170,9 @@ describe("RulesPage's reader", () => {
       } as unknown as Response;
     });
   const ask = () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
+    press(document, 'Ask AI');
     fireEvent.change(screen.getByPlaceholderText('Ask a question'), { target: { value: 'Robber?' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    press(document, 'Send');
   };
 
   it('opens a citation of another tab at its page in the reader, in place, under the answer', async () => {
@@ -1508,7 +1517,7 @@ describe("RulesPage's reader", () => {
       await act(async () => {});
       return button;
     };
-    const links = () => screen.getByRole('region', { name: '7 Wonders rules' });
+    const links = () => screen.getByLabelText('7 Wonders rules', { selector: 'section' });
 
     afterEach(() => {
       delete (navigator as { serviceWorker?: unknown }).serviceWorker;
@@ -2045,10 +2054,10 @@ describe("RulesPage's pieces", () => {
     beforeEach(() => localStorage.clear());
     afterEach(() => localStorage.clear());
     const games = () => screen.getAllByRole('link').map((l) => l.textContent);
-    const pop = () => screen.getByRole('dialog', { name: 'How many are playing?' });
+    const pop = () => screen.getByLabelText('How many are playing?', { selector: '[role="dialog"]' });
     const saved = (key: string) => JSON.parse(localStorage.getItem(`gameroom:players:${key}`) ?? 'null') as unknown;
     const pick = (n: number) => {
-      fireEvent.click(within(pop()).getByRole('button', { name: String(n) }));
+      press(pop(), String(n));
     };
 
     it('lists every game and asks no count of its own: each game asks when it opens', () => {
@@ -2326,8 +2335,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     kind: 'scoring',
     body: JSON.stringify({ rules }),
   });
-  const chip = (n: number) =>
-    within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: String(n) });
+  const chip = (n: number) => buttonIn(screen.getByLabelText('Players', { selector: '[role="group"]' }), String(n));
 
   it('forgets a count picked on Game end once the Setup card’s own changes, so it never comes back', () => {
     const rules = countRules(countRule('a', 'Two score.', [2]), countRule('b', 'Three score.', [3]));
@@ -2497,7 +2505,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
       },
     ];
     const pressed = () =>
-      within(screen.getByRole('group', { name: 'Rule Helper' }))
+      within(screen.getByLabelText('Rule Helper', { selector: '[role="group"]' }))
         .getAllByRole('button', { pressed: true })
         .map((b) => b.textContent);
 
@@ -2649,9 +2657,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     const openHelper = () => {
       const toggle = screen.queryByRole('button', { name: 'Rule Helper' });
       if (toggle) fireEvent.click(toggle);
-      fireEvent.click(
-        within(screen.getByRole('group', { name: 'Rule Helper' })).getByRole('button', { name: 'How to play' }),
-      );
+      press(screen.getByLabelText('Rule Helper', { selector: '[role="group"]' }), 'How to play');
     };
     const card = () => within(screen.getByLabelText('How to play', { selector: 'div' }));
 
@@ -3035,7 +3041,7 @@ describe('a game whose extension seats more players (Catan’s 5 and 6)', () => 
     );
     if (!rows.some((r) => r.gameId === 'night')) return null;
     openSetup();
-    const region = screen.getByRole('region', { name: /^Setup for/ });
+    const region = screen.getByLabelText(/^Setup for/, { selector: 'section' });
     return within(region.querySelector('[role=group]') as HTMLElement)
       .getAllByRole('button')
       .map((b) => b.textContent);

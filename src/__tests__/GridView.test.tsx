@@ -23,7 +23,7 @@ function renderGridView(collection = SHELF) {
 }
 
 describe('GridView', () => {
-  it.each(shares(SHELF, 4))('renders a game card for each game in a flat grid (part %i)', (_, games) => {
+  it.each(shares(SHELF, 6))('renders a game card for each game in a flat grid (part %i)', (_, games) => {
     renderGridView(games);
     const shown = textCounts();
     expect(games.filter((game) => shown.get(game.name) !== 1)).toEqual([]);

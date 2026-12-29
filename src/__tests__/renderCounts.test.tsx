@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useEffect } from 'react';
-import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import App, { HomePage } from '../App';
 import { useFilter } from '../context/useFilter';
@@ -11,6 +11,8 @@ import { filterGames, filterWishlist } from '../utils/filterGames';
 import { collapseFamilies } from '../utils/wishFamilies';
 import { gameAnchor } from '../utils/heroCovers';
 import { stubGraphql } from './helpers/graphqlFetch';
+import { buttonIn, buttonsIn } from './helpers/buttons';
+import { waitForHook } from './helpers/waitForHook';
 
 // Cells, lines, pencils and wishlist links render once per parent render, so counting
 // them counts parents.
@@ -107,8 +109,8 @@ function renderHome(url: string) {
 
 /** Waits until the hidden wishlist has its entries and their vote counts. */
 async function settled() {
-  await waitFor(() => expect(document.querySelector('.wishlist [data-item-id]')).not.toBeNull());
-  await waitFor(() => expect(document.querySelector('[data-item-id] button[disabled]')).toBeNull());
+  await waitForHook(() => expect(document.querySelector('.wishlist [data-item-id]')).not.toBeNull());
+  await waitForHook(() => expect(document.querySelector('[data-item-id] button[disabled]')).toBeNull());
 }
 
 /** How many times each counted thing rendered since `before`, leaving out the ones that didn't. */
@@ -122,6 +124,10 @@ function since(before: Map<string, number>) {
 
 const search = () =>
   within(document.querySelector('.filterbar') as HTMLElement).getByPlaceholderText('Search games...');
+
+/** Five games, enough for every filter below to change what shows. */
+const SLUGS = ['azul', 'catan', 'pandemic', 'ticket-to-ride', 'uno'];
+const GAMES = FEW_GAMES.filter((g) => SLUGS.includes(g.slug));
 
 /** The API, whose games query answers with `games`. */
 const stubApi = (games: () => unknown) =>
@@ -137,7 +143,7 @@ beforeEach(() => {
   // family, which is built once a vote.
   stubApi(() =>
     answerWith(
-      FEW_GAMES.map((g) => g.slug),
+      GAMES.map((g) => g.slug),
       ['catan-seafarers', 'splendor', 'wingspan', 'wyrmspan'],
     ),
   );
@@ -154,11 +160,16 @@ describe('the counts these tests read', () => {
     expect(seen.renders.get('hero')).toBeGreaterThan(0);
   });
 
-  it('counts each card it draws, a game and a wish', async () => {
+  it('counts each game it draws', async () => {
+    stubApi(() => answerWith(['catan'], []));
+    renderHome('/');
+    await waitForHook(() => expect(seen.renders.get('game:Catan')).toBeGreaterThan(0));
+  });
+
+  it('counts each wish it draws', async () => {
     stubApi(() => answerWith(['catan'], ['splendor']));
     renderHome('/');
     await settled();
-    expect(seen.renders.get('game:Catan')).toBeGreaterThan(0);
     expect(seen.renders.get('wish:splendor')).toBeGreaterThan(0);
   });
 });
@@ -185,7 +196,7 @@ describe('what a filter change re-renders', () => {
     const before = new Map(seen.renders);
     act(() => send({ type: 'SET_SORT', payload: 'long' }));
     expect([...document.querySelectorAll('#collection .card-name')].map((h) => h.textContent)).toEqual(
-      filterGames(FEW_GAMES, probe.state).map((g) => g.name),
+      filterGames(GAMES, probe.state).map((g) => g.name),
     );
     expect(since(before)).toEqual({});
   });
@@ -204,8 +215,8 @@ describe('what a filter change re-renders', () => {
   it('a search that lights a keyword lights it on the cards', async () => {
     renderHome('/?v=grid');
     await settled();
-    const card = document.getElementById(gameAnchor(FEW_GAMES.find((g) => g.kw.includes('strategy'))!.slug))!;
-    const pill = () => within(card).getByRole('button', { name: 'Strategy' });
+    const card = document.getElementById(gameAnchor(GAMES.find((g) => g.kw.includes('strategy'))!.slug))!;
+    const pill = () => buttonIn(card, 'Strategy');
     expect(pill()).toHaveAttribute('aria-pressed', 'false');
     fireEvent.change(search(), { target: { value: 'strat' } });
     expect(pill()).toHaveAttribute('aria-pressed', 'true');
@@ -214,17 +225,17 @@ describe('what a filter change re-renders', () => {
 
 describe('every filter change still reaches the visible list', () => {
   const shownGames = () =>
-    within(document.getElementById('collection')!)
-      .getAllByRole('button', { name: /^More about / })
-      .map((b) => b.getAttribute('aria-label')!.replace('More about ', ''));
+    buttonsIn(document.getElementById('collection')!, /^More about /).map((b) =>
+      b.getAttribute('aria-label')!.replace('More about ', ''),
+    );
   const shownCards = () =>
     [...document.getElementById('collection')!.querySelectorAll('.card-name')].map((h) => h.textContent);
-  const expectedGames = () => filterGames(FEW_GAMES, probe.state).map((g) => g.name);
+  const expectedGames = () => filterGames(GAMES, probe.state).map((g) => g.name);
 
   describe.each<[string, FilterAction]>([
     ['players', { type: 'SET_PLAYERS', payload: 5 }],
     ['duration', { type: 'SET_DURATION', payload: 30 }],
-    ['keyword', { type: 'TOGGLE_KEYWORD', payload: 'party' }],
+    ['keyword', { type: 'TOGGLE_KEYWORD', payload: 'strategy' }],
     ['search', { type: 'SET_SEARCH', payload: 'co' }],
     ['sort', { type: 'SET_SORT', payload: 'long' }],
     ['column sort', { type: 'SET_COLUMN_SORT', payload: 'players' }],
@@ -258,7 +269,7 @@ describe('every filter change still reaches the visible list', () => {
     expect(shownGames()).toEqual(expectedGames());
     expect(shownGames()).not.toEqual(before);
     act(() => send({ type: 'CLEAR_ALL' }));
-    expect(shownGames()).toHaveLength(FEW_GAMES.length);
+    expect(shownGames()).toHaveLength(GAMES.length);
   });
 
   it('the wishlist, hidden until now, shows what the filters leave of it', async () => {

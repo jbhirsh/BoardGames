@@ -8,7 +8,7 @@ import { useFilter } from '../context/useFilter';
 import { SHELF } from './helpers/collection';
 import { WISHLIST } from './helpers/wishlist';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
-import { press } from './helpers/buttons';
+import { buttonIn, press, buttonsIn } from './helpers/buttons';
 import { CollectionFixture } from './helpers/GamesFixture';
 
 function Probe() {
@@ -34,8 +34,8 @@ function renderBar(url = '/') {
   );
 }
 
-const filtersButton = () => screen.getByRole('button', { name: /^Filters/ });
-const sheet = () => screen.getByRole('dialog', { name: 'Filters' });
+const filtersButton = () => buttonIn(document, /^Filters/);
+const sheet = () => screen.getByLabelText('Filters', { selector: '[role="dialog"]' });
 
 describe('the filter bar on a phone', () => {
   beforeEach(() => {
@@ -72,18 +72,25 @@ describe('the filter bar on a phone', () => {
         .map((h) => h.textContent),
     ).toEqual(['Filters', 'Keywords']);
     // Sort and length are two pills, the player count a box, the keywords three open groups.
-    expect(within(sheet()).getByRole('button', { name: /^Sort/ })).toBeInTheDocument();
-    expect(within(sheet()).getByRole('button', { name: /^Time/ })).toBeInTheDocument();
+    expect(buttonIn(sheet(), /^Sort/)).toBeInTheDocument();
+    expect(buttonIn(sheet(), /^Time/)).toBeInTheDocument();
+    expect(within(sheet()).getAllByRole('button', { expanded: true })).toHaveLength(3);
+    expect(buttonIn(sheet(), `Show ${SHELF.length} games`)).toBeInTheDocument();
+    // Nothing to clear yet.
+    expect(buttonsIn(sheet(), 'Clear all')).toEqual([]);
+  });
+
+  it('types the number of players in a box, with no pad of ours', () => {
+    renderBar();
+    fireEvent.click(filtersButton());
     const box = within(sheet()).getByRole('textbox', { name: 'Number of players' });
     // iOS's own number keypad types it: no pad of ours opens, as on the desktop.
     expect(box).toHaveAttribute('inputmode', 'numeric');
     expect(box).toHaveAttribute('pattern', '[0-9]*');
     fireEvent.focus(box);
-    expect(within(sheet()).queryByRole('group', { name: 'Number of players pad' })).not.toBeInTheDocument();
-    expect(within(sheet()).getAllByRole('button', { expanded: true })).toHaveLength(3);
-    expect(within(sheet()).getByRole('button', { name: `Show ${SHELF.length} games` })).toBeInTheDocument();
-    // Nothing to clear yet.
-    expect(within(sheet()).queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
+    expect(
+      within(sheet()).queryByLabelText('Number of players pad', { selector: '[role="group"]' }),
+    ).not.toBeInTheDocument();
   });
 
   it('applies picks in the sheet and stays open', () => {
@@ -97,7 +104,7 @@ describe('the filter bar on a phone', () => {
     fireEvent.click(within(sheet()).getByRole('radio', { name: 'Quickest First' }));
     expect(screen.getByRole('status')).toHaveTextContent('15|1|card-game|quick|or|');
     // Klondike, in the Card Deck, is the one solo card game in 15 minutes.
-    expect(within(sheet()).getByRole('button', { name: 'Show 1 game' })).toBeInTheDocument();
+    expect(buttonIn(sheet(), 'Show 1 game')).toBeInTheDocument();
     expect(filtersButton()).toHaveTextContent('Filters · 3');
   });
 

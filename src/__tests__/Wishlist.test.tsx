@@ -117,7 +117,7 @@ describe('Wishlist', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it.each(shares(EVERY_ENTRY.items, 4))(
+  it.each(shares(EVERY_ENTRY.items, 6))(
     'renders each wish in the default list layout (part %i)',
     async (_, entries) => {
       stubGraphql({
@@ -152,7 +152,7 @@ describe('Wishlist', () => {
       const n = counts[item.id];
       const row = document.querySelector<HTMLElement>(`[data-item-id="${item.id}"]`);
       const name = `Vote for ${item.name} (${n} ${n === 1 ? 'vote' : 'votes'})`;
-      expect(row && within(row).getByRole('button', { name })).toHaveTextContent(String(n));
+      expect(row && buttonIn(row, name)).toHaveTextContent(String(n));
     };
     // The counts come in one answer: once one shows, the rest do.
     await waitFor(() => expectCount(ENTRIES[0]!));
@@ -245,46 +245,49 @@ describe('Wishlist', () => {
     for (const names of groups) expect(names).toEqual([...names].sort((a, b) => b.localeCompare(a)));
   });
 
-  it('lists items flat in A to Z order under the default sort, in both layouts', async () => {
+  it('lists items flat in A to Z order under the default sort', async () => {
     mockVotes({});
-    const { unmount } = renderWishlist();
+    renderWishlist();
     await screen.findByText(FEW_WISHES[0].name);
     expect(document.querySelectorAll('.list-group-row')).toHaveLength(0);
     const rowNames = Array.from(document.querySelectorAll('tr.game-row .col-name-wrap .col-name')).map(
       (n) => n.textContent ?? '',
     );
     expect(rowNames).toEqual([...rowNames].sort((a, b) => a.localeCompare(b)));
-    unmount();
+  });
 
+  it('lays cards out flat in A to Z order under the default sort', async () => {
+    mockVotes({});
     renderWishlist('/?c=want&v=grid');
     await screen.findByText(FEW_WISHES[0].name);
     expect(document.querySelectorAll('.group-hd')).toHaveLength(0);
     // Flat grid: card headings sit directly under the section h2, so they are h3.
-    const names = screen
-      .getAllByRole('heading', { level: 3 })
+    const names = [...document.querySelectorAll('h3')]
       .map((h) => h.textContent ?? '')
       .filter((n) => n !== 'Suggest a game');
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
   });
 
-  it('applies the filter bar: search, players, and an empty state with a clear button', async () => {
+  it('applies the search', async () => {
     mockVotes({});
     renderWishlist('/?c=want&q=wingspan');
     await screen.findByText('Wingspan');
     expect(screen.queryByText('Splendor')).not.toBeInTheDocument();
     expect(screen.getByText(/\b1 game\b/)).toBeInTheDocument();
-    cleanup();
+  });
 
+  it('applies the number of players', async () => {
     mockVotes({});
     renderWishlist('/?c=want&p=12');
     await screen.findByText('Wavelength');
     expect(screen.queryByText('Lost Cities')).not.toBeInTheDocument();
-    cleanup();
+  });
 
-    mockVotes({});
+  it('says when nothing fits the filters, with a button that clears them', async () => {
+    mockVotes({}, [], [], { wishes: [FEW_WISHES[0].id] });
     renderWishlist('/?c=want&q=zzzz-no-such-game');
     await screen.findByText('No wishlist games match your filters.');
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    press(document, 'Clear filters');
     await screen.findByText(FEW_WISHES[0].name);
   });
 
@@ -333,7 +336,7 @@ describe('Wishlist', () => {
       await screen.findByText(FEW_WISHES[0].name);
       expect(document.querySelector('table.games-list')).toBeNull();
       expect(document.querySelector('.lines [data-testid="wishlist-item"]')).not.toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: 'Show as cards' }));
+      press(document, 'Show as cards');
       expect(document.querySelector('.wish-grid .wish-card')).not.toBeNull();
       expect(document.querySelector('.lines')).toBeNull();
     } finally {
@@ -561,9 +564,11 @@ describe('Wishlist engagement', () => {
     stubMatchMedia(true);
     renderWishlist('/?c=want&v=grid');
     const open = async (name: string) => {
-      const card = (await screen.findByRole('heading', { name })).closest('[data-item-id]') as HTMLElement;
-      fireEvent.click(within(card).getByRole('button', { name: `More about ${name}` }));
-      const dialog = await screen.findByRole('dialog', { name: `About ${name}` });
+      const card = (await screen.findByText(name, { selector: 'h1, h2, h3, h4' })).closest(
+        '[data-item-id]',
+      ) as HTMLElement;
+      press(card, `More about ${name}`);
+      const dialog = await screen.findByLabelText(`About ${name}`, { selector: '[role="dialog"]' });
       return dialog;
     };
     const seafarers = await open('Catan: Seafarers');
@@ -572,7 +577,7 @@ describe('Wishlist engagement', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     // Wingspan is wishlisted; Dragon Academy is one of its versions, a card page.
     const wingspan = await open('Wingspan');
-    const dots = within(within(wingspan).getByRole('group', { name: 'Versions' }));
+    const dots = within(within(wingspan).getByLabelText('Versions', { selector: '[role="group"]' }));
     fireEvent.click(dots.getByRole('button', { name: 'Wyrmspan' }));
     fireEvent.click(dots.getByRole('button', { name: 'Wyrmspan: Dragon Academy' }));
     expect(within(wingspan).getByRole('heading', { level: 2 })).toHaveTextContent('Wyrmspan: Dragon Academy');
@@ -582,15 +587,16 @@ describe('Wishlist engagement', () => {
   });
 
   it('opens one row at a time in the list view, and closes it again', async () => {
-    mockVotes({});
-    renderWishlist('/?c=want&v=list');
     const [first, second] = FEW_WISHES;
-    fireEvent.click(await screen.findByRole('button', { name: `More about ${first.name}` }));
-    expect(screen.getByRole('button', { name: `More about ${first.name}` })).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.click(screen.getByRole('button', { name: `More about ${second.name}` }));
-    expect(screen.getByRole('button', { name: `More about ${first.name}` })).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(screen.getByRole('button', { name: `More about ${second.name}` }));
-    expect(screen.getByRole('button', { name: `More about ${second.name}` })).toHaveAttribute('aria-expanded', 'false');
+    mockVotes({}, [], [], { wishes: [first.id, second.id] });
+    renderWishlist('/?c=want&v=list');
+    await screen.findByText(first.name);
+    press(document, `More about ${first.name}`);
+    expect(buttonIn(document, `More about ${first.name}`)).toHaveAttribute('aria-expanded', 'true');
+    press(document, `More about ${second.name}`);
+    expect(buttonIn(document, `More about ${first.name}`)).toHaveAttribute('aria-expanded', 'false');
+    press(document, `More about ${second.name}`);
+    expect(buttonIn(document, `More about ${second.name}`)).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('says what an expansion needs in the list view, without an Expansion tag', async () => {

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
 import type { RunOptions } from 'axe-core';
 import { axe } from 'vitest-axe';
 import * as matchers from 'vitest-axe/matchers';
@@ -11,9 +11,11 @@ import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import SignInPage from '../components/SignInPage';
 import RulesPage from '../components/RulesPage';
 import SaveOffline from '../components/SaveOffline';
+import ListView from '../components/ListView';
+import { FilterProvider } from '../context/FilterContext';
 import { WISHLIST, answerWith } from './helpers/wishlist';
-import { collectionIn } from './helpers/collection';
-import { CollectionFixture } from './helpers/GamesFixture';
+import { collectionIn, SHELF } from './helpers/collection';
+import { CollectionFixture, GamesFixture } from './helpers/GamesFixture';
 import { shares } from './helpers/shares';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { graphqlFetch } from './helpers/graphqlFetch';
@@ -44,8 +46,8 @@ const { violations, passes, incomplete, inapplicable } = await axe(document.crea
 const everyRule = [violations, passes, incomplete, inapplicable].flat().map((rule) => rule.id);
 /** The rules of a full scan, in two shares. A large page has a test for each: together, one full scan. */
 const RULES = shares(everyRule, 2);
-/** In three, for the phone's lists, the largest pages. */
-const PHONE_RULES = shares(everyRule, 3);
+/** In four, for the phone's lists, the largest pages. */
+const LARGE_RULES = shares(everyRule, 4);
 const only = (rules: string[]): RunOptions => ({
   resultTypes: ['violations'],
   runOnly: { type: 'rule', values: rules },
@@ -58,16 +60,9 @@ const TIMEOUT_MS = 30_000;
 // 16s axe). Parallel pre-push runs tip it past 30s.
 const OWNER_TIMEOUT_MS = 60_000;
 
-/**
- * Three games (two with games inside them) and two wishes (one with awards). Axe's time grows with
- * the page. The visual run's axe scans the whole collection.
- */
-const fewGames = () =>
-  vi
-    .spyOn(globalThis, 'fetch')
-    .mockImplementation(
-      graphqlFetch({ Games: () => answerWith(['catan', 'uno', 'hogwarts-battle'], [WISHLIST[0]!.id, 'nemesis']) }),
-    );
+/** Few games and wishes, as axe's time grows with the page. The visual run's axe scans the whole collection. */
+const fewGames = (games: string[], wishes: string[]) =>
+  vi.spyOn(globalThis, 'fetch').mockImplementation(graphqlFetch({ Games: () => answerWith(games, wishes) }));
 
 describe('accessibility', () => {
   afterEach(() => {
@@ -78,20 +73,16 @@ describe('accessibility', () => {
   });
 
   // The small pages come first, as the first scans run at half the speed.
-  it(
-    'Save for offline item has no axe violations in any state',
-    async () => {
-      for (const state of ['unsaved', 'saving', 'saved', 'failed', 'full'] as const) {
-        const { container, unmount } = render(
-          <main>
-            <span id="rules-download-size">4.6 MB</span>
-            <SaveOffline pdf="/rules/7-wonders.pdf" state={state} sized onSave={() => {}} />
-          </main>,
-        );
-        const results = await axe(container, axeOptions);
-        expect(results).toHaveNoViolations();
-        unmount();
-      }
+  it.each(['unsaved', 'saving', 'saved', 'failed', 'full'] as const)(
+    'Save for offline item has no axe violations when %s',
+    async (state) => {
+      const { container } = render(
+        <main>
+          <span id="rules-download-size">4.6 MB</span>
+          <SaveOffline pdf="/rules/7-wonders.pdf" state={state} sized onSave={() => {}} />
+        </main>,
+      );
+      expect(await axe(container, axeOptions)).toHaveNoViolations();
     },
     TIMEOUT_MS,
   );
@@ -252,7 +243,7 @@ describe('accessibility', () => {
         { initialEntries: ['/rules/catan'] },
       );
       const { container } = render(<RouterProvider router={router} />);
-      expect(await screen.findByRole('group', { name: 'Versions' })).toBeInTheDocument();
+      expect(await screen.findByLabelText('Versions', { selector: '[role="group"]' })).toBeInTheDocument();
       const results = await axe(container, only(rules));
       expect(results).toHaveNoViolations();
     },
@@ -294,15 +285,21 @@ describe('accessibility', () => {
   it.each(RULES)(
     'list row with its pop-up turned to an add-on has no axe violations (rules, part %i)',
     async (_, rules) => {
-      vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(['catan']) }));
-      const router = createMemoryRouter([{ element: <App />, children: [{ path: '/', element: <HomePage /> }] }], {
-        initialEntries: ['/?q=catan'],
-      });
-      render(<RouterProvider router={router} />);
-      await collectionIn();
+      // The list alone: the page round it is the home page's own test.
+      render(
+        <MemoryRouter>
+          <GamesFixture games={SHELF.filter((game) => game.slug === 'catan')}>
+            <FilterProvider>
+              <ListView />
+            </FilterProvider>
+          </GamesFixture>
+        </MemoryRouter>,
+      );
       fireEvent.click(screen.getByLabelText('More about Catan'));
-      const popup = screen.getByRole('dialog', { name: 'About Catan' });
-      fireEvent.click(within(within(popup).getByRole('group', { name: 'Versions' })).getAllByRole('button')[1]!);
+      const popup = screen.getByLabelText('About Catan', { selector: '[role="dialog"]' });
+      fireEvent.click(
+        within(popup).getByLabelText('Versions', { selector: '[role="group"]' }).querySelectorAll('button')[1]!,
+      );
       expect(within(popup).getByRole('heading', { level: 2, name: /^Catan: Cities & Knights/ })).toBeInTheDocument();
       // The pop-up is portalled onto the body, outside the render container.
       // The page there has no shell with landmarks, so "region" would flag everything.
@@ -331,10 +328,11 @@ describe('accessibility on a phone', () => {
     return render(<RouterProvider router={router} />);
   };
 
-  it.each(PHONE_RULES)(
+  it.each(LARGE_RULES)(
     'the collection, with the bar and a line open, has no axe violations (rules, part %i)',
     async (_, rules) => {
-      fewGames();
+      // One with games inside it and one without.
+      fewGames(['catan', 'uno'], ['nemesis']);
       const { container } = renderHome('/');
       await collectionIn();
       fireEvent.click(screen.getByLabelText('More about Catan'));
@@ -343,10 +341,11 @@ describe('accessibility on a phone', () => {
     OWNER_TIMEOUT_MS,
   );
 
-  it.each(PHONE_RULES)(
+  it.each(LARGE_RULES)(
     'the wishlist, with the bar and a line open, has no axe violations (rules, part %i)',
     async (_, rules) => {
-      fewGames();
+      // One of the two has awards.
+      fewGames(['uno'], [WISHLIST[0]!.id, 'nemesis']);
       const { container } = renderHome('/?c=want');
       fireEvent.click(await screen.findByLabelText(`More about ${WISHLIST[0].name}`));
       expect(await axe(container, only(rules))).toHaveNoViolations();

@@ -11,6 +11,7 @@ import { graphqlFetch } from './helpers/graphqlFetch';
 import { FAVOURITES, SECONDS_PER_COVER, ownCovers, wantCovers } from '../utils/heroCovers';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { CollectionFixture } from './helpers/GamesFixture';
+import { buttonIn, press } from './helpers/buttons';
 
 function renderReel(want = false) {
   return render(
@@ -158,7 +159,8 @@ describe('CoverCarousel', () => {
       [...c.querySelectorAll('.hero-reel-list:not([aria-hidden]) button')].filter(
         (b) => b.getAttribute('tabindex') === '0',
       );
-    const covers = () => within(screen.getByRole('list', { name: 'Collection covers' })).getAllByRole('button');
+    const covers = () =>
+      within(screen.getByLabelText('Collection covers', { selector: 'ul, ol' })).getAllByRole('button');
 
     it('starts on the first cover, the rest out of the Tab order', () => {
       const { container } = renderReel();
@@ -386,7 +388,7 @@ describe('CoverCarousel', () => {
       track.getAnimations = () => [anim as unknown as Animation];
       Object.defineProperty(track, 'scrollWidth', { value: 2000 });
       view.getBoundingClientRect = () => ({ left: 0, right: 800, width: 800 }) as DOMRect;
-      const button = within(container).getByRole('button', { name: 'Show Azul in the list' });
+      const button = buttonIn(container, 'Show Azul in the list');
       const li = button.parentElement!;
       li.getBoundingClientRect = () => ({ left, right: left + 100 }) as DOMRect;
       Object.defineProperty(li, 'offsetLeft', { value: offsetLeft });
@@ -467,7 +469,7 @@ describe('CoverCarousel', () => {
       Object.defineProperty(track, 'scrollWidth', { value: 2000 });
       const capture = vi.fn();
       view.setPointerCapture = capture;
-      const cover = within(container).getByRole('button', { name: 'Show Azul in the list' });
+      const cover = buttonIn(container, 'Show Azul in the list');
       const down = (clientX: number, init: PointerEventInit = {}) =>
         fireEvent.pointerDown(cover, { pointerId: 1, isPrimary: true, button: 0, clientX, ...init });
       const to = (clientX: number) => fireEvent.pointerMove(cover, { pointerId: 1, clientX });
@@ -710,10 +712,7 @@ describe('a cover in the home page', () => {
   beforeEach(() => vi.stubGlobal('fetch', graphqlFetch({ Games: answer })));
 
   /** Azul's cover, looked for in the row of covers: naming every button on the page takes longer. */
-  const azul = () =>
-    within(document.querySelector<HTMLElement>('.hero-reel-view')!).getByRole('button', {
-      name: 'Show Azul in the list',
-    });
+  const azul = () => buttonIn(document.querySelector<HTMLElement>('.hero-reel-view')!, 'Show Azul in the list');
 
   it("brings its game's row into view and puts focus on its toggle", async () => {
     vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(['7-wonders', 'azul']) }));
@@ -727,11 +726,17 @@ describe('a cover in the home page', () => {
     // focus scroll.
     expect(scrolled).toHaveBeenCalledWith(row);
     expect(scrolledHow).toHaveBeenCalledWith({ block: 'start' });
-    expect(
-      within(document.getElementById('game-azul')!).getByRole('button', { name: 'More about Azul' }),
-    ).toHaveFocus();
+    expect(buttonIn(document.getElementById('game-azul')!, 'More about Azul')).toHaveFocus();
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     focus.mockRestore();
+  });
+
+  it("rings its game's row until the ring's animation ends", async () => {
+    vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(['azul']) }));
+    renderHome();
+    await collectionIn();
+    fireEvent.click(azul());
+    const row = document.getElementById('game-azul')!;
     expect(row).toHaveClass('jump-arrive');
     fireEvent.animationEnd(row);
     expect(row).not.toHaveClass('jump-arrive');
@@ -759,7 +764,7 @@ describe('a cover in the home page', () => {
     fireEvent.click(azul());
     expect(router.state.location.search).toBe('?v=grid');
     expect(scrolled).toHaveBeenCalledWith(document.getElementById('game-azul'));
-    expect(screen.getByRole('heading', { name: 'Azul' })).toHaveFocus();
+    expect(screen.getByText('Azul', { selector: 'h1, h2, h3, h4' })).toHaveFocus();
   });
 
   it('keeps the filters when its game is already listed', async () => {
@@ -840,13 +845,13 @@ describe('a cover in the home page', () => {
     const [entry] = wishes;
     const router = renderHome('/?c=want&q=zzzz');
     // The entries mount once the games query answers.
-    await screen.findByRole('button', { name: 'Suggest a game' });
-    fireEvent.click(screen.getByRole('button', { name: `Show ${entry.name} in the list` }));
+    await screen.findByText('Suggest a game', { selector: 'button, button *' });
+    press(document, `Show ${entry.name} in the list`);
     expect(router.state.location.search).toBe('?c=want');
     const row = document.getElementById(`wish-${entry.id}`)!;
     expect(row).not.toBeNull();
     expect(scrolled).toHaveBeenCalledWith(row);
-    expect(screen.getByRole('button', { name: `More about ${entry.name}` })).toHaveFocus();
+    expect(buttonIn(document, `More about ${entry.name}`)).toHaveFocus();
   });
 
   it('keeps a filter that still lists the wishlist entry', async () => {

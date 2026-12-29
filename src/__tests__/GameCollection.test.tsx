@@ -11,8 +11,12 @@ import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF } from './helpers/collection';
 import { THREE_GAMES } from './helpers/wishlist';
+import { buttonIn, press } from './helpers/buttons';
 
-/** `games` is THREE_GAMES where a test doesn't depend on how many games there are: 3 render faster than 30. */
+/** Azul alone, for a test no count of games changes. */
+const ONE_GAME = THREE_GAMES.filter((g) => g.slug === 'azul');
+
+/** `games` is `THREE_GAMES` or fewer unless a test depends on how many there are: 3 render faster than 30. */
 function renderWithFilter(hidden = false, games?: Game[]) {
   return render(
     <MemoryRouter>
@@ -28,7 +32,7 @@ function renderWithFilter(hidden = false, games?: Game[]) {
 }
 
 function selectFirstKeyword() {
-  fireEvent.click(screen.getByRole('button', { name: /Keywords/ }));
+  press(document, /Keywords/);
   const panel = document.querySelector('[data-dd="keywords"]')!;
   const option = panel.querySelector('button[aria-pressed]')!;
   fireEvent.click(option);
@@ -55,12 +59,12 @@ describe('GameCollection scroll behavior', () => {
   });
 
   it('does not scroll on initial render', () => {
-    renderWithFilter(false, THREE_GAMES);
+    renderWithFilter(false, ONE_GAME);
     expect(scrollToSpy).not.toHaveBeenCalled();
   });
 
   it('scrolls up when a filter changes and the collection header is hidden above the viewport', () => {
-    renderWithFilter(false, THREE_GAMES);
+    renderWithFilter(false, ONE_GAME);
     stubHeaderHeight(80);
     stubSectionTop(-200);
 
@@ -95,10 +99,10 @@ describe('GameCollection scroll behavior', () => {
   });
 
   it('does not scroll when only the view mode changes', () => {
-    renderWithFilter(false, THREE_GAMES);
+    renderWithFilter(false, ONE_GAME);
     stubSectionTop(-200);
 
-    fireEvent.click(screen.getByRole('button', { name: /Grid view/i }));
+    press(document, /Grid view/i);
 
     expect(scrollToSpy).not.toHaveBeenCalled();
   });
@@ -182,7 +186,7 @@ describe('GameCollection view switch', () => {
     expect(collection().getByRole('table')).toBeInTheDocument();
     expect(document.querySelector('.games-grid')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: /Grid view/i }));
+    press(document, /Grid view/i);
 
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(document.querySelector('.games-grid')).not.toBeNull();
@@ -208,18 +212,18 @@ describe('GameCollection on a phone', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('lists a line a game for the list view, cards for the grid, and offers both', () => {
-    renderWithFilter(false, THREE_GAMES);
+    renderWithFilter(false, ONE_GAME);
     expect(document.querySelector('table.games-list')).toBeNull();
     expect(document.querySelector('.games-grid')).toBeNull();
-    expect(screen.getByRole('button', { name: 'More about Azul' })).toBeInTheDocument();
+    expect(buttonIn(document, 'More about Azul')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Azul' }).closest('.line')).not.toBeNull();
 
     // One switch, named for where it goes.
     expect(screen.queryByRole('button', { name: 'Grid view' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Show as cards' }));
+    press(document, 'Show as cards');
     expect(document.querySelector('.games-grid .game-card')).not.toBeNull();
     expect(document.querySelector('.lines')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Show as rows' }));
+    press(document, 'Show as rows');
     expect(document.querySelector('.lines')).not.toBeNull();
   });
 

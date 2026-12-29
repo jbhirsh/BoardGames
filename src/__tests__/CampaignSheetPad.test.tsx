@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import CampaignSheetPad from '../components/CampaignSheetPad';
-import { press } from './helpers/buttons';
+import { buttonIn, press, buttonsIn } from './helpers/buttons';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { freshCampaign, recordFloor, type Campaign } from '../utils/campaignSheet';
 
@@ -61,18 +61,27 @@ describe('the campaign sheet', () => {
     expect(win).not.toHaveTextContent('Each floor has its own method');
   });
 
-  it('names the party and sets the difficulty and the crawlers in one sheet, and keeps them', () => {
+  it('names the party and sets the difficulty in one sheet, and keeps them', () => {
     mount();
     click(/^Party/);
     fireEvent.change(inDialog().getByLabelText('Party name'), { target: { value: 'Donut & Carl' } });
     pick('Expert');
+    expect(saved()).toMatchObject({ name: 'Donut & Carl', difficulty: 2 });
+    click('Done');
+    expect(screen.getByText('Donut & Carl · Expert · 2 crawlers')).toBeInTheDocument();
+  });
+
+  it('sets one crawler and which it is in the same sheet, and keeps them', () => {
+    put({ ...freshCampaign(), name: 'Donut & Carl', difficulty: 2 });
+    mount();
+    click(/^Party/);
     pick('1 crawler');
     pick('Princess Donut');
     expect(saved()).toMatchObject({ name: 'Donut & Carl', difficulty: 2, two: false, solo: 1 });
     click('Done');
     expect(screen.getByText('Donut & Carl · Expert · 1 crawler')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Carl/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Princess Donut/ })).toBeInTheDocument();
+    expect(buttonsIn(document, /^Carl/)).toEqual([]);
+    expect(buttonIn(document, /^Princess Donut/)).toBeInTheDocument();
   });
 
   describe('a crawler', () => {
@@ -89,7 +98,7 @@ describe('the campaign sheet', () => {
     it('takes its starting stats from the race chosen once Floor 2 is cleared', () => {
       put(clearFloors(2));
       mount();
-      expect(screen.getByRole('button', { name: /^Carl/ })).toHaveTextContent('Choose race and class');
+      expect(buttonIn(document, /^Carl/)).toHaveTextContent('Choose race and class');
       click(/^Carl/);
       expect(inDialog().getByText('Set by your race card. 10, 2 and 3 until you choose one.')).toBeInTheDocument();
       click(/^Race/);
@@ -100,7 +109,7 @@ describe('the campaign sheet', () => {
       pick(/^Legatus/);
       pick('Done');
       pick('Done');
-      expect(screen.getByRole('button', { name: /^Carl/ })).toHaveTextContent('Cat Legatus');
+      expect(buttonIn(document, /^Carl/)).toHaveTextContent('Cat Legatus');
       expect(saved().crawlers[0]).toEqual({ race: 0, cls: 5 });
     });
   });
