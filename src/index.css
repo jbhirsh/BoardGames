@@ -633,7 +633,6 @@
   --shelf-dust: #ddd3c3;
   --shelf-dust-rgb: 216, 206, 190;
   --shelf-speck: rgba(255, 251, 242, 0.9);
-  --shelf-smear: rgba(50, 36, 26, 0.68);
   --shelf-puff: #f0e9dd;
   --shelf-breeze: rgba(255, 255, 255, 0.8);
   --shelf-mote: #fffbe8;
@@ -810,7 +809,6 @@
     --shelf-dust: #b3a58f;
     --shelf-dust-rgb: 172, 158, 138;
     --shelf-speck: rgba(238, 226, 204, 0.75);
-    --shelf-smear: rgba(35, 24, 18, 0.72);
     --shelf-puff: #cdbea6;
     --shelf-breeze: rgba(255, 240, 215, 0.55);
     --shelf-mote: #ffe2a8;

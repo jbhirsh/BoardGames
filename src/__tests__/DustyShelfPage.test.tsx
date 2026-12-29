@@ -82,7 +82,6 @@ describe('the dusty shelf', () => {
           ?.style.background.match(/, ([\d.]+)\) 34%/)?.[1],
         colour: b.querySelector('img')!.style.filter,
         specks: dots.slice(0, 2).map((p) => count(p.getAttribute('d'))),
-        smile: dots.length === 3,
         pile: /opacity-\d+/.exec(b.querySelector('svg.fill-\\(--shelf-dust\\)')?.getAttribute('class') ?? '')?.[0],
         webs: b.querySelectorAll('g.stroke-\\(--shelf-box-web\\)').length,
         gleam: b.querySelector('.animate-twinkle') !== null,
@@ -92,7 +91,6 @@ describe('the dusty shelf', () => {
       film: undefined,
       colour: 'saturate(1.08)',
       specks: [],
-      smile: false,
       pile: undefined,
       webs: 0,
       gleam: true,
@@ -101,7 +99,6 @@ describe('the dusty shelf', () => {
       film: '0.12',
       colour: 'saturate(0.96)',
       specks: [16, 3],
-      smile: false,
       pile: 'opacity-50',
       webs: 0,
       gleam: false,
@@ -110,7 +107,6 @@ describe('the dusty shelf', () => {
       film: '0.3',
       colour: 'saturate(0.8)',
       specks: [42, 8],
-      smile: false,
       pile: 'opacity-80',
       webs: 0,
       gleam: false,
@@ -119,7 +115,6 @@ describe('the dusty shelf', () => {
       film: '0.44',
       colour: 'saturate(0.66)',
       specks: [74, 15],
-      smile: false,
       pile: 'opacity-90',
       webs: 1,
       gleam: false,
@@ -128,13 +123,10 @@ describe('the dusty shelf', () => {
       film: '0.54',
       colour: 'saturate(0.55)',
       specks: [104, 22],
-      smile: false,
       pile: 'opacity-95',
       webs: 2,
       gleam: false,
     });
-    expect(look('Risk').smile).toBe(true);
-    expect(look('Suspicion').smile).toBe(false);
   });
 
   it('draws a box the same way each time', async () => {
@@ -163,21 +155,6 @@ describe('the dusty shelf', () => {
     const bay = spiders[0].closest<HTMLElement>('[style*="height"].bg-\\(image\\:--shelf-back\\)')!;
     expect(parseFloat(spiders[0].style.height)).toBe(parseFloat(bay.style.height) - 5);
     expect(spiders[0]).toMatchSnapshot();
-  });
-
-  it('smears a face only in the first shelf’s dust, and only in a never-logged game’s', async () => {
-    const never = SHELF.filter((g) => g.slug !== 'uno');
-    stubPlays([]);
-    const { unmount } = show(never);
-    await screen.findByText(/never logged/);
-    const smiles = () => document.querySelectorAll('.stroke-\\(--shelf-smear\\)').length;
-    expect(plates().length).toBeGreaterThan(3);
-    expect(smiles()).toBe(1);
-    unmount();
-    stubPlays(['uno', 'azul', 'catan'].map((slug) => playOf('2026-12-17', slug, ['Jess'])));
-    show(GAMES.slice(0, 3));
-    await screen.findByText(/^3 games/);
-    expect(smiles()).toBe(0);
   });
 
   it('colours a box’s sides by its art, and webs it by its size', async () => {
