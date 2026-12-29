@@ -188,16 +188,21 @@ describe('a deal', () => {
 });
 
 describe('Sort', () => {
-  it('orders the list and the hand alike, from left to right, and ticks the one in use', () => {
-    open(['Witch', 'Cellar', 'Nobles', 'Village'], { base: false });
+  const PICKS = ['Witch', 'Cellar', 'Nobles', 'Village'];
+
+  it('orders the list and the hand alike, from left to right', () => {
+    open(PICKS, { base: false });
     expect(hand()).toEqual(['Cellar', 'Nobles', 'Village', 'Witch']);
     pick('Sort', 'Cost, low to high');
     expect(kingdomCards().slice(0, 2).map(cardName)).toEqual(['Cellar', 'Chapel']);
     expect(hand()).toEqual(['Cellar', 'Village', 'Witch', 'Nobles']);
+  });
+
+  it('sorts a new pick into its place, and ticks the sort in use', () => {
+    open(PICKS, { base: false });
     pick('Sort', 'Most bonuses');
     expect(cardName(kingdomCards()[0]!)).toBe('Council Room');
     expect(hand()).toEqual(['Nobles', 'Village', 'Witch', 'Cellar']);
-    // A new pick goes to its place.
     click(kingdomCard('Festival'));
     expect(hand()).toEqual(['Festival', 'Nobles', 'Village', 'Witch', 'Cellar']);
     click(choice('Sort'));

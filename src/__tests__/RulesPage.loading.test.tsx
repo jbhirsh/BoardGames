@@ -33,10 +33,11 @@ describe('RulesPage while the cards load', () => {
         {page}
       </CollectionFixture>,
     );
-    expect(screen.queryByRole('group', { name: 'Rule Helper' })).not.toBeInTheDocument();
+    const helper = ['Rule Helper', { selector: '[role="group"]' }] as const;
+    expect(screen.queryByLabelText(...helper)).not.toBeInTheDocument();
     view.rerender(<CollectionFixture>{page}</CollectionFixture>);
     // Catan's card asks for a count first, so the helper opens on its own.
-    expect(await screen.findByRole('group', { name: 'Rule Helper' })).toBeInTheDocument();
+    expect(await screen.findByLabelText(...helper)).toBeInTheDocument();
   });
 });
 

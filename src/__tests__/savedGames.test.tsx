@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import RulesPage from '../components/RulesPage';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
@@ -177,10 +177,11 @@ describe('a page a saved copy cannot fill', () => {
       renderPage(path, '/rules/:slug/:part?', <RulesPage />, { collection: TABBED, stale: true });
     const lacking = rules('/rules/catan/not-saved-yet');
     expect(loading()).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Rule Helper' })).not.toBeInTheDocument();
+    const helper = () => screen.getByText('Rule Helper', { selector: 'button' });
+    expect(screen.queryByText('Rule Helper', { selector: 'button' })).not.toBeInTheDocument();
     lacking.unmount();
     rules('/rules/catan');
-    expect(await screen.findByRole('button', { name: 'Rule Helper' })).toBeInTheDocument();
+    await waitFor(helper);
   });
 
   const stored = () => {

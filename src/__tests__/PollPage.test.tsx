@@ -74,7 +74,7 @@ describe('the poll page', () => {
     renderPage();
     expect(await screen.findByText('Friday night', { selector: 'h1' })).toBeInTheDocument();
     expect(gameNames()).toEqual([second.name, third.name, first.name]);
-    expect(screen.getByRole('status')).toHaveTextContent(`${second.name} leads with 2 votes`);
+    expect(document.querySelector('[role="status"]')).toHaveTextContent(`${second.name} leads with 2 votes`);
     expect(screen.getByText('2 voted')).toBeInTheDocument();
     expect(screen.getByText(/^Closes Jan 8/)).toBeInTheDocument();
   });

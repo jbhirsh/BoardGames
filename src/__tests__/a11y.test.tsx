@@ -46,7 +46,7 @@ const { violations, passes, incomplete, inapplicable } = await axe(document.crea
 const everyRule = [violations, passes, incomplete, inapplicable].flat().map((rule) => rule.id);
 /** The rules of a full scan, in two shares. A large page has a test for each: together, one full scan. */
 const RULES = shares(everyRule, 2);
-/** In four, for the phone's lists, the largest pages. */
+/** In four, for the largest pages: the phone's lists and the score pads. */
 const LARGE_RULES = shares(everyRule, 4);
 const only = (rules: string[]): RunOptions => ({
   resultTypes: ['violations'],
@@ -192,7 +192,7 @@ describe('accessibility', () => {
   it.each(
     ['/score/dominion', '/score/ticket-to-ride?map=europe'].flatMap((path) =>
       (['as it opens', 'with its keys open', 'with a result'] as const).flatMap((state) =>
-        RULES.map(([part, rules]) => [path, state, part, rules] as const),
+        LARGE_RULES.map(([part, rules]) => [path, state, part, rules] as const),
       ),
     ),
   )(
