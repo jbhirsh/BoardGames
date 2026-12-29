@@ -84,9 +84,12 @@ describe('scrubText, for any text', () => {
 describe('scrubText, on a long run with no address', () => {
   // The pattern once rescanned from each character: 200,000 took ~20s, over the
   // test limit.
-  it('scrubs a 200,000-character run in linear time', () => {
-    const blob = 'a'.repeat(200_000);
-    expect(scrubText(`${blob} and ${blob}@nowhere`)).toBe(`${blob} and ${blob}@nowhere`);
+  it.each([
+    ['alone', ''],
+    ['before an @ that starts no address', '@nowhere'],
+  ])('scrubs a 200,000-character run %s in linear time', (_, after) => {
+    const text = `${'a'.repeat(200_000)}${after}`;
+    expect(scrubText(text)).toBe(text);
   });
 
   it('filters the same addresses as a pattern with no cap on the local part', async () => {

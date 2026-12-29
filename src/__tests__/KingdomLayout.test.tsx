@@ -93,15 +93,15 @@ afterEach(() => {
 
 const mergeable = (c: KingdomCardInfo) =>
   c.rows.length > 1 && c.rows.flat().filter((p) => typeof p !== 'string' && !p.count).length > 1;
-// From the base set, as a picker showing 26 cards draws in half the time.
 const subject = KINGDOM_LIST.find((c) => c.set === 'base' && mergeable(c))!;
 const rowsOf = (name: string) => kingdomCard(name).querySelectorAll('.flex.w-full.flex-wrap').length;
 
 describe('a card whose rows join into one line when they fit', () => {
   const fits: Measure = { width: 40, top: 0 };
   const firstPill = (subject.rows.flat().find((p) => typeof p !== 'string') as Pill).label;
-  const render1 = () => {
-    const view = render(<KingdomPicker expansion={false} picked={[]} onChange={() => {}} />);
+  /** The picker in icons, showing the card alone unless the test is about them all. */
+  const render1 = (all = false) => {
+    const view = render(<KingdomPicker picked={[subject.name]} onChange={() => {}} onlyChosen={!all} />);
     fireEvent.click(choice('View'));
     fireEvent.click(choices().getByRole('menuitemradio', { name: 'Icons' }));
     return view;
@@ -162,7 +162,7 @@ describe('a card whose rows join into one line when they fit', () => {
 
   it('watches only cards that can join, and lets go of them on unmount', () => {
     measures(() => fits, room);
-    const { unmount } = render1();
+    const { unmount } = render1(true);
     const joinable = KINGDOM_LIST.filter((c) => c.set === 'base' && mergeable(c)).length;
     expect(observers).toHaveLength(joinable);
     unmount();

@@ -90,16 +90,27 @@ describe("the home page's focus targets", () => {
   }
   const marked = (el: Element, target: string) => expect(el).toHaveAttribute('data-focus-target', target);
 
-  it("marks the section headings, the Own/Want buttons and each row's landing spot, on a shelf of three", async () => {
+  it('marks the section headings and the Own/Want buttons', () => {
+    // They show before the games are in, so none need answer.
+    vi.stubGlobal('fetch', graphqlFetch({ Games: () => new Promise(() => {}) }));
+    renderHome('/');
+    const section = document.getElementById('collection')!;
+    marked(within(section).getByRole('heading', { level: 2, name: 'Our Collection' }), 'title');
+    marked(within(section).getByRole('button', { name: 'Collection' }), 'own-toggle');
+    marked(within(section).getByRole('button', { name: 'Wishlist' }), 'want-toggle');
+  });
+
+  it("marks each row's landing spot, on a shelf of three", async () => {
     const games = THREE_GAMES;
     vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(games.map((g) => g.slug)) }));
     renderHome('/');
     // Waits on the row's own id: a role query over the whole page, asked again and again, was slow.
     await waitFor(() => expect(document.getElementById(gameAnchor(games[0]!.slug))).not.toBeNull());
-    const section = document.getElementById('collection')!;
-    marked(within(section).getByRole('heading', { level: 2, name: 'Our Collection' }), 'title');
-    marked(within(section).getByRole('button', { name: 'Collection' }), 'own-toggle');
-    marked(within(section).getByRole('button', { name: 'Wishlist' }), 'want-toggle');
+    // The section's own marks stay once its games are in.
+    const targets = [...document.querySelectorAll('#collection [data-focus-target]')].map((el) =>
+      el.getAttribute('data-focus-target'),
+    );
+    expect(targets).toEqual(expect.arrayContaining(['title', 'own-toggle', 'want-toggle']));
     for (const game of games) {
       // Scoped to the game's row: page-wide role queries per game were the slow part.
       const row = document.getElementById(gameAnchor(game.slug))!;

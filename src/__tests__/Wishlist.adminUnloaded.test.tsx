@@ -6,9 +6,10 @@ import { FilterProvider } from '../context/FilterContext';
 import { WishlistProvider } from '../context/WishlistContext';
 import { GamesProvider } from '../context/GamesContext';
 import { AuthContext } from '../context/authContextValue';
-import { fewWishesAnswer } from './helpers/wishlist';
+import { FEW_WISHES, answerWith } from './helpers/wishlist';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { stubGraphql } from './helpers/graphqlFetch';
+import { loaded } from './helpers/loaded';
 
 // The owner's panel is a chunk of its own, which can fail to load. A module of its own, as the mock
 // holds for every import in the file.
@@ -20,7 +21,7 @@ describe('a wishlist whose owner panel did not load', () => {
   it('says so where the tools would be', async () => {
     stubMatchMedia(false);
     stubGraphql({
-      Games: () => fewWishesAnswer([]),
+      Games: () => answerWith([], [FEW_WISHES[0].id]),
       PendingSuggestions: () => ({ pendingSuggestions: [] }),
       WishlistVotes: () => ({ wishlistVotes: { counts: [], myVotes: [] } }),
     });
@@ -37,6 +38,7 @@ describe('a wishlist whose owner panel did not load', () => {
         </GamesProvider>
       </MemoryRouter>,
     );
-    expect(await screen.findByText('Couldn’t load your tools. Reload the page to try again.')).toBeInTheDocument();
+    await loaded(import('../components/AdminPanel'));
+    expect(screen.getByText('Couldn’t load your tools. Reload the page to try again.')).toBeInTheDocument();
   });
 });

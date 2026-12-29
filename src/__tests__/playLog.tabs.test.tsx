@@ -1,4 +1,4 @@
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +6,7 @@ import { PlayLogProvider, QUEUE_KEY } from '../context/PlayLogContext';
 import { usePlayLog } from '../context/usePlayLog';
 import type { LoggedPlay } from '../utils/playQueue';
 import { operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
+import { waitForHook } from './helpers/waitForHook';
 
 // Two open tabs share one queue (#627): neither loses a play, brings one back, or sends one twice.
 
@@ -80,7 +81,7 @@ describe('two tabs', () => {
     const two = tab();
     act(() => one.current.log(play('a')));
     act(() => two.current.log(play('b')));
-    await waitFor(() => expect(two.current.status('b')).toBe('queued'));
+    await waitForHook(() => expect(two.current.status('b')).toBe('queued'));
     expect(queued()).toEqual(['log a', 'log b']);
   });
 
@@ -99,7 +100,7 @@ describe('two tabs', () => {
       throw new DOMException('full', 'QuotaExceededError');
     });
     act(() => one.current.log(play('a')));
-    await waitFor(() => expect(one.current.status('a')).toBe('queued'));
+    await waitForHook(() => expect(one.current.status('a')).toBe('queued'));
     tell(QUEUE_KEY);
     expect(one.current.waiting).toBe(1);
   });
@@ -109,7 +110,7 @@ describe('two tabs', () => {
     const one = tab();
     const two = tab();
     act(() => one.current.log(play('a')));
-    await waitFor(() => expect(one.current.status('a')).toBe('queued'));
+    await waitForHook(() => expect(one.current.status('a')).toBe('queued'));
     act(() => two.current.remove('a'));
     online = true;
     const spy = stubGraphql(ok);
@@ -122,12 +123,12 @@ describe('two tabs', () => {
     offline();
     const one = tab();
     act(() => one.current.remove('a'));
-    await waitFor(() => expect(one.current.status('a')).toBe('queued'));
+    await waitForHook(() => expect(one.current.status('a')).toBe('queued'));
     act(() => one.current.clear());
     online = true;
     const spy = stubGraphql(ok);
     act(() => one.current.edit(play('a', 70)));
-    await waitFor(() => expect(one.current.status('a')).toBe('saved'));
+    await waitForHook(() => expect(one.current.status('a')).toBe('saved'));
     expect(operations(spy).map((o) => o.operationName)).toEqual(['EditPlay']);
   });
 
@@ -136,7 +137,7 @@ describe('two tabs', () => {
     const one = tab();
     const two = tab();
     act(() => one.current.remove('a'));
-    await waitFor(() => expect(one.current.status('a')).toBe('undone'));
+    await waitForHook(() => expect(one.current.status('a')).toBe('undone'));
     await act(async () => two.current.edit(play('a')));
     expect(operations(spy).map((o) => o.operationName)).toEqual(['DeletePlay']);
     expect(two.current.status('a')).toBe('undone');
@@ -153,7 +154,7 @@ describe('two tabs', () => {
       one.current.log(play('a'));
       two.current.retry();
     });
-    await waitFor(() => expect(one.current.status('a')).toBe('saved'));
+    await waitForHook(() => expect(one.current.status('a')).toBe('saved'));
     expect(operations(spy)).toHaveLength(1);
     const ended = set.mock.calls.find(([key]) => key === 'gameroom:plays:ended')!;
     told.push(new StorageEvent('storage', { key: ended[0], newValue: ended[1] }));
@@ -166,7 +167,7 @@ describe('two tabs', () => {
     const one = tab();
     const two = tab();
     act(() => one.current.log(play('a')));
-    await waitFor(() => expect(one.current.status('a')).toBe('queued'));
+    await waitForHook(() => expect(one.current.status('a')).toBe('queued'));
     const set = vi.spyOn(Storage.prototype, 'setItem');
     act(() => two.current.remove('a'));
     const ended = set.mock.calls.find(([key]) => key === 'gameroom:plays:ended')!;
@@ -188,7 +189,7 @@ describe('two tabs', () => {
     act(() => two.current.remove('a'));
     expect(queued()).toEqual(['log a', 'delete a']);
     await act(async () => answer(Response.json({ data: { logPlay: { id: 'a' } } })));
-    await waitFor(() => expect(queued()).toEqual([]));
+    await waitForHook(() => expect(queued()).toEqual([]));
     expect(operations(spy).map((o) => o.operationName)).toEqual(['LogPlay', 'DeletePlay']);
   });
 });

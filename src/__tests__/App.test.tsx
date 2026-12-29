@@ -5,7 +5,8 @@ import App, { HomePage } from '../App';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { textCounts } from './helpers/textCounts';
 import { operations, graphqlFetch } from './helpers/graphqlFetch';
-import { FEW_GAMES, THREE_GAMES, answerWith, threeGamesAnswer } from './helpers/wishlist';
+import { FEW_GAMES, answerWith, threeGamesAnswer } from './helpers/wishlist';
+import { waitForHook } from './helpers/waitForHook';
 import { stubResizeObserver } from './helpers/stubResizeObserver';
 import type { BeforeSendEvent } from '@vercel/analytics';
 
@@ -22,7 +23,7 @@ vi.mock('@vercel/analytics/react', () => ({
 }));
 
 /** The app at `url`, whose games query answers with three games, or `games`. */
-function renderApp(url = '/', games = threeGamesAnswer) {
+function renderApp(url = '/', games: () => unknown = threeGamesAnswer) {
   vi.stubGlobal('fetch', graphqlFetch({ Games: games }));
   const router = createMemoryRouter(
     [
@@ -62,7 +63,8 @@ describe('App', () => {
     const observer = stubResizeObserver();
     try {
       document.documentElement.style.removeProperty('--thead-top');
-      renderApp();
+      // The header's height is its own, so the games needn't answer.
+      renderApp('/', () => new Promise(() => {}));
       observer.resize(0);
       await act(() => new Promise((done) => requestAnimationFrame(done)));
       expect(document.documentElement.style.getPropertyValue('--thead-top')).toBe('0px');
@@ -77,8 +79,8 @@ describe('App', () => {
   });
 
   it('shows how many games there are, once the query answers', async () => {
-    renderApp();
-    expect(await screen.findByText(`${THREE_GAMES.length} games`)).toBeInTheDocument();
+    renderApp('/', () => answerWith(['azul', 'catan']));
+    expect(await screen.findByText('2 games')).toBeInTheDocument();
   });
 
   it('renders all game names in the list', async () => {
@@ -140,7 +142,7 @@ describe('App', () => {
 
     // The clicked control is now hidden; its wishlist-header twin takes
     // focus.
-    await waitFor(() => expect(wishlist()).toHaveFocus());
+    await waitForHook(() => expect(wishlist()).toHaveFocus());
     expect(wishlist()).not.toBe(wantInCollectionHeader);
     // The URL mirroring the mode isn't a page change: ScrollRestoration
     // mustn't scroll to top.

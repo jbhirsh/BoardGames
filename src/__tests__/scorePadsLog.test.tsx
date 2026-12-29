@@ -137,9 +137,11 @@ describe('New game on each kind of pad', () => {
   beforeEach(() => vi.spyOn(window, 'confirm').mockReturnValue(true));
 
   it('Ticket to Ride starts a new play', () => {
+    const players = ['1', ''].map((route, id) => ({ id, name: `Player ${id + 1}`, values: { 'route-3': route } }));
+    localStorage.setItem('gameroom:score:pad:ticket-to-ride', JSON.stringify({ players, started: true }));
     renderPage('/score/ticket-to-ride');
-    fill('3-train routes', '1');
     showResults();
+    expect(savedIds()).toHaveLength(1);
     click('New game');
     startPad();
     fill('3-train routes', '1');

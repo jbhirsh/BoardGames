@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { startTransition } from 'react';
 import { createRoot } from 'react-dom/client';
+import { waitForHook } from './helpers/waitForHook';
 
 // A stand-in for pdf.js (which needs a real browser): text items, one span
 // each in the text layer.
@@ -311,7 +312,7 @@ describe('PdfReader', () => {
     pdf.fail = true;
     const onFail = vi.fn();
     const { rerender } = render(<PdfReader src="/rules/x.pdf" title="X rules" onFail={onFail} failNote={null} />);
-    await vi.waitFor(() => expect(onFail).toHaveBeenCalledWith('/rules/x.pdf'));
+    await waitForHook(() => expect(onFail).toHaveBeenCalledWith('/rules/x.pdf'));
     expect(screen.queryByText(/couldn’t be shown here/)).not.toBeInTheDocument();
     expect(screen.queryByText('Loading the rulebook…')).not.toBeInTheDocument();
     rerender(<PdfReader src="/rules/x.pdf" title="X rules" onFail={onFail} failNote={<p>Not saved here.</p>} />);
@@ -1035,7 +1036,7 @@ describe('PdfReader', () => {
         window.dispatchEvent(new Event('touchstart'));
       });
       const said = document.querySelector('[aria-live="polite"]')!;
-      await vi.waitFor(() => expect(said).toHaveTextContent(/^Page 2$/));
+      await waitForHook(() => expect(said).toHaveTextContent(/^Page 2$/));
       await act(async () => paint());
       // Not emptied to be said again.
       expect(said).toHaveTextContent(/^Page 2$/);
@@ -1231,9 +1232,9 @@ describe('PdfReader', () => {
     it("says where a jump went, by its rulebook's tab when it has one", async () => {
       const view = await openAt([['One'], ['Two']], { page: 2, key: key(), place: 'Base game' });
       const said = document.querySelector('[aria-live="polite"]')!;
-      await vi.waitFor(() => expect(said).toHaveTextContent('Base game, page 2'));
+      await waitForHook(() => expect(said).toHaveTextContent('Base game, page 2'));
       await jumpTo(view, { page: 1, key: key() });
-      await vi.waitFor(() => expect(said).toHaveTextContent('Page 1'));
+      await waitForHook(() => expect(said).toHaveTextContent('Page 1'));
     });
 
     it('keeps the cited page drawn when it is far from the screen', async () => {
@@ -1308,7 +1309,7 @@ describe('PdfReader', () => {
         expect(cites()).toEqual(PASSAGE);
         expect(marks()).toEqual(cites());
         expect(ringed()).toEqual(['2']);
-        await vi.waitFor(() => expect(said()).toHaveTextContent('Page 2. Highlighted: If you roll a 7, nobody…'));
+        await waitForHook(() => expect(said()).toHaveTextContent('Page 2. Highlighted: If you roll a 7, nobody…'));
       });
 
       it('keeps the passage of the jump it is on when the text of an earlier jump comes in late', async () => {
@@ -1332,7 +1333,7 @@ describe('PdfReader', () => {
 
       it('says nothing more once a passage said at the landing is cleared by a search', async () => {
         await openAt(ROBBER, { page: 2, key: key(), quote: QUOTE });
-        await vi.waitFor(() => expect(said()).toHaveTextContent('Page 2. Highlighted: If you roll a 7, nobody…'));
+        await waitForHook(() => expect(said()).toHaveTextContent('Page 2. Highlighted: If you roll a 7, nobody…'));
         await search('robber');
         await flush();
         expect(cites()).toEqual([]);
@@ -1346,10 +1347,10 @@ describe('PdfReader', () => {
           text = resolve;
         });
         await openAt(ROBBER, { page: 2, key: key(), quote: QUOTE });
-        await vi.waitFor(() => expect(said()).toHaveTextContent(/^Page 2$/));
+        await waitForHook(() => expect(said()).toHaveTextContent(/^Page 2$/));
         await act(async () => text());
         await flush();
-        await vi.waitFor(() => expect(said()).toHaveTextContent(/^Highlighted: If you roll a 7, nobody…$/));
+        await waitForHook(() => expect(said()).toHaveTextContent(/^Highlighted: If you roll a 7, nobody…$/));
         await search('robber');
         await flush();
         expect(cites()).toEqual([]);
@@ -1360,7 +1361,7 @@ describe('PdfReader', () => {
         await openAt(ROBBER, { page: 2, key: key(), quote: 'Trade with the bank at four to one' });
         expect(cites()).toEqual([]);
         expect(ringed()).toEqual(['2']);
-        await vi.waitFor(() => expect(said()).toHaveTextContent(/^Page 2$/));
+        await waitForHook(() => expect(said()).toHaveTextContent(/^Page 2$/));
       });
 
       it("jumps without waiting for the page's text, and marks the passage, and says it, once the text comes", async () => {
@@ -1373,12 +1374,12 @@ describe('PdfReader', () => {
         expect(scrolled).toMatchObject([{ page: '2' }]);
         expect(ringed()).toEqual(['2']);
         expect(cites()).toEqual([]);
-        await vi.waitFor(() => expect(said()).toHaveTextContent(/^Page 2$/));
+        await waitForHook(() => expect(said()).toHaveTextContent(/^Page 2$/));
         await act(async () => text());
         await flush();
         expect(cites()).toEqual(PASSAGE);
         // Said on its own, after the place, which has been said already.
-        await vi.waitFor(() => expect(said()).toHaveTextContent(/^Highlighted: If you roll a 7, nobody…$/));
+        await waitForHook(() => expect(said()).toHaveTextContent(/^Highlighted: If you roll a 7, nobody…$/));
       });
 
       it('says the place and the passage as one when the passage is found before the place is said', async () => {
@@ -1609,7 +1610,7 @@ describe('PdfReader', () => {
           expect(quoted()).toEqual(['here next']);
           // From 700 to 1020 is 320px, in the 700px under the bar: 190px above it.
           expect(by).toHaveBeenCalledExactlyOnceWith({ top: 410, behavior: 'smooth' });
-          await vi.waitFor(() =>
+          await waitForHook(() =>
             expect(said()).toHaveTextContent(
               'Page 1. Highlighted across pages 1 and 2: Every mounted knight guards one village…',
             ),
@@ -1637,7 +1638,7 @@ describe('PdfReader', () => {
           await openAt(SPLIT, { ...jump(), quote: DEAL });
           await flush();
           expect(cites()).toEqual([DEAL]);
-          await vi.waitFor(() =>
+          await waitForHook(() =>
             expect(said()).toHaveTextContent('Page 1. Highlighted: Shuffle the mission deck and deal…'),
           );
         });
@@ -1649,7 +1650,7 @@ describe('PdfReader', () => {
           expect(cites()).toEqual([DISCARD]);
           expect(quoted()).toEqual(['next']);
           expect(by).toHaveBeenCalledOnce();
-          await vi.waitFor(() =>
+          await waitForHook(() =>
             expect(said()).toHaveTextContent(
               'Page 1. Highlighted on page 2: Afterwards discard every unused trade token.',
             ),

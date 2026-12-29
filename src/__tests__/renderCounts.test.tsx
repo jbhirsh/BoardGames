@@ -147,6 +147,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('the counts these tests read', () => {
+  it('counts the page as it opens, before any game is in', () => {
+    stubApi(() => new Promise(() => {}));
+    renderHome('/');
+    expect(seen.renders.get('hero')).toBeGreaterThan(0);
+  });
+
+  it('counts each card it draws, a game and a wish', async () => {
+    stubApi(() => answerWith(['catan'], ['splendor']));
+    renderHome('/');
+    await settled();
+    expect(seen.renders.get('game:Catan')).toBeGreaterThan(0);
+    expect(seen.renders.get('wish:splendor')).toBeGreaterThan(0);
+  });
+});
+
 describe('what a filter change re-renders', () => {
   it.each(['/?q=catan', '/?q=catan&v=grid'])(
     'a search keystroke that changes no card leaves the cards, the hidden wishlist and the page alone (%s)',
