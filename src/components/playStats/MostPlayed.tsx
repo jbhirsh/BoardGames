@@ -39,7 +39,7 @@ function Tower({
         {Array.from({ length: tiers }, (_, i) => (
           <span
             key={i}
-            className="relative mt-px block w-[calc(100%-12px)] max-w-17 flex-none animate-tier-drop overflow-hidden rounded-[3px] bg-art-matte shadow-(--shadow-tier)"
+            className="relative mt-px block w-[calc(100%-12px)] max-w-17 flex-none animate-tier-drop overflow-hidden rounded-[3px] bg-art-matte shadow-(--shadow-tier) motion-reduce:animate-none"
             style={{
               height: tierHeight(tallest),
               translate: `${NUDGES[(i * 3 + at) % 10]}px`,
