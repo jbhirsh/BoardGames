@@ -68,7 +68,13 @@ function stub(l: Layout) {
     const base = { display: 'block', visibility: 'visible', overflowX: 'visible' };
     if (el.hasAttribute('data-kw')) return { ...base, flexGrow: layout.flexGrow ?? '0' } as CSSStyleDeclaration;
     if (el.classList.contains('card-kw'))
-      return { ...base, paddingLeft: layout.padLeft ?? '', paddingRight: layout.padRight ?? '' } as CSSStyleDeclaration;
+      return {
+        ...base,
+        paddingLeft: layout.padLeft ?? '',
+        paddingRight: layout.padRight ?? '',
+        // what the row's class says under the stylesheet: whether its pills share it equally
+        getPropertyValue: (name: string) => (name === '--kw-share' && layout.flexGrow === '1' ? '1' : ''),
+      } as CSSStyleDeclaration;
     if (el.hasAttribute('data-clip')) return { ...base, overflowX: 'hidden' } as CSSStyleDeclaration;
     return realComputedStyle(el);
   });
@@ -103,6 +109,49 @@ const rowEl = () => document.querySelector('.card-kw') as HTMLElement;
 const nextFrame = () => act(() => new Promise((done) => requestAnimationFrame(done)));
 
 describe('KeywordRow fitting', () => {
+  it('still shares the row equally after a moment with room for no pill', async () => {
+    stub({ client: 140, flexGrow: '1' });
+    row({ spread: true });
+    const shown = () => document.querySelectorAll('[data-kw]').length;
+    // Equal shares need 3 × 50 + 8 = 158, though the pills' own widths add to 128.
+    const atFirst = shown();
+    expect(atFirst).toBeLessThan(KEYS.length);
+    const refit = async (client: number) => {
+      layout.client = client;
+      await act(
+        () =>
+          new Promise<void>((done) => {
+            for (const o of observers) o.cb();
+            requestAnimationFrame(() => done());
+          }),
+      );
+    };
+    await refit(20);
+    expect(shown()).toBe(0);
+    await refit(140);
+    expect(shown()).toBe(atFirst);
+  });
+
+  it('shares the row equally once the stylesheet arrives, though no pill was on it then', async () => {
+    // Before the stylesheet: every pill as wide as the row, so none fits beside "+N".
+    stub({ client: 156, flexGrow: '0', widths: { 'quick-play': 156, 'card-game': 156, cooperative: 156 } });
+    row({ spread: true });
+    expect(pills()).toHaveLength(0);
+    // It arrives: the row narrows, and the pills take their own widths.
+    Object.assign(layout, { client: 140, flexGrow: '1', widths: WIDTHS });
+    act(() => observers[0].cb());
+    await nextFrame();
+    // Equal shares need 3 × 50 + 8 = 158, though the pills' own widths add to 128.
+    expect(pills()).toHaveLength(2);
+  });
+
+  it('fits a shared row with no keywords at all', () => {
+    stub({ client: 300, flexGrow: '1' });
+    row({ spread: true, keywords: [] });
+    expect(pills()).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /more/ })).toBeNull();
+  });
+
   it('unfolds again when the pills it folded shrink back, as after a smaller text size', async () => {
     stub({ client: 138 });
     row();

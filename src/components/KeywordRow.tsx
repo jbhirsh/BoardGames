@@ -69,9 +69,6 @@ export default function KeywordRow({
   useLayoutEffect(() => {
     const row = rowRef.current!;
     const fit = () => {
-      // From sm: up, each pill needs the widest label; below, its own.
-      const first = row.querySelector('[data-kw]');
-      const equal = spread && first !== null && getComputedStyle(first).flexGrow === '1';
       // Widths never transition: reduced motion's 0.01ms transitions end a frame late and skew measurement.
       row.setAttribute('data-natural', '');
       for (const el of row.querySelectorAll<HTMLElement>('[data-kw]')) {
@@ -84,6 +81,9 @@ export default function KeywordRow({
         if (w > 0) widths.current.set(el.dataset.folded as KeywordId, w);
       }
       const style = getComputedStyle(row);
+      // Shared equally, each pill needs the widest label; else its own. The row says which, as no pill
+      // may be on it: a fit before the stylesheet arrives folds them all.
+      const equal = spread && style.getPropertyValue('--kw-share').trim() === '1';
       const room = row.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
       row.removeAttribute('data-natural');
       if (room > 0) setMeasured(true);
@@ -103,7 +103,8 @@ export default function KeywordRow({
       };
       if (need(ordered.length) <= room) return setShown(ordered.length);
       let n = 0;
-      for (let k = 1; MORE_WIDTH + GAP + need(k) <= room; k++) n = k;
+      // Bounded by the count: a row with no keywords has no width that ever outgrows the room.
+      for (let k = 1; k < ordered.length && MORE_WIDTH + GAP + need(k) <= room; k++) n = k;
       setShown(Math.max(n, 0));
     };
     fit();
@@ -168,7 +169,7 @@ export default function KeywordRow({
       ref={rowRef}
       data-open={open || undefined}
       inert={!measured}
-      className={`card-kw group/kw group/pinned relative ${grid ? 'grid grid-cols-2' : 'flex flex-nowrap'} items-start gap-1 transition-none data-open:z-30 can-hover:has-[button:hover]:z-30 ${measured ? '' : 'opacity-0'} ${className ?? ''}`}
+      className={`card-kw group/kw group/pinned relative ${grid ? 'grid grid-cols-2' : 'flex flex-nowrap'} ${spread ? (plain ? '[--kw-share:1]' : 'sm:[--kw-share:1]') : ''} items-start gap-1 transition-none data-open:z-30 can-hover:has-[button:hover]:z-30 ${measured ? '' : 'opacity-0'} ${className ?? ''}`}
     >
       {ordered.slice(0, shown).map((kw) => (
         <span
