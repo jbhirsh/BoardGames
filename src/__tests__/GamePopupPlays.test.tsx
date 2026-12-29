@@ -10,6 +10,7 @@ import { press } from './helpers/buttons';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF } from './helpers/collection';
 import { operations, stubGraphql } from './helpers/graphqlFetch';
+import { loaded } from './helpers/loaded';
 import { fakeLog } from './helpers/padLog';
 import { stubResizeObserver } from './helpers/stubResizeObserver';
 
@@ -68,7 +69,8 @@ describe('a game’s pop-up, for the owner', () => {
   it('logs the game inside a box that the pop-up is turned to', async () => {
     render(popup(DECK, true, 'Hearts'));
     fireEvent.click(screen.getByRole('button', { name: 'Log a play of Hearts' }));
-    expect(await screen.findByRole('dialog', { name: 'Log a play of Hearts' })).toBeInTheDocument();
+    await loaded(import('../components/LogPlayFlow'));
+    expect(screen.getByRole('dialog', { name: 'Log a play of Hearts' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close Log a play' }));
     expect(screen.queryByRole('dialog', { name: 'Log a play of Hearts' })).toBeNull();
   });

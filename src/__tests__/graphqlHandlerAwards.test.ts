@@ -1,8 +1,18 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // Generate's search as _api.ts wires it: own Claude client, search and timed phase.
-const wired = vi.hoisted(() => ({ clients: [] as unknown[], searches: [] as unknown[][], run: undefined as unknown }));
+const wired = vi.hoisted(() => ({ clients: [] as unknown[], searches: [] as unknown[][], signIns: [] as unknown[] }));
+
+// Loading the real SDK took most of the test, which calls nothing on it.
+vi.mock('@anthropic-ai/sdk', () => ({
+  default: class {
+    messages = { create: vi.fn() };
+    constructor(options: unknown) {
+      wired.signIns.push(options);
+    }
+  },
+}));
 
 vi.mock('../../api/_lib/awardSearch.js', async (importActual) => ({
   ...(await importActual<typeof import('../../api/_lib/awardSearch.js')>()),
@@ -32,13 +42,17 @@ import type { ApiDeps } from '../../api/_resolvers/context';
 
 const getDeps = vi.mocked(createApi).mock.calls[0]![0] as () => ApiDeps;
 
+afterEach(() => vi.unstubAllEnvs());
+
 describe('the awards search the function wires in', () => {
   it('signs in a Claude client for the call, hands the search its words and time, and times it', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'the-chat-key');
     const wanted = { name: 'Catan', bggId: 13, year: 1995, known: [] };
     vi.mocked(phase).mockClear();
     const answer = await getDeps().awards.search(wanted, 1234);
     expect(answer).toEqual({ awards: ['found'] });
     expect(wired.searches).toEqual([[wanted, 1234]]);
+    expect(wired.signIns).toEqual([{ apiKey: 'the-chat-key', maxRetries: 0 }]);
     expect(wired.clients).toHaveLength(1);
     expect(wired.clients[0]).toMatchObject({ messages: expect.anything() as unknown });
     expect(vi.mocked(phase).mock.calls.map(([name]) => name)).toContain('claude.awards');

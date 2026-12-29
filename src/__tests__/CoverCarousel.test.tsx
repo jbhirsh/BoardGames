@@ -716,7 +716,7 @@ describe('a cover in the home page', () => {
     });
 
   it("brings its game's row into view and puts focus on its toggle", async () => {
-    vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(THREE_GAMES.map((g) => g.slug)) }));
+    vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(['7-wonders', 'azul']) }));
     renderHome();
     await collectionIn();
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');

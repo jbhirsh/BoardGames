@@ -240,6 +240,13 @@ describe('setBallot', () => {
     const a = await api();
     await openPoll(a);
     const ids = Array.from({ length: 40 }, (_, i) => `anon-${String(i).padStart(8, '0')}`);
+    // Half are in already, put there directly, which is quicker than a vote.
+    const before = ids.splice(0, 20);
+    await (
+      await a.db()
+    )
+      .insert(pollBallots)
+      .values(before.map((anonId) => ({ pollId: POLL, anonId, name: 'Early', picks: ['azul'] })));
     const results = await Promise.all(ids.map((voterId, i) => vote(a, ['azul'], { voterId, name: `Voter${i}` })));
     expect(results.every((r) => r.errors.length === 0)).toBe(true);
     expect((await (await a.db()).select().from(pollBallots)).length).toBe(40);
