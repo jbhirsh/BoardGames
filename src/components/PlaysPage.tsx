@@ -45,7 +45,7 @@ const chipClass = `inline-flex h-8 cursor-pointer items-center gap-1.5 self-star
 
 /** A way to what the log adds up to: the stats page, the dusty shelf. */
 const moreClass =
-  'flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-[14px] font-semibold text-blue shadow-(--shadow-sm) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-bg2';
+  'flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-[14px] font-semibold text-blue shadow-(--shadow-sm) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-bg2';
 
 /** The months: lines on phones, up to four tiles across wider (#645). */
 const tilesClass =
