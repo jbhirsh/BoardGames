@@ -90,6 +90,8 @@ describe('the play stats', () => {
     // The cover, then a box a play, 13px high, dropping in from the bottom up.
     const tiers = [...towers[1].querySelectorAll<HTMLElement>('.animate-tier-drop')];
     expect(tiers).toHaveLength(3);
+    // Under reduced motion they don't animate at all: a drop that has run can leave their edges drawn another way.
+    expect(tiers.every((t) => t.classList.contains('motion-reduce:animate-none'))).toBe(true);
     expect(tiers.map((t) => [t.style.height, t.style.translate, t.style.animationDelay])).toEqual([
       ['13px', '3px', '0.09s'],
       ['13px', '-3px', '0.06s'],
@@ -404,6 +406,7 @@ describe('the first few plays', () => {
     expect(within(soFar).getByRole('heading')).toHaveTextContent("Four plays in, and everyone's won one");
     expect(within(soFar).getByText("A lovely start. Here's every box you've opened so far.")).toBeInTheDocument();
     const boxes = [...soFar.querySelectorAll('.animate-tier-drop')];
+    expect(boxes.every((b) => b.classList.contains('motion-reduce:animate-none'))).toBe(true);
     expect(boxes.map((b) => b.querySelector('img')!.getAttribute('src'))).toEqual(
       ['azul', 'pandemic', 'codenames', 'love-letter'].map(art),
     );

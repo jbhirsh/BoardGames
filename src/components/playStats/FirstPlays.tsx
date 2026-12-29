@@ -46,7 +46,7 @@ export default function FirstPlays({
                 <BoxArt
                   key={play.id}
                   src={game.img}
-                  className={`-mx-1.75 aspect-square w-24 min-w-0 shrink! animate-tier-drop rounded-control shadow-(--shadow-box) ${LEANS[i]}`}
+                  className={`-mx-1.75 aspect-square w-24 min-w-0 shrink! animate-tier-drop rounded-control shadow-(--shadow-box) motion-reduce:animate-none ${LEANS[i]}`}
                 />
               ))}
             </div>
