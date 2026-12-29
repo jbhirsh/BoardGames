@@ -30,14 +30,18 @@ const Clock = () => (
 
 type Phase = 'shown' | 'fading' | 'gone';
 
-/** Starts the line's fade SAVED_LINE_MS from now, in place of any under way, unless focus is in it. */
+/**
+ * Starts the line's fade SAVED_LINE_MS from now, unless focus is in it. Returns what stops it.
+ * Callers stop it before starting another: the effect in its cleanup, focus as it arrives.
+ */
 function fadeLater(timer: MutableRefObject<number>, focused: MutableRefObject<boolean>, set: (p: Phase) => void) {
-  window.clearTimeout(timer.current);
-  if (focused.current) return;
+  const stop = () => window.clearTimeout(timer.current);
+  if (focused.current) return stop;
   timer.current = window.setTimeout(() => {
     set('fading');
     timer.current = window.setTimeout(() => set('gone'), FADE_MS);
   }, SAVED_LINE_MS);
+  return stop;
 }
 
 /**
@@ -55,10 +59,8 @@ function SavedLine({ pad, players }: { pad: PadGame; players: readonly LoggedPla
   const { status, undo, retry, undone } = useSaveToLog(pad, players);
   const [phase, setPhase] = useState<Phase>('shown');
   const brief = status === 'saved' || status === 'undone';
-  // Cleared only by the next status, so a failure or an edit in between doesn't keep a line up.
-  // Cleared too when the line goes, or it fires after the page it was on.
+  // Cleared by the next status or the line going, so an edit in between doesn't keep a line up.
   const timer = useRef(0);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
   // Focused, the words don't fade, leaving keyboard users something.
   const focused = useRef(false);
   // A new status shows its line afresh (React's way to reset state from a value).
