@@ -87,6 +87,9 @@ type Query {
   "Owner, as JSON: the plays logged (#627), newest first: one game's, or every game's when gameId is left out."
   plays(gameId: String): [Play!]!
 
+  "Owner, as JSON: when the game's campaign was last started over, in ms, or null if never."
+  campaignStart(gameId: String!): Float
+
   """
   Owner, as JSON: the rulebook the game's latest fill-in run found and
   previewed, for the owner to approve; `waiting` is false when there is none.
@@ -111,6 +114,9 @@ type Mutation {
 
   "Owner (JSON): deletes a logged play; true whether or not it was still there."
   deletePlay(id: String!): Boolean!
+
+  "Owner (JSON): starts a game's campaign over, answering when. Its plays stay. NO_GAME, NOT_IN_COLLECTION."
+  startCampaign(gameId: String!): Float!
 
   """
   Owner (JSON): makes a poll of 1 to 40 games from the shelf, closing in 7
@@ -542,7 +548,7 @@ type Play {
   playedOn: String!
   "When it was first saved, in ms."
   createdAt: Float!
-  "Which campaign game was tried (`game-4`, `monster-2`); empty for a play of no campaign."
+  "Which campaign game was tried (`game-4`, or `game-4-monster-2` with a box added); empty for a play of no campaign."
   chapter: String!
   "The house rules used, by name."
   houseRules: [String!]!

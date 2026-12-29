@@ -20,6 +20,7 @@ export const ROUTES = {
   plays: '/plays',
   stats: '/stats',
   shelf: '/shelf',
+  campaign: '/campaign/hogwarts-battle',
   notFound: '*',
 } as const;
 

@@ -428,13 +428,24 @@ export const plays = sqliteTable(
     playedOn: text('played_on').notNull(),
     /** When it was first saved, in ms. */
     createdAt: integer('created_at').notNull(),
-    /** Which campaign game was tried (`game-4`, `monster-2`); '' for a play of no campaign. */
+    /** Which campaign game was tried (`game-4`, or `game-4-monster-2` with a box added); '' for no campaign. */
     chapter: text('chapter').notNull().default(''),
     /** The house rules used, by name. */
     houseRules: text('house_rules', { mode: 'json' }).$type<string[]>().default([]).notNull(),
   },
   (t) => [index('plays_game_played_on').on(t.gameId, t.playedOn)],
 );
+
+/**
+ * When the owner last started a game's campaign over. The plays from before stay in `plays`; the campaign page counts
+ * only those saved since.
+ */
+export const campaignStarts = sqliteTable('campaign_starts', {
+  gameId: text('game_id')
+    .primaryKey()
+    .references(() => games.id),
+  startedAt: integer('started_at').notNull(),
+});
 
 /**
  * One player of a play: name, total (none without scores), whether they won. At least one did,

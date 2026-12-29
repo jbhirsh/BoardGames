@@ -24,3 +24,4 @@ export const WishPage = page(() => import('./components/WishPage'));
 export const PlaysPage = page(() => import('./components/PlaysPage'));
 export const PlayStatsPage = page(() => import('./components/PlayStatsPage'));
 export const DustyShelfPage = page(() => import('./components/DustyShelfPage'));
+export const HogwartsCampaignPage = page(() => import('./components/HogwartsCampaignPage'));

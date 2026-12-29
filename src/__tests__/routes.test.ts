@@ -36,6 +36,8 @@ describe('the route list', () => {
     ['/plays', '/plays'],
     ['/stats', '/stats'],
     ['/shelf', '/shelf'],
+    ['/campaign/hogwarts-battle', '/campaign/hogwarts-battle'],
+    ['/campaign/catan', '*'],
     ['/timer', '*'],
     ['/rules', '*'],
     ['/rules/catan/seafarers/more', '*'],

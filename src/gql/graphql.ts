@@ -369,6 +369,20 @@ export type PlaysQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type PlaysQuery = { plays: Array<{ id: string, gameId: string, part: string, playedOn: string, createdAt: number, chapter: string, houseRules: Array<string>, players: Array<{ name: string, score: number | null, won: boolean }> }> };
 
+export type CampaignStartQueryVariables = Exact<{
+  gameId: string;
+}>;
+
+
+export type CampaignStartQuery = { campaignStart: number | null };
+
+export type StartCampaignMutationVariables = Exact<{
+  gameId: string;
+}>;
+
+
+export type StartCampaignMutation = { startCampaign: number };
+
 export type PollShownFragment = { id: string, title: string, games: Array<string>, closesAt: number, addedGames: Array<{ key: string, name: string, players: string, dur: string, img: string | null, addedBy: string, awards: Array<{ name: string, year: number | null, result: string }> }>, ballots: Array<{ name: string, picks: Array<string> }>, mine: { name: string, picks: Array<string> } | null };
 
 export type PollQueryVariables = Exact<{
@@ -1076,6 +1090,16 @@ export const PlaysDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<PlaysQuery, PlaysQueryVariables>;
+export const CampaignStartDocument = new TypedDocumentString(`
+    query CampaignStart($gameId: String!) {
+  campaignStart(gameId: $gameId)
+}
+    `) as unknown as TypedDocumentString<CampaignStartQuery, CampaignStartQueryVariables>;
+export const StartCampaignDocument = new TypedDocumentString(`
+    mutation StartCampaign($gameId: String!) {
+  startCampaign(gameId: $gameId)
+}
+    `) as unknown as TypedDocumentString<StartCampaignMutation, StartCampaignMutationVariables>;
 export const PollDocument = new TypedDocumentString(`
     query Poll($id: String!, $voterId: String) {
   poll(id: $id, voterId: $voterId) {

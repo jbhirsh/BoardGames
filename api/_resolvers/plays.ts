@@ -6,7 +6,7 @@
 import { desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type { z } from 'zod';
-import { games, playPlayers, plays } from '../_db/schema.js';
+import { campaignStarts, games, playPlayers, plays } from '../_db/schema.js';
 import { playPlayerRow, playRow } from '../_db/validation.js';
 import { ApiError } from './errors.js';
 import { partReads } from './gameCards.js';
@@ -165,6 +165,29 @@ async function playById(db: LibSQLDatabase, id: string): Promise<PlayAnswer | un
 export async function listPlays(deps: PlaysDeps, gameId?: string | null): Promise<PlayAnswer[]> {
   const db = await deps.db();
   return answers(...(await db.batch(playReads(db, gameId == null ? undefined : eq(plays.gameId, gameId)))));
+}
+
+/** When the game's campaign was last started over, or null if never. */
+export async function campaignStart(deps: PlaysDeps, gameId: string): Promise<number | null> {
+  const db = await deps.db();
+  const [row] = await db
+    .select({ startedAt: campaignStarts.startedAt })
+    .from(campaignStarts)
+    .where(eq(campaignStarts.gameId, gameId));
+  return row?.startedAt ?? null;
+}
+
+/** Starts the game's campaign over from now, answering when. Its logged plays stay. */
+export async function startCampaign(deps: PlaysDeps, gameId: string): Promise<number> {
+  const db = await deps.db();
+  const [game] = await shelfRead(db, gameId);
+  checkedShelf(game);
+  const startedAt = (deps.now ?? Date.now)();
+  await db
+    .insert(campaignStarts)
+    .values({ gameId, startedAt })
+    .onConflictDoUpdate({ target: campaignStarts.gameId, set: { startedAt } });
+  return startedAt;
 }
 
 /** Saves a play once by its id, answering the one saved. */
