@@ -11,7 +11,18 @@ afterEach(() => {
 
 function open(onClose = vi.fn()) {
   stubResizeObserver();
-  render(<CardPopup id="p" name="Azul" players="2–4" short="Tiles." kw={[]} imgEdge="#336699" onClose={onClose} />);
+  render(
+    <CardPopup
+      id="p"
+      anchor="game-azul"
+      name="Azul"
+      players="2–4"
+      short="Tiles."
+      kw={[]}
+      imgEdge="#336699"
+      onClose={onClose}
+    />,
+  );
   return { onClose, panel: screen.getByRole('dialog', { name: 'About Azul' }) };
 }
 
@@ -42,7 +53,7 @@ describe('CardPopup', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(cancel).toHaveBeenCalledOnce();
     expect(panel.style.transform).toBe('translateY(110%)');
-    expect(panel.previousElementSibling).toHaveStyle({ opacity: '0' });
+    expect(document.querySelector('.pick-backdrop')).toHaveStyle({ opacity: '0' });
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.transitionEnd(panel);
     expect(onClose).toHaveBeenCalledOnce();
@@ -54,7 +65,7 @@ describe('CardPopup', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(panel.style.transform).toBe('');
     expect(panel).toHaveStyle({ opacity: '0' });
-    expect(panel.previousElementSibling).toHaveStyle({ opacity: '0' });
+    expect(document.querySelector('.pick-backdrop')).toHaveStyle({ opacity: '0' });
     fireEvent.transitionEnd(panel);
     expect(onClose).toHaveBeenCalledOnce();
   });
@@ -70,7 +81,7 @@ describe('CardPopup', () => {
     open();
     const scroller = document.querySelector<HTMLElement>('[data-sheet-scroll]')!;
     scroller.scrollBy = vi.fn() as typeof scroller.scrollBy;
-    fireEvent.wheel(document.querySelector('[data-sheet-scroll]')!.closest('.fixed')!, { deltaY: 50 });
+    fireEvent.wheel(document.querySelector('.pick-backdrop')!, { deltaY: 50 });
     expect(scroller.scrollBy).toHaveBeenCalledWith({ top: 50 });
   });
 
@@ -79,6 +90,7 @@ describe('CardPopup', () => {
     render(
       <CardPopup
         id="p"
+        anchor="game-azul"
         name="Azul"
         img="/azul.png"
         players="2–4"
@@ -98,6 +110,7 @@ describe('CardPopup', () => {
     render(
       <CardPopup
         id="p"
+        anchor="game-azul"
         name="Azul"
         players="2–4"
         short="Tiles."

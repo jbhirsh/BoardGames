@@ -31,7 +31,7 @@ describe('GameLine', () => {
     expect(screen.getByRole('heading', { level: 3, name: quickGame.name })).toBeInTheDocument();
     expect(container.querySelector('.line-meta')).toHaveTextContent('2–4 10 min');
     fireEvent.click(screen.getByRole('button', { name: `More about ${quickGame.name}` }));
-    expect(onToggle).toHaveBeenCalledWith(quickGame.name);
+    expect(onToggle).toHaveBeenCalledWith(quickGame.name, `game-${quickGame.slug}`);
   });
 
   it('puts a Play arrow to the rulebook page at the right, and none for a game with no rulebook', () => {

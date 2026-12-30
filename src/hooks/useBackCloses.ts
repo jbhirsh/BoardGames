@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { isTopmost } from './useDialogFocus';
 import { releaseScrollLock } from './useScrollLock';
 
@@ -41,8 +41,9 @@ export function useBackCloses(panel: RefObject<HTMLElement | null>, onClose: () 
   useLayoutEffect(() => {
     closing.current = onClose;
   });
-  // A link out of the page leaves the entry behind. Landing on it again, by Forward too, steps straight back.
-  useEffect(() => {
+  // A link out leaves the entry behind, and landing on it again steps straight back.
+  // A layout effect: a view transition holds other effects, so a late step back would cancel a tap's motion.
+  useLayoutEffect(() => {
     const id = ++lastId;
     const entry = { ...entryState(), popup: id };
     // An entry whose pop-up has just gone is taken over, not stacked on.
@@ -71,7 +72,11 @@ export function useBackCloses(panel: RefObject<HTMLElement | null>, onClose: () 
       open.delete(id);
       // After any pop-up opening in this same commit has taken the entry over.
       queueMicrotask(() => {
-        if (marked() === id) stepBack();
+        if (marked() !== id) return;
+        // Unpinned first, as a view transition can hold the pop-up's own unpinning.
+        // The router would read a pinned page's scroll as 0.
+        releaseScrollLock();
+        stepBack();
       });
     };
   }, [panel]);

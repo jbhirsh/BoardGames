@@ -26,6 +26,7 @@ import {
 } from './fixtures';
 import { saveAzul, wallSpace } from './azul';
 import { sheet, square } from './scoreSheet';
+import { covers, expectCover, settled, watchCovers } from './cover';
 import { expectGlide, names, watchGlides, underWay } from './glide';
 import { REGISTER_OPTIONS } from './visual';
 import { saveTable } from './table';
@@ -1624,4 +1625,77 @@ test('a returning visitor sees the saved games while the fresh answer is still o
   await page.reload();
   await expect(page.getByRole('link', { name: 'Play Azul' })).toBeVisible();
   release();
+});
+
+// A pop-up growing out of its cover (#862), with a phone's touch and its two bars.
+const about = (page: Page, name: string) => page.getByRole('button', { name: `More about ${name}`, exact: true });
+
+/** Drags the open sheet down by its handle and lets go. */
+const swipeDown = (page: Page) =>
+  page.evaluate(() => {
+    const grab = document.querySelector('[role=dialog] [data-sheet-grab]')!;
+    const touch = (type: string, y: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'touches', { value: y < 0 ? [] : [{ clientX: 200, clientY: y }] });
+      grab.dispatchEvent(event);
+    };
+    const top = grab.getBoundingClientRect().top + 20;
+    touch('touchstart', top);
+    for (const dy of [40, 90, 160]) touch('touchmove', top + dy);
+    touch('touchend', -1);
+  });
+
+test('a swipe sends the pop-up back into its row, and Play leaves with no motion of its own', async ({ page }) => {
+  await watchCovers(page);
+  await page.goto('/');
+  await expectCover(page, 'open', () => about(page, 'Azul').dispatchEvent('click'));
+  await expectCover(page, 'shut', () => swipeDown(page));
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await expectCover(page, 'open', () => about(page, 'Azul').dispatchEvent('click'));
+  const before = (await covers(page)).length;
+  await page.getByRole('dialog').getByRole('link', { name: 'Play Azul' }).click();
+  await expect(page).toHaveURL(/\/rules\/azul$/);
+  await page.goBack();
+  await expect(about(page, 'Azul')).toBeVisible();
+  await settled(page);
+  expect(await covers(page)).toHaveLength(before);
+});
+
+for (const edge of ['top', 'bottom'] as const) {
+  test(`a row half under the ${edge} bar grows and goes back, and the list stays put`, async ({ page }) => {
+    await watchCovers(page);
+    await page.goto('/');
+    await about(page, 'Catan').evaluate((el, edge) => {
+      const row = el.closest('li')!.getBoundingClientRect();
+      const bar = document
+        .querySelector(edge === 'top' ? '[data-sticky-header]' : '[data-phone-nav]')!
+        .getBoundingClientRect();
+      const line = edge === 'top' ? bar.height : bar.top;
+      window.scrollBy({ top: row.top + row.height / 2 - line, behavior: 'instant' });
+    }, edge);
+    const at = await page.evaluate(() => window.scrollY);
+    await expectCover(page, 'open', () => about(page, 'Catan').dispatchEvent('click'));
+    await expectCover(page, 'shut', () => page.getByRole('dialog').getByRole('button', { name: 'Close' }).click());
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(at);
+  });
+}
+
+test('closing after turning to another page of the game still goes back to its row', async ({ page }) => {
+  await watchCovers(page);
+  await page.goto('/');
+  await expectCover(page, 'open', () => about(page, 'Catan').dispatchEvent('click'));
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Versions').first().getByRole('button').nth(1).dispatchEvent('click');
+  await expect(dialog).not.toHaveAccessibleName('About Catan');
+  await expectCover(page, 'shut', () => dialog.getByRole('button', { name: 'Close' }).click());
+});
+
+test("a poll's row grows out and goes back", async ({ page }) => {
+  await watchCovers(page);
+  await stubOperation(page, 'Poll', () => ({ poll: pollAnswer() }));
+  await page.goto('/poll/0123456789abcdef');
+  await expectCover(page, 'open', () => about(page, GAMES[0].name).dispatchEvent('click'));
+  await expectCover(page, 'shut', () => page.getByRole('dialog').getByRole('button', { name: 'Close' }).click());
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
 import { WISHLIST_TYPES } from '../data/keywords';
+import { useOpenRow } from '../hooks/useOpenRow';
 import type { WishlistGroup } from '../utils/filterGames';
 import type { WishFamily } from '../hooks/useWishPager';
 import WishLine from './WishLine';
@@ -19,9 +19,7 @@ interface Props {
  * open one being local state.
  */
 export default function WishlistPhoneListView({ groups, families, counts, myVotes, onVote, disabled }: Props) {
-  const [openRow, setOpenRow] = useState<string | null>(null);
-  // One toggle for every line, so the lines a change leaves alone stay as drawn.
-  const toggleRow = useCallback((id: string) => setOpenRow((open) => (open === id ? null : id)), []);
+  const [openRow, toggleRow] = useOpenRow();
 
   return groups.map(({ key, items }) => (
     <div className={`wish-group ${wishGroupClass}`} key={key ?? 'all'}>

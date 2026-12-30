@@ -18,15 +18,15 @@ interface Props {
   game: Game;
   /** Its pop-up is open. */
   isOpen: boolean;
-  /** Called with the game's name, so one callback serves every line. */
-  onToggle: (name: string) => void;
+  /** Called with the game's name and anchor, so one callback serves every line. */
+  onToggle: (name: string, anchor: string) => void;
 }
 
 /** A phone list game: art, facts and tiny keywords; tap opens GamePopup, arrow plays. Memoized. */
 export default memo(GameLine);
 
 function GameLine({ game, isOpen, onToggle }: Props) {
-  const close = () => onToggle(game.name);
+  const close = () => onToggle(game.name, gameAnchor(game.slug));
   const pager = useVersionPager(game);
   const { shown, cur } = pager;
   return (

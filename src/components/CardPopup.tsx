@@ -1,11 +1,20 @@
-import { createPortal } from 'react-dom';
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { createPortal, flushSync } from 'react-dom';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  ViewTransition,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import type { Award, KeywordId } from '../data/types';
 import type { Game } from '../data/types';
 import { useSheetDismiss } from '../hooks/useSheetDismiss';
 import { releaseScrollLock } from '../hooks/useScrollLock';
 import { useBackCloses } from '../hooks/useBackCloses';
 import Backdrop from './Backdrop';
+import { growPopup, isGrowing, isShutting, liftRow } from './growPopup';
 import GameDetail from './GameDetail';
 import { AwardsSection } from './AwardsBadge';
 import { FactPills, KeywordsLine } from './HeaderFacts';
@@ -15,6 +24,8 @@ import { cornerArtClass, tapTargetClass } from './sharedClasses';
 
 interface Props {
   id: string;
+  /** The id of the row or card it opens from (`gameAnchor`, `wishAnchor`), which it grows out of. */
+  anchor: string;
   name: string;
   img?: string;
   /** The art's edge colour, behind the cover band; the art matte without it. */
@@ -81,12 +92,12 @@ function TitleRow({ name, tag, reserve }: { name: string; tag?: ReactNode; reser
 }
 
 /**
- * The pop-up cards, rows and lines open: a phone bottom sheet, else a
- * dialog (≤640px). Escape, backdrop, X or swipe down (at top) close it;
- * non-passive touch listeners stop page scroll. The browser's Back closes it too (useBackCloses).
+ * The pop-up cards, rows and lines open: a phone bottom sheet, else a dialog. Escape, backdrop, X,
+ * a swipe down and Back close it. It grows out of its cover and goes back (growPopup).
  */
 export default function CardPopup({
   id,
+  anchor,
   name,
   img,
   imgEdge,
@@ -106,10 +117,38 @@ export default function CardPopup({
   awards,
   children,
   foot,
-  onClose,
+  onClose: close,
 }: Props) {
-  const { modalRef: ref, panelRef, scrollRef, animClose, onTransitionEnd } = useSheetDismiss(onClose);
+  // One close for one pop-up. Rows pass a toggle, and React holds a close while the opening runs.
+  // A second one would open it again.
+  const gone = useRef(false);
+  // Only its own close moves it: anything else that takes it away starts no motion.
+  const [leaving, setLeaving] = useState(false);
+  const onClose = () => {
+    if (gone.current) return;
+    gone.current = true;
+    // Drawn first: the way out is read from the last draw before it goes.
+    flushSync(() => setLeaving(true));
+    close();
+  };
+  const {
+    modalRef: ref,
+    panelRef,
+    scrollRef,
+    animClose,
+    onTransitionEnd,
+  } = useSheetDismiss(onClose, {
+    grows: true,
+  });
   useBackCloses(panelRef, onClose);
+  const [grew] = useState(() => isGrowing(anchor));
+  // The row is lifted out only for the picture that has no pop-up over it.
+  useLayoutEffect(() => {
+    liftRow(anchor, false);
+    return () => {
+      if (isShutting(anchor)) liftRow(anchor, true);
+    };
+  }, [anchor]);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const thumbRef = useRef<HTMLDivElement | null>(null);
 
@@ -147,96 +186,112 @@ export default function CardPopup({
   }, [scrollRef]);
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-1000 flex items-end justify-center sm:items-center sm:p-6"
-      // The page behind is locked, so a wheel over the dimmed area scrolls the sheet.
-      onWheel={(e) => {
-        const sc = scrollRef.current;
-        if (sc && !panelRef.current!.contains(e.target as Node)) sc.scrollBy({ top: e.deltaY });
-      }}
-    >
-      <Backdrop onClick={animClose} />
+    <>
       <div
-        ref={(el) => {
-          ref.current = el;
-          panelRef.current = el;
-        }}
-        // A link leaving the page lets it go first, so Back finds the list's scroll.
-        onClickCapture={(e) => {
-          if ((e.target as HTMLElement).closest('a[href]:not([target="_blank"])')) releaseScrollLock();
-        }}
-        onTransitionEnd={onTransitionEnd}
-        id={id}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`About ${name}`}
-        tabIndex={-1}
-        className="relative flex max-h-[88dvh] w-full animate-sheet-up flex-col overflow-hidden rounded-t-panel border border-border bg-surface shadow-(--shadow-dialog) outline-none sm:max-w-160 sm:animate-pop-in sm:rounded-panel"
+        className="fixed inset-0 z-1000"
+        // The page behind is locked, so a wheel over the dimmed area scrolls the sheet.
+        onWheel={(e) => scrollRef.current!.scrollBy({ top: e.deltaY })}
       >
-        {/* Before the ✕ it's drawn to the left of, so Tab meets them as they're read. */}
-        {action}
-        <button type="button" className={closeClass} aria-label="Close" onClick={animClose}>
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-            <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          </svg>
-        </button>
-        <div
-          ref={scrollRef}
-          data-sheet-scroll
-          data-swipe-box
-          className="flex min-h-0 flex-1 scrollbar-none flex-col overflow-y-auto overscroll-contain [&::-webkit-scrollbar]:hidden"
-        >
-          <TintedHeader grab edge={imgEdge} className="relative flex shrink-0 flex-col gap-3 p-5 pt-6 sm:gap-4">
+        <Backdrop onClick={animClose} />
+      </div>
+      <ViewTransition
+        default="none"
+        enter={grew ? 'sheet' : 'none'}
+        exit={leaving ? 'sheet' : 'none'}
+        onEnter={(t) => growPopup(t, anchor, true)}
+        onExit={(t) => growPopup(t, anchor, false)}
+      >
+        {/* A screen's size, so the whole of the panel's way fits in its picture. Clicks pass to the backdrop. */}
+        <div className="pointer-events-none fixed inset-0 z-1000 flex items-end justify-center sm:items-center sm:p-6">
+          <div
+            ref={(el) => {
+              ref.current = el;
+              panelRef.current = el;
+            }}
+            // A link leaving the page lets it go first, so Back finds the list's scroll.
+            onClickCapture={(e) => {
+              if ((e.target as HTMLElement).closest('a[href]:not([target="_blank"])')) releaseScrollLock();
+            }}
+            onTransitionEnd={onTransitionEnd}
+            id={id}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`About ${name}`}
+            tabIndex={-1}
+            data-grow-panel={anchor}
+            className={`pointer-events-auto relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-panel border border-border bg-surface shadow-(--shadow-dialog) outline-none sm:max-w-160 sm:rounded-panel ${grew ? '' : 'animate-sheet-up sm:animate-pop-in'}`}
+          >
+            {/* Before the ✕ it's drawn to the left of, so Tab meets them as they're read. */}
+            {action}
+            <button type="button" className={closeClass} aria-label="Close" onClick={animClose}>
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              </svg>
+            </button>
             <div
-              className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-black/25 sm:hidden"
-              aria-hidden="true"
-            />
-            <div
-              key={name}
-              className={`flex items-stretch gap-4 [--corner-art:88px] sm:[--corner-art:112px] ${slideClass(turn)}`}
+              ref={scrollRef}
+              data-sheet-scroll
+              data-swipe-box
+              className="flex min-h-0 flex-1 scrollbar-none flex-col overflow-y-auto overscroll-contain [&::-webkit-scrollbar]:hidden"
             >
-              {img && (
-                <div className="relative w-(--corner-art) flex-none">
-                  <img
-                    src={img}
-                    alt={`${name} box art`}
-                    data-lint-ok="buried: Jess 2026-12-22 approved the page dots sitting over the box art, as the awards sticker does"
-                    className={`${cornerArtClass} size-full! min-h-(--corner-art) border-0! shadow-none!`}
-                  />
-                  {artEdit}
+              <TintedHeader grab edge={imgEdge} className="relative flex shrink-0 flex-col gap-3 p-5 pt-6 sm:gap-4">
+                <div
+                  className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-black/25 sm:hidden"
+                  aria-hidden="true"
+                />
+                <div
+                  key={name}
+                  className={`flex items-stretch gap-4 [--corner-art:88px] sm:[--corner-art:112px] ${slideClass(turn)}`}
+                >
+                  {img && (
+                    <div className="relative w-(--corner-art) flex-none">
+                      <img
+                        src={img}
+                        alt={`${name} box art`}
+                        data-pop-cover
+                        decoding="sync"
+                        data-lint-ok="buried: Jess 2026-12-22 approved the page dots sitting over the box art, as the awards sticker does"
+                        className={`${cornerArtClass} size-full! min-h-(--corner-art) border-0! shadow-none!`}
+                      />
+                      {artEdit}
+                    </div>
+                  )}
+                  <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
+                    <TitleRow name={name} tag={tag} reserve={action ? 'w-19' : 'w-9'} />
+                    <FactPills players={players} dur={dur} difficulty={difficulty} />
+                    <KeywordsLine lead={lead} kw={kw} />
+                  </div>
+                </div>
+                {heroControls}
+              </TintedHeader>
+              <div key={name} className={`flex flex-col gap-3 p-5 ${slideClass(turn)}`}>
+                <div className="empty:hidden">{extra}</div>
+                <p className="text-[14px] leading-[1.56] text-text2 sm:pr-28">{short}</p>
+                <div className="[&>.detail-section]:mb-3 [&>.detail-section:last-child]:mb-0 sm:[&>.detail-section>:is(p,div)]:pr-28">
+                  <GameDetail sections={detail ?? []} />
+                  <AwardsSection awards={awards} />
+                  {children}
+                </div>
+              </div>
+              {foot && (
+                <div
+                  data-sheet-foot
+                  className="sticky bottom-0 mt-auto bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-7 before:bg-linear-to-b before:from-transparent before:to-surface before:content-['']"
+                >
+                  {foot}
                 </div>
               )}
-              <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
-                <TitleRow name={name} tag={tag} reserve={action ? 'w-19' : 'w-9'} />
-                <FactPills players={players} dur={dur} difficulty={difficulty} />
-                <KeywordsLine lead={lead} kw={kw} />
-              </div>
             </div>
-            {heroControls}
-          </TintedHeader>
-          <div key={name} className={`flex flex-col gap-3 p-5 ${slideClass(turn)}`}>
-            <div className="empty:hidden">{extra}</div>
-            <p className="text-[14px] leading-[1.56] text-text2 sm:pr-28">{short}</p>
-            <div className="[&>.detail-section]:mb-3 [&>.detail-section:last-child]:mb-0 sm:[&>.detail-section>:is(p,div)]:pr-28">
-              <GameDetail sections={detail ?? []} />
-              <AwardsSection awards={awards} />
-              {children}
+            <div ref={trackRef} className="pointer-events-none absolute top-5 right-1 bottom-5 w-1" aria-hidden="true">
+              <div
+                ref={thumbRef}
+                className="absolute inset-x-0 rounded-full bg-text3/50 opacity-0 transition-opacity"
+              />
             </div>
           </div>
-          {foot && (
-            <div
-              data-sheet-foot
-              className="sticky bottom-0 mt-auto bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-7 before:bg-linear-to-b before:from-transparent before:to-surface before:content-['']"
-            >
-              {foot}
-            </div>
-          )}
         </div>
-        <div ref={trackRef} className="pointer-events-none absolute top-5 right-1 bottom-5 w-1" aria-hidden="true">
-          <div ref={thumbRef} className="absolute inset-x-0 rounded-full bg-text3/50 opacity-0 transition-opacity" />
-        </div>
-      </div>
-    </div>,
+      </ViewTransition>
+    </>,
     document.body,
   );
 }

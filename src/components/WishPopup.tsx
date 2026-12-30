@@ -6,6 +6,7 @@ import CardPopup from './CardPopup';
 import CardEditButton from './CardEditButton';
 import { fromWishlist } from '../utils/editTarget';
 import DifficultyMeta from './DifficultyMeta';
+import { wishAnchor } from '../utils/heroCovers';
 import { ExpansionPill } from './KeywordPill';
 import { useOwnedGames } from '../context/useGames';
 import KindTag from './KindTag';
@@ -50,6 +51,7 @@ export default function WishPopup({
   return (
     <CardPopup
       id={`pop-${head.id}`}
+      anchor={wishAnchor(head.id)}
       name={item.name}
       img={item.img}
       imgEdge={item.imgEdge}

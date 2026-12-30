@@ -3,6 +3,7 @@ import type { Award, KeywordId } from '../data/types';
 import type { PagerControls } from '../hooks/useVersionPager';
 import KeywordRow from './KeywordRow';
 import { FlipCover } from './GlidingResults';
+import { withCover } from './growPopup';
 import { NameWithTag } from './KindTag';
 import AwardsBadge from './AwardsBadge';
 import { onBackgroundTap } from '../utils/backgroundTap';
@@ -135,7 +136,7 @@ export default function CollectionCard({
       id={anchor}
       className={`game-card relative ${glideLayerClass} ${popup ? 'cursor-pointer' : ''} ${className} ${cardClass}`}
       role="presentation"
-      onClick={popup ? onBackgroundTap(() => setMoreOpen(true)) : undefined}
+      onClick={popup ? onBackgroundTap(() => withCover(() => setMoreOpen(true), anchor)) : undefined}
       {...rootProps}
     >
       <div className={`${cardHeadClass} ${cardHeadLayoutClass}`}>
@@ -198,7 +199,7 @@ export default function CollectionCard({
               type="button"
               className="cursor-pointer focus-visible:outline-2 focus-visible:outline-blue"
               aria-haspopup="dialog"
-              onClick={() => setMoreOpen(true)}
+              onClick={() => withCover(() => setMoreOpen(true), anchor)}
             >
               <span className="sr-only">More about {name}</span>
             </button>
@@ -206,7 +207,7 @@ export default function CollectionCard({
         </p>
         {actions && <span className={footerActions ? cardFooterActionsClass : cardActionsClass}>{actions}</span>}
       </div>
-      {popup && moreOpen && popup(() => setMoreOpen(false))}
+      {popup && moreOpen && popup(() => withCover(() => setMoreOpen(false)))}
     </div>
   );
 }

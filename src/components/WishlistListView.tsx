@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
 import { WISHLIST_TYPES } from '../data/keywords';
+import { useOpenRow } from '../hooks/useOpenRow';
 import type { WishlistGroup } from '../utils/filterGames';
 import type { WishFamily } from '../hooks/useWishPager';
 import GamesTableHead, { TABLE_COLUMNS } from './GamesTableHead';
@@ -21,9 +21,7 @@ interface Props {
  * WishPopup, the open one being local state.
  */
 export default function WishlistListView({ groups, families, counts, myVotes, onVote, disabled }: Props) {
-  const [openRow, setOpenRow] = useState<string | null>(null);
-  // One toggle for every row, so the rows a change leaves alone stay as drawn.
-  const toggleRow = useCallback((id: string) => setOpenRow((open) => (open === id ? null : id)), []);
+  const [openRow, toggleRow] = useOpenRow();
 
   return (
     <div className={tableWrapClass}>
