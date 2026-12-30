@@ -94,15 +94,15 @@ describe('bookGroups, closely', () => {
       ['A', ['a']],
       ['B', ['b']],
     ]);
-    expect(groups[1]!.ask).toBe('');
+    expect(groups[1].ask).toBe('');
   });
 
   it('holds an add-on’s further rulebooks with it, and asks which box', () => {
     const groups = bookGroups(
       series([sub('a', 2, 4, { rules: '/a.pdf', moreRules: [{ slug: 'a-more', label: 'More', pdf: '/am.pdf' }] })]),
     )!;
-    expect(groups[1]!.books.map((b) => b.part)).toEqual(['a', 'a-more']);
-    expect(groups[1]!.ask).toBe('Which box are you playing?');
+    expect(groups[1].books.map((b) => b.part)).toEqual(['a', 'a-more']);
+    expect(groups[1].ask).toBe('Which box are you playing?');
   });
 
   it('leaves out an add-on with no rulebook, and a game with no add-ons at all', () => {

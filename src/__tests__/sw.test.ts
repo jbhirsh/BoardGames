@@ -63,35 +63,37 @@ const keyOf = (request: RequestInfo | URL) => {
 
 class FakeCache {
   entries = new Map<string, Response>();
-  async match(request: RequestInfo | URL) {
-    return this.entries.get(keyOf(request))?.clone();
+  match(request: RequestInfo | URL) {
+    return Promise.resolve(this.entries.get(keyOf(request))?.clone());
   }
-  async put(request: RequestInfo | URL, response: Response) {
+  put(request: RequestInfo | URL, response: Response) {
     this.entries.set(keyOf(request), response);
+
+    return Promise.resolve();
   }
-  async delete(request: RequestInfo | URL) {
-    return this.entries.delete(keyOf(request));
+  delete(request: RequestInfo | URL) {
+    return Promise.resolve(this.entries.delete(keyOf(request)));
   }
-  async keys() {
-    return [...this.entries.keys()].map((path) => new Request(ORIGIN + path));
+  keys() {
+    return Promise.resolve([...this.entries.keys()].map((path) => new Request(ORIGIN + path)));
   }
   async addAll(paths: string[]) {
     const responses = await Promise.all(paths.map((path) => fetch(path)));
-    paths.forEach((path, i) => this.entries.set(path, responses[i]!));
+    paths.forEach((path, i) => this.entries.set(path, responses[i]));
   }
 }
 
 class FakeCaches {
   caches = new Map<string, FakeCache>();
-  async open(name: string) {
+  open(name: string) {
     if (!this.caches.has(name)) this.caches.set(name, new FakeCache());
-    return this.caches.get(name)!;
+    return Promise.resolve(this.caches.get(name)!);
   }
-  async keys() {
-    return [...this.caches.keys()];
+  keys() {
+    return Promise.resolve([...this.caches.keys()]);
   }
-  async delete(name: string) {
-    return this.caches.delete(name);
+  delete(name: string) {
+    return Promise.resolve(this.caches.delete(name));
   }
   async match(request: RequestInfo | URL, options?: { cacheName?: string }) {
     for (const [name, cache] of this.caches) {
@@ -189,19 +191,19 @@ beforeEach(() => {
     addEventListener: (type, listener) => listeners.set(type, listener),
     location: { origin: ORIGIN },
     registration: { installing: null, waiting: null },
-    clients: { claim: vi.fn(async () => {}), matchAll: vi.fn(async () => [{ postMessage: tellPages }]) },
+    clients: { claim: vi.fn(async () => {}), matchAll: vi.fn(() => Promise.resolve([{ postMessage: tellPages }])) },
     navigator: {},
   };
   vi.stubGlobal('self', scope);
   vi.stubGlobal('caches', caches);
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (request: RequestInfo | URL) => {
+    vi.fn((request: RequestInfo | URL) => {
       const path = pathOf(request);
       fetched.push(path);
       const answer = network.get(path);
-      if (!answer) throw new TypeError('Failed to fetch');
-      return answer();
+      if (!answer) return Promise.reject(new TypeError('Failed to fetch'));
+      return Promise.resolve(answer());
     }),
   );
   vi.stubGlobal('__PRECACHE__', PRECACHE);

@@ -71,7 +71,7 @@ export function coversReady(sources: string[]): Promise<unknown> {
   const decoded = sources.map((src) => {
     const img = new Image();
     img.src = src;
-    return typeof img.decode === 'function' ? img.decode().catch(() => undefined) : undefined;
+    return typeof img.decode === 'function' ? img.decode().catch(() => undefined) : Promise.resolve(undefined);
   });
   return Promise.race([Promise.all(decoded), new Promise((done) => setTimeout(done, COVERS_WAIT_MS))]);
 }

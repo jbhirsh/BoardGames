@@ -50,7 +50,7 @@ describe('the hand with one card shown whole', () => {
         const open = at % count;
         const x = handPlaces(count, open, wide).map((p) => p.x);
         const [card, edge] = wide ? [88, 410] : [72, 128];
-        if (open < count - 1) expect(x[open + 1]! - x[open]!).toBeGreaterThanOrEqual(card + 8 - 1e-9);
+        if (open < count - 1) expect(x[open + 1] - x[open]).toBeGreaterThanOrEqual(card + 8 - 1e-9);
         expect([...x].sort((a, b) => a - b)).toEqual(x);
         for (const each of x) expect(Math.abs(each)).toBeLessThanOrEqual(edge + 1e-9);
       }),

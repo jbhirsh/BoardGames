@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { throwValue } from './helpers/thrown';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import * as Sentry from '../client/sentry';
@@ -32,14 +33,14 @@ function renderAt(path: string) {
           {
             path: 'gone',
             loader: () => {
-              throw new Response('', { status: 404 });
+              throwValue(new Response('', { status: 404 }));
             },
             element: <p>Never</p>,
           },
           {
             path: 'broken',
             loader: () => {
-              throw new Response('', { status: 500 });
+              throwValue(new Response('', { status: 500 }));
             },
             element: <p>Never</p>,
           },

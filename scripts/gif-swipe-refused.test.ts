@@ -14,7 +14,7 @@ function locator(log: unknown[][], touches: Touched[], name: string): Record<str
   const child = (next: string) => locator(log, touches, next);
   const element = {
     dispatchEvent: (event: Event & { touches: { clientY: number }[] }) => {
-      touches.push({ type: event.type, y: event.touches[0]!.clientY });
+      touches.push({ type: event.type, y: event.touches[0].clientY });
       return true;
     },
   };
@@ -105,13 +105,17 @@ describe('the swipe-refused scenario', () => {
     const cards = 'dialog Review cards for Lost Cities';
     expect(log.filter(([what]) => what === 'click').map(([, name]) => name)).toEqual([
       'button Edit Lost Cities',
-      'dialog Edit Lost Cities > button Review',
+      'dialog Edit Lost Cities > button /Review the cards for/',
       `${cards} > button ${String(/^Scoring Rules/)}`,
       `${cards} > button Edit rules`,
       'dialog Discard your edits? > button Cancel',
     ]);
     expect(log).toContainEqual(['fill', `${cards} > textbox Rule 1`, 'Hold a continent: **4** points a turn']);
-    expect(touches.map((t) => t.type)).toEqual(['touchstart', ...Array(8).fill('touchmove'), 'touchend']);
-    expect(touches.at(-1)!.y - touches[0]!.y).toBe(240);
+    expect(touches.map((t) => t.type)).toEqual([
+      'touchstart',
+      ...Array.from({ length: 8 }, () => 'touchmove'),
+      'touchend',
+    ]);
+    expect(touches.at(-1)!.y - touches[0].y).toBe(240);
   });
 });

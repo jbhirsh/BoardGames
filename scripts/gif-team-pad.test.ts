@@ -36,7 +36,7 @@ describe('the team pad scenario', () => {
   it("opens Taboo's pad and waits for its Start", async () => {
     const { page, log } = fakes();
     expect(teamPad.path).toBe('/score/taboo');
-    await teamPad.ready!(page);
+    await teamPad.ready(page);
     expect(log).toEqual(['waitFor button Start']);
   });
 

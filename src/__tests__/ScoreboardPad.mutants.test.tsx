@@ -124,8 +124,8 @@ describe('who wins', () => {
   });
   it('names a winner by what was typed, and a blank name as Player n', () => {
     show();
-    fireEvent.change(screen.getAllByRole('textbox')[1]!, { target: { value: ' ' } });
-    fireEvent.change(screen.getAllByRole('textbox')[0]!, { target: { value: ' Ann ' } });
+    fireEvent.change(screen.getAllByRole('textbox')[1], { target: { value: ' ' } });
+    fireEvent.change(screen.getAllByRole('textbox')[0], { target: { value: ' Ann ' } });
     press('Start');
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Ann' }), { target: { value: '1' } });
     fireEvent.change(screen.getByRole('spinbutton', { name: 'Player 2' }), { target: { value: '11' } });
@@ -140,7 +140,7 @@ describe('who wins', () => {
     expect(document.querySelectorAll('.sc-win')).toHaveLength(0);
     play('8', '2');
     expect(document.querySelectorAll('.sc-win')).toHaveLength(1);
-    expect(screen.getAllByRole('listitem')[0]!.firstElementChild).toHaveClass('sc-win');
+    expect(screen.getAllByRole('listitem')[0].firstElementChild).toHaveClass('sc-win');
   });
   it('shows a winning total below zero with a true minus', () => {
     show({ negatives: true, rounds: 1, target: null });

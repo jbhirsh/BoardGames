@@ -58,7 +58,7 @@ const eachText = (value: unknown, f: (s: string) => string): unknown => {
 test('normal capitals changes only letter case, once and for all, and never a source', () => {
   // Lower case after decomposing: "İ" lowers to two code units, and "ẞ" doesn't come back from upper case.
   const caseless = (s: string) => s.normalize('NFD').toLowerCase();
-  fc.assert(
+  return fc.assert(
     fc.property(answers, (answer) => {
       const once = normalCapitals(answer);
       expect(normalCapitals(once)).toEqual(once);

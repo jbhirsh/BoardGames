@@ -258,7 +258,7 @@ describe('RulebookRow, taps and the search that asks again', () => {
     rerender(<RulebookRow target={target({ id: 'root' })} />);
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(screen.getByRole('status')).toHaveTextContent('None');
-    await act(async () => late.resolve({ fillInRun: run('SUCCEEDED') }));
+    await act(() => Promise.resolve(late.resolve({ fillInRun: run('SUCCEEDED') })));
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(screen.getByRole('status')).toHaveTextContent('None');
   });

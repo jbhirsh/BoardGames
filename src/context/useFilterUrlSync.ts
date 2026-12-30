@@ -30,8 +30,8 @@ export function useFilterUrlSync(state: FilterState, dispatch: Dispatch<FilterAc
     // The URL mirrors state, so scroll and the entry's state (open row) are kept.
     // At once: the router's transition would claim the glide's turn (GlidingResults).
     // After the effect, as React can't flush inside one.
-    queueMicrotask(() =>
-      navigate(target, { replace: true, preventScrollReset: true, state: loc.state, flushSync: true }),
+    queueMicrotask(
+      () => void navigate(target, { replace: true, preventScrollReset: true, state: loc.state, flushSync: true }),
     );
   }, [state, navigate]);
 

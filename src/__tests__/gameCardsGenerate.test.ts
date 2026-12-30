@@ -114,7 +114,7 @@ afterEach(async () => {
 });
 
 async function start(
-  draftCards = vi.fn<Ask>(async () => reply(ANSWER)),
+  draftCards = vi.fn<Ask>(() => Promise.resolve(reply(ANSWER))),
   text: string | null = BOOK,
   draftBacks?: AskBacks,
 ) {
@@ -131,9 +131,11 @@ const rows = async () => (await (await api.db()).select().from(gameCards)).map((
 
 describe('generateGameCards', () => {
   it('asks again with the first draft of each part, and saves the second answer', async () => {
-    const second = { ...SETUP, lines: [{ ...SETUP.lines[0]!, text: 'Hand each player a board and {5} tiles.' }] };
+    const second = { ...SETUP, lines: [{ ...SETUP.lines[0], text: 'Hand each player a board and {5} tiles.' }] };
     const draftCards = await start(
-      vi.fn<Ask>(async (_s, _k, _ms, draft) => reply(draft === undefined ? ANSWER : { ...ANSWER, setup: second })),
+      vi.fn<Ask>((_s, _k, _ms, draft) =>
+        Promise.resolve(reply(draft === undefined ? ANSWER : { ...ANSWER, setup: second })),
+      ),
     );
     await asOwner({ id: 'azul', kinds: ['setup'] });
     expect(draftCards.mock.calls.some((c) => c[3] !== undefined)).toBe(true);
@@ -144,7 +146,7 @@ describe('generateGameCards', () => {
     const draftCards = await start();
     const res = await asOwner({ id: 'azul' });
     expect(res.errors).toEqual([]);
-    const [source, kinds, ms] = firsts(draftCards)[0]!;
+    const [source, kinds, ms] = firsts(draftCards)[0];
     expect(source.rulebooks).toEqual([BOOK]);
     // Parts are asked separately: combined they outgrow an answer or make too large a grammar.
     expect(kinds).toEqual(['setup']);
@@ -192,11 +194,13 @@ describe('generateGameCards', () => {
   });
 
   it('leaves out a line whose quote backs nothing it says when the API has the pass, listing it', async () => {
-    const draftBacks = vi.fn<AskBacks>(async () => ({
-      text: JSON.stringify({ items: [{ id: 'howto:h1#0', backs: '' }] }),
-      stop: 'end_turn',
-      refusal: null,
-    }));
+    const draftBacks = vi.fn<AskBacks>(() =>
+      Promise.resolve({
+        text: JSON.stringify({ items: [{ id: 'howto:h1#0', backs: '' }] }),
+        stop: 'end_turn',
+        refusal: null,
+      }),
+    );
     await start(undefined, BOOK, draftBacks);
     const res = await asOwner({ id: 'azul' });
     expect(res.errors).toEqual([]);
@@ -216,7 +220,7 @@ describe('generateGameCards', () => {
     const draftCards = await start();
     const res = await asOwner({ id: 'azul', kinds: ['scoring', 'scoring'] });
     expect(res.errors).toEqual([]);
-    expect(firsts(draftCards)[0]![1]).toEqual(['scoring']);
+    expect(firsts(draftCards)[0][1]).toEqual(['scoring']);
     expect((await rows()).map((r) => r[0])).toEqual(['scoring']);
     await asOwner({ id: 'azul', kinds: ['calculator', 'setup'] });
     expect(
@@ -307,11 +311,13 @@ describe('generateGameCards', () => {
 
   it('lists a part with nothing sourced in notStored and saves nothing for it', async () => {
     await start(
-      vi.fn<Ask>(async () =>
-        reply({
-          ...ANSWER,
-          scoring: { rules: [{ ...SCORING.rules[0], sources: [{ book: 1, page: 3, quote: END_QUOTE }] }] },
-        }),
+      vi.fn<Ask>(() =>
+        Promise.resolve(
+          reply({
+            ...ANSWER,
+            scoring: { rules: [{ ...SCORING.rules[0], sources: [{ book: 1, page: 3, quote: END_QUOTE }] }] },
+          }),
+        ),
       ),
     );
     const res = await asOwner({ id: 'azul' });
@@ -361,14 +367,14 @@ describe('generateGameCards', () => {
     });
     const GOOD = '[{"to":{"pick":"makers"},"points":{"op":"-","a":{"in":"tricks"},"b":6}}]';
     it('is saved as a draft when the page can read it', async () => {
-      await start(vi.fn<Ask>(async () => reply(handsAnswer(GOOD))));
+      await start(vi.fn<Ask>(() => Promise.resolve(reply(handsAnswer(GOOD)))));
       const res = await asOwner({ id: 'azul' });
       expect(res.errors).toEqual([]);
       expect(res.data).toMatchObject({ generateGameCards: { notStored: [] } });
       expect((await rows()).map((r) => r[0]).toSorted()).toEqual(['calculator', 'howto', 'scoring', 'setup']);
     });
     it('is left out, saying why, when its rules are not the shape the page reads', async () => {
-      await start(vi.fn<Ask>(async () => reply(handsAnswer('[{"to":"nobody","points":1}]'))));
+      await start(vi.fn<Ask>(() => Promise.resolve(reply(handsAnswer('[{"to":"nobody","points":1}]')))));
       const res = await asOwner({ id: 'azul' });
       expect(res.data).toMatchObject({
         generateGameCards: {
@@ -402,8 +408,8 @@ describe('generateGameCards', () => {
 
   it('is refused when the spend cap is reached, reporting it', async () => {
     await start(
-      vi.fn<Ask>(async () => {
-        throw Object.assign(new Error('spent'), { status: 400, type: 'billing_error' });
+      vi.fn<Ask>(() => {
+        return Promise.reject(Object.assign(new Error('spent'), { status: 400, type: 'billing_error' }));
       }),
     );
     const res = await asOwner({ id: 'azul' });
@@ -412,7 +418,7 @@ describe('generateGameCards', () => {
   });
 
   it('is refused when the model declines, with its category reported, and saves nothing', async () => {
-    await start(vi.fn<Ask>(async () => ({ text: '', stop: 'refusal', refusal: 'cyber' })));
+    await start(vi.fn<Ask>(() => Promise.resolve({ text: '', stop: 'refusal', refusal: 'cyber' })));
     const res = await asOwner({ id: 'azul' });
     expect([res.status, codeOf(res)]).toEqual([502, 'MODEL_REFUSED']);
     expect(sentry.captureMessage).toHaveBeenCalledWith('cards: the model declined to draft', {
@@ -424,8 +430,8 @@ describe('generateGameCards', () => {
 
   it('is refused when it takes too long or the answer is no cards', async () => {
     const draftCards = await start(
-      vi.fn<Ask>(async () => {
-        throw Object.assign(new Error('slow'), { name: 'APIConnectionTimeoutError' });
+      vi.fn<Ask>(() => {
+        return Promise.reject(Object.assign(new Error('slow'), { name: 'APIConnectionTimeoutError' }));
       }),
     );
     expect([codeOf(await asOwner({ id: 'azul' }))]).toEqual(['MODEL_TIMEOUT']);
@@ -465,10 +471,10 @@ describe('generateGameCards for a part', () => {
     await text('card-deck.hearts', BOOK);
     const res = await part({ id: 'card-deck', part: 'hearts', kinds: ['setup'] });
     expect(res.errors).toEqual([]);
-    expect(draftCards.mock.calls[0]![0].rulebooks).toEqual([BOOK]);
+    expect(draftCards.mock.calls[0][0].rulebooks).toEqual([BOOK]);
     // The model is told the game inside, not the deck.
-    expect(draftCards.mock.calls[0]![0]).toMatchObject({ name: 'Hearts' });
-    expect(draftCards.mock.calls[0]![0].players).not.toBe('1–8');
+    expect(draftCards.mock.calls[0][0]).toMatchObject({ name: 'Hearts' });
+    expect(draftCards.mock.calls[0][0].players).not.toBe('1–8');
     const saved = (await (await api.db()).select().from(gameCards)).map((r) => [r.gameId, r.part, r.kind, r.status]);
     expect(saved).toEqual([['card-deck', 'hearts', 'setup', 'draft']]);
   });
@@ -479,7 +485,7 @@ describe('generateGameCards for a part', () => {
     await text('catan.5-6-player-extension', '[Page 1]\nExtension.');
     await text('catan.cities-and-knights', '[Page 1]\nCities.');
     await part({ id: 'catan', part: '5-6-player-extension', kinds: ['setup'] });
-    expect(draftCards.mock.calls[0]![0].rulebooks).toEqual(['[Page 1]\nExtension.', '[Page 1]\nBase.']);
+    expect(draftCards.mock.calls[0][0].rulebooks).toEqual(['[Page 1]\nExtension.', '[Page 1]\nBase.']);
   });
 
   it('reads the base game’s rulebook after an expansion’s own, where the expansion is a game of its own', async () => {
@@ -487,7 +493,7 @@ describe('generateGameCards for a part', () => {
     await text('catan', '[Page 1]\nBase.');
     await (await api.db()).update(games).set({ expands: 'Catan' }).where(eq(games.id, 'azul'));
     await asOwner({ id: 'azul', kinds: ['setup'] });
-    expect(draftCards.mock.calls[0]![0].rulebooks).toEqual([BOOK, '[Page 1]\nBase.']);
+    expect(draftCards.mock.calls[0][0].rulebooks).toEqual([BOOK, '[Page 1]\nBase.']);
   });
 
   it('is refused, without asking the model, for a part with no rulebook text of its own', async () => {

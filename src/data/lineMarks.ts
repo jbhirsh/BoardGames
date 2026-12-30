@@ -83,7 +83,9 @@ export function spoken(text: string): string {
         .trim()
         .replace(/^(?:[-•]|\d{1,2}[.)])\s+/, '')
         .replace(/^\||\|$/g, '')
-        .replace(/\s*\|\s*/g, ', ')
+        .split('|')
+        .map((cell) => cell.trim())
+        .join(', ')
         .trim(),
     )
     .filter((l) => l !== '')

@@ -50,10 +50,10 @@ describe('FilterProvider URL sync', () => {
     renderProvider('/');
     expect(screen.getByTestId('url').textContent).toBe('/');
 
-    await act(async () => fireEvent.click(screen.getByText('quick')));
+    await act(() => Promise.resolve(fireEvent.click(screen.getByText('quick'))));
     expect(screen.getByTestId('url').textContent).toBe('/?d=15');
 
-    await act(async () => fireEvent.click(screen.getByText('four')));
+    await act(() => Promise.resolve(fireEvent.click(screen.getByText('four'))));
     expect(screen.getByTestId('url').textContent).toBe('/?d=15&p=4');
   });
 
@@ -61,7 +61,7 @@ describe('FilterProvider URL sync', () => {
     renderProvider('/?d=15&p=4');
     expect(screen.getByTestId('url').textContent).toBe('/?d=15&p=4');
 
-    await act(async () => fireEvent.click(screen.getByText('clear')));
+    await act(() => Promise.resolve(fireEvent.click(screen.getByText('clear'))));
     expect(screen.getByTestId('url').textContent).toBe('/');
   });
 
@@ -70,7 +70,9 @@ describe('FilterProvider URL sync', () => {
     expect(screen.getByTestId('state-duration').textContent).toBe('15');
     expect(screen.getByTestId('state-players').textContent).toBe('4');
 
-    act(() => fireEvent.click(screen.getByText('push-different-url')));
+    act(() => {
+      fireEvent.click(screen.getByText('push-different-url'));
+    });
 
     // State should now reflect the new URL, not get reverted back to the old filters.
     expect(screen.getByTestId('url').textContent).toBe('/?d=30&p=6');
@@ -88,7 +90,7 @@ describe('FilterProvider URL sync', () => {
         <button
           onClick={() => {
             dispatch({ type: 'SET_DURATION', payload: 60 });
-            navigate('/?p=3');
+            void navigate('/?p=3');
           }}
         >
           dual
@@ -109,7 +111,7 @@ describe('FilterProvider URL sync', () => {
       </MemoryRouter>,
     );
 
-    await act(async () => fireEvent.click(screen.getByText('dual')));
+    await act(() => Promise.resolve(fireEvent.click(screen.getByText('dual'))));
 
     // The wroteUrlRef guard lets dispatch win: state writes the URL first,
     // skipping HYDRATE. Lossy: the navigation's p=3 is dropped, so don't mix
@@ -134,7 +136,9 @@ describe('FilterProvider URL sync', () => {
 
     expect(screen.getByTestId('url').textContent).toBe('/rules/catan');
 
-    act(() => fireEvent.click(screen.getByText('quick')));
+    act(() => {
+      fireEvent.click(screen.getByText('quick'));
+    });
 
     // URL unchanged — filter state updates but we only sync on '/'
     expect(screen.getByTestId('url').textContent).toBe('/rules/catan');

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useParams, useLocation, useNavigate, Link, Navigate, type Location } from 'react-router';
+import { useParams, useLocation, useNavigate, Link, Navigate } from 'react-router';
 import { useGames } from '../context/useGames';
 import { useItemFilter } from '../context/useFilter';
 import { focusTarget } from '../client/focus';
@@ -65,7 +65,9 @@ function RulesPageFor() {
   const { slug, part } = useParams<{ slug: string; part?: string }>();
   // Passed by tabs and chat links, which replace history, so Back returns where the visitor came
   // from. A citation's state also carries its words (showCited).
-  const { state, search, key, pathname }: Location<unknown> = useLocation();
+  const location = useLocation();
+  const { search, key, pathname } = location;
+  const state: unknown = location.state;
   // A tool's page the rules were opened from (backTo) is kept across the tabs too, so Back still lands there.
   const backTo = backToPage(state);
   const arrival = cameFromList(state) ? FROM_LIST : backTo === undefined ? undefined : cameFromPage(backTo);
@@ -179,7 +181,7 @@ function RulesPageFor() {
       pages: pages.length,
       at: pages.findIndex((p) => p.part === at),
       go: (to) =>
-        navigate(rulebookPath(game.slug, must(pages[(to + pages.length) % pages.length]).part), {
+        void navigate(rulebookPath(game.slug, must(pages[(to + pages.length) % pages.length]).part), {
           replace: true,
           state: arrival,
         }),
@@ -219,7 +221,7 @@ function RulesPageFor() {
    */
   const showCited = (href: string, quote: string) => {
     const cited = present(citedPage(href, game));
-    navigate(rulebookPath(game.slug, cited.book.part, cited.page), {
+    void navigate(rulebookPath(game.slug, cited.book.part, cited.page), {
       replace: true,
       state: { ...arrival, quote },
       preventScrollReset: true,
@@ -290,7 +292,7 @@ function RulesPageFor() {
                 pages: groups.length,
                 at: groups.indexOf(group),
                 go: (to) =>
-                  navigate(
+                  void navigate(
                     rulebookPath(game.slug, must(must(groups[(to + groups.length) % groups.length]).books[0]).part),
                     {
                       replace: true,

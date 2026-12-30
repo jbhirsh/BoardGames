@@ -103,9 +103,9 @@ describe('the request', () => {
   it('goes out with a whole millisecond left, rounded down, and not with less', async () => {
     const one = await sends(1);
     expect(one).toHaveBeenCalledTimes(1);
-    expect(one.mock.calls[0]![1]).toEqual({ timeout: 1 });
+    expect(one.mock.calls[0][1]).toEqual({ timeout: 1 });
     const part = await sends(1.9);
-    expect(part.mock.calls[0]![1]).toEqual({ timeout: 1 });
+    expect(part.mock.calls[0][1]).toEqual({ timeout: 1 });
     expect(await sends(0.99)).not.toHaveBeenCalled();
   });
 });
@@ -182,7 +182,7 @@ describe('a setup card', () => {
 
   it('stores the quote trimmed', () => {
     const out = setup([setupLine('Deal tiles.', { quote: `  ${Q}  ` })]);
-    expect((out.cards.setup as { lines: { sources: { quote: string }[] }[] }).lines[0]!.sources[0]!.quote).toBe(Q);
+    expect((out.cards.setup as { lines: { sources: { quote: string }[] }[] }).lines[0].sources[0].quote).toBe(Q);
   });
 
   it('takes the counts from 1 to 30, and no others', () => {
@@ -192,10 +192,10 @@ describe('a setup card', () => {
 
   it('sorts a line’s own counts, once each, and keeps only those the card covers', () => {
     const out = setup([setupLine('Deal tiles.', { counts: [4, 2, 3, 3, 9] })], [4, 3, 2]);
-    expect((out.cards.setup as { lines: { counts: number[] }[] }).lines[0]!.counts).toEqual([2, 3, 4]);
+    expect((out.cards.setup as { lines: { counts: number[] }[] }).lines[0].counts).toEqual([2, 3, 4]);
     expect((out.cards.setup as { counts: number[] }).counts).toEqual([2, 3, 4]);
     const two = setup([setupLine('Deal tiles.', { counts: [3, 2] })], [3, 2]);
-    expect((two.cards.setup as { lines: { counts: number[] }[] }).lines[0]!.counts).toEqual([2, 3]);
+    expect((two.cards.setup as { lines: { counts: number[] }[] }).lines[0].counts).toEqual([2, 3]);
   });
 });
 
@@ -236,7 +236,7 @@ describe('the teams and scoreboard cards', () => {
     expect(teams(null).cards.calculator).toMatchObject({ type: 'teams', turnSeconds: null });
     expect(teams(100000).cards.calculator).toMatchObject({ turnSeconds: 100000 });
     expect(teams(100001).missing).toEqual(['calculator']);
-    expect(teams(0).unsourced[0]!.reason).toBe('its turn is shorter than a second');
+    expect(teams(0).unsourced[0].reason).toBe('its turn is shorter than a second');
   });
 
   it('takes rounds up to 100000, and none', () => {
@@ -339,11 +339,11 @@ describe('a scoring rule’s counts', () => {
     (out.cards.scoring as { rules: { counts: number[] | null }[] }).rules;
 
   it('may be for one player or for thirty, and no fewer or more', () => {
-    expect(rulesOf(scoring([0, 1, 30, 31]))[0]!.counts).toEqual([1, 30]);
+    expect(rulesOf(scoring([0, 1, 30, 31]))[0].counts).toEqual([1, 30]);
   });
 
   it('are held to the setup card’s counts only when that card is drafted too', () => {
-    expect(rulesOf(scoring([2, 3]))[0]!.counts).toEqual([2, 3]);
-    expect(rulesOf(scoring([2, 3], ['setup', 'scoring']))[0]!.counts).toEqual([2]);
+    expect(rulesOf(scoring([2, 3]))[0].counts).toEqual([2, 3]);
+    expect(rulesOf(scoring([2, 3], ['setup', 'scoring']))[0].counts).toEqual([2]);
   });
 });

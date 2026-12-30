@@ -60,18 +60,18 @@ const fakes = (
 ): Fakes => ({
   art: {
     deadline: () => new AbortController().signal,
-    locate: vi.fn(async () => new URL('https://cf.geekdo-images.com/l/pic77.jpg')),
-    download: vi.fn(async () => new Uint8Array([9, 9])),
-    convert: vi.fn(async () => WEBP),
+    locate: vi.fn(() => Promise.resolve(new URL('https://cf.geekdo-images.com/l/pic77.jpg'))),
+    download: vi.fn(() => Promise.resolve(new Uint8Array([9, 9]))),
+    convert: vi.fn(() => Promise.resolve(WEBP)),
     put: vi.fn(async () => {}),
     ...over,
   },
-  files: { list: vi.fn(async () => []), del: vi.fn(async () => {}) },
-  covers: vi.fn(async () => covers),
+  files: { list: vi.fn(() => Promise.resolve([])), del: vi.fn(async () => {}) },
+  covers: vi.fn(() => Promise.resolve(covers)),
 });
 
 const deps = (f: Fakes | null, over: Partial<SuggestionsDeps> = {}): SuggestionsDeps => ({
-  db: async () => db.db,
+  db: () => Promise.resolve(db.db),
   mailer: null,
   baseUrl: () => 'https://games.example',
   now: () => 5000,
@@ -147,8 +147,10 @@ describe('addGame with a picked cover', () => {
     const controller = new AbortController();
     const f = fakes({
       deadline: () => controller.signal,
-      put: vi.fn(async () => {
+      put: vi.fn(() => {
         controller.abort();
+
+        return Promise.resolve();
       }),
     });
     const [status, message] = await refusal(addGame(deps(f), { game: 'Skull', name: 'Jess', details: DETAILS }));
@@ -257,8 +259,10 @@ describe('addGame with a picked cover', () => {
     const aborted = new AbortController();
     const f = fakes({
       deadline: () => aborted.signal,
-      put: vi.fn(async () => {
+      put: vi.fn(() => {
         aborted.abort();
+
+        return Promise.resolve();
       }),
     });
     expect((await refusal(add(f)))[0]).toBe(502);
@@ -270,8 +274,10 @@ describe('addGame with a picked cover', () => {
     const aborted = new AbortController();
     const f = fakes({
       deadline: () => aborted.signal,
-      put: vi.fn(async () => {
+      put: vi.fn(() => {
         aborted.abort();
+
+        return Promise.resolve();
       }),
     });
     expect((await refusal(add(f, PICK, { files: null })))[0]).toBe(502);
@@ -356,21 +362,23 @@ describe('editGame with a picked cover', () => {
 
   it('keeps the art as it is without a pick, even with a changed BoardGameGeek number or text', async () => {
     const f = fakes();
-    const lookupById = vi.fn(async () => ({
-      outcome: 'found' as const,
-      details: {
-        bggId: 453740,
-        name: 'Container',
-        min: 3,
-        max: 5,
-        mins: 90,
-        desc: 'Ports.',
-        kw: [],
-        categories: [],
-        mechanics: [],
-        section: 'strategy' as const,
-      },
-    }));
+    const lookupById = vi.fn(() =>
+      Promise.resolve({
+        outcome: 'found' as const,
+        details: {
+          bggId: 453740,
+          name: 'Container',
+          min: 3,
+          max: 5,
+          mins: 90,
+          desc: 'Ports.',
+          kw: [],
+          categories: [],
+          mechanics: [],
+          section: 'strategy' as const,
+        },
+      }),
+    );
     await edit(f, { bgg: '453740', desc: 'New text.' }, deps(f, { lookupById }));
     expect(await rowOf('seti')).toMatchObject({ artPath: OLD, artHash: 'aaaaaaaaaaaa', bggId: 453740 });
     expect(f.covers).not.toHaveBeenCalled();
@@ -379,21 +387,23 @@ describe('editGame with a picked cover', () => {
 
   it("checks a pick against the new entry's editions when the number changes in the same save", async () => {
     const f = fakes();
-    const lookupById = vi.fn(async () => ({
-      outcome: 'found' as const,
-      details: {
-        bggId: 453740,
-        name: 'Container',
-        min: 3,
-        max: 5,
-        mins: 90,
-        desc: '',
-        kw: [],
-        categories: [],
-        mechanics: [],
-        section: 'strategy' as const,
-      },
-    }));
+    const lookupById = vi.fn(() =>
+      Promise.resolve({
+        outcome: 'found' as const,
+        details: {
+          bggId: 453740,
+          name: 'Container',
+          min: 3,
+          max: 5,
+          mins: 90,
+          desc: '',
+          kw: [],
+          categories: [],
+          mechanics: [],
+          section: 'strategy' as const,
+        },
+      }),
+    );
     await edit(f, { bgg: '453740', art: PICK }, deps(f, { lookupById }));
     expect(f.covers).toHaveBeenCalledWith(453740, expect.any(AbortSignal));
   });

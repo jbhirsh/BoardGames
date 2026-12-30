@@ -186,7 +186,7 @@ async function grade(
     console.error(`Could not sign in to Claude (${signIn}): ${errorMessage(err)}`);
     return 1;
   }
-  const claude = plan ? planClient(plan.run, async () => api, plan.tally) : (api as Anthropic);
+  const claude = plan ? planClient(plan.run, () => Promise.resolve(api), plan.tally) : (api as Anthropic);
   const results: EntryResult[] = [];
   const used: TokenUsage = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
   const addUsage = (u: TokenUsage) => {

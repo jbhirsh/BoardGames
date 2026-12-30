@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { urlOf } from '../src/__tests__/helpers/urlOf';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -42,8 +43,8 @@ const status = (code: number) => new Response('', { status: code });
 /** A fetch answering each URL from `answers`, failing a test that asks for any other. */
 function fakeFetch(answers: Record<string, () => Response | Promise<Response>>) {
   return vi.fn<Fetch>((input) => {
-    const answer = answers[String(input)];
-    if (!answer) throw new Error(`unexpected fetch of ${String(input)}`);
+    const answer = answers[urlOf(input)];
+    if (!answer) throw new Error(`unexpected fetch of ${urlOf(input)}`);
     return Promise.resolve(answer());
   });
 }

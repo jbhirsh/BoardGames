@@ -58,7 +58,7 @@ describe('the example scenario', () => {
     const clip = example.clip;
 
     expect(await clip(page)).toEqual({ x: 0, y: 255, width: WIDTH, height: 365 });
-    expect(page.getByRole).toHaveBeenCalledWith('list', { name: 'Collection covers' });
+    expect(vi.spyOn(page, 'getByRole')).toHaveBeenCalledWith('list', { name: 'Collection covers' });
     // A row near the top is clipped from the page's top, never above it.
     expect(await clip(fakes({ x: 0, y: 20, width: WIDTH, height: 200 }).page)).toMatchObject({ y: 0 });
   });
@@ -91,10 +91,10 @@ describe('the example scenario', () => {
       ['press', 'Tab'],
       ['wait', 1500],
     ]);
-    expect(page.getByPlaceholder).toHaveBeenCalledWith('Search games...');
-    for (const move of [gif.glide, gif.click, gif.drag]) {
+    expect(vi.spyOn(page, 'getByPlaceholder')).toHaveBeenCalledWith('Search games...');
+    for (const move of [vi.spyOn(gif, 'glide'), vi.spyOn(gif, 'click'), vi.spyOn(gif, 'drag')]) {
       expect(vi.mocked(move).mock.calls.every(([on]) => on === page)).toBe(true);
     }
-    expect(gif.scroll).not.toHaveBeenCalled();
+    expect(vi.spyOn(gif, 'scroll')).not.toHaveBeenCalled();
   });
 });

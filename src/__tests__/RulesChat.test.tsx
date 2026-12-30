@@ -111,7 +111,7 @@ describe('RulesChat', () => {
   it('loads no picture an answer names, keeping its words', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse(['See ![the board](https://evil.example/x.png?q=1) now.'])),
+      vi.fn(() => Promise.resolve(streamResponse(['See ![the board](https://evil.example/x.png?q=1) now.']))),
     );
     setup();
     openPanel();
@@ -123,7 +123,7 @@ describe('RulesChat', () => {
 
   it('sends only the last HISTORY_SENT messages of a long conversation', async () => {
     let n = 0;
-    const fetchMock = vi.fn(async () => streamResponse([`Answer ${++n}.`]));
+    const fetchMock = vi.fn(() => Promise.resolve(streamResponse([`Answer ${++n}.`])));
     vi.stubGlobal('fetch', fetchMock);
     setup();
     openPanel();
@@ -142,7 +142,7 @@ describe('RulesChat', () => {
   it('reads a whole answer to a screen reader, once, without its markdown', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse(['**4** or more ', 'players.'])),
+      vi.fn(() => Promise.resolve(streamResponse(['**4** or more ', 'players.']))),
     );
     setup();
     openPanel();
@@ -159,7 +159,7 @@ describe('RulesChat', () => {
   it('keeps focus in the box while a question typed there is answered', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse(['4 or more players.'])),
+      vi.fn(() => Promise.resolve(streamResponse(['4 or more players.']))),
     );
     setup();
     openPanel();
@@ -198,7 +198,7 @@ describe('RulesChat', () => {
   });
 
   it('streams an answer into an assistant bubble', async () => {
-    const fetchMock = vi.fn(async () => streamResponse(['4 or more ', 'players.']));
+    const fetchMock = vi.fn(() => Promise.resolve(streamResponse(['4 or more ', 'players.'])));
     vi.stubGlobal('fetch', fetchMock);
     setup();
     openPanel();
@@ -214,7 +214,7 @@ describe('RulesChat', () => {
       }),
     );
     const posted = (fetchMock.mock.calls as unknown[][])[0][1] as RequestInit;
-    expect((JSON.parse(String(posted.body)) as { operationName: string }).operationName).toBe('AskRules');
+    expect((JSON.parse(posted.body as string) as { operationName: string }).operationName).toBe('AskRules');
     const body = sentBody(fetchMock, 0);
     expect(body).toEqual({ slug: 'cranium', message: 'How many players?', history: [] });
     await waitFor(() => expect(screen.getByPlaceholderText('Ask a question')).toBeEnabled());
@@ -229,22 +229,24 @@ describe('RulesChat', () => {
     let i = 0;
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        body: {
-          getReader: () => ({
-            read: async () => {
-              i++;
-              if (i === 1) return { done: false, value: new TextEncoder().encode(sse('Robber moves ')) };
-              if (i === 2) {
-                await rest;
-                return { done: false, value: new TextEncoder().encode(sse('(Catan p. 5).')) };
-              }
-              return { done: true, value: undefined };
-            },
-          }),
-        },
-      })),
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          body: {
+            getReader: () => ({
+              read: async () => {
+                i++;
+                if (i === 1) return { done: false, value: new TextEncoder().encode(sse('Robber moves ')) };
+                if (i === 2) {
+                  await rest;
+                  return { done: false, value: new TextEncoder().encode(sse('(Catan p. 5).')) };
+                }
+                return { done: true, value: undefined };
+              },
+            }),
+          },
+        }),
+      ),
     );
     render(
       <RulesChatProvider>
@@ -257,7 +259,7 @@ describe('RulesChat', () => {
     await screen.findByText(/Robber moves/);
     // Not while it is still coming in.
     expect(onAnswer).not.toHaveBeenCalled();
-    await act(async () => finish());
+    await act(() => Promise.resolve(finish()));
     await waitFor(() => expect(onAnswer).toHaveBeenCalledWith('Robber moves (Catan p. 5).', 'cities-and-knights'));
     // Once, however often the panel draws again.
     fireEvent.change(screen.getByPlaceholderText('Ask a question'), { target: { value: 'And then?' } });
@@ -268,7 +270,7 @@ describe('RulesChat', () => {
     const onAnswer = vi.fn();
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({ ok: false, status: 500 }) as Response),
+      vi.fn(() => Promise.resolve({ ok: false, status: 500 } as Response)),
     );
     render(
       <RulesChatProvider>
@@ -289,7 +291,7 @@ describe('RulesChat', () => {
     const cut = bytes.indexOf(0xe2) + 1; // one byte into the three-byte ♠
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse([bytes.slice(0, cut), bytes.slice(cut)])),
+      vi.fn(() => Promise.resolve(streamResponse([bytes.slice(0, cut), bytes.slice(cut)]))),
     );
     setup();
     openPanel();
@@ -303,7 +305,7 @@ describe('RulesChat', () => {
     const bytes = new TextEncoder().encode(sse('Spades ♠'));
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse([sse('Lead '), bytes.slice(0, -4)])),
+      vi.fn(() => Promise.resolve(streamResponse([sse('Lead '), bytes.slice(0, -4)]))),
     );
     setup();
     openPanel();
@@ -321,7 +323,7 @@ describe('RulesChat', () => {
     const bytes = new TextEncoder().encode(text);
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse([bytes.slice(0, 7), bytes.slice(7, 61), bytes.slice(61)])),
+      vi.fn(() => Promise.resolve(streamResponse([bytes.slice(0, 7), bytes.slice(7, 61), bytes.slice(61)]))),
     );
     setup();
     openPanel();
@@ -333,12 +335,14 @@ describe('RulesChat', () => {
   it('treats an error inside the stream as a fault of ours', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () =>
-        streamResponse([
-          new TextEncoder().encode(
-            `event: next\ndata: ${JSON.stringify({ errors: [{ message: 'boom', extensions: { code: 'X' } }] })}\n\n`,
-          ),
-        ]),
+      vi.fn(() =>
+        Promise.resolve(
+          streamResponse([
+            new TextEncoder().encode(
+              `event: next\ndata: ${JSON.stringify({ errors: [{ message: 'boom', extensions: { code: 'X' } }] })}\n\n`,
+            ),
+          ]),
+        ),
       ),
     );
     setup();
@@ -363,7 +367,7 @@ describe('RulesChat', () => {
   });
 
   it("names the rulebooks to read along with the game's own", async () => {
-    const fetchMock = vi.fn(async () => streamResponse(['ok']));
+    const fetchMock = vi.fn(() => Promise.resolve(streamResponse(['ok'])));
     vi.stubGlobal('fetch', fetchMock);
     setup(['cities-and-knights']);
     openPanel();
@@ -381,7 +385,7 @@ describe('RulesChat', () => {
   it('links the tabs an answer names, once the answer is in', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse(["That's in the 5 6 Player Extension."])),
+      vi.fn(() => Promise.resolve(streamResponse(["That's in the 5 6 Player Extension."]))),
     );
     const linksFor = vi.fn((answer: string) =>
       answer.includes('Extension') ? [{ label: '5–6 Player Extension', to: '/rules/catan/5-6-player-extension' }] : [],
@@ -406,7 +410,7 @@ describe('RulesChat', () => {
   it('opens a tab an answer names in place, with the state it is given', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse(["That's in the 5 6 Player Extension."])),
+      vi.fn(() => Promise.resolve(streamResponse(["That's in the 5 6 Player Extension."]))),
     );
     const router = renderRouted(
       <RulesChatProvider>
@@ -435,7 +439,7 @@ describe('RulesChat', () => {
   it("opens an answer's page citations in a tab of their own", async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse(['Roll two dice (p. 4).'])),
+      vi.fn(() => Promise.resolve(streamResponse(['Roll two dice (p. 4).']))),
     );
     const citeLinks = (answer: string) => answer.replace('(p. 4)', '([p. 4](/rules/catan.pdf#page=4))');
     render(
@@ -455,7 +459,9 @@ describe('RulesChat', () => {
   it("names a citation by its text and its rulebook, and leaves any other link's title alone", async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse(['Roll two dice (p. 4). See [the FAQ](https://example.com/faq "Our FAQ").'])),
+      vi.fn(() =>
+        Promise.resolve(streamResponse(['Roll two dice (p. 4). See [the FAQ](https://example.com/faq "Our FAQ").'])),
+      ),
     );
     const citeLinks = (answer: string) =>
       answer.replace('(p. 4)', '([p. 4](/rules/catan.pdf#page=4 "p. 4, Base game"))');
@@ -483,7 +489,7 @@ describe('RulesChat', () => {
   it('draws a page citation as a chip, with no parentheses round it', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse(['You win together (p. 4, 9). Then (p. 2).'])),
+      vi.fn(() => Promise.resolve(streamResponse(['You win together (p. 4, 9). Then (p. 2).']))),
     );
     const citeLinks = (answer: string) =>
       answer.replace('(p. 4, 9)', '([p. 4](/rules/catan.pdf#page=4), [p. 9](/rules/catan.pdf#page=9))');
@@ -514,7 +520,7 @@ describe('RulesChat', () => {
     ].join('\n\n');
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse(['ignored'])),
+      vi.fn(() => Promise.resolve(streamResponse(['ignored']))),
     );
     render(
       <RulesChatProvider>
@@ -574,7 +580,7 @@ describe('RulesChat', () => {
       stubMatchMedia(true);
       vi.stubGlobal(
         'fetch',
-        vi.fn(async () => streamResponse(['Roll (p. 4).'])),
+        vi.fn(() => Promise.resolve(streamResponse(['Roll (p. 4).']))),
       );
       render(
         <RulesChatProvider>
@@ -612,7 +618,7 @@ describe('RulesChat', () => {
     stubMatchMedia(false);
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse(['Roll (p. 4).'])),
+      vi.fn(() => Promise.resolve(streamResponse(['Roll (p. 4).']))),
     );
     render(
       <RulesChatProvider>
@@ -636,7 +642,9 @@ describe('RulesChat', () => {
   it('lets the page take a citation it can show in place, and leaves the rest to open the PDF', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse(['Roll (p. 4), trade (p. 9), see [the FAQ](https://example.com/faq).'])),
+      vi.fn(() =>
+        Promise.resolve(streamResponse(['Roll (p. 4), trade (p. 9), see [the FAQ](https://example.com/faq).'])),
+      ),
     );
     const citeLinks = (answer: string) => answer.replace(/\(p\. (\d)\)/g, '([p. $1](/rules/catan.pdf#page=$1))');
     const onCite = vi.fn((href: string) => href.endsWith('=4'));
@@ -674,8 +682,10 @@ describe('RulesChat', () => {
   it('hands over the words a citation closes from its own list item, formatting and all', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () =>
-        streamResponse(['Two things:\n\n- Roll **two** dice (p. 3).\n- On a 7, move the robber (p. 4).']),
+      vi.fn(() =>
+        Promise.resolve(
+          streamResponse(['Two things:\n\n- Roll **two** dice (p. 3).\n- On a 7, move the robber (p. 4).']),
+        ),
       ),
     );
     const citeLinks = (answer: string) => answer.replace(/\(p\. (\d)\)/g, '([p. $1](/rules/catan.pdf#page=$1))');
@@ -706,10 +716,10 @@ describe('RulesChat', () => {
     const replies = [['First (p. 1).'], ['Second ', '(p. 2).']];
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => {
+      vi.fn(() => {
         const chunks = replies.shift()!;
         let i = 0;
-        return {
+        return Promise.resolve({
           ok: true,
           body: {
             getReader: () => ({
@@ -725,7 +735,7 @@ describe('RulesChat', () => {
               },
             }),
           },
-        } as unknown as Response;
+        } as unknown as Response);
       }),
     );
     const citeLinks = vi.fn((answer: string, tab?: string) => answer.replace(/\((p\. \d)\)/, `([$1 on ${tab}](/x))`));
@@ -744,7 +754,7 @@ describe('RulesChat', () => {
     await screen.findByText(/Second/);
     // The tab changes while the second answer is still coming in.
     rerender(panel('knights'));
-    await act(async () => release());
+    await act(() => Promise.resolve(release()));
     expect(await screen.findByRole('link', { name: 'p. 2 on base' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'p. 1 on base' })).toBeInTheDocument();
     expect(linksFor).toHaveBeenLastCalledWith('Second (p. 2).', 'base');
@@ -754,7 +764,7 @@ describe('RulesChat', () => {
 
   it('offers starter questions until the first is asked, and asks the one tapped', async () => {
     frameAtOnce();
-    const fetchMock = vi.fn(async () => streamResponse(['Deal 7 each.']));
+    const fetchMock = vi.fn(() => Promise.resolve(streamResponse(['Deal 7 each.'])));
     vi.stubGlobal('fetch', fetchMock);
     render(
       <RulesChatProvider>
@@ -777,7 +787,7 @@ describe('RulesChat', () => {
   it('leaves a half-typed question in the box when a starter is tapped', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse(['Sure.'])),
+      vi.fn(() => Promise.resolve(streamResponse(['Sure.']))),
     );
     render(
       <RulesChatProvider>
@@ -801,7 +811,7 @@ describe('RulesChat', () => {
   it('shows the error bubble and reports to Sentry on a non-OK response', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({ ok: false, status: 500 }) as Response),
+      vi.fn(() => Promise.resolve({ ok: false, status: 500 } as Response)),
     );
     setup();
     openPanel();
@@ -818,7 +828,7 @@ describe('RulesChat', () => {
     // A 200 with no body to read: the code's fault, not the visitor's network.
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({ ok: true, body: null }) as unknown as Response),
+      vi.fn(() => Promise.resolve({ ok: true, body: null } as unknown as Response)),
     );
     setup();
     openPanel();
@@ -836,8 +846,8 @@ describe('RulesChat', () => {
     const boom = new Error('network down');
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => {
-        throw boom;
+      vi.fn(() => {
+        return Promise.reject(boom);
       }),
     );
     setup();
@@ -854,7 +864,7 @@ describe('RulesChat', () => {
   it('puts a failed question back in the box and retries it without repeating it', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce({ ok: false, status: 500 } as Response)
+      .mockResolvedValueOnce({ ok: false, status: 500 })
       .mockResolvedValueOnce(streamResponse(['Four to eight.']));
     vi.stubGlobal('fetch', fetchMock);
     setup();
@@ -879,7 +889,7 @@ describe('RulesChat', () => {
   it('says to wait on a rate limit, without reporting it as a fault', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({ ok: false, status: 429 }) as Response),
+      vi.fn(() => Promise.resolve({ ok: false, status: 429 } as Response)),
     );
     setup();
     openPanel();
@@ -894,7 +904,7 @@ describe('RulesChat', () => {
   it('says the assistant is resting for the day when the daily cap answers, by the box and not as an error', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => refusal(429, 'DAILY_LIMIT', 'Daily cap.')),
+      vi.fn(() => Promise.resolve(refusal(429, 'DAILY_LIMIT', 'Daily cap.'))),
     );
     setup();
     openPanel();
@@ -917,7 +927,7 @@ describe('RulesChat', () => {
   it('keeps the per-minute notice for a 429 whose code is not the daily cap', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => refusal(429, 'RATE_LIMITED', 'Too many requests. Please slow down.')),
+      vi.fn(() => Promise.resolve(refusal(429, 'RATE_LIMITED', 'Too many requests. Please slow down.'))),
     );
     setup();
     openPanel();
@@ -933,19 +943,18 @@ describe('RulesChat', () => {
     let calls = 0;
     vi.stubGlobal(
       'fetch',
-      vi.fn(
-        async () =>
-          ({
-            ok: true,
-            body: {
-              getReader: () => ({
-                read: () =>
-                  calls++ === 0
-                    ? Promise.resolve({ done: false, value: encoder.encode(sse('Partial ans')) })
-                    : Promise.reject(new Error('connection reset')),
-              }),
-            },
-          }) as unknown as Response,
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          body: {
+            getReader: () => ({
+              read: () =>
+                calls++ === 0
+                  ? Promise.resolve({ done: false, value: encoder.encode(sse('Partial ans')) })
+                  : Promise.reject(new Error('connection reset')),
+            }),
+          },
+        } as unknown as Response),
       ),
     );
     setup();
@@ -1000,27 +1009,26 @@ describe('RulesChat', () => {
       // Each chunk arrives 20s after the last: slow, but never 30s quiet.
       vi.stubGlobal(
         'fetch',
-        vi.fn(
-          async () =>
-            ({
-              ok: true,
-              body: {
-                getReader: () => ({
-                  read: () =>
-                    new Promise((resolve) => {
-                      setTimeout(
-                        () =>
-                          resolve(
-                            i < chunks.length
-                              ? { done: false, value: encoder.encode(sse(chunks[i++])) }
-                              : { done: true, value: undefined },
-                          ),
-                        20_000,
-                      );
-                    }),
-                }),
-              },
-            }) as unknown as Response,
+        vi.fn(() =>
+          Promise.resolve({
+            ok: true,
+            body: {
+              getReader: () => ({
+                read: () =>
+                  new Promise((resolve) => {
+                    setTimeout(
+                      () =>
+                        resolve(
+                          i < chunks.length
+                            ? { done: false, value: encoder.encode(sse(chunks[i++])) }
+                            : { done: true, value: undefined },
+                        ),
+                      20_000,
+                    );
+                  }),
+              }),
+            },
+          } as unknown as Response),
         ),
       );
       setup();
@@ -1041,7 +1049,7 @@ describe('RulesChat', () => {
     frameAtOnce();
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({ ok: false, status: 500 }) as Response),
+      vi.fn(() => Promise.resolve({ ok: false, status: 500 } as Response)),
     );
     setup();
     openPanel();
@@ -1053,7 +1061,7 @@ describe('RulesChat', () => {
   it('hands focus back to the box after a failure', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({ ok: false, status: 500 }) as Response),
+      vi.fn(() => Promise.resolve({ ok: false, status: 500 } as Response)),
     );
     setup();
     openPanel();
@@ -1097,7 +1105,7 @@ describe('RulesChat', () => {
     send('How many players?');
     // Someone moves on (a citation they tapped puts focus on its page).
     screen.getByRole('button', { name: 'Elsewhere' }).focus();
-    await act(async () => fail());
+    await act(() => Promise.resolve(fail()));
     await screen.findByRole('alert');
     await runFrames();
     expect(screen.getByRole('button', { name: 'Elsewhere' })).toHaveFocus();
@@ -1106,7 +1114,7 @@ describe('RulesChat', () => {
     send('How many players?');
     screen.getByRole('button', { name: 'Elsewhere' }).blur();
     expect(document.activeElement).toBe(document.body);
-    await act(async () => fail());
+    await act(() => Promise.resolve(fail()));
     await runFrames();
     expect(screen.getByPlaceholderText('Ask a question')).toHaveFocus();
     expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
@@ -1115,7 +1123,7 @@ describe('RulesChat', () => {
     screen.getByPlaceholderText('Ask a question').focus();
     focus.mockClear();
     send('How many players?');
-    await act(async () => fail());
+    await act(() => Promise.resolve(fail()));
     await runFrames();
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     focus.mockRestore();
@@ -1250,7 +1258,7 @@ describe("RulesChat when the assistant can't answer", () => {
   it('keeps pointing to the rulebook at the cap while the page asks whether it is saved', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => refusal(429, 'DAILY_LIMIT')),
+      vi.fn(() => Promise.resolve(refusal(429, 'DAILY_LIMIT'))),
     );
     withStarters({ rulebookSaved: 'asking' });
     fireEvent.click(screen.getByRole('button', { name: 'How do you win?' }));
@@ -1397,7 +1405,7 @@ describe("RulesChat when the assistant can't answer", () => {
   it("keeps the cap's notice when the browser comes back online", async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => refusal(429, 'DAILY_LIMIT')),
+      vi.fn(() => Promise.resolve(refusal(429, 'DAILY_LIMIT'))),
     );
     setup();
     openPanel();
@@ -1410,12 +1418,11 @@ describe("RulesChat when the assistant can't answer", () => {
   it('counts a stream cut off before any of the answer came as no network', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(
-        async () =>
-          ({
-            ok: true,
-            body: { getReader: () => ({ read: () => Promise.reject(new TypeError('network error')) }) },
-          }) as unknown as Response,
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          body: { getReader: () => ({ read: () => Promise.reject(new TypeError('network error')) }) },
+        } as unknown as Response),
       ),
     );
     setup();
@@ -1432,19 +1439,18 @@ describe("RulesChat when the assistant can't answer", () => {
     let calls = 0;
     vi.stubGlobal(
       'fetch',
-      vi.fn(
-        async () =>
-          ({
-            ok: true,
-            body: {
-              getReader: () => ({
-                read: () =>
-                  calls++ === 0
-                    ? Promise.resolve({ done: false, value: encoder.encode(sse('Seven')) })
-                    : Promise.reject(new TypeError('network error')),
-              }),
-            },
-          }) as unknown as Response,
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          body: {
+            getReader: () => ({
+              read: () =>
+                calls++ === 0
+                  ? Promise.resolve({ done: false, value: encoder.encode(sse('Seven')) })
+                  : Promise.reject(new TypeError('network error')),
+            }),
+          },
+        } as unknown as Response),
       ),
     );
     setup();
@@ -1470,7 +1476,7 @@ describe("RulesChat when the assistant can't answer", () => {
     openPanel();
     send('How many cards?');
     goOnline(false);
-    await act(async () => fail());
+    await act(() => Promise.resolve(fail()));
 
     expect(statusRegion()).toHaveTextContent(OFFLINE);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -1481,7 +1487,7 @@ describe("RulesChat when the assistant can't answer", () => {
   it("turns off an error's Retry while offline, and says why", async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({ ok: false, status: 500 }) as Response),
+      vi.fn(() => Promise.resolve({ ok: false, status: 500 } as Response)),
     );
     setup();
     openPanel();
@@ -1503,7 +1509,7 @@ describe("RulesChat when the assistant can't answer", () => {
     withStarters({ rulebookFailed: true });
     expect(statusRegion()).toHaveTextContent(new RegExp(`^${OFFLINE}$`));
   });
-  it('hands focus to the box without scrolling, and touches no focus it need not', async () => {
+  it('hands focus to the box without scrolling, and touches no focus it need not', () => {
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');
     withStarters();
     const box = screen.getByPlaceholderText('Ask a question');
@@ -1612,7 +1618,7 @@ describe('RulesChat: what each condition guards', () => {
   it('puts the visitor’s bubble on the right in blue and the assistant’s on the left in grey', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse(['Seven.'])),
+      vi.fn(() => Promise.resolve(streamResponse(['Seven.']))),
     );
     setup();
     openPanel();
@@ -1633,7 +1639,7 @@ describe('RulesChat: what each condition guards', () => {
   it('leaves a link’s title alone when the page says nothing of citations', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse(['See [the FAQ](https://example.com/faq "Our FAQ").'])),
+      vi.fn(() => Promise.resolve(streamResponse(['See [the FAQ](https://example.com/faq "Our FAQ").']))),
     );
     setup();
     openPanel();
@@ -1646,7 +1652,7 @@ describe('RulesChat: what each condition guards', () => {
   it('hands over a citation’s clause from the start of its paragraph, whatever it sits in', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse(['Roll **two dice ([p. 3](/rules/catan.pdf#page=3))** and go.'])),
+      vi.fn(() => Promise.resolve(streamResponse(['Roll **two dice ([p. 3](/rules/catan.pdf#page=3))** and go.']))),
     );
     const onCite = vi.fn(() => true);
     render(
@@ -1665,7 +1671,7 @@ describe('RulesChat: what each condition guards', () => {
     async function answerText(answer: string) {
       vi.stubGlobal(
         'fetch',
-        vi.fn(async () => streamResponse([answer])),
+        vi.fn(() => Promise.resolve(streamResponse([answer]))),
       );
       const citeLinks = (text: string) => text.replace(/\(p\. (\d)\)/g, '([p. $1](/rules/catan.pdf#page=$1))');
       render(
@@ -1687,7 +1693,7 @@ describe('RulesChat: what each condition guards', () => {
 
     it('drops the full stop closing a sentence, also at the very end of the answer, and only a full stop', async () => {
       const bubble = await answerText('Roll the dice (p. 3). Then trade, (p. 4), and build (p. 5).');
-      expect(bubble.textContent!.replace(/p\. \d/g, '')).not.toContain('.');
+      expect(bubble.textContent.replace(/p\. \d/g, '')).not.toContain('.');
     });
 
     it('keeps a comma or a decimal point after the chips', async () => {
@@ -1706,7 +1712,7 @@ describe('RulesChat: what each condition guards', () => {
   it('reads a citation’s clause across a line break the answer made', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse(['Roll the dice  \nthen move (p. 3).'])),
+      vi.fn(() => Promise.resolve(streamResponse(['Roll the dice  \nthen move (p. 3).']))),
     );
     const citeLinks = (text: string) => text.replace(/\(p\. (\d)\)/g, '([p. $1](/rules/catan.pdf#page=$1))');
     const onCite = vi.fn(() => true);
@@ -1751,12 +1757,12 @@ describe('RulesChat: what each condition guards', () => {
     openPanel();
     send('How many?');
     view.rerender(panel('expansion'));
-    await act(async () => release());
+    await act(() => Promise.resolve(release()));
     await waitFor(() => expect(onAnswer).toHaveBeenCalledWith('Seven.', 'base'));
     expect(onAnswer).toHaveBeenCalledTimes(1);
   });
 
-  it('asks nothing of an empty box, spaces, or while a question is out, and takes the form’s own submit', async () => {
+  it('asks nothing of an empty box, spaces, or while a question is out, and takes the form’s own submit', () => {
     const fetchMock = vi.fn(() => new Promise<Response>(() => {}));
     vi.stubGlobal('fetch', fetchMock);
     setup();
@@ -1772,7 +1778,7 @@ describe('RulesChat: what each condition guards', () => {
     fireEvent.change(box(), { target: { value: '  How many?  ' } });
     fireEvent.submit(form);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(sentBody(fetchMock as never, 0).message).toBe('How many?');
+    expect(sentBody(fetchMock, 0).message).toBe('How many?');
     expect(box()).toHaveValue('');
 
     // A second while the first is out is not sent.
@@ -1785,7 +1791,7 @@ describe('RulesChat: what each condition guards', () => {
   it('retries the question as trimmed, and only when there is one', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce({ ok: false, status: 500 } as Response)
+      .mockResolvedValueOnce({ ok: false, status: 500 })
       .mockResolvedValueOnce(streamResponse(['Seven.']));
     vi.stubGlobal('fetch', fetchMock);
     setup();
@@ -1804,7 +1810,7 @@ describe('RulesChat: what each condition guards', () => {
     const empty = new TextEncoder().encode('event: next\ndata: {"data":null}\n\n');
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse([empty, 'Seven.'])),
+      vi.fn(() => Promise.resolve(streamResponse([empty, 'Seven.']))),
     );
     setup();
     openPanel();
@@ -1855,24 +1861,26 @@ describe('RulesChat: what each condition guards', () => {
       send('Two?');
       expect(await screen.findByText('Thinking...')).toBeInTheDocument();
       expect(linkIn('First.')).not.toBeNull();
-      await act(async () => open());
+      await act(() => Promise.resolve(open()));
       await waitFor(() => expect(stream).toBeDefined());
-      await act(async () => stream!.chunk('Second, in part'));
+      await act(() => Promise.resolve(stream!.chunk('Second, in part')));
       await screen.findByText('Second, in part');
       expect(screen.queryByText('Thinking...')).not.toBeInTheDocument();
       expect(linkIn('Second, in part')).toBeNull();
       expect(linkIn('First.')).not.toBeNull();
       expect(linkIn('Two?')).toBeNull();
 
-      await act(async () => {
+      await act(() => {
         stream!.chunk(' and whole.');
         stream!.end();
+
+        return Promise.resolve();
       });
       await waitFor(() => expect(linkIn('Second, in part and whole.')).not.toBeNull());
     });
   });
 
-  it('keeps the box and its form’s edge as the notice leaves them', async () => {
+  it('keeps the box and its form’s edge as the notice leaves them', () => {
     const form = () => box().closest('form')!;
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
     const panel = (saved: boolean | 'asking') => (
@@ -1913,7 +1921,7 @@ describe('RulesChat: what each condition guards', () => {
         'fetch',
         vi
           .fn()
-          .mockResolvedValueOnce({ ok: false, status: 500 } as Response)
+          .mockResolvedValueOnce({ ok: false, status: 500 })
           .mockResolvedValueOnce(streamResponse(['Seven.']))
           .mockResolvedValueOnce(refusal(429, 'DAILY_LIMIT'))
           .mockResolvedValueOnce(streamResponse(['Eight.'])),
@@ -1950,10 +1958,10 @@ describe('RulesChat: what each condition guards', () => {
       let signal: AbortSignal | undefined;
       vi.stubGlobal(
         'fetch',
-        vi.fn(async (_url: string, init: RequestInit) => {
+        vi.fn((_url: string, init: RequestInit) => {
           signal = init.signal!;
           stream = liveStream(signal);
-          return stream.response;
+          return Promise.resolve(stream.response);
         }),
       );
       setup();
@@ -1964,18 +1972,20 @@ describe('RulesChat: what each condition guards', () => {
           await vi.advanceTimersByTimeAsync(ms);
         });
       await pass(0);
-      await act(async () => stream!.chunk('One, '));
+      await act(() => Promise.resolve(stream!.chunk('One, ')));
       await pass(20_000);
-      await act(async () => stream!.chunk('two, '));
+      await act(() => Promise.resolve(stream!.chunk('two, ')));
       await pass(20_000);
       // Forty seconds in, but only twenty quiet.
       expect(signal!.aborted).toBe(false);
       await pass(9_000);
       expect(signal!.aborted).toBe(false);
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-      await act(async () => {
+      await act(() => {
         stream!.chunk('three.');
         stream!.end();
+
+        return Promise.resolve();
       });
       await pass(0);
       expect(screen.getByText('One, two, three.')).toBeInTheDocument();
@@ -1990,9 +2000,9 @@ describe('RulesChat: what each condition guards', () => {
       let stream: ReturnType<typeof liveStream> | undefined;
       vi.stubGlobal(
         'fetch',
-        vi.fn(async (_url: string, init: RequestInit) => {
+        vi.fn((_url: string, init: RequestInit) => {
           stream = liveStream(init.signal!);
-          return stream.response;
+          return Promise.resolve(stream.response);
         }),
       );
       setup();
@@ -2001,7 +2011,7 @@ describe('RulesChat: what each condition guards', () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(0);
       });
-      await act(async () => stream!.chunk('One, '));
+      await act(() => Promise.resolve(stream!.chunk('One, ')));
       await act(async () => {
         await vi.advanceTimersByTimeAsync(49_999);
       });
@@ -2019,7 +2029,7 @@ describe('RulesChat: what each condition guards', () => {
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => asked.push(cb));
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({ ok: false, status: 500 }) as Response),
+      vi.fn(() => Promise.resolve({ ok: false, status: 500 } as Response)),
     );
     render(
       <>
@@ -2044,9 +2054,9 @@ describe('RulesChat: what each condition guards', () => {
     let signal: AbortSignal | undefined;
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (_url: string, init: RequestInit) => {
+      vi.fn((_url: string, init: RequestInit) => {
         signal = init.signal!;
-        return streamResponse(['Seven.']);
+        return Promise.resolve(streamResponse(['Seven.']));
       }),
     );
     const { unmount } = render(
@@ -2083,7 +2093,7 @@ describe('RulesChat: what each condition guards', () => {
     vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(480);
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => streamResponse(['Seven.'])),
+      vi.fn(() => Promise.resolve(streamResponse(['Seven.']))),
     );
     setup();
     openPanel();

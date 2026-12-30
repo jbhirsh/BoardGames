@@ -235,7 +235,7 @@ describe('the review sheet', () => {
     fireEvent.change(facts.getByLabelText('Starting team'), { target: { value: 'Red starts.' } });
     fireEvent.click(save);
     await waitForHook(() => expect(api.saveCard).toHaveBeenCalled());
-    expect(JSON.parse(api.saveCard.mock.calls[0]![2] as string)).toEqual({
+    expect(JSON.parse(api.saveCard.mock.calls[0][2] as string)).toEqual({
       ...SETUP,
       starter: { text: 'Me.', sources: [] },
       teams: true,

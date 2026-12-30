@@ -232,7 +232,7 @@ describe('RulesPage, a game with versions', () => {
     expect(within(header).queryByText('3–6')).toBeNull();
   });
 
-  it('pages between versions in place, keeping the way back, with the pager', async () => {
+  it('pages between versions in place, keeping the way back, with the pager', () => {
     const { router } = renderRules({ pathname: '/rules/catan', state: FROM_LIST });
     const dots = within(screen.getByRole('group', { name: 'Versions' }));
     fireEvent.click(dots.getByRole('button', { name: 'Cities & Knights' }));
@@ -257,13 +257,13 @@ describe('RulesPage, a game with versions', () => {
 });
 
 describe('RulesPage, a game on box after box', () => {
-  it('names each page of the header pager, and turns in place with the way back kept', async () => {
+  it('names each page of the header pager, and turns in place with the way back kept', () => {
     const { router } = renderRules({ pathname: '/rules/hogwarts-battle', state: FROM_LIST });
     const dots = within(screen.getByRole('group', { name: 'Versions' })).getAllByRole('button');
     const labels = dots.map((d) => d.getAttribute('aria-label'));
     expect(labels[0]).toBe('Hogwarts Battle');
     expect(labels[1]).not.toBe('Hogwarts Battle');
-    fireEvent.click(dots[1]!);
+    fireEvent.click(dots[1]);
     expect(router.state.historyAction).toBe('REPLACE');
     expect(stateOf(router.state.location)).toEqual(FROM_LIST);
     expect(router.state.location.pathname).not.toBe('/rules/hogwarts-battle');
@@ -273,7 +273,7 @@ describe('RulesPage, a game on box after box', () => {
     const { router } = renderRules({ pathname: '/rules/hogwarts-battle', state: FROM_LIST });
     openSetup();
     const games = within(screen.getByRole('group', { name: 'Which game are you playing?' }));
-    fireEvent.click(games.getAllByRole('button')[3]!);
+    fireEvent.click(games.getAllByRole('button')[3]);
     expect(router.state.historyAction).toBe('REPLACE');
     expect(router.state.location.pathname).toBe('/rules/hogwarts-battle/game-4');
     expect(stateOf(router.state.location)).toEqual(FROM_LIST);
@@ -425,7 +425,7 @@ describe('RulesPage, the way back kept across a version', () => {
 describe('RulesPage, the rules chat names what it is reading', () => {
   const greeting = (url: string) => {
     renderRules(url);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Ask AI' })[0]!);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ask AI' })[0]);
     return screen.getByText(/^Hi! Ask me anything about the rules for /).textContent;
   };
 

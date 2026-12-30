@@ -64,14 +64,14 @@ describe('realSearch', () => {
     return { create, client: { messages: { create } } as never };
   };
   type Call = { tools: { name: string; blocked_domains?: string[] }[]; messages: unknown[] };
-  const callOf = (create: { mock: { calls: unknown[][] } }, n: number) => create.mock.calls[n]![0] as Call;
+  const callOf = (create: { mock: { calls: unknown[][] } }, n: number) => create.mock.calls[n][0] as Call;
   const wanted = { name: 'Azul', bggId: 230802, players: '2 to 4', description: 'Tiles.' };
 
   it('answers what the report tool was given', async () => {
     const { create, client } = clientOf(reply([report_tool], 'tool_use'));
     expect(await realSearch(client, sources)(wanted)).toEqual(report);
     expect(callOf(create, 0).tools.map((t) => t.name)).toEqual(['web_search', 'web_fetch', 'report_candidates']);
-    expect(callOf(create, 0).tools[0]!.blocked_domains).toEqual(['blocked.test']);
+    expect(callOf(create, 0).tools[0].blocked_domains).toEqual(['blocked.test']);
   });
 
   it('gives every turn the one signal that ends the whole search', async () => {
@@ -99,7 +99,7 @@ describe('realSearch', () => {
 
 describe('fetchPdf', () => {
   const answer = (init: ResponseInit = {}, body: Uint8Array | null = PDF) =>
-    vi.fn(async () => new Response(body, { status: 200, ...init })) as unknown as typeof fetch;
+    vi.fn(() => Promise.resolve(new Response(body, { status: 200, ...init }))) as unknown as typeof fetch;
   const URL_ = 'https://93.184.216.34/rules.pdf';
 
   it('fetches a PDF over https, within the cap', async () => {
@@ -128,10 +128,10 @@ describe('the blind eval', () => {
       await dev.db.insert(rulebookText).values({ key: 'catan', text });
       const out = join(folder(), 'results.json');
       const deps = {
-        search: async () => report,
-        fetchPdf: async () => PDF,
-        textOf: async () => text,
-        sameGame: async () => true,
+        search: () => Promise.resolve(report),
+        fetchPdf: () => Promise.resolve(PDF),
+        textOf: () => Promise.resolve(text),
+        sameGame: () => Promise.resolve(true),
       };
       await main({ DEV_DB_PATH: dev.path }, ['--limit', '1'], deps, out);
       const results = JSON.parse(readFileSync(out, 'utf8')) as { results: { id: string; outcome: string }[] };
@@ -147,7 +147,7 @@ describe('the blind eval', () => {
     const failing = rank(
       {
         candidates: [
-          { ...report.candidates[0]!, edition: { ok: false, note: 'older' }, english: { ok: false, note: 'French' } },
+          { ...report.candidates[0], edition: { ok: false, note: 'older' }, english: { ok: false, note: 'French' } },
         ],
       },
       sources,

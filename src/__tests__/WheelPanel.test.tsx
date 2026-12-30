@@ -40,19 +40,19 @@ describe('the wheel drawn at rest', () => {
       const [x1, y1] = at((i + 1) * 90, 150);
       const n = numbers(p.getAttribute('d')!);
       expect(n.slice(0, 2)).toEqual([170, 170]);
-      expect(n[2]).toBeCloseTo(x0!, 6);
-      expect(n[3]).toBeCloseTo(y0!, 6);
+      expect(n[2]).toBeCloseTo(x0, 6);
+      expect(n[3]).toBeCloseTo(y0, 6);
       expect(n.slice(4, 8)).toEqual([150, 150, 0, 0]);
       expect(n[8]).toBe(1);
-      expect(n[9]).toBeCloseTo(x1!, 6);
-      expect(n[10]).toBeCloseTo(y1!, 6);
+      expect(n[9]).toBeCloseTo(x1, 6);
+      expect(n[10]).toBeCloseTo(y1, 6);
       expect(p).toHaveClass(`fill-team-${(i % 6) + 1}`, 'stroke-surface');
     });
     labels(container).forEach((t, i) => {
       const [tx, ty] = at((i + 0.5) * 90, 150 * 0.6);
       expect(t).toHaveTextContent(String(i + 1));
-      expect(Number(t.getAttribute('x'))).toBeCloseTo(tx!, 6);
-      expect(Number(t.getAttribute('y'))).toBeCloseTo(ty! + 10.8, 6);
+      expect(Number(t.getAttribute('x'))).toBeCloseTo(tx, 6);
+      expect(Number(t.getAttribute('y'))).toBeCloseTo(ty + 10.8, 6);
       expect(t.getAttribute('font-size')).toBe('30');
       expect(t).toHaveClass(i === 0 ? 'fill-team-1-ink' : 'fill-black');
     });
@@ -77,7 +77,7 @@ describe('the wheel drawn at rest', () => {
   it('sets the arc flag only for a slice bigger than half the wheel', () => {
     const flag = (players: number) => {
       const { container, unmount } = render(<WheelPanel players={players} teams={0} sound random={() => 0} />);
-      const f = numbers(slices(container)[0]!.getAttribute('d')!)[7];
+      const f = numbers(slices(container)[0].getAttribute('d')!)[7];
       unmount();
       return f;
     };
@@ -89,9 +89,9 @@ describe('the wheel drawn at rest', () => {
   it('makes the numbers smaller for more than 12 players, and not at 12', () => {
     const size = (players: number) => {
       const { container, unmount } = render(<WheelPanel players={players} teams={0} sound random={() => 0} />);
-      const t = labels(container)[0]!;
+      const t = labels(container)[0];
       const [, ty] = at(0.5 * (360 / players), 150 * 0.6);
-      const out = [t.getAttribute('font-size'), Math.round(Number(t.getAttribute('y')) - ty!)];
+      const out = [t.getAttribute('font-size'), Math.round(Number(t.getAttribute('y')) - ty)];
       unmount();
       return out;
     };

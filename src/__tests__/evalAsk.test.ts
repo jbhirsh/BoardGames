@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { streamOf } from './helpers/stream';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import { firstRulebookHeader, NoRulesText, otherRulebooksNote, rulebookHeader } from '../../api/_lib/rulesAssistant.ts';
@@ -20,9 +21,7 @@ const client = {
       return {
         withResponse: () => (play instanceof Error ? Promise.reject(play) : Promise.resolve({})),
         abort: () => {},
-        async *[Symbol.asyncIterator]() {
-          if (!(play instanceof Error)) yield* play;
-        },
+        [Symbol.asyncIterator]: () => streamOf(...(play instanceof Error ? [] : play)),
       };
     },
   },

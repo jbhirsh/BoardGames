@@ -96,7 +96,7 @@ describe('the poll page', () => {
     answers();
     renderPage({ collection: WEIGHED_GAMES });
     await screen.findByRole('heading', { level: 1, name: 'Friday night' });
-    const label = difficultyOf(WEIGHED_GAMES.find((g) => g.slug === first.slug)!)!.split(' · ')[0]!;
+    const label = difficultyOf(WEIGHED_GAMES.find((g) => g.slug === first.slug)!)!.split(' · ')[0];
     expect(within(card(first.name)).getByText(`Difficulty: ${label}`)).toBeInTheDocument();
   });
 
@@ -461,7 +461,7 @@ describe('adding a game', () => {
         addPollGame: poll({
           addedGames: [
             {
-              key: `bgg:${bggId}`,
+              key: `bgg:${String(bggId)}`,
               name: 'Wingspan',
               players: '1–5',
               dur: '',
@@ -505,10 +505,10 @@ describe('adding a game', () => {
     fireEvent.change(within(sheet).getByLabelText('Search'), { target: { value: 'wing' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Search' }));
     const rows = await within(sheet).findAllByRole('listitem');
-    const described = within(rows[0]!).getByText('Birds.');
+    const described = within(rows[0]).getByText('Birds.');
     expect(described.tagName).toBe('P');
     expect(described).not.toHaveClass('line-clamp-2');
-    expect(rows[1]!.querySelector('p')).toBeNull();
+    expect(rows[1].querySelector('p')).toBeNull();
   });
 
   it('does not search as they type, says when BoardGameGeek has nothing or is unavailable, and wants a name first', async () => {

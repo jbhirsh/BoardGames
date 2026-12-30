@@ -68,7 +68,7 @@ describe('the score-who-won scenario', () => {
     await handle()(route('Session'));
     expect(sent).toEqual([{ data: GAMES_WHO_WON }, 'fallback']);
     await whoWon.ready(page);
-    expect(gif.hold).not.toHaveBeenCalled();
+    expect(vi.spyOn(gif, 'hold')).not.toHaveBeenCalled();
   });
 
   it('names a winner for two rounds, then ends the game', async () => {

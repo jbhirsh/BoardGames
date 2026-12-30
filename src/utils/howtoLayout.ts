@@ -41,15 +41,15 @@ const cellsOf = (row: string) => row.split('|').map((c) => c.trim());
 
 function blockOf(lines: readonly string[]): HowtoBlock {
   const steps = lines.map((l) => STEP.exec(l)?.[1]);
-  if (steps.every((s) => s !== undefined)) return { kind: 'steps', items: steps as string[] };
+  if (steps.every((s) => s !== undefined)) return { kind: 'steps', items: steps };
   const items = lines.map((l) => ITEM.exec(l)?.[1]);
   if (items.every((s) => s !== undefined)) {
-    const rows = (items as string[]).map(labelOf);
-    return rows.every((r) => r !== null) ? { kind: 'labels', rows } : { kind: 'bullets', items: items as string[] };
+    const rows = items.map(labelOf);
+    return rows.every((r) => r !== null) ? { kind: 'labels', rows } : { kind: 'bullets', items: items };
   }
   const rows = lines.map((l) => ROW.exec(l)?.[1]);
   if (rows.every((r) => r !== undefined)) {
-    const [head, ...body] = (rows as string[]).map(cellsOf);
+    const [head, ...body] = rows.map(cellsOf);
     // A table has a row under its headings, each with as many cells.
     if (body.length > 0 && body.every((r) => r.length === must(head).length))
       return { kind: 'table', head: must(head), rows: body };

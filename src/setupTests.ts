@@ -12,7 +12,7 @@ globalThis.ResizeObserver = class ResizeObserver {
   observe() {}
   unobserve() {}
   disconnect() {}
-} as unknown as typeof ResizeObserver;
+};
 
 // IntersectionObserver is not available in jsdom either; tests that need
 // its callbacks stub their own.
@@ -27,7 +27,7 @@ globalThis.IntersectionObserver = class IntersectionObserver {
 
 // jsdom's scrollTo only logs "Not implemented" (~90 times a run); mock it, except in Node files
 // without window.
-if (typeof window !== 'undefined') window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+if (typeof window !== 'undefined') window.scrollTo = vi.fn();
 
 // jsdom has no FontFaceSet: a component listening for the fonts to load gets an inert one.
 if (typeof document !== 'undefined')

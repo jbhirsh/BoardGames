@@ -7,7 +7,7 @@ import { BLOCKS, token } from './themeTokens';
 const lum = (hex: string) => {
   const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   const [r, g, b] = [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16) / 255));
-  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 /** The band's top color: the edge's complement over white or surface, as browsers mix. */
 const mixed = (edge: string, theme: 'light' | 'dark') => {
@@ -28,7 +28,7 @@ const mixed = (edge: string, theme: 'light' | 'dark') => {
 };
 const ratio = (a: string, b: string) => {
   const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
-  return (hi! + 0.05) / (lo! + 0.05);
+  return (hi + 0.05) / (lo + 0.05);
 };
 
 describe('TintedHeader ink', () => {
@@ -46,7 +46,7 @@ describe('TintedHeader ink', () => {
           for (const b of steps) {
             const edge = '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
             for (const key of ['--color-text', '--color-text2', '--color-text3', '--color-blue', '--color-blue2'])
-              expect(ratio(ink[key]!, mixed(edge, theme)), `${key} on ${edge}`).toBeGreaterThanOrEqual(4.5);
+              expect(ratio(ink[key], mixed(edge, theme)), `${key} on ${edge}`).toBeGreaterThanOrEqual(4.5);
           }
     });
 });

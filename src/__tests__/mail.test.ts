@@ -13,7 +13,7 @@ const ENV = [
 
 describe('mail helpers', () => {
   afterEach(() => {
-    for (const k of ENV) delete process.env[k];
+    for (const k of ENV) Reflect.deleteProperty(process.env, k);
     vi.restoreAllMocks();
   });
 
@@ -29,7 +29,7 @@ describe('mail helpers', () => {
   it('posts to Resend with the configured sender and fails on a non-2xx', async () => {
     process.env.RESEND_API_KEY = 're_test';
     process.env.SUGGESTIONS_TO = 'jess@example.com';
-    const fetchLike = vi.fn(async () => ({ ok: true, status: 200 }) as Response);
+    const fetchLike = vi.fn(() => Promise.resolve({ ok: true, status: 200 } as Response));
     await resendMailer(fetchLike)!.send({ subject: 'Hi', html: '<b>x</b>' });
     expect(fetchLike).toHaveBeenCalledWith(
       'https://api.resend.com/emails',
@@ -46,7 +46,7 @@ describe('mail helpers', () => {
     );
 
     process.env.SUGGESTIONS_FROM = 'Me <me@example.com>';
-    const failing = vi.fn(async () => ({ ok: false, status: 422 }) as Response);
+    const failing = vi.fn(() => Promise.resolve({ ok: false, status: 422 } as Response));
     await expect(resendMailer(failing)!.send({ subject: 'Hi', html: '' })).rejects.toThrow('Resend responded 422');
     expect(
       (JSON.parse((failing.mock.calls[0] as unknown as [string, RequestInit])[1].body as string) as { from: string })
@@ -60,12 +60,12 @@ describe('mail helpers', () => {
     const hanging = vi.fn(
       (_url: string | URL | Request, init?: RequestInit) =>
         new Promise<Response>((_resolve, reject) => {
-          init?.signal?.addEventListener('abort', () => reject(abortReason(init.signal)));
+          init?.signal?.addEventListener('abort', () => reject(abortReason(init.signal) as Error));
         }),
     );
     await expect(resendMailer(hanging, 10)!.send({ subject: 'Hi', html: '' })).rejects.toThrow(/timed out|abort/i);
     // The default send carries a deadline too.
-    const fetchLike = vi.fn(async () => ({ ok: true, status: 200 }) as Response);
+    const fetchLike = vi.fn(() => Promise.resolve({ ok: true, status: 200 } as Response));
     await resendMailer(fetchLike)!.send({ subject: 'Hi', html: '' });
     expect((fetchLike.mock.calls[0] as unknown as [string, RequestInit])[1].signal).toBeInstanceOf(AbortSignal);
   });

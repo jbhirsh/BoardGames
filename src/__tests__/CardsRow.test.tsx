@@ -448,8 +448,10 @@ describe('what the row and review say of the parts', () => {
     ).toEqual([]);
   });
   it('summarises each calculator type', () => {
-    expect(partSummary('calculator', JSON.parse(CUSTOM))).toBe('Needs a custom calculator');
-    expect(partSummary('calculator', JSON.parse(BOARD))).toBe('Scoreboard');
+    expect(partSummary('calculator', JSON.parse(CUSTOM) as Parameters<typeof partSummary>[1])).toBe(
+      'Needs a custom calculator',
+    );
+    expect(partSummary('calculator', JSON.parse(BOARD) as Parameters<typeof partSummary>[1])).toBe('Scoreboard');
   });
 });
 
@@ -483,7 +485,7 @@ const drafts3 = [
 
 describe('reading the cards', () => {
   it('says Reading while it reads, and Not drafted once the read is refused', async () => {
-    const gate = deferred<void>();
+    const gate = deferred<undefined>();
     stubGraphql({
       GameCards: async () => {
         await gate.promise;
@@ -492,14 +494,14 @@ describe('reading the cards', () => {
     });
     render(<CardsRow target={target} />);
     expect(screen.getByText('Reading…')).toBeInTheDocument();
-    gate.resolve();
+    gate.resolve(undefined);
     expect(await screen.findByRole('alert')).toHaveTextContent('owner sign-in required');
     expect(screen.getByText('Not drafted')).toBeInTheDocument();
     expect(screen.queryByText('Reading…')).not.toBeInTheDocument();
   });
 
   it('ignores a read that finishes after the sheet moved to another game', async () => {
-    const gate = deferred<void>();
+    const gate = deferred<undefined>();
     stubGraphql({
       GameCards: async (variables) => {
         if (variables.id !== 'tiny-towns') return { gameCards: [] };
@@ -511,7 +513,7 @@ describe('reading the cards', () => {
     view.rerender(<CardsRow target={{ ...target, id: 'other', name: 'Other' }} />);
     expect(await screen.findByText('Not drafted')).toBeInTheDocument();
     await act(async () => {
-      gate.resolve();
+      gate.resolve(undefined);
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(screen.getByText('Not drafted')).toBeInTheDocument();
@@ -519,7 +521,7 @@ describe('reading the cards', () => {
   });
 
   it('opens the review of a game in code once its cards are read, with nothing to discard', async () => {
-    const gate = deferred<void>();
+    const gate = deferred<undefined>();
     stubGraphql({
       GameCards: async () => {
         await gate.promise;
@@ -528,7 +530,7 @@ describe('reading the cards', () => {
     });
     render(<CardsRow target={{ ...target, id: 'azul' }} />);
     expect(screen.queryByRole('button', { name: /Review the cards for Azul/ })).not.toBeInTheDocument();
-    gate.resolve();
+    gate.resolve(undefined);
     await screen.findByText('Not drafted');
     fireEvent.click(screen.getByRole('button', { name: /Review the cards for Azul/ }));
     const sheet = screen.getByRole('dialog', { name: 'Review cards for Azul' });
@@ -538,7 +540,7 @@ describe('reading the cards', () => {
 
 describe('drafting', () => {
   it('says Drafting while Generate runs, with no way in to the review, then goes back', async () => {
-    const gate = deferred<void>();
+    const gate = deferred<undefined>();
     const spy = show([], {
       GenerateGameCards: async () => {
         await gate.promise;
@@ -552,7 +554,7 @@ describe('drafting', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.click(screen.getByText('Setup and score'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    gate.resolve();
+    gate.resolve(undefined);
     expect(await screen.findByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
     expect(screen.queryByText('Drafting…')).not.toBeInTheDocument();
     expect(operations(spy).filter((o) => o.operationName === 'GenerateGameCards')).toHaveLength(1);
@@ -575,7 +577,7 @@ describe('drafting', () => {
   });
 
   it('clears the last note and refusal when it drafts again', async () => {
-    const gate = deferred<void>();
+    const gate = deferred<undefined>();
     let calls = 0;
     show([], {
       GenerateGameCards: async () => {
@@ -590,12 +592,12 @@ describe('drafting', () => {
     await waitFor(() => expect(screen.queryByText('Drafting…')).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Generate setup and score' }));
     await screen.findByText('Drafting…');
-    gate.resolve();
+    gate.resolve(undefined);
     await waitFor(() => expect(screen.queryByText('Drafting…')).not.toBeInTheDocument());
   });
 
   it('clears a refusal when it drafts again', async () => {
-    const gate = deferred<void>();
+    const gate = deferred<undefined>();
     let calls = 0;
     show([], {
       GenerateGameCards: async () => {
@@ -610,7 +612,7 @@ describe('drafting', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Generate setup and score' }));
     await screen.findByText('Drafting…');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    gate.resolve();
+    gate.resolve(undefined);
     await waitFor(() => expect(screen.queryByText('Drafting…')).not.toBeInTheDocument());
   });
 
@@ -668,7 +670,7 @@ describe('what a draft leaves on the row', () => {
   });
 
   it('clears the note of an earlier draft as soon as the next one starts', async () => {
-    const gate = deferred<void>();
+    const gate = deferred<undefined>();
     let runs = 0;
     show([], {
       GenerateGameCards: async () => {
@@ -683,12 +685,12 @@ describe('what a draft leaves on the row', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Generate setup and score' }));
     expect(await screen.findByText('Drafting…')).toBeInTheDocument();
     expect(screen.queryByText('Kept the approved setup.')).not.toBeInTheDocument();
-    gate.resolve();
+    gate.resolve(undefined);
     await waitFor(() => expect(screen.queryByText('Drafting…')).not.toBeInTheDocument());
   });
 
   it('says Drafting only on the part the sheet asked for', async () => {
-    const gate = deferred<void>();
+    const gate = deferred<undefined>();
     show([card('setup', 'approved', SETUP)], {
       GenerateGameCards: async () => {
         await gate.promise;
@@ -700,7 +702,7 @@ describe('what a draft leaves on the row', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Generate Scoring Rules' }));
     expect(await within(sheet).findByRole('button', { name: 'Generate Scoring Rules' })).toHaveTextContent('Drafting…');
     expect(within(sheet).getByRole('button', { name: 'Generate Score Calculator' })).toHaveTextContent(/^Generate$/);
-    gate.resolve();
+    gate.resolve(undefined);
     await waitFor(() => expect(within(sheet).queryByText('Drafting…')).not.toBeInTheDocument());
   });
 });
@@ -751,6 +753,6 @@ describe('a part of the game', () => {
   it('asks for the game’s own cards, with no part, when no game inside it was showing', async () => {
     const spy = show([]);
     await screen.findByText('Not drafted');
-    expect(operations(spy)[0]!.variables).toEqual({ id: 'tiny-towns', part: '' });
+    expect(operations(spy)[0].variables).toEqual({ id: 'tiny-towns', part: '' });
   });
 });

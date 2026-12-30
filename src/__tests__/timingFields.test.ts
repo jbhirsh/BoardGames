@@ -25,7 +25,7 @@ function schema() {
     name: 'Item',
     fields: {
       name: { type: GraphQLString },
-      votes: { type: GraphQLInt, resolve: async () => 1 },
+      votes: { type: GraphQLInt, resolve: () => Promise.resolve(1) },
     },
   });
   const Query = new GraphQLObjectType({

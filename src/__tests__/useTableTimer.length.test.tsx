@@ -15,7 +15,10 @@ afterEach(() => {
 
 const open = (length: number) =>
   renderHook(({ seconds }) => useTableTimer('t', seconds, () => {}), { initialProps: { seconds: length } });
-const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+const advance = (ms: number) =>
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
 
 describe('a corrected turn length', () => {
   it('reaches a timer saved on an earlier visit', () => {

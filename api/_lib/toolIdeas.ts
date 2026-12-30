@@ -5,6 +5,7 @@
 // Imports only types and writeUp.ts by `.ts` names; SITE_TOOLS and PAD_GAMES are copied, held
 // by a test.
 
+import { replaceLinks } from '../../shared/markup.ts';
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { DESCRIPTION_MAX, plainRulesText, replyOf, type DraftReply, type WriteUpSource } from './writeUp.ts';
@@ -203,26 +204,40 @@ export async function requestIdeas(
 const FENCE_RE = /```[\s\S]*?```|`/g;
 // A tag, else the `<` of one never closed, or an entity.
 const HTML_RE = /<\/?[a-z!][^>]*>|<(?=\/?[a-z!])|&[a-z]+;|&#\d+;/gi;
-const MD_LINK_RE = /\[([^\]]*)\]\([^)]*\)/g;
-const URL_RE = /(?:[a-z][a-z0-9+.-]*:\/\/|\bwww\.)\S*/gi;
-const EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+const EMAIL_RE = /(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 const MENTION_RE = /(^|[^\w@])@[\w-]+/g;
 const DOMAIN_RE =
   /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|uk|de|fr|info|biz|app|dev|gg|me|us|ca|au|ly|tv|xyz|games?|shop|site|online)\b\S*/gi;
 
+/** Where a web address starts in a word, by its scheme or its `www.`, or -1. */
+function linkStart(word: string): number {
+  const www = word.search(/\bwww\./i);
+  for (let at = word.indexOf('://'); at !== -1; at = word.indexOf('://', at + 1)) {
+    let from = at;
+    while (from > 0 && /[a-z0-9+.-]/i.test(word.charAt(from - 1))) from--;
+    const letter = word.slice(from, at).search(/[a-z]/i);
+    if (letter !== -1) return www === -1 ? from + letter : Math.min(www, from + letter);
+  }
+  return www;
+}
+
+/** A word with its web address, to its end, blanked. */
+function withoutLink(word: string): string {
+  const at = linkStart(word);
+  return at === -1 ? word : `${word.slice(0, at)} `;
+}
+
 /** One pass of plainField. */
 function plainOnce(text: string): string {
-  return text
-    .replace(FENCE_RE, ' ')
-    .replace(MD_LINK_RE, '$1')
+  return replaceLinks(text.replace(FENCE_RE, ' '), (label) => label)
     .replace(HTML_RE, ' ')
-    .replace(URL_RE, ' ')
+    .replace(/\S+/g, withoutLink)
     .replace(EMAIL_RE, ' ')
     .replace(DOMAIN_RE, ' ')
     .replace(MENTION_RE, '$1')
     .replace(/@/g, '')
     .replace(/\s+/g, ' ')
-    .replace(/\s+([.,;:!?])/g, '$1')
+    .replace(/ ([.,;:!?])/g, '$1')
     .trim();
 }
 

@@ -14,7 +14,7 @@ const workflow = readFileSync(new URL('../.github/workflows/smoke.yml', import.m
 function probeScript(): string {
   const step = workflow.slice(workflow.indexOf("- name: Probe the GraphQL API's"));
   const lines = step.slice(step.indexOf('run: |\n') + 'run: |\n'.length).split('\n');
-  const indent = lines[0]!.search(/\S/);
+  const indent = lines[0].search(/\S/);
   return lines.map((line) => line.slice(indent)).join('\n');
 }
 
@@ -43,7 +43,7 @@ if (args.includes('-o')) fs.writeFileSync(args[args.indexOf('-o') + 1], body);
 process.stdout.write(String(code));
 `;
 
-function smoke({ games = GAMES as unknown, pdfStatus = 200 } = {}) {
+function smoke({ games = GAMES, pdfStatus = 200 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'smoke-'));
   writeFileSync(join(dir, 'curl'), FAKE_CURL);
   chmodSync(join(dir, 'curl'), 0o755);
@@ -79,7 +79,7 @@ describe('the deployment smoke test', () => {
     expect(toStore).toHaveLength(1);
     expect(toStore[0]).toContain('-I');
     expect(toStore[0]).toContain(PDF);
-    expect(toStore[0]!.join(' ')).not.toContain('bypass-secret');
+    expect(toStore[0].join(' ')).not.toContain('bypass-secret');
   });
 
   it('fails on an empty collection', () => {

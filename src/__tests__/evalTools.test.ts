@@ -165,8 +165,8 @@ describe('formatScorecard', () => {
 
 describe('main', () => {
   const reader: RulesTextReader = {
-    texts: async (keys) => new Map(keys.map((k) => [k, `rules of ${k}`])),
-    partsOf: async () => [],
+    texts: (keys) => Promise.resolve(new Map(keys.map((k) => [k, `rules of ${k}`]))),
+    partsOf: () => Promise.resolve([]),
   };
   const close = vi.fn();
   const answerText = JSON.stringify({ ideas: [IDEA] });
@@ -178,7 +178,7 @@ describe('main', () => {
   const run = (argv: string[] = [], plan?: Plan) =>
     main(argv, {
       plan,
-      openRulesText: async () => ({ reader, close }),
+      openRulesText: () => Promise.resolve({ reader, close }),
       claude: () =>
         ({
           models: { retrieve },
@@ -193,13 +193,17 @@ describe('main', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
-    asked = vi.fn(async () => ({
-      content: [{ type: 'text', text: answerText }],
-      stop_reason: 'end_turn',
-      stop_details: null,
-    }));
-    judged = vi.fn(async () => ({ content: [{ type: 'text', text: JSON.stringify(GOOD) }], stop_reason: 'end_turn' }));
-    retrieve = vi.fn(async () => ({}));
+    asked = vi.fn(() =>
+      Promise.resolve({
+        content: [{ type: 'text', text: answerText }],
+        stop_reason: 'end_turn',
+        stop_details: null,
+      }),
+    );
+    judged = vi.fn(() =>
+      Promise.resolve({ content: [{ type: 'text', text: JSON.stringify(GOOD) }], stop_reason: 'end_turn' }),
+    );
+    retrieve = vi.fn(() => Promise.resolve({}));
     written = [];
   });
   afterEach(() => {
@@ -269,7 +273,7 @@ describe('main', () => {
   });
 
   it('says what it spent when run on the plan', async () => {
-    const plan = { run: async () => JSON.stringify({ structured_output: {} }), tally: newTally() };
+    const plan = { run: () => Promise.resolve(JSON.stringify({ structured_output: {} })), tally: newTally() };
     await run([], plan);
     expect(console.log).toHaveBeenCalledWith(`\n${formatTally(plan.tally)}`);
     expect(asked).not.toHaveBeenCalled();

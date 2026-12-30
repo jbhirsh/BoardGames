@@ -174,7 +174,7 @@ test('a rule that is too long is marked, and shortening it with the pencil clear
   const scoring = review(page).getByRole('button', { name: /^Scoring Rules/ });
   await expect(scoring).toContainText('Draft: 2 rules, 1 too long');
   await scoring.click();
-  const mark = review(page).getByText(LONG_MARK[0]!.note);
+  const mark = review(page).getByText(LONG_MARK[0].note);
   await expect(mark).toBeVisible();
   await review(page).getByRole('button', { name: 'Edit rules' }).click();
   await review(page)
@@ -222,7 +222,7 @@ test('the review sheet edits the rules: change one, add one, drag them into orde
   const saving = nextOperation(page, 'SaveGameCard');
   await review(page).getByRole('button', { name: 'Save' }).click();
   expect(await saving).toMatchObject({ id: ID, kind: 'scoring', approve: false });
-  const { rules } = JSON.parse(stored.cards[1]!.body) as {
+  const { rules } = JSON.parse(stored.cards[1].body) as {
     rules: { text: string; sources: unknown[] }[];
   };
   expect(rules.map((r) => r.text)).toEqual([
@@ -230,7 +230,7 @@ test('the review sheet edits the rules: change one, add one, drag them into orde
     'Hold a continent: **4** points a turn',
     'The game ends when a player holds every territory',
   ]);
-  expect(rules[0]!.sources).toEqual([]);
+  expect(rules[0].sources).toEqual([]);
   await expect(review(page).getByText('Saved Scoring Rules.')).toBeVisible();
   // The rule the owner wrote has no page chip; the ones from the rulebook keep theirs.
   await expect(review(page).getByText('A fort is worth 1 point.')).toBeVisible();

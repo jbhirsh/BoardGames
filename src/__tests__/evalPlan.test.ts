@@ -16,10 +16,10 @@ const source = { name: 'Mud Stomp', players: '2', dur: null, description: '', ru
 /** A claude that answers `structured`, noting what it was run with. */
 function fake(structured: unknown) {
   const seen: { args: readonly string[]; prompt: string; system: string; cwd: string }[] = [];
-  const run: RunClaude = async (args, prompt, { cwd }) => {
+  const run: RunClaude = (args, prompt, { cwd }) => {
     const system = readFileSync(args[args.indexOf('--system-prompt-file') + 1] ?? '', 'utf8');
     seen.push({ args, prompt, system, cwd });
-    return JSON.stringify({ structured_output: structured });
+    return Promise.resolve(JSON.stringify({ structured_output: structured }));
   };
   const flag = (name: string) => seen[0]?.args[seen[0].args.indexOf(name) + 1] ?? '';
   return { client: planClient(run), seen, flag };
@@ -62,7 +62,7 @@ describe('planClient', () => {
   });
 
   it('fails a reply with no structured answer', async () => {
-    const client = planClient(async () => JSON.stringify({ result: 'usage limit reached' }));
+    const client = planClient(() => Promise.resolve(JSON.stringify({ result: 'usage limit reached' })));
     await expect(requestCards(client, source, ['scoring'], { timeoutMs: 1000 })).rejects.toThrow('usage limit reached');
   });
 });
@@ -90,8 +90,8 @@ describe('atPlanLimit', () => {
 });
 
 describe('planClient at the plan’s limit', () => {
-  const spent: RunClaude = async () => {
-    throw new ClaudeFailed('claude ended with 1', limited);
+  const spent: RunClaude = () => {
+    return Promise.reject(new ClaudeFailed('claude ended with 1', limited));
   };
   const reply = { content: [{ type: 'text', text: '{"items":[]}' }], stop_reason: 'end_turn' };
   const claims = [{ id: 'a', text: 'b', quote: 'c', line: 'a', kind: 'setup' as const }];
@@ -99,8 +99,8 @@ describe('planClient at the plan’s limit', () => {
   it('sends that request and every later one to the API, signing in once', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const run = vi.fn(spent);
-    const create = vi.fn(async () => reply);
-    const paid = vi.fn(async () => ({ messages: { create } }) as unknown as Anthropic);
+    const create = vi.fn(() => Promise.resolve(reply));
+    const paid = vi.fn(() => Promise.resolve({ messages: { create } } as unknown as Anthropic));
     const client = planClient(run, paid);
     await Promise.all([1, 2].map(() => requestBacks(client, claims, { timeoutMs: 1000 })));
     await requestBacks(client, claims, { timeoutMs: 1000 });
@@ -114,7 +114,7 @@ describe('planClient at the plan’s limit', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     await expect(
       requestBacks(
-        planClient(spent, async () => null),
+        planClient(spent, () => Promise.resolve(null)),
         claims,
         { timeoutMs: 1000 },
       ),
@@ -124,8 +124,8 @@ describe('planClient at the plan’s limit', () => {
   });
 
   it('stays off the API when claude fails some other way', async () => {
-    const paid = vi.fn(async () => null);
-    const client = planClient(async () => JSON.stringify({ result: 'no' }), paid);
+    const paid = vi.fn(() => Promise.resolve(null));
+    const client = planClient(() => Promise.resolve(JSON.stringify({ result: 'no' })), paid);
     await expect(requestBacks(client, claims, { timeoutMs: 1000 })).rejects.toThrow('no structured answer');
     expect(paid).not.toHaveBeenCalled();
   });
@@ -139,13 +139,15 @@ describe('the tally', () => {
     const tally = newTally();
     const printed = JSON.stringify({ structured_output: { items: [] }, usage, total_cost_usd: 0.01 });
     await requestBacks(
-      planClient(async () => printed, undefined, tally),
+      planClient(() => Promise.resolve(printed), undefined, tally),
       claims,
       { timeoutMs: 1000 },
     );
     const failing = planClient(
-      async () => {
-        throw new ClaudeFailed('claude ended with 1', JSON.stringify({ is_error: true, usage, total_cost_usd: 0.01 }));
+      () => {
+        return Promise.reject(
+          new ClaudeFailed('claude ended with 1', JSON.stringify({ is_error: true, usage, total_cost_usd: 0.01 })),
+        );
       },
       undefined,
       tally,
@@ -160,11 +162,11 @@ describe('the tally', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const tally = newTally();
     const reply = { content: [{ type: 'text', text: '{"items":[]}' }], stop_reason: 'end_turn', usage };
-    const api = { messages: { create: async () => reply } } as unknown as Anthropic;
-    const spent = async () => {
-      throw new ClaudeFailed('claude ended with 1: usage limit', 'not json');
+    const api = { messages: { create: () => Promise.resolve(reply) } } as unknown as Anthropic;
+    const spent = () => {
+      return Promise.reject(new ClaudeFailed('claude ended with 1: usage limit', 'not json'));
     };
-    const client = planClient(spent, async () => api, tally);
+    const client = planClient(spent, () => Promise.resolve(api), tally);
     await requestBacks(client, claims, { timeoutMs: 1000 });
     expect(tally.plan.requests).toBe(0);
     expect(tally.api.usd).toBeCloseTo((2 * 2 + 1000 * 2.5 + 500 * 0.1 + 50 * 10) / 1_000_000, 9);
@@ -186,13 +188,13 @@ async function chatAnswer(client: Anthropic) {
 describe('planClient for the other evals', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  const spent: RunClaude = async () => {
-    throw new ClaudeFailed('claude ended with 1', limited);
+  const spent: RunClaude = () => {
+    return Promise.reject(new ClaudeFailed('claude ended with 1', limited));
   };
   const usage = { input_tokens: 2, output_tokens: 3 };
 
   it('answers the rules chat in text, with no schema, at the model’s default effort', async () => {
-    const run = vi.fn<RunClaude>(async () => JSON.stringify({ result: 'Roll (p. 1).', usage }));
+    const run = vi.fn<RunClaude>(() => Promise.resolve(JSON.stringify({ result: 'Roll (p. 1).', usage })));
     expect(await chatAnswer(planClient(run))).toEqual({
       text: 'Roll (p. 1).',
       stop: 'end_turn',
@@ -206,7 +208,7 @@ describe('planClient for the other evals', () => {
 
   it('answers the judge through its beta call, held to the verdict’s schema', async () => {
     const verdict = { verdict: 'PASS', reason: 'ok' };
-    const run = vi.fn<RunClaude>(async () => JSON.stringify({ structured_output: verdict }));
+    const run = vi.fn<RunClaude>(() => Promise.resolve(JSON.stringify({ structured_output: verdict })));
     expect(JSON.parse(await judgeAnswer(planClient(run), 'grade this'))).toEqual(verdict);
     expect(run.mock.calls[0]?.[0]).toContain('--json-schema');
   });
@@ -214,27 +216,29 @@ describe('planClient for the other evals', () => {
   it('sends the chat and the judge to the API too once the plan is at its limit', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const message = { content: [{ type: 'text', text: 'Five.' }], stop_reason: 'end_turn', usage };
-    const finalMessage = async () => message;
+    const finalMessage = () => Promise.resolve(message);
     const api = {
       messages: { stream: () => ({ finalMessage }) },
-      beta: { messages: { create: async () => message } },
+      beta: { messages: { create: () => Promise.resolve(message) } },
     } as unknown as Anthropic;
     const tally = newTally();
-    const client = planClient(spent, async () => api, tally);
+    const client = planClient(spent, () => Promise.resolve(api), tally);
     expect((await chatAnswer(client)).text).toBe('Five.');
     expect(await judgeAnswer(client, 'grade this')).toBe('Five.');
     expect(tally.api.requests).toBe(2);
   });
 
   it('keeps a refusal a refusal, and takes an error claude printed as no answer', async () => {
-    const refused = planClient(async () => JSON.stringify({ result: '', stop_reason: 'refusal' }));
+    const refused = planClient(() => Promise.resolve(JSON.stringify({ result: '', stop_reason: 'refusal' })));
     expect((await chatAnswer(refused)).stop).toBe('refusal');
-    const failed = planClient(async () => JSON.stringify({ result: 'API Error: 500', is_error: true }));
+    const failed = planClient(() => Promise.resolve(JSON.stringify({ result: 'API Error: 500', is_error: true })));
     await expect(chatAnswer(failed)).rejects.toThrow('claude gave no answer');
   });
 
   it('fails the chat’s request itself when claude does', async () => {
-    await expect(chatAnswer(planClient(async () => JSON.stringify({})))).rejects.toThrow('claude gave no answer');
+    await expect(chatAnswer(planClient(() => Promise.resolve(JSON.stringify({}))))).rejects.toThrow(
+      'claude gave no answer',
+    );
   });
 });
 
@@ -245,14 +249,14 @@ describe('signedInClient on the plan', () => {
   });
 
   const plan = () => ({
-    run: vi.fn<RunClaude>(async () => JSON.stringify({ result: 'yes' })),
+    run: vi.fn<RunClaude>(() => Promise.resolve(JSON.stringify({ result: 'yes' }))),
     tally: newTally(),
   });
   const ask = { model: 'm', max_tokens: 1, messages: [] };
 
   it('signs in to the API first, then asks the plan', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
-    const retrieve = vi.fn(async () => ({}));
+    const retrieve = vi.fn(() => Promise.resolve({}));
     const onIt = plan();
     const signedIn = await signedInClient(
       'eval',
@@ -271,10 +275,10 @@ describe('signedInClient on the plan', () => {
   it('goes to that signed-in API once the plan is at its limit', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', 'test-key');
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    const create = vi.fn(async () => ({ content: [], stop_reason: 'end_turn' }));
-    const api = { models: { retrieve: async () => ({}) }, messages: { create } } as unknown as Anthropic;
-    const spent: RunClaude = async () => {
-      throw new ClaudeFailed('claude ended with 1', limited);
+    const create = vi.fn(() => Promise.resolve({ content: [], stop_reason: 'end_turn' }));
+    const api = { models: { retrieve: () => Promise.resolve({}) }, messages: { create } } as unknown as Anthropic;
+    const spent: RunClaude = () => {
+      return Promise.reject(new ClaudeFailed('claude ended with 1', limited));
     };
     const signedIn = await signedInClient('eval', [], 'judge', () => api, { run: spent, tally: newTally() });
     if (signedIn === 1) throw new Error('not signed in');

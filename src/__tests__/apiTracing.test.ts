@@ -31,8 +31,10 @@ const mail = vi.hoisted(() => ({ sent: [] as Array<{ subject: string; html: stri
 vi.mock('../../api/_lib/mail.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/_lib/mail')>()),
   resendMailer: () => ({
-    send: async (m: { subject: string; html: string }) => {
+    send: (m: { subject: string; html: string }) => {
       mail.sent.push(m);
+
+      return Promise.resolve();
     },
   }),
 }));
@@ -42,7 +44,7 @@ vi.mock('../../api/_lib/mail.js', async (importOriginal) => ({
 const OWNER_COOKIE = 'better-auth.session_token=owner-session-secret';
 vi.mock('../../api/_auth.js', async () => ({
   toNodeHandler: (await import('better-auth/node')).toNodeHandler,
-  auth: async () => ({ handler: async () => Response.json({ ok: true }) }),
+  auth: () => Promise.resolve({ handler: () => Promise.resolve(Response.json({ ok: true })) }),
   ownerSessionReader: () => async (headers: Record<string, string | string[] | undefined>) => {
     const cookie = String(headers.cookie ?? '');
     const broken = /session_token=broken\.([^;]+)/.exec(cookie)?.[1];
@@ -70,12 +72,14 @@ vi.mock('@anthropic-ai/sdk', async (importOriginal) => {
   const sse = (events: object[]) =>
     events.map((e) => `event: ${(e as { type: string }).type}\ndata: ${JSON.stringify(e)}\n\n`).join('');
   const usage = { input_tokens: 100, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 1 };
-  const fakeFetch = async (_url: unknown, init?: { body?: unknown }) => {
+  const fakeFetch = (_url: unknown, init?: { body?: unknown }) => {
     if (String(init?.body).includes('FAIL')) {
-      return new Response(JSON.stringify({ type: 'error', error: { type: 'api_error', message: 'Claude is down' } }), {
-        status: 500,
-        headers: { 'content-type': 'application/json' },
-      });
+      return Promise.resolve(
+        new Response(JSON.stringify({ type: 'error', error: { type: 'api_error', message: 'Claude is down' } }), {
+          status: 500,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
     }
     const body = sse([
       {
@@ -96,11 +100,11 @@ vi.mock('@anthropic-ai/sdk', async (importOriginal) => {
       { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_details: null }, usage: { output_tokens: 5 } },
       { type: 'message_stop' },
     ]);
-    return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    return Promise.resolve(new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } }));
   };
   class Claude extends actual.default {
     constructor(options: ConstructorParameters<typeof actual.default>[0]) {
-      super({ ...options, fetch: fakeFetch as never });
+      super({ ...options, fetch: fakeFetch });
     }
   }
   return { ...actual, default: Claude };
@@ -328,7 +332,7 @@ describe("the API's traces", () => {
       expect(event.request?.cookies).toBeUndefined();
       expect(event.request?.data).toBeUndefined();
       expect(event.request?.query_string).toBeUndefined();
-      for (const name of Object.keys((event.request?.headers ?? {}) as object)) expect(requestHeaders).toContain(name);
+      for (const name of Object.keys(event.request?.headers ?? {})) expect(requestHeaders).toContain(name);
       expect(event.user).toBeUndefined();
     }
   });

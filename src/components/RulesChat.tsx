@@ -10,7 +10,8 @@ import {
   createContext,
   useContext,
 } from 'react';
-import type { ComponentProps, FormEvent, MouseEvent, ReactNode } from 'react';
+import { replaceLinks } from '../../shared/markup';
+import type { ComponentProps, SubmitEvent, MouseEvent, ReactNode } from 'react';
 import * as Sentry from '../client/sentry';
 import { Link } from 'react-router';
 import type { Components } from 'react-markdown';
@@ -212,7 +213,7 @@ const ANSWER_COMPONENTS: Components = { a: AnswerLink, img: ({ alt }) => <>{alt}
 
 /** An answer's words without its Markdown marks, for reading out. */
 function plainWords(markdown: string): string {
-  return markdown.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*`#]+/g, '');
+  return replaceLinks(markdown, (label) => label, { images: true }).replace(/[*`#]+/g, '');
 }
 
 // Bubbles: the visitor's blue at right, the assistant's grey at left, near bottom corner squared.
@@ -320,7 +321,7 @@ export function RulesChatPanel({
     if (answer) answered(answer);
   }, [answer]);
 
-  function handleSend(e: FormEvent) {
+  function handleSend(e: SubmitEvent) {
     e.preventDefault();
     void ask(input.trim());
   }

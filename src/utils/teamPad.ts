@@ -131,13 +131,13 @@ export function readTeamSave(rules: TeamGameRules, v: unknown): TeamSave | null 
   const { names, two, turns, log, draft } = v as Record<string, unknown>;
   const pair: unknown = names;
   if (!Array.isArray(pair) || pair.length !== 2) return null;
-  const [first, second]: unknown[] = pair;
+  const [first, second] = pair as unknown[];
   if (typeof first !== 'string' || typeof second !== 'string') return null;
   if (typeof two !== 'boolean' || (two && !rules.twoPlayer)) return null;
   if (typeof turns !== 'number' || !Number.isInteger(turns) || turns < 1 || turns > MAX_TURNS) return null;
   const width = kindsFor(rules, two).length;
   const isTurn = (t: unknown): t is number[] => Array.isArray(t) && t.length === width && t.every(isCount);
   if (!Array.isArray(log) || !log.every(isTurn) || !isTurn(draft)) return null;
-  const before = log as number[][];
+  const before = log;
   return { names: [first, second], two, turns, log: before, draft };
 }

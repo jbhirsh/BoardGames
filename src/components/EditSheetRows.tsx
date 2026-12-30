@@ -313,7 +313,7 @@ export function RulebookRow({ target, onPublished }: { target: EditTarget; onPub
   let state: ReactNode = 'None';
   if (approved && going) state = 'Publishing…';
   else if (going) state = <span className="sr-only">Searching…</span>;
-  else if (onSite)
+  else if (onSite || (target.rules && !refused && !review))
     state = (
       <>
         {check}On the site{size}
@@ -323,12 +323,6 @@ export function RulebookRow({ target, onPublished }: { target: EditTarget; onPub
   else if (review) state = 'Found one';
   else if (run?.state === 'succeeded' && !target.rules) state = 'Nothing found';
   else if (run?.state === 'failed' && !target.rules) state = why ? `Search failed: ${why}` : 'Search failed';
-  else if (target.rules)
-    state = (
-      <>
-        {check}On the site{size}
-      </>
-    );
   return (
     <>
       <div role="presentation" className={`${rowClass}${openBook ? `${openRowClass}` : ''}`} onClick={openBook?.open}>

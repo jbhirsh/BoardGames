@@ -5,6 +5,8 @@
 // Imports nothing of the app's own: plain Node scripts load it.
 
 /** What a lookup fetches with: `fetch`, or a fake in tests. */
+import { trimEndOf } from '../../shared/trim.ts';
+import { stripTags as withoutTags } from '../../shared/markup.ts';
 import { must } from '../../shared/must.ts';
 
 export type FetchLike = (
@@ -122,7 +124,7 @@ function stripTags(s: string): string {
   let previous: string;
   do {
     previous = s;
-    s = s.replace(/<[^>]*>/g, '');
+    s = withoutTags(s);
   } while (s !== previous);
   return s;
 }
@@ -169,6 +171,9 @@ export interface Honour {
   own?: boolean;
 }
 
+/** What may part an award's name from the result after it. */
+const SEPARATOR = /[\s:–-]/;
+
 /** The results BGG ends an honour's name with, longest first so "Special Mention" isn't read as "Mention". */
 const RESULTS = [
   'Honorable Mention',
@@ -195,10 +200,12 @@ export function parseHonour(raw: string): Honour {
   }
   const lower = rest.toLowerCase();
   const word = RESULTS.find((r) => lower.endsWith(` ${r.toLowerCase()}`) || lower === r.toLowerCase());
-  if (word)
-    return { name: rest.slice(0, rest.length - word.length).replace(/[\s:–-]+$/, '') || rest, year, result: word };
-  const place = /(.*?)[\s:–-]*\b(\d+)(?:st|nd|rd|th) Place$/i.exec(rest);
-  if (place) return { name: place[1] || rest, year, result: `${place[2]}${ordinal(Number(place[2]))} Place` };
+  if (word) return { name: trimEndOf(rest.slice(0, rest.length - word.length), SEPARATOR) || rest, year, result: word };
+  const place = /\b(\d+)(?:st|nd|rd|th) Place$/i.exec(rest);
+  if (place) {
+    const name = trimEndOf(rest.slice(0, place.index), SEPARATOR) || rest;
+    return { name, year, result: `${place[1]}${ordinal(Number(place[1]))} Place` };
+  }
   if (/ d['’]Argent$/i.test(rest)) return { name: rest, year, result: '2nd Place' };
   if (/ de Bronze$/i.test(rest)) return { name: rest, year, result: '3rd Place' };
   return { name: rest, year, result: 'Winner' };

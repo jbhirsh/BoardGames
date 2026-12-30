@@ -65,9 +65,9 @@ describe('the table timer scenario', () => {
   it('opens Poetry for Neanderthals’ timer at 5 seconds and waits for Start', async () => {
     const { page, log } = fakes();
     expect(tableTimer.path).toBe('/timer/poetry-for-neanderthals');
-    await tableTimer.setup!(page);
+    await tableTimer.setup(page);
     expect(log).toContain('stored {"timer:poetry-for-neanderthals":"{\\"status\\":\\"idle\\",\\"length\\":5}"}');
-    await tableTimer.ready!(page);
+    await tableTimer.ready(page);
     expect(log).toContain('waitFor button Start');
   });
 
@@ -83,7 +83,7 @@ describe('the first-player scenario', () => {
   it("opens Poetry for Neanderthals' own page and waits for Spin", async () => {
     const { page, log } = fakes();
     expect(firstPlayer.path).toBe('/first/poetry-for-neanderthals');
-    await firstPlayer.ready!(page);
+    await firstPlayer.ready(page);
     expect(log).toEqual(['waitFor button Spin']);
   });
 
@@ -98,7 +98,7 @@ describe('the first-player scenario', () => {
 describe('the picker and timer GIF scenarios', () => {
   it('runs the timer: Start, Pause, then Next team from the turn order', async () => {
     const { page, gif, log } = fakes();
-    await timer.ready!(page);
+    await timer.ready(page);
     await timer.play(page, gif);
     expect(clicked).toEqual([
       'button Start',
@@ -111,7 +111,7 @@ describe('the picker and timer GIF scenarios', () => {
 
   it('flips the cards after picking the way', async () => {
     const { page, gif, log } = fakes();
-    await cards.ready!(page);
+    await cards.ready(page);
     await cards.play(page, gif);
     expect(clicked.slice(0, 2)).toEqual(['button /Way to pick/', 'button Cards']);
     expect(clicked).toHaveLength(6);
@@ -120,7 +120,7 @@ describe('the picker and timer GIF scenarios', () => {
 
   it('puts four fingers down and waits for who goes first', async () => {
     const { page, gif, log } = fakes();
-    await fingers.ready!(page);
+    await fingers.ready(page);
     await fingers.play(page, gif);
     expect(clicked).toEqual(['button /Way to pick/', 'button Fingers']);
     expect(log.filter((entry) => entry.startsWith('pointerdown'))).toHaveLength(4);
@@ -129,7 +129,7 @@ describe('the picker and timer GIF scenarios', () => {
 
   it('starts hot potato and waits for the boom', async () => {
     const { page, gif, log } = fakes();
-    await potato.ready!(page);
+    await potato.ready(page);
     await potato.play(page, gif);
     expect(clicked).toEqual(['button /Way to pick/', 'button Hot potato', 'button Start']);
     expect(log).toContain('waitFor text Boom!');

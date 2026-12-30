@@ -155,8 +155,10 @@ vi.mock('pdfjs-dist', () => {
                 cleanup: async () => {},
               };
             }),
-        destroy: async () => {
+        destroy: () => {
           pdf.destroyed++;
+
+          return Promise.resolve();
         },
       };
     },
@@ -276,6 +278,14 @@ const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 const marks = () => [...document.querySelectorAll('mark.pdf-hit')].map((m) => m.textContent);
 const currentMark = () => document.querySelector('mark.pdf-hit--current')?.textContent;
 
+/** Runs the animation frames asked for so far. */
+const runDue = (frames: Map<number, FrameRequestCallback>) =>
+  act(() => {
+    const due = [...frames.values()];
+    frames.clear();
+    for (const cb of due) cb(0);
+  });
+
 describe('PdfReader', () => {
   it('loads the PDF on demand and draws every page with its text', async () => {
     await open([['Set up the board'], ['Take turns']]);
@@ -387,7 +397,7 @@ describe('PdfReader', () => {
     const onError = (e: ErrorEvent) => errors.push(e.message);
     window.addEventListener('error', onError);
     const root = createRoot(host);
-    await act(async () => root.render(<PdfReader src="/rules/x.pdf" title="X rules" />));
+    await act(() => Promise.resolve(root.render(<PdfReader src="/rules/x.pdf" title="X rules" />)));
     await screen.findAllByRole('group');
     // A page change commits in a transition. React clears the ref a task before
     // dropping the scroll listener. A scroll between finds no reader.
@@ -402,7 +412,7 @@ describe('PdfReader', () => {
     startTransition(() => root.render(null));
     await gone;
     actEnv.IS_REACT_ACT_ENVIRONMENT = wasAct;
-    await act(async () => root.unmount());
+    await act(() => Promise.resolve(root.unmount()));
     window.removeEventListener('error', onError);
     host.remove();
     expect(errors).toEqual([]);
@@ -469,7 +479,7 @@ describe('PdfReader', () => {
     expect(screen.queryByText('Two')).not.toBeInTheDocument();
     expect(screen.queryByText('Three')).not.toBeInTheDocument();
     vi.stubGlobal('devicePixelRatio', 1.5);
-    await act(async () => media.set(false));
+    await act(() => Promise.resolve(media.set(false)));
     await flush();
     // The drawings that were waiting are gone, and their text no longer waits for them.
     expect(screen.getByText('Two')).toBeInTheDocument();
@@ -486,7 +496,7 @@ describe('PdfReader', () => {
     expect(canvas.width).toBe(300);
     expect(media.matchMedia).toHaveBeenCalledWith('(resolution: 1dppx)');
     vi.stubGlobal('devicePixelRatio', 1.5);
-    await act(async () => media.set(false));
+    await act(() => Promise.resolve(media.set(false)));
     expect(canvas.width).toBe(450);
     // And it listens for the next change from there.
     expect(media.matchMedia).toHaveBeenCalledWith('(resolution: 1.5dppx)');
@@ -522,7 +532,7 @@ describe('PdfReader', () => {
     // A page's text is laid over its image once that is drawn.
     expect(screen.queryByText('Three')).not.toBeInTheDocument();
     for (const [i, next] of [2, 4, 1, 5].entries()) {
-      await act(async () => pdf.steps[i]());
+      await act(() => Promise.resolve(pdf.steps[i]()));
       await flush();
       expect(pdf.rendered.at(-1)).toBe(next);
       // Never more than one at a time.
@@ -541,7 +551,7 @@ describe('PdfReader', () => {
       'render 1',
       'text 1',
     ]);
-    await act(async () => pdf.steps[4]());
+    await act(() => Promise.resolve(pdf.steps[4]()));
     await flush();
     expect(screen.getByText('Five')).toBeInTheDocument();
     vi.restoreAllMocks();
@@ -558,10 +568,10 @@ describe('PdfReader', () => {
     render(<PdfReader src="/rules/x.pdf" title="X rules" />);
     await screen.findAllByRole('group');
     await flush();
-    await act(async () => pdf.steps[0]());
+    await act(() => Promise.resolve(pdf.steps[0]()));
     await flush();
     expect(pdf.rendered).toEqual([1]);
-    await act(async () => text());
+    await act(() => Promise.resolve(text()));
     await flush();
     expect(pdf.rendered).toEqual([1, 2]);
   });
@@ -609,7 +619,7 @@ describe('PdfReader', () => {
       Object.defineProperty(navigator, 'connection', { value: { effectiveType: '4g' }, configurable: true });
       vi.stubGlobal(
         'fetch',
-        vi.fn(async () => new Response(null)),
+        vi.fn(() => Promise.resolve(new Response(null))),
       );
     });
     afterEach(() => {
@@ -652,7 +662,7 @@ describe('PdfReader', () => {
       render(<PdfReader src="/rules/x.pdf" title="X rules" warm={[Y]} />);
       await flush();
       expect(pdf.opened).toEqual(['/rules/x.pdf']);
-      await act(async () => open());
+      await act(() => Promise.resolve(open()));
       await flush();
       expect(pdf.opened).toEqual(['/rules/x.pdf', '/rules/y.pdf']);
     });
@@ -726,7 +736,7 @@ describe('PdfReader', () => {
       // The tab is changed while y is still opening, and y's opening fails.
       pdf.slowDoc = '';
       rerender(<PdfReader key="y" src="/rules/y.pdf" title="Y rules" warm={[Y]} />);
-      await act(async () => open());
+      await act(() => Promise.resolve(open()));
       await flush();
       expect(pdf.opened).toEqual(['/rules/x.pdf', '/rules/y.pdf', '/rules/y.pdf']);
       expect(await screen.findByText('Two')).toBeInTheDocument();
@@ -744,7 +754,7 @@ describe('PdfReader', () => {
       await screen.findAllByRole('group');
       await flush();
       unmount();
-      await act(async () => open());
+      await act(() => Promise.resolve(open()));
       await flush();
       expect(pdf.drawn.filter((d) => d.startsWith('/rules/y.pdf'))).toEqual([]);
     });
@@ -763,7 +773,7 @@ describe('PdfReader', () => {
       pdf.slowDoc = '';
       rerender(<PdfReader key="y" src="/rules/y.pdf" title="Y rules" warm={[Y]} />);
       rerender(<div />);
-      await act(async () => open());
+      await act(() => Promise.resolve(open()));
       await flush();
       expect(pdf.opened).toEqual(['/rules/x.pdf', '/rules/y.pdf']);
     });
@@ -807,11 +817,11 @@ describe('PdfReader', () => {
       // Opened at once, outside the queue; drawn only in its turn.
       expect(pdf.opened).toEqual(['/rules/x.pdf', '/rules/y.pdf']);
       expect(pdf.drawn).toEqual(['/rules/x.pdf 1']);
-      await act(async () => pdf.steps[0]());
+      await act(() => Promise.resolve(pdf.steps[0]()));
       await flush();
       // The warming draws y's page 2; x's page 2, off screen, waits for it.
       expect(pdf.drawn).toEqual(['/rules/x.pdf 1', '/rules/y.pdf 2']);
-      await act(async () => pdf.steps[1]());
+      await act(() => Promise.resolve(pdf.steps[1]()));
       await flush();
       expect(pdf.drawn).toEqual(['/rules/x.pdf 1', '/rules/y.pdf 2', '/rules/x.pdf 2']);
       vi.restoreAllMocks();
@@ -831,7 +841,7 @@ describe('PdfReader', () => {
 
     beforeEach(() => {
       scrolled.length = 0;
-      top = () => 0;
+      top = vi.fn<(page?: string) => number>(() => 0);
       Element.prototype.scrollIntoView = function (this: Element, options?: unknown) {
         const above = document.querySelector<HTMLElement>('[data-page="2"]')?.style.aspectRatio;
         scrolled.push({ page: (this as HTMLElement).dataset.page, options, above });
@@ -865,7 +875,7 @@ describe('PdfReader', () => {
     const jumpTo = (
       view: { rerender: (ui: React.ReactElement) => void },
       jump: { page: number; key: string; quote?: string },
-    ) => act(async () => view.rerender(<PdfReader src="/rules/x.pdf" title="X rules" jump={jump} />));
+    ) => act(() => Promise.resolve(view.rerender(<PdfReader src="/rules/x.pdf" title="X rules" jump={jump} />)));
 
     it('rings no page whose jump was left for another before its image was drawn', async () => {
       let paint = () => {};
@@ -874,7 +884,7 @@ describe('PdfReader', () => {
       });
       const view = await openAt([['One'], ['Two'], ['Three']], { page: 2, key: key() });
       await jumpTo(view, { page: 3, key: key() });
-      await act(async () => paint());
+      await act(() => Promise.resolve(paint()));
       await flush();
       expect(ringed()).toEqual(['3']);
     });
@@ -914,7 +924,7 @@ describe('PdfReader', () => {
       await openAt([['One'], ['Two']], { page: 2, key: key() });
       expect(scrolled).toHaveLength(1);
       expect(ringed()).toEqual([]);
-      await act(async () => paint());
+      await act(() => Promise.resolve(paint()));
       expect(ringed()).toEqual(['2']);
     });
 
@@ -929,7 +939,7 @@ describe('PdfReader', () => {
       expect(pdf.rendered).toEqual([3]);
       expect(screen.queryByText('One')).not.toBeInTheDocument();
       expect(ringed()).toEqual([]);
-      await act(async () => paint());
+      await act(() => Promise.resolve(paint()));
       expect(ringed()).toEqual(['3']);
       expect(pdf.rendered).toEqual([3, 1, 2]);
       expect(screen.getByText('One')).toBeInTheDocument();
@@ -947,7 +957,7 @@ describe('PdfReader', () => {
       await act(async () => {});
       expect(pdf.rendered).toEqual([3]);
       expect(scrolled).toEqual([]);
-      await act(async () => read());
+      await act(() => Promise.resolve(read()));
       expect(scrolled).toMatchObject([{ page: '3' }]);
       expect(ringed()).toEqual(['3']);
     });
@@ -963,7 +973,7 @@ describe('PdfReader', () => {
       await act(async () => {});
       expect(pdf.rendered).toEqual([2, 2]);
       expect(ringed()).toEqual([]);
-      await act(async () => paint());
+      await act(() => Promise.resolve(paint()));
       expect(ringed()).toEqual(['2']);
       expect(pdf.rendered).toEqual([2, 2, 1]);
     });
@@ -1002,7 +1012,7 @@ describe('PdfReader', () => {
       expect(first.width).toBeGreaterThan(0);
       expect(pdf.rendered).toEqual([1, 3]);
       // Over: the page left behind gives its image back, the one now near is drawn.
-      await act(async () => paint());
+      await act(() => Promise.resolve(paint()));
       expect(first.width).toBe(0);
       expect(second.width).toBeGreaterThan(0);
       expect(pdf.rendered).toEqual([1, 3, 2]);
@@ -1032,12 +1042,14 @@ describe('PdfReader', () => {
       });
       top = (p) => (p === '2' ? 400 : 0);
       await openAt([['One'], ['Two']], { page: 2, key: key() });
-      await act(async () => {
+      await act(() => {
         window.dispatchEvent(new Event('touchstart'));
+
+        return Promise.resolve();
       });
       const said = document.querySelector('[aria-live="polite"]')!;
       await waitForHook(() => expect(said).toHaveTextContent(/^Page 2$/));
-      await act(async () => paint());
+      await act(() => Promise.resolve(paint()));
       // Not emptied to be said again.
       expect(said).toHaveTextContent(/^Page 2$/);
     });
@@ -1047,8 +1059,10 @@ describe('PdfReader', () => {
       top = (p) => (p === '2' ? 400 : 0);
       await openAt([['One'], ['Two']], { page: 2, key: key() });
       expect(pdf.rendered).toEqual([2]);
-      await act(async () => {
+      await act(() => {
         window.dispatchEvent(new Event('touchstart'));
+
+        return Promise.resolve();
       });
       expect(pdf.rendered).toEqual([2, 1]);
       expect(ringed()).toEqual([]);
@@ -1067,8 +1081,10 @@ describe('PdfReader', () => {
       await openAt([['One'], ['Two']], { page: 2, key: key() });
       expect(scrolled).toHaveLength(1);
       expect(ringed()).toEqual([]);
-      await act(async () => {
+      await act(() => {
         window.dispatchEvent(new Event('scrollend'));
+
+        return Promise.resolve();
       });
       expect(scrolled).toMatchObject([{ page: '2' }, { page: '2', options: { block: 'start', behavior: 'instant' } }]);
       expect(ringed()).toEqual(['2']);
@@ -1101,11 +1117,15 @@ describe('PdfReader', () => {
     it('leaves the page where someone who took the scroll over put it', async () => {
       top = (p) => (p === '2' ? 400 : 0);
       await openAt([['One'], ['Two']], { page: 2, key: key() });
-      await act(async () => {
+      await act(() => {
         window.dispatchEvent(new Event('touchstart'));
+
+        return Promise.resolve();
       });
-      await act(async () => {
+      await act(() => {
         window.dispatchEvent(new Event('scrollend'));
+
+        return Promise.resolve();
       });
       expect(scrolled).toHaveLength(1);
       expect(ringed()).toEqual(['2']);
@@ -1125,8 +1145,10 @@ describe('PdfReader', () => {
       top = (p) => (p === '2' ? 132 : 0);
       await openAt([['One'], ['Two']], { page: 2, key: key() });
       expect(ringed()).toEqual([]);
-      await act(async () => {
+      await act(() => {
         window.dispatchEvent(new Event('scrollend'));
+
+        return Promise.resolve();
       });
       expect(scrolled).toHaveLength(2);
       expect(ringed()).toEqual(['2']);
@@ -1266,12 +1288,7 @@ describe('PdfReader', () => {
       vi.stubGlobal('cancelAnimationFrame', (n: number) => {
         frames.delete(n);
       });
-      const runFrames = () =>
-        act(() => {
-          const due = [...frames.values()];
-          frames.clear();
-          for (const cb of due) cb(0);
-        });
+      const runFrames = () => runDue(frames);
       const view = await openAt([['One'], ['Two']], { page: 9, key: key() });
       const status = screen.getByRole('status');
       runFrames();
@@ -1298,7 +1315,7 @@ describe('PdfReader', () => {
       const said = () => document.querySelector('[aria-live="polite"]')!;
       /** Puts the marks `at` pixels down the screen, 20px tall; pages stay where `top` puts them. */
       const marksAt = (at: number) =>
-        vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
           const y = this.tagName === 'MARK' ? at : top((this as HTMLElement).dataset.page);
           return { top: y, bottom: y + 20, height: 20 } as DOMRect;
         });
@@ -1326,7 +1343,7 @@ describe('PdfReader', () => {
         await jumpTo(view, { page: 3, key: key(), quote: QUOTE });
         await flush();
         expect(cites()).toEqual(PASSAGE);
-        await act(async () => late());
+        await act(() => Promise.resolve(late()));
         await flush();
         expect(cites()).toEqual(PASSAGE);
       });
@@ -1348,7 +1365,7 @@ describe('PdfReader', () => {
         });
         await openAt(ROBBER, { page: 2, key: key(), quote: QUOTE });
         await waitForHook(() => expect(said()).toHaveTextContent(/^Page 2$/));
-        await act(async () => text());
+        await act(() => Promise.resolve(text()));
         await flush();
         await waitForHook(() => expect(said()).toHaveTextContent(/^Highlighted: If you roll a 7, nobody…$/));
         await search('robber');
@@ -1375,7 +1392,7 @@ describe('PdfReader', () => {
         expect(ringed()).toEqual(['2']);
         expect(cites()).toEqual([]);
         await waitForHook(() => expect(said()).toHaveTextContent(/^Page 2$/));
-        await act(async () => text());
+        await act(() => Promise.resolve(text()));
         await flush();
         expect(cites()).toEqual(PASSAGE);
         // Said on its own, after the place, which has been said already.
@@ -1400,7 +1417,7 @@ describe('PdfReader', () => {
         });
         await openAt(ROBBER, { page: 2, key: key(), quote: QUOTE });
         expect(scrolled).toMatchObject([{ page: '2' }]);
-        await act(async () => text());
+        await act(() => Promise.resolve(text()));
         await flush();
         act(() => {
           for (const cb of frames.values()) cb(0);
@@ -1420,12 +1437,7 @@ describe('PdfReader', () => {
         vi.stubGlobal('cancelAnimationFrame', (n: number) => {
           frames.delete(n);
         });
-        const runFrames = () =>
-          act(() => {
-            const due = [...frames.values()];
-            frames.clear();
-            for (const cb of due) cb(0);
-          });
+        const runFrames = () => runDue(frames);
         let text = () => {};
         pdf.slowText = 2;
         pdf.textUntil = new Promise<void>((resolve) => {
@@ -1433,13 +1445,15 @@ describe('PdfReader', () => {
         });
         top = (p) => (p === '2' ? 400 : 0);
         await openAt(ROBBER, { page: 2, key: key(), quote: QUOTE });
-        await act(async () => {
+        await act(() => {
           window.dispatchEvent(new Event('touchstart'));
+
+          return Promise.resolve();
         });
         await flush();
         runFrames();
         expect(said()).toHaveTextContent(/^Page 2$/);
-        await act(async () => text());
+        await act(() => Promise.resolve(text()));
         await flush();
         expect(cites()).toEqual(PASSAGE);
         expect(frames.size).toBe(0);
@@ -1552,10 +1566,12 @@ describe('PdfReader', () => {
         const again = jumpTo(view, { page: 2, key: key(), quote: QUOTE });
         top = (p) => (p === '2' ? 400 : 0);
         await again;
-        await act(async () => {
+        await act(() => {
           window.dispatchEvent(new Event('touchstart'));
+
+          return Promise.resolve();
         });
-        await act(async () => text());
+        await act(() => Promise.resolve(text()));
         await flush();
         expect(cites()).toHaveLength(2);
         expect(scrolled.filter((s) => (s.options as { block?: string } | undefined)?.block === 'center')).toEqual([]);
@@ -1565,8 +1581,10 @@ describe('PdfReader', () => {
         top = (p) => (p === '2' ? 400 : 0);
         marksAt(2000);
         await openAt(ROBBER, { page: 2, key: key(), quote: QUOTE });
-        await act(async () => {
+        await act(() => {
           window.dispatchEvent(new Event('touchstart'));
+
+          return Promise.resolve();
         });
         await act(async () => {});
         expect(cites()).toHaveLength(2);
@@ -1593,7 +1611,7 @@ describe('PdfReader', () => {
         });
         /** Page 1's mark at `first` pixels down the screen and page 2's at `second`, each 20px tall. */
         const halvesAt = (first: number, second: number) =>
-          vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+          vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
             const own = this.tagName === 'MARK' ? this.closest<HTMLElement>('[data-page]')!.dataset.page : null;
             const y = own === null ? 100 : own === '1' ? first : second;
             return { top: y, bottom: y + 20, height: 20 } as DOMRect;
@@ -1686,7 +1704,7 @@ describe('PdfReader', () => {
       await screen.findAllByRole('group');
       await flush();
       view.unmount();
-      await act(async () => load());
+      await act(() => Promise.resolve(load()));
       await flush();
       expect(pdf.rendered).toEqual([1]);
     });
@@ -1715,7 +1733,7 @@ describe('PdfReader', () => {
       await flush();
       const layer = document.querySelector('.textLayer')!;
       view.unmount();
-      await act(async () => read());
+      await act(() => Promise.resolve(read()));
       await flush();
       expect(layer.childElementCount).toBe(0);
     });
@@ -1808,8 +1826,10 @@ describe('PdfReader', () => {
       const view = await openAt([['One'], ['Two']], { page: 2, key: key() });
       const before = frames;
       view.unmount();
-      await act(async () => {
+      await act(() => {
         window.dispatchEvent(new Event('scrollend'));
+
+        return Promise.resolve();
       });
       await flush();
       expect(frames).toBe(before);
@@ -1826,7 +1846,7 @@ describe('PdfReader', () => {
       const el = page(2);
       const before = frames;
       view.unmount();
-      await act(async () => paint());
+      await act(() => Promise.resolve(paint()));
       await flush();
       expect(el.classList.contains('pdf-page--cited')).toBe(false);
       expect(frames).toBe(before);
@@ -1890,7 +1910,7 @@ describe('PdfReader', () => {
       await flush();
       act(() => resize(200));
       await flush();
-      await act(async () => read());
+      await act(() => Promise.resolve(read()));
       await flush();
       expect(pdf.textLayers).toBe(1);
     });
@@ -1910,7 +1930,7 @@ describe('PdfReader', () => {
       await flush();
       act(() => resize(200));
       await flush();
-      await act(async () => read());
+      await act(() => Promise.resolve(read()));
       await flush();
       expect(pdf.textLayers).toBe(1);
     });
@@ -1929,7 +1949,7 @@ describe('PdfReader', () => {
       act(() => resize(200));
       await flush();
       expect(pdf.textLayers).toBe(2);
-      await act(async () => finish());
+      await act(() => Promise.resolve(finish()));
       await flush();
       // The words are found in the layer now on the page, not the one called off.
       await search('only');
@@ -1945,12 +1965,14 @@ describe('PdfReader', () => {
       let frames = 0;
       vi.stubGlobal('requestAnimationFrame', () => ++frames);
       await openAt([['One'], ['Two']], { page: 2, key: key() });
-      await act(async () => {
+      await act(() => {
         window.dispatchEvent(new Event('touchstart'));
+
+        return Promise.resolve();
       });
       await flush();
       expect(frames).toBe(1);
-      await act(async () => paint());
+      await act(() => Promise.resolve(paint()));
       await flush();
       expect(frames).toBe(1);
     });
@@ -1965,7 +1987,7 @@ describe('PdfReader', () => {
       await jumpTo(view, { page: 1, key: key() });
       await flush();
       expect(ringed()).toEqual(['1']);
-      await act(async () => load());
+      await act(() => Promise.resolve(load()));
       await flush();
       expect(ringed()).toEqual(['1']);
     });
@@ -1982,8 +2004,10 @@ describe('PdfReader', () => {
         expect(removed.mock.calls.some(([t]) => t === type)).toBe(false);
       }
       cleared.mockClear();
-      await act(async () => {
+      await act(() => {
         window.dispatchEvent(new Event('scrollend'));
+
+        return Promise.resolve();
       });
       for (const type of ['scrollend', 'wheel', 'touchstart', 'pointerdown', 'keydown']) {
         const was = added.mock.calls.find(([t]) => t === type)!;
@@ -2013,12 +2037,7 @@ describe('PdfReader', () => {
       vi.stubGlobal('cancelAnimationFrame', (n: number) => {
         frames.delete(n);
       });
-      const runFrames = () =>
-        act(() => {
-          const due = [...frames.values()];
-          frames.clear();
-          for (const cb of due) cb(0);
-        });
+      const runFrames = () => runDue(frames);
       const view = await openAt([['One'], ['Two']], { page: 9, key: key() });
       runFrames();
       const status = screen.getByRole('status');

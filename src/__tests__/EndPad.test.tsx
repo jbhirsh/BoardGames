@@ -179,7 +179,7 @@ describe('the setup', () => {
     ];
     const headings = (options?: CodedPadSpec['options']) => {
       const { unmount } = render(pad({ fields, options, ties: undefined }, false, 'Each Duke is worth 1 point.'));
-      const shown = [...document.querySelectorAll('h2')].map((h) => h.textContent!.trim());
+      const shown = [...document.querySelectorAll('h2')].map((h) => h.textContent.trim());
       unmount();
       return shown;
     };
@@ -203,7 +203,7 @@ describe('the setup', () => {
     expect(names()).toEqual([...FRESH, 'Player 3']);
     expect(screen.queryByRole('button', { name: 'Add player' })).toBeNull();
     fireEvent.change(screen.getByLabelText('Player 1 name'), { target: { value: 'Ann' } });
-    fireEvent.click(removeButtons()[1]!);
+    fireEvent.click(removeButtons()[1]);
     expect(saved().players.map((p) => p.name)).toEqual(['Ann', 'Player 3']);
   });
 
@@ -392,7 +392,7 @@ describe('the result', () => {
     showResults();
     expect(log.log).toHaveBeenCalledTimes(1);
     expect(log.edit.mock.calls.at(-1)?.[0]).toMatchObject({
-      id: log.log.mock.calls[0]![0].id,
+      id: log.log.mock.calls[0][0].id,
       players: [
         { name: 'Player 1', score: 30, won: true },
         { name: 'Player 2', score: 20, won: false },
@@ -517,6 +517,6 @@ describe('New game', () => {
     fill('Towns', '2');
     showResults();
     expect(log.log).toHaveBeenCalledTimes(1);
-    expect(log.edit.mock.calls.at(-1)?.[0].id).toBe(log.log.mock.calls[0]![0].id);
+    expect(log.edit.mock.calls.at(-1)?.[0].id).toBe(log.log.mock.calls[0][0].id);
   });
 });

@@ -57,7 +57,7 @@ describe('placement', () => {
           const a = clientPlacement(w, h, place, 400);
           const b = serverPlacement(w, h, place, 400);
           expect([a.width, a.height, a.left, a.top]).toEqual(
-            [b.width, b.height, b.left, b.top].map((v) => expect.closeTo(v, 6)),
+            [b.width, b.height, b.left, b.top].map((v) => expect.closeTo(v, 6) as number),
           );
         }
   });

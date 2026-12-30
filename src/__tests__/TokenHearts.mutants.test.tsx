@@ -43,24 +43,24 @@ describe('TokenHearts', () => {
 
   it('sets a player to the heart tapped, to one fewer for the last filled one, and says which player', () => {
     const onSet = show();
-    fireEvent.click(hearts('Ann')[3]!);
+    fireEvent.click(hearts('Ann')[3]);
     expect(onSet).toHaveBeenLastCalledWith(0, 4);
-    fireEvent.click(hearts('Ann')[2]!);
+    fireEvent.click(hearts('Ann')[2]);
     expect(onSet).toHaveBeenLastCalledWith(0, 3);
-    fireEvent.click(hearts('Ann')[1]!);
+    fireEvent.click(hearts('Ann')[1]);
     expect(onSet).toHaveBeenLastCalledWith(0, 1);
-    fireEvent.click(hearts('Ann')[0]!);
+    fireEvent.click(hearts('Ann')[0]);
     expect(onSet).toHaveBeenLastCalledWith(0, 1);
-    fireEvent.click(hearts('Bo')[0]!);
+    fireEvent.click(hearts('Bo')[0]);
     expect(onSet).toHaveBeenLastCalledWith(1, 1);
-    fireEvent.click(hearts('Bo')[3]!);
+    fireEvent.click(hearts('Bo')[3]);
     expect(onSet).toHaveBeenLastCalledWith(1, 4);
     expect(onSet).toHaveBeenCalledTimes(6);
   });
 
   it('takes the only filled heart off to none', () => {
     const onSet = show({ tokens: [1, 0] });
-    fireEvent.click(hearts('Ann')[0]!);
+    fireEvent.click(hearts('Ann')[0]);
     expect(onSet).toHaveBeenCalledWith(0, 0);
   });
 

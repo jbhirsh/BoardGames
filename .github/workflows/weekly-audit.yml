@@ -63,6 +63,8 @@ jobs:
         e2e/coverage/progress.ts
         e2e/coverage/record.ts
         e2e/coverage/settle.ts
+        e2e/coverage/triggers.ts
+        e2e/lib/must.ts
         e2e/*-check.ts
       recheck: node "$CI_DIR/audit/run.ts" recheck knip && npx vitest run
       recheck_data: ${{ needs.audit.outputs.knip-keys }}
@@ -107,6 +109,8 @@ jobs:
         e2e/coverage/progress.ts
         e2e/coverage/record.ts
         e2e/coverage/settle.ts
+        e2e/coverage/triggers.ts
+        e2e/lib/must.ts
         e2e/*-check.ts
       # A clone is fixed, never marked to be skipped.
       refused_lines: |

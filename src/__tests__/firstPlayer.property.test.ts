@@ -11,7 +11,7 @@ const random = fc.double({ min: 0, max: 1, maxExcluded: true, noNaN: true });
 const randoms = fc.array(random, { minLength: 1, maxLength: 64 });
 const source = (values: number[]) => {
   let i = 0;
-  return () => values[i++ % values.length]!;
+  return () => values[i++ % values.length];
 };
 
 describe('the picker, for any count and any random', () => {

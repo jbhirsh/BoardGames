@@ -31,8 +31,9 @@ function stubSaved(games: unknown) {
     [CARDS_KEY, Response.json({ data: { approvedCards: [] } })],
   ]);
   vi.stubGlobal('caches', {
-    has: async (name: string) => name === GAMES,
-    open: async () => ({ match: async (key: string) => saved.get(key)?.clone(), put: async () => {} }),
+    has: (name: string) => Promise.resolve(name === GAMES),
+    open: () =>
+      Promise.resolve({ match: (key: string) => Promise.resolve(saved.get(key)?.clone()), put: async () => {} }),
   });
 }
 
@@ -61,8 +62,11 @@ function heldGames() {
     answer = resolve;
     fail = reject;
   });
-  stubGraphql({ Games: () => held as never, ApprovedCards: () => ({ approvedCards: [] }) });
-  return { answer: (games: unknown) => act(async () => answer(games)), fail: () => act(async () => fail(new Error())) };
+  stubGraphql({ Games: () => held, ApprovedCards: () => ({ approvedCards: [] }) });
+  return {
+    answer: (games: unknown) => act(() => Promise.resolve(answer(games))),
+    fail: () => act(() => Promise.resolve(fail(new Error()))),
+  };
 }
 
 const NO_GAMES = {
@@ -230,7 +234,7 @@ describe('a page a saved copy cannot fill', () => {
   it('asks for no votes while the wishlist shown is a saved copy', async () => {
     stubSaved(ONE());
     const asked = stubGraphql({
-      Games: () => new Promise(() => {}) as never,
+      Games: () => new Promise(() => {}),
       ApprovedCards: () => ({ approvedCards: [] }),
       WishlistVotes: () => ({ wishlistVotes: { counts: [], myVotes: [] } }),
     });
@@ -245,7 +249,7 @@ describe('a page a saved copy cannot fill', () => {
         </GamesProvider>
       </MemoryRouter>,
     );
-    expect(await screen.findByText(ONE().wishlist[0]!.name)).toBeInTheDocument();
+    expect(await screen.findByText(ONE().wishlist[0].name)).toBeInTheDocument();
     expect(operations(asked).map((o) => o.operationName)).not.toContain('WishlistVotes');
   });
 });

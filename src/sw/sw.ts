@@ -109,7 +109,8 @@ self.addEventListener('activate', (event) => {
 // The rules page asking or saving (answered on its port, kept alive). Or an older worker reporting
 // a save: complete this build's reader while online (tellNewer).
 self.addEventListener('message', (event) => {
-  const { data, ports }: { data: unknown; ports: readonly MessagePort[] } = event;
+  const data: unknown = event.data;
+  const { ports } = event;
   if (isReaderMessage(data)) return event.waitUntil(heal());
   const [port] = ports;
   if (port) event.waitUntil(saving.answer(data, (reply: SaveReply) => port.postMessage(reply)));

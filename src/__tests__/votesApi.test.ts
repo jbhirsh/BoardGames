@@ -85,8 +85,8 @@ describe('wishlistVotes', () => {
   it('answers 500, reported, when the database fails', async () => {
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const a = await api();
-    a.deps.db = async () => {
-      throw new Error('database down');
+    a.deps.db = () => {
+      return Promise.reject(new Error('database down'));
     };
     const res = await a.run(READ, { ids: ['seti'] });
     expect(res.status).toBe(500);

@@ -52,7 +52,7 @@ const wanted: AwardsWanted = {
 
 /** A client whose answers are `replies` in turn. */
 function fake(replies: Record<string, unknown>[]) {
-  const create = vi.fn(async () => replies.shift() as unknown as Anthropic.Message);
+  const create = vi.fn(() => Promise.resolve(replies.shift() as unknown as Anthropic.Message));
   return { client: { messages: { create } } as unknown as Anthropic, create };
 }
 

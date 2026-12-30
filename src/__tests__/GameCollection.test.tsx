@@ -45,8 +45,17 @@ function stubHeaderHeight(px: number) {
 
 function stubSectionTop(px: number) {
   const section = document.querySelector('section')!;
-  section.getBoundingClientRect = () =>
-    ({ top: px, bottom: 0, left: 0, right: 0, height: 0, width: 0, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+  section.getBoundingClientRect = () => ({
+    top: px,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 0,
+    width: 0,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  });
 }
 
 describe('GameCollection scroll behavior', () => {
@@ -54,7 +63,7 @@ describe('GameCollection scroll behavior', () => {
 
   beforeEach(() => {
     scrollToSpy.mockReset();
-    window.scrollTo = scrollToSpy as unknown as typeof window.scrollTo;
+    window.scrollTo = scrollToSpy;
     Object.defineProperty(window, 'scrollY', { value: 500, writable: true, configurable: true });
   });
 
@@ -148,7 +157,7 @@ describe('GameCollection scroll on a change of filters', () => {
 
   beforeEach(() => {
     scrollToSpy.mockReset();
-    window.scrollTo = scrollToSpy as unknown as typeof window.scrollTo;
+    window.scrollTo = scrollToSpy;
     Object.defineProperty(window, 'scrollY', { value: 500, writable: true, configurable: true });
   });
 

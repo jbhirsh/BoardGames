@@ -21,7 +21,8 @@ function middleware(load: (id: string) => Promise<unknown>): Middleware {
 const request = (url: string) => ({ url }) as IncomingMessage;
 
 /** Resolves at `fn`'s next call: the middleware answers after its load, which gives nothing back to await. */
-const called = (fn: Mock) => new Promise<void>((resolve) => fn.mockImplementationOnce(async () => resolve()));
+const called = (fn: Mock) =>
+  new Promise<void>((resolve) => fn.mockImplementationOnce(() => Promise.resolve(resolve())));
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -47,9 +48,9 @@ describe('devApi', () => {
     const prepareDevData = vi.fn().mockResolvedValue('mine.db');
     const handler = vi.fn().mockResolvedValue(undefined);
     let broken = true;
-    const load = vi.fn(async (id: string) => {
-      if (broken) throw new Error('boom');
-      return id.includes('dev-data') ? { prepareDevData } : { default: handler };
+    const load = vi.fn((id: string) => {
+      if (broken) return Promise.reject(new Error('boom'));
+      return Promise.resolve(id.includes('dev-data') ? { prepareDevData } : { default: handler });
     });
     const use = middleware(load);
 

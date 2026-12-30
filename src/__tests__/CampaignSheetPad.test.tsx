@@ -45,7 +45,7 @@ describe('the campaign sheet', () => {
     expect(screen.getByRole('button', { name: /Floor 1\s*Record/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Floor 2/ })).not.toBeInTheDocument();
     expect(screen.getByText('Hard · 2 crawlers')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Carl/ })).toHaveTextContent(/10.*2.*3/);
+    expect(screen.getByRole('button', { name: /^Carl/ })).toHaveTextContent(/10[^2]*2[^3]*3/);
   });
 
   it('keeps Scoring Rules and Win or lose as two closed cards', () => {

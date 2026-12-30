@@ -9,7 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
-  type FormEvent,
+  type SubmitEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -728,7 +728,7 @@ export default function PdfReader({
 
   const textOf = useCallback((n: number) => readTextOf(texts.current, present(doc), n), [doc]);
 
-  async function search(e: FormEvent<HTMLFormElement>) {
+  async function search(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const q = query.trim();
     if (!doc || !q) return;
@@ -904,7 +904,7 @@ export default function PdfReader({
           inert={barHidden}
         >
           {searchOpen ? (
-            <form role="search" className="flex h-11 items-center gap-2 px-1.5" onSubmit={search}>
+            <form role="search" className="flex h-11 items-center gap-2 px-1.5" onSubmit={(e) => void search(e)}>
               <input
                 className="h-8 min-w-0 flex-1 rounded-control border border-border bg-bg px-3 text-[16px] text-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
                 type="search"

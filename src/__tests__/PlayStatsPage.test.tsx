@@ -351,7 +351,7 @@ describe('a log of few people or games', () => {
     render(ownerPage(<PlayStatsPage />));
     await screen.findByText(/^10 plays/);
     const steps = within(region('Who wins')).getAllByRole('button');
-    expect(texts(steps).map((t) => t![0])).toEqual(['4', '5', '1']);
+    expect(texts(steps).map((t) => t[0])).toEqual(['4', '5', '1']);
     expect(steps[2].querySelector('.animate-step-rise')).toHaveClass('h-17.5');
   });
 

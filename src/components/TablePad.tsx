@@ -12,7 +12,7 @@ function readValues(text: string | null): Record<string, string> {
   try {
     const saved: unknown = JSON.parse(text ?? 'null');
     return Object.fromEntries(
-      Object.entries((saved ?? {}) as object).filter((e): e is [string, string] => typeof e[1] === 'string'),
+      Object.entries(saved ?? {}).filter((e): e is [string, string] => typeof e[1] === 'string'),
     );
   } catch {
     return {};

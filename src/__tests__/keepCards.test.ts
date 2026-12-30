@@ -8,11 +8,13 @@ const CARDS = [{ gameId: 'azul', kind: 'setup', body: '{}' }];
 /** The one cache the worker saves answers in, holding `saved`; absent until a worker made it. */
 function stubCaches(made: boolean, saved = new Map<string, Response>()) {
   const caches = {
-    has: vi.fn(async (name: string) => made && name === GAMES),
-    open: vi.fn(async () => ({
-      match: async (key: string) => saved.get(key),
-      put: async (key: string, response: Response) => void saved.set(key, response),
-    })),
+    has: vi.fn((name: string) => Promise.resolve(made && name === GAMES)),
+    open: vi.fn(() =>
+      Promise.resolve({
+        match: (key: string) => Promise.resolve(saved.get(key)),
+        put: (key: string, response: Response) => Promise.resolve(void saved.set(key, response)),
+      }),
+    ),
   };
   vi.stubGlobal('caches', caches);
   return { caches, saved };

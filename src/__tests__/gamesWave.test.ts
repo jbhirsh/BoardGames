@@ -31,7 +31,7 @@ describe('the games query’s database reads', () => {
         }),
     );
     try {
-      const answer = await listGames({ db: async () => db }, null);
+      const answer = await listGames({ db: () => Promise.resolve(db) }, null);
       expect(answer.wishlist.map((g) => g.id)).toEqual(['seti']);
       expect(answer.collection.map((g) => g.id)).toEqual(['azul']);
       expect(sent).toEqual(['batch']);

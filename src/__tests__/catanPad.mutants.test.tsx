@@ -58,7 +58,7 @@ describe("Catan's player rows", () => {
   });
 
   it('says how far a player has to go only within two of the target', () => {
-    const texts = (game: LiveGame) => rows(game).map((b) => /\d to go/.exec(b.textContent!)?.[0] ?? '');
+    const texts = (game: LiveGame) => rows(game).map((b) => /\d to go/.exec(b.textContent)?.[0] ?? '');
     expect(texts(cards(5, 6, 7))).toEqual(['', '2 to go', '1 to go']);
     cleanup();
     expect(texts(cards(8, 9, 0))).toEqual(['', '', '']);
@@ -309,7 +309,7 @@ describe("Catan's screen", () => {
       { name: 'Player 2', score: 10, won: true },
       { name: 'Player 3', score: 2, won: false },
     ]);
-    expect(log.log.mock.calls[0]![0].id).not.toBe(log.log.mock.calls[1]![0].id);
+    expect(log.log.mock.calls[0][0].id).not.toBe(log.log.mock.calls[1][0].id);
   });
 
   it('lists the standings from the most points, and celebrates a win just made', () => {
@@ -326,7 +326,7 @@ describe("Catan's screen", () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Points' }));
     for (let i = 0; i < 4; i++) press(/Add a card for/);
     const standings = within(screen.getByRole('list', { name: 'Standings' })).getAllByRole('listitem');
-    expect(standings.map((li) => li.textContent!.replace(/^\w/, '').slice(0, 8))).toEqual([
+    expect(standings.map((li) => li.textContent.replace(/^\w/, '').slice(0, 8))).toEqual([
       'Player 2',
       'Player 3',
       'Player 1',

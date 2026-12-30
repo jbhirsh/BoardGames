@@ -52,7 +52,7 @@ describe('DeckOverview', () => {
   it('opens a game’s own page, keeping where the reader came from and saying it came from the deck', () => {
     renderDeck();
     fireEvent.click(screen.getByRole('link', { name: /Speed/ }));
-    const where = JSON.parse(screen.getByLabelText('where').textContent!) as unknown;
+    const where = JSON.parse(screen.getByLabelText('where').textContent) as unknown;
     expect(where).toEqual({ pathname: '/rules/deck/speed', state: { from: 'home', fromDeck: true } });
     expect(localStorage.length).toBe(0);
   });

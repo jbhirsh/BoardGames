@@ -271,7 +271,7 @@ describe('searchPollGames', () => {
   };
 
   it('answers each hit with its photo, players, time and description', async () => {
-    const search = vi.fn(async () => hits);
+    const search = vi.fn(() => Promise.resolve(hits));
     const a = await api((d) => ({ polls: { ...d.polls, search } }));
     const res = await a.run(SEARCH, { query: ' wingspan ' });
     expect(search).toHaveBeenCalledWith('wingspan');
@@ -291,10 +291,10 @@ describe('searchPollGames', () => {
   });
 
   it('answers none for no match, and says when BoardGameGeek is unavailable', async () => {
-    const none = await api((d) => ({ polls: { ...d.polls, search: async () => ({ outcome: 'no-match' }) } }));
+    const none = await api((d) => ({ polls: { ...d.polls, search: () => Promise.resolve({ outcome: 'no-match' }) } }));
     expect((await none.run(SEARCH, { query: 'zzzz' })).data).toEqual({ searchPollGames: [] });
     for (const outcome of ['no-token', 'refused', 'unavailable'] as const) {
-      const down = await api((d) => ({ polls: { ...d.polls, search: async () => ({ outcome }) as never } }));
+      const down = await api((d) => ({ polls: { ...d.polls, search: () => Promise.resolve({ outcome } as never) } }));
       expect((await down.run(SEARCH, { query: 'wing' })).errors[0].extensions?.code).toBe('UNAVAILABLE');
     }
     const unset = await api();
@@ -302,7 +302,7 @@ describe('searchPollGames', () => {
   });
 
   it('refuses a query under 2 or over 80 characters', async () => {
-    const a = await api((d) => ({ polls: { ...d.polls, search: async () => hits } }));
+    const a = await api((d) => ({ polls: { ...d.polls, search: () => Promise.resolve(hits) } }));
     for (const query of ['a', ' ', 'x'.repeat(81)])
       expect((await a.run(SEARCH, { query })).errors[0].extensions?.code).toBe('BAD_REQUEST');
   });
@@ -313,7 +313,7 @@ describe('addPollGame', () => {
     a.run(ADD, { pollId: POLL, voterId: ANON, name: 'Dana', bggId, ...over });
 
   it('adds a game from what the server fetched, with its awards, and a repeat changes nothing', async () => {
-    const lookupById = vi.fn(async () => found());
+    const lookupById = vi.fn(() => Promise.resolve(found()));
     const a = await api((d) => ({ polls: { ...d.polls, lookupById } }));
     await openPoll(a);
     const res = await add(a, 266192);
@@ -340,7 +340,7 @@ describe('addPollGame', () => {
   });
 
   it('adds a game that is on the shelf as its slug, and leaves one already in the poll alone', async () => {
-    const lookupById = vi.fn(async () => found());
+    const lookupById = vi.fn(() => Promise.resolve(found()));
     const a = await api((d) => ({ polls: { ...d.polls, lookupById } }));
     await openPoll(a, { games: ['azul'] });
     expect((await add(a, 13)).data).toMatchObject({ addPollGame: { addedGames: [{ key: 'catan', name: 'Catan' }] } });
@@ -351,21 +351,25 @@ describe('addPollGame', () => {
   });
 
   it('treats a game on the wishlist as any other BoardGameGeek game', async () => {
-    const lookupById = vi.fn(async () => found({ bggId: 999, name: 'Wanted' }));
+    const lookupById = vi.fn(() => Promise.resolve(found({ bggId: 999, name: 'Wanted' })));
     const a = await api((d) => ({ polls: { ...d.polls, lookupById } }));
     await openPoll(a);
     expect((await add(a, 999)).data).toMatchObject({ addPollGame: { addedGames: [{ key: 'bgg:999' }] } });
   });
 
   it('refuses a closed poll, a bad name or id, and says when BoardGameGeek has nothing or is unavailable', async () => {
-    const a = await api((d) => ({ polls: { ...d.polls, lookupById: async () => ({ outcome: 'unavailable' }) } }));
+    const a = await api((d) => ({
+      polls: { ...d.polls, lookupById: () => Promise.resolve({ outcome: 'unavailable' }) },
+    }));
     await openPoll(a);
     expect((await add(a, 1)).errors[0].extensions?.code).toBe('UNAVAILABLE');
     expect((await add(a, 0)).errors[0].message).toBe('invalid bggId');
     expect((await add(a, 1, { name: '' })).errors[0].extensions?.code).toBe('BAD_REQUEST');
     await (await a.db()).update(polls).set({ closesAt: 5000 });
     expect((await add(a, 1)).errors[0].extensions?.code).toBe('NOT_FOUND');
-    const none = await api((d) => ({ polls: { ...d.polls, lookupById: async () => ({ outcome: 'no-match' }) } }));
+    const none = await api((d) => ({
+      polls: { ...d.polls, lookupById: () => Promise.resolve({ outcome: 'no-match' }) },
+    }));
     await openPoll(none);
     expect((await add(none, 1)).errors[0].extensions?.code).toBe('NOT_FOUND');
     expect(await (await a.db()).select().from(pollGames)).toEqual([]);
@@ -386,7 +390,7 @@ describe('the resolvers, handed what the schema would never let through', () => 
     expect.objectContaining({ message, extensions: expect.objectContaining({ http: { status } }) as unknown });
   const direct = async (over: Partial<PollsDeps> = {}) => {
     const a = await api();
-    return { a, deps: { ...a.deps.polls, ...over } as PollsDeps };
+    return { a, deps: { ...a.deps.polls, ...over } };
   };
   const bad = (value: unknown) => value as never;
 
@@ -471,7 +475,7 @@ describe('the resolvers, handed what the schema would never let through', () => 
     const real = await a.db();
     // Closes between the ballot's reads and its write.
     const closing = beforeBatch(real, 2, () => real.update(polls).set({ closesAt: 1000 }));
-    const racing: PollsDeps = { ...deps, db: async () => closing, now: () => 1000 };
+    const racing: PollsDeps = { ...deps, db: () => Promise.resolve(closing), now: () => 1000 };
     await expect(setBallot(racing, { pollId: POLL, voterId: ANON, name: 'Sam', picks: ['azul'] })).rejects.toEqual(
       refused(404, CLOSED),
     );
@@ -479,7 +483,7 @@ describe('the resolvers, handed what the schema would never let through', () => 
   });
 
   it('says in its own words why a search is refused, and takes 2 to 80 characters', async () => {
-    const search = vi.fn(async (): Promise<PollSearchResult> => ({ outcome: 'no-match' }));
+    const search = vi.fn((): Promise<PollSearchResult> => Promise.resolve({ outcome: 'no-match' }));
     const { deps } = await direct({ search });
     const words = refused(400, 'Search for 2 to 80 characters');
     for (const query of [bad(5), bad(null), 'a', ' a ', '', 'x'.repeat(81)])
@@ -497,8 +501,8 @@ describe('the resolvers, handed what the schema would never let through', () => 
       ['refused', "Searching BoardGameGeek isn't available right now."],
     ] as const) {
       const { a, deps } = await direct({
-        search: async () => bad({ outcome }),
-        lookupById: async () => bad({ outcome }),
+        search: () => Promise.resolve(bad({ outcome })),
+        lookupById: () => Promise.resolve(bad({ outcome })),
       });
       await openPoll(a);
       await expect(searchPollGames(deps, 'wing')).rejects.toEqual(refused(503, message));
@@ -513,7 +517,7 @@ describe('the resolvers, handed what the schema would never let through', () => 
   });
 
   it('adds a game only for a whole BoardGameGeek id from 1 to 999,999,999', async () => {
-    const lookupById = vi.fn(async (id: number) => found({ bggId: id }));
+    const lookupById = vi.fn((id: number) => Promise.resolve(found({ bggId: id })));
     const { a, deps } = await direct({ lookupById });
     await openPoll(a);
     const input = { pollId: POLL, voterId: ANON, name: 'Sam' };
@@ -540,11 +544,11 @@ describe('the resolvers, handed what the schema would never let through', () => 
   it('answers 404 for an ambiguous or unnamed game, and adds one with no honours with none', async () => {
     const none = refused(404, 'BoardGameGeek has no such game');
     for (const result of [{ outcome: 'ambiguous' }, { outcome: 'no-match' }, found({ name: '' })]) {
-      const { a, deps } = await direct({ lookupById: async () => bad(result) });
+      const { a, deps } = await direct({ lookupById: () => Promise.resolve(bad(result)) });
       await openPoll(a);
       await expect(addPollGame(deps, { pollId: POLL, voterId: ANON, name: 'Sam', bggId: 5 })).rejects.toEqual(none);
     }
-    const { a, deps } = await direct({ lookupById: async () => found({ honours: undefined }) });
+    const { a, deps } = await direct({ lookupById: () => Promise.resolve(found({ honours: undefined })) });
     await openPoll(a);
     const view = await addPollGame(deps, { pollId: POLL, voterId: ANON, name: 'Sam', bggId: 5 });
     expect(view.addedGames[0].awards).toEqual([]);

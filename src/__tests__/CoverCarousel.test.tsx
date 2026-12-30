@@ -1,4 +1,5 @@
 import { WishlistFixture } from './helpers/WishlistFixture';
+import { standIn } from './helpers/standIn';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, cleanup, render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
@@ -572,12 +573,11 @@ describe('CoverCarousel', () => {
     it('starts the drag on the next move when the row is between laps, with no animation', () => {
       const { reel, anim, view, down, to } = setUp();
       const track = view.querySelector<HTMLElement>('.hero-reel-track')!;
-      const between = track.getAnimations;
-      track.getAnimations = () => [];
+      const restore = standIn(track, 'getAnimations', () => []);
       down(500);
       expect(() => to(600)).not.toThrow();
       expect(reel).not.toHaveClass('is-dragging');
-      track.getAnimations = between;
+      restore();
       to(600);
       expect(reel).toHaveClass('is-dragging');
       expect(anim.currentTime).toBeCloseTo(10000 + 100 * 72);
@@ -670,7 +670,7 @@ describe('CoverCarousel', () => {
       const errors: unknown[] = [];
       const note = (e: ErrorEvent) => {
         e.preventDefault();
-        const { error }: { error: unknown } = e;
+        const error = e.error as unknown;
         errors.push(error);
       };
       window.addEventListener('error', note);

@@ -1,4 +1,13 @@
-import { createElement, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import {
+  createElement,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+  useCallback,
+} from 'react';
 import type { WishlistItem } from '../data/types';
 import { WISHLIST_TYPES, WISHLIST_TYPE_ORDER } from '../data/keywords';
 import WishlistCard from './WishlistCard';
@@ -125,6 +134,8 @@ function WishlistBody({
   const { stale } = useGames();
   const votes = useWishlistVotes(stale ? NO_IDS : ids);
   const { counts, myVotes, toggle, loadFailed, reload, failedVote, retryVote, dismissVote } = votes;
+  // Kept the same from render to render, so a card with nothing new isn't drawn again.
+  const vote = useCallback((itemId: string) => void toggle(itemId), [toggle]);
   const loaded = !stale && votes.loaded;
   // The open pop-up's place for a failed vote, when there is one.
   const [popupSlot, setPopupSlot] = useState<HTMLElement | null>(null);
@@ -173,7 +184,7 @@ function WishlistBody({
               headingLevel={grouped ? 4 : 3}
               voteCount={counts[item.id] ?? 0}
               voted={myVotes.has(item.id)}
-              onVote={toggle}
+              onVote={vote}
               disabled={!loaded}
             />
           ))}
@@ -204,7 +215,7 @@ function WishlistBody({
             families={families}
             counts={counts}
             myVotes={myVotes}
-            onVote={toggle}
+            onVote={vote}
             disabled={!loaded}
           />
         ) : (
@@ -213,7 +224,7 @@ function WishlistBody({
             families={families}
             counts={counts}
             myVotes={myVotes}
-            onVote={toggle}
+            onVote={vote}
             disabled={!loaded}
           />
         )}

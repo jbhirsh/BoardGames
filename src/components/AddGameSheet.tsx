@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type SubmitEvent } from 'react';
 import { searchPollGames, type GameMatch } from '../client/pollApi';
 import { NAME_RE } from '../utils/displayName';
 import SheetFrame from './SheetFrame';
@@ -26,7 +26,7 @@ export default function AddGameSheet({
   const [busy, setBusy] = useState<number | 'search' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const search = async (e: FormEvent) => {
+  const search = async (e: SubmitEvent) => {
     e.preventDefault();
     if (busy !== null) return;
     setBusy('search');
@@ -71,7 +71,7 @@ export default function AddGameSheet({
           />
         </div>
       )}
-      <form className="flex flex-col gap-2" onSubmit={search}>
+      <form className="flex flex-col gap-2" onSubmit={(e) => void search(e)}>
         <label className={fieldLabelClass} htmlFor={`${uid}-q`}>
           Search
         </label>

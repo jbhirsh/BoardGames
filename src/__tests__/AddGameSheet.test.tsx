@@ -23,7 +23,7 @@ function renderSheet(
   onAdd?: (id: number, name: string) => Promise<string | null>,
 ) {
   const spy = stubGraphql({ SearchPollGames: () => ({ searchPollGames: [WINGSPAN, BARE] }), ...handlers });
-  const add = vi.fn(onAdd ?? (async () => null));
+  const add = vi.fn(onAdd ?? (() => Promise.resolve(null)));
   const onClose = vi.fn();
   render(<AddGameSheet name={known} onAdd={add} onClose={onClose} />);
   const sheet = screen.getByRole('dialog', { name: 'Add a game' });

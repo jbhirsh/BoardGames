@@ -24,7 +24,8 @@ let loading: Promise<void> | undefined;
 let failedAt = -Infinity;
 
 function onError(event: ErrorEvent): void {
-  const { error: thrown, message }: { error: unknown; message: string } = event;
+  const thrown: unknown = event.error;
+  const { message } = event;
   const error = thrown ?? message;
   report((s) =>
     s.captureException(error, { mechanism: { handled: false, type: 'auto.browser.global_handlers.onerror' } }),
@@ -32,7 +33,7 @@ function onError(event: ErrorEvent): void {
 }
 
 function onRejection(event: PromiseRejectionEvent): void {
-  const { reason }: { reason: unknown } = event;
+  const reason: unknown = event.reason;
   report((s) =>
     s.captureException(reason, {
       mechanism: { handled: false, type: 'auto.browser.global_handlers.onunhandledrejection' },

@@ -252,7 +252,7 @@ describe('a round', () => {
     play('4', '3');
     press('Fix round 1');
     press('Delete');
-    expect(window.confirm).toHaveBeenCalledWith('Delete round 1?');
+    expect(vi.spyOn(window, 'confirm')).toHaveBeenCalledWith('Delete round 1?');
     expect(screen.queryByRole('table')).toBeNull();
     expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent('Round 1 deleted.');
   });

@@ -47,7 +47,7 @@ describe('filling the picture library', () => {
     expect(await run(env, [])).toBe(`score-pictures: ${SCORE_PICTURES.length} added and 0 replaced in DEV_DB_PATH.`);
     const [first] = SCORE_PICTURES;
     await test.db.update(scorePictures).set({ image: svg() }).where(like(scorePictures.name, '%'));
-    expect(await run(env, [])).toContain(`(--replace takes it): ${first!.name}, `);
+    expect(await run(env, [])).toContain(`(--replace takes it): ${first.name}, `);
     expect(await run(env, ['--replace'])).toBe(
       `score-pictures: 0 added and ${SCORE_PICTURES.length} replaced in DEV_DB_PATH.`,
     );

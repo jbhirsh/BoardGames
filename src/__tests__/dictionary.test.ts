@@ -6,9 +6,9 @@ vi.mock('../client/sentry', () => ({ captureMessage }));
 
 const BASE = 'https://en.wiktionary.org/api/rest_v1/page/definition/';
 const NOUN = { en: [{ partOfSpeech: 'Noun', language: 'English', definitions: [{ definition: 'A <b>fruit</b>.' }] }] };
-const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response;
+const ok = (body: unknown) => ({ ok: true, status: 200, json: () => Promise.resolve(body) }) as Response;
 const status = (code: number, body: unknown = {}) =>
-  ({ ok: code < 300, status: code, json: async () => body }) as Response;
+  ({ ok: code < 300, status: code, json: () => Promise.resolve(body) }) as Response;
 /** The API's own answer for a page it doesn't have. */
 const MISSING_PAGE = { status: 404, type: 'Internal error' };
 
@@ -89,8 +89,8 @@ describe('lookUp', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: false,
       status: 404,
-      json: async () => {
-        throw new SyntaxError('Unexpected token <');
+      json: () => {
+        return Promise.reject(new SyntaxError('Unexpected token <'));
       },
     } as unknown as Response);
     const lookUp = await load();
@@ -130,16 +130,15 @@ describe('lookUp', () => {
 
   it('reports a timeout that cuts the body off', async () => {
     vi.useFakeTimers();
-    vi.spyOn(globalThis, 'fetch').mockImplementation(
-      async (_url, init) =>
-        ({
-          ok: true,
-          status: 200,
-          json: () =>
-            new Promise((_, reject) => {
-              init!.signal!.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
-            }),
-        }) as Response,
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          new Promise((_, reject) => {
+            init!.signal!.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+          }),
+      } as Response),
     );
     const lookUp = await load();
     const pending = lookUp('qi');
@@ -176,8 +175,8 @@ describe('lookUp', () => {
       {
         ok: true,
         status: 200,
-        json: async () => {
-          throw new SyntaxError('Unexpected token <');
+        json: () => {
+          return Promise.reject(new SyntaxError('Unexpected token <'));
         },
       } as unknown as Response,
     ],

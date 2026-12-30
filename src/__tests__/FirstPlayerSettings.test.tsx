@@ -17,8 +17,8 @@ vi.mock('../client/tableSound', () => ({
 }));
 
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const saved = (): { way: string; team: boolean; players: number; teams: number } =>
-  JSON.parse(localStorage.getItem('first-player')!);
+const saved = () =>
+  JSON.parse(localStorage.getItem('first-player')!) as { way: string; team: boolean; players: number; teams: number };
 const save = (value: unknown) => localStorage.setItem('first-player', JSON.stringify(value));
 const GOOD = { way: 'cards', team: true, players: 7, teams: 3 };
 

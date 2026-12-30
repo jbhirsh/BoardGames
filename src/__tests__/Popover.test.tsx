@@ -146,7 +146,7 @@ describe('the popover panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'One' }));
     fireEvent.click(screen.getByRole('button', { name: 'Two' }));
     const [one, two] = screen.getAllByRole('group');
-    expect(one!.id).not.toBe(two!.id);
+    expect(one.id).not.toBe(two.id);
   });
 });
 

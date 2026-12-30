@@ -349,7 +349,7 @@ export const test = base.extend<{ api: ApiStubs; _coverage: void }>({
         log: [],
         seen: [0, 0],
         baseURL: baseURL!,
-        options: info.project.use as BrowserContextOptions,
+        options: info.project.use,
         contexts: [],
       };
       STRAYS.set(page, strays);

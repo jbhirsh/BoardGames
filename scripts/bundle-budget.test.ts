@@ -41,7 +41,7 @@ describe('the bundle budget', () => {
     const plugin = bundleBudget({ script: budget, style: budget });
     (plugin.configResolved as (config: { isProduction: boolean }) => void)({ isProduction });
     const hook = plugin.generateBundle as Extract<Plugin['generateBundle'], (...args: never[]) => unknown>;
-    hook.call({ info } as never, {} as never, bundle as never, false);
+    void hook.call({ info } as never, {} as never, bundle as never, false);
     return info.mock.calls.map(([line]: unknown[]) => String(line));
   }
   const bundle = {

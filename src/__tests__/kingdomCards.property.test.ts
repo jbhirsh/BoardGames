@@ -7,7 +7,7 @@ const pool = fc.subarray([...KINGDOM_LIST]);
 /** A random source from a list of numbers in [0, 1), repeating. */
 const source = (values: number[]) => {
   let i = 0;
-  return () => values[i++ % values.length]!;
+  return () => values[i++ % values.length];
 };
 const unit = fc.array(fc.double({ min: 0, max: 1, maxExcluded: true, noNaN: true }), { minLength: 1, maxLength: 40 });
 

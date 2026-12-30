@@ -250,7 +250,7 @@ describe('SetupCard, a step with several sources', () => {
     expect(first).toHaveClass('h-11');
     expect(second).toHaveClass('h-11');
     expect(lone).toHaveClass('h-11');
-    fireEvent.click(second!);
+    fireEvent.click(second);
     expect(onOpen).toHaveBeenCalledWith({ page: 7, quote: 'Second.' });
   });
 });
@@ -261,14 +261,14 @@ describe('SetupCard, a step with no source', () => {
     const tabbed: SetupLine = { ...line('b', ['Tab step.'], 'ext') };
     view({
       setup: state({
-        card: { counts: [2], tags: { ext: 'Ext' }, lines: () => [bare, tabbed] } as never,
+        card: { counts: [2], tags: { ext: 'Ext' }, lines: () => [bare, tabbed] },
         lines: [bare, tabbed],
       }),
     });
     const items = screen.getAllByRole('listitem');
-    expect(within(items[0]!).queryByRole('link')).toBeNull();
-    expect(items[0]!.querySelector('.flex-col')).toBeNull();
-    expect(within(items[1]!).getByRole('link')).toHaveTextContent('Ext p.3');
+    expect(within(items[0]).queryByRole('link')).toBeNull();
+    expect(items[0].querySelector('.flex-col')).toBeNull();
+    expect(within(items[1]).getByRole('link')).toHaveTextContent('Ext p.3');
   });
 });
 

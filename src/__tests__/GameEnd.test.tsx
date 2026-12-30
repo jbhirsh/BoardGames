@@ -54,14 +54,14 @@ describe('GameEnd', () => {
   });
 
   it('leaves out a card with no lines and the Scoring Rules when there are no point lines', () => {
-    renderEnd({ lines: [lines[0]!] });
+    renderEnd({ lines: [lines[0]] });
     expect(screen.queryByRole('region', { name: 'You lose when' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'The game ends when' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Scoring rules' })).toBeNull();
   });
 
   it('puts the intro first in Scoring Rules, so a game with no points says so', () => {
-    renderEnd({ lines: [lines[0]!], intro: 'No points are kept. You win or lose together.' });
+    renderEnd({ lines: [lines[0]], intro: 'No points are kept. You win or lose together.' });
     const items = within(screen.getByRole('region', { name: 'Scoring rules' })).getAllByRole('listitem');
     expect(items).toHaveLength(1);
     expect(items[0]).toHaveTextContent('No points are kept. You win or lose together.');
@@ -72,7 +72,7 @@ describe('GameEnd', () => {
     expect(screen.getByText('4').tagName).toBe('B');
     const lose = screen.getByRole('region', { name: 'You lose when' });
     expect(within(lose).getAllByRole('link')).toHaveLength(2);
-    fireEvent.click(within(lose).getAllByRole('link')[1]!);
+    fireEvent.click(within(lose).getAllByRole('link')[1]);
     expect(onOpen).toHaveBeenCalledWith({ page: 7 });
   });
 

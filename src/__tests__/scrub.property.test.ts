@@ -81,6 +81,26 @@ describe('scrubText, for any text', () => {
   });
 });
 
+/**
+ * Each address, however long the part before its `@`. From each `@`, it walks back over what may
+ * come before one, and on over a domain. Slow on long runs, which is why the code caps it.
+ */
+function filterEveryAddress(text: string): string {
+  const local = /[\w.!#$%&'*+/=?^`{|}~-]/;
+  const domain = /[\w-]+(?:\.[\w-]+)+/y;
+  let out = '';
+  let done = 0;
+  for (let at = text.indexOf('@'); at !== -1; at = text.indexOf('@', at + 1)) {
+    let from = at;
+    while (from > done && local.test(text.charAt(from - 1))) from--;
+    domain.lastIndex = at + 1;
+    if (from === at || !domain.test(text)) continue;
+    out += `${text.slice(done, from)}[Filtered]`;
+    done = domain.lastIndex;
+  }
+  return out + text.slice(done);
+}
+
 describe('scrubText, on a long run with no address', () => {
   // The pattern once rescanned from each character: 200,000 took ~20s, over the
   // test limit.
@@ -93,7 +113,6 @@ describe('scrubText, on a long run with no address', () => {
   });
 
   it('filters the same addresses as a pattern with no cap on the local part', async () => {
-    const everyStart = /[\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)+/g;
     const text = fc.array(fc.oneof(fc.emailAddress(), fc.string(), fc.constantFrom('@', '.', ' ', 'a', '-')), {
       maxLength: 8,
     });
@@ -102,7 +121,7 @@ describe('scrubText, on a long run with no address', () => {
         const joined = parts.join('');
         // Past 64 characters before an @ it isn't an address, and only the last 64 are filtered.
         fc.pre(!/[\w.!#$%&'*+/=?^`{|}~-]{65}@/.test(joined));
-        expect(scrubText(joined)).toBe(scrubText(joined.replace(everyStart, '[Filtered]')));
+        expect(scrubText(joined)).toBe(scrubText(filterEveryAddress(joined)));
       }),
     );
   });

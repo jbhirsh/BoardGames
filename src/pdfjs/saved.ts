@@ -27,14 +27,19 @@ function legacyKey(src: string): string | null {
   }
 }
 
+/** What a saved check asks of the cache storage. */
+export interface SavedFiles {
+  match: CacheStorage['match'];
+}
+
 /**
  * Whether the worker has it saved (free, offline), at either address. Without a controlling worker,
  * none counts. Matches as MATCH in src/sw/shell.ts.
  */
 export async function savedCopy(
   src: string,
-  nav: Online = navigator as Online,
-  store: CacheStorage | undefined = (globalThis as { caches?: CacheStorage }).caches,
+  nav: Online = navigator,
+  store: SavedFiles | undefined = (globalThis as { caches?: CacheStorage }).caches,
 ): Promise<boolean> {
   if (!store || !nav.serviceWorker?.controller) return false;
   const legacy = legacyKey(src);
@@ -84,8 +89,8 @@ export function head(
 export async function outOfReach(
   src: string,
   reached: () => Promise<boolean> = async () => (await head(src)) !== null,
-  nav: Online = navigator as Online,
-  store: CacheStorage | undefined = (globalThis as { caches?: CacheStorage }).caches,
+  nav: Online = navigator,
+  store: SavedFiles | undefined = (globalThis as { caches?: CacheStorage }).caches,
 ): Promise<boolean> {
   if (await savedCopy(src, nav, store)) return false;
   if (!nav.onLine) return true;

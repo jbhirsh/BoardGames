@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { standIn } from './helpers/standIn';
 import { render, screen, fireEvent, waitFor, within, act, isInaccessible } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import App, { HomePage } from '../App';
@@ -43,7 +44,7 @@ function renderApp(url = '/', games: () => unknown = threeGamesAnswer) {
 const ownWant = (name: string) => {
   const shown = screen.getAllByLabelText('Which games to show').filter((group) => !isInaccessible(group));
   expect(shown).toHaveLength(1);
-  return buttonIn(shown[0]!, name);
+  return buttonIn(shown[0], name);
 };
 
 describe('App', () => {
@@ -87,7 +88,7 @@ describe('App', () => {
 
   it.each(shares(FEW_GAMES, 2))('renders all game names in the list (part %i)', async (_, games) => {
     renderApp('/', () => answerWith(games.map((g) => g.slug)));
-    await screen.findByText(games[0]!.name);
+    await screen.findByText(games[0].name);
     const shown = textCounts();
     expect(games.filter((game) => shown.get(game.name) !== 1)).toEqual([]);
   });
@@ -136,7 +137,7 @@ describe('App', () => {
 
   it('toggling keeps the scroll position and hands focus to the twin control', async () => {
     const scrollTo = vi.fn();
-    window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
+    window.scrollTo = scrollTo;
     renderApp('/', () => answerWith(['azul'], ['lost-cities']));
     await screen.findByText('Lost Cities');
     scrollTo.mockClear();
@@ -178,8 +179,7 @@ describe('App on a phone', () => {
   it("puts Own/Want and the list's action in a bar at the end of the page", async () => {
     stubMatchMedia(true);
     const scrollIntoView = vi.fn();
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = scrollIntoView;
+    const restore = standIn(Element.prototype, 'scrollIntoView', scrollIntoView);
     try {
       const { container } = renderApp();
       const bar = screen.getByRole('navigation', { name: 'Which games to show' });
@@ -204,7 +204,7 @@ describe('App on a phone', () => {
       fireEvent.click(own);
       expect(screen.getByText(/Our Collection/)).toBeVisible();
     } finally {
-      Element.prototype.scrollIntoView = original;
+      restore();
     }
   }, 15_000);
 

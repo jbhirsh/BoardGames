@@ -17,7 +17,7 @@ vi.mock('@sentry/node', async (importOriginal) => ({
   init: vi.fn(),
   captureException: vi.fn(),
   captureMessage: vi.fn(),
-  flush: vi.fn(async () => true),
+  flush: vi.fn(() => Promise.resolve(true)),
 }));
 
 // A test handler for Better Auth: what reaches it and throwing behavior.
@@ -29,16 +29,16 @@ const signIn = vi.hoisted(() => ({
 vi.mock('../../api/_auth.js', async () => ({
   // Better Auth's own adapter to Node, which _auth.ts passes on to _api.ts.
   toNodeHandler: (await import('better-auth/node')).toNodeHandler,
-  auth: vi.fn(async () => {
-    if (signIn.fail) throw signIn.fail;
-    return {
-      handler: async (request: Request) => {
+  auth: vi.fn(() => {
+    if (signIn.fail) return Promise.reject(signIn.fail);
+    return Promise.resolve({
+      handler: (request: Request) => {
         signIn.requests.push(request);
-        return Response.json({ ok: true }, { headers: { 'set-cookie': 'a=1; Path=/' } });
+        return Promise.resolve(Response.json({ ok: true }, { headers: { 'set-cookie': 'a=1; Path=/' } }));
       },
-    };
+    });
   }),
-  ownerSessionReader: vi.fn(() => vi.fn(async () => ({ owner: false }))),
+  ownerSessionReader: vi.fn(() => vi.fn(() => Promise.resolve({ owner: false }))),
 }));
 
 // The handler's close wait's limit, and each phase, as spies of the real ones.
@@ -55,22 +55,22 @@ vi.mock('../../api/_lib/timing.js', async (importActual) => {
 // The services the function wires in, each a spy: what realDeps() hands them.
 vi.mock('../../api/_lib/bgg.js', async (importActual) => ({
   ...(await importActual<typeof import('../../api/_lib/bgg.js')>()),
-  lookupGame: vi.fn(async () => ({ found: false })),
-  lookupById: vi.fn(async () => ({ found: false })),
-  lookupRpgFamily: vi.fn(async () => ({ found: false })),
-  searchGames: vi.fn(async () => []),
-  bggSpelling: vi.fn(async () => null),
-  fetchBggItem: vi.fn(async () => null),
+  lookupGame: vi.fn(() => Promise.resolve({ found: false })),
+  lookupById: vi.fn(() => Promise.resolve({ found: false })),
+  lookupRpgFamily: vi.fn(() => Promise.resolve({ found: false })),
+  searchGames: vi.fn(() => Promise.resolve([])),
+  bggSpelling: vi.fn(() => Promise.resolve(null)),
+  fetchBggItem: vi.fn(() => Promise.resolve(null)),
 }));
 
 vi.mock('../../api/_lib/editions.js', async (importActual) => ({
   ...(await importActual<typeof import('../../api/_lib/editions.js')>()),
-  fetchCovers: vi.fn(async () => ({ outcome: 'none' as const })),
+  fetchCovers: vi.fn(() => Promise.resolve({ outcome: 'none' as const })),
 }));
 
 vi.mock('../../api/_lib/rulesAssistant.js', async (importActual) => ({
   ...(await importActual<typeof import('../../api/_lib/rulesAssistant.js')>()),
-  assembleRulesText: vi.fn(async () => 'the rules'),
+  assembleRulesText: vi.fn(() => Promise.resolve('the rules')),
 }));
 
 // The database the rules text is read from, and its reader.
@@ -78,7 +78,7 @@ const rules = vi.hoisted(() => ({ db: { the: 'database' }, reader: { the: 'reade
 
 vi.mock('../../api/_db/client.js', async (importActual) => ({
   ...(await importActual<typeof import('../../api/_db/client.js')>()),
-  database: vi.fn(async () => rules.db),
+  database: vi.fn(() => Promise.resolve(rules.db)),
 }));
 
 vi.mock('../../api/_db/rulesText.js', () => ({ rulesTextReader: vi.fn(() => rules.reader) }));
@@ -97,20 +97,22 @@ const blob = vi.hoisted(() => ({
 }));
 
 vi.mock('@vercel/blob', () => ({
-  list: vi.fn(async ({ cursor }: { cursor?: string }) => blob.pages[cursor ? 1 : 0]),
+  list: vi.fn(({ cursor }: { cursor?: string }) => Promise.resolve(blob.pages[cursor ? 1 : 0])),
   del: vi.fn(async () => {}),
 }));
 
 vi.mock('../../api/_resolvers/index.js', async (importActual) => ({
   ...(await importActual<typeof import('../../api/_resolvers/index.js')>()),
   createApi: vi.fn(() =>
-    vi.fn(async (req: unknown, res: ServerResponse, ctx: { waitUntil: (work: Promise<void> | void) => void }) => {
+    vi.fn((req: unknown, res: ServerResponse, ctx: { waitUntil: (work: Promise<void> | void) => void }) => {
       yoga.calls.push({ req, waitUntil: ctx.waitUntil });
       yoga.answer?.(res);
       if (yoga.deferred) {
         ctx.waitUntil(undefined);
         ctx.waitUntil(yoga.deferred);
       }
+
+      return Promise.resolve();
     }),
   ),
 }));
@@ -129,7 +131,7 @@ import type { ApiDeps } from '../../api/_resolvers/context';
 // Read before any test clears the mocks: the function builds them on import.
 const limiterCalls = vi.mocked(getLimiter).mock.calls.map((call) => [...call]);
 const apiOptions = vi.mocked(createApi).mock.calls[0][1];
-const getDeps = vi.mocked(createApi).mock.calls[0][0] as () => ApiDeps;
+const getDeps = vi.mocked(createApi).mock.calls[0][0];
 
 function nodeRes() {
   const res = {
@@ -439,7 +441,7 @@ function streamRes() {
     },
     getHeaderNames: () => Object.keys(res.headers),
     removeHeader(name: string) {
-      delete res.headers[name];
+      Reflect.deleteProperty(res.headers, name);
     },
     writeHead(status: number, headers: Record<string, unknown> = {}) {
       res.statusCode = status;
@@ -599,7 +601,7 @@ describe("a removed game's files", () => {
     vi.resetModules();
     await import('../../api/_api');
     const resolvers = await import('../../api/_resolvers/index.js');
-    return (vi.mocked(resolvers.createApi).mock.calls.at(-1)![0] as () => ApiDeps)();
+    return vi.mocked(resolvers.createApi).mock.calls.at(-1)![0]();
   }
 
   it('are deleted on production alone, where the store has a token', async () => {

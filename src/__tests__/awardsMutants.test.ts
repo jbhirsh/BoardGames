@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { rejectWith } from './helpers/thrown';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { bggInfo } from '../../api/_db/schema';
@@ -132,7 +133,7 @@ describe('awardStatements', () => {
 
 describe('findAwards, how it fails', () => {
   const make = (search: (wanted: unknown) => Promise<unknown>, now?: () => number) => ({
-    db: async () => db.db,
+    db: () => Promise.resolve(db.db),
     search,
     ...(now ? { now } : {}),
   });
@@ -142,21 +143,21 @@ describe('findAwards, how it fails', () => {
       { bggId: 13, name: 'Catan', honours: [honour('Own', 1995)], honoursFrom: 14, fetchedAt: 1 },
       { bggId: 14, name: 'Catan 2', honours: [honour('Borrowed', 1996)], fetchedAt: 1 },
     ]);
-    const search = vi.fn(async () => ({ awards: [] }));
+    const search = vi.fn(() => Promise.resolve({ awards: [] }));
     await findAwards(
       make(search, () => 0),
       'catan',
     );
     expect(search.mock.calls[0]).toMatchObject([{ known: [{ name: 'Borrowed', year: 1996 }] }, 120_000]);
     await db.db.update(bggInfo).set({ honoursFrom: 99 }).where(eq(bggInfo.bggId, 13));
-    const none = vi.fn(async () => ({ awards: [] }));
+    const none = vi.fn(() => Promise.resolve({ awards: [] }));
     await findAwards(make(none), 'catan');
     expect((none.mock.calls[0] as unknown[])[0]).toMatchObject({ known: [] });
   });
 
   it('asks with what the game own honours show when it borrows none', async () => {
     await db.db.insert(bggInfo).values({ bggId: 13, name: 'Catan', honours: [honour('Own', 1995)], fetchedAt: 1 });
-    const search = vi.fn(async () => ({ awards: [] }));
+    const search = vi.fn(() => Promise.resolve({ awards: [] }));
     await findAwards(make(search), 'catan');
     expect((search.mock.calls[0] as unknown[])[0]).toMatchObject({ known: [{ name: 'Own', year: 1995 }] });
   });
@@ -172,7 +173,7 @@ describe('findAwards, how it fails', () => {
         ],
       };
       const found = await findAwards(
-        make(async () => report),
+        make(() => Promise.resolve(report)),
         'catan',
       );
       expect(found.awards.map((a) => a.name)).toEqual(['This Year']);
@@ -218,7 +219,7 @@ describe('findAwards, how it fails', () => {
     // Only an error is slow: a thrown string with the same words is a fault.
     await expect(
       findAwards(
-        make(() => Promise.reject('TimeoutError')),
+        make(() => rejectWith('TimeoutError')),
         'catan',
       ),
     ).rejects.toBe('TimeoutError');

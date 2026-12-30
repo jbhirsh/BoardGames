@@ -92,7 +92,7 @@ export function limits({ production }: { production: boolean }): Plugin {
   return {
     onParse({ setParseFn }) {
       setParseFn((source: string | Source, options?: ParseOptions) =>
-        parse(source, { ...options, maxTokens: MAX_TOKENS }),
+        parse(source, { ...options, maxLexicalTokens: MAX_TOKENS }),
       );
     },
     onValidate({ addValidationRule, context }) {

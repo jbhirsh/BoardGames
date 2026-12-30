@@ -123,7 +123,7 @@ describe('vercel.json security headers', () => {
     // the games.
     const inline = /<script data-url[^>]*>([\s\S]*?)<\/script>/.exec(
       readFileSync(join(process.cwd(), 'index.html'), 'utf-8'),
-    )![1]!;
+    )![1];
     const hash = `'sha256-${createHash('sha256').update(inline).digest('base64')}'`;
     expect(policy['script-src']).toEqual(["'self'", "'wasm-unsafe-eval'", hash]);
     expect(policy['object-src']).toEqual(["'none'"]);

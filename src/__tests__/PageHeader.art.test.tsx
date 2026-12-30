@@ -56,8 +56,8 @@ describe('a game header’s box art', () => {
     expect(artBox().style.getPropertyValue('--art')).toBe('161px');
     // One watches the text, one the art box (the phone's column).
     expect(observers).toHaveLength(2);
-    expect(observers[0]!.target).toBe(document.querySelector('.rules-title-info'));
-    expect(observers[1]!.target).toBe(artBox());
+    expect(observers[0].target).toBe(document.querySelector('.rules-title-info'));
+    expect(observers[1].target).toBe(artBox());
   });
 
   it('is never smaller than 128px', () => {
@@ -73,13 +73,13 @@ describe('a game header’s box art', () => {
     renderRouted(<PageHeader title="Catan" desc="d" art={CATAN} pills={<span>2–4</span>} />);
     expect(artBox().style.getPropertyValue('--art')).toBe('130px');
     infoHeight = 150;
-    act(() => observers[0]!.cb());
+    act(() => observers[0].cb());
     expect(artBox().style.getPropertyValue('--art')).toBe('150px');
     // A resize cancels the frame it replaces, so a burst of them is one fit.
     expect(cancelled).toHaveLength(1);
     cleanup();
-    expect(observers[0]!.disconnect).toHaveBeenCalledTimes(1);
-    expect(observers[1]!.disconnect).toHaveBeenCalledTimes(1);
+    expect(observers[0].disconnect).toHaveBeenCalledTimes(1);
+    expect(observers[1].disconnect).toHaveBeenCalledTimes(1);
     // Each observer also cancels the frame it was waiting for.
     expect(cancelled).toHaveLength(3);
   });
@@ -94,10 +94,10 @@ describe('a game header’s box art', () => {
     const col = () => document.querySelector('header')!.style.getPropertyValue('--art-col');
     expect(col()).toBe('120px');
     boxHeight = 60;
-    act(() => observers[1]!.cb());
+    act(() => observers[1].cb());
     expect(col()).toBe('88px');
     boxHeight = 300;
-    act(() => observers[1]!.cb());
+    act(() => observers[1].cb());
     expect(col()).toBe('128px');
   });
 
@@ -111,7 +111,7 @@ describe('a game header’s box art', () => {
     renderRouted(<PageHeader title="President" desc="d" art={CATAN} pills={<span>4–8</span>} />);
     const col = () => document.querySelector('header')!.style.getPropertyValue('--art-col');
     expect(col()).toBe('128px');
-    act(() => observers[1]!.cb());
+    act(() => observers[1].cb());
     expect(col()).toBe('128px');
   });
 

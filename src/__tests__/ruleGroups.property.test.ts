@@ -35,7 +35,7 @@ it('puts every rule in exactly one group, losing no more than its opening', asyn
       const placed = groupRules(numbered, fields).flatMap((group) => group.lines);
       expect(placed.map((l) => Number(l.part)).sort((a, b) => a - b)).toEqual(rules.map((_, i) => i));
       // What is left may start with a new capital, so its first letter isn't compared.
-      for (const l of placed) expect(rules[Number(l.part)]!.text.endsWith(l.text.slice(1))).toBe(true);
+      for (const l of placed) expect(rules[Number(l.part)].text.endsWith(l.text.slice(1))).toBe(true);
     }),
   );
 });

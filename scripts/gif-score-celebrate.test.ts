@@ -10,8 +10,10 @@ function fakes(side: 'before' | 'after') {
   const waited: string[] = [];
   const locator = (name: string) => ({
     name,
-    waitFor: async () => {
+    waitFor: () => {
       waited.push(name);
+
+      return Promise.resolve();
     },
     last: () => locator(name),
   });
@@ -25,8 +27,10 @@ function fakes(side: 'before' | 'after') {
       await gif.click(on, target);
     },
     side,
-    click: async (_page: Page, target: { name: string }) => {
+    click: (_page: Page, target: { name: string }) => {
       taps.push(target.name);
+
+      return Promise.resolve();
     },
   } as unknown as Gif;
   return { page, gif, taps, waited };
@@ -35,7 +39,7 @@ function fakes(side: 'before' | 'after') {
 describe('the score-celebrate scenario', () => {
   it('waits for the Start button', async () => {
     const { page, waited } = fakes('after');
-    await scenario.ready!(page);
+    await scenario.ready(page);
     expect(waited).toEqual(['Start']);
   });
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { GAME_MAX, GAME_MIN, NAME_MAX, NOTE_MAX } from '../data/suggestionLimits';
 import { getDisplayName, setDisplayName } from '../client/displayName';
 import { useWishlistItems } from '../context/useWishlistItems';
@@ -273,7 +273,7 @@ function PendingQueue() {
     return () => controller.abort();
   }, []);
 
-  const decide: Decide = async (item, decision, choice) => {
+  const decide = async (...[item, decision, choice]: Parameters<Decide>) => {
     if (busy) return;
     setBusy(item.id);
     setError(null);
@@ -414,7 +414,7 @@ function AddGameForm() {
     setStatus({ kind: 'idle' });
   };
 
-  const onSubmit = async (e: FormEvent) => {
+  const onSubmit = async (e: SubmitEvent) => {
     e.preventDefault();
     if (busy) return;
     const trimmedName = name.trim();
@@ -465,7 +465,7 @@ function AddGameForm() {
   else if (current) label = found ? 'Add to wishlist' : current.matches ? 'Choose which one' : 'Add anyway';
 
   return (
-    <form className="mt-2" onSubmit={onSubmit} aria-labelledby={`${uid}-title`}>
+    <form className="mt-2" onSubmit={(e) => void onSubmit(e)} aria-labelledby={`${uid}-title`}>
       <h4 id={`${uid}-title`} className={adminSubtitleClass}>
         Add a game
       </h4>

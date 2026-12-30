@@ -278,7 +278,7 @@ describe('the filter bar on a phone', () => {
       fireEvent.click(within(sheet()).getByRole('radio', { name: 'Up to 15 min' }));
       press(sheet(), /^Show /);
       // First the lock puts the old offset back, then the section comes up.
-      expect(vi.mocked(window.scrollTo).mock.calls).toEqual([
+      expect(vi.spyOn(window, 'scrollTo').mock.calls).toEqual([
         [{ top: 3000, behavior: 'instant' }],
         [{ top: 500, behavior: 'instant' }],
       ]);
@@ -298,7 +298,7 @@ describe('the filter bar on a phone', () => {
       press(sheet(), /^Time/);
       fireEvent.click(within(sheet()).getByRole('radio', { name: 'Up to 15 min' }));
       press(sheet(), /^Show /);
-      expect(window.scrollTo).toHaveBeenCalledTimes(scrolls);
+      expect(vi.spyOn(window, 'scrollTo')).toHaveBeenCalledTimes(scrolls);
       Reflect.deleteProperty(document, 'startViewTransition');
       vi.unstubAllGlobals();
     });
@@ -308,14 +308,14 @@ describe('the filter bar on a phone', () => {
       renderBar();
       fireEvent.click(filtersButton());
       fireEvent.keyDown(window, { key: 'Escape' });
-      expect(vi.mocked(window.scrollTo).mock.calls).toEqual([[{ top: 3000, behavior: 'instant' }]]);
+      expect(vi.spyOn(window, 'scrollTo').mock.calls).toEqual([[{ top: 3000, behavior: 'instant' }]]);
 
-      vi.mocked(window.scrollTo).mockClear();
+      vi.spyOn(window, 'scrollTo').mockClear();
       top = 40;
       fireEvent.click(filtersButton());
       fireEvent.change(within(sheet()).getByRole('textbox', { name: 'Number of players' }), { target: { value: '1' } });
       fireEvent.keyDown(window, { key: 'Escape' });
-      expect(vi.mocked(window.scrollTo).mock.calls).toEqual([[{ top: 3000, behavior: 'instant' }]]);
+      expect(vi.spyOn(window, 'scrollTo').mock.calls).toEqual([[{ top: 3000, behavior: 'instant' }]]);
     });
   });
 

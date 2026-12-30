@@ -62,8 +62,8 @@ beforeEach(() => {
     const [from, to] = (frames as { transform: string[] }).transform;
     slides(
       this.querySelector('button')!.getAttribute('aria-label')!.slice(8),
-      across(from!),
-      across(to!),
+      across(from),
+      across(to),
       (options as KeyframeAnimationOptions).duration as number,
     );
     return {} as Animation;
@@ -117,11 +117,17 @@ describe('the cards to choose from', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(word);
     expect(saved).not.toHaveBeenCalled();
     // Another tap starts the wait again.
-    act(() => vi.advanceTimersByTime(3000));
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
     click(kingdomCard('Gardens'));
-    act(() => vi.advanceTimersByTime(3999));
+    act(() => {
+      vi.advanceTimersByTime(3999);
+    });
     expect(screen.getByRole('alert')).toBeInTheDocument();
-    act(() => vi.advanceTimersByTime(1));
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     expect(screen.queryByRole('alert')).toBeNull();
     click(kingdomCard('Gardens'));
     click(kingdomCard('Pawn'));
@@ -164,9 +170,9 @@ describe('the cards to choose from', () => {
     click(choice('Size'));
     const [small, large] = ['Small cards', 'Large cards'].map((name) => choices().getByRole('menuitemradio', { name }));
     expect(small).toBeChecked();
-    expect(small!.querySelector('svg')).not.toBeNull();
+    expect(small.querySelector('svg')).not.toBeNull();
     expect(large).not.toBeChecked();
-    expect(large!.querySelector('svg')).toBeNull();
+    expect(large.querySelector('svg')).toBeNull();
     click(choices().getByRole('menuitemradio', { name: 'Large cards' }));
     expect(choices().queryByRole('menu')).toBeNull();
     expect(kingdomGroup('Cards')).toHaveClass('grid-cols-2');
@@ -201,7 +207,7 @@ describe('Sort', () => {
   it('sorts a new pick into its place, and ticks the sort in use', () => {
     open(PICKS, { base: false });
     pick('Sort', 'Most bonuses');
-    expect(cardName(kingdomCards()[0]!)).toBe('Council Room');
+    expect(cardName(kingdomCards()[0])).toBe('Council Room');
     expect(hand()).toEqual(['Nobles', 'Village', 'Witch', 'Cellar']);
     click(kingdomCard('Festival'));
     expect(hand()).toEqual(['Festival', 'Nobles', 'Village', 'Witch', 'Cellar']);
@@ -247,9 +253,9 @@ describe('a menu', () => {
     open();
     click(choice('Sort'));
     const rows = choices().getAllByRole('menuitemradio');
-    expect(fireEvent.keyDown(rows[0]!, { key: 'a' })).toBe(true);
+    expect(fireEvent.keyDown(rows[0], { key: 'a' })).toBe(true);
     expect(rows[0]).toHaveFocus();
-    expect(fireEvent.keyDown(rows[0]!, { key: 'ArrowDown' })).toBe(false);
+    expect(fireEvent.keyDown(rows[0], { key: 'ArrowDown' })).toBe(false);
     expect(rows[1]).toHaveFocus();
   });
 });
@@ -459,7 +465,7 @@ describe('Done and the pictures', () => {
     expect(kingdomCard('Smithy').firstElementChild).toHaveAttribute('aria-hidden', 'true');
     expect(kingdomCard('Smithy').querySelector('img')).toHaveAttribute('draggable', 'false');
     expect(kingdomCard('Village')).toHaveTextContent('VillageCosts 3');
-    expect(asked.mock.calls[0]![0]).toEqual({ whole: true });
+    expect(asked.mock.calls[0][0]).toEqual({ whole: true });
     expect(screen.getByText(/^Unofficial fan site/)).toBeInTheDocument();
     click(heldCard('Smithy').button);
     const dialog = screen.getByRole('dialog', { name: 'Smithy, costs 4' });

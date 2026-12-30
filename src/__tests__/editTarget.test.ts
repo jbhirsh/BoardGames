@@ -18,7 +18,7 @@ import { WISHLIST } from './helpers/wishlist';
 const bareGame = (over: Partial<Game> = {}): Game => {
   const game: Game = { ...COLLECTION[0], slug: 'g', name: 'G', detail: [], ...over };
   for (const key of ['img', 'rules', 'rulesBytes', 'bgg', 'arriving'] as const) {
-    if (!(key in over)) delete game[key];
+    if (!(key in over)) Reflect.deleteProperty(game, key);
   }
   return game;
 };
@@ -26,7 +26,7 @@ const bareGame = (over: Partial<Game> = {}): Game => {
 const bareItem = (over: Partial<WishlistItem> = {}): WishlistItem => {
   const item: WishlistItem = { ...WISHLIST[0], id: 'w', name: 'W', ...over };
   for (const key of ['img', 'rules', 'rulesBytes', 'bgg', 'year', 'short', 'detail'] as const) {
-    if (!(key in over)) delete item[key];
+    if (!(key in over)) Reflect.deleteProperty(item, key);
   }
   return item;
 };

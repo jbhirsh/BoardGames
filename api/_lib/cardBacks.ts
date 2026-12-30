@@ -137,7 +137,7 @@ export function keepBacked(
         if (!f) continue;
         const sources = f.sources.filter((_, i) => !unbacked.has(`setup:${fact}#${i}`));
         if (sources.length > 0) setup[fact] = { ...f, sources };
-        else delete setup[fact];
+        else Reflect.deleteProperty(setup, fact);
       }
       out.setup = setup;
     } else gone('setup');

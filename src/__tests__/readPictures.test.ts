@@ -320,7 +320,7 @@ describe('writeReadings', () => {
 
 describe('readPage', () => {
   it('asks with the page text and snaps each box to a picture', async () => {
-    const ask = vi.fn(async () => '[{"near":"n","text":"7 points","box":[0,0,1,0.3]}]');
+    const ask = vi.fn(() => Promise.resolve('[{"near":"n","text":"7 points","box":[0,0,1,0.3]}]'));
     const picture: Box = [0, 0, 1, 0.09];
     const found = await readPage(ask, new Uint8Array([1]), 'page words', [picture]);
     expect(found).toEqual([{ near: 'n', text: '7 points', box: picture }]);
@@ -364,9 +364,11 @@ describe('commandOf', () => {
 
 describe('claudeAsk', () => {
   it('sends the picture and request to Claude and joins the text blocks', async () => {
-    const create = vi.fn(async () => ({
-      content: [{ type: 'text', text: 'a' }, { type: 'tool_use' }, { type: 'text', text: 'b' }],
-    }));
+    const create = vi.fn(() =>
+      Promise.resolve({
+        content: [{ type: 'text', text: 'a' }, { type: 'tool_use' }, { type: 'text', text: 'b' }],
+      }),
+    );
     const answer = await claudeAsk({ messages: { create } } as never)(new Uint8Array([1, 2, 3]), 'ask');
     expect(answer).toBe('ab');
     expect(create).toHaveBeenCalledWith({

@@ -57,7 +57,7 @@ describe('the computer sorting glide scenario', () => {
       `button ${String(/^Sort/)}`,
       `radio ${String(/Quickest/)}`,
       `button ${String(/^Sort/)}`,
-      `radio ${String(/A.*Z/)}`,
+      `radio ${String(/^[^A]*A[^Z]*Z/)}`,
       'button Grid view',
     ]);
   });

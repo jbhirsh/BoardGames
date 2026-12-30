@@ -47,10 +47,10 @@ describe('the rules about each row', () => {
     expect(
       found([row('Bird cards'), row('Eggs on bird cards'), row('Duchies'), row('Dishes'), row('Gold')], rules),
     ).toEqual({
-      'Bird cards': [rules[0]!.text],
-      'Eggs on bird cards': [rules[1]!.text],
-      Duchies: [rules[2]!.text],
-      Dishes: [rules[3]!.text],
+      'Bird cards': [rules[0].text],
+      'Eggs on bird cards': [rules[1].text],
+      Duchies: [rules[2].text],
+      Dishes: [rules[3].text],
       Gold: [],
     });
   });
@@ -58,12 +58,12 @@ describe('the rules about each row', () => {
   it('go to the row a line names first, once each', () => {
     const duke = 'Each Duke is worth 1 victory point for every Duchy you have.';
     const rules = lines('Each Duchy is worth 3 victory points.', duke, 'Each Duchy is worth 3 victory points.');
-    expect(found([row('Duchies'), row('Duke')], rules)).toEqual({ Duchies: [rules[0]!.text], Duke: [duke] });
+    expect(found([row('Duchies'), row('Duke')], rules)).toEqual({ Duchies: [rules[0].text], Duke: [duke] });
   });
 
   it('leave out a line on its name that says nothing of points', () => {
     const rules = lines('Each Bruise is worth -1 point.', 'The round is over when the last Bruise is given out.');
-    expect(found([row('Bruises')], rules)).toEqual({ Bruises: [rules[0]!.text] });
+    expect(found([row('Bruises')], rules)).toEqual({ Bruises: [rules[0].text] });
   });
 
   it.each([
@@ -106,7 +106,7 @@ describe('the rules about each row', () => {
 
   it('need more than a row’s one word in passing', () => {
     const [own, passing] = ['Each antler is worth 1 point.', 'Gain 1 point when you pass an elk.'];
-    expect(found([row('Elks', { rule: /antler/ })], lines(own!, passing!))).toEqual({ Elks: [own] });
+    expect(found([row('Elks', { rule: /antler/ })], lines(own, passing))).toEqual({ Elks: [own] });
   });
 
   it('hide none that names a row, however it is worded', () => {
@@ -132,7 +132,7 @@ describe('the rules about each row', () => {
       'Each tree scores 1 point.',
       'Whenever anyone at all plays a big card near an elk, wait.',
     ];
-    const rules = lines(round!, blue!, elks!, elkCard!, tree!, long!);
+    const rules = lines(round, blue, elks, elkCard, tree, long);
     expect(found([row('End-of-round goals'), row('Elk groups'), row('Trees')], rules)).toEqual({
       'End-of-round goals': [round, blue],
       'Elk groups': [elks, elkCard],
@@ -148,7 +148,7 @@ describe('the rules about each row', () => {
     ];
     const table = 'Routes score by length:\n| Cars | Points |\n| 3 | 4 |\n| 4 | 7 |';
     const four = row('4-train routes', { rule: /route/i });
-    expect(found([four], lines(any!, short!, long!, table))).toEqual({
+    expect(found([four], lines(any, short, long, table))).toEqual({
       '4-train routes': [any, long, 'Routes score by length:\n| Cars | Points |\n| 4 | 7 |'],
     });
     const symbols = '| Symbols | Points |\n| 1 | 1 |\n| 2 | 4 |';
@@ -181,21 +181,21 @@ describe('the rules about each row', () => {
       { text: 'The Stones run out.', outcome: 'neither' },
       { text: 'In a tie on points, the player with the most Stones wins.' },
     ];
-    expect(found([row('Stones left')], rules)).toEqual({ 'Stones left': [rules[0]!.text] });
+    expect(found([row('Stones left')], rules)).toEqual({ 'Stones left': [rules[0].text] });
   });
 
   it('are the ones a row says are its own, or its name’s once those are reworded', () => {
     const rules = lines('Compare shields each Age.', 'Military: add up your points.');
     expect(found([row('Military', { rule: /shield/ })], rules)).toEqual({ Military: rules.map((l) => l.text) });
     const other = lines('Compare shields each Age.', 'Add up your points.');
-    expect(found([row('Military', { rule: /shield/ })], other)).toEqual({ Military: [other[0]!.text] });
-    expect(found([row('Military', { rule: /swords/ })], rules)).toEqual({ Military: [rules[1]!.text] });
+    expect(found([row('Military', { rule: /shield/ })], other)).toEqual({ Military: [other[0].text] });
+    expect(found([row('Military', { rule: /swords/ })], rules)).toEqual({ Military: [rules[1].text] });
   });
 
   it('use a name of common words whole, and not what is in brackets', () => {
     const rules = lines('VP tokens are worth their VP.', 'Each tile counts.');
     expect(found([row('Points on the track (each tile)')], rules)).toEqual({ 'Points on the track (each tile)': [] });
-    expect(found([row('Total VP')], rules)).toEqual({ 'Total VP': [rules[0]!.text] });
+    expect(found([row('Total VP')], rules)).toEqual({ 'Total VP': [rules[0].text] });
   });
 
   it('come after what a running total on the board is', () => {
@@ -220,7 +220,7 @@ describe('the rules about each row', () => {
       categories: [{ id: 'who', label: 'Identities guessed correctly', rate: { count: 1, points: 7 }, held: null }],
     };
     const rules = lines('Each player receives 7 points for each other player they correctly identify.');
-    expect(found(specFromSheet(card, 'suspicion').fields, rules)).toEqual({ who: [rules[0]!.text] });
+    expect(found(specFromSheet(card, 'suspicion').fields, rules)).toEqual({ who: [rules[0].text] });
     expect(found(specFromSheet(card, 'another-game').fields, rules)).toEqual({ who: [] });
     expect(specFromSheet(card, 'ark-nova').unit).toBe('VP');
     expect(specFromSheet(card, 'suspicion').unit).toBeUndefined();

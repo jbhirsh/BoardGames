@@ -48,7 +48,7 @@ describe('the chat-reading scenario', () => {
     });
     const asked = route('{"query":"subscription { askRules }"}');
     await handle()(asked);
-    expect(asked.fulfill.mock.calls[0]![0].body).toContain('"askRules"');
+    expect(asked.fulfill.mock.calls[0][0].body).toContain('"askRules"');
     for (const other of [route('{"query":"{ games }"}'), route(null)]) {
       await handle()(other);
       expect(other.fallback).toHaveBeenCalled();

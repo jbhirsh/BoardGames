@@ -75,7 +75,7 @@ describe('GameLine', () => {
 });
 
 describe('GameLine version pager', () => {
-  const sub = addonGame.subgames![0]!;
+  const sub = addonGame.subgames![0];
 
   it('flips the line to a game inside it with its dots, and back', () => {
     const { container } = renderLine(addonGame, false);

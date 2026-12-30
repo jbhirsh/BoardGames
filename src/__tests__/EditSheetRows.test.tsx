@@ -488,7 +488,7 @@ describe('DescriptionsRow, reads and resets', () => {
 });
 
 describe('RulebookRow, reads and resets', () => {
-  it('only reads the search run for a game that has its rulebook, and shows its size only when known', async () => {
+  it('only reads the search run for a game that has its rulebook, and shows its size only when known', () => {
     const spy = stubGraphql({ FillInRun: () => ({ fillInRun: run('NONE') }) });
     const { unmount } = render(<RulebookRow target={target({ rules: 'https://x/rules/azul.pdf' })} />);
     expect(screen.getByRole('status').textContent).toBe('On the site');

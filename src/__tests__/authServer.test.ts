@@ -37,7 +37,7 @@ const sentry = vi.hoisted(() => ({ captureException: vi.fn() }));
 vi.mock('@sentry/node', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sentry/node')>()),
   captureException: sentry.captureException,
-  flush: vi.fn(async () => true),
+  flush: vi.fn(() => Promise.resolve(true)),
 }));
 
 const OWNER = 'jess@example.com';
@@ -127,7 +127,9 @@ function fakeGoogle(profile: { email: string; email_verified?: boolean; sub?: st
       const url = input instanceof Request ? input.url : String(input);
       seen.push(url);
       if (url !== 'https://oauth2.googleapis.com/token') throw new Error(`unexpected fetch ${url}`);
-      const body = String(init?.body ?? (input instanceof Request ? await input.text() : ''));
+      // Better Auth posts the code as a form.
+      const sent = init?.body as URLSearchParams | string | undefined;
+      const body = sent?.toString() ?? (input instanceof Request ? await input.text() : '');
       const idToken = [
         b64({ alg: 'RS256', typ: 'JWT' }),
         b64({
@@ -180,7 +182,7 @@ async function signInOnProduction(auth: Auth, email: string, extra: { email_veri
 
 const readOwner = (auth: Auth, owner: string | null = OWNER) =>
   ownerSessionReader(
-    async () => auth,
+    () => Promise.resolve(auth),
     () => owner,
   );
 
@@ -239,7 +241,7 @@ describe('a Google sign-in on production', () => {
     const google = await startGoogle(auth, page);
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Response.json({ error: 'invalid_grant' }, { status: 400 })),
+      vi.fn(() => Promise.resolve(Response.json({ error: 'invalid_grant' }, { status: 400 }))),
     );
     const state = encodeURIComponent(google.searchParams.get('state') ?? '');
     const back = await page.send(auth, `/callback/google?code=stale&state=${state}`);
@@ -376,8 +378,8 @@ describe('sessions', () => {
 
 describe('the owner check', () => {
   it("doesn't build Better Auth for a request with no session cookie", async () => {
-    const getAuth = vi.fn(async (): Promise<Auth> => {
-      throw new Error('not wanted');
+    const getAuth = vi.fn((): Promise<Auth> => {
+      return Promise.reject(new Error('not wanted'));
     });
     expect(await ownerSessionReader(getAuth, () => OWNER)({ cookie: 'theme=dark' })).toEqual({ owner: false });
     expect(await ownerSessionReader(getAuth, () => OWNER)({})).toEqual({ owner: false });
@@ -385,8 +387,8 @@ describe('the owner check', () => {
   });
 
   it("reports a session it can't read, and counts it signed out", async () => {
-    const getAuth = vi.fn(async (): Promise<Auth> => {
-      throw new Error('BETTER_AUTH_SECRET not set');
+    const getAuth = vi.fn((): Promise<Auth> => {
+      return Promise.reject(new Error('BETTER_AUTH_SECRET not set'));
     });
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const read = await ownerSessionReader(getAuth, () => OWNER)({ cookie: 'better-auth.session_token=x.y' });

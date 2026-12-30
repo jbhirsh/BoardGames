@@ -193,14 +193,14 @@ describe('selectCovers', () => {
 
 describe('fetchCovers', () => {
   const ask = (response: () => Response) => {
-    const request = vi.fn<typeof fetch>(async () => response());
+    const request = vi.fn<typeof fetch>(() => Promise.resolve(response()));
     return { request, result: fetchCovers(92415, 'token', request, AbortSignal.timeout(5000)) };
   };
 
   it('asks for the entry with its versions, bearing the token, and follows no redirect', async () => {
     const { request, result } = ask(() => new Response(answer([{ id: 1, year: 2011 }])));
     expect(await result).toMatchObject({ outcome: 'found', covers: [{ imageId: 1 }] });
-    const [url, init] = request.mock.calls[0]!;
+    const [url, init] = request.mock.calls[0];
     expect(url).toBe('https://boardgamegeek.com/xmlapi2/thing?id=92415&versions=1');
     expect(init).toMatchObject({ redirect: 'error', headers: { Authorization: 'Bearer token' } });
   });
@@ -224,7 +224,7 @@ describe('fetchCovers', () => {
       .mockResolvedValueOnce(new Response(answer([{ id: 1 }])));
     expect(await fetchCovers(1, 't', request, AbortSignal.timeout(5000))).toMatchObject({ outcome: 'found' });
     expect(request).toHaveBeenCalledTimes(2);
-    const stuck = vi.fn<typeof fetch>(async () => new Response('', { status: 202 }));
+    const stuck = vi.fn<typeof fetch>(() => Promise.resolve(new Response('', { status: 202 })));
     expect(await fetchCovers(1, 't', stuck, AbortSignal.timeout(5000))).toEqual({ outcome: 'unavailable' });
     expect(stuck).toHaveBeenCalledTimes(2);
   });
@@ -232,8 +232,8 @@ describe('fetchCovers', () => {
   it('is unavailable for an error status, a failure to answer, or an answer over the cap', async () => {
     expect(await ask(() => new Response('', { status: 503 })).result).toEqual({ outcome: 'unavailable' });
     const cause = new TypeError('fetch failed');
-    const failing = vi.fn<typeof fetch>(async () => {
-      throw cause;
+    const failing = vi.fn<typeof fetch>(() => {
+      return Promise.reject(cause);
     });
     expect(await fetchCovers(1, 't', failing, AbortSignal.timeout(5000))).toEqual({ outcome: 'unavailable', cause });
     const big = new Response('x'.repeat(VERSIONS_MAX_BYTES + 1));
@@ -270,7 +270,7 @@ describe('fetchCovers', () => {
       await fetchCovers(
         1,
         't',
-        vi.fn<typeof fetch>(async () => res),
+        vi.fn<typeof fetch>(() => Promise.resolve(res)),
         AbortSignal.timeout(5000),
       );
       return cancel.mock.calls.length;

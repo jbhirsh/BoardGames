@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { streamOf } from './helpers/stream';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -40,15 +41,14 @@ const image = (n: number) => new Uint8Array([n]);
 /** Deps over `pages` page images; each is read back as "text of <its byte>". */
 function fakeDeps(pages: number) {
   const close = vi.fn(async () => {});
-  const read = vi.fn(async (img: Uint8Array) => `text of ${img[0]}`);
-  const reader = vi.fn<OcrDeps['reader']>(async () => ({ read, close }));
+  const read = vi.fn((img: Uint8Array) => Promise.resolve(`text of ${img[0]}`));
+  const reader = vi.fn<OcrDeps['reader']>(() => Promise.resolve({ read, close }));
   const deps: OcrDeps = {
-    pages: async () => ({
-      length: pages,
-      images: async function* () {
-        for (let i = 1; i <= pages; i++) yield image(i);
-      },
-    }),
+    pages: () =>
+      Promise.resolve({
+        length: pages,
+        images: () => streamOf(...Array.from({ length: pages }, (_, i) => image(i + 1))),
+      }),
     reader,
   };
   return { deps, read, reader, close };
@@ -124,7 +124,7 @@ describe('realOcr', () => {
       expect(typeof (await options.canvasImport()).createCanvas).toBe('function');
       return new Uint8Array([page]);
     });
-    engine.createWorker.mockImplementation(async () => ({ worker: true }));
+    engine.createWorker.mockImplementation(() => Promise.resolve({ worker: true }));
     engine.addJob.mockResolvedValue({ data: { text: 'words' } });
 
     const deps = await realOcr('/tmp/cache');

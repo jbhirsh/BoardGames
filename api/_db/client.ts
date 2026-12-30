@@ -42,7 +42,7 @@ export function tracedClient<T extends object>(target: T): T {
           return tracedClient(transaction);
         };
       }
-      if (key !== ONE && !LISTS.has(key)) return value.bind(object);
+      if (key !== ONE && !LISTS.has(key)) return value.bind(object) as unknown;
       return (...args: unknown[]): unknown => {
         const sql = key === ONE ? statementSql(args[0]) : (args[0] as unknown[]).map(statementSql).join('; ');
         return Sentry.startSpan(querySpan(sql), (): unknown => Reflect.apply(value, object, args));
@@ -83,9 +83,9 @@ export function gatedClient<T extends object>(target: T, checked: Promise<void>)
     get(object, key) {
       const value: unknown = Reflect.get(object, key, object);
       if (typeof value !== 'function') return value;
-      if (!SENDS.has(key)) return value.bind(object);
+      if (!SENDS.has(key)) return value.bind(object) as unknown;
       return async (...args: unknown[]): Promise<unknown> => {
-        const send = async (): Promise<unknown> => Reflect.apply(value, object, args);
+        const send = (): Promise<unknown> => Promise.resolve(Reflect.apply(value, object, args));
         if (!reads(key, args[0])) {
           await checked;
           return send();

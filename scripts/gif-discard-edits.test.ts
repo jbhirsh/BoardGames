@@ -90,7 +90,7 @@ describe('the discard-edits scenario', () => {
 
   it('types a name, answers Cancel, then discards', async () => {
     const { page, gif, log } = fakes();
-    await discard.play(page, gif as Gif);
+    await discard.play(page, gif);
     const sheet = 'dialog Edit Lost Cities';
     expect(log).toContainEqual(['fill', `${sheet} > textbox Name`, 'Lost Cities: Rivals']);
     expect(clicks(log)).toEqual([
@@ -104,7 +104,7 @@ describe('the discard-edits scenario', () => {
 
   it('stops at the closed sheet on main, which has no prompt', async () => {
     const { page, gif, log } = fakes('before');
-    await discard.play(page, gif as Gif);
+    await discard.play(page, gif);
     expect(clicks(log)).toEqual(['button Edit Lost Cities', 'dialog Edit Lost Cities > button Close Edit game']);
   });
 });

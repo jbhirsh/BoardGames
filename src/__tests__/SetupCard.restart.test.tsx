@@ -16,7 +16,7 @@ const card: Card = {
     { id: 'start', text: ['Pick who starts'], page: 1, quote: 'start' },
   ],
 };
-const game = SHELF[0]!;
+const game = SHELF[0];
 
 function Page() {
   const setup = useSetupCard('azul', 2, card)!;

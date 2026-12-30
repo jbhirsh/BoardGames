@@ -3,6 +3,20 @@ import { describe, it, expect } from 'vitest';
 import { difficultyOf, difficultyWord, weightLabel, weightWord } from '../utils/difficulty';
 import type { SubGame } from '../data/types';
 
+const sub = (weight?: number): SubGame => ({
+  name: 'S',
+  slug: 's',
+  kind: 'card-game',
+  players: '2',
+  min: 2,
+  max: 2,
+  dur: '5 min',
+  mins: 5,
+  short: '',
+  yt: '',
+  weight,
+});
+
 describe('weightWord', () => {
   it('is Light under 2, Medium under 3 and Heavy from 3', () => {
     expect(weightWord(1)).toBe('Light');
@@ -28,20 +42,6 @@ describe('weightLabel', () => {
 });
 
 describe('difficultyOf', () => {
-  const sub = (weight?: number): SubGame => ({
-    name: 'S',
-    slug: 's',
-    kind: 'card-game',
-    players: '2',
-    min: 2,
-    max: 2,
-    dur: '5 min',
-    mins: 5,
-    short: '',
-    yt: '',
-    weight,
-  });
-
   it('labels a game by its own weight', () => {
     expect(difficultyOf({ weight: 2.28 })).toBe('Medium · 2.3');
   });
@@ -65,20 +65,6 @@ describe('difficultyOf', () => {
 });
 
 describe('difficultyWord', () => {
-  const sub = (weight?: number): SubGame => ({
-    name: 'S',
-    slug: 's',
-    kind: 'card-game',
-    players: '2',
-    min: 2,
-    max: 2,
-    dur: '5 min',
-    mins: 5,
-    short: '',
-    yt: '',
-    weight,
-  });
-
   it('keeps the word and drops the number, for a game and for a deck', () => {
     expect(difficultyWord({ weight: 2.28 })).toBe('Medium');
     expect(difficultyWord({ subgames: [sub(1), sub(2.4)] })).toBe('Light–Medium');

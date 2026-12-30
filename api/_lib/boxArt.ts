@@ -19,15 +19,15 @@ export type ArtSource = { image: string } | { item: number };
 /** What a move needs for box art. Outside calls are injected (wrapped by api/_api.ts), so this imports no Sentry. */
 export interface ArtDeps {
   /** A signal that aborts when the art step's time is up (ART_BUDGET_MS): one deadline for every call below. */
-  deadline(): AbortSignal;
+  deadline: () => AbortSignal;
   /** The full-size picture's address, as locateArt finds it (the BGG_API_TOKEN, when set, goes with its one request). */
-  locate(source: ArtSource, deadline: AbortSignal): Promise<URL>;
+  locate: (source: ArtSource, deadline: AbortSignal) => Promise<URL>;
   /** The picture at that address, as downloadArt fetches it. */
-  download(url: URL, deadline: AbortSignal): Promise<Uint8Array>;
+  download: (url: URL, deadline: AbortSignal) => Promise<Uint8Array>;
   /** That picture as the site's box art (toBoxArt), framed as the owner placed it when `place` is given. */
-  convert(bytes: Uint8Array, place?: BoxArtPlace): Promise<Uint8Array>;
+  convert: (bytes: Uint8Array, place?: BoxArtPlace) => Promise<Uint8Array>;
   /** Writes the art at `path` in the store; a failure of the moment (storeFailure) is an ArtFailure. */
-  put(path: string, bytes: Uint8Array, deadline: AbortSignal): Promise<void>;
+  put: (path: string, bytes: Uint8Array, deadline: AbortSignal) => Promise<void>;
 }
 
 /**
@@ -58,7 +58,7 @@ const LOOKUP_MAX_BYTES = 256 * 1024;
 
 const ITEM_URL = (bggId: number) => `https://boardgamegeek.com/xmlapi2/thing?id=${bggId}`;
 /** The entry's main image, the first `<image>` of its XML answer. */
-const MAIN_IMAGE_RE = /<image>\s*([^<]*?)\s*<\/image>/;
+const MAIN_IMAGE_RE = /<image>([^<]*)<\/image>/;
 
 /** The `pic<id>` a link to BoardGameGeek's image host names, as its last path segment. */
 const PICTURE_RE = /\/pic(\d{1,12})\.[A-Za-z]{3,4}$/;
@@ -177,7 +177,7 @@ export async function locateArt(
       headers: { Authorization: `Bearer ${token}` },
     }),
   );
-  const url = pictureUrl(decodeEntities(MAIN_IMAGE_RE.exec(xml)?.[1] ?? ''));
+  const url = pictureUrl(decodeEntities(MAIN_IMAGE_RE.exec(xml)?.[1]?.trim() ?? ''));
   if (url === null) throw new ArtFailure(`BoardGameGeek has no picture for entry ${source.item}`, { lasting: true });
   return url;
 }

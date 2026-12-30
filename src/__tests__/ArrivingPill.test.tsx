@@ -36,8 +36,8 @@ function renderIn(ui: React.ReactElement) {
 }
 
 describe('a game on its way in the list', () => {
-  const coming = COMING_SOON[0]!;
-  const owned = SHELF[0]!;
+  const coming = COMING_SOON[0];
+  const owned = SHELF[0];
 
   it('has the calendar in the actions cell of a table row, and an owned game does not', () => {
     const { container } = renderIn(

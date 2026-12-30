@@ -22,7 +22,7 @@ const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('butto
 /** A random that returns these in turn, then the last one for ever. */
 const rolls = (...values: number[]) => {
   let i = 0;
-  return () => values[Math.min(i++, values.length - 1)]!;
+  return () => values[Math.min(i++, values.length - 1)];
 };
 const choose = (menu: string | RegExp, row: string) => {
   press(menu);
@@ -307,9 +307,13 @@ describe('hot potato', () => {
     press('Start');
     expect(screen.getByRole('status')).toHaveTextContent('Timer is running…');
     expect(sounds.playPotatoBeat).toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(9_000));
+    act(() => {
+      vi.advanceTimersByTime(9_000);
+    });
     expect(sounds.playPotatoEnd).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(2_000));
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
     // random 0 is the shortest: 10 seconds.
     expect(sounds.playPotatoEnd).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('status')).toHaveTextContent('Time’s up');
@@ -339,13 +343,19 @@ describe('fingers', () => {
     openFingers();
     pointer(area(), 'pointerdown', 1);
     expect(screen.getByRole('status')).toHaveTextContent('Waiting for 1 more');
-    act(() => vi.advanceTimersByTime(5_000));
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
     expect(sounds.playFanfare).not.toHaveBeenCalled();
     pointer(area(), 'pointerdown', 2, 100, 100);
     expect(screen.getByRole('status')).toHaveTextContent('Hold still…');
-    act(() => vi.advanceTimersByTime(2_900));
+    act(() => {
+      vi.advanceTimersByTime(2_900);
+    });
     expect(sounds.playFanfare).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(200));
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
     // random 0.7 of 2 fingers: the second.
     expect(screen.getByRole('status')).toHaveTextContent('Finger 2 goes first');
     expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
@@ -356,11 +366,17 @@ describe('fingers', () => {
     for (let id = 1; id <= 6; id++) pointer(area(), 'pointerdown', id, id * 20, 10);
     expect(area().children).toHaveLength(5);
     pointer(area(), 'pointerup', 5);
-    act(() => vi.advanceTimersByTime(2_900));
+    act(() => {
+      vi.advanceTimersByTime(2_900);
+    });
     pointer(area(), 'pointerdown', 7, 200, 200);
-    act(() => vi.advanceTimersByTime(2_900));
+    act(() => {
+      vi.advanceTimersByTime(2_900);
+    });
     expect(sounds.playFanfare).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(200));
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
     expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
   });
 
@@ -368,11 +384,15 @@ describe('fingers', () => {
     openFingers();
     pointer(area(), 'pointerdown', 1);
     pointer(area(), 'pointerdown', 2, 90, 90);
-    act(() => vi.advanceTimersByTime(3_100));
+    act(() => {
+      vi.advanceTimersByTime(3_100);
+    });
     pointer(area(), 'pointerup', 1);
     pointer(area(), 'pointerup', 2);
     pointer(area(), 'pointerdown', 3, 50, 50);
-    act(() => vi.advanceTimersByTime(5_000));
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
     expect(screen.getByRole('status')).toHaveTextContent('Finger 2 goes first');
     expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
     press('Pick again');
@@ -384,7 +404,9 @@ describe('fingers', () => {
     openFingers();
     pointer(area(), 'pointerdown', 1);
     pointer(area(), 'pointerdown', 2, 90, 90);
-    act(() => vi.advanceTimersByTime(3_100));
+    act(() => {
+      vi.advanceTimersByTime(3_100);
+    });
     pointer(area(), 'pointerup', 1);
     pointer(area(), 'pointerup', 2);
     expect(within(screen.getByRole('status')).queryByText(/goes first/)).toBeInTheDocument();

@@ -5,7 +5,7 @@ vi.mock('@sentry/node', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sentry/node')>()),
   init: vi.fn(),
   captureException: vi.fn(),
-  flush: vi.fn(async () => true),
+  flush: vi.fn(() => Promise.resolve(true)),
   setTag: vi.fn(),
   setAttribute: vi.fn(),
   instrumentAnthropicAiClient: vi.fn(<T>(client: T) => client),
@@ -144,9 +144,9 @@ describe('api Sentry helpers', () => {
       order.push('capture');
       return '';
     });
-    vi.mocked(Sentry.flush).mockImplementation(async () => {
+    vi.mocked(Sentry.flush).mockImplementation(() => {
       order.push('flush');
-      return true;
+      return Promise.resolve(true);
     });
     consoleError.mockImplementation(() => {
       order.push('log');

@@ -75,14 +75,20 @@ describe('the name box with a list', () => {
     render(<Seats />);
     act(() => box(2).focus());
     fireEvent.blur(box(2), { relatedTarget: name('Priya') });
-    act(() => vi.runAllTimers());
+    act(() => {
+      vi.runAllTimers();
+    });
     expect(list()).toBeInTheDocument();
     act(() => name('Leo').focus());
-    act(() => vi.runAllTimers());
+    act(() => {
+      vi.runAllTimers();
+    });
     expect(list()).toBeInTheDocument();
     act(() => screen.getByRole('button', { name: 'Elsewhere' }).focus());
     expect(list()).toBeInTheDocument();
-    act(() => vi.runAllTimers());
+    act(() => {
+      vi.runAllTimers();
+    });
     expect(list()).not.toBeInTheDocument();
   });
 
@@ -91,7 +97,9 @@ describe('the name box with a list', () => {
     render(<Seats start={['Player 1', 'Player 2']} />);
     act(() => box(2).focus());
     act(() => box(1).focus());
-    act(() => vi.runAllTimers());
+    act(() => {
+      vi.runAllTimers();
+    });
     expect(within(box(1).parentElement!).getByRole('group')).toBeInTheDocument();
     expect(box(2)).toHaveAttribute('aria-expanded', 'false');
   });

@@ -70,10 +70,10 @@ describe('blindSearch', () => {
     ],
   });
   const deps = (url: string | null, text = BOOK, sameGame = false) => ({
-    search: async () => (url === null ? null : report(url)),
-    fetchPdf: async () => new Uint8Array([1]),
-    textOf: async () => text,
-    sameGame: async () => sameGame,
+    search: () => Promise.resolve(url === null ? null : report(url)),
+    fetchPdf: () => Promise.resolve(new Uint8Array([1])),
+    textOf: () => Promise.resolve(text),
+    sameGame: () => Promise.resolve(sameGame),
   });
 
   it('finds the same rulebook, a wrong one, or none, and counts a pick that can’t be read as wrong', async () => {
@@ -98,7 +98,9 @@ describe('blindSearch', () => {
   });
 
   it('makes the search and the judge from one client, as the Console refuses a token twice', () => {
-    const client = { messages: { create: async () => ({ content: [{ type: 'text', text: 'SAME' }] }) } } as never;
+    const client = {
+      messages: { create: () => Promise.resolve({ content: [{ type: 'text', text: 'SAME' }] }) },
+    } as never;
     const real = realDeps(client);
     expect(Object.keys(real).sort()).toEqual(['fetchPdf', 'sameGame', 'search', 'textOf']);
     return expect(real.sameGame('Azul', 'a', 'b')).resolves.toBe(true);
@@ -126,10 +128,10 @@ describe('sameGame', () => {
 
   it('asks the model and takes its first text block', async () => {
     const reply = (text: string) =>
-      ({ messages: { create: async () => ({ content: [{ type: 'text', text }] }) } }) as never;
+      ({ messages: { create: () => Promise.resolve({ content: [{ type: 'text', text }] }) } }) as never;
     expect(await realJudge(reply('SAME'))('Azul', 'a', 'b')).toBe(true);
     expect(await realJudge(reply('DIFFERENT'))('Azul', 'a', 'b')).toBe(false);
-    const none = { messages: { create: async () => ({ content: [] }) } } as never;
+    const none = { messages: { create: () => Promise.resolve({ content: [] }) } } as never;
     expect(await realJudge(none)('Azul', 'a', 'b')).toBe(false);
   });
 });

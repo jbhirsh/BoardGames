@@ -1,5 +1,5 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
-import { previewBggId, previewGame, type Preview } from '../client/adminApi';
+import { useEffect, useId, useState, type SubmitEvent } from 'react';
+import { previewBggId, previewGame } from '../client/adminApi';
 import { lookupNotice, type PreviewDetails } from '../utils/lookupNotice';
 import { SearchIcon } from './Icons';
 import PickerSheet from './PickerSheet';
@@ -31,7 +31,7 @@ async function lookup(query: string, asName = false): Promise<Lookup> {
   if (!asName && isIdOrLink(query)) {
     const result = await previewBggId(query);
     if (!result.ok) return { error: result.error };
-    const details = (result.data as Preview).details;
+    const details = result.data.details;
     return details ? { pick: details } : { error: lookupNotice(result.data.outcome, query, 'preview') };
   }
   const result = await previewGame(query);
@@ -61,7 +61,7 @@ export default function BggLinkSheet({ name, current, onPick, onClose }: Props) 
     setFound(r.found ?? null);
   };
 
-  const search = async (e: FormEvent) => {
+  const search = async (e: SubmitEvent) => {
     e.preventDefault();
     const query = text.trim();
     if (busy || !query) return;

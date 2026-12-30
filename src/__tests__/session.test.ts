@@ -25,8 +25,8 @@ describe('lazyOwnerSession', () => {
   });
 
   it('loads sign-in for a session cookie and answers with its reader', async () => {
-    const reader = vi.fn(async () => ({ owner: true, setCookies: ['renewed'] }));
-    const load = vi.fn(async () => reader);
+    const reader = vi.fn(() => Promise.resolve({ owner: true, setCookies: ['renewed'] }));
+    const load = vi.fn(() => Promise.resolve(reader));
     const headers = { cookie: 'better-auth.session_token=x.y' };
     expect(await lazyOwnerSession(load, vi.fn())(headers)).toEqual({ owner: true, setCookies: ['renewed'] });
     expect(reader).toHaveBeenCalledWith(headers);

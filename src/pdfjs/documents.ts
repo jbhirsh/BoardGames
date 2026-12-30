@@ -232,7 +232,7 @@ export interface Browser extends Online {
  */
 export async function warmWay(
   src: string,
-  nav: Browser = navigator as Browser,
+  nav: Browser = navigator,
   store: CacheStorage | undefined = globalThis.caches,
 ): Promise<'saved' | 'ranges' | null> {
   if (await savedCopy(src, nav, store)) return 'saved';

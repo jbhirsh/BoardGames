@@ -1,9 +1,10 @@
 // @vitest-environment node
+import { urlOf } from './helpers/urlOf';
 import { describe, expect, it, vi } from 'vitest';
 import { isPrivateAddress, safeFetch, UnsafeFetch, type SafeFetchDeps } from '../../api/_lib/safeFetch';
 
 const opts = { maxBytes: 10, blocked: ['bad.example', 'worse.example'], timeoutMs: 1000 };
-const pub = async () => ['93.184.216.34'];
+const pub = () => Promise.resolve(['93.184.216.34']);
 const body = (text: string, init: ResponseInit = {}) => new Response(text, { status: 200, ...init });
 
 function deps(responses: Response[], resolve = pub): SafeFetchDeps & { calls: string[] } {
@@ -11,10 +12,10 @@ function deps(responses: Response[], resolve = pub): SafeFetchDeps & { calls: st
   return {
     calls,
     resolve,
-    fetch: vi.fn(async (u: RequestInfo | URL) => {
-      calls.push(String(u));
-      return responses.shift()!;
-    }) as unknown as typeof fetch,
+    fetch: vi.fn((u: RequestInfo | URL) => {
+      calls.push(urlOf(u));
+      return Promise.resolve(responses.shift()!);
+    }),
   };
 }
 
@@ -79,27 +80,27 @@ describe('safeFetch', () => {
     await expect(
       safeFetch(
         'https://ok.example/a',
-        deps([body('x')], async () => ['10.0.0.1']),
+        deps([body('x')], () => Promise.resolve(['10.0.0.1'])),
         opts,
       ),
     ).rejects.toThrow(UnsafeFetch);
     await expect(
       safeFetch(
         'https://ok.example/a',
-        deps([body('x')], async () => []),
+        deps([body('x')], () => Promise.resolve([])),
         opts,
       ),
     ).rejects.toThrow(UnsafeFetch);
   });
   it('refuses a name when only one of its addresses is private', async () => {
-    const d = deps([body('x')], async () => ['93.184.216.34', '10.0.0.1']);
+    const d = deps([body('x')], () => Promise.resolve(['93.184.216.34', '10.0.0.1']));
     await expect(safeFetch('https://ok.example/a', d, opts)).rejects.toThrow(UnsafeFetch);
     expect(d.calls).toEqual([]);
   });
   it('asks for each redirect itself, under the time limit', async () => {
     const d = deps([body('%PDF')]);
     await safeFetch('https://ok.example/a', d, opts);
-    const [, init] = vi.mocked(d.fetch).mock.calls[0]!;
+    const [, init] = vi.mocked(d.fetch).mock.calls[0];
     expect(init?.redirect).toBe('manual');
     expect(init?.signal).toBeInstanceOf(AbortSignal);
   });

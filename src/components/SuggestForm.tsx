@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type SubmitEvent } from 'react';
 import { getDisplayName, setDisplayName } from '../client/displayName';
 import { isValidDisplayName, NAME_HINT } from '../utils/displayName';
 import { useAlreadyListed } from '../context/useAlreadyListed';
@@ -30,7 +30,7 @@ export default function SuggestForm() {
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const uid = useId();
 
-  const onSubmit = async (e: FormEvent) => {
+  const onSubmit = async (e: SubmitEvent) => {
     e.preventDefault();
     if (status.kind === 'sending') return;
     const trimmedName = name.trim();
@@ -63,7 +63,7 @@ export default function SuggestForm() {
     <form
       id="suggest"
       className="mx-auto mt-9 max-w-140 scroll-mt-[calc(var(--thead-top,91px)+16px)] rounded-panel border border-border bg-surface px-4 py-4.5 shadow-(--shadow-sm) sm:p-6"
-      onSubmit={onSubmit}
+      onSubmit={(e) => void onSubmit(e)}
       aria-labelledby={`${uid}-title`}
     >
       <h3 id={`${uid}-title`} className="mb-2 text-[22px] font-bold text-dark">

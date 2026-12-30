@@ -4,6 +4,7 @@
 // Candidate text is short and free of links, markup and @names: nothing a page said reaches
 // the page verbatim.
 
+import { replaceLinks } from '../../shared/markup.ts';
 import { z } from 'zod';
 
 /** Where a copy came from, best first; the review marks the last two. */
@@ -118,20 +119,20 @@ export interface Candidate extends Omit<ReportedCandidate, 'url'> {
 }
 
 // Planted content removed whole from Claude's fields (a Markdown link keeps its text).
-const PLANTED: Array<[RegExp, string]> = [
-  [/\[([^\]]*)\]\([^)]*\)/g, '$1'],
-  [/<[^>]*>?/g, ' '],
-  [/&#?[a-z0-9]+;/gi, ' '],
-  [/\S*:\/\/\S*/g, ' '],
-  [/\bwww\.\S*/gi, ' '],
-  [/\S+@\S+/g, ' '],
-  [/@\S*/g, ' '],
-  [/`/g, ' '],
+const PLANTED: Array<[RegExp, (found: string) => string]> = [
+  [/<[^>]*>?/g, () => ' '],
+  [/&#?[a-z0-9]+;/gi, () => ' '],
+  [/\S+/g, (token) => (token.includes('://') ? ' ' : token)],
+  [/\bwww\.\S*/gi, () => ' '],
+  // An `@` with something on each side.
+  [/\S+/g, (token) => (token.slice(1, -1).includes('@') ? ' ' : token)],
+  [/@\S*/g, () => ' '],
+  [/`/g, () => ' '],
 ];
 
 /** A field for the owner: one line, planted markup and links removed, tidied, cut short. */
 export function plain(text: string): string {
-  let t = text;
+  let t = replaceLinks(text, (label) => label);
   for (const [re, by] of PLANTED) t = t.replace(re, by);
   return t.replace(/\s+/g, ' ').trim().slice(0, FIELD_MAX).trimEnd();
 }

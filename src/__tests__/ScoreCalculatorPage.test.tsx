@@ -86,7 +86,7 @@ describe('ScoreCalculatorPage', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       const rect =
         this.tagName === 'SPAN' ? { top: 101, bottom: 113, height: 12 } : { top: 100, bottom: 117, height: 17 };
-      return { ...rect, left: 0, right: 0, width: 0, x: 0, y: rect.top, toJSON: () => ({}) } as DOMRect;
+      return { ...rect, left: 0, right: 0, width: 0, x: 0, y: rect.top, toJSON: () => ({}) };
     });
     // Any pad's boxes take the nudge: this one has the fewest.
     const { container } = renderPage('/score/arkham-horror-remastered');
@@ -107,8 +107,8 @@ describe('ScoreCalculatorPage', () => {
   });
 
   it('keeps the screen on while scoring', async () => {
-    const request = vi.fn(async () =>
-      Object.assign(new EventTarget(), { released: false, release: vi.fn(async () => {}) }),
+    const request = vi.fn(() =>
+      Promise.resolve(Object.assign(new EventTarget(), { released: false, release: vi.fn(async () => {}) })),
     );
     Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } });
     try {

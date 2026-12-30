@@ -45,7 +45,7 @@ describe('timeRequest and phase', () => {
   it('only runs the work outside a request', async () => {
     expect(await timing.phase('loose', () => 'x')).toBe('x');
     expect(timing.phaseSync('loose', () => 'y')).toBe('y');
-    const said = await timing.timeRequest(async (read) => read());
+    const said = await timing.timeRequest((read) => Promise.resolve(read()));
     expect(said.phases).toEqual([]);
   });
 
@@ -68,8 +68,8 @@ describe('timeRequest and phase', () => {
   it("marks only the instance's first request cold, with the time loading took", async () => {
     timing.markLoaded(123.4);
     timing.markLoaded(999);
-    const first = await timing.timeRequest(async (read) => read());
-    const second = await timing.timeRequest(async (read) => read());
+    const first = await timing.timeRequest((read) => Promise.resolve(read()));
+    const second = await timing.timeRequest((read) => Promise.resolve(read()));
     expect(first).toMatchObject({ cold: true, loadedMs: 123.4 });
     expect(second.cold).toBe(false);
     expect(second).not.toHaveProperty('loadedMs');
@@ -79,7 +79,7 @@ describe('timeRequest and phase', () => {
     Object.assign(globalThis, { apiLoadStart: 9000 });
     try {
       timing.markLoaded(9400);
-      expect(await timing.timeRequest(async (read) => read())).toMatchObject({ loadedMs: 400 });
+      expect(await timing.timeRequest((read) => Promise.resolve(read()))).toMatchObject({ loadedMs: 400 });
     } finally {
       delete (globalThis as { apiLoadStart?: number }).apiLoadStart;
     }
@@ -97,7 +97,7 @@ describe('timeRequest and phase', () => {
   });
 
   it('says nothing of loading on a cold request that was never told when it finished', async () => {
-    const first = await timing.timeRequest(async (read) => read());
+    const first = await timing.timeRequest((read) => Promise.resolve(read()));
     expect(first.cold).toBe(true);
     expect(first).not.toHaveProperty('loadedMs');
   });
@@ -145,7 +145,7 @@ describe('timeRequest and phase', () => {
 describe('timeField', () => {
   it('only runs the resolver outside a request, whatever it answers', async () => {
     expect(timing.timeField('Query.x', 'x', () => 5)).toBe(5);
-    expect(await timing.timeField('Query.x', 'x', async () => 6)).toBe(6);
+    expect(await timing.timeField('Query.x', 'x', () => Promise.resolve(6))).toBe(6);
     expect(() =>
       timing.timeField('Query.x', 'x', () => {
         throw new Error('no');
@@ -154,13 +154,15 @@ describe('timeField', () => {
   });
 
   it('passes null and undefined answers through, which are no promises', async () => {
-    await timing.timeRequest(async (read) => {
+    await timing.timeRequest((read) => {
       expect(timing.timeField('Query.n', 'n', () => null)).toBeNull();
       expect(timing.timeField('Query.u', 'u', () => undefined)).toBeUndefined();
       expect(read().fields.map((f) => [f.path, f.calls])).toEqual([
         ['n', 1],
         ['u', 1],
       ]);
+
+      return Promise.resolve();
     });
   });
 });

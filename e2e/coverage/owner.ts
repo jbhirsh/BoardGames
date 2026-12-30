@@ -8,6 +8,7 @@
 import { AS_OWNER, keyOf, pageName } from './keys.ts';
 import type { Offered, Open, Page, Step } from './keys.ts';
 import { HANDLED_LIMIT_MS, beforeClick, click, rethrowHang, settle } from './settle.ts';
+import { must } from '../lib/must.ts';
 
 /** How an app makes a page the owner's. */
 export interface Owner {
@@ -135,7 +136,7 @@ const placeOf = (controls: readonly Control[], { nth, name }: Step): number => {
   if (controls[nth]?.name === name) return nth;
   const named = controls.flatMap((c, i) => (c.name === name ? [i] : []));
   if (named.length === 0) throw new Error(`"${name}" is not on the screen`);
-  return named.sort((a, b) => Math.abs(a - nth) - Math.abs(b - nth))[0];
+  return must(named.sort((a, b) => Math.abs(a - nth) - Math.abs(b - nth))[0]);
 };
 
 /**
@@ -247,6 +248,12 @@ const clicksIn = (steps: readonly Step[]): number => steps.filter((s) => s.kind 
 const hasLastTap = (at: At, { controls }: Screen): boolean =>
   clicksIn(at.steps) === DEPTH && controls.some((c) => c.presses && EDIT.test(c.name) && !NEVER.test(c.name));
 
+/** Whether a press of this control is wanted. At the last depth only an edit is. */
+function pressable(c: Control, { last, wants }: { last: boolean; wants: (c: Control) => boolean }): boolean {
+  if (last && !EDIT.test(c.name)) return false;
+  return Boolean(c.presses) && !NEVER.test(c.name) && !LEAVES.test(c.name) && wants(c);
+}
+
 /**
  * Opens what the leads found, then the owner's own pages, on every page at once. Finds are taken in
  * as one page would, so more pages offer the same screens by the same steps.
@@ -284,9 +291,11 @@ export async function ownerPass(core: OwnerCore, owner: Owner, leads: readonly L
   const hides = (finds: readonly Find[]): boolean => {
     // A share walks each screen once, so only earlier shares' screens can be above a new one.
     const anyNew = (below: readonly Find[]): boolean =>
-      below.some((f) => 'offered' in f && (!done.has(f.identity!) || anyNew(f.finds)));
+      below.some((f) => 'offered' in f && (f.identity === undefined || !done.has(f.identity) || anyNew(f.finds)));
     const under = (below: readonly Find[]): boolean =>
-      below.some((f) => 'offered' in f && (done.has(f.identity!) ? anyNew(f.finds) : under(f.finds)));
+      below.some(
+        (f) => 'offered' in f && (f.identity !== undefined && done.has(f.identity) ? anyNew(f.finds) : under(f.finds)),
+      );
     return under(finds);
   };
 
@@ -300,7 +309,7 @@ export async function ownerPass(core: OwnerCore, owner: Owner, leads: readonly L
       for (let due = ended.get(next); due; due = ended.get(next)) {
         ended.delete(next);
         // Walked again, with every earlier share in, where it would lose a screen.
-        commit(hides(due) ? await task(page, items[next]) : due);
+        commit(hides(due) ? await task(page, must(items[next])) : due);
         next++;
       }
     });
@@ -313,8 +322,7 @@ export async function ownerPass(core: OwnerCore, owner: Owner, leads: readonly L
   const reached = (
     at: At,
     step: Step,
-    before: Screen,
-    now: Screen,
+    { before, now }: { before: Screen; now: Screen },
     mode: boolean,
     walked: Set<string>,
   ): { next: At; identity: string } | undefined => {
@@ -345,6 +353,34 @@ export async function ownerPass(core: OwnerCore, owner: Owner, leads: readonly L
     return { next: { ...at, open: [...at.open, ...added], steps: [...at.steps, step] }, identity };
   };
 
+  type Pressed = { moved: boolean; now: Screen; found: ReturnType<typeof reached> };
+
+  /** Presses one control from the state `at`: what it reached, and whether the page has left the state. */
+  const pressFrom = async (
+    page: Page,
+    at: At,
+    { step, c, walked, moved }: { step: Step; c: Control; walked: Set<string>; moved: boolean },
+  ): Promise<Pressed> => {
+    if (moved) await core.replayTo(at.path, at.steps, page);
+    // A load tags the controls afresh.
+    const before = await screenNow(page);
+    if (!(await press(page, step, owner))) return { moved: false, now: before, found: undefined };
+    const now = await screenNow(page);
+    return { moved: true, now, found: reached(at, step, { before, now }, c.mode, walked) };
+  };
+
+  /** What a press reached, walked on from: what a press of hers opened is hers, every control. */
+  const opened = async (
+    page: Page,
+    walked: Set<string>,
+    { found: { next, identity }, now }: { found: NonNullable<Pressed['found']>; now: Screen },
+  ): Promise<Find> => {
+    // Its last tap waits (`tails`): made now, it would stop a shorter way from walking that mode.
+    const below = clicksIn(next.steps) < DEPTH ? await explore(page, walked, next, () => true, false) : [];
+    const tail = hasLastTap(next, now) ? next : undefined;
+    return { offered: offeredOf(next), identity, finds: below, tail };
+  };
+
   /**
    * Presses the controls `wants` picks on a state, and walks on from each new one. `walked` is the
    * screens this share has walked itself, beside those earlier shares have.
@@ -371,40 +407,26 @@ export async function ownerPass(core: OwnerCore, owner: Owner, leads: readonly L
     const looks = new Map<string, number>();
     for (const [nth, c] of here.controls.entries()) {
       if (c.href && !capped && !last) finds.push({ link: c.href });
-      if (last && !EDIT.test(c.name)) continue;
-      if (!c.presses || NEVER.test(c.name) || LEAVES.test(c.name) || !wants(c)) continue;
+      if (!pressable(c, { last, wants })) continue;
       // Rows' buttons look alike and start alike: a pencil is not a log button.
       const look = `${c.sig}|${c.name.split(' ')[0]}`;
       const same = looks.get(look) ?? 0;
       looks.set(look, same + 1);
       if (capped && same >= PER_LOOK) continue;
       const step: Step = { scope: 'body', nth, name: c.name, kind: 'owner' };
-      let found: ReturnType<typeof reached>;
-      let now: Screen;
+      let pressed: Pressed;
       try {
-        if (moved) await core.replayTo(at.path, at.steps, page);
-        // A load tags the controls afresh.
-        const before = await screenNow(page);
-        moved = true;
-        if (!(await press(page, step, owner))) {
-          moved = false;
-          continue;
-        }
-        now = await screenNow(page);
-        found = reached(at, step, before, now, c.mode, walked);
+        pressed = await pressFrom(page, at, { step, c, walked, moved });
       } catch (error) {
         rethrowHang(error);
         finds.push(failed(`${at.route}: "${c.name}" as the owner`, error));
+        moved = true;
         continue;
       }
+      moved = pressed.moved;
+      const { found, now } = pressed;
       if (!found) continue;
-      const { next, identity } = found;
-      // What a press of hers opened is hers: every control.
-      // Its last tap waits (`tails`): made now, it would stop a shorter way from walking that mode.
-      const below = clicksIn(next.steps) < DEPTH ? await explore(page, walked, next, () => true, false) : [];
-      const tail = hasLastTap(next, now) ? next : undefined;
-      finds.push({ offered: offeredOf(next), identity, finds: below, tail });
-      moved = true;
+      finds.push(await opened(page, walked, { found, now }));
     }
     return finds;
   };

@@ -66,6 +66,8 @@ export function mix(rgb: readonly [number, number, number], alpha: number, base:
 /** Every custom property a block declares, name (without `color-`) to value. */
 export function declarations(block: string): Map<string, string> {
   return new Map(
-    [...block.matchAll(/--(?:color-)?([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()] as [string, string]),
+    [...block.matchAll(/--([\w-]+):([^;]+);/g)].map(
+      (m) => [m[1].replace(/^color-/, ''), m[2].trim()] as [string, string],
+    ),
   );
 }

@@ -14,11 +14,7 @@ export function stubResizeObserver(): { resize: (width: number) => void } {
         this.cb = cb;
       }
       observe(target: Element) {
-        resize = (width) =>
-          this.cb(
-            [{ target, contentRect: { width } } as unknown as ResizeObserverEntry],
-            this as unknown as ResizeObserver,
-          );
+        resize = (width) => this.cb([{ target, contentRect: { width } } as unknown as ResizeObserverEntry], this);
       }
       unobserve() {}
       disconnect() {}

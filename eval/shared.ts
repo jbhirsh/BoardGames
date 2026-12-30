@@ -42,7 +42,7 @@ export async function signedInClient(
     return 1;
   }
   if (!plan) return { client: api, signIn };
-  return { client: planClient(plan.run, async () => api, plan.tally), signIn: `the plan, then ${signIn}` };
+  return { client: planClient(plan.run, () => Promise.resolve(api), plan.tally), signIn: `the plan, then ${signIn}` };
 }
 
 /** Writes a run's report (to `path`, or to the test's `write`) as JSON. */

@@ -297,9 +297,9 @@ describe('what the site has', () => {
       'taco-vs-burrito',
       'catan',
     ]);
-    const carded = SCORE_PAD_CARDS.map((c) => c.gameId.split('.')[0]!);
+    const carded = SCORE_PAD_CARDS.map((c) => c.gameId.split('.')[0]);
     const padded = new Set(
-      [...SCORE_PAD_KEYS.map((key) => key.split('/')[0]!), ...carded].filter((game) => !notYetListed.has(game)),
+      [...SCORE_PAD_KEYS.map((key) => key.split('/')[0]), ...carded].filter((game) => !notYetListed.has(game)),
     );
     expect(new Set(Object.keys(PAD_GAMES))).toEqual(new Set([...padded, WORD_CHECKER_GAME]));
   });
@@ -309,11 +309,13 @@ describe('requestIdeas', () => {
   const client = (create: ReturnType<typeof vi.fn>) => ({ messages: { create } }) as unknown as Anthropic;
 
   it('asks Sonnet at low effort for fields only, and answers its text and why it stopped', async () => {
-    const create = vi.fn(async () => ({
-      content: [{ type: 'text', text: '{"ideas":[]}' }],
-      stop_reason: 'end_turn',
-      stop_details: null,
-    }));
+    const create = vi.fn(() =>
+      Promise.resolve({
+        content: [{ type: 'text', text: '{"ideas":[]}' }],
+        stop_reason: 'end_turn',
+        stop_details: null,
+      }),
+    );
     const got = await requestIdeas(client(create), SOURCE, { timeoutMs: 1234.9 });
     expect(got).toEqual({ text: '{"ideas":[]}', stop: 'end_turn', refusal: null });
     const [body, options] = create.mock.calls[0] as unknown as [Record<string, unknown>, { timeout: number }];
@@ -324,7 +326,7 @@ describe('requestIdeas', () => {
   });
 
   it('holds the answer to the idea schema, every field required and nothing else allowed', async () => {
-    const create = vi.fn(async () => ({ content: [], stop_reason: 'end_turn', stop_details: null }));
+    const create = vi.fn(() => Promise.resolve({ content: [], stop_reason: 'end_turn', stop_details: null }));
     await requestIdeas(client(create), SOURCE, { timeoutMs: 1000 });
     const [body] = create.mock.calls[0] as unknown as [{ output_config: { format: { schema: unknown } } }];
     expect(body.output_config.format.schema).toEqual({
@@ -351,7 +353,7 @@ describe('requestIdeas', () => {
   });
 
   it('sends a request with exactly one millisecond left', async () => {
-    const create = vi.fn(async () => ({ content: [], stop_reason: 'end_turn', stop_details: null }));
+    const create = vi.fn(() => Promise.resolve({ content: [], stop_reason: 'end_turn', stop_details: null }));
     await requestIdeas(client(create), SOURCE, { timeoutMs: 1 });
     expect(create).toHaveBeenCalledTimes(1);
   });
@@ -376,13 +378,19 @@ describe('suggestFrom', () => {
   }
 
   it('answers the ideas, and what was dropped', async () => {
-    const got = await suggestFrom(async () => reply({ text: answer(idea(), idea({ name: 'Bad', how: '' })) }), SOURCE);
+    const got = await suggestFrom(
+      () => Promise.resolve(reply({ text: answer(idea(), idea({ name: 'Bad', how: '' })) })),
+      SOURCE,
+    );
     expect(got.ideas.map((i) => i.name)).toEqual(['Expedition tracker']);
     expect(got.dropped).toEqual(['"Bad": a field is blank']);
   });
 
   it('takes no ideas as a result, not a refusal', async () => {
-    expect(await suggestFrom(async () => reply({ text: answer() }), SOURCE)).toEqual({ ideas: [], dropped: [] });
+    expect(await suggestFrom(() => Promise.resolve(reply({ text: answer() })), SOURCE)).toEqual({
+      ideas: [],
+      dropped: [],
+    });
   });
 
   it('is refused, without asking, for a game with neither a rulebook nor a description', async () => {
@@ -424,11 +432,11 @@ describe('suggestFrom', () => {
     let clock = 0;
     let tries = 0;
     await suggestFrom(
-      async (_, ms) => {
+      (_, ms) => {
         budgets.push(ms);
         clock += 100;
-        if (++tries === 1) throw Object.assign(new Error('overloaded'), { status: 529 });
-        return reply();
+        if (++tries === 1) return Promise.reject(Object.assign(new Error('overloaded'), { status: 529 }));
+        return Promise.resolve(reply());
       },
       SOURCE,
       { now: () => clock, budgetMs: 1000 },
@@ -437,7 +445,7 @@ describe('suggestFrom', () => {
   });
 
   it('asks Claude when there is a rulebook or a description, either alone, blank entries among them', async () => {
-    const ask = vi.fn(async () => reply({ text: answer() }));
+    const ask = vi.fn(() => Promise.resolve(reply({ text: answer() })));
     const ideas = { ideas: [], dropped: [] };
     expect(await suggestFrom(ask, { ...SOURCE, description: '  ' })).toEqual(ideas);
     expect(await suggestFrom(ask, { ...SOURCE, rulebooks: [] })).toEqual(ideas);
@@ -447,7 +455,7 @@ describe('suggestFrom', () => {
   });
 
   it("keeps why an answer could not be used as the refusal's cause", async () => {
-    const err = await suggestFrom(async () => reply({ text: 'nope' }), SOURCE).catch((e: unknown) => e);
+    const err = await suggestFrom(() => Promise.resolve(reply({ text: 'nope' })), SOURCE).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ToolsRefused);
     expect(((err as ToolsRefused).cause as Error).message).toBe('the answer is not JSON');
   });

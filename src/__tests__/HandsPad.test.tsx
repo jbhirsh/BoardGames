@@ -292,7 +292,7 @@ describe('what a card’s inputs look like', () => {
   const [makers, tricks, alone] = EUCHRE.inputs;
 
   it('warns about a hand-wide number that does not add to its total, and only once it is all in', () => {
-    show(seatless({ inputs: [makers!, { ...tricks!, total: 5 }, alone!] }));
+    show(seatless({ inputs: [makers, { ...tricks, total: 5 }, alone] }));
     type('Tricks they took', '3');
     expect(screen.queryByRole('status')).toBeNull();
     press('Team 1');
@@ -302,14 +302,14 @@ describe('what a card’s inputs look like', () => {
   });
 
   it('draws buttons from the smallest the card allows, and each side in its colour', () => {
-    show(seatless({ inputs: [makers!, { ...tricks!, min: 2, buttons: true }, alone!] }));
+    show(seatless({ inputs: [makers, { ...tricks, min: 2, buttons: true }, alone] }));
     expect(
       within(screen.getByRole('group', { name: 'Tricks they took' }))
         .getAllByRole('button')
         .map((b) => b.textContent),
     ).toEqual(['2', '3', '4', '5']);
     const sides = within(screen.getByRole('group', { name: 'Who chose trump?' })).getAllByRole('button');
-    sides.forEach((b, i) => expect(b.firstElementChild).toHaveClass(TEAM_TEXT[i]!));
+    sides.forEach((b, i) => expect(b.firstElementChild).toHaveClass(TEAM_TEXT[i]));
   });
 
   it('says one of a counter by dropping its last s alone', () => {

@@ -132,6 +132,6 @@ describe('the move-game scenario', () => {
       ['waitFor', 'region Coming Soon', { state: 'hidden' }],
     ]);
     expect(log.filter(([what]) => what === 'wait').length).toBeGreaterThan(0);
-    expect(vi.mocked(gif.click).mock.calls.every(([on]) => on === page)).toBe(true);
+    expect(vi.spyOn(gif, 'click').mock.calls.every(([on]) => on === page)).toBe(true);
   });
 });

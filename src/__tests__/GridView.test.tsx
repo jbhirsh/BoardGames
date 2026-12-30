@@ -22,6 +22,16 @@ function renderGridView(collection = SHELF) {
   );
 }
 
+function EmptyTest() {
+  const { dispatch } = useFilter();
+  return (
+    <>
+      <button onClick={() => dispatch({ type: 'SET_SEARCH', payload: 'zzzzzznotfound' })}>Search Empty</button>
+      <GridView />
+    </>
+  );
+}
+
 describe('GridView', () => {
   it.each(shares(SHELF, 6))('renders a game card for each game in a flat grid (part %i)', (_, games) => {
     renderGridView(games);
@@ -56,16 +66,6 @@ describe('GridView', () => {
   });
 
   it('shows no-results message when filteredGames is empty', () => {
-    function EmptyTest() {
-      const { dispatch } = useFilter();
-      return (
-        <>
-          <button onClick={() => dispatch({ type: 'SET_SEARCH', payload: 'zzzzzznotfound' })}>Search Empty</button>
-          <GridView />
-        </>
-      );
-    }
-
     render(
       <MemoryRouter>
         <CollectionFixture collection={FEW_GAMES}>
@@ -81,16 +81,6 @@ describe('GridView', () => {
   });
 
   it('Clear filters button restores full game list', () => {
-    function EmptyTest() {
-      const { dispatch } = useFilter();
-      return (
-        <>
-          <button onClick={() => dispatch({ type: 'SET_SEARCH', payload: 'zzzzzznotfound' })}>Search Empty</button>
-          <GridView />
-        </>
-      );
-    }
-
     render(
       <MemoryRouter>
         <CollectionFixture collection={FEW_GAMES}>

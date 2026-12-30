@@ -5,7 +5,7 @@ interface ScoreCard {
   /** What the card is called: the player's or team's name as shown. */
   name: string;
   /** The running score. */
-  score: ReactNode;
+  score: number | string;
   /** A line under the name (Spades' bags). */
   note?: ReactNode;
   /** The card whose turn it is: highlighted. */

@@ -131,7 +131,7 @@ function readBoardDraft(v: unknown, players: number): BoardDraft | null {
     (moon === -1 || seat(moon)) &&
     Array.isArray(named) &&
     named.every((n: unknown): n is number | null => n === null || seat(n))
-    ? { boxes, out, moon: moon as number, named }
+    ? { boxes, out, moon: moon, named }
     : null;
 }
 

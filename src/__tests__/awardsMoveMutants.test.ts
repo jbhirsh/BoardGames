@@ -38,11 +38,11 @@ const entry = (honours?: { name: string; year: number; result: string }[]): Look
   }) as never;
 
 const deps = (lookup: LookupResult): SuggestionsDeps => ({
-  db: async () => db.db,
+  db: () => Promise.resolve(db.db),
   mailer: null,
   baseUrl: () => 'https://games.example',
   lookup: null,
-  lookupById: async () => lookup,
+  lookupById: () => Promise.resolve(lookup),
   now: () => Date.UTC(2026, 11, 10),
   randomId: () => 'sug-bbbbbb',
 });

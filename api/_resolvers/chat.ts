@@ -272,7 +272,7 @@ function noteFor(stop: string | undefined): string | null {
 /** The stream for an answer that ended before any text: its note alone, or nothing. */
 async function* ending(stop: string | undefined): AsyncGenerator<string> {
   const note = noteFor(stop);
-  if (note) yield note.trimStart();
+  if (note) yield await Promise.resolve(note.trimStart());
 }
 
 /** The answer from its first chunk, with a note if cut short or declined. Spend is charged however it ends. */

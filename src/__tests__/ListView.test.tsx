@@ -29,6 +29,16 @@ function renderListView(games = GAMES) {
   );
 }
 
+function EmptyTest() {
+  const { dispatch } = useFilter();
+  return (
+    <>
+      <button onClick={() => dispatch({ type: 'SET_SEARCH', payload: 'zzzznotfound' })}>Search</button>
+      <ListView />
+    </>
+  );
+}
+
 describe('ListView', () => {
   it.each(shares(GAMES, 6))('renders each game’s name in a table (part %i)', (_, games) => {
     renderListView(games);
@@ -134,16 +144,6 @@ describe('ListView', () => {
   });
 
   it('shows no-results when no games match', () => {
-    function EmptyTest() {
-      const { dispatch } = useFilter();
-      return (
-        <>
-          <button onClick={() => dispatch({ type: 'SET_SEARCH', payload: 'zzzznotfound' })}>Search</button>
-          <ListView />
-        </>
-      );
-    }
-
     render(
       <MemoryRouter>
         <GamesFixture games={FEW_GAMES}>
@@ -159,16 +159,6 @@ describe('ListView', () => {
   });
 
   it('Clear filters button restores full game list', () => {
-    function EmptyTest() {
-      const { dispatch } = useFilter();
-      return (
-        <>
-          <button onClick={() => dispatch({ type: 'SET_SEARCH', payload: 'zzzznotfound' })}>Search</button>
-          <ListView />
-        </>
-      );
-    }
-
     render(
       <MemoryRouter>
         <GamesFixture games={FEW_GAMES}>
@@ -230,8 +220,7 @@ function renderListRoutes(entries: string[] = ['/'], games = THREE_GAMES) {
   return router;
 }
 
-const toggleFor = (name: string) =>
-  buttonIn(document, (label) => label === `More about ${name}` || label === `More about ${name}`);
+const toggleFor = (name: string) => buttonIn(document, (label) => label === `More about ${name}`);
 const back = () => screen.getByRole('link', { name: /^← The Game Room$/ });
 
 describe('ListView open row through a round trip', () => {
@@ -245,8 +234,10 @@ describe('ListView open row through a round trip', () => {
   it('opens a pop-up without touching the history entry or the URL', async () => {
     const router = renderListRoutes(['/?p=4']);
     const before = router.state.historyAction;
-    await act(async () => {
+    await act(() => {
       fireEvent.click(toggleFor('Catan'));
+
+      return Promise.resolve();
     });
     expect(toggleFor('Catan')).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('dialog', { name: 'About Catan' })).toBeInTheDocument();
@@ -257,23 +248,29 @@ describe('ListView open row through a round trip', () => {
 
   it("comes back to the list with no pop-up open after its Play and the page's Back link", async () => {
     const router = renderListRoutes();
-    await act(async () => {
+    await act(() => {
       fireEvent.click(toggleFor('Catan'));
+
+      return Promise.resolve();
     });
-    await act(async () => {
+    await act(() => {
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Play Catan' }));
+
+      return Promise.resolve();
     });
     expect(router.state.location.pathname).toBe('/rules/catan');
 
-    await act(async () => {
+    await act(() => {
       fireEvent.click(back());
+
+      return Promise.resolve();
     });
     expect(router.state.historyAction).toBe('POP');
     expect(toggleFor('Catan')).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('lists each game once under its own group', async () => {
+  it('lists each game once under its own group', () => {
     const router = renderListRoutes(['/?p=2&s=group'], FEW_GAMES);
     const rows = Array.from(document.querySelectorAll<HTMLElement>('tbody tr.game-row, tbody tr.list-group-row'));
     const names: string[] = [];
@@ -285,7 +282,7 @@ describe('ListView open row through a round trip', () => {
         heading = row.textContent;
         continue;
       }
-      const name = row.querySelector('span.col-name')!.textContent!;
+      const name = row.querySelector('span.col-name')!.textContent;
       names.push(name);
       expect(heading).toBe(GROUPS[FEW_GAMES.find((g) => g.name === name)!.group]);
     }
@@ -306,11 +303,15 @@ describe('ListView open row through a round trip', () => {
 
   it('opens nothing when the list is reached anew rather than by Back', async () => {
     const router = renderListRoutes();
-    await act(async () => {
+    await act(() => {
       fireEvent.click(toggleFor('Catan'));
+
+      return Promise.resolve();
     });
-    await act(async () => {
+    await act(() => {
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Play Catan' }));
+
+      return Promise.resolve();
     });
     // A fresh push to the home page, as from a deep link's Back.
     await act(async () => {

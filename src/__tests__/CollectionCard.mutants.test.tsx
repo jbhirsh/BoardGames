@@ -32,7 +32,7 @@ function layout(h: Record<string, number>, line = '20px') {
       get: (t, k) => {
         if (k === 'lineHeight') return lineHeight;
         const v = Reflect.get(t, k) as unknown;
-        return typeof v === 'function' ? v.bind(t) : v;
+        return typeof v === 'function' ? (v.bind(t) as unknown) : v;
       },
     });
   });
@@ -154,8 +154,8 @@ describe('CollectionCard name fitting', () => {
     expect(rafs).toHaveLength(1);
     expect(sizes()).toEqual([]);
     act(() => mine().cb());
-    expect(cancelAnimationFrame).toHaveBeenCalledWith(rafs[0]!.id);
-    act(() => rafs[1]!.cb());
+    expect(cancelAnimationFrame).toHaveBeenCalledWith(rafs[0].id);
+    act(() => rafs[1].cb());
     expect(sizes()).toEqual(['14']);
   });
 
@@ -180,7 +180,7 @@ describe('CollectionCard name fitting', () => {
     const { unmount } = card();
     const mine = resizes.find((r) => r.el === title())!;
     act(() => mine.cb());
-    const waiting = rafs[0]!.id;
+    const waiting = rafs[0].id;
     unmount();
     expect(mine.d).toHaveBeenCalled();
     // not the last call: the keyword row under the card drops its own frame too

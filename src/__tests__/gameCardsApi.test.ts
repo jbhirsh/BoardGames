@@ -90,7 +90,7 @@ describe('saveGameCard and gameCards', () => {
     const refused = await save('setup', json(SETUP), true, 'dominion');
     expect([refused.status, codeOf(refused)]).toEqual([409, 'NEEDS_KINGDOM']);
     expect((await save('setup', json(SETUP), false, 'dominion')).errors).toEqual([]);
-    const withStep = { ...SETUP, lines: [{ ...SETUP.lines[0]!, id: 'kingdom' }, ...SETUP.lines] };
+    const withStep = { ...SETUP, lines: [{ ...SETUP.lines[0], id: 'kingdom' }, ...SETUP.lines] };
     expect((await save('setup', json(withStep), true, 'dominion')).errors).toEqual([]);
     // Only the setup card holds that step.
     expect((await save('scoring', json(SCORING), true, 'dominion')).errors).toEqual([]);
@@ -108,7 +108,7 @@ describe('saveGameCard and gameCards', () => {
     const rules = (text: string) => ({
       id,
       kind: 'scoring',
-      body: json({ rules: [{ ...SCORING.rules[0]!, text }] }),
+      body: json({ rules: [{ ...SCORING.rules[0], text }] }),
       approve: false,
     });
     const tooLong = [{ line: 'r1', note: '23 words, over 20' }];
@@ -245,7 +245,7 @@ describe('a game’s parts', () => {
     expect((await of('hearts')).gameCards).toEqual([
       { part: 'hearts', kind: 'setup', status: 'draft', body: json(SETUP) },
     ]);
-    expect((await of('spades')).gameCards[0]!.body).toBe(json({ ...SETUP, counts: [4] }));
+    expect((await of('spades')).gameCards[0].body).toBe(json({ ...SETUP, counts: [4] }));
     expect((await of()).gameCards).toHaveLength(1);
     expect((await of()).gameCards[0]).toMatchObject({ part: '', body: json({ ...SETUP, counts: [5] }) });
   });
@@ -294,11 +294,11 @@ describe('a game’s parts', () => {
 
   it('keeps a part’s pick link, and refuses a segment that is neither text, a number nor a pick', async () => {
     await start();
-    const withPick = { ...SETUP, lines: [{ ...SETUP.lines[0]!, text: [{ pick: 'Pick a player' }, ' to go first.'] }] };
+    const withPick = { ...SETUP, lines: [{ ...SETUP.lines[0], text: [{ pick: 'Pick a player' }, ' to go first.'] }] };
     expect(
       (await asOwner(SAVE_PART, { ...HEARTS, kind: 'setup', body: json(withPick), approve: false })).errors,
     ).toEqual([]);
-    const bad = { ...SETUP, lines: [{ ...SETUP.lines[0]!, text: [{ other: 'x' }] }] };
+    const bad = { ...SETUP, lines: [{ ...SETUP.lines[0], text: [{ other: 'x' }] }] };
     expect(codeOf(await asOwner(SAVE_PART, { ...HEARTS, kind: 'setup', body: json(bad), approve: false }))).toBe(
       'INVALID_CARD',
     );

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { urlOf } from './helpers/urlOf';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { GamesProvider } from '../context/GamesContext';
 import { useGames } from '../context/useGames';
@@ -45,7 +46,7 @@ function stubServiceWorker() {
 
 /** The calls a fetch spy saw for one query, by its name in the address. */
 const asksOf = (spy: ReturnType<typeof stubGraphql>, name = 'Games') =>
-  spy.mock.calls.filter(([input]) => new URL(String(input), 'http://x').searchParams.get('operationName') === name);
+  spy.mock.calls.filter(([input]) => new URL(urlOf(input), 'http://x').searchParams.get('operationName') === name);
 
 describe('GamesProvider', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -59,7 +60,7 @@ describe('GamesProvider', () => {
     expect(screen.getByText(/^waiting 0 wishlist, Catan undefined$/)).toBeInTheDocument();
     expect(await screen.findByText(`loaded ${WISHLIST.length} wishlist, Catan 2.3`)).toBeInTheDocument();
     expect(asksOf(spy)).toHaveLength(1);
-    expect(String(spy.mock.calls[0][0])).toMatch(/^\/api\/graphql\?query=/);
+    expect(urlOf(spy.mock.calls[0][0])).toMatch(/^\/api\/graphql\?query=/);
   });
 
   it('reads the approved cards by game, leaving out one that is not a card of its kind', async () => {
@@ -111,7 +112,7 @@ describe('GamesProvider', () => {
     expect(await screen.findByText('cards loaded')).toBeInTheDocument();
     const shown = screen.getByText(/^cards for /).textContent;
     fail = true;
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'reload' })));
+    await act(() => Promise.resolve(fireEvent.click(screen.getByRole('button', { name: 'reload' }))));
     expect(screen.getByText('cards loaded')).toBeInTheDocument();
     expect(screen.getByText(/^cards for /).textContent).toBe(shown);
   });

@@ -30,7 +30,7 @@ describe('a cut off rulebook approval', () => {
       await db.db.update(rulebooks).set({ size: bytes.length, hash: review.hash }).where(eq(rulebooks.key, id));
     }),
   });
-  const search = () => findRulebook({ db: db.db, search: vi.fn(async () => null) }, 'wish');
+  const search = () => findRulebook({ db: db.db, search: vi.fn(() => Promise.resolve(null)) }, 'wish');
 
   it('can be searched for again, and approved over what was left', async () => {
     await db.db.insert(rulebooks).values(row);

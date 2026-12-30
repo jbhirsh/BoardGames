@@ -22,7 +22,7 @@ export function buttonIn(box: ParentNode, name: Name): HTMLElement {
     const all = buttonsIn(box, () => true).map(labelOf);
     throw new Error(`${found.length} buttons are "${String(name)}", among: ${all.join(' | ')}`);
   }
-  return found[0]!;
+  return found[0];
 }
 
 /** Presses the one button in `box` by that name. */

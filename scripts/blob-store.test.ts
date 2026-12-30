@@ -37,8 +37,10 @@ describe('vercelStore', () => {
   });
 
   it("reads a file's bytes from its address, and says which file when it can't", async () => {
-    const request = vi.fn(async (url: string) =>
-      url.endsWith('ok.pdf') ? new Response(new Uint8Array([1, 2, 3])) : new Response('no', { status: 404 }),
+    const request = vi.fn((url: string) =>
+      Promise.resolve(
+        url.endsWith('ok.pdf') ? new Response(new Uint8Array([1, 2, 3])) : new Response('no', { status: 404 }),
+      ),
     );
     const store = vercelStore('tok', request as unknown as typeof fetch);
     const file = { path: 'rules/ok.pdf', url: 'https://h/rules/ok.pdf', size: 3, uploadedAt: 0 };

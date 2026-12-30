@@ -45,7 +45,7 @@ afterEach(cleanup);
 
 describe('WishPopup, exactly', () => {
   it('says an expansion’s base game is owned only when it is', () => {
-    const owned = SHELF[0]!.name;
+    const owned = SHELF[0].name;
     renderPopup({ item: { ...base, expands: owned } });
     expect(screen.getByRole('dialog')).toHaveTextContent(`Needs ${owned}, which you already own.`);
     cleanup();

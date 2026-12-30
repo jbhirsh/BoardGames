@@ -50,7 +50,7 @@ export default function RulebookTabs({
       aria-label="Rulebooks"
       // Keyboard focus clears the faded edges; browsers leave partly visible tabs, hiding the
       // focus ring.
-      onFocus={(e) => revealInStrip(e.currentTarget, e.target as HTMLElement, STRIP_FADE)}
+      onFocus={(e) => revealInStrip(e.currentTarget, e.target, STRIP_FADE)}
     >
       {books.map((b) => (
         <Link

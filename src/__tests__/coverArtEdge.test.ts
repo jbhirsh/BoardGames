@@ -146,7 +146,7 @@ describe('edgeColour', () => {
     // Each outer column holds 39 of its colour and a pixel of Z; the middle column is X all down.
     const png = await picture(5, 40, (x, y) => {
       if (y === 20 && x !== 2) return Z;
-      return [A, B, X, C, D][x]!;
+      return [A, B, X, C, D][x];
     });
     // A 3-ring takes the whole middle (40 X against 39 each); 2 holds 4.
     expect(await edgeColour(png, sharp)).toBe('#dc0000');

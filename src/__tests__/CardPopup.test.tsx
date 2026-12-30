@@ -82,7 +82,7 @@ describe('CardPopup', () => {
     const scroller = document.querySelector<HTMLElement>('[data-sheet-scroll]')!;
     scroller.scrollBy = vi.fn() as typeof scroller.scrollBy;
     fireEvent.wheel(document.querySelector('.pick-backdrop')!, { deltaY: 50 });
-    expect(scroller.scrollBy).toHaveBeenCalledWith({ top: 50 });
+    expect(vi.spyOn(scroller, 'scrollBy')).toHaveBeenCalledWith({ top: 50 });
   });
 
   it('puts the owner’s pencil over the box art, beside it and not in the title row', () => {

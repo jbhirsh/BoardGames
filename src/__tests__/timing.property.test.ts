@@ -173,7 +173,7 @@ describe('timeRequest, for any clock', () => {
               now += during;
               return name;
             });
-          const said = await timeRequest(async (read) => {
+          const said = await timeRequest((read) => {
             for (const { kind, name, before, during } of list) {
               now += before;
               if (kind === 'phase') phaseSync(name, () => (now += during));
@@ -181,7 +181,7 @@ describe('timeRequest, for any clock', () => {
               else phaseSync(name, () => field(name, during));
             }
             now += after;
-            return read();
+            return Promise.resolve(read());
           });
           clock.mockRestore();
 

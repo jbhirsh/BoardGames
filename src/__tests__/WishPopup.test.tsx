@@ -59,7 +59,7 @@ describe('WishPopup', () => {
     const { onVote } = renderPopup({
       family: { pages: [base, riverfolk], counts: { root: 3, 'root-riverfolk': 1 }, myVotes: new Set() },
     });
-    fireEvent.click(within(screen.getByRole('group', { name: 'Versions' })).getAllByRole('button')[1]!);
+    fireEvent.click(within(screen.getByRole('group', { name: 'Versions' })).getAllByRole('button')[1]);
     expect(screen.getByRole('dialog')).toHaveTextContent('Otters arrive.');
     fireEvent.click(screen.getByRole('button', { name: /^Vote · / }));
     expect(onVote).toHaveBeenCalledWith('root-riverfolk');

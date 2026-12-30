@@ -267,7 +267,7 @@ describe('Dominion', () => {
       click(`${label}, how it scores`);
       const rules = screen.getByRole('dialog', { name: label });
       const [link] = within(rules).getAllByRole('link');
-      const seen = [rules.querySelector('li')!.textContent, link!.getAttribute('href')];
+      const seen = [rules.querySelector('li')!.textContent, link.getAttribute('href')];
       click(`Close ${label}`);
       return seen;
     };

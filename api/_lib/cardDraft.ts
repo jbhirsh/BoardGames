@@ -586,7 +586,7 @@ export function parseCards(output: string, kinds: readonly DraftKind[]): Parsed 
     )
     .safeParse(json);
   if (!shaped.success) return { refused: 'the answer is not the cards asked for' };
-  return shaped.data as Parsed;
+  return shaped.data;
 }
 
 // ---------------------------------------------------------------------------
@@ -1738,7 +1738,9 @@ async function reviewAll(
   const lastIndex = drafts.findIndex((d) => d.kinds[0] === 'howto');
   const reviews = await Promise.all(
     drafts.map((d, i) =>
-      i === lastIndex ? null : review(d, d.kinds[0] === 'scoring' ? repeats.get('scoring') : undefined),
+      i === lastIndex
+        ? Promise.resolve(null)
+        : review(d, d.kinds[0] === 'scoring' ? repeats.get('scoring') : undefined),
     ),
   );
   if (lastIndex === -1) return reviews as Exclude<Parsed, { refused: string }>[];

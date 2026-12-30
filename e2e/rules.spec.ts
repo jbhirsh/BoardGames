@@ -90,7 +90,7 @@ test('the Rule Helper opens on its count picker when the games arrive after the 
   // The code's grey header first; the page's own replaces it, still waiting for the games.
   const header = await page.getByTestId('page-header').elementHandle();
   load();
-  await expect.poll(() => header!.evaluate((node) => node.isConnected)).toBe(false);
+  await expect.poll(() => header.evaluate((node) => node.isConnected)).toBe(false);
   release();
   // Catan's setup card needs a count, so the Rule Helper opens on its picker.
   await expect(page.getByRole('button', { name: 'Close Rule Helper' })).toBeVisible();

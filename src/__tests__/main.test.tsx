@@ -266,7 +266,7 @@ describe("a page's frame", () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Loading…');
     const before = back();
     expect(before).toHaveAttribute('href', href);
-    await act(async () => arrive());
+    await act(() => Promise.resolve(arrive()));
     expect(await heading()).toBeInTheDocument();
     // The same element, else a press across the loading and loaded Back
     // reaches neither.

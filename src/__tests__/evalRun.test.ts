@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { throwValue } from './helpers/thrown';
 import { ClaudeFailed, formatTally, newTally } from '../../eval/plan';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MockInstance } from 'vitest';
@@ -117,8 +118,8 @@ function writtenReport(): Report {
   expect(writeFileSync).toHaveBeenCalledTimes(1);
   const [path, text] = vi.mocked(writeFileSync).mock.calls[0];
   expect(path).toBe(RESULTS_PATH);
-  expect(String(text).endsWith('}\n')).toBe(true);
-  return JSON.parse(String(text)) as Report;
+  expect((text as string).endsWith('}\n')).toBe(true);
+  return JSON.parse(text as string) as Report;
 }
 
 /** The rules text the eval reads, and what closing it did. */
@@ -431,7 +432,7 @@ describe('run', () => {
 
   it('prints a thrown non-Error as it is', async () => {
     vi.mocked(writeFileSync).mockImplementation(() => {
-      throw 'disk full';
+      throwValue('disk full');
     });
 
     await run(['--threshold', '0']);
@@ -457,10 +458,10 @@ describe('main on the plan', () => {
   });
 
   it('goes to the signed-in API once the plan is at its limit', async () => {
-    const run = async () => {
-      throw new ClaudeFailed('claude ended with 1: usage limit', 'not json');
+    const run = () => {
+      return Promise.reject(new ClaudeFailed('claude ended with 1: usage limit', 'not json'));
     };
-    const create = vi.fn(async () => ({ content: [{ type: 'text', text: 'Five' }], stop_reason: 'end_turn' }));
+    const create = vi.fn(() => Promise.resolve({ content: [{ type: 'text', text: 'Five' }], stop_reason: 'end_turn' }));
     vi.mocked(askRulesAssistant).mockImplementation(async (client) => {
       Object.assign(anthropicClients[0] as object, { messages: { create } });
       await client.messages.create({ model: 'test-model', max_tokens: 1, messages: [] });

@@ -1,3 +1,4 @@
+import { urlOf } from './urlOf';
 import { vi } from 'vitest';
 
 /** One operation a component sent to the API, as client/graphql.ts posts it. */
@@ -35,7 +36,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 
 /** The operation of a POST or GET to /api/graphql (client/graphql.ts's query()), else null. */
 function operationOf(input: RequestInfo | URL, init?: RequestInit): Operation | null {
-  const url = String(input);
+  const url = urlOf(input);
   if (url.startsWith('/api/graphql?')) {
     const params = new URLSearchParams(url.slice('/api/graphql?'.length));
     const variables: unknown = JSON.parse(params.get('variables') ?? '{}');
@@ -77,8 +78,8 @@ export function graphqlFetch(handlers: Handlers, other?: (url: string, init?: Re
     if (init?.signal?.aborted) throw new DOMException('aborted', 'AbortError');
     const op = operationOf(input, init);
     if (!op) {
-      if (other) return other(String(input), init);
-      throw new Error(`unexpected fetch: ${String(input)}`);
+      if (other) return other(urlOf(input), init);
+      throw new Error(`unexpected fetch: ${urlOf(input)}`);
     }
     const games = handlers.Games;
     const handler =

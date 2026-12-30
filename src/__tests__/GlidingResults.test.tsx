@@ -68,7 +68,7 @@ const names = () =>
     .map((b) => b.getAttribute('aria-label')!.slice(11));
 const root = () => document.documentElement;
 const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
-const act_ = (action: FilterAction) => act(async () => dispatch(action));
+const act_ = (action: FilterAction) => act(() => Promise.resolve(dispatch(action)));
 /** The latest a `<ViewTransition>` of this name was told. */
 const told = (name: string) => drawn.findLast((p) => p.name === name)!;
 
@@ -187,7 +187,7 @@ describe('the collection gliding', () => {
     await act_(QUICK);
     await tick(2000);
     expect(names()).toEqual(before);
-    await act(async () => sheet.remove());
+    await act(() => Promise.resolve(sheet.remove()));
     await tick(150);
     expect(names()).toEqual(sortedNames());
   });
@@ -197,9 +197,9 @@ describe('the collection gliding', () => {
     const section = document.querySelector('section')!;
     section.getBoundingClientRect = () => ({ top: -200 }) as DOMRect;
     await act_(QUICK);
-    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(vi.spyOn(window, 'scrollTo')).not.toHaveBeenCalled();
     await tick(150);
-    expect(window.scrollTo).toHaveBeenCalledTimes(1);
+    expect(vi.spyOn(window, 'scrollTo')).toHaveBeenCalledTimes(1);
   });
 
   it('shows new data at once', async () => {
@@ -285,9 +285,11 @@ describe('when the list glides', () => {
     render(page());
     for (const collection of ['want', 'own'] as const) {
       // With a new order too, which alone would glide.
-      await act(async () => {
+      await act(() => {
         dispatch({ type: 'SET_COLLECTION', payload: collection });
         dispatch(collection === 'want' ? QUICK : { type: 'SET_SORT', payload: 'az' });
+
+        return Promise.resolve();
       });
       await tick(150);
     }
@@ -344,14 +346,14 @@ describe('a cover outside the list', () => {
 
 describe('getting ready to glide', () => {
   it('waits for the covers on the screen and two more, skipping a game with no picture', async () => {
-    vi.mocked(Element.prototype.getBoundingClientRect).mockReturnValue({ top: 2000, bottom: 2100 } as DOMRect);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: 2000, bottom: 2100 } as DOMRect);
     const [first, second, third] = [...THREE_GAMES].sort((x, y) => y.mins - x.mins);
     render(page(THREE_GAMES.map((g) => (g === first ? { ...g, img: undefined } : g))));
     await act_(QUICK);
-    expect(pageArt(second!, undefined)).toBeDefined();
-    expect(pageArt(third!, undefined)).toBeDefined();
+    expect(pageArt(second, undefined)).toBeDefined();
+    expect(pageArt(third, undefined)).toBeDefined();
     expect(coversReady).toHaveBeenCalledWith(
-      [pageArt({ ...first!, img: undefined }, undefined), pageArt(second!, undefined)].filter(Boolean),
+      [pageArt({ ...first, img: undefined }, undefined), pageArt(second, undefined)].filter(Boolean),
     );
   });
 
@@ -364,7 +366,7 @@ describe('getting ready to glide', () => {
     await tick(150);
     expect(seen).toEqual([before, sortedNames()]);
     expect(slideIn).toHaveBeenCalledTimes(1);
-    const [, was, stayed, typing] = vi.mocked(slideIn).mock.calls[0]!;
+    const [, was, stayed, typing] = vi.mocked(slideIn).mock.calls[0];
     expect(was).toHaveLength(3);
     expect([...stayed].sort()).toEqual([A.slug, B.slug].sort());
     expect(typing).toBe(false);
@@ -383,7 +385,7 @@ describe('getting ready to glide', () => {
     render(page());
     await act_(QUICK);
     await act_({ type: 'SET_SEARCH', payload: B.name });
-    await act(async () => late());
+    await act(() => Promise.resolve(late()));
     await tick(150);
     // Before the move and after it, for the latest choice alone.
     expect(readyNearScreen).toHaveBeenCalledTimes(2);
@@ -407,9 +409,9 @@ describe('getting ready to glide', () => {
     await tick(150);
     await act_({ type: 'SET_SEARCH', payload: B.name });
     await tick(150);
-    act(() => ends[0]!());
+    act(() => ends[0]());
     expect(root().dataset.gliding).toBe('glide');
-    act(() => ends[1]!());
+    act(() => ends[1]());
     expect(root().dataset.gliding).toBeUndefined();
   });
 });
@@ -420,7 +422,8 @@ describe('waiting for a sheet', () => {
     sheet.setAttribute('role', 'dialog');
     return sheet;
   };
-  const elsewhere = () => act(async () => void document.body.appendChild(document.createElement('i')).remove());
+  const elsewhere = () =>
+    act(() => Promise.resolve(void document.body.appendChild(document.createElement('i')).remove()));
 
   it('keeps waiting while something else on the page changes, then goes once', async () => {
     const sheet = openSheet();
@@ -429,7 +432,7 @@ describe('waiting for a sheet', () => {
     await elsewhere();
     await tick(150);
     expect(coversReady).not.toHaveBeenCalled();
-    await act(async () => sheet.remove());
+    await act(() => Promise.resolve(sheet.remove()));
     await elsewhere();
     await tick(150);
     expect(coversReady).toHaveBeenCalledTimes(1);
@@ -440,7 +443,7 @@ describe('waiting for a sheet', () => {
     render(page());
     await act_(QUICK);
     await act_({ type: 'SET_SEARCH', payload: B.name });
-    await act(async () => sheet.remove());
+    await act(() => Promise.resolve(sheet.remove()));
     await tick(150);
     expect(coversReady).toHaveBeenCalledTimes(1);
   });
@@ -449,7 +452,7 @@ describe('waiting for a sheet', () => {
     const sheet = openSheet();
     render(page());
     await act_(QUICK);
-    await act(async () => sheet.remove());
+    await act(() => Promise.resolve(sheet.remove()));
     await act_({ type: 'SET_SEARCH', payload: B.name });
     await tick(150);
     expect(readyNearScreen).toHaveBeenCalledTimes(2);
@@ -460,12 +463,13 @@ describe('the search box', () => {
   function Heard() {
     return <output>{useFilter().state.search}</output>;
   }
-  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
   /** A letter only the browser's own listener hears: React's, at the root, takes no unbubbled input. */
   const type = (box: HTMLElement, value: string) =>
-    act(async () => {
-      setValue.call(box, value);
+    act(() => {
+      Reflect.set(HTMLInputElement.prototype, 'value', value, box);
       box.dispatchEvent(new Event('input'));
+
+      return Promise.resolve();
     });
 
   it('takes a letter the browser hears while React does not, until it is gone', async () => {

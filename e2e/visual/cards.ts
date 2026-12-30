@@ -60,11 +60,11 @@ async function cardsReviewSheetPad(page: Page) {
 /** The review sheet: a rule citing four quotes, two of them folded (#594), then one marked too long (#696). */
 async function cardsReviewQuotes(page: Page) {
   const rules = [
-    SCORING_QUOTES.rules[0]!,
-    { ...SCORING_LONG.rules[0]!, id: 'r2' },
-    { ...SCORING_QUOTES.rules[1]!, id: 'r3' },
+    SCORING_QUOTES.rules[0],
+    { ...SCORING_LONG.rules[0], id: 'r2' },
+    { ...SCORING_QUOTES.rules[1], id: 'r3' },
   ];
-  const scoring = { ...owned('scoring', { rules }, 'draft'), tooLong: [{ ...LONG_MARK[0]!, line: 'r2' }] };
+  const scoring = { ...owned('scoring', { rules }, 'draft'), tooLong: [{ ...LONG_MARK[0], line: 'r2' }] };
   const parts = allParts(SCOREBOARD, 'draft').map((c) => (c.kind === 'scoring' ? scoring : c));
   const sheet = await cardsEdit(page, parts);
   await sheet.getByRole('button', { name: /Review the cards for Lost Cities/ }).click();
@@ -72,7 +72,7 @@ async function cardsReviewQuotes(page: Page) {
   await expect(review).toBeVisible();
   await review.getByRole('button', { name: /^Scoring Rules/ }).click();
   await expect(review.getByText('2 more quotes')).toBeVisible();
-  await expect(review.getByText(LONG_MARK[0]!.note)).toBeVisible();
+  await expect(review.getByText(LONG_MARK[0].note)).toBeVisible();
   await settle(page);
 }
 

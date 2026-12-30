@@ -13,7 +13,7 @@ export const kingdomGroup = (label: Group) =>
 /** The cards listed, in order. */
 export const kingdomCards = () => [...kingdomGroup('Cards').querySelectorAll('button')];
 /** The name printed on a listed card. */
-export const cardName = (b: HTMLElement) => b.getAttribute('aria-label')!.split(', costs ')[0]!;
+export const cardName = (b: HTMLElement) => b.getAttribute('aria-label')!.split(', costs ')[0];
 export const kingdomCard = (name: string) => kingdomCards().find((b) => cardName(b) === name)!;
 
 /** The row of Sort, Size, Deal 10 and Clear choices, with whichever menu is open. */

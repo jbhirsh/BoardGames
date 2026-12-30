@@ -38,8 +38,8 @@ const SCORING: ScoringJson = {
 
 describe('setup text', () => {
   it('writes a number between braces and reads it back', () => {
-    expect(setupToText(SETUP.lines[0]!.text)).toBe('Deal {5} tiles.');
-    expect(textToSetup('Deal {5} tiles.')).toEqual(SETUP.lines[0]!.text);
+    expect(setupToText(SETUP.lines[0].text)).toBe('Deal {5} tiles.');
+    expect(textToSetup('Deal {5} tiles.')).toEqual(SETUP.lines[0].text);
     expect(textToSetup('{ 7 }{8}')).toEqual([{ n: '7' }, { n: '8' }]);
     expect(textToSetup('no tokens')).toEqual(['no tokens']);
     expect(textToSetup('Take {12} or {3-4} tokens')).toEqual(['Take ', { n: '12' }, ' or ', { n: '3-4' }, ' tokens']);
@@ -73,7 +73,7 @@ describe('rows', () => {
     expect(moveRow(rows, 1, -4).map((r) => r.key)).toEqual(['r3', 'r1']);
     expect(moveRow(rows, 0, 9).map((r) => r.key)).toEqual(['r3', 'r1']);
     expect(removeRow(rows, 0).map((r) => r.key)).toEqual(['r3']);
-    expect(setRowText(rows, 1, 'x')[1]!.text).toBe('x');
+    expect(setRowText(rows, 1, 'x')[1].text).toBe('x');
     expect(setRowText(rows, 1, 'x')[0]).toBe(rows[0]);
   });
 
@@ -157,18 +157,18 @@ describe('the part saved from its rows', () => {
 
 describe('notes under a line', () => {
   it('say what the editor leaves alone', () => {
-    expect(notesOf('setup', SETUP.lines[0]!)).toEqual([]);
-    expect(notesOf('setup', SETUP.lines[1]!)).toEqual(['New players only', 'Says who starts']);
-    expect(notesOf('setup', { ...SETUP.lines[1]!, level: 'experienced', starts: false })).toEqual([
+    expect(notesOf('setup', SETUP.lines[0])).toEqual([]);
+    expect(notesOf('setup', SETUP.lines[1])).toEqual(['New players only', 'Says who starts']);
+    expect(notesOf('setup', { ...SETUP.lines[1], level: 'experienced', starts: false })).toEqual([
       'Experienced players only',
     ]);
-    expect(notesOf('scoring', SCORING.rules[1]!)).toEqual(['You win']);
-    expect(notesOf('scoring', { ...SCORING.rules[1]!, outcome: 'lose' })).toEqual(['You lose']);
-    expect(notesOf('scoring', { ...SCORING.rules[1]!, outcome: 'neither' })).toEqual(['When the game ends']);
-    expect(notesOf('scoring', SCORING.rules[0]!)).toEqual([]);
+    expect(notesOf('scoring', SCORING.rules[1])).toEqual(['You win']);
+    expect(notesOf('scoring', { ...SCORING.rules[1], outcome: 'lose' })).toEqual(['You lose']);
+    expect(notesOf('scoring', { ...SCORING.rules[1], outcome: 'neither' })).toEqual(['When the game ends']);
+    expect(notesOf('scoring', SCORING.rules[0])).toEqual([]);
     expect(notesOf('scoring', null)).toEqual([]);
     // Only a scoring rule carries an outcome note.
-    expect(notesOf('setup', { ...SETUP.lines[0]!, outcome: 'win' } as never)).toEqual([]);
+    expect(notesOf('setup', { ...SETUP.lines[0], outcome: 'win' } as never)).toEqual([]);
   });
 });
 
@@ -201,7 +201,7 @@ describe('How to play rows', () => {
 
   it('keeps a line its phase, gives a new line the phase of the line above it, and names the phase', () => {
     const phased: HowtoJson = {
-      lines: [HOWTO.lines[0]!, { ...HOWTO.lines[1]!, phase: 'Upkeep' }],
+      lines: [HOWTO.lines[0], { ...HOWTO.lines[1], phase: 'Upkeep' }],
     };
     const rows = addRow('howto', rowsOf('howto', phased), phased);
     const edited = rows.map((r) =>
@@ -213,11 +213,11 @@ describe('How to play rows', () => {
       ['h2', 'Upkeep'],
       ['h3', 'Upkeep'],
     ]);
-    expect(notesOf('howto', phased.lines[1]!)).toEqual(['A turn', 'Upkeep', 'New players only']);
+    expect(notesOf('howto', phased.lines[1])).toEqual(['A turn', 'Upkeep', 'New players only']);
   });
 
   it('says where a line is and who it is for', () => {
-    expect(notesOf('howto', HOWTO.lines[1]!)).toEqual(expect.arrayContaining(['A turn', 'New players only']));
+    expect(notesOf('howto', HOWTO.lines[1])).toEqual(expect.arrayContaining(['A turn', 'New players only']));
     expect(cardOf('howto', HOWTO, [])).toEqual({ problem: 'Add at least one line, or discard the part.' });
   });
 
@@ -235,12 +235,12 @@ describe('How to play rows', () => {
   });
 
   it('notes a level only for the one it is for, and an end rule only on a scoring rule', () => {
-    expect(notesOf('howto', { ...HOWTO.lines[1]!, level: 'experienced' })).toContain('Experienced players only');
-    expect(notesOf('howto', { ...HOWTO.lines[1]!, level: 'new' })).toContain('New players only');
-    expect(notesOf('howto', HOWTO.lines[0]!)).toEqual(['Goal']);
-    expect(notesOf('scoring', SCORING.rules[1]!)).toContain('You win');
-    expect(notesOf('scoring', SCORING.rules[0]!)).toEqual([]);
-    expect(notesOf('setup', SETUP.lines[1]!)).toEqual(['New players only', 'Says who starts']);
+    expect(notesOf('howto', { ...HOWTO.lines[1], level: 'experienced' })).toContain('Experienced players only');
+    expect(notesOf('howto', { ...HOWTO.lines[1], level: 'new' })).toContain('New players only');
+    expect(notesOf('howto', HOWTO.lines[0])).toEqual(['Goal']);
+    expect(notesOf('scoring', SCORING.rules[1])).toContain('You win');
+    expect(notesOf('scoring', SCORING.rules[0])).toEqual([]);
+    expect(notesOf('setup', SETUP.lines[1])).toEqual(['New players only', 'Says who starts']);
   });
 });
 
@@ -266,8 +266,8 @@ describe('one mark for a number the count changes', () => {
   it('shows a rule’s stars as braces and stores braces as stars', () => {
     expect(ruleToText('A row is **2** points, a set **10**')).toBe('A row is {2} points, a set {10}');
     expect(textToRule('A row is {2} points')).toBe('A row is **2** points');
-    expect(textToRule(ruleToText(SCORING.rules[0]!.text))).toBe(SCORING.rules[0]!.text);
-    expect(rowsOf('scoring', SCORING)[0]!.text).toBe('A row is {2} points');
+    expect(textToRule(ruleToText(SCORING.rules[0].text))).toBe(SCORING.rules[0].text);
+    expect(rowsOf('scoring', SCORING)[0].text).toBe('A row is {2} points');
   });
 
   it('saves an edited rule with its stars, and an unedited one as it was', () => {
@@ -275,7 +275,7 @@ describe('one mark for a number the count changes', () => {
     expect(cardOf('scoring', SCORING, rows)).toEqual({ card: SCORING });
     const edited = setRowText(rows, 0, 'A row is {3} points');
     const { card } = cardOf('scoring', SCORING, edited) as { card: ScoringJson };
-    expect(card.rules[0]!.text).toBe('A row is **3** points');
+    expect(card.rules[0].text).toBe('A row is **3** points');
   });
 });
 
@@ -295,12 +295,12 @@ describe('the counts of a line', () => {
 
   it('are kept with the line when saved, and a changed count counts as an edit', () => {
     const rows = rowsOf('setup', SETUP);
-    expect(rows[1]!.counts).toBeNull();
+    expect(rows[1].counts).toBeNull();
     const changed = setRowCounts(rows, 1, [3]);
     expect(isChanged('setup', SETUP, changed)).toBe(true);
     const { card } = cardOf('setup', SETUP, changed) as { card: SetupCardJson };
-    expect(card.lines[1]!.counts).toEqual([3]);
-    expect(card.lines[1]!.sources[0]!.quote).toBe('Deal five tiles');
+    expect(card.lines[1].counts).toEqual([3]);
+    expect(card.lines[1].sources[0].quote).toBe('Deal five tiles');
     expect(isChanged('setup', SETUP, setRowCounts(rows, 0, [2]))).toBe(false);
   });
 
@@ -335,14 +335,14 @@ describe('what counts as the same counts when a part is saved', () => {
   });
   const saved = (stored: number[] | null, now: number[] | null, text = 'One') => {
     const part = rule(stored);
-    const rows = [{ key: 'r1', text, counts: now, was: part.rules[0]! }];
+    const rows = [{ key: 'r1', text, counts: now, was: part.rules[0] }];
     return { part, result: cardOf('scoring', part, rows) as { card: ScoringJson } };
   };
 
   it('keeps the stored rule itself when its text and counts are the same, though the counts are another array', () => {
     const a = saved([2, 3], [2, 3]);
     expect(a.result.card.rules[0]).toBe(a.part.rules[0]);
-    expect(isChanged('scoring', a.part, [{ key: 'r1', text: 'One', counts: [2, 3], was: a.part.rules[0]! }])).toBe(
+    expect(isChanged('scoring', a.part, [{ key: 'r1', text: 'One', counts: [2, 3], was: a.part.rules[0] }])).toBe(
       false,
     );
     const b = saved(null, null);
@@ -351,7 +351,7 @@ describe('what counts as the same counts when a part is saved', () => {
 
   it('edits the rule when its text differs, though its counts are the same', () => {
     const { part, result } = saved([2, 3], [2, 3], 'One more');
-    expect(result.card.rules[0]).toEqual({ ...part.rules[0]!, text: 'One more', counts: [2, 3] });
+    expect(result.card.rules[0]).toEqual({ ...part.rules[0], text: 'One more', counts: [2, 3] });
     expect(result.card.rules[0]).not.toBe(part.rules[0]);
   });
 
@@ -371,7 +371,7 @@ describe('what counts as the same counts when a part is saved', () => {
       [[2], []],
     ] as [number[] | null, number[] | null][]) {
       const { part, result } = saved(stored, now);
-      expect(result.card.rules[0]).toEqual({ ...part.rules[0]!, text: 'One', counts: now });
+      expect(result.card.rules[0]).toEqual({ ...part.rules[0], text: 'One', counts: now });
       expect(result.card.rules[0]).not.toBe(part.rules[0]);
     }
   });
@@ -401,14 +401,14 @@ describe('How to play lines saved from their rows', () => {
   it('changes only the text of a line, and keeps what the editor does not change', () => {
     const lines = save((rows) => setRowText(rows, 1, 'Roll {3}.'));
     expect(lines[0]).toBe(HOWTO.lines[0]);
-    expect(lines[1]).toEqual({ ...HOWTO.lines[1]!, text: 'Roll **3**.', counts: null });
+    expect(lines[1]).toEqual({ ...HOWTO.lines[1], text: 'Roll **3**.', counts: null });
   });
 
   it('changes only the counts of a line', () => {
     const lines = save((rows) => setRowCounts(rows, 0, [2]));
-    expect(lines[0]).toEqual({ ...HOWTO.lines[0]!, counts: [2] });
+    expect(lines[0]).toEqual({ ...HOWTO.lines[0], counts: [2] });
     expect(lines[1]).toBe(HOWTO.lines[1]);
-    expect(save((rows) => setRowCounts(rows, 1, [3]))[1]).toEqual({ ...HOWTO.lines[1]!, counts: [3] });
+    expect(save((rows) => setRowCounts(rows, 1, [3]))[1]).toEqual({ ...HOWTO.lines[1], counts: [3] });
   });
 });
 

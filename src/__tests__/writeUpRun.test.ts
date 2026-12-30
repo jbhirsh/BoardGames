@@ -34,7 +34,7 @@ async function refusal(run: Promise<unknown>): Promise<DraftRefused> {
 
 describe('draftFrom', () => {
   it('answers the sections and what in them no source holds', async () => {
-    const drafted = await draftFrom(async () => reply(), SOURCE);
+    const drafted = await draftFrom(() => Promise.resolve(reply()), SOURCE);
     expect(drafted.sections).toEqual([{ heading: 'The Palace', body: 'Draft tiles and build the palace wall.' }]);
     expect(drafted.unsourced).toEqual([[]]);
     // The test's answer has no one-line description: none, and the reason.
@@ -45,9 +45,9 @@ describe('draftFrom', () => {
     const line = 'Draft coloured tiles to build a palace wall, scoring as you place them.';
     const text = (short: string) =>
       JSON.stringify({ short, sections: (JSON.parse(ANSWER) as { sections: unknown }).sections });
-    const good = await draftFrom(async () => reply({ text: text(line) }), SOURCE);
+    const good = await draftFrom(() => Promise.resolve(reply({ text: text(line) })), SOURCE);
     expect([good.short, good.shortNote]).toEqual([line, null]);
-    const bad = await draftFrom(async () => reply({ text: text('Too short.') }), SOURCE);
+    const bad = await draftFrom(() => Promise.resolve(reply({ text: text('Too short.') })), SOURCE);
     expect(bad.sections).toHaveLength(1);
     expect([bad.short, bad.shortNote]).toEqual([null, 'the one-line description is not 60 to 78 characters']);
   });
@@ -57,11 +57,11 @@ describe('draftFrom', () => {
     let clock = 1000;
     let tries = 0;
     await draftFrom(
-      async (_, timeoutMs) => {
+      (_, timeoutMs) => {
         asked.push(timeoutMs);
         clock += 300;
-        if (++tries === 1) throw Object.assign(new Error('overloaded'), { status: 529 });
-        return reply();
+        if (++tries === 1) return Promise.reject(Object.assign(new Error('overloaded'), { status: 529 }));
+        return Promise.resolve(reply());
       },
       SOURCE,
       { now: () => clock, budgetMs: 1000 },
@@ -72,15 +72,15 @@ describe('draftFrom', () => {
   it.each([['NO_SOURCES', 409, 'No draft: the game has neither a rulebook nor a description.']] as const)(
     'refuses a game with nothing to draft from as %s',
     async (code, status, line) => {
-      const err = await refusal(draftFrom(async () => reply(), { ...SOURCE, description: ' ' }));
+      const err = await refusal(draftFrom(() => Promise.resolve(reply()), { ...SOURCE, description: ' ' }));
       expect([err.code, err.status, err.line]).toEqual([code, status, line]);
     },
   );
 
   it('refuses a spent cap, a timeout, a declined and a cut-off or unusable answer, each in a line', async () => {
     const spent = await refusal(
-      draftFrom(async () => {
-        throw Object.assign(new Error('cap'), { type: 'billing_error' });
+      draftFrom(() => {
+        return Promise.reject(Object.assign(new Error('cap'), { type: 'billing_error' }));
       }, SOURCE),
     );
     expect([spent.code, spent.status, spent.line]).toEqual([
@@ -91,29 +91,31 @@ describe('draftFrom', () => {
     expect(spent.notice?.message).toMatch(/spend cap/);
 
     const slow = await refusal(
-      draftFrom(async () => {
-        throw Object.assign(new Error('slow'), { name: 'APIConnectionTimeoutError' });
+      draftFrom(() => {
+        return Promise.reject(Object.assign(new Error('slow'), { name: 'APIConnectionTimeoutError' }));
       }, SOURCE),
     );
     expect([slow.code, slow.status, slow.line]).toEqual(['MODEL_TIMEOUT', 504, 'No draft: Claude took too long.']);
 
-    const declined = await refusal(draftFrom(async () => reply({ stop: 'refusal', refusal: 'cyber' }), SOURCE));
+    const declined = await refusal(
+      draftFrom(() => Promise.resolve(reply({ stop: 'refusal', refusal: 'cyber' })), SOURCE),
+    );
     expect([declined.code, declined.line]).toEqual(['MODEL_REFUSED', 'No draft: Claude declined to write one.']);
     expect(declined.notice?.tags).toEqual({ refusal_category: 'cyber' });
 
-    const cut = await refusal(draftFrom(async () => reply({ stop: 'max_tokens' }), SOURCE));
+    const cut = await refusal(draftFrom(() => Promise.resolve(reply({ stop: 'max_tokens' })), SOURCE));
     expect([cut.code, cut.line]).toEqual([
       'DRAFT_UNUSABLE',
       "No draft: Claude's answer couldn't be used (it stopped early (max_tokens)).",
     ]);
-    const junk = await refusal(draftFrom(async () => reply({ text: 'not json' }), SOURCE));
+    const junk = await refusal(draftFrom(() => Promise.resolve(reply({ text: 'not json' })), SOURCE));
     expect(junk.code).toBe('DRAFT_UNUSABLE');
   });
 
   it('passes any other failure through', async () => {
     await expect(
-      draftFrom(async () => {
-        throw new Error('boom');
+      draftFrom(() => {
+        return Promise.reject(new Error('boom'));
       }, SOURCE),
     ).rejects.toThrow('boom');
   });

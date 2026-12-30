@@ -1,9 +1,10 @@
 // The score sheet's sums (data/pads.ts): each row's points, a player's total, the places and the sum
 // shown over the keys. Pure (ScoreTable, EndPad, TablePad).
+import { trimEndOf } from '../../shared/trim';
 import type { PadField, PadOptions, PadSpec, PadTie } from '../data/pads';
 import { num, showScore } from './scoreInput';
 import { places, type TieBreak } from './standings';
-import { must, present } from '../../shared/must.ts';
+import { must } from '../../shared/must.ts';
 
 /** What was entered in each row's square, by the row's id. */
 export type PadValues = Readonly<Record<string, string>>;
@@ -156,7 +157,7 @@ function ticketKey(text: string, key: PadKey, fresh: boolean): string {
   if (key === 'delete') return text.slice(0, -1);
   if (key === '+' || key === '-') return text.replace(/[+-]$/, '') + key;
   if (fresh && /\d$/.test(text)) return `${text}+${key}`;
-  const digits = present(/\d*$/.exec(text))[0];
+  const digits = text.slice(trimEndOf(text, /\d/).length);
   return digits.length < TICKET_DIGITS ? text + key : text;
 }
 

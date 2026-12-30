@@ -19,7 +19,7 @@ import { clampTeam, clampTeams, nextTeam, turnOrder } from '../utils/turns';
 
 const seq = (...values: number[]) => {
   let i = 0;
-  return () => values[i++ % values.length]!;
+  return () => values[i++ % values.length];
 };
 
 describe('picking who goes first', () => {

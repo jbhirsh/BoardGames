@@ -52,7 +52,7 @@ describe('LivePad', () => {
     press(/Add player/i);
     expect(document.querySelectorAll('input:not([type]), input[type="text"]')).toHaveLength(4);
     expect(buttonsIn(document, /Add player/i)).toEqual([]);
-    fireEvent.click(buttonsIn(document, /Remove/i)[0]!);
+    fireEvent.click(buttonsIn(document, /Remove/i)[0]);
     expect(document.querySelectorAll('input:not([type]), input[type="text"]')).toHaveLength(3);
     // Those left keep their colours.
     expect(colours()).toEqual([

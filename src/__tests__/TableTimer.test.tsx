@@ -9,7 +9,10 @@ import TableTimer from '../components/TableTimer';
 const sounds = vi.hoisted(() => ({ playEnd: vi.fn(), unlockSound: vi.fn(() => true) }));
 vi.mock('../client/tableSound', () => sounds);
 
-const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+const advance = (ms: number) =>
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
 function Teams({ onEnd }: { onEnd?: () => void }) {

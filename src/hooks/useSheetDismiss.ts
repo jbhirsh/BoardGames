@@ -43,7 +43,7 @@ const bringBack = (el: HTMLElement) => {
 };
 
 /** `false` says the sheet stays open (a save running, or it asks first). */
-export type SheetClose = () => boolean | void;
+export type SheetClose = (() => boolean) | (() => void);
 
 /** A press on one of these is the control's own, never the start of a drag of the sheet. */
 const NOT_A_GRAB =

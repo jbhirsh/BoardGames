@@ -105,7 +105,7 @@ describe('CSRF', () => {
   });
 
   it('looks a game up for the owner only as JSON, never over GET', async () => {
-    const api = api$((d) => ({ suggestions: { ...d.suggestions, lookup: vi.fn(async () => WINGSPAN) } }));
+    const api = api$((d) => ({ suggestions: { ...d.suggestions, lookup: vi.fn(() => Promise.resolve(WINGSPAN)) } }));
     const res = await api.fetch(
       `/api/graphql?query=${encodeURIComponent('{ previewGame(game: "Wingspan") { outcome } }')}`,
       {
@@ -118,7 +118,7 @@ describe('CSRF', () => {
   });
 
   it("lists a game's covers for the owner only as JSON, never over GET", async () => {
-    const covers = vi.fn(async () => ({ outcome: 'none' as const }));
+    const covers = vi.fn(() => Promise.resolve({ outcome: 'none' as const }));
     const api = api$((d) => ({ suggestions: { ...d.suggestions, covers } }));
     const res = await api.fetch(
       `/api/graphql?query=${encodeURIComponent('{ boxArtCovers(bggId: 92415) { outcome } }')}`,
@@ -134,8 +134,8 @@ describe('CSRF', () => {
 
 describe('limits on a request', () => {
   it('refuses 50 aliases before reading anything, and takes 15', async () => {
-    const db = vi.fn(async () => {
-      throw new Error('read');
+    const db = vi.fn(() => {
+      return Promise.reject(new Error('read'));
     });
     const api = api$((d) => ({ db, suggestions: { ...d.suggestions, db } }));
     const many = (n: number, field: string) =>
@@ -226,7 +226,7 @@ describe('limits on a request', () => {
   });
 
   it('runs no subscription over GET, so a link can never ask the model', async () => {
-    const stream = vi.fn(async () => (async function* () {})());
+    const stream = vi.fn(() => Promise.resolve((async function* () {})()));
     const api = testApi((d) => ({ chat: { ...d.chat, streamRulesAnswer: stream } }));
     const query = encodeURIComponent('subscription { askRules(slug: "catan", message: "hi") }');
     const res = await api.fetch(`/api/graphql?query=${query}`, {
@@ -286,21 +286,22 @@ describe('the games query', () => {
     const api = api$((d) => ({
       suggestions: {
         ...d.suggestions,
-        lookupById: async () => ({
-          outcome: 'found' as const,
-          details: {
-            bggId: 453740,
-            name: 'SETI',
-            min: 1,
-            max: 4,
-            mins: 160,
-            desc: '',
-            kw: [],
-            categories: [],
-            mechanics: [],
-            section: 'strategy' as const,
-          },
-        }),
+        lookupById: () =>
+          Promise.resolve({
+            outcome: 'found' as const,
+            details: {
+              bggId: 453740,
+              name: 'SETI',
+              min: 1,
+              max: 4,
+              mins: 160,
+              desc: '',
+              kw: [],
+              categories: [],
+              mechanics: [],
+              section: 'strategy' as const,
+            },
+          }),
       },
     }));
     await seed(await api.db(), { gameRows: [SHELF] });
@@ -385,7 +386,7 @@ describe("the owner's operations", () => {
   it('asks the owner check once a request, and sends the cookie it renewed with the answer', async () => {
     const RENEWED =
       '__Secure-better-auth.session_token=renewed; Max-Age=2592000; Path=/; HttpOnly; Secure; SameSite=Lax';
-    const ownerSession = vi.fn(async () => ({ owner: true, setCookies: [RENEWED] }));
+    const ownerSession = vi.fn(() => Promise.resolve({ owner: true, setCookies: [RENEWED] }));
     const api = api$(() => ({ ownerSession }));
     const res = await api.run('{ a: session { admin } b: session { admin } pendingSuggestions { id } }', {}, OWNER);
     expect(res.data).toEqual({ a: { admin: true }, b: { admin: true }, pendingSuggestions: [] });
@@ -400,7 +401,7 @@ describe("the owner's operations", () => {
   });
 
   it('works the queue with a session: lists, previews, approves, edits and removes', async () => {
-    const lookup = vi.fn(async () => WINGSPAN);
+    const lookup = vi.fn(() => Promise.resolve(WINGSPAN));
     const api = api$((d) => ({ suggestions: { ...d.suggestions, lookup } }));
     await seed(await api.db(), { suggestionRows: [pendingRow()] });
     const queue = await api.run('{ pendingSuggestions { id game status } }', {}, OWNER);
@@ -434,7 +435,7 @@ describe("the owner's operations", () => {
   });
 
   it('adds a game, telling apart details left out (look it up) and null (none)', async () => {
-    const lookup = vi.fn(async () => WINGSPAN);
+    const lookup = vi.fn(() => Promise.resolve(WINGSPAN));
     const ids = ['sug-111111', 'sug-222222'];
     const api = api$((d) => ({ suggestions: { ...d.suggestions, lookup, randomId: () => ids.shift()! } }));
     await api.run('mutation { addGame(game: "Wingspan", name: "Jess") { lookup } }', {}, OWNER);
@@ -465,7 +466,7 @@ describe("the owner's previews, as the schema reads them", () => {
       [withHonours, [{ name: 'Spiel des Jahres', year: 2019, result: 'Winner' }]],
       [WINGSPAN, []],
     ] as const) {
-      const api = api$((d) => ({ suggestions: { ...d.suggestions, lookup: vi.fn(async () => lookup) } }));
+      const api = api$((d) => ({ suggestions: { ...d.suggestions, lookup: vi.fn(() => Promise.resolve(lookup)) } }));
       expect((await api.run(PREVIEW, {}, OWNER)).data).toEqual({
         previewGame: { outcome: 'FOUND', details: { honours }, matches: null },
       });
@@ -473,13 +474,15 @@ describe("the owner's previews, as the schema reads them", () => {
   });
 
   it('lists every game of an ambiguous name, each with its honours, and no details', async () => {
-    const lookup = vi.fn(async (): Promise<LookupResult> => ({
-      outcome: 'ambiguous',
-      matches: [
-        { ...wingspan, name: 'Wingspan' },
-        { ...wingspan, name: 'Wingspan Asia', honours: [{ name: 'Golden Geek', year: null, result: 'Nominee' }] },
-      ],
-    }));
+    const lookup = vi.fn((): Promise<LookupResult> =>
+      Promise.resolve({
+        outcome: 'ambiguous',
+        matches: [
+          { ...wingspan, name: 'Wingspan' },
+          { ...wingspan, name: 'Wingspan Asia', honours: [{ name: 'Golden Geek', year: null, result: 'Nominee' }] },
+        ],
+      }),
+    );
     const api = api$((d) => ({ suggestions: { ...d.suggestions, lookup } }));
     expect((await api.run(PREVIEW, {}, OWNER)).data).toEqual({
       previewGame: {
@@ -502,7 +505,7 @@ describe("the owner's previews, as the schema reads them", () => {
         { outcome: 'AMBIGUOUS', details: null, matches: [{ name: 'Wingspan' }] },
       ],
     ] as const) {
-      const api = api$((d) => ({ suggestions: { ...d.suggestions, lookup: vi.fn(async () => lookup) } }));
+      const api = api$((d) => ({ suggestions: { ...d.suggestions, lookup: vi.fn(() => Promise.resolve(lookup)) } }));
       await seed(await api.db(), { suggestionRows: [pendingRow()] });
       expect((await api.run(EMAILED_FULL, { id: 'sug-aaaaaa' }, OWNER)).data).toEqual({
         emailedSuggestion: { preview: expected },
@@ -519,7 +522,7 @@ describe("the owner's previews, as the schema reads them", () => {
   });
 
   it('looks up the corrected name when the owner approves under another one', async () => {
-    const lookup = vi.fn(async () => WINGSPAN);
+    const lookup = vi.fn(() => Promise.resolve(WINGSPAN));
     const api = api$((d) => ({ suggestions: { ...d.suggestions, lookup } }));
     await seed(await api.db(), { suggestionRows: [pendingRow()] });
     const res = await api.run(
@@ -533,7 +536,7 @@ describe("the owner's previews, as the schema reads them", () => {
   });
 
   it('refuses a poll search sent over GET, as it does a poll read', async () => {
-    const search = vi.fn(async (): Promise<PollSearchResult> => ({ outcome: 'no-match' }));
+    const search = vi.fn((): Promise<PollSearchResult> => Promise.resolve({ outcome: 'no-match' }));
     const api = api$((d) => ({ polls: { ...d.polls, search } }));
     const query = encodeURIComponent('{ searchPollGames(query: "wingspan") { id } }');
     const res = await api.fetch(`/api/graphql?query=${query}`, { headers: { 'x-graphql-yoga-csrf': '1' } });
@@ -547,7 +550,7 @@ describe("the owner's previews, as the schema reads them", () => {
 describe('the request context', () => {
   const contextFor = (
     over: Partial<Parameters<typeof buildContext>[1]> = {},
-    ownerSession = vi.fn(async () => ({ owner: true })),
+    ownerSession = vi.fn(() => Promise.resolve({ owner: true })),
   ) => {
     const setCookie = vi.fn();
     const defer = vi.fn();
@@ -583,7 +586,7 @@ describe('the request context', () => {
     expect(setCookie).not.toHaveBeenCalled();
     const renewing = contextFor(
       {},
-      vi.fn(async () => ({ owner: false, setCookies: ['a=1', 'b=2'] }) as never),
+      vi.fn(() => Promise.resolve({ owner: false, setCookies: ['a=1', 'b=2'] } as never)),
     );
     expect(await renewing.ctx.admin()).toBe(false);
     expect(renewing.setCookie.mock.calls).toEqual([['a=1'], ['b=2']]);
@@ -597,7 +600,7 @@ describe('the request context', () => {
     await expect(requireAdmin(plain.ctx)).rejects.toThrow('owner actions must be sent as JSON');
     const stranger = contextFor(
       {},
-      vi.fn(async () => ({ owner: false })),
+      vi.fn(() => Promise.resolve({ owner: false })),
     );
     await expect(requireAdmin(stranger.ctx)).rejects.toThrow('owner sign-in required');
     expect(() => requireJson(plain.ctx)).toThrow('this must be sent as JSON');
@@ -606,10 +609,10 @@ describe('the request context', () => {
 
   it("counts a request under the caller's address, handing the limiter the request's way to defer work", async () => {
     const { ctx, defer } = contextFor({ remoteAddress: '203.0.113.9' });
-    const limiter = { limit: vi.fn(async () => ({ success: true })) };
+    const limiter = { limit: vi.fn(() => Promise.resolve({ success: true })) };
     await limit(ctx, limiter, 'votes');
     expect(limiter.limit).toHaveBeenCalledWith('203.0.113.9', defer);
-    await expect(limit(ctx, { limit: async () => ({ success: false }) }, 'votes')).rejects.toThrow(
+    await expect(limit(ctx, { limit: () => Promise.resolve({ success: false }) }, 'votes')).rejects.toThrow(
       'Too many requests. Please slow down.',
     );
     await expect(limit(ctx, null, 'votes')).resolves.toBeUndefined();
@@ -622,7 +625,7 @@ describe('the emailed approve and deny links', () => {
   }`;
 
   it('reads the suggestion and what BoardGameGeek has for the owner, over GET too, writing nothing', async () => {
-    const lookup = vi.fn(async () => WINGSPAN);
+    const lookup = vi.fn(() => Promise.resolve(WINGSPAN));
     const api = api$((d) => ({ suggestions: { ...d.suggestions, lookup } }));
     await seed(await api.db(), { suggestionRows: [pendingRow()] });
     const res = await api.run(EMAILED, { id: 'sug-aaaaaa' }, OWNER);
@@ -636,7 +639,7 @@ describe('the emailed approve and deny links', () => {
   });
 
   it('looks nothing up for a decided suggestion', async () => {
-    const lookup = vi.fn(async () => WINGSPAN);
+    const lookup = vi.fn(() => Promise.resolve(WINGSPAN));
     const api = api$((d) => ({ suggestions: { ...d.suggestions, lookup } }));
     await seed(await api.db(), { suggestionRows: [pendingRow({ status: 'denied', decidedAt: 10 })] });
     const res = await api.run(EMAILED, { id: 'sug-aaaaaa' }, OWNER);
@@ -675,8 +678,8 @@ describe('suggestGame', () => {
       suggestions: {
         ...d.suggestions,
         mailer: {
-          send: async () => {
-            throw new Error('resend down');
+          send: () => {
+            return Promise.reject(new Error('resend down'));
           },
         },
       },
@@ -715,7 +718,7 @@ describe('guarded', () => {
   });
 
   it('passes an answer and an ApiError through', async () => {
-    expect(await guarded('x', 1000, async () => 42)).toBe(42);
+    expect(await guarded('x', 1000, () => Promise.resolve(42))).toBe(42);
     await expect(guarded('x', 1000, async () => Promise.reject(new ApiError(409, 'taken')))).rejects.toMatchObject({
       status: 409,
       message: 'taken',
@@ -741,7 +744,7 @@ describe('guarded', () => {
       Promise.reject(new ApiError(502, 'the shop is shut', {}, cause)),
     ).catch((e: unknown) => e as ApiError);
     expect([err.status, err.extensions.code, err.cause]).toEqual([502, 'BAD_GATEWAY', cause]);
-    expect(err.originalError).toBeUndefined();
+    expect(Reflect.get(err, 'originalError')).toBeUndefined();
     expect(JSON.stringify(err.toJSON())).not.toContain('socket hang up');
     expect(errSpy).toHaveBeenCalledWith('x the shop is shut', cause);
     errSpy.mockRestore();
@@ -762,7 +765,7 @@ describe('guarded', () => {
 
   it('clears its timer however the work ends', async () => {
     vi.useFakeTimers();
-    await guarded('x', 1000, async () => 42);
+    await guarded('x', 1000, () => Promise.resolve(42));
     expect(vi.getTimerCount()).toBe(0);
     await guarded('x', 1000, async () => Promise.reject(new ApiError(409, 'taken'))).catch(() => {});
     expect(vi.getTimerCount()).toBe(0);

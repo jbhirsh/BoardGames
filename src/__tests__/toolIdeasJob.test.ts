@@ -37,9 +37,10 @@ beforeEach(async () => {
 });
 afterEach(() => db.close());
 
-const ask = (answer: () => Promise<DraftReply> = async () => reply()) =>
+const ask = (answer: () => Promise<DraftReply> = () => Promise.resolve(reply())) =>
   vi.fn<(source: ToolSource, timeoutMs: number) => Promise<DraftReply>>(async () => answer());
-const issues = (found = [] as { number: number; open: boolean; title: string }[]) => vi.fn(async () => found);
+const issues = (found = [] as { number: number; open: boolean; title: string }[]) =>
+  vi.fn(() => Promise.resolve(found));
 const saved = () => db.db.select().from(toolIdeas);
 
 describe('suggestTools', () => {
@@ -76,7 +77,9 @@ describe('suggestTools', () => {
   });
 
   it('says so, and saves nothing, when Claude finds nothing worth a tool', async () => {
-    expect(await suggestTools({ db: db.db, ask: ask(async () => reply([])), issues: issues() }, 'azul')).toEqual({
+    expect(
+      await suggestTools({ db: db.db, ask: ask(() => Promise.resolve(reply([]))), issues: issues() }, 'azul'),
+    ).toEqual({
       ok: true,
       line: NOTHING_LINE,
     });
@@ -87,7 +90,7 @@ describe('suggestTools', () => {
     const outcome = await suggestTools(
       {
         db: db.db,
-        ask: ask(async () => reply([IDEA, { ...IDEA, name: 'factory COUNTER' }])),
+        ask: ask(() => Promise.resolve(reply([IDEA, { ...IDEA, name: 'factory COUNTER' }]))),
         issues: issues(),
       },
       'azul',
@@ -164,15 +167,17 @@ describe('gameIssues', () => {
   const page = (items: unknown[]) => Response.json(items);
 
   it('keeps the issues, not the pull requests, that name the game in their title or body, newest first, as the repository gave them', async () => {
-    const fetchFn = vi.fn(async () =>
-      page([
-        { number: 5, state: 'open', title: 'Azul score pad', body: '' },
-        { number: 4, state: 'closed', title: 'A timer', body: 'For Azul, please' },
-        { number: 3, state: 'open', title: 'Azul fix', pull_request: {}, body: '' },
-        { number: 2, state: 'open', title: 'Azulejo tiles', body: 'unrelated' },
-        { number: 1, state: 'open', title: 'Dark mode', body: null },
-        { number: 'x', state: 'open', title: 'bad' },
-      ]),
+    const fetchFn = vi.fn(() =>
+      Promise.resolve(
+        page([
+          { number: 5, state: 'open', title: 'Azul score pad', body: '' },
+          { number: 4, state: 'closed', title: 'A timer', body: 'For Azul, please' },
+          { number: 3, state: 'open', title: 'Azul fix', pull_request: {}, body: '' },
+          { number: 2, state: 'open', title: 'Azulejo tiles', body: 'unrelated' },
+          { number: 1, state: 'open', title: 'Dark mode', body: null },
+          { number: 'x', state: 'open', title: 'bad' },
+        ]),
+      ),
     );
     expect(await gameIssues('Azul', fetchFn)).toEqual([
       { number: 5, open: true, title: 'Azul score pad' },
@@ -197,7 +202,7 @@ describe('gameIssues', () => {
   });
 
   it('throws when GitHub does not answer as documented, rather than suggest what was already filed', async () => {
-    await expect(gameIssues('Azul', async () => new Response('no', { status: 403 }))).rejects.toThrow('403');
-    await expect(gameIssues('Azul', async () => Response.json({ message: 'x' }))).rejects.toThrow('list');
+    await expect(gameIssues('Azul', () => Promise.resolve(new Response('no', { status: 403 })))).rejects.toThrow('403');
+    await expect(gameIssues('Azul', () => Promise.resolve(Response.json({ message: 'x' })))).rejects.toThrow('list');
   });
 });

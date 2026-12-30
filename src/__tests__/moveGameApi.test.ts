@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { rejectWith } from './helpers/thrown';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // reportError is spied but real, so tests see failed file deletes.
@@ -40,7 +41,7 @@ beforeEach(async () => {
 });
 afterEach(() => db.close());
 const deps = (art: ArtDeps | null = null, files: FileStoreDeps | null = null) => ({
-  db: async () => db.db,
+  db: () => Promise.resolve(db.db),
   mailer: null,
   baseUrl: () => 'https://games.example',
   art,
@@ -71,7 +72,7 @@ async function refusal(p: Promise<unknown>): Promise<[number, string]> {
 const settled = (p: Promise<unknown>) =>
   p.then(
     () => 'moved' as const,
-    (err: unknown) => (err instanceof ApiError ? ([err.status, err.message] as const) : Promise.reject(err)),
+    (err: unknown) => (err instanceof ApiError ? ([err.status, err.message] as const) : rejectWith(err)),
   );
 
 const rowOf = async (id: string) => (await db.db.select().from(games).where(eq(games.id, id)))[0];
@@ -265,20 +266,18 @@ describe('moveGame to the collection ("It\'s arrived")', () => {
   it("answers a game removed between the move's read and its UPDATE as not found, writing nothing", async () => {
     await moveTwice();
     const removing = between(() => removeGame(deps(), 'seti'));
-    expect(await refusal(moveGame({ ...deps(), db: async () => removing }, { id: 'seti', to: 'owned' }))).toEqual([
-      404,
-      'game not found',
-    ]);
+    expect(
+      await refusal(moveGame({ ...deps(), db: () => Promise.resolve(removing) }, { id: 'seti', to: 'owned' })),
+    ).toEqual([404, 'game not found']);
     expect(await rowOf('seti')).toBeUndefined();
   });
 
   it('says where a game is when an old Remove left its row, between the read and the UPDATE', async () => {
     await moveTwice();
     const leaving = between(() => db.db.update(games).set({ status: 'removed' }).where(eq(games.id, 'seti')));
-    expect(await refusal(moveGame({ ...deps(), db: async () => leaving }, { id: 'seti', to: 'owned' }))).toEqual([
-      409,
-      'SETI: Search for Extraterrestrial Intelligence is taken off the list now',
-    ]);
+    expect(
+      await refusal(moveGame({ ...deps(), db: () => Promise.resolve(leaving) }, { id: 'seti', to: 'owned' })),
+    ).toEqual([409, 'SETI: Search for Extraterrestrial Intelligence is taken off the list now']);
   });
 
   it('never sends a game back to the wishlist, from Coming Soon or the collection', async () => {
@@ -327,7 +326,9 @@ describe('a move that loses a race, and what it says', () => {
     await withCollection(wish());
     const losing = between(() => db.db.update(games).set({ players: null }).where(eq(games.id, 'seti')));
     expect(
-      await refusal(moveGame({ ...deps(), db: async () => losing }, { id: 'seti', to: 'arriving', group: 'coop' })),
+      await refusal(
+        moveGame({ ...deps(), db: () => Promise.resolve(losing) }, { id: 'seti', to: 'arriving', group: 'coop' }),
+      ),
     ).toEqual([409, `${NAME} needs its players before it can move: edit it on the wishlist first`]);
     expect((await rowOf('seti')).status).toBe('wanted');
   });
@@ -347,7 +348,9 @@ describe('a move that loses a race, and what it says', () => {
       },
     );
     expect(
-      await refusal(moveGame({ ...deps(), db: async () => flicker }, { id: 'seti', to: 'arriving', group: 'coop' })),
+      await refusal(
+        moveGame({ ...deps(), db: () => Promise.resolve(flicker) }, { id: 'seti', to: 'arriving', group: 'coop' }),
+      ),
     ).toEqual([409, `${NAME} changed just now: look again`]);
   });
 
@@ -365,10 +368,9 @@ describe('a move that loses a race, and what it says', () => {
         await db.db.update(games).set({ status: 'arriving' }).where(eq(games.id, 'seti'));
       },
     );
-    expect(await refusal(moveGame({ ...deps(), db: async () => flicker }, { id: 'seti', to: 'owned' }))).toEqual([
-      409,
-      `${NAME} changed just now: look again`,
-    ]);
+    expect(
+      await refusal(moveGame({ ...deps(), db: () => Promise.resolve(flicker) }, { id: 'seti', to: 'owned' })),
+    ).toEqual([409, `${NAME} changed just now: look again`]);
   });
 
   it('takes a due date, and a blank one as none', async () => {
@@ -571,11 +573,13 @@ describe("a moved game's box art", () => {
     const stored = new Map<string, string>();
     const art = {
       deadline: vi.fn<ArtDeps['deadline']>(() => new AbortController().signal),
-      locate: vi.fn<ArtDeps['locate']>(async () => new URL(LARGE)),
-      download: vi.fn<ArtDeps['download']>(async (url) => webp(`picture at ${url.href}`)),
-      convert: vi.fn<ArtDeps['convert']>(async (bytes) => webp(`webp of ${picture(bytes)}`)),
-      put: vi.fn<ArtDeps['put']>(async (path, bytes) => {
+      locate: vi.fn<ArtDeps['locate']>(() => Promise.resolve(new URL(LARGE))),
+      download: vi.fn<ArtDeps['download']>((url) => Promise.resolve(webp(`picture at ${url.href}`))),
+      convert: vi.fn<ArtDeps['convert']>((bytes) => Promise.resolve(webp(`webp of ${picture(bytes)}`))),
+      put: vi.fn<ArtDeps['put']>((path, bytes) => {
         stored.set(path, picture(bytes));
+
+        return Promise.resolve();
       }),
     };
     if (over.deadline) art.deadline.mockImplementation(over.deadline);
@@ -741,13 +745,15 @@ describe("a moved game's box art", () => {
     const clock = new AbortController();
     const { art, stored } = fakeArt({
       deadline: () => clock.signal,
-      convert: async (bytes) => {
+      convert: (bytes) => {
         if (step === 'fetched') clock.abort(new DOMException('late', 'TimeoutError'));
-        return webp(`webp of ${picture(bytes)}`);
+        return Promise.resolve(webp(`webp of ${picture(bytes)}`));
       },
-      put: async (path, bytes) => {
+      put: (path, bytes) => {
         stored.set(path, picture(bytes));
         clock.abort(new DOMException('late', 'TimeoutError'));
+
+        return Promise.resolve();
       },
     });
     expect(await refusal(moveGame(deps(art), { id: 'seti', to: 'arriving', group: 'strat' }))).toEqual([
@@ -771,9 +777,11 @@ describe("a moved game's box art", () => {
   it('is deleted again when the game is removed before the move writes it, a failed delete reported', async () => {
     await withCollection(bare());
     const files = {
-      list: vi.fn(async () => [] as string[]),
-      del: vi.fn(async (paths: string[]) => {
+      list: vi.fn(() => Promise.resolve([] as string[])),
+      del: vi.fn((paths: string[]) => {
         void paths;
+
+        return Promise.resolve();
       }),
     } satisfies FileStoreDeps;
     // Removed from another tab once the art is in the store, before the move's UPDATE.
@@ -833,12 +841,18 @@ describe("a moved game's box art", () => {
 
   it('is left in the store, not deleted, when the game was only moved meanwhile, not removed', async () => {
     await withCollection(bare());
-    const files = { list: vi.fn(async () => [] as string[]), del: vi.fn(async (paths: string[]) => void paths) };
+    const files = {
+      list: vi.fn(() => Promise.resolve([] as string[])),
+      del: vi.fn((paths: string[]) => Promise.resolve(void paths)),
+    };
     const { art } = fakeArt();
     const moving = between(() => db.db.update(games).set({ status: 'arriving' }).where(eq(games.id, 'seti')));
     expect(
       await refusal(
-        moveGame({ ...deps(art, files), db: async () => moving }, { id: 'seti', to: 'arriving', group: 'strat' }),
+        moveGame(
+          { ...deps(art, files), db: () => Promise.resolve(moving) },
+          { id: 'seti', to: 'arriving', group: 'strat' },
+        ),
       ),
     ).toEqual([409, `${NAME} is on its way now`]);
     expect(art.put).toHaveBeenCalledTimes(1);
@@ -847,11 +861,17 @@ describe("a moved game's box art", () => {
 
   it('deletes nothing from the store for a game removed meanwhile that had its art already', async () => {
     await withCollection(wish());
-    const files = { list: vi.fn(async () => [] as string[]), del: vi.fn(async (paths: string[]) => void paths) };
+    const files = {
+      list: vi.fn(() => Promise.resolve([] as string[])),
+      del: vi.fn((paths: string[]) => Promise.resolve(void paths)),
+    };
     const removing = between(() => removeGame(deps(), 'seti'));
     expect(
       await refusal(
-        moveGame({ ...deps(null, files), db: async () => removing }, { id: 'seti', to: 'arriving', group: 'strat' }),
+        moveGame(
+          { ...deps(null, files), db: () => Promise.resolve(removing) },
+          { id: 'seti', to: 'arriving', group: 'strat' },
+        ),
       ),
     ).toEqual([404, 'game not found']);
     expect(files.del).not.toHaveBeenCalled();
@@ -886,9 +906,9 @@ describe('through the API', () => {
     const cause = new ArtFailure("the file store didn't take it", { cause: new Error('secret socket detail') });
     const art: ArtDeps = {
       deadline: () => new AbortController().signal,
-      locate: async () => new URL('https://cf.geekdo-images.com/x__large/img/y=/pic1.jpg'),
-      download: async () => new Uint8Array([1]),
-      convert: async () => new Uint8Array([2]),
+      locate: () => Promise.resolve(new URL('https://cf.geekdo-images.com/x__large/img/y=/pic1.jpg')),
+      download: () => Promise.resolve(new Uint8Array([1])),
+      convert: () => Promise.resolve(new Uint8Array([2])),
       put: () => Promise.reject(cause),
     };
     await api.close();

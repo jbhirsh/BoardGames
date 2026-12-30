@@ -7,6 +7,7 @@
 // `.ts` name). Section rules are written again, held to collectionRules.ts by a property test. The
 // caller builds the client, SDK retries off.
 
+import { trimEndOf } from '../../shared/trim.ts';
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { afterChecks, CHECK_NAME, CHECKS_MAX, checkTool, piecesOf } from './writingCheck.ts';
@@ -292,10 +293,11 @@ const MARKUP_RE = /<\/?[a-z][^>]*>|&[a-z]+;/i;
 
 // What a write-up never holds, since a source could plant it.
 const LINK_RES = [
-  /[a-z][a-z0-9+.-]*:\/\//i,
+  // The letter nearest the `://`, so that a run is read once.
+  /[a-z][0-9+.-]*:\/\//i,
   /\bwww\./i,
   /\b[a-z0-9-]+\.(?:com|net|org|io|co|uk|de|fr|info|biz|app|dev|gg|me|us|ca|au|ly|tv|xyz|games?|shop|site|online)\b/i,
-  /\[[^\]]*\]\([^)]*\)/,
+  /\[[^[\]]*\]\([^)]*\)/,
   /[\w.+-]@[\w-]+\.[\w-]/,
   /(?:^|[^\w@])@\w/,
 ];
@@ -382,7 +384,7 @@ const WORD_RE = /\p{L}[\p{L}\p{M}\p{N}'’-]*/gu;
 const OPENERS = new Set([' ', '\t', '"', '“', '‘', "'", '(', '[']);
 const SENTENCE_ENDS = new Set(['.', '!', '?', ':', '\n', '\r']);
 const COUNT_RE =
-  /\d+(?:[.,]\d+)*(?:\s*(?:[–—-]|to|or)\s*\d+(?:[.,]\d+)*)?\+?[\s-]*(?:players?|people|persons?|minutes?|mins?|hours?|hrs?)\b/giu;
+  /(?<!\d)\d+(?:[.,]\d+)*(?:\s*(?:[–—-]|to|or)\s*\d+(?:[.,]\d+)*)?\+?[\s-]*(?:players?|people|persons?|minutes?|mins?|hours?|hrs?)\b/giu;
 
 /** A number as it is compared: 1,000 as 1000. */
 const numberKey = (n: string) => (/^\d{1,3}(?:,\d{3})+$/.test(n) ? n.replace(/,/g, '') : n);
@@ -390,10 +392,7 @@ const numbersIn = (text: string) => (text.match(NUMBER_RE) ?? []).map(numberKey)
 
 /** A word as it is compared: lower case, singular, without a possessive 's or a trailing apostrophe or dash. */
 const wordKey = (word: string) =>
-  word
-    .toLowerCase()
-    .replace(/['’]s$/u, '')
-    .replace(/['’-]+$/u, '')
+  trimEndOf(word.toLowerCase().replace(/['’]s$/u, ''), /['’-]/u)
     .replace(/(\p{L}{2})ies$/u, '$1y')
     .replace(/(\p{L}(?:s|x|z|ch|sh))es$/u, '$1')
     .replace(/(\p{L}{2}[^s'’-])s$/u, '$1');

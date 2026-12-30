@@ -6,7 +6,10 @@ import TableTimer from '../components/TableTimer';
 
 vi.mock('../client/tableSound', () => ({ playEnd: vi.fn(), unlockSound: vi.fn() }));
 
-const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+const advance = (ms: number) =>
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
 let root: HTMLElement;
 
 beforeEach(() => {

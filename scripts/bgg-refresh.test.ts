@@ -37,10 +37,10 @@ describe('refresh', () => {
     VERCEL_ENV: 'production',
     VERCEL_GIT_COMMIT_REF: 'main',
   });
-  const answer = (body: unknown) => Promise.resolve({ status: 200, text: async () => JSON.stringify(body) });
+  const answer = (body: unknown) => Promise.resolve({ status: 200, text: () => Promise.resolve(JSON.stringify(body)) });
   const fetchLike = vi.fn(async (url: string) => {
     const id = Number(/objectid=(\d+)/.exec(url)?.[1]);
-    if (id === 404) return { status: 404, text: async () => '' };
+    if (id === 404) return { status: 404, text: () => Promise.resolve('') };
     if (url.includes('/dynamicinfo?')) return answer({ item: { stats: { avgweight: '2.5', numweights: '9' } } });
     return answer({ item: { name: `Game ${id}`, short_description: 'A line.', links: { boardgamehonor: [] } } });
   });

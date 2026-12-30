@@ -19,8 +19,6 @@ import {
   setupProblemsOf,
   type CardsGame,
   type CardsResult,
-  type Drafted,
-  type DraftedSetup,
 } from './grading.ts';
 
 /** One game drafted and checked; an error at any step is the result's, never a throw. */
@@ -40,12 +38,11 @@ async function draftAndCheck(client: Anthropic, game: CardsGame): Promise<CardsR
       // As Generate asks (api/_resolvers/gameCards.ts): each draft reviewed once, then each quote checked for what it backs.
       { review: true, askBacks: (claims, timeoutMs) => requestBacks(client, claims, { timeoutMs }) },
     );
-    result.problems = problemsOf((drafted.cards.calculator ?? null) as Drafted | null, game.expect);
+    result.problems = problemsOf(drafted.cards.calculator ?? null, game.expect);
     const scoring = drafted.cards.scoring as { rules?: { end?: boolean; outcome?: string | null }[] } | undefined;
     if (!scoring?.rules?.some((r) => r.end || r.outcome))
       result.problems.push('its scoring rules have no rule that ends the game');
-    if (game.setup)
-      result.problems.push(...setupProblemsOf((drafted.cards.setup ?? null) as DraftedSetup | null, game.setup));
+    if (game.setup) result.problems.push(...setupProblemsOf(drafted.cards.setup ?? null, game.setup));
     // A wrong game says what the code left out and why, so its log tells the cause.
     if (result.problems.length > 0)
       result.problems.push(...drafted.unsourced.map((d) => `left out of ${d.kind}: "${d.text}" (${d.reason})`));

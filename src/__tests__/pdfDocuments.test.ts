@@ -18,7 +18,9 @@ const pdf = vi.hoisted(() => ({
 }));
 
 vi.mock('pdfjs-dist', () => ({
-  PDFWorker: class {},
+  PDFWorker: class {
+    readonly stub = true;
+  },
   getDocument: (options: { url: string }) => {
     // The rulebook as it is named, without a warm's mark (asserted on `options` below).
     const url = options.url.replace(/\?warm=1$/, '');
@@ -26,30 +28,34 @@ vi.mock('pdfjs-dist', () => ({
     pdf.options.push(options);
     const doc = {
       numPages: 3,
-      getPage: async (n: number) => {
-        if (n > 3) throw new Error('no such page');
-        return {
+      getPage: (n: number) => {
+        if (n > 3) return Promise.reject(new Error('no such page'));
+        return Promise.resolve({
           getViewport: ({ scale }: { scale: number }) => ({ width: 100 * scale, height: 130 * scale, scale }),
           render: ({ viewport }: { viewport: { width: number } }) => {
             pdf.rendered.push([url, n, viewport.width]);
             return { promise: pdf.hang.has(url) ? new Promise(() => {}) : Promise.resolve() };
           },
-          getTextContent: async () => {
+          getTextContent: () => {
             pdf.texts.push([url, n]);
-            if (n === pdf.failText) throw new Error('page failed');
-            return { items: [{ str: `${url} page ${n}`, hasEOL: true }], styles: {} };
+            if (n === pdf.failText) return Promise.reject(new Error('page failed'));
+            return Promise.resolve({ items: [{ str: `${url} page ${n}`, hasEOL: true }], styles: {} });
           },
-        };
+        });
       },
-      cleanup: async () => {
-        if (pdf.cleanupFails) throw new Error('startCleanup: Page 2 is currently rendering.');
+      cleanup: () => {
+        if (pdf.cleanupFails) return Promise.reject(new Error('startCleanup: Page 2 is currently rendering.'));
         pdf.cleaned.push(url);
+
+        return Promise.resolve();
       },
     };
     return {
       promise: pdf.fail.has(url) ? Promise.reject(new Error('bad pdf')) : Promise.resolve(doc),
-      destroy: async () => {
+      destroy: () => {
         pdf.destroyed.push(url);
+
+        return Promise.resolve();
       },
     };
   },
@@ -87,7 +93,7 @@ let head: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.stubGlobal('Worker', class extends EventTarget {});
-  head = vi.fn(async () => new Response(null));
+  head = vi.fn(() => Promise.resolve(new Response(null)));
   vi.stubGlobal('fetch', head);
   // A fast connection, not mobile data: a warm fetches the cited page's parts.
   connection({ effectiveType: '4g' });
@@ -120,7 +126,7 @@ describe('warmWay', () => {
   /** A service worker's cache store holding `saved`. */
   const store = (...saved: string[]) =>
     ({
-      match: async (src: string) => (saved.includes(src) ? new Response('%PDF') : undefined),
+      match: (src: string) => Promise.resolve(saved.includes(src) ? new Response('%PDF') : undefined),
     }) as unknown as CacheStorage;
 
   it('reads a rulebook the service worker has saved, which costs no data, on any connection or none', async () => {
@@ -134,8 +140,8 @@ describe('warmWay', () => {
     expect(await warmWay('/a.pdf', nav(true), store('/a.pdf'))).toBeNull();
     expect(await warmWay('/a.pdf', nav(true, undefined, {}), undefined)).toBeNull();
     const broken = {
-      match: async () => {
-        throw new Error('blocked');
+      match: () => {
+        return Promise.reject(new Error('blocked'));
       },
     } as unknown as CacheStorage;
     expect(await warmWay('/a.pdf', nav(true, undefined, {}), broken)).toBeNull();
@@ -189,7 +195,7 @@ describe('warmPage', () => {
 
   it('opens a rulebook the service worker has saved as any other', async () => {
     Object.defineProperty(navigator, 'serviceWorker', { value: { controller: {} }, configurable: true });
-    vi.stubGlobal('caches', { match: async () => new Response('%PDF') });
+    vi.stubGlobal('caches', { match: () => Promise.resolve(new Response('%PDF')) });
     try {
       connection(undefined);
       await warm('/a.pdf', 2);
@@ -290,7 +296,7 @@ describe('the kept rulebooks', () => {
 
   it('ask for no saving of one read from the saved copy', async () => {
     Object.defineProperty(navigator, 'serviceWorker', { value: { controller: {} }, configurable: true });
-    vi.stubGlobal('caches', { match: async () => new Response('%PDF') });
+    vi.stubGlobal('caches', { match: () => Promise.resolve(new Response('%PDF')) });
     try {
       await warm('/a.pdf', 2);
     } finally {

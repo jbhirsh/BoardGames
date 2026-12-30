@@ -114,7 +114,7 @@ describe('two tabs', () => {
     act(() => two.current.remove('a'));
     online = true;
     const spy = stubGraphql(ok);
-    await act(async () => one.current.retry());
+    await act(() => Promise.resolve(one.current.retry()));
     expect(queued()).toEqual([]);
     expect(operations(spy).map((o) => o.operationName)).not.toContain('LogPlay');
   });
@@ -138,7 +138,7 @@ describe('two tabs', () => {
     const two = tab();
     act(() => one.current.remove('a'));
     await waitForHook(() => expect(one.current.status('a')).toBe('undone'));
-    await act(async () => two.current.edit(play('a')));
+    await act(() => Promise.resolve(two.current.edit(play('a'))));
     expect(operations(spy).map((o) => o.operationName)).toEqual(['DeletePlay']);
     expect(two.current.status('a')).toBe('undone');
   });
@@ -150,15 +150,17 @@ describe('two tabs', () => {
     const two = tab();
     const told: StorageEvent[] = [];
     const set = vi.spyOn(Storage.prototype, 'setItem');
-    await act(async () => {
+    await act(() => {
       one.current.log(play('a'));
       two.current.retry();
+
+      return Promise.resolve();
     });
     await waitForHook(() => expect(one.current.status('a')).toBe('saved'));
     expect(operations(spy)).toHaveLength(1);
     const ended = set.mock.calls.find(([key]) => key === 'gameroom:plays:ended')!;
     told.push(new StorageEvent('storage', { key: ended[0], newValue: ended[1] }));
-    act(() => void window.dispatchEvent(told[0]!));
+    act(() => void window.dispatchEvent(told[0]));
     expect(two.current.status('a')).toBe('saved');
   });
 
@@ -179,16 +181,16 @@ describe('two tabs', () => {
     stubLocks();
     let answer: (r: Response) => void = () => {};
     const spy = vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => {
-      const { operationName } = JSON.parse(String(init?.body)) as { operationName: string };
+      const { operationName } = JSON.parse(init?.body as string) as { operationName: string };
       if (operationName === 'DeletePlay') return Promise.resolve(Response.json({ data: { deletePlay: true } }));
       return new Promise<Response>((resolve) => (answer = resolve));
     });
     const one = tab();
     const two = tab();
-    await act(async () => one.current.log(play('a')));
+    await act(() => Promise.resolve(one.current.log(play('a'))));
     act(() => two.current.remove('a'));
     expect(queued()).toEqual(['log a', 'delete a']);
-    await act(async () => answer(Response.json({ data: { logPlay: { id: 'a' } } })));
+    await act(() => Promise.resolve(answer(Response.json({ data: { logPlay: { id: 'a' } } }))));
     await waitForHook(() => expect(queued()).toEqual([]));
     expect(operations(spy).map((o) => o.operationName)).toEqual(['LogPlay', 'DeletePlay']);
   });

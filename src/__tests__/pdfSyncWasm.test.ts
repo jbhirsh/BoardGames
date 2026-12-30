@@ -20,10 +20,7 @@ describe("the pdf.js worker's WebAssembly compile", () => {
 
   it('answers bytes with a module and its instance, never using an async compile', async () => {
     const compile = vi.spyOn(WebAssembly, 'compile');
-    const result = (await WebAssembly.instantiate(
-      BYTES,
-      imports,
-    )) as unknown as WebAssembly.WebAssemblyInstantiatedSource;
+    const result = await WebAssembly.instantiate(BYTES, imports);
     expect(result.module).toBeInstanceOf(WebAssembly.Module);
     expect(next(result.instance)).toBe(42);
     expect(compile).not.toHaveBeenCalled();

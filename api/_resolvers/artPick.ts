@@ -13,6 +13,17 @@ import { eq } from 'drizzle-orm';
 import { reportError } from '../_lib/sentry.js';
 import { present } from '../../shared/must.ts';
 
+/** Handles the step `what` failing for `name`. A failure of the art itself is a 502 to retry. */
+const artFailed = (name: string) => (what: string) => (err: unknown) => {
+  if (!(err instanceof ArtFailure)) throw err;
+  throw new ApiError(
+    502,
+    `${name} wasn't saved: its box art couldn't be ${what} (${err.message}). Try again in a minute.`,
+    {},
+    err,
+  );
+};
+
 /** The pick the owner sent, cleaned: none for an absent or null one, a 400 for one out of range. */
 export function pickOf(raw: unknown): BoxArtPick | null {
   if (raw === undefined || raw === null) return null;
@@ -42,15 +53,7 @@ export async function pickArt(
 ): Promise<PickedArt> {
   const art = present(deps.art);
   if (bggId === undefined) throw new ApiError(400, `${name} has no BoardGameGeek entry to pick a cover from`);
-  const failed = (what: string) => (err: unknown) => {
-    if (!(err instanceof ArtFailure)) throw err;
-    throw new ApiError(
-      502,
-      `${name} wasn't saved: its box art couldn't be ${what} (${err.message}). Try again in a minute.`,
-      {},
-      err,
-    );
-  };
+  const failed = artFailed(name);
   const covers = await coversOf(deps, bggId, deadline);
   if (covers.outcome !== 'found' && covers.outcome !== 'none') {
     throw new ApiError(502, `${name} wasn't saved: BoardGameGeek's covers couldn't be checked. Try again in a minute.`);
@@ -77,15 +80,7 @@ export async function mainArt(
 ): Promise<PickedArt | null> {
   const art = deps.art;
   if (!art || bggId === undefined || !deadline) return null;
-  const failed = (what: string) => (err: unknown) => {
-    if (!(err instanceof ArtFailure)) throw err;
-    throw new ApiError(
-      502,
-      `${name} wasn't saved: its box art couldn't be ${what} (${err.message}). Try again in a minute.`,
-      {},
-      err,
-    );
-  };
+  const failed = artFailed(name);
   const url = await art.locate({ item: bggId }, deadline).catch(failed('found'));
   const bytes = await art.download(url, deadline).catch(failed('fetched'));
   const webp = await art.convert(bytes).catch(failed('cut'));

@@ -39,7 +39,7 @@ export default function PreviewCard({
           {(artSrc ?? details.img) && (
             <img
               className="size-full rounded-control object-contain filter-(--art-dim)"
-              src={(artSrc ?? details.img) as string}
+              src={artSrc ?? details.img}
               alt=""
               width={64}
               height={64}

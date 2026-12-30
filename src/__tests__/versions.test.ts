@@ -21,9 +21,9 @@ describe('bookGroups', () => {
   it("splits Hogwarts Battle into its games and the Monster Box's boxes", () => {
     const groups = bookGroups(hogwarts)!;
     expect(groups.map((g) => g.books.length)).toEqual([7, 4]);
-    expect(groups[0]!.ask).toBe('Which game are you playing?');
-    expect(groups[1]!.ask).toBe('Which box are you playing?');
-    expect(groups[1]!.books[0]!.part).toBe('monster-box-of-monsters');
+    expect(groups[0].ask).toBe('Which game are you playing?');
+    expect(groups[1].ask).toBe('Which box are you playing?');
+    expect(groups[1].books[0].part).toBe('monster-box-of-monsters');
   });
 
   it('is nothing for a game that is not a series', () => {
