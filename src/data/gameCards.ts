@@ -573,9 +573,22 @@ export function howtoLinesOf(
       id: l.id,
       section: l.section,
       text: saidFor(l, players),
-      phase: l.section === 'turn' ? (l.phase ?? null) : null,
+      // A turn line's step, or a Don't forget line's topic.
+      phase: l.section === 'turn' || l.section === 'forget' ? (l.phase ?? null) : null,
       ...citesOf(l.sources, books),
     }));
+}
+
+/** The fewest Don't forget lines that show as topics. */
+const TOPICS_FROM = 6;
+
+/**
+ * Whether Don't forget shows as topics: the whole card has six or more of its lines, each with one. The player and level
+ * picked don't change that.
+ */
+export function hasTopics(json: HowtoJson): boolean {
+  const lines = json.lines.filter((l) => l.section === 'forget');
+  return lines.length >= TOPICS_FROM && lines.every((l) => l.phase);
 }
 
 /** Every seated count, for games without setup cards; none if too wide for chips. */

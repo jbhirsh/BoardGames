@@ -437,7 +437,7 @@ export const plays = sqliteTable(
 );
 
 /**
- * When the owner last started a game's campaign over. The plays from before stay in `plays`; the campaign page counts
+ * When the owner last started a game's campaign over. The plays from before stay in `plays`; the Campaign tab counts
  * only those saved since.
  */
 export const campaignStarts = sqliteTable('campaign_starts', {

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, use, useContext, type Context } from 'react';
 import type { Root } from 'react-dom/client';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { Outlet, useParams } from 'react-router';
 import type { Auth } from '../hooks/useAuth';
 import type { GamesData } from '../context/gamesContextValue';
@@ -94,7 +94,6 @@ vi.mock('../lazyPages', () => ({
   PlaysPage: stand('PlaysPage'),
   PlayStatsPage: stand('PlayStatsPage'),
   DustyShelfPage: stand('DustyShelfPage'),
-  HogwartsCampaignPage: stand('HogwartsCampaignPage'),
 }));
 
 /** Loads main.tsx afresh at `path`, rendering into a new #root. */
@@ -141,7 +140,6 @@ describe('the routes', () => {
     ['/plays', 'PlaysPage'],
     ['/stats', 'PlayStatsPage'],
     ['/shelf', 'DustyShelfPage'],
-    ['/campaign/hogwarts-battle', 'HogwartsCampaignPage'],
   ])('%s shows %s, inside the layout', async (path, page) => {
     await open(path);
     expect(await heading()).toHaveTextContent(page);
@@ -157,19 +155,37 @@ describe('the routes', () => {
     expect(await screen.findByRole('heading', { name: `${page} admin` })).toBeInTheDocument();
   });
 
-  it.each([
-    ['/plays', 'PlaysPage'],
-    ['/campaign/hogwarts-battle', 'HogwartsCampaignPage'],
-  ])("asks after the owner's session for %s only in a browser that was hers", async (path, page) => {
-    // An earlier page's answer marked this browser as hers.
-    localStorage.removeItem('gameroom:owner');
-    await open(path);
-    expect((await heading()).textContent).toBe(page);
-    expect(operations(vi.mocked(fetch)).map((op) => op.operationName)).toEqual(['Games', 'ApprovedCards']);
+  it.each([['/plays', 'PlaysPage']])(
+    "asks after the owner's session for %s only in a browser that was hers",
+    async (path, page) => {
+      // An earlier page's answer marked this browser as hers.
+      localStorage.removeItem('gameroom:owner');
+      await open(path);
+      expect((await heading()).textContent).toBe(page);
+      expect(operations(vi.mocked(fetch)).map((op) => op.operationName)).toEqual(['Games', 'ApprovedCards']);
+      localStorage.setItem('gameroom:owner', '1');
+      await open(path);
+      expect(await screen.findByRole('heading', { name: `${page} admin` })).toBeInTheDocument();
+      localStorage.removeItem('gameroom:owner');
+    },
+  );
+
+  it('sends the owner from the campaign’s address to the game’s rules, asking for the Campaign tab', async () => {
     localStorage.setItem('gameroom:owner', '1');
-    await open(path);
-    expect(await screen.findByRole('heading', { name: `${page} admin` })).toBeInTheDocument();
+    await open('/campaign/hogwarts-battle');
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('RulesPage hogwarts-battle'),
+    );
+    expect(window.location.pathname).toBe('/rules/hogwarts-battle');
+    expect(window.history).toHaveProperty('state.usr', { helper: 'campaign' });
     localStorage.removeItem('gameroom:owner');
+  });
+
+  it('shows a visitor not-found at the campaign’s address, asking for no session', async () => {
+    localStorage.removeItem('gameroom:owner');
+    await open('/campaign/hogwarts-battle');
+    expect(await heading()).toHaveTextContent('This box is empty');
+    expect(operations(vi.mocked(fetch)).map((op) => op.operationName)).toEqual(['Games', 'ApprovedCards']);
   });
 
   it('checks no session for the pages that need none, and asks the games query as it loads', async () => {
@@ -218,7 +234,6 @@ describe("a page's loading header", () => {
     ['/plays', 'Plays'],
     ['/stats', 'Play stats'],
     ['/shelf', 'The dusty shelf'],
-    ['/campaign/hogwarts-battle', 'Our Hogwarts Battle Campaign'],
   ])('%s shows the header of %s while its code loads', async (path, title) => {
     await open(path);
     expect(await header()).toHaveTextContent(title);
@@ -237,7 +252,6 @@ describe("a page's frame", () => {
     ['/rules/catan', '/'],
     ['/score/7-wonders', '/rules/7-wonders'],
     ['/timer/poetry-for-neanderthals', '/rules/poetry-for-neanderthals'],
-    ['/campaign/hogwarts-battle', '/rules/hogwarts-battle'],
     ['/first', '/'],
     ['/sign-in', '/'],
     ['/approve', '/'],

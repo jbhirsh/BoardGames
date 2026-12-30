@@ -1,4 +1,4 @@
-// The campaign page's drawings, all original line art, as SVG paths. By the owner's decision, none is a character, crest
+// The Campaign tab's drawings, all original line art, as SVG paths. By the owner's decision, none is a character, crest
 // or emblem of the books. The page's one picture of the game is its box art.
 
 /** A five-pointed star, 17 by 20: a win. */

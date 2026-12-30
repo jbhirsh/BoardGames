@@ -60,7 +60,7 @@ const TEXT_ON_FILL: [text: string, fill: Fill, where: string][] = [
     "card descriptions, dropdown options, the Score and Word Checker buttons and a list row's Rules",
   ],
   ['text2', 'bg2', "keyword and duration pills, the filter sheet's close button, the Any/All buttons, rulebook tabs"],
-  ['text2', 'bg3', 'the house rules count'],
+  ['text2', 'bg3', 'the badge of an ending that is neither a win nor a loss'],
   ['text2', 'row-hover', "a hovered row's players, difficulty and short line"],
   ['text3', 'bg', "section counts, a score calculator box's unit, the suggest form's placeholders"],
   [
@@ -114,7 +114,7 @@ const TEXT_ON_FILL: [text: string, fill: Fill, where: string][] = [
 // Pairs light already failed before #192. Skipped below but must fail
 // here; drop once passing.
 const LIGHT_KNOWN_FAILURES: [text: string, fill: Fill, why: string][] = [
-  ['text2', 'bg3', '4.26:1, the house rules count'],
+  ['text2', 'bg3', '4.26:1, the badge of an ending that is neither a win nor a loss'],
   ['text3', 'bg3', "4.14:1, a score calculator tab's name while its remove button is hovered"],
 ];
 const knownFailure = (theme: string, text: string, fill: Fill) =>

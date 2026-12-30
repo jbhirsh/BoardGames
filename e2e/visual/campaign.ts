@@ -1,5 +1,5 @@
 // The Hogwarts Battle campaign, kept in the play log.
-import { asOwner, firstPageDrawn, ownerLog, playedOn, type Scenario } from './kit';
+import { asOwner, playedOn, PLAY_DAY, type Scenario } from './kit';
 import type { Page } from '@playwright/test';
 import { expect, stubOperation } from '../fixtures';
 
@@ -26,14 +26,21 @@ function campaignPlays() {
     .reverse();
 }
 
-/** The owner's campaign page, its attempts answered by `plays`, the clock held at PLAY_DAY. */
+/** The owner's Campaign tab, its attempts answered by `plays`, the clock held at PLAY_DAY, the card at the top. */
 async function ownerCampaign(page: Page, plays: unknown[] = campaignPlays()): Promise<void> {
+  await asOwner(page);
+  await stubOperation(page, 'Plays', () => ({ plays }));
   await stubOperation(page, 'CampaignStart', () => ({ campaignStart: null }));
-  await ownerLog(page, plays, '/campaign/hogwarts-battle', 'Our Hogwarts Battle Campaign');
+  await page.clock.install({ time: PLAY_DAY });
+  // Its own address, which opens the tab.
+  await page.goto('/campaign/hogwarts-battle');
   await expect(page.getByRole('region', { name: 'Campaign map' })).toBeVisible();
+  await page
+    .getByRole('region', { name: 'Rule Helper' })
+    .evaluate((card) => card.scrollIntoView({ block: 'start', behavior: 'instant' }));
 }
 
-/** The owner's Hogwarts Battle campaign: its page part way and unstarted, its foot, and its sheet. */
+/** The owner's Hogwarts Battle campaign: the tab part way and unstarted, its foot, and its sheet. */
 export const CAMPAIGN: Scenario[] = [
   { name: 'campaign-page', open: (page) => ownerCampaign(page) },
   { name: 'campaign-empty', open: (page) => ownerCampaign(page, []) },
@@ -54,15 +61,6 @@ export const CAMPAIGN: Scenario[] = [
       const sheet = page.getByRole('dialog', { name: 'Log Game 4' });
       await sheet.getByText('Won', { exact: true }).click();
       await expect(sheet.getByRole('button', { name: 'Save Game 4, won' })).toBeEnabled();
-    },
-  },
-  {
-    name: 'campaign-link',
-    open: async (page) => {
-      await asOwner(page);
-      await page.goto('/rules/hogwarts-battle');
-      await firstPageDrawn(page);
-      await expect(page.getByRole('link', { name: 'Our Hogwarts Battle Campaign' })).toBeVisible();
     },
   },
 ];

@@ -17,7 +17,8 @@ import DifficultyMeta from './DifficultyMeta';
 import { difficultyOf } from '../utils/difficulty';
 import { countMatters } from '../data/setupLines';
 import { tableFactsOf, timerPathOf, firstPathOf, isNote } from '../data/gameCards';
-import CampaignLink from './CampaignLink';
+import { AuthProvider } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { CAMPAIGN_GAME } from '../data/hogwartsCampaign';
 import { findGame, scoreLink } from '../utils/subPages';
 import { rulebooks, rulebookPath, chatParts, chatScope, citedPageParam, starterQuestions } from '../utils/rulebooks';
@@ -30,7 +31,6 @@ import RulesHelper from './RulesHelper';
 import RulePieces from './RulePieces';
 import RulebookReader from './RulebookReader';
 import RulebookTabs from './RulebookTabs';
-import HouseRules from './HouseRules';
 import { usePageSetup } from '../hooks/usePageSetup';
 import { useHelperPicks } from '../hooks/useHelperPicks';
 import { useRulebookFile } from '../hooks/useRulebookFile';
@@ -50,7 +50,9 @@ export default function RulesPage() {
   const { slug, part } = useParams<{ slug: string; part?: string }>();
   // A deck's games are pages of their own (each with its own count and setup), the deck's overview another.
   const deck = isDeck(findGame(useGames(), slug)?.subgames);
-  return <RulesPageFor key={deck ? `${slug}/${part ?? ''}` : slug} />;
+  const page = <RulesPageFor key={deck ? `${slug}/${part ?? ''}` : slug} />;
+  // Only Hogwarts Battle holds the owner's campaign. So it alone asks who she is, and only in her browser.
+  return slug === CAMPAIGN_GAME ? <AuthProvider remembered>{page}</AuthProvider> : page;
 }
 
 /**
@@ -68,6 +70,9 @@ function RulesPageFor() {
   const arrival = cameFromList(state) ? FROM_LIST : backTo === undefined ? undefined : cameFromPage(backTo);
   const quote = (state as { quote?: unknown } | null)?.quote;
   const endPage = (state as { endPage?: unknown } | null)?.endPage;
+  // Set by the campaign's old address (CampaignRedirect): the Rule Helper opens on that tab.
+  const [asked] = useState(() => (state as { helper?: unknown } | null)?.helper === 'campaign');
+  const { admin, loaded } = useAuth();
   const navigate = useNavigate();
   // The cited page to show (showCited). The location key distinguishes taps, so tapping a citation
   // again still jumps.
@@ -93,12 +98,13 @@ function RulesPageFor() {
   const [chatOpen, setChatOpen] = useState(false);
   // The Rule Helper card (#624): open when asked, or initially when the setup card needs a count first (Catan).
   const [helperChoice, setHelperChoice] = useState<boolean | null>(null);
+  const [queuedAttempts, setQueuedAttempts] = useState<readonly string[]>([]);
   // The setup step the Kingdom pop-up was opened from, while it is open.
   const [kingdomStep, setKingdomStep] = useState<string | null>(null);
   const [kingdomPicked, setKingdomPicked] = useKingdomPicks();
   const cards = usePageSetup(game, slug, part, deckGame ? (gameCount ?? 0) : filterPlayers);
   const { partCards, stored, setup, firstSetupOpen } = cards;
-  const picks = useHelperPicks(setup?.players ?? null, part);
+  const picks = useHelperPicks(setup?.players ?? null, part, asked ? 'campaign' : null);
   // The players pop-up opens with the page, so closing it focuses the Rule Helper button.
   const popupOpen = Boolean(deckGame && gameCount === null && !dismissed && setup && countMatters(setup.card));
   const wasOpen = useRef(popupOpen);
@@ -243,8 +249,10 @@ function RulesPageFor() {
     noPoints !== undefined ||
     calculatorNote?.type === 'needs-custom' ||
     scorePath !== null;
-  const hasHelper = Boolean(howtoJson || setupHere || gameEnd);
-  const helperOpen = helperChoice ?? firstSetupOpen === true;
+  // The owner's alone. Its tab's place is held while the session is asked, which only her browser does.
+  const campaign = game.slug === CAMPAIGN_GAME && (admin || !loaded);
+  const hasHelper = Boolean(howtoJson || setupHere || gameEnd || game.houseRules || campaign);
+  const helperOpen = helperChoice ?? (asked || firstSetupOpen === true);
   // A starter the rules fix leaves nobody to pick.
   const pickable = !tableFactsOf(games.cards, game.slug, part).starter;
   const timerPath = timerPathOf(games.cards, game.slug, part);
@@ -345,6 +353,11 @@ function RulesPageFor() {
               deck={{ deckGame, gameCount, setDeckCount }}
               end={{ noPoints, calculatorNote, scorePath, gameEnd }}
               picks={picks}
+              campaign={campaign ? (admin ? 'ready' : 'loading') : null}
+              campaignPlays={{
+                queued: queuedAttempts,
+                onQueued: (id) => setQueuedAttempts((was) => [...was, id]),
+              }}
               tutorial={tutorial}
               firstPath={firstPath}
               failed={failed}
@@ -390,8 +403,6 @@ function RulesPageFor() {
           onClose={closePopup}
         />
       )}
-      {game.slug === CAMPAIGN_GAME && <CampaignLink from={pathname} />}
-      {game.houseRules && <HouseRules rules={game.houseRules} />}
       <RulebookReader
         book={book}
         file={file}

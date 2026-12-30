@@ -1,8 +1,9 @@
+import { Suspense } from 'react';
 import { useLocation, useNavigate, type Location } from 'react-router';
 import type { useHelperPicks } from '../hooks/useHelperPicks';
 import type { usePageSetup } from '../hooks/usePageSetup';
 import type { useSetupCard } from '../hooks/useSetupCard';
-import { howtoLinesOf, ruleCountsOf, ruleLinesOf, seatsOfGame, type cardsOf } from '../data/gameCards';
+import { hasTopics, howtoLinesOf, ruleCountsOf, ruleLinesOf, seatsOfGame, type cardsOf } from '../data/gameCards';
 import { countMatters } from '../data/setupLines';
 import { FIRST_GAME } from '../utils/kingdomCards';
 import { cameFromPage } from '../utils/fromList';
@@ -16,7 +17,9 @@ import CalculatorNote from './CalculatorNote';
 import GameEnd from './GameEnd';
 import HowToPlay from './HowToPlay';
 import CardPictures from './CardPictures';
+import CampaignLoading from './CampaignLoading';
 import SetupCard from './SetupCard';
+import HogwartsCampaign from './LazyCampaign';
 
 /** The step of Dominion's setup card that names the rulebook's first-game cards, by the card's key. */
 const FIRST_GAME_STEPS: Readonly<Record<string, string | undefined>> = { dominion: 'first-game' };
@@ -27,7 +30,7 @@ const KINGDOM_STEPS: Readonly<Record<string, string | undefined>> = {
   'dominion.intrigue': 'randomizers',
 };
 
-/** The Rule Helper card: How to play, Setup and Game end for the open rulebook (#624). */
+/** The Rule Helper card: How to play, Setup and Game end for the open rulebook (#624), and the owner's Campaign. */
 export default function RulesHelper({
   game,
   book,
@@ -39,6 +42,8 @@ export default function RulesHelper({
   deck: { deckGame, gameCount, setDeckCount },
   end: { noPoints, calculatorNote, scorePath, gameEnd },
   picks,
+  campaign,
+  campaignPlays,
   tutorial,
   firstPath,
   failed,
@@ -60,6 +65,10 @@ export default function RulesHelper({
     gameEnd: boolean;
   };
   picks: ReturnType<typeof useHelperPicks>;
+  /** The owner's Campaign tab: held while the session loads, then ready. Null for others and other games. */
+  campaign: 'loading' | 'ready' | null;
+  /** The attempts saved since the page opened, kept while the tab is away. */
+  campaignPlays: { queued: readonly string[]; onQueued: (id: string) => void };
   tutorial: string | undefined;
   firstPath: string;
   /** The rulebook can't be shown, so lines don't jump into it. */
@@ -73,6 +82,8 @@ export default function RulesHelper({
   const sub = game.subgames?.find((s) => s.slug === part);
   const cardKey = `${game.slug}${part === undefined ? '' : `.${part}`}`;
   const howtoJson = book.part === undefined ? stored?.howto : undefined;
+  // House rules head How to play, and are all of it where the rulebook has no card.
+  const hasHowto = Boolean(howtoJson || game.houseRules);
   const { own } = picks;
   const howtoPlayers = own && own.against === (setup?.players ?? null) ? own.n : (setup?.players ?? null);
   const howtoHasLevels = setup?.hasLevels || howtoJson?.lines.some((l) => l.level !== null) === true;
@@ -97,10 +108,23 @@ export default function RulesHelper({
   const cardPlayers = own ? howtoPlayers : setup && countMatters(setup.card) ? setup.players : null;
   const rulesPlayers = deckGame ? gameCount : cardPlayers;
   const rulesHere = stored?.scoring ? ruleLinesOf(stored.scoring, rulesPlayers, booksOf(partCards?.scoring)) : [];
-  const hasTab: Record<HelperTab, boolean> = { howto: Boolean(howtoJson), setup: Boolean(setupHere), end: gameEnd };
+  const hasTab: Record<HelperTab, boolean> = {
+    howto: hasHowto,
+    setup: Boolean(setupHere),
+    end: gameEnd,
+    campaign: campaign !== null,
+  };
   // A tab picked on another rulebook part may not exist on this one: the card then opens on its first.
   const helperTab: HelperTab =
-    picks.tab && hasTab[picks.tab] ? picks.tab : setupHere ? 'setup' : howtoJson ? 'howto' : 'end';
+    picks.tab && hasTab[picks.tab]
+      ? picks.tab
+      : setupHere
+        ? 'setup'
+        : hasHowto
+          ? 'howto'
+          : gameEnd
+            ? 'end'
+            : 'campaign';
   // Same jump as a chat citation: the line's page, words marked.
   const openCited = (c: { part?: string; page: number; quote?: string; endPage?: number }) =>
     void navigate(rulebookPath(game.slug, c.part, c.page), {
@@ -111,22 +135,26 @@ export default function RulesHelper({
 
   return (
     <RuleHelper
-      tutorial={tutorial && !howtoJson ? ytURL(tutorial) : undefined}
+      tutorial={tutorial && !howtoJson && helperTab !== 'campaign' ? ytURL(tutorial) : undefined}
       setupDone={setupHere?.done}
       note={book.changes && <RulebookChanges key={book.pdf} changes={book.changes} />}
       tab={helperTab}
       onTab={picks.setTab}
       tabs={{
-        howto: howtoJson && (
+        howto: hasHowto && (
           <CardPictures game={game.slug} long>
             <HowToPlay
-              lines={howtoLinesOf(howtoJson, howtoPlayers, howtoExperiencedNow, cardBooks(game))}
+              // The house rules start open alone, and closed once the card is here.
+              key={howtoJson ? 'card' : 'house'}
+              house={game.houseRules}
+              lines={howtoJson ? howtoLinesOf(howtoJson, howtoPlayers, howtoExperiencedNow, cardBooks(game)) : []}
+              topics={howtoJson && hasTopics(howtoJson)}
               counts={howtoCounts}
               players={howtoPlayers}
               onPlayers={choosePlayers}
-              tutorial={tutorial ? ytURL(tutorial) : undefined}
+              tutorial={tutorial && howtoJson ? ytURL(tutorial) : undefined}
               levels={
-                howtoHasLevels
+                howtoJson && howtoHasLevels
                   ? {
                       experienced: howtoExperiencedNow,
                       onChange: setup?.hasLevels ? setup.setExperienced : picks.setExperienced,
@@ -180,6 +208,11 @@ export default function RulesHelper({
             }}
             onOpen={openCited}
           />
+        ),
+        campaign: campaign !== null && (
+          <Suspense fallback={<CampaignLoading />}>
+            {campaign === 'ready' ? <HogwartsCampaign game={game} {...campaignPlays} /> : <CampaignLoading />}
+          </Suspense>
         ),
         end: gameEnd && (
           <GameEnd

@@ -1,9 +1,9 @@
-// The Hogwarts Battle campaign, kept in the play log. Log an attempt wins Game 2:
+// The Rule Helper's Campaign tab, kept in the play log. Log an attempt wins Game 2:
 // its window lights up in the castle, and Game 3 is next.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/hogwarts-campaign.ts
 //
-// Owner-signed-in, stubbed; the log keeps what's saved. main lacks the page,
+// Owner-signed-in, stubbed; the log keeps what's saved. main lacks the tab,
 // so "before" is left out.
 import { asReturningOwner, loggedPlay } from '../gif-plays.ts';
 import type { Scenario } from '../gif-types.ts';
@@ -24,7 +24,7 @@ const startingLog = () => [
 
 export default {
   name: 'hogwarts-campaign',
-  path: '/campaign/hogwarts-battle',
+  path: '/rules/hogwarts-battle',
   viewport: { width: 402, height: 874 },
   setup: async (page) => {
     let plays = startingLog();
@@ -39,9 +39,14 @@ export default {
     });
   },
   ready: async (page) => {
-    await page.getByRole('button', { name: 'Log Game 2' }).waitFor();
+    await page.getByRole('button', { name: 'Rule Helper', exact: true }).waitFor();
   },
   play: async (page, gif) => {
+    await gif.hold(1200);
+    await gif.clickInShot(page, page.getByRole('button', { name: 'Rule Helper', exact: true }));
+    const tabs = page.getByRole('group', { name: 'Rule Helper' });
+    await gif.clickInShot(page, tabs.getByRole('button', { name: 'Campaign' }));
+    await page.getByRole('button', { name: 'Log Game 2' }).waitFor();
     await gif.hold(2000);
     await gif.clickInShot(page, page.getByRole('button', { name: 'Log Game 2' }));
     const sheet = page.getByRole('dialog', { name: 'Log Game 2' });

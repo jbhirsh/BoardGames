@@ -5,7 +5,7 @@ import { AuthContext } from './authContextValue';
 /**
  * Checks the owner session once, shared by admin controls. Wraps only some pages: home, /sign-in,
  * emailed pages, the wish page, score pads and the owner's own. So rules pages never ask, bar
- * Hogwarts Battle's (CampaignLink). That one, the pads and the owner's own pages are `remembered`
+ * Hogwarts Battle's, for its Campaign tab. That one, the pads and the owner's own pages are `remembered`
  * (useAuthState). There, only a browser that was the owner's asks.
  */
 export function AuthProvider({ children, remembered = false }: { children: ReactNode; remembered?: boolean }) {

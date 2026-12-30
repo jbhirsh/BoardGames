@@ -1,8 +1,18 @@
 import type { Page } from '@playwright/test';
 import { test, expect, stubOperation } from './fixtures';
 
-// The owner's Hogwarts Battle campaign, on a phone: its way in, an attempt saved, and nothing for a visitor.
+// The owner's Hogwarts Battle campaign. On a phone: its Rule Helper tab, a saved attempt and the old address. A visitor
+// gets nothing. A wide screen shows two columns.
 test.use({ viewport: { width: 402, height: 874 } });
+
+const tabs = (page: Page) => page.getByRole('group', { name: 'Rule Helper' });
+
+/** Hogwarts Battle's rules page with its Campaign tab open. */
+async function openCampaign(page: Page): Promise<void> {
+  await page.goto('/rules/hogwarts-battle');
+  await page.getByRole('button', { name: 'Rule Helper', exact: true }).click();
+  await tabs(page).getByRole('button', { name: 'Campaign' }).click();
+}
 
 /** An attempt as the server keeps it. */
 interface Kept {
@@ -23,6 +33,8 @@ async function asOwner(page: Page, kept: Kept[]) {
   await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
   await stubOperation(page, 'Plays', () => ({ plays: server }));
   await stubOperation(page, 'CampaignStart', () => ({ campaignStart: null }));
+  // Back on the collection, her review queue asks for suggestions.
+  await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
   // The server's clock, past every attempt kept.
   await stubOperation(page, 'StartCampaign', () => ({ startCampaign: 1000 }));
   await stubOperation(page, 'LogPlay', ({ play }) => {
@@ -47,11 +59,9 @@ const GAME_ONE: Kept = {
   ],
 };
 
-test('winning a game from the rules page’s campaign moves on to the next', async ({ page }) => {
+test('winning a game from the Campaign tab moves on to the next', async ({ page }) => {
   const server = await asOwner(page, [GAME_ONE]);
-  await page.goto('/rules/hogwarts-battle');
-  await page.getByRole('link', { name: 'Our Hogwarts Battle Campaign' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Our Hogwarts Battle Campaign' })).toBeVisible();
+  await openCampaign(page);
   await expect(page.getByText('1 of 7 games won')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Game 3/ })).toContainText('Not tried yet');
 
@@ -78,14 +88,58 @@ test('winning a game from the rules page’s campaign moves on to the next', asy
         players: GAME_ONE.players,
       }),
     );
+  // The result is on screen, with the castle under it.
+  await expect(page.getByText('Game 2 won.', { exact: true })).toBeInViewport();
+  await expect(page.getByRole('img', { name: /^A castle at night/ })).toBeInViewport();
+});
 
-  await page.getByRole('link', { name: '← Hogwarts Battle' }).click();
+test('the old address opens the Campaign tab, and Back goes where it did', async ({ page }) => {
+  await asOwner(page, [GAME_ONE]);
+  await page.goto('/');
+  await page.goto('/campaign/hogwarts-battle');
   await expect(page).toHaveURL(/\/rules\/hogwarts-battle$/);
+  await expect(page.getByText('1 of 7 games won')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('1 of 7 games won')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test.describe('on a wide screen', () => {
+  test.use({ viewport: { width: 1470, height: 956 } });
+
+  /** Where the castle and the rows sit. */
+  async function places(page: Page) {
+    const castle = (await page.getByRole('img', { name: /^A castle at night/ }).boundingBox())!;
+    const rows = (await page.getByRole('button', { name: /^Game 1/ }).boundingBox())!;
+    return { castle, rows };
+  }
+
+  test('the castle stands beside the rows, and above them once Ask AI narrows the card', async ({ page }) => {
+    await asOwner(page, [GAME_ONE]);
+    await openCampaign(page);
+    await expect(page.getByText('1 of 7 games won')).toBeVisible();
+    // Taller than its drawing, the castle gets more sky rather than cropped sides.
+    await expect(page.getByRole('img', { name: /^A castle at night/ })).toHaveAttribute('viewBox', /^0 -\d+ 370 /);
+    const wide = await places(page);
+    expect(wide.castle.x + wide.castle.width).toBeLessThan(wide.rows.x);
+    // The castle fills the card's height, down past the last row.
+    const last = (await page.getByRole('button', { name: 'New campaign' }).boundingBox())!;
+    expect(wide.castle.y + wide.castle.height).toBeGreaterThanOrEqual(last.y + last.height - 1);
+
+    await page.getByRole('button', { name: 'Ask AI', exact: true }).click();
+    await expect
+      .poll(async () => {
+        const { castle, rows } = await places(page);
+        return rows.y - (castle.y + castle.height);
+      })
+      .toBeGreaterThanOrEqual(0);
+  });
 });
 
 test('a new campaign asks first, then darkens the castle and leaves the log alone', async ({ page }) => {
   const server = await asOwner(page, [GAME_ONE]);
-  await page.goto('/campaign/hogwarts-battle');
+  await openCampaign(page);
   await expect(page.getByText('1 of 7 games won')).toBeVisible();
 
   await page.getByRole('button', { name: 'New campaign' }).click();
@@ -97,7 +151,7 @@ test('a new campaign asks first, then darkens the castle and leaves the log alon
   expect(server()).toEqual([GAME_ONE]);
 });
 
-test('a visitor gets the not-found page, no link to the campaign, and asks for no plays', async ({ page }) => {
+test('a visitor gets the not-found page, no Campaign tab, and asks for no plays', async ({ page }) => {
   const asked: string[] = [];
   page.on('request', (request) => {
     const body = request.postData();
@@ -106,7 +160,8 @@ test('a visitor gets the not-found page, no link to the campaign, and asks for n
   await page.goto('/campaign/hogwarts-battle');
   await expect(page.getByRole('heading', { name: 'This box is empty' })).toBeVisible();
   await page.goto('/rules/hogwarts-battle');
-  await expect(page.getByText('House rules')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Our Hogwarts Battle Campaign' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Rule Helper', exact: true }).click();
+  await expect(tabs(page).getByRole('button', { name: 'How to play' })).toBeVisible();
+  await expect(tabs(page).getByRole('button', { name: 'Campaign' })).toHaveCount(0);
   expect(asked).toEqual([]);
 });

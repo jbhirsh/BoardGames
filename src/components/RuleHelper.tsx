@@ -4,9 +4,14 @@ import TutorialButton from './TutorialButton';
 import Segmented from './Segmented';
 import { headerButtonClass, headerButtonLiveClass } from './sharedClasses';
 
-export type HelperTab = 'howto' | 'setup' | 'end';
+export type HelperTab = 'howto' | 'setup' | 'end' | 'campaign';
 
-const TITLES: Record<HelperTab, string> = { setup: 'Setup', howto: 'How to play', end: 'Game end' };
+const TITLES: Record<HelperTab, string> = {
+  setup: 'Setup',
+  howto: 'How to play',
+  end: 'Game end',
+  campaign: 'Campaign',
+};
 
 /** The header's one button: it opens and closes the Rule Helper card. */
 export function RuleHelperToggle({ open, onClick }: { open: boolean; onClick: () => void }) {
@@ -25,8 +30,8 @@ export function RuleHelperToggle({ open, onClick }: { open: boolean; onClick: ()
 }
 
 /**
- * The Rule Helper card (#624): How to play, Setup and Game end tabs, those the game has. Ask AI is
- * the floating pill, not a tab.
+ * The Rule Helper card (#624): Setup, How to play, Game end and the owner's Campaign tabs, those the game has. Ask AI
+ * is the floating pill, not a tab.
  */
 export default function RuleHelper({
   tabs,
@@ -40,7 +45,7 @@ export default function RuleHelper({
   tabs: Partial<Record<HelperTab, ReactNode>>;
   tab: HelperTab;
   onTab: (tab: HelperTab) => void;
-  /** The game's tutorial video when it has no How to play tab to hold it: a button under the tabs. */
+  /** The game's tutorial video when it has no How to play card to hold it: a button under the tabs. */
   tutorial?: string;
   /** Every Setup step is ticked: a green check on the Setup tab. */
   setupDone?: boolean;
@@ -57,6 +62,7 @@ export default function RuleHelper({
         <div className="min-w-0 flex-1">
           <Segmented
             fill
+            tight={keys.length > 3}
             label="Rule Helper"
             value={tab}
             onChange={onTab}

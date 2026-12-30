@@ -97,22 +97,23 @@ test('the Rule Helper opens on its count picker when the games arrive after the 
   await expect(page.getByRole('group', { name: 'Players' })).toBeVisible();
 });
 
-test("a game's house rules open above its rulebook, on every tab", async ({ page }) => {
+test("a game's house rules head How to play, on every one of its rulebooks", async ({ page }) => {
   const rules = GAMES.find((g) => g.slug === 'hogwarts-battle')!.houseRules!;
   await page.goto('/rules/hogwarts-battle');
+  await page.getByRole('button', { name: 'Rule Helper', exact: true }).click();
+  await page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'How to play' }).click();
 
-  const first = page.getByText(rules[0].text);
-  await expect(first).toBeHidden();
-  await page.getByText('House rules').click();
-  for (const r of rules) {
-    await expect(page.getByText(r.name, { exact: true })).toBeVisible();
-    await expect(page.getByText(r.text)).toBeVisible();
-  }
+  // No card here, so the rules are the whole tab and start open.
+  const row = page.getByRole('button', { name: /^House rules/ });
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+  for (const r of rules) await expect(page.getByText(r.name)).toBeVisible();
+  await row.click();
+  await expect(page.getByText(rules[0].name)).toBeHidden();
 
   // The series' next box is a turn of the header's pager (its tabs show only the current box's books).
   await page.getByRole('button', { name: /^Next: The Monster Box/ }).click();
   await expect(page).toHaveURL(/\/rules\/hogwarts-battle\/monster-box-of-monsters$/);
-  await expect(page.getByText('House rules')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^House rules/ })).toBeVisible();
 });
 
 test('a rate-limited question comes back to the box and Retry asks it again', async ({ page }) => {

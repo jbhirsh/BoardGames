@@ -103,8 +103,9 @@ the module.
   - A table keyed by one of those rows goes too, before it (`play_players`, by `plays`).
 - **The play log is the owner's alone** (#627, `api/_resolvers/plays.ts`).
   - Its operations all call `requireAdmin`, the reads included. These show only for her:
-    - its pages: `/plays`, `/stats`, `/shelf` and `/campaign/hogwarts-battle`, whose attempts are
-      plays with a `chapter`;
+    - its pages: `/plays`, `/stats` and `/shelf`;
+    - the Campaign tab of Hogwarts Battle's Rule Helper, whose attempts are plays with a `chapter`.
+      `/campaign/hogwarts-battle` opens it;
     - a pop-up's line.
   - None of it is in the games answer. That answer is the same for every caller, and the service
     worker keeps it.

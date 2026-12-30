@@ -1,5 +1,5 @@
-import { openGameEnd, openSetup } from './helpers/ruleHelper';
-import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { openGameEnd, openHowToPlay, openSetup } from './helpers/ruleHelper';
+import { describe, it, expect, vi, afterEach, beforeEach, beforeAll } from 'vitest';
 import { render, screen, fireEvent, within, act, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, type Location } from 'react-router';
 import RulesPage from '../components/RulesPage';
@@ -21,7 +21,7 @@ import { SETUP_CARDS } from '../../test-fixtures/setupCards';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { readCards } from '../data/gameCards';
 import { captureMessage } from '../client/sentry';
-import { stubGraphql } from './helpers/graphqlFetch';
+import { operations, stubGraphql } from './helpers/graphqlFetch';
 
 /** The Download PDF link's name: its words, then its size once known. */
 const DOWNLOAD = /^Download PDF( \d+(\.\d)? [KM]B)?$/;
@@ -228,30 +228,37 @@ describe('RulesPage', () => {
   });
 
   describe('house rules', () => {
-    const houseRules = () => screen.getByText('House rules').closest('details')!;
+    const NAMES = [
+      'Altered villain setup',
+      'Split by cost',
+      'Stack duplicates',
+      'Clear the market',
+      'Dismiss for half',
+      'Detention amnesty',
+      'Epic mode',
+    ];
+    const row = () => screen.getByRole('button', { name: /^House rules/ });
+    const rules = () => within(screen.getByRole('region', { name: 'House rules' })).getAllByRole('listitem');
+    const names = () => rules().map((li) => li.querySelector('b')!.textContent);
 
-    it("lists the game's house rules, folded so the rulebook stays in view", () => {
+    it('are all of How to play where the rulebook has no card, so they start open', () => {
       renderAt('/rules/hogwarts-battle');
-      expect(houseRules()).not.toHaveAttribute('open');
-      expect(within(houseRules()).getByText('7')).toHaveTextContent('7 rules');
-      const names = within(houseRules())
-        .getAllByRole('term')
-        .map((t) => t.textContent);
-      expect(names).toEqual([
-        'Altered villain setup',
-        'Split by cost',
-        'Stack duplicates',
-        'Clear the market',
-        'Dismiss for half',
-        'Detention amnesty',
-        'Epic mode',
-      ]);
-      expect(within(houseRules()).getByText(/pay half its cost in Influence, rounded up/)).toBeInTheDocument();
+      openHowToPlay();
+      expect(row()).toHaveAttribute('aria-expanded', 'true');
+      expect(row()).toHaveTextContent('House rules7');
+      // The Monster Box's rule says so after its name, not at the start of its words.
+      expect(names()).toEqual(NAMES.map((n) => (n === 'Detention amnesty' ? `${n} (Monster Box):` : `${n}:`)));
+      expect(rules()[5]).toHaveTextContent(/^Detention amnesty \(Monster Box\): [A-Z]/);
+      expect(screen.getByText(/pay half its cost in Influence, rounded up/)).toBeInTheDocument();
+      fireEvent.click(row());
+      expect(row()).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByText(/pay half its cost/)).toBeNull();
     });
 
     it("keeps them on an add-on's tabs, which are played on top of the game", () => {
       renderAt('/rules/hogwarts-battle/monster-box-2');
-      expect(within(houseRules()).getByText('Altered villain setup')).toBeInTheDocument();
+      openHowToPlay();
+      expect(names()).toContain('Altered villain setup:');
     });
 
     it('shows nothing for a game without any', () => {
@@ -3084,22 +3091,94 @@ describe('a game whose extension seats more players (Catan’s 5 and 6)', () => 
   });
 });
 
-describe('the way to the Hogwarts Battle campaign', () => {
+describe("the owner's campaign tab", () => {
+  // The tab's own chunk, loaded once, so no test is timed loading it.
+  beforeAll(async () => {
+    await import('../components/HogwartsCampaign');
+  });
   afterEach(() => localStorage.removeItem('gameroom:owner'));
-
-  it('is on that game’s page for the owner, and no other game’s page asks who she is', async () => {
+  const owner = () => {
     localStorage.setItem('gameroom:owner', '1');
-    const session = vi.fn(() => ({ session: { admin: true } }));
-    stubGraphql({ Session: session });
+    return vi.fn(() => ({ session: { admin: true } }));
+  };
+  const tabs = () =>
+    within(screen.getByLabelText('Rule Helper', { selector: '[role="group"]' }))
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+  const openHelper = () => fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+
+  const asOwner = () => {
+    const session = owner();
+    stubGraphql({ Session: session, Plays: () => ({ plays: [] }), CampaignStart: () => ({ campaignStart: null }) });
+    return session;
+  };
+
+  it('asks no other game’s page who she is', async () => {
+    const session = asOwner();
     renderAt('/rules/azul', false);
     await act(async () => {});
     expect(session).not.toHaveBeenCalled();
-    cleanup();
+  });
+
+  it('is on that game for the owner, after the other tabs', async () => {
+    asOwner();
     renderAt('/rules/hogwarts-battle', false);
-    expect(await screen.findByRole('link', { name: 'Our Hogwarts Battle Campaign' })).toHaveAttribute(
-      'href',
-      '/campaign/hogwarts-battle',
+    await act(async () => {});
+    openHelper();
+    expect(tabs()).toEqual(['Setup', 'How to play', 'Campaign']);
+  });
+
+  it('draws the campaign in that tab', async () => {
+    asOwner();
+    renderAt('/rules/hogwarts-battle', false);
+    await act(async () => {});
+    openHelper();
+    // act shows the lazy tab at once, where waiting for it sits out React's 300 ms hold on a fallback.
+    await act(async () => press(screen.getByLabelText('Rule Helper', { selector: '[role="group"]' }), 'Campaign'));
+    expect(screen.getByLabelText('Campaign map', { selector: 'section' })).toBeInTheDocument();
+  });
+
+  it('is not there for a visitor, who asks for no session and no plays', async () => {
+    const spy = stubGraphql({ Session: () => ({ session: { admin: true } }) });
+    renderAt('/rules/hogwarts-battle', false);
+    await act(async () => {});
+    openHelper();
+    expect(tabs()).not.toContain('Campaign');
+    // The game's own rule pictures, and nothing of the owner's.
+    expect(operations(spy).map((o) => o.operationName)).toEqual(['RulePictures']);
+  });
+
+  it('holds its tab while the session is asked', async () => {
+    owner();
+    stubGraphql({ Session: () => new Promise(() => {}) });
+    renderAt('/rules/hogwarts-battle', false);
+    openHelper();
+    expect(tabs()).toContain('Campaign');
+    press(screen.getByLabelText('Rule Helper', { selector: '[role="group"]' }), 'Campaign');
+    expect(screen.getByText('Loading…')).toHaveAttribute('role', 'status');
+  });
+
+  it('is open already when the campaign’s own address sent the page here', async () => {
+    const session = owner();
+    stubGraphql({ Session: session, Plays: () => ({ plays: [] }), CampaignStart: () => ({ campaignStart: null }) });
+    render(
+      <CollectionFixture collection={SHELF}>
+        <MemoryRouter initialEntries={[{ pathname: '/rules/hogwarts-battle', state: { helper: 'campaign' } }]}>
+          <Routes>
+            <Route
+              path="/rules/:slug/:part?"
+              element={
+                <FilterProvider>
+                  <RulesPage />
+                </FilterProvider>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      </CollectionFixture>,
     );
+    expect(await screen.findByLabelText('Campaign map', { selector: 'section' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toBeInTheDocument();
   });
 });
 

@@ -17,14 +17,13 @@ import {
   PlaysPage,
   PlayStatsPage,
   DustyShelfPage,
-  HogwartsCampaignPage,
 } from './lazyPages';
+import CampaignRedirect from './components/CampaignRedirect';
 import NotFoundPage, { RouteError } from './components/NotFoundPage';
 import PageFrame from './components/PageFrame';
 import RouteFallback, { RulesFallback } from './components/RouteFallback';
 import { AuthProvider } from './context/AuthContext';
 import { WishlistProvider } from './context/WishlistContext';
-import { CAMPAIGN_TITLE } from './data/hogwartsCampaign';
 import { SIGN_IN_INTRO, SIGN_IN_TITLE } from './data/signIn';
 import { appRoutes } from './routes';
 import { askGamesEarly } from './client/gamesQuery';
@@ -138,8 +137,8 @@ const router = createBrowserRouter(
       campaign: (
         // As /plays: the owner's alone.
         <AuthProvider remembered>
-          <PageFrame fallback={<RouteFallback title={CAMPAIGN_TITLE} desc="" />}>
-            <HogwartsCampaignPage />
+          <PageFrame fallback={<RulesFallback />}>
+            <CampaignRedirect />
           </PageFrame>
         </AuthProvider>
       ),
