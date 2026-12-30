@@ -103,11 +103,11 @@ describe('Time menu', () => {
 });
 
 describe('Players box', () => {
-  it('keeps its grey Any visible while focused, and keeps the system keypad away, for the pad of its own', () => {
+  it('hides its Any while being typed into, and asks for the number keypad', () => {
     renderFilterBar();
     const box = screen.getByRole('textbox', { name: 'Number of players' });
-    expect(box.className).not.toContain('text-transparent');
-    expect(box).toHaveAttribute('inputmode', 'none');
+    expect(box).toHaveClass('focus:placeholder:text-transparent');
+    expect(box).toHaveAttribute('inputmode', 'numeric');
   });
 
   it('takes a typed count too, keeps it to numbers and 99, and clears to Any', () => {
