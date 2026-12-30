@@ -91,11 +91,6 @@ export function standings(plays: readonly ShownPlay[]): Standing[] {
     .sort((a, b) => b.wins - a.wins || a.played - b.played || a.name.localeCompare(b.name, 'en'));
 }
 
-/** Everyone in the log, in the order they first played, so a person keeps one colour. */
-export const peopleInOrder = (plays: readonly ShownPlay[]): string[] => [
-  ...new Set([...plays].reverse().flatMap((p) => p.players.map((x) => nameKey(x.name)))),
-];
-
 /** The podium's heading: who has the crown. */
 export function crownWords(people: readonly Standing[]): string {
   const leaders = people.filter((p) => p.rank === 0);

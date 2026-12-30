@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { countOf } from '../../utils/playLog';
 import { bestGame, crownWords, standings, type PlayedGame, type Standing } from '../../utils/playStats';
-import { BoxArt, Meeple, panelClass, panelTitleClass } from './statsParts';
+import { BoxArt, panelClass, panelTitleClass } from './statsParts';
 import { must } from '../../../shared/must.ts';
 
 /** The podium's steps by how many people have more wins: gold, silver, bronze, and the floor's edge. */
 const STEPS = [
-  { step: 'h-28 bg-(image:--podium-1) text-(--podium-1-ink)', meeple: 'size-14.5' },
-  { step: 'h-22 bg-(image:--podium-2) text-(--podium-2-ink)', meeple: 'size-12.5' },
-  { step: 'h-17.5 bg-(image:--podium-3) text-(--podium-3-ink)', meeple: 'size-11.5' },
-  { step: 'h-13.5 bg-bg3 text-text', meeple: 'size-10.5' },
+  'h-28 bg-(image:--podium-1) text-(--podium-1-ink)',
+  'h-22 bg-(image:--podium-2) text-(--podium-2-ink)',
+  'h-17.5 bg-(image:--podium-3) text-(--podium-3-ink)',
+  'h-13.5 bg-bg3 text-text',
 ];
 /** Where the first four stand, left to right: second, first, third, fourth. */
 const PLACES = [1, 0, 2, 3];
@@ -69,7 +69,7 @@ function Crown() {
 }
 
 /** One person on the podium. Their name is a friend's, so it is only ever text here, never a label. */
-function Place({ person, colour, on, onPick }: { person: Standing; colour: number; on: boolean; onPick: () => void }) {
+function Place({ person, on, onPick }: { person: Standing; on: boolean; onPick: () => void }) {
   const { name, wins, played, rank } = person;
   return (
     <button
@@ -80,13 +80,12 @@ function Place({ person, colour, on, onPick }: { person: Standing; colour: numbe
     >
       <span className="flex flex-col items-center justify-end">
         {rank === 0 && wins > 0 && (
-          <span className="relative -mb-0.75 flex-none">
+          <span className="relative mb-1 flex-none">
             <Crown />
           </span>
         )}
-        <Meeple index={colour} className={`-mb-0.5 ${must(STEPS[rank]).meeple}`} />
         <span
-          className={`flex w-full flex-none animate-step-rise flex-col items-center rounded-t-lg pt-1.75 shadow-(--shadow-step) ${must(STEPS[rank]).step}`}
+          className={`flex w-full flex-none animate-step-rise flex-col items-center rounded-t-lg pt-1.75 shadow-(--shadow-step) ${must(STEPS[rank])}`}
         >
           <span className="text-[30px] leading-none font-extrabold tracking-[-1px]">{wins}</span>{' '}
           <span className="mt-px text-[12px] font-semibold">{wins === 1 ? 'win' : 'wins'}</span>
@@ -105,7 +104,7 @@ function Place({ person, colour, on, onPick }: { person: Standing; colour: numbe
 }
 
 /** Who wins, on a podium: everyone's wins but the co-op ones, and the picked person's best game. */
-export default function Podium({ games, people }: { games: readonly PlayedGame[]; people: readonly string[] }) {
+export default function Podium({ games }: { games: readonly PlayedGame[] }) {
   const [picked, setPicked] = useState<string | null>(null);
   const versus = games.filter((g) => !g.game.coop);
   const plays = versus.flatMap((g) => g.plays);
@@ -121,16 +120,10 @@ export default function Podium({ games, people }: { games: readonly PlayedGame[]
           Across {countOf(plays.length, 'game')}
           {versus.length < games.length && ', co-op aside'}
         </p>
-        <div className="relative mt-4 grid auto-cols-fr grid-flow-col grid-rows-[1fr_auto] gap-x-2">
+        <div className="relative mt-4 grid auto-cols-fr grid-flow-col grid-rows-[1fr_auto] gap-x-2 pt-7">
           {must(ranked[0]).wins > 0 && <Confetti />}
           {PLACES.flatMap((i) => ranked[i] ?? []).map((p) => (
-            <Place
-              key={p.key}
-              person={p}
-              colour={people.indexOf(p.key)}
-              on={p === who}
-              onPick={() => setPicked(p.key)}
-            />
+            <Place key={p.key} person={p} on={p === who} onPick={() => setPicked(p.key)} />
           ))}
         </div>
         <div aria-live="polite" className="mt-3 flex min-h-17 items-center gap-3 rounded-xl bg-bg2 px-3 py-2.5">
