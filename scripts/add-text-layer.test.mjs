@@ -205,7 +205,7 @@ describe('addTextLayer on a page in columns', () => {
 
     await writePdf('whole.pdf', ['']);
     const other = fakeWorker(across);
-    await addTextLayer('whole.pdf', other, dir, { 1: [] });
+    await addTextLayer('whole.pdf', other, dir, { columns: { 1: [] } });
     // One read fewer than the three of a page found to be in two columns: the whole page, once.
     expect(other.recognize.mock.calls.length).toBe(reads - 2);
     expect(console.log).not.toHaveBeenCalledWith(expect.stringMatching(/^whole\.pdf: .*read in columns/));
@@ -473,7 +473,7 @@ describe('addTextLayer on a sideways scan', () => {
     // Four reads for the turn (the fourth finds the words), then the two columns.
     const worker = countingWorker([0, 0, 0, 90, 30, 20]);
 
-    await addTextLayer('scan.pdf', worker, dir, { 1: [0.5] });
+    await addTextLayer('scan.pdf', worker, dir, { columns: { 1: [0.5] } });
 
     const { PDFDocument: Pdf } = await vi.importActual('pdf-lib');
     const written = await Pdf.load(readFileSync(join(dir, 'scan.pdf')));
@@ -489,7 +489,9 @@ describe('addTextLayer with icons', () => {
     await writePdf('scan.pdf', ['']);
     const worker = fakeWorker([line({ top: 600, baseline: 708, words: [['gain', 90, 60, 300]] })]);
 
-    await addTextLayer('scan.pdf', worker, dir, {}, { 1: [{ text: '[Health]', x0: 0.5, x1: 0.6, y0: 0.25, y1: 0.3 }] });
+    await addTextLayer('scan.pdf', worker, dir, {
+      icons: { 1: [{ text: '[Health]', x0: 0.5, x1: 0.6, y0: 0.25, y1: 0.3 }] },
+    });
 
     const [words] = await textOf(readFileSync(join(dir, 'scan.pdf')));
     expect(words.map((w) => w.str)).toEqual(['gain', '[Health]']);
@@ -501,19 +503,14 @@ describe('addTextLayer with fixes', () => {
     await writePdf('scan.pdf', ['']);
     const worker = fakeWorker([line({ top: 600, baseline: 708, words: [['gain', 90, 60, 300]] })]);
 
-    await addTextLayer(
-      'scan.pdf',
-      worker,
-      dir,
-      {},
-      {},
-      {
+    await addTextLayer('scan.pdf', worker, dir, {
+      fixes: {
         1: [
           { after: 'gain', text: 'two' },
           { after: 'zzz', text: 'x' },
         ],
       },
-    );
+    });
 
     const [words] = await textOf(readFileSync(join(dir, 'scan.pdf')));
     expect(words.map((w) => w.str)).toEqual(['gain two']);

@@ -1,13 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import {
-  approveRulebook,
-  loadReview,
-  loadRun,
-  startRun,
-  turnDownRulebook,
-  type FillInRun,
-  type RulebookReview,
-} from '../client/fillInApi';
+import { approveRulebook, turnDownRulebook, type FillInRun, type RulebookReview } from '../client/fillInApi';
+import { useRulebookRun } from '../hooks/useRulebookRun';
 import { findAwards, type FoundAward } from '../client/adminApi';
 import { loadIdeas } from '../client/toolIdeasApi';
 import { draftWriteUp, loadDraft, type DraftSection } from '../client/writeUpApi';
@@ -195,110 +188,99 @@ export function DescriptionsRow({
   );
 }
 
-/** How long a running search waits before the sheet asks the site how it is getting on. */
-const RUN_LOOK_MS = 10_000;
+/** What the Rulebook row's line says. */
+function rulebookState({
+  run,
+  review,
+  going,
+  approved,
+  target,
+  size,
+}: {
+  run: FillInRun | null;
+  review: RulebookReview | null | undefined;
+  going: boolean;
+  approved: boolean;
+  target: EditTarget;
+  size: string;
+}): ReactNode {
+  const publish = publishOf(run, approved);
+  const refused = publish?.state === 'failed';
+  if (going) return approved ? 'Publishing…' : <span className="sr-only">Searching…</span>;
+  if (publish?.state === 'succeeded' || (target.rules && !refused && !review))
+    return (
+      <>
+        {check}On the site{size}
+      </>
+    );
+  if (refused) return 'Not published';
+  if (review) return 'Found one';
+  return target.rules ? 'None' : searchEnd(run);
+}
 
-/** What the Find row knows of a run it couldn't read. */
-const NO_RUN: FillInRun = { available: true, state: 'none', jobs: [], url: null };
+/** What a search with nothing to review came to. */
+function searchEnd(run: FillInRun | null): string {
+  if (run?.state === 'succeeded') return 'Nothing found';
+  if (run?.state !== 'failed') return 'None';
+  // Why a search failed, in the job's own words, when it left any.
+  const why = run.jobs.find((j) => j.state === 'failed')?.summary;
+  return why ? `Search failed: ${why}` : 'Search failed';
+}
+
+/** How Approve's publish ended. One the site killed part way has no publish job: only the failure. */
+const publishOf = (run: FillInRun | null, approved: boolean) =>
+  run?.jobs.find((j) => j.name === 'publish') ?? (approved ? run?.jobs.find((j) => j.state === 'failed') : undefined);
+
+function RulebookAction({
+  run,
+  review,
+  going,
+  onSite,
+  found,
+  onReview,
+  onFind,
+}: {
+  run: FillInRun | null;
+  review: RulebookReview | null | undefined;
+  going: boolean;
+  onSite: boolean;
+  /** Whether the game has a rulebook already. */
+  found: boolean;
+  onReview: () => void;
+  onFind: () => void;
+}) {
+  if (going) return <span className="flex size-8 flex-none items-center justify-center text-blue">{bigSpinner}</span>;
+  if (!review && onSite) return null;
+  return (
+    <button
+      type="button"
+      className={pillClass}
+      aria-haspopup={review ? 'dialog' : undefined}
+      disabled={!review && (run === null || !run.available)}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (review) onReview();
+        else onFind();
+      }}
+    >
+      {!review && magnifier}
+      {review ? 'Review' : found ? 'Find again' : 'Find'}
+    </button>
+  );
+}
 
 /**
  * The Rulebook row (#456): Find runs a web search on the site's function (~6¢); Approve publishes, Turn down closes.
  * Owner-initiated. Polls every RUN_LOOK_MS while running; shows size when present, and how a publish ended.
  */
 export function RulebookRow({ target, onPublished }: { target: EditTarget; onPublished?: () => void }) {
-  const [run, setRun] = useState<FillInRun | null>(null);
-  const [review, setReview] = useState<RulebookReview | null | undefined>(undefined);
-  const [reviewing, setReviewing] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [approved, setApproved] = useState(false);
-
-  // The run is read when the sheet opens, and again every RUN_LOOK_MS while one is working.
-  useEffect(() => {
-    const abort = new AbortController();
-    void loadRun(target.id, abort.signal).then((result) => {
-      if (abort.signal.aborted) return;
-      if (result.ok) setRun(result.data);
-      else {
-        setRun((was) => was ?? NO_RUN);
-        setError(result.error);
-      }
-    });
-    return () => abort.abort();
-  }, [target.id]);
-
-  // Runs take minutes and end server-side, so poll and show results without reopening.
-  const [looks, setLooks] = useState(0);
-  const running = run?.state === 'running';
-  useEffect(() => {
-    if (!running) return;
-    const abort = new AbortController();
-    const timer = setTimeout(() => {
-      void loadRun(target.id, abort.signal).then((result) => {
-        if (abort.signal.aborted) return;
-        if (result.ok) {
-          setRun(result.data);
-          if (result.data.jobs.some((j) => j.name === 'publish' && j.state === 'succeeded')) onPublished?.();
-        }
-        setLooks((n) => n + 1);
-      });
-    }, RUN_LOOK_MS);
-    return () => {
-      abort.abort();
-      clearTimeout(timer);
-    };
-  }, [running, looks, target.id, onPublished]);
-
-  const previewed = run?.state === 'succeeded' && run.jobs.some((j) => j.name === 'preview' && j.state === 'succeeded');
-  useEffect(() => {
-    if (!previewed || review !== undefined) return;
-    const abort = new AbortController();
-    void loadReview(target.id, abort.signal).then((result) => {
-      if (abort.signal.aborted) return;
-      if (result.ok) setReview(result.data);
-      else {
-        setReview(null);
-        setError(result.error);
-      }
-    });
-    return () => abort.abort();
-  }, [target.id, previewed, review]);
-
-  const going = busy || run?.state === 'running';
-  const find = async () => {
-    setBusy(true);
-    setError(null);
-    const result = await startRun(target.id);
-    setBusy(false);
-    if (result.ok) {
-      setApproved(false);
-      setRun(result.data);
-      setReview(undefined);
-    } else setError(result.error);
-  };
-
-  const settle = async (decide: typeof approveRulebook, hash: string, publishing: boolean) => {
-    setBusy(true);
-    setError(null);
-    const result = await decide(target.id, hash);
-    setBusy(false);
-    if (!result.ok) {
-      setError(result.error);
-      if (result.code === 'REVIEW_GONE') setReview(undefined);
-      return;
-    }
-    setRun(result.data);
-    setReview(null);
-    setReviewing(false);
-    setApproved(publishing);
-  };
+  const { run, review, reviewing, setReviewing, busy, error, approved, going, find, settle } = useRulebookRun(
+    target,
+    onPublished,
+  );
 
   const size = target.rulesBytes === undefined ? '' : ` · ${(target.rulesBytes / 1048576).toFixed(1)} MB`;
-  // Why a search failed, in the job's own words, when it left any.
-  const why = run?.state === 'failed' ? run.jobs.find((j) => j.state === 'failed')?.summary : null;
-  // How Approve's publish ended. One the site killed part way has no publish job: only the failure.
-  const publish =
-    run?.jobs.find((j) => j.name === 'publish') ?? (approved ? run?.jobs.find((j) => j.state === 'failed') : undefined);
+  const publish = publishOf(run, approved);
   const onSite = publish?.state === 'succeeded';
   const refused = publish?.state === 'failed';
   const rulesHref = target.rules;
@@ -310,19 +292,7 @@ export function RulebookRow({ target, onPublished }: { target: EditTarget; onPub
           open: () => window.open(rulesHref, '_blank', 'noopener,noreferrer'),
         }
       : null;
-  let state: ReactNode = 'None';
-  if (approved && going) state = 'Publishing…';
-  else if (going) state = <span className="sr-only">Searching…</span>;
-  else if (onSite || (target.rules && !refused && !review))
-    state = (
-      <>
-        {check}On the site{size}
-      </>
-    );
-  else if (refused) state = 'Not published';
-  else if (review) state = 'Found one';
-  else if (run?.state === 'succeeded' && !target.rules) state = 'Nothing found';
-  else if (run?.state === 'failed' && !target.rules) state = why ? `Search failed: ${why}` : 'Search failed';
+  const state = rulebookState({ run, review, going, approved, target, size });
   return (
     <>
       <div role="presentation" className={`${rowClass}${openBook ? `${openRowClass}` : ''}`} onClick={openBook?.open}>
@@ -349,36 +319,15 @@ export function RulebookRow({ target, onPublished }: { target: EditTarget; onPub
             </span>
           </div>
         )}
-        {review && !going ? (
-          <button
-            type="button"
-            className={pillClass}
-            aria-haspopup="dialog"
-            onClick={(e) => {
-              e.stopPropagation();
-              setReviewing(true);
-            }}
-          >
-            Review
-          </button>
-        ) : going ? (
-          <span className="flex size-8 flex-none items-center justify-center text-blue">{bigSpinner}</span>
-        ) : (
-          !onSite && (
-            <button
-              type="button"
-              className={pillClass}
-              disabled={run === null || !run.available}
-              onClick={(e) => {
-                e.stopPropagation();
-                void find();
-              }}
-            >
-              {magnifier}
-              {target.rules ? 'Find again' : 'Find'}
-            </button>
-          )
-        )}
+        <RulebookAction
+          run={run}
+          review={review}
+          going={going}
+          onSite={onSite}
+          found={Boolean(target.rules)}
+          onReview={() => setReviewing(true)}
+          onFind={() => void find()}
+        />
       </div>
       {run?.available === false && (
         <div className="px-3 pb-3">

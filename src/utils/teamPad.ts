@@ -70,26 +70,10 @@ export function teamStanding(
   turns: number,
   log: readonly number[][],
 ): TeamStanding {
-  const scores: [number, number] = [0, two ? 0 : (rules.secondStart ?? 0)];
   const target = two ? undefined : rules.target;
-  // The turns played when the two first stood level at or past the target.
-  let level: number | null = null;
-  for (const [i, counts] of log.entries()) {
-    const side = i % 2;
-    const { own, other } = turnPoints(rules, two, counts);
-    scores[side] = must(scores[side]) + own;
-    if (!two) scores[1 - side] = must(scores[1 - side]) + other;
-    if (target !== undefined && level === null && scores[0] === scores[1] && scores[0] >= target) level = i + 1;
-  }
+  const { scores, level } = tally(rules, two, log, target);
   const total = two ? scores[0] + scores[1] : Math.max(...scores);
-  const unlevel = scores[0] !== scores[1];
-  // Two players are done after their turns.
-  // Teams play equal turns, and a tie after them is one more turn each.
-  // To a target, only that tie-break needs equal turns.
-  let over: boolean;
-  if (two) over = log.length >= 2 * turns;
-  else if (target === undefined) over = log.length % 2 === 0 && log.length >= 2 * turns && unlevel;
-  else over = unlevel && total >= target && (level === null || (log.length - level) % 2 === 0);
+  const over = isOver(two, turns, log.length, { scores, total, target, level });
   const winner = over && !two ? (scores[0] > scores[1] ? 0 : 1) : -1;
   const round = Math.floor(log.length / 2) + 1;
   return {
@@ -102,6 +86,37 @@ export function teamStanding(
     over,
     winner,
   };
+}
+
+/** The scores after `log`, and the turns played when the two first stood level at or past the target. */
+function tally(rules: TeamGameRules, two: boolean, log: readonly number[][], target: number | undefined) {
+  const scores: [number, number] = [0, two ? 0 : (rules.secondStart ?? 0)];
+  let level: number | null = null;
+  for (const [i, counts] of log.entries()) {
+    const side = i % 2;
+    const { own, other } = turnPoints(rules, two, counts);
+    scores[side] = must(scores[side]) + own;
+    if (!two) scores[1 - side] = must(scores[1 - side]) + other;
+    if (target !== undefined && level === null && scores[0] === scores[1] && scores[0] >= target) level = i + 1;
+  }
+  return { scores, level };
+}
+
+/**
+ * Two players are done after their turns. Teams play equal turns, and a tie after them is one more
+ * turn each. To a target, only that tie-break needs equal turns.
+ */
+function isOver(
+  two: boolean,
+  turns: number,
+  played: number,
+  at: { scores: [number, number]; total: number; target: number | undefined; level: number | null },
+): boolean {
+  const { scores, total, target, level } = at;
+  if (two) return played >= 2 * turns;
+  const unlevel = scores[0] !== scores[1];
+  if (target === undefined) return played % 2 === 0 && played >= 2 * turns && unlevel;
+  return unlevel && total >= target && (level === null || (played - level) % 2 === 0);
 }
 
 /** The rating for a total: the highest band it reaches. */

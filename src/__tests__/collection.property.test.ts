@@ -45,11 +45,13 @@ const sub = fc.record({
 /** Rulebooks named the way the import names them: <game>, or <game>.<slug>; each with its file, or not yet indexed. */
 function rulebooks(
   id: string,
-  own: boolean,
-  label: string | null,
-  more: string[],
-  sub: string | null,
-  indexed: (key: string) => boolean,
+  {
+    own,
+    label,
+    more,
+    sub,
+    indexed,
+  }: { own: boolean; label: string | null; more: string[]; sub: string | null; indexed: (key: string) => boolean },
 ) {
   const books: AnsweredRulebook[] = [];
   const file = (key: string) =>
@@ -85,8 +87,8 @@ const game: fc.Arbitrary<AnsweredGame> = fc
     ...g,
     status: g.arriving === null ? ('OWNED' as const) : ('ARRIVING' as const),
     rulebooks: [
-      ...rulebooks(g.id, own, label, more, null, indexed),
-      ...subs.flatMap((s) => rulebooks(g.id, s.own, s.label, s.more, s.game.slug, indexed)),
+      ...rulebooks(g.id, { own, label, more, sub: null, indexed }),
+      ...subs.flatMap((s) => rulebooks(g.id, { own: s.own, label: s.label, more: s.more, sub: s.game.slug, indexed })),
     ],
     subgames: subs.map((s): AnsweredSubGame => s.game),
   }));

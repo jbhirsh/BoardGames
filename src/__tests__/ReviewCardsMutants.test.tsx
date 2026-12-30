@@ -372,7 +372,7 @@ describe('saving edits', () => {
   });
 
   it('counts the save while it runs, locks the buttons, and opens them after a refusal', async () => {
-    let finish: (value: unknown) => void = () => undefined;
+    let finish!: (value: unknown) => void;
     api.saveCard.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
     const { dialog } = review(cards);
     edit();

@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { playEnd, unlockSound } from '../client/tableSound';
 import { useDialogFocus } from '../hooks/useDialogFocus';
@@ -127,6 +127,107 @@ function Row({ label, note, children }: { label: string; note?: string; children
       </span>
       {children}
     </div>
+  );
+}
+
+/** The red screen at the end of a turn, for the team that was playing where there are teams. */
+function TimeUp({
+  ref,
+  id,
+  team,
+  onReset,
+  onNextTeam,
+}: {
+  ref: Ref<HTMLDivElement>;
+  id: string;
+  team: { number: number; name: string } | undefined;
+  onReset: () => void;
+  onNextTeam: () => void;
+}) {
+  return (
+    <div
+      ref={ref}
+      tabIndex={-1}
+      role="alertdialog"
+      aria-modal="true"
+      aria-label="Time's up"
+      aria-describedby={team ? id : undefined}
+      className="fixed inset-0 z-1000 flex animate-time-up flex-col gap-4 bg-danger-fill px-5 pt-14 pb-10 text-on-fill"
+    >
+      {team && (
+        <span
+          id={id}
+          className="inline-flex h-8 items-center gap-2 self-start rounded-full bg-black/25 px-3 text-[14px] font-semibold"
+        >
+          <TeamDot team={team.number} />
+          {team.name} is done
+        </span>
+      )}
+      <div className="flex flex-1 items-center justify-center rounded-panel border border-on-fill/30 p-4">
+        <Dial fraction={0} time="0:00" sub="Time's up" light />
+      </div>
+      <div className={`grid gap-3 ${team ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <button
+          type="button"
+          data-focus-target
+          onClick={onReset}
+          className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-on-fill text-[14px] font-semibold text-danger-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-fill"
+        >
+          <ResetIcon />
+          Reset
+        </button>
+        {team && (
+          <button
+            type="button"
+            onClick={onNextTeam}
+            className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-on-fill text-[14px] font-semibold text-danger-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-fill"
+          >
+            <NextIcon />
+            Next team
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The turn's length, which only a timer not yet started can change, and the number of teams. */
+function TimerSettings({
+  length,
+  isIdle,
+  onLength,
+  teams,
+  onTeams,
+  onClose,
+}: {
+  length: number;
+  isIdle: boolean;
+  onLength: (seconds: number) => void;
+  teams: number | undefined;
+  onTeams: ((teams: number) => void) | undefined;
+  onClose: () => void;
+}) {
+  return (
+    <SheetFrame title="Timer settings" onClose={onClose}>
+      <Row label="Turn length" note={isIdle ? undefined : 'Reset to change it'}>
+        <Stepper
+          value={lengthWords(length)}
+          label="turn length"
+          onLess={isIdle && length > MIN_LENGTH ? () => onLength(length - LENGTH_STEP) : undefined}
+          onMore={isIdle && length < MAX_LENGTH ? () => onLength(length + LENGTH_STEP) : undefined}
+        />
+      </Row>
+      {teams !== undefined && onTeams && (
+        <Row label="Teams">
+          <Stepper
+            value={String(teams)}
+            label="teams"
+            onLess={teams > MIN_TEAMS ? () => onTeams(teams - 1) : undefined}
+            onMore={teams < MAX_TEAMS ? () => onTeams(teams + 1) : undefined}
+          />
+        </Row>
+      )}
+    </SheetFrame>
   );
 }
 
@@ -263,72 +364,24 @@ export default function TableTimer({
       </div>
       {done &&
         createPortal(
-          <div
+          <TimeUp
             ref={timeUp}
-            tabIndex={-1}
-            role="alertdialog"
-            aria-modal="true"
-            aria-label="Time's up"
-            aria-describedby={hasTeams ? doneId : undefined}
-            className="fixed inset-0 z-1000 flex animate-time-up flex-col gap-4 bg-danger-fill px-5 pt-14 pb-10 text-on-fill"
-          >
-            {hasTeams && (
-              <span
-                id={doneId}
-                className="inline-flex h-8 items-center gap-2 self-start rounded-full bg-black/25 px-3 text-[14px] font-semibold"
-              >
-                <TeamDot team={team} />
-                {teamName(team)} is done
-              </span>
-            )}
-            <div className="flex flex-1 items-center justify-center rounded-panel border border-on-fill/30 p-4">
-              <Dial fraction={0} time="0:00" sub="Time's up" light />
-            </div>
-            <div className={`grid gap-3 ${hasTeams ? 'grid-cols-2' : 'grid-cols-1'}`}>
-              <button
-                type="button"
-                data-focus-target
-                onClick={reset}
-                className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-on-fill text-[14px] font-semibold text-danger-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-fill"
-              >
-                <ResetIcon />
-                Reset
-              </button>
-              {hasTeams && (
-                <button
-                  type="button"
-                  onClick={nextTeam}
-                  className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-on-fill text-[14px] font-semibold text-danger-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-fill"
-                >
-                  <NextIcon />
-                  Next team
-                </button>
-              )}
-            </div>
-          </div>,
+            id={doneId}
+            team={hasTeams ? { number: team, name: teamName(team) } : undefined}
+            onReset={reset}
+            onNextTeam={nextTeam}
+          />,
           document.body,
         )}
       {sheet === 'settings' && (
-        <SheetFrame title="Timer settings" onClose={() => setSheet(null)}>
-          <Row label="Turn length" note={isIdle ? undefined : 'Reset to change it'}>
-            <Stepper
-              value={lengthWords(state.length)}
-              label="turn length"
-              onLess={isIdle && state.length > MIN_LENGTH ? () => setLength(state.length - LENGTH_STEP) : undefined}
-              onMore={isIdle && state.length < MAX_LENGTH ? () => setLength(state.length + LENGTH_STEP) : undefined}
-            />
-          </Row>
-          {hasTeams && onTeams && (
-            <Row label="Teams">
-              <Stepper
-                value={String(teams)}
-                label="teams"
-                onLess={teams > MIN_TEAMS ? () => onTeams(teams - 1) : undefined}
-                onMore={teams < MAX_TEAMS ? () => onTeams(teams + 1) : undefined}
-              />
-            </Row>
-          )}
-        </SheetFrame>
+        <TimerSettings
+          length={state.length}
+          isIdle={isIdle}
+          onLength={setLength}
+          teams={hasTeams ? teams : undefined}
+          onTeams={onTeams}
+          onClose={() => setSheet(null)}
+        />
       )}
       {sheet === 'order' && hasTeams && (
         <SheetFrame title="Turn order" onClose={() => setSheet(null)}>

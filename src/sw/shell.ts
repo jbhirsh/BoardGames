@@ -235,19 +235,21 @@ export async function healReader(build: Build, caches: CacheStorage): Promise<vo
   await saveReader(build, caches);
 }
 
+/** What saving a rulebook works with: the build, the caches, and how its files are fetched and named. */
+export interface SaveDeps {
+  build: Build;
+  caches: CacheStorage;
+  fetcher: (path: string) => Promise<Response>;
+  files: FilesSource;
+  origin: string;
+}
+
 /**
  * Saves a rulebook whole (no byte ranges in Cache API) marked with its `files` hash, plus `reader`.
  * Saved copies, either address, aren't refetched. Rejects if unavailable.
  */
-export async function saveRulebook(
-  path: string,
-  build: Build,
-  caches: CacheStorage,
-  fetcher: (path: string) => Promise<Response>,
-  files: FilesSource,
-  origin: string,
-  reader: () => Promise<void> = () => saveReader(build, caches),
-): Promise<void> {
+export async function saveRulebook(path: string, deps: SaveDeps, reader?: () => Promise<void>): Promise<void> {
+  const { build, caches, fetcher, files, origin } = deps;
   const rulebooks = await caches.open(RULEBOOKS);
   if (!(await savedRulebook(path, origin, caches))) {
     // Named before the fetch: an answer arriving meanwhile would mark old bytes with its new hash.
@@ -258,7 +260,7 @@ export async function saveRulebook(
     headers.set(RULEBOOK_VERSION, hash);
     await rulebooks.put(path, new Response(await response.arrayBuffer(), { status: 200, headers }));
   }
-  await reader();
+  await (reader ? reader() : saveReader(build, caches));
 }
 
 /**
@@ -314,14 +316,10 @@ const isFull = (error: unknown) => (error as { name?: unknown } | null)?.name ==
 
 /** `saved` is told of each save that ends saved, once however many asked for it. */
 export function saver(
-  build: Build,
-  caches: CacheStorage,
-  fetcher: (path: string) => Promise<Response>,
-  files: FilesSource,
-  origin: string,
-  saved: (path: string) => void = () => {},
-  failed: (path: string) => void = () => {},
+  deps: SaveDeps,
+  { saved = () => {}, failed = () => {} }: { saved?: (path: string) => void; failed?: (path: string) => void } = {},
 ): Saver {
+  const { build, caches, files, origin } = deps;
   // One save per rulebook, however many requests and pages ask for it.
   const saving = new Map<string, Promise<SaveOutcome>>();
   // One reader-file save for concurrent rulebooks, avoiding duplicate fetches.
@@ -335,7 +333,7 @@ export function saver(
   const save = (path: string) => {
     let done = saving.get(path);
     if (!done) {
-      done = saveRulebook(path, build, caches, fetcher, files, origin, reader)
+      done = saveRulebook(path, deps, reader)
         .then(
           (): SaveOutcome => {
             saved(path);

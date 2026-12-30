@@ -19,7 +19,7 @@ function renderShell() {
         {
           path: '/rules/:slug',
           element: (
-            <button type="button" onClick={() => router.navigate(-1)}>
+            <button type="button" onClick={() => void router.navigate(-1)}>
               Back
             </button>
           ),

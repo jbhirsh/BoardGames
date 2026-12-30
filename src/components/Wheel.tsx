@@ -1,3 +1,4 @@
+import { present } from '../../shared/must';
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, type Ref } from 'react';
 import { playClack, unlockSound } from '../client/tableSound';
 import { REDUCED_MOTION, useMediaQuery } from '../hooks/useMediaQuery';
@@ -51,14 +52,14 @@ const markClass = `${artClass} flex items-center justify-center text-[22px] font
 
 /** Writes a line onto one face of the drum. A line with neither cover nor mark gets a plain tile. */
 function write(face: HTMLElement, { name, img, mark }: WheelLine) {
-  const art = face.querySelector('img')!;
-  const tile = face.querySelector('b')!;
+  const art = present(face.querySelector('img'));
+  const tile = present(face.querySelector('b'));
   art.hidden = !img;
   if (img) art.src = img;
   tile.hidden = Boolean(img);
   tile.textContent = mark?.text ?? '';
   tile.className = `${markClass} ${mark ? `rounded-full ${mark.tone}` : 'rounded-xl bg-bg3'}`;
-  face.querySelector('span')!.textContent = name;
+  present(face.querySelector('span')).textContent = name;
 }
 
 /**
@@ -90,7 +91,7 @@ export default function Wheel({
   const handleRef = useRef<WheelHandle>(null);
   useImperativeHandle(
     ref,
-    () => ({ spin: () => handleRef.current!.spin(), stop: () => handleRef.current!.stop() }),
+    () => ({ spin: () => present(handleRef.current).spin(), stop: () => present(handleRef.current).stop() }),
     [],
   );
   const reduced = useMediaQuery(REDUCED_MOTION);
@@ -106,8 +107,8 @@ export default function Wheel({
   }, [lines]);
 
   useEffect(() => {
-    const box = boxRef.current!;
-    const faces = [...drumRef.current!.children] as HTMLElement[];
+    const box = present(boxRef.current);
+    const faces = [...present(drumRef.current).children] as HTMLElement[];
     const flaps = box.querySelectorAll<SVGElement>('[data-flap]');
     const drum = drumLines(lines);
     const written: string[] = [];
@@ -127,7 +128,7 @@ export default function Wheel({
       const mid = Math.round(p);
       for (let place = mid - 5; place <= mid + 5; place++) {
         const k = wrap(place, FACES);
-        const face = faces[k]!;
+        const face = present(faces[k]);
         const line = drum.at(place);
         const holds = `${place}:${line.key}`;
         if (written[k] !== holds) {
@@ -188,8 +189,8 @@ export default function Wheel({
       peg = p;
       kick = 0;
       draw();
-      const art = lines[winner]!.img ? 'img' : 'b';
-      landed(faces[wrap(spin.target, FACES)]!.querySelector<HTMLElement>(art)!, instant);
+      const art = present(lines[winner]).img ? 'img' : 'b';
+      landed(present(present(faces[wrap(spin.target, FACES)]).querySelector<HTMLElement>(art)), instant);
     };
     const landIn = (ms: number) => {
       clearTimeout(landing);
@@ -235,7 +236,7 @@ export default function Wheel({
       if (e.button !== 0 || !idle()) return;
       clearTimeout(nudge);
       box.setPointerCapture(e.pointerId);
-      const row = faces[0]!.offsetHeight;
+      const row = present(faces[0]).offsetHeight;
       motion = { kind: 'drag', id: e.pointerId, y: e.clientY, from: p, row, trail: [[e.timeStamp, e.clientY]] };
       was = performance.now();
       wake();

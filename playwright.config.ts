@@ -25,8 +25,8 @@ const CI = !!process.env.CI;
 // and phone. Plus the coverage check's shots of everything offered
 // (e2e/coverage/coverage.spec.ts).
 const VISUAL = /(visual|coverage)\.spec\.ts$/;
-// The phone project's own spec, e2e/phone.spec.ts.
-const PHONE = /(^|[\\/])phone\.spec\.ts$/;
+// The phone project's own specs, e2e/phone.spec.ts and e2e/phone.tools.spec.ts.
+const PHONE = /(^|[\\/])phone(\.tools)?\.spec\.ts$/;
 // A 13 inch MacBook Air's screen, as the visual suite's desktop (ci#247).
 const DESKTOP = { viewport: { width: 1470, height: 956 }, reducedMotion: 'reduce' } as const;
 // The newest iPhone Pro's window: 402 by 681 under Safari's bars, 3x,

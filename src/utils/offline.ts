@@ -119,18 +119,21 @@ export function routeFor({ url, method, mode }: RouteRequest, origin: string, sh
     if (operation === 'Games') return 'games';
     return operation === 'ApprovedCards' ? 'cards' : 'skip';
   }
-  if (STORE.test(from)) {
-    // The store's own files: its PDFs, read in ranges, and its box art.
-    if (STORED_RULEBOOK.test(pathname) && (method === 'GET' || method === 'HEAD')) return 'rulebook';
-    return STORED_ART.test(pathname) && method === 'GET' ? 'asset' : 'skip';
-  }
+  const read = method === 'GET' || method === 'HEAD';
+  if (STORE.test(from)) return storeRoute(pathname, method, read);
   if (from !== origin || pathname.startsWith('/api/')) return 'skip';
   // Rulebooks before pages: a new-tab citation is a navigation too.
-  if (RULEBOOK.test(pathname) && (method === 'GET' || method === 'HEAD')) return 'rulebook';
+  if (RULEBOOK.test(pathname) && read) return 'rulebook';
   if (method !== 'GET') return 'skip';
   if (mode === 'navigate') return 'page';
   if (shell.has(pathname)) return 'shell';
   return ASSET.test(pathname) ? 'asset' : 'skip';
+}
+
+/** The store's own files: its PDFs, read in ranges, and its box art. */
+function storeRoute(pathname: string, method: string, read: boolean): Route {
+  if (STORED_RULEBOOK.test(pathname) && read) return 'rulebook';
+  return STORED_ART.test(pathname) && method === 'GET' ? 'asset' : 'skip';
 }
 
 /** One byte range, both ends inclusive, as HTTP counts them. */

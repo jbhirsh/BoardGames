@@ -298,7 +298,7 @@ describe('WriteUpSheet', () => {
   ])(
     'holds every control while %s runs, saying so, and frees them when it is answered',
     async (name, busy, op, answer) => {
-      let finish: (value: unknown) => void = () => undefined;
+      let finish!: (value: unknown) => void;
       const { spy } = renderSheet({ [op]: () => new Promise((resolve) => (finish = resolve)) });
       fireEvent.click(button(name));
       expect(sheet()).toHaveAttribute('aria-busy', 'true');
@@ -314,7 +314,7 @@ describe('WriteUpSheet', () => {
   );
 
   it('clears the last refusal as the next call starts', async () => {
-    let finish: (value: unknown) => void = () => undefined;
+    let finish!: (value: unknown) => void;
     renderSheet({
       PublishWriteUp: () => gqlError('The write-up can’t be published.', 'INVALID_WRITE_UP'),
       DraftWriteUp: () => new Promise((resolve) => (finish = resolve)),
@@ -438,7 +438,7 @@ describe('WriteUpSheet, the text as the card shows it', () => {
   });
 
   it('holds Publish while it runs, and says so', async () => {
-    let finish: (value: unknown) => void = () => undefined;
+    let finish!: (value: unknown) => void;
     const { spy } = read(one('Text'), { PublishWriteUp: () => new Promise((resolve) => (finish = resolve)) });
     fireEvent.click(button('Publish'));
     expect(button('Publishing…')).toBeDisabled();
@@ -453,7 +453,7 @@ describe('WriteUpSheet, the text as the card shows it', () => {
   });
 
   it('goes back to the text from the fields with Preview, which a running call holds', async () => {
-    let finish: (value: unknown) => void = () => undefined;
+    let finish!: (value: unknown) => void;
     read(one('Text'), { DraftWriteUp: () => new Promise((resolve) => (finish = resolve)) });
     fireEvent.click(button('Edit'));
     fireEvent.click(button('Draft again'));

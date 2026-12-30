@@ -146,6 +146,77 @@ export async function readGames(db: LibSQLDatabase): Promise<Game[]> {
 
 class Stop extends Error {}
 
+/** A request to BoardGameGeek, stopping the run on a rate limit, a challenge page or a stall. */
+function getter(request: typeof fetch, token: string) {
+  return async (url: string) => {
+    const stalled = (e: unknown): never => {
+      if ((e as Error).name === 'TimeoutError')
+        throw new Stop(`BoardGameGeek stopped answering for ${url}; stopping, re-run later for the rest.`);
+      throw e;
+    };
+    const headers: Record<string, string> = { 'User-Agent': UA };
+    if (url.startsWith('https://boardgamegeek.com/')) headers.Authorization = `Bearer ${token}`;
+    const r = await request(url, { headers, signal: AbortSignal.timeout(30_000) }).catch(stalled);
+    if (r.status === 429 || r.status === 403)
+      throw new Stop(`BoardGameGeek answered ${r.status} for ${url}; stopping, re-run later for the rest.`);
+    const body = Buffer.from(await r.arrayBuffer().catch(stalled));
+    return { ok: r.ok, status: r.status, body };
+  };
+}
+
+interface Fetching {
+  get: ReturnType<typeof getter>;
+  convert: Convert;
+  out: string;
+}
+
+/** The picture to cut for a game: the pinned one, else its entry's main image. Null keeps its own. */
+function pictureFor(game: Game, entry: Cover | undefined, listed: ReturnType<typeof listedImages> & { main: string }) {
+  if (!entry) {
+    const id = Number(/\/pic(\d+)\./.exec(listed.main)?.[1]);
+    console.warn(`${game.name}: not in COVERS, using its main image ${id}; check it is a flat front cover and pin it`);
+    return { cover: { image: id } as Cover, url: listed.main };
+  }
+  const url = listed.byId.get(entry.image);
+  if (url) return { cover: entry, url };
+  console.warn(
+    `${game.name}: pinned image ${entry.image} isn't one the XML API lists (its gallery isn't there); keeping its picture`,
+  );
+  return null;
+}
+
+/** Writes one game's cover; false when it keeps the picture it has. */
+async function writeCover(game: Game, { get, convert, out }: Fetching): Promise<boolean> {
+  const entry = COVERS[game.slug];
+  if (entry && 'keep' in entry) {
+    console.log(`${game.name}: keeping its picture (${entry.keep})`);
+    return false;
+  }
+  if (!game.bgg) {
+    console.warn(`${game.name}: no bgg id, so nothing to fetch from; keeping its picture`);
+    return false;
+  }
+  const thing = await get(THING_URL(game.bgg));
+  const listed = thing.ok ? listedImages(thing.body.toString('utf8')) : undefined;
+  if (!listed?.main) {
+    console.warn(`${game.name}: item ${game.bgg} has no main image (${thing.status}); keeping its picture`);
+    return false;
+  }
+  const picture = pictureFor(game, entry, { ...listed, main: listed.main });
+  if (!picture) return false;
+  const file = await get(picture.url);
+  if (!file.ok) {
+    console.warn(`${game.name}: download of image ${picture.cover.image} answered ${file.status}; keeping its picture`);
+    return false;
+  }
+  const { image, ...cut } = picture.cover;
+  const { webp, width, height } = await convert(file.body, cut);
+  const target = join(out, `${game.slug}.webp`);
+  await writeFile(target, webp);
+  console.log(`${game.name}: image ${image} (${width}x${height}) -> ${target}`);
+  return true;
+}
+
 /**
  * Writes covers for `games` (or just `only`) under `out`; returns how many.
  */
@@ -165,72 +236,13 @@ export async function run(
   const unknown = only.filter((slug) => !games.some((g) => g.slug === slug));
   if (unknown.length) throw new Error(`not in the database: ${unknown.join(', ')}`);
 
-  const get = async (url: string) => {
-    // Rate limits, challenge pages or stalls end the run; written files
-    // stay.
-    const stalled = (e: unknown): never => {
-      if ((e as Error).name === 'TimeoutError')
-        throw new Stop(`BoardGameGeek stopped answering for ${url}; stopping, re-run later for the rest.`);
-      throw e;
-    };
-    const headers: Record<string, string> = { 'User-Agent': UA };
-    if (url.startsWith('https://boardgamegeek.com/')) headers.Authorization = `Bearer ${token}`;
-    const r = await request(url, { headers, signal: AbortSignal.timeout(30_000) }).catch(stalled);
-    if (r.status === 429 || r.status === 403)
-      throw new Stop(`BoardGameGeek answered ${r.status} for ${url}; stopping, re-run later for the rest.`);
-    const body = Buffer.from(await r.arrayBuffer().catch(stalled));
-    return { ok: r.ok, status: r.status, body };
-  };
+  const get = getter(request, token);
   await mkdir(out, { recursive: true });
   let written = 0;
   try {
     for (const game of games) {
       if (only.length && !only.includes(game.slug)) continue;
-      const entry = COVERS[game.slug];
-      if (entry && 'keep' in entry) {
-        console.log(`${game.name}: keeping its picture (${entry.keep})`);
-        continue;
-      }
-      if (!game.bgg) {
-        console.warn(`${game.name}: no bgg id, so nothing to fetch from; keeping its picture`);
-        continue;
-      }
-      const thing = await get(THING_URL(game.bgg));
-      const listed = thing.ok ? listedImages(thing.body.toString('utf8')) : undefined;
-      if (!listed?.main) {
-        console.warn(`${game.name}: item ${game.bgg} has no main image (${thing.status}); keeping its picture`);
-        continue;
-      }
-      let cover: Cover;
-      let url: string | undefined;
-      if (entry) {
-        cover = entry;
-        url = listed.byId.get(entry.image);
-        if (!url) {
-          console.warn(
-            `${game.name}: pinned image ${entry.image} isn't one the XML API lists (its gallery isn't there); keeping its picture`,
-          );
-          continue;
-        }
-      } else {
-        const id = Number(/\/pic(\d+)\./.exec(listed.main)?.[1]);
-        cover = { image: id };
-        url = listed.main;
-        console.warn(
-          `${game.name}: not in COVERS, using its main image ${id}; check it is a flat front cover and pin it`,
-        );
-      }
-      const file = await get(url);
-      if (!file.ok) {
-        console.warn(`${game.name}: download of image ${cover.image} answered ${file.status}; keeping its picture`);
-        continue;
-      }
-      const { image, ...cut } = cover;
-      const { webp, width, height } = await convert(file.body, cut);
-      const target = join(out, `${game.slug}.webp`);
-      await writeFile(target, webp);
-      written++;
-      console.log(`${game.name}: image ${image} (${width}x${height}) -> ${target}`);
+      if (await writeCover(game, { get, convert, out })) written++;
     }
   } catch (e) {
     if (!(e instanceof Stop)) throw e;

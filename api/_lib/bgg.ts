@@ -90,31 +90,18 @@ const LINK_KW: Record<string, string> = {
   'Real-Time': 'quick-play',
 };
 
-/** Parse a `/thing?id=…&stats=1` response into details. Exported for tests. */
-export function parseThing(xml: string): GameDetails | null {
-  const idMatch = /<item[^>]*\bid="(\d+)"/.exec(xml);
-  if (!idMatch) return null;
-  const primaryTag = xml.match(/<name\b[^>]*>/g)?.find((t) => attr(t, 'type') === 'primary');
-  const primary = primaryTag ? attr(primaryTag, 'value') : undefined;
-  const tags = xml.match(/<[A-Za-z][^>]*>/g) ?? [];
-  const num = (name: string) => {
-    for (const tag of tags) {
-      if (!tag.startsWith(`<${name}`) || /[\w-]/.test(tag.charAt(name.length + 1))) continue;
-      const value = attr(tag, 'value');
-      if (value !== undefined && /^\d+$/.test(value)) return Number(value);
-    }
-    return undefined;
-  };
-  // BGG writes 0 for unknown, and 999 players or 720+ minutes past an entry's limits, so those are capped.
-  const lo = num('minplayers') || 1;
-  const max = Math.min(PLAYERS_MAX, Math.max(lo, num('maxplayers') || lo));
-  const min = Math.min(lo, max);
-  const playing = Math.min(MINS_MAX, num('playingtime') || num('maxplaytime') || num('minplaytime') || 0);
-  const year = num('yearpublished') || undefined;
-  const descRaw = /<description>([\s\S]*?)<\/description>/.exec(xml)?.[1] ?? '';
-  const thumb = decodeEntities(/<thumbnail>([^<]*)<\/thumbnail>/.exec(xml)?.[1]?.trim() ?? '');
-  const img = BGG_IMG_RE.test(thumb) ? thumb : undefined;
+/** The first `<name value="…">` that holds a whole number. */
+function tagNumber(tags: readonly string[], name: string): number | undefined {
+  for (const tag of tags) {
+    if (!tag.startsWith(`<${name}`) || /[\w-]/.test(tag.charAt(name.length + 1))) continue;
+    const value = attr(tag, 'value');
+    if (value !== undefined && /^\d+$/.test(value)) return Number(value);
+  }
+  return undefined;
+}
 
+/** An entry's categories and mechanics, and the keywords they and its ranks mean. */
+function traitsOf(xml: string) {
   const kw = new Set<string>();
   const categories: string[] = [];
   const mechanics: string[] = [];
@@ -132,6 +119,28 @@ export function parseThing(xml: string): GameDetails | null {
     const mapped: string | undefined = LINK_KW[label];
     if (mapped) kw.add(mapped);
   }
+  return { kw, categories, mechanics };
+}
+
+/** Parse a `/thing?id=…&stats=1` response into details. Exported for tests. */
+export function parseThing(xml: string): GameDetails | null {
+  const idMatch = /<item[^>]*\bid="(\d+)"/.exec(xml);
+  if (!idMatch) return null;
+  const primaryTag = xml.match(/<name\b[^>]*>/g)?.find((t) => attr(t, 'type') === 'primary');
+  const primary = primaryTag ? attr(primaryTag, 'value') : undefined;
+  const tags = xml.match(/<[A-Za-z][^>]*>/g) ?? [];
+  const num = (name: string) => tagNumber(tags, name);
+  // BGG writes 0 for unknown, and 999 players or 720+ minutes past an entry's limits, so those are capped.
+  const lo = num('minplayers') || 1;
+  const max = Math.min(PLAYERS_MAX, Math.max(lo, num('maxplayers') || lo));
+  const min = Math.min(lo, max);
+  const playing = Math.min(MINS_MAX, num('playingtime') || num('maxplaytime') || num('minplaytime') || 0);
+  const year = num('yearpublished') || undefined;
+  const descRaw = /<description>([\s\S]*?)<\/description>/.exec(xml)?.[1] ?? '';
+  const thumb = decodeEntities(/<thumbnail>([^<]*)<\/thumbnail>/.exec(xml)?.[1]?.trim() ?? '');
+  const img = BGG_IMG_RE.test(thumb) ? thumb : undefined;
+
+  const { kw, categories, mechanics } = traitsOf(xml);
   if (playing > 0 && playing <= 15) kw.add('quick-play');
   const weight = weightOf(
     /<averageweight\b[^>]*value="([^"]*)"/.exec(xml)?.[1],
@@ -263,6 +272,64 @@ async function detailsOf(
   };
 }
 
+/** What each search of one lookup shares. */
+interface Search {
+  name: string;
+  token: string;
+  fetchLike: FetchLike;
+  deadline: number;
+}
+
+/** The hits to offer, or the answer that ends the lookup: a search BGG didn't answer. */
+type Hits = { hits: (SearchMatch & { rpg: boolean })[] } | { result: LookupResult };
+
+const BOARD_SEARCH = 'boardgame,boardgameexpansion';
+
+const searchFor = ({ token, fetchLike, deadline }: Search, types: string, query: string) =>
+  get(fetchLike, `${BASE}/search?type=${types}&query=${query}`, deadline, token);
+
+/** Board games of exactly that name, else a role-playing game of it. */
+async function exactHits(search: Search): Promise<Hits> {
+  const q = encodeURIComponent(search.name);
+  const { token, fetchLike, deadline } = search;
+  const exact = await get(fetchLike, `${BASE}/search?type=${BOARD_SEARCH}&exact=1&query=${q}`, deadline, token);
+  if (!exact.ok && exact.result.outcome === 'refused') return { result: exact.result };
+  let hits = exact.ok ? searchMatches(exact.body, search.name) : [];
+  if (hits.length === 0) {
+    // The loose search covers a failed exact one, so it decides "no match" versus "no answer".
+    const loose = await searchFor(search, BOARD_SEARCH, q);
+    if (!loose.ok) return { result: loose.result };
+    hits = searchMatches(loose.body, search.name);
+  }
+  if (hits.length > 0) return { hits: hits.map((h) => ({ ...h, rpg: false })) };
+  // Only now try a role-playing game (not covered by board game search), so shared names stay board games.
+  const rpgs = await searchFor(search, 'rpgitem', q);
+  if (!rpgs.ok) return { result: rpgs.result };
+  return { hits: searchMatches(rpgs.body, search.name).map((h) => ({ ...h, rpg: true })) };
+}
+
+/** Names starting as the typed one does, which catches a slip at its end. */
+async function prefixHits(search: Search): Promise<Hits> {
+  const words = norm(search.name).split(' ');
+  if (words.length < 3) return { hits: [] };
+  const prefix = words.slice(0, Math.max(2, Math.ceil(words.length / 2))).join(' ');
+  const q = encodeURIComponent(prefix);
+  const [boards, rpgs] = await Promise.all([searchFor(search, BOARD_SEARCH, q), searchFor(search, 'rpgitem', q)]);
+  if (!boards.ok) return { result: boards.result };
+  if (!rpgs.ok) return { result: rpgs.result };
+  const starting = (xml: string, rpg: boolean) =>
+    parseSearchItems(xml)
+      .filter((h) => norm(h.name).startsWith(prefix))
+      .map((h) => ({ ...h, rpg }));
+  return { hits: [...starting(boards.body, false), ...starting(rpgs.body, true)] };
+}
+
+async function nameHits(search: Search, similar: boolean): Promise<Hits> {
+  const exact = await exactHits(search);
+  if ('result' in exact || exact.hits.length > 0 || !similar) return exact;
+  return prefixHits(search);
+}
+
 /**
  * Looks a game up by name within `budgetMs` (serverless limit). Without a token, returns
  * `no-token`. Same names give `ambiguous`, never the first. `similar` also offers prefix
@@ -277,48 +344,10 @@ export async function lookupGame(
 ): Promise<LookupResult> {
   if (!token) return { outcome: 'no-token' };
   const deadline = Date.now() + budgetMs;
-  const q = encodeURIComponent(name);
-  const exact = await get(
-    fetchLike,
-    `${BASE}/search?type=boardgame,boardgameexpansion&exact=1&query=${q}`,
-    deadline,
-    token,
-  );
-  if (!exact.ok && exact.result.outcome === 'refused') return exact.result;
-  let hits = exact.ok ? searchMatches(exact.body, name) : [];
-  if (hits.length === 0) {
-    // The loose search covers a failed exact one, so it decides "no match" versus "no answer".
-    const loose = await get(fetchLike, `${BASE}/search?type=boardgame,boardgameexpansion&query=${q}`, deadline, token);
-    if (!loose.ok) return loose.result;
-    hits = searchMatches(loose.body, name);
-  }
-  let rpg = false;
-  if (hits.length === 0) {
-    // Only now try a role-playing game (not covered by board game search), so shared names stay board games.
-    const rpgs = await get(fetchLike, `${BASE}/search?type=rpgitem&query=${q}`, deadline, token);
-    if (!rpgs.ok) return rpgs.result;
-    hits = searchMatches(rpgs.body, name);
-    rpg = true;
-  }
-  let tagged = hits.map((h) => ({ ...h, rpg }));
-  const words = norm(name).split(' ');
-  if (tagged.length === 0 && similar && words.length >= 3) {
-    const prefix = words.slice(0, Math.max(2, Math.ceil(words.length / 2))).join(' ');
-    const q2 = encodeURIComponent(prefix);
-    const [boards, rpgs] = await Promise.all([
-      get(fetchLike, `${BASE}/search?type=boardgame,boardgameexpansion&query=${q2}`, deadline, token),
-      get(fetchLike, `${BASE}/search?type=rpgitem&query=${q2}`, deadline, token),
-    ]);
-    if (!boards.ok) return boards.result;
-    if (!rpgs.ok) return rpgs.result;
-    const starting = (xml: string, isRpg: boolean) =>
-      parseSearchItems(xml)
-        .filter((h) => norm(h.name).startsWith(prefix))
-        .map((h) => ({ ...h, rpg: isRpg }));
-    tagged = [...starting(boards.body, false), ...starting(rpgs.body, true)];
-  }
+  const found = await nameHits({ name, token, fetchLike, deadline }, similar);
+  if ('result' in found) return found.result;
   // Offer the newest when too many; others can be reached by pasting their id.
-  const newest = tagged.sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, MATCHES_MAX);
+  const newest = found.hits.sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, MATCHES_MAX);
   return offerEach(
     newest.map((h) => ({ id: h.id, rpg: h.rpg })),
     token,

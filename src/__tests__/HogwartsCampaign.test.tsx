@@ -35,9 +35,7 @@ const attempt = (
   i: number,
   chapter: string,
   won: boolean,
-  day: string,
-  names: string[],
-  houseRules: string[] = [],
+  { day, names, houseRules = [] }: { day: string; names: string[]; houseRules?: string[] },
 ) => ({
   id: `00000000-0000-4000-8000-0000000000${10 + i}`,
   gameId: 'hogwarts-battle',
@@ -49,16 +47,28 @@ const attempt = (
   players: names.map((name) => ({ name, score: null, won })),
 });
 const PLAYS: ShownPlay[] = [
-  attempt(1, 'game-1', true, '18', ['Ana', 'Ben'], ['Stack duplicates']),
-  attempt(2, 'game-2', false, '19', ['Ana', 'Ben']),
-  attempt(3, 'game-2', true, '19', ['Ana', 'Ben'], ['Stack duplicates', 'Split by cost']),
-  attempt(4, 'game-3-monster-1', false, '20', ['Ana', 'Dee'], ['Detention amnesty']),
-  attempt(5, 'game-3', false, '21', ['Ana', 'Ben', 'Cy'], ['Stack duplicates', 'Detention amnesty']),
+  attempt(1, 'game-1', true, { day: '18', names: ['Ana', 'Ben'], houseRules: ['Stack duplicates'] }),
+  attempt(2, 'game-2', false, { day: '19', names: ['Ana', 'Ben'] }),
+  attempt(3, 'game-2', true, { day: '19', names: ['Ana', 'Ben'], houseRules: ['Stack duplicates', 'Split by cost'] }),
+  attempt(4, 'game-3-monster-1', false, { day: '20', names: ['Ana', 'Dee'], houseRules: ['Detention amnesty'] }),
+  attempt(5, 'game-3', false, {
+    day: '21',
+    names: ['Ana', 'Ben', 'Cy'],
+    houseRules: ['Stack duplicates', 'Detention amnesty'],
+  }),
 ].reverse();
 /** One win, with a rule of the Monster Box's to keep. */
-const ONE = [attempt(1, 'game-1', true, '18', ['Ana', 'Ben'], ['Stack duplicates', 'Detention amnesty'])];
+const ONE = [
+  attempt(1, 'game-1', true, {
+    day: '18',
+    names: ['Ana', 'Ben'],
+    houseRules: ['Stack duplicates', 'Detention amnesty'],
+  }),
+];
 /** All seven won, on the first try. */
-const ALL_WON = Array.from({ length: 7 }, (_, i) => attempt(i, `game-${i + 1}`, true, '18', ['Ana', 'Ben'])).reverse();
+const ALL_WON = Array.from({ length: 7 }, (_, i) =>
+  attempt(i, `game-${i + 1}`, true, { day: '18', names: ['Ana', 'Ben'] }),
+).reverse();
 
 const scrolled = vi.fn<(chapter: string | undefined, options: unknown) => void>();
 let log: Omit<ReturnType<typeof fakeLog>, 'status' | 'pending'> & PlayLog;
@@ -347,7 +357,10 @@ describe('the campaign', () => {
     // No next game, so none is open.
     expect(tries()).toEqual([]);
     unmount();
-    await show([attempt(1, 'game-1', true, '18', ['Ana', 'Ben']), attempt(2, 'game-2', false, '18', ['Ana', 'Ben'])]);
+    await show([
+      attempt(1, 'game-1', true, { day: '18', names: ['Ana', 'Ben'] }),
+      attempt(2, 'game-2', false, { day: '18', names: ['Ana', 'Ben'] }),
+    ]);
     expect(region('Campaign record')).toHaveTextContent(/1 win1 loss$/);
   });
 
@@ -371,7 +384,11 @@ describe('the campaign', () => {
   });
 
   it('draws a game’s marks as one picture, five to a line, the last line set to the right', async () => {
-    await show(Array.from({ length: 7 }, (_, i) => attempt(i, 'game-1', i === 6, '18', ['Ana', 'Ben'])).reverse());
+    await show(
+      Array.from({ length: 7 }, (_, i) =>
+        attempt(i, 'game-1', i === 6, { day: '18', names: ['Ana', 'Ben'] }),
+      ).reverse(),
+    );
     const marks = rows()[0].querySelector('button svg')!;
     expect([marks.getAttribute('width'), marks.getAttribute('height')]).toEqual(['93', '42']);
     expect(marks).toHaveAttribute('viewBox', '0 0 93 42');
@@ -706,11 +723,15 @@ describe('logging an attempt', () => {
   });
 
   it('keeps the Monster Box added last time', async () => {
-    const { unmount } = await show([attempt(1, 'game-1', false, '18', ['Ana', 'Ben'], ['Detention amnesty'])]);
+    const { unmount } = await show([
+      attempt(1, 'game-1', false, { day: '18', names: ['Ana', 'Ben'], houseRules: ['Detention amnesty'] }),
+    ]);
     openSheet();
     expect(checked('radio')).toEqual(['No Monster Box']);
     unmount();
-    await show([attempt(2, 'game-1-monster-3', false, '18', ['Ana', 'Ben'], ['Detention amnesty'])]);
+    await show([
+      attempt(2, 'game-1-monster-3', false, { day: '18', names: ['Ana', 'Ben'], houseRules: ['Detention amnesty'] }),
+    ]);
     openSheet();
     expect(checked('radio')).toEqual(['Monster Box 3']);
     expect(checkbox('Detention amnesty')).toBeChecked();
@@ -748,7 +769,7 @@ describe('logging an attempt', () => {
   });
 
   it('holds back a table of five the log already has', async () => {
-    await show([attempt(1, 'game-1', false, '18', ['Ana', 'Ben', 'Cy', 'Dee', 'Eve'])]);
+    await show([attempt(1, 'game-1', false, { day: '18', names: ['Ana', 'Ben', 'Cy', 'Dee', 'Eve'] })]);
     openSheet();
     fireEvent.click(radio('Won'));
     expect(saveButton()).toHaveTextContent('At most 4 players can play');

@@ -21,6 +21,7 @@ const play = (id: string, gameId: string, playedOn: string, players: ShownPlay['
   playedOn,
   createdAt: Number(id),
   players,
+  houseRules: [],
 });
 const PLAYS = [
   play('1', 'azul', '2026-12-21', [P('Jess', 97), P('Maya', 99, true), P('Sam', 65)]),

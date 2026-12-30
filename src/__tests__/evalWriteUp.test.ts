@@ -94,7 +94,7 @@ describe('summarize', () => {
     });
     const ten = (ungrounded: number) => [
       ...Array.from({ length: 10 - ungrounded }, () => result()),
-      ...Array(ungrounded).fill(flagged),
+      ...Array.from({ length: ungrounded }, () => flagged),
     ];
     expect(summarize(ten(2))).toMatchObject({ ok: true, ungrounded: 2 });
     expect(summarize(ten(3))).toMatchObject({ ok: false, ungrounded: 3 });

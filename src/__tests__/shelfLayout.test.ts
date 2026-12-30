@@ -13,6 +13,7 @@ import {
   puffs,
   seedOf,
   specks,
+  type Shelf,
 } from '../utils/shelfLayout';
 
 const box = (slug: string, dust: ShelfGame['dust'] = 4, mins = 60): ShelfGame => ({
@@ -35,24 +36,27 @@ describe('a box', () => {
   });
 });
 
+/** A shelf's boxes stand apart inside `width`, and the next shelf's first box had no room on it. */
+function expectFilled(shelf: Shelf, after: Shelf | undefined, width: number) {
+  let end = 0;
+  for (const b of shelf.boxes) {
+    expect(b.left).toBeGreaterThanOrEqual(end === 0 ? 0 : end + 7.9);
+    end = b.left + b.side + 8;
+  }
+  expect(end).toBeLessThanOrEqual(width + 0.1);
+  if (shelf.ornament) expect(shelf.ornament.left).toBeGreaterThanOrEqual(end + 7.9);
+  // The next shelf's first box didn't fit here.
+  const next = after?.boxes[0];
+  const used = shelf.boxes.reduce((n, b) => n + b.side + 16, -8);
+  if (next) expect(used + 8 + next.side + 8).toBeGreaterThan(width);
+}
+
 describe('packing the shelves', () => {
   it('fills each shelf and never past its end', () => {
     for (const width of [232, 262, 342, 820]) {
       const shelves = packShelves(boxes(12), width, 'dusty');
       expect(shelves.flatMap((s) => s.boxes.map((b) => b.item.game.slug))).toEqual(boxes(12).map((b) => b.game.slug));
-      for (const [at, shelf] of shelves.entries()) {
-        let end = 0;
-        for (const b of shelf.boxes) {
-          expect(b.left).toBeGreaterThanOrEqual(end === 0 ? 0 : end + 7.9);
-          end = b.left + b.side + 8;
-        }
-        expect(end).toBeLessThanOrEqual(width + 0.1);
-        if (shelf.ornament) expect(shelf.ornament.left).toBeGreaterThanOrEqual(end + 7.9);
-        // The next shelf's first box didn't fit here.
-        const next = shelves[at + 1]?.boxes[0];
-        const used = shelf.boxes.reduce((n, b) => n + b.side + 16, -8);
-        if (next) expect(used + 8 + next.side + 8).toBeGreaterThan(width);
-      }
+      for (const [at, shelf] of shelves.entries()) expectFilled(shelf, shelves[at + 1], width);
     }
   });
 

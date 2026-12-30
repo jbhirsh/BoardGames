@@ -265,79 +265,68 @@ const isHandCounter = (v: unknown): boolean =>
   int(v.at, 2) &&
   int(v.points, CARD_BOUNDS.ratePointsMin);
 
+/** A calculator's fields, checked by its type. */
+const CALCULATOR_CHECKS: Partial<Record<string, (v: Record<string, unknown>) => unknown>> = {
+  scoreboard: (v) =>
+    orNull(v.target, num) &&
+    orNull(v.targetByCount, (t) => list(t, isPlayersTarget, MAX_COUNT)) &&
+    (v.tokens === null || v.tokens === 'heart') &&
+    orNull(v.rounds, (r) => int(r, CARD_BOUNDS.roundsMin)) &&
+    direction(v.direction) &&
+    num(v.start) &&
+    typeof v.negatives === 'boolean' &&
+    optional(v.roundName, (n) => (ROUND_NAMES as readonly unknown[]).includes(n)) &&
+    optional(v.wentOut, (b) => typeof b === 'boolean') &&
+    optional(v.handTotal, (t) => obj(t) && int(t.points, 1) && typeof t.moon === 'boolean') &&
+    isCitedOnce(v),
+  sheet: (v) =>
+    direction(v.direction) &&
+    list(v.categories, isCategory, CARD_LISTS.sheetBoxes) &&
+    (v.categories as unknown[]).length > 0,
+  teams: (v) =>
+    orNull(v.target, num) &&
+    orNull(v.turnSeconds, (n) => int(n, CARD_BOUNDS.turnSecondsMin)) &&
+    (v.unit === 'points' || v.unit === 'cards') &&
+    int(v.turns, 1) &&
+    str(v.turnsLabel, CARD_TEXT.short) &&
+    kinds(v.kinds) &&
+    orNull(v.names, (n) => list(n, (x) => str(x, CARD_TEXT.short)) && (n as unknown[]).length === 2) &&
+    bands(v.bands) &&
+    orNull(v.twoPlayer, (t) => obj(t) && kinds(t.kinds) && str(t.turnsLabel, CARD_TEXT.short) && bands(t.bands)) &&
+    isCitedOnce(v),
+  categories: (v) =>
+    list(v.categories, (c) => str(c, CARD_TEXT.short), CARD_LISTS.categories) &&
+    (v.categories as unknown[]).length >= 2 &&
+    int(v.minPlayers, 1) &&
+    int(v.maxPlayers, 1) &&
+    v.maxPlayers >= v.minPlayers &&
+    v.maxPlayers <= MAX_COUNT &&
+    isCitedOnce(v),
+  hands: (v) =>
+    list(v.sides, (x) => str(x, CARD_TEXT.short)) &&
+    (v.sides as unknown[]).length === 2 &&
+    orNull(
+      v.seats,
+      (q) =>
+        list(q, (t) => list(t, (n) => int(n, 1) && n <= MAX_COUNT, MAX_COUNT), 2) &&
+        (q as unknown[]).length === 2 &&
+        partnerships(q as [number[], number[]]),
+    ) &&
+    list(v.inputs, isInput, CARD_LISTS.inputs) &&
+    list(v.rules, isHandRule, CARD_LISTS.handRules) &&
+    (v.rules as unknown[]).length > 0 &&
+    list(v.counters, isHandCounter, CARD_LISTS.counters) &&
+    orNull(v.target, num) &&
+    orNull(v.rounds, (r) => int(r, CARD_BOUNDS.roundsMin)) &&
+    direction(v.direction) &&
+    isCitedOnce(v),
+  none: (v) => str(v.why) && isCited(v),
+  'needs-custom': (v) => str(v.reason) && isCited(v),
+};
+
 function readCalculator(v: unknown): CalculatorJson | null {
-  if (!obj(v)) return null;
-  switch (v.type) {
-    case 'scoreboard':
-      return orNull(v.target, num) &&
-        orNull(v.targetByCount, (t) => list(t, isPlayersTarget, MAX_COUNT)) &&
-        (v.tokens === null || v.tokens === 'heart') &&
-        orNull(v.rounds, (r) => int(r, CARD_BOUNDS.roundsMin)) &&
-        direction(v.direction) &&
-        num(v.start) &&
-        typeof v.negatives === 'boolean' &&
-        optional(v.roundName, (n) => (ROUND_NAMES as readonly unknown[]).includes(n)) &&
-        optional(v.wentOut, (b) => typeof b === 'boolean') &&
-        optional(v.handTotal, (t) => obj(t) && int(t.points, 1) && typeof t.moon === 'boolean') &&
-        isCitedOnce(v)
-        ? (v as unknown as CalculatorJson)
-        : null;
-    case 'sheet':
-      return direction(v.direction) &&
-        list(v.categories, isCategory, CARD_LISTS.sheetBoxes) &&
-        (v.categories as unknown[]).length > 0
-        ? (v as unknown as CalculatorJson)
-        : null;
-    case 'teams':
-      return orNull(v.target, num) &&
-        orNull(v.turnSeconds, (n) => int(n, CARD_BOUNDS.turnSecondsMin)) &&
-        (v.unit === 'points' || v.unit === 'cards') &&
-        int(v.turns, 1) &&
-        str(v.turnsLabel, CARD_TEXT.short) &&
-        kinds(v.kinds) &&
-        orNull(v.names, (n) => list(n, (x) => str(x, CARD_TEXT.short)) && (n as unknown[]).length === 2) &&
-        bands(v.bands) &&
-        orNull(v.twoPlayer, (t) => obj(t) && kinds(t.kinds) && str(t.turnsLabel, CARD_TEXT.short) && bands(t.bands)) &&
-        isCitedOnce(v)
-        ? (v as unknown as CalculatorJson)
-        : null;
-    case 'categories':
-      return list(v.categories, (c) => str(c, CARD_TEXT.short), CARD_LISTS.categories) &&
-        (v.categories as unknown[]).length >= 2 &&
-        int(v.minPlayers, 1) &&
-        int(v.maxPlayers, 1) &&
-        v.maxPlayers >= v.minPlayers &&
-        v.maxPlayers <= MAX_COUNT &&
-        isCitedOnce(v)
-        ? (v as unknown as CalculatorJson)
-        : null;
-    case 'hands':
-      return list(v.sides, (x) => str(x, CARD_TEXT.short)) &&
-        (v.sides as unknown[]).length === 2 &&
-        orNull(
-          v.seats,
-          (q) =>
-            list(q, (t) => list(t, (n) => int(n, 1) && n <= MAX_COUNT, MAX_COUNT), 2) &&
-            (q as unknown[]).length === 2 &&
-            partnerships(q as [number[], number[]]),
-        ) &&
-        list(v.inputs, isInput, CARD_LISTS.inputs) &&
-        list(v.rules, isHandRule, CARD_LISTS.handRules) &&
-        (v.rules as unknown[]).length > 0 &&
-        list(v.counters, isHandCounter, CARD_LISTS.counters) &&
-        orNull(v.target, num) &&
-        orNull(v.rounds, (r) => int(r, CARD_BOUNDS.roundsMin)) &&
-        direction(v.direction) &&
-        isCitedOnce(v)
-        ? (v as unknown as CalculatorJson)
-        : null;
-    case 'none':
-      return str(v.why) && isCited(v) ? (v as unknown as CalculatorJson) : null;
-    case 'needs-custom':
-      return str(v.reason) && isCited(v) ? (v as unknown as CalculatorJson) : null;
-    default:
-      return null;
-  }
+  if (!obj(v) || typeof v.type !== 'string') return null;
+  return CALCULATOR_CHECKS[v.type]?.(v) ? (v as unknown as CalculatorJson) : null;
 }
 
 /** The JSON text as a value, or undefined for text that isn't JSON. */

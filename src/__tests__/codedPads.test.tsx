@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
-import { ARKHAM, DOMINION, SEVEN_WONDERS, TICKET_TO_RIDE, TACO_VS_BURRITO, specFromSheet } from '../data/pads';
+import { ARKHAM, DOMINION, SEVEN_WONDERS, TICKET_TO_RIDE, TACO_VS_BURRITO } from '../data/pads';
+import { specFromSheet } from '../data/sheetPads';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { COLLECTION } from './helpers/collection';
 import { cells, fill, heads, keys, rowNames, sheet, showResults, square, totals, winners } from './helpers/scoreSheet';
@@ -39,9 +40,9 @@ const pictures = () =>
   Object.fromEntries(
     within(sheet())
       .getAllByRole('rowheader')
-      .flatMap((h) => {
+      .flatMap((h): [string, string | undefined][] => {
         const img = h.querySelector('img');
-        return img ? [[h.getAttribute('aria-label'), img.dataset.picture]] : [];
+        return img ? [[String(h.getAttribute('aria-label')), img.dataset.picture]] : [];
       }),
   );
 const pickKingdom = (...names: string[]) => localStorage.setItem(DEAL, JSON.stringify(names));

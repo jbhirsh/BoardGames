@@ -53,6 +53,26 @@ function jumpTo(anchor: string) {
   target.addEventListener('animationend', () => target.classList.remove('jump-arrive'), { once: true });
 }
 
+/** The reel's classes: still, or bled to the gutters, and the states that hold its animation. */
+function reelClass({
+  still,
+  paused,
+  idle,
+  held,
+  dragging,
+}: Record<'still' | 'paused' | 'idle' | 'held' | 'dragging', boolean>) {
+  return [
+    'hero-reel relative mt-3 flow-root [--cover-gap:8px] [--cover-r:11px] [--cover:48px] [--reel-fade:clamp(40px,12vw,200px)] col-span-full sm:mt-0 sm:[--cover-gap:14px] sm:[--cover-r:16px] sm:[--cover:80px]',
+    still ? 'hero-reel--still' : '-mx-gutter',
+    paused && 'is-paused',
+    idle && 'is-idle',
+    held && 'is-held',
+    dragging && 'is-dragging',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 /**
  * The hero's covers (wishlist in Want), drawn twice to loop without jumps;
  * screen readers and Tab skip the copy. One Tab stop. Holds on a hovered
@@ -290,16 +310,7 @@ export default function CoverCarousel({ want }: { want: boolean }) {
   );
 
   const lap = { '--reel-lap': `${covers.length * SECONDS_PER_COVER}s` } as CSSProperties;
-  const classes = [
-    'hero-reel relative mt-3 flow-root [--cover-gap:8px] [--cover-r:11px] [--cover:48px] [--reel-fade:clamp(40px,12vw,200px)] col-span-full sm:mt-0 sm:[--cover-gap:14px] sm:[--cover-r:16px] sm:[--cover:80px]',
-    still ? 'hero-reel--still' : '-mx-gutter',
-    paused && 'is-paused',
-    idle && 'is-idle',
-    held && 'is-held',
-    dragging && 'is-dragging',
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const classes = reelClass({ still, paused, idle, held, dragging });
 
   return (
     <div ref={reelRef} className={classes} style={lap}>

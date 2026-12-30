@@ -81,28 +81,21 @@ export function amount(n: number, unit: string): string {
   return `${showScore(n)} ${Math.abs(n) === 1 ? unit.replace(/s$/, '') : unit}`;
 }
 
-/** What a player's square says of its own points: "3 × 4 VP", "21 + 8 − 9 points". What one is worth while it's empty. */
-export function sumText(field: PadField, values: PadValues, unit: string): string {
-  const { input, points, note = '' } = field;
-  const text = entered(field, values);
-  if (input === 'tickets') {
-    const tickets = ticketsIn(text);
-    if (!tickets.length) return note;
-    const sum = tickets
-      .map((t, i) => `${t.made ? (i ? '+ ' : '') : i ? '\u2212 ' : '\u2212'}${t.points}`)
-      .join(' ')
-      .trim();
-    // A sign just typed waits for its ticket.
-    return /\d$/.test(sum) ? `${sum} ${unit}` : sum;
-  }
-  if (field.doubles && num(text)) {
-    const before = doubled(field.doubles, values);
-    const times = timesOf(field, values);
-    return `${showScore(before)} × ${times} = ${amount(before * times, unit)}`;
-  }
-  if (!points || field.counted || input === 'tick' || input === 'holder') return note;
+/** A tickets square's sum: "7 − 4 points". */
+function ticketSum(text: string, note: string, unit: string): string {
+  const tickets = ticketsIn(text);
+  if (!tickets.length) return note;
+  const sum = tickets
+    .map((t, i) => `${t.made ? (i ? '+ ' : '') : i ? '\u2212 ' : '\u2212'}${t.points}`)
+    .join(' ')
+    .trim();
+  // A sign just typed waits for its ticket.
+  return /\d$/.test(sum) ? `${sum} ${unit}` : sum;
+}
+
+/** What a row's squares are worth: the sum of the player's own count, or the row's rate while it's empty. */
+function rateText(points: NonNullable<PadField['points']>, n: number, note: string, values: PadValues, unit: string) {
   const { each, per = 1, of, squared } = points;
-  const n = num(text);
   if (n === 0) {
     if (note) return note;
     if (squared) return 'Worth its count, squared';
@@ -111,6 +104,20 @@ export function sumText(field: PadField, values: PadValues, unit: string): strin
   if (squared) return `${n} × ${amount(n, unit)}`;
   if (of) return `${n} × ${amount(worthOf(points, values), unit)}`;
   return `${n}${per === 1 ? '' : ` ÷ ${per}`} × ${amount(each, unit)}`;
+}
+
+/** What a player's square says of its own points: "3 × 4 VP", "21 + 8 − 9 points". What one is worth while it's empty. */
+export function sumText(field: PadField, values: PadValues, unit: string): string {
+  const { input, points, note = '' } = field;
+  const text = entered(field, values);
+  if (input === 'tickets') return ticketSum(text, note, unit);
+  if (field.doubles && num(text)) {
+    const before = doubled(field.doubles, values);
+    const times = timesOf(field, values);
+    return `${showScore(before)} × ${times} = ${amount(before * times, unit)}`;
+  }
+  if (!points || field.counted || input === 'tick' || input === 'holder') return note;
+  return rateText(points, num(text), note, values, unit);
 }
 
 /** Each player's place: total first (lowest first where `best` is low), then the tie-breaks. */
@@ -161,12 +168,15 @@ function ticketKey(text: string, key: PadKey, fresh: boolean): string {
   return digits.length < TICKET_DIGITS ? text + key : text;
 }
 
+/** A card square after a key: each tap adds the row's card, Delete takes one back. */
+function cardKey(card: string, text: string, key: PadKey): string {
+  if (key === 'delete') return text.slice(0, -2);
+  return text.length < 2 * MOST_CARDS && /[1-9]/.test(key) ? text + card + key : text;
+}
+
 /** A square's text after a key. `fresh`: the square was just opened, so a digit replaces what it had. */
 export function pressKey(field: PadField, text: string, key: PadKey, fresh: boolean): string {
-  if (field.cards) {
-    if (key === 'delete') return text.slice(0, -2);
-    return text.length < 2 * MOST_CARDS && /[1-9]/.test(key) ? text + field.cards + key : text;
-  }
+  if (field.cards) return cardKey(field.cards, text, key);
   if (field.input === 'tickets') return ticketKey(text, key, fresh);
   if (key === 'delete') return fresh ? '' : text.slice(0, -1);
   if (key === '+') return text;

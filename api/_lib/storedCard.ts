@@ -268,62 +268,77 @@ type PointKindWords = { label: string; note: string };
 
 const noteOf = (k: PointKindWords): [string, string][] => (k.note ? [['its note', k.note]] : []);
 
+type Words = [string, string][];
+type Card = Record<string, unknown>;
+
+function setupWords(card: Card): Words {
+  const words = (card.lines as { text: (string | { n: string } | { pick: string })[] }[]).map((l): [string, string] => [
+    'a setup line',
+    l.text.map((t) => (typeof t === 'string' ? t : 'n' in t ? t.n : t.pick)).join(''),
+  ]);
+  for (const fact of [card.starter, card.startingTeam] as ({ text: string } | undefined)[])
+    if (fact) words.push(['who starts', fact.text]);
+  if (card.teamNames) for (const name of card.teamNames as string[]) words.push(['a team name', name]);
+  return words;
+}
+
+const howtoWords = (card: Card): Words =>
+  (card.lines as { text: string; phase: string | null }[])
+    .flatMap((l) => [
+      ['a line', l.text],
+      ['its phase', l.phase],
+    ])
+    .filter((w): w is [string, string] => w[1] !== null);
+
+const kindWords = (kinds: PointKindWords[]): Words =>
+  kinds.flatMap((k): Words => [['a kind of point', k.label], ...noteOf(k)]);
+
+const bandWords = (bands: { name: string }[] | null): Words =>
+  (bands ?? []).map((b): [string, string] => ['a rating', b.name]);
+
+function teamsWords(card: Card): Words {
+  const two = card.twoPlayer as {
+    kinds: PointKindWords[];
+    turnsLabel: string;
+    bands: { name: string }[] | null;
+  } | null;
+  return [
+    ['the turns label', card.turnsLabel as string],
+    ...kindWords(card.kinds as PointKindWords[]),
+    ...((card.names as string[] | null) ?? []).map((n): [string, string] => ['a team name', n]),
+    ...bandWords(card.bands as { name: string }[] | null),
+    ...(two
+      ? [
+          ['the two-player turns label', two.turnsLabel] as [string, string],
+          ...kindWords(two.kinds),
+          ...bandWords(two.bands),
+        ]
+      : []),
+  ];
+}
+
+const handsWords = (card: Card): Words => [
+  ...(card.sides as string[]).map((n): [string, string] => ['a side', n]),
+  ...(card.inputs as { label: string }[]).map((i): [string, string] => ['an input', i.label]),
+  ...(card.counters as { label: string }[]).map((c): [string, string] => ['a counter', c.label]),
+];
+
+/** A score pad's words, by the kind of pad it is. */
+const CALCULATOR_WORDS: Partial<Record<string, (card: Card) => Words>> = {
+  sheet: (card) => (card.categories as { label: string }[]).map((c) => ['a category', c.label]),
+  teams: teamsWords,
+  categories: (card) => (card.categories as string[]).map((c) => ['a category', c]),
+  hands: handsWords,
+  none: (card) => [['the reason', card.why as string]],
+  'needs-custom': (card) => [['the reason', card.reason as string]],
+};
+
 /** Every piece of a card's own words, which a visitor's page draws as text. */
-function wordsOf(kind: keyof typeof SHAPES, card: Record<string, unknown>): [string, string][] {
-  if (kind === 'setup') {
-    const words = (card.lines as { text: (string | { n: string } | { pick: string })[] }[]).map(
-      (l): [string, string] => [
-        'a setup line',
-        l.text.map((t) => (typeof t === 'string' ? t : 'n' in t ? t.n : t.pick)).join(''),
-      ],
-    );
-    for (const fact of [card.starter, card.startingTeam] as ({ text: string } | undefined)[])
-      if (fact) words.push(['who starts', fact.text]);
-    if (card.teamNames) for (const name of card.teamNames as string[]) words.push(['a team name', name]);
-    return words;
-  }
+function wordsOf(kind: keyof typeof SHAPES, card: Card): Words {
+  if (kind === 'setup') return setupWords(card);
   if (kind === 'scoring') return (card.rules as { text: string }[]).map((r) => ['a rule', r.text]);
-  if (kind === 'howto')
-    return (card.lines as { text: string; phase: string | null }[])
-      .flatMap((l) => [
-        ['a line', l.text],
-        ['its phase', l.phase],
-      ])
-      .filter((w): w is [string, string] => w[1] !== null);
-  if (card.type === 'sheet') return (card.categories as { label: string }[]).map((c) => ['a category', c.label]);
-  if (card.type === 'teams') {
-    const two = card.twoPlayer as {
-      kinds: PointKindWords[];
-      turnsLabel: string;
-      bands: { name: string }[] | null;
-    } | null;
-    return [
-      ['the turns label', card.turnsLabel as string],
-      ...(card.kinds as PointKindWords[]).flatMap((k): [string, string][] => [
-        ['a kind of point', k.label],
-        ...noteOf(k),
-      ]),
-      ...((card.names as string[] | null) ?? []).map((n): [string, string] => ['a team name', n]),
-      ...((card.bands as { name: string }[] | null) ?? []).map((b): [string, string] => ['a rating', b.name]),
-      ...(two
-        ? [
-            ['the two-player turns label', two.turnsLabel] as [string, string],
-            ...two.kinds.flatMap((k): [string, string][] => [['a kind of point', k.label], ...noteOf(k)]),
-            ...(two.bands ?? []).map((b): [string, string] => ['a rating', b.name]),
-          ]
-        : []),
-    ];
-  }
-  if (card.type === 'categories') return (card.categories as string[]).map((c) => ['a category', c]);
-  if (card.type === 'hands')
-    return [
-      ...(card.sides as string[]).map((n): [string, string] => ['a side', n]),
-      ...(card.inputs as { label: string }[]).map((i): [string, string] => ['an input', i.label]),
-      ...(card.counters as { label: string }[]).map((c): [string, string] => ['a counter', c.label]),
-    ];
-  if (card.type === 'none') return [['the reason', card.why as string]];
-  if (card.type === 'needs-custom') return [['the reason', card.reason as string]];
-  return [];
+  if (kind === 'howto') return howtoWords(card);
+  return CALCULATOR_WORDS[card.type as string]?.(card) ?? [];
 }
 
 /** `body` as `kind`, with only its fields, or why it can't be stored. */

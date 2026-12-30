@@ -95,6 +95,53 @@ export function ok<T>(result: { ok: true; details: T } | { ok: false; error: str
 /** A description as it is stored: trimmed, its whitespace collapsed. */
 export const tidy = (text: string) => text.trim().replace(/\s+/g, ' ');
 
+/** A field's value, or the reason it is refused. */
+type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
+
+const good = <T>(value: T): Checked<T> => ({ ok: true, value });
+const bad = (error: string): Checked<never> => ({ ok: false, error });
+
+const int = (v: unknown, lo: number, hi: number, fallback: number): number | null =>
+  v === undefined ? fallback : typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : null;
+
+function numbersOf(base: Details, d: Record<string, unknown>) {
+  const min = int(d.min, 1, PLAYERS_MAX, base.min);
+  const max = int(d.max, 1, PLAYERS_MAX, base.max);
+  const mins = int(d.mins, 0, MINS_MAX, base.mins);
+  if (min === null || max === null || min > max)
+    return bad(`players must be whole numbers from 1 to ${PLAYERS_MAX}, min at most max`);
+  if (mins === null) return bad(`minutes must be a whole number from 0 to ${MINS_MAX}`);
+  // A missing short end stays (at or under the long); a single time follows the long end.
+  const from = int(d.from, 0, MINS_MAX, base.from === base.mins ? mins : Math.min(base.from, mins));
+  if (from === null || from > mins) return bad('the shortest time can be at most the longest');
+  return good({ min, max, mins, from });
+}
+
+function descOf(base: Details, raw: unknown): Checked<string> {
+  if (raw === undefined) return good(base.desc);
+  // Normalise first: the edit form's textarea sends newlines, which are
+  // whitespace to collapse, not control characters to refuse.
+  const clean = typeof raw === 'string' ? tidy(raw) : null;
+  if (clean === null || clean.length > DESC_MAX || /[\p{C}]/u.test(clean))
+    return bad(`description must be at most ${DESC_MAX} characters`);
+  return good(clean);
+}
+
+const isKeyword = (k: unknown) => (KEYWORD_IDS as readonly unknown[]).includes(k);
+
+function keywordsOf(base: Details, raw: unknown): Checked<string[]> {
+  if (raw === undefined) return good(base.kw);
+  if (!Array.isArray(raw) || raw.length > KW_MAX || !raw.every(isKeyword))
+    return bad('keywords must be a short list of keyword ids');
+  return good([...new Set(raw as string[])]);
+}
+
+function sectionOf(base: Details, raw: unknown): Checked<Details['section']> {
+  if (raw === undefined) return good(base.section);
+  if (raw === null) return good(undefined);
+  return isSection(raw) ? good(raw) : bad('unknown wishlist type');
+}
+
 /** The owner's edits, validated field by field against what's stored. */
 export function mergeDetails(
   base: Details,
@@ -102,45 +149,37 @@ export function mergeDetails(
 ): { ok: true; details: Details } | { ok: false; error: string } {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: 'details must be an object' };
   const d = raw as Record<string, unknown>;
-  const int = (v: unknown, lo: number, hi: number, fallback: number): number | null =>
-    v === undefined ? fallback : typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : null;
-  const min = int(d.min, 1, PLAYERS_MAX, base.min);
-  const max = int(d.max, 1, PLAYERS_MAX, base.max);
-  const mins = int(d.mins, 0, MINS_MAX, base.mins);
-  if (min === null || max === null || min > max)
-    return { ok: false, error: `players must be whole numbers from 1 to ${PLAYERS_MAX}, min at most max` };
-  if (mins === null) return { ok: false, error: `minutes must be a whole number from 0 to ${MINS_MAX}` };
-  // A missing short end stays (at or under the long); a single time follows the long end.
-  const from = int(d.from, 0, MINS_MAX, base.from === base.mins ? mins : Math.min(base.from, mins));
-  if (from === null || from > mins) return { ok: false, error: 'the shortest time can be at most the longest' };
-  let desc = base.desc;
-  if (d.desc !== undefined) {
-    // Normalise first: the edit form's textarea sends newlines, which are
-    // whitespace to collapse, not control characters to refuse.
-    const clean = typeof d.desc === 'string' ? tidy(d.desc) : null;
-    if (clean === null || clean.length > DESC_MAX || /[\p{C}]/u.test(clean))
-      return { ok: false, error: `description must be at most ${DESC_MAX} characters` };
-    desc = clean;
-  }
-  let kw = base.kw;
-  if (d.kw !== undefined) {
-    if (
-      !Array.isArray(d.kw) ||
-      d.kw.length > KW_MAX ||
-      !d.kw.every((k: unknown) => (KEYWORD_IDS as readonly unknown[]).includes(k))
-    )
-      return { ok: false, error: 'keywords must be a short list of keyword ids' };
-    kw = [...new Set(d.kw as string[])];
-  }
-  let section = base.section;
-  if (d.type !== undefined) {
-    if (d.type !== null && !isSection(d.type)) return { ok: false, error: 'unknown wishlist type' };
-    section = d.type === null ? undefined : d.type;
-  }
-  return { ok: true, details: { ...base, min, max, mins, from, desc, kw, section } };
+  const numbers = numbersOf(base, d);
+  if (!numbers.ok) return numbers;
+  const desc = descOf(base, d.desc);
+  if (!desc.ok) return desc;
+  const kw = keywordsOf(base, d.kw);
+  if (!kw.ok) return kw;
+  const section = sectionOf(base, d.type);
+  if (!section.ok) return section;
+  return {
+    ok: true,
+    details: { ...base, ...numbers.value, desc: desc.value, kw: kw.value, section: section.value },
+  };
 }
 
 const IMG_MAX = 500;
+
+const isWhole = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+
+/** What a preview brings beyond an edit's fields, each with its rule and refusal, checked in order. */
+const EXTRAS: [name: 'bggId' | 'year' | 'img' | 'section' | 'weight', valid: (v: unknown) => boolean, error: string][] =
+  [
+    ['bggId', (v) => isWhole(v) && v > 0, 'bggId must be a positive whole number'],
+    ['year', (v) => isWhole(v) && Math.abs(v) <= 9999, 'year must be a whole number'],
+    [
+      'img',
+      (v) => typeof v === 'string' && v.length <= IMG_MAX && BGG_IMG_RE.test(v),
+      'img must be a BoardGameGeek image URL',
+    ],
+    ['section', isSection, 'unknown wishlist type'],
+    ['weight', (v) => typeof v === 'number' && v >= 1 && v <= 5, 'weight must be from 1 to 5'],
+  ];
 
 const EMPTY: Details = { min: 1, max: PLAYERS_MAX, mins: 0, from: 0, desc: '', kw: [] };
 
@@ -156,30 +195,11 @@ export function previewedDetails(raw: unknown): { ok: true; details: Details } |
   delete fields.weight;
   const merged = mergeDetails(EMPTY, fields);
   if (!merged.ok) return merged;
-  if (bggId != null && !(typeof bggId === 'number' && Number.isInteger(bggId) && bggId > 0)) {
-    return { ok: false, error: 'bggId must be a positive whole number' };
-  }
-  if (year != null && !(typeof year === 'number' && Number.isInteger(year) && Math.abs(year) <= 9999)) {
-    return { ok: false, error: 'year must be a whole number' };
-  }
-  if (img != null && !(typeof img === 'string' && img.length <= IMG_MAX && BGG_IMG_RE.test(img))) {
-    return { ok: false, error: 'img must be a BoardGameGeek image URL' };
-  }
-  if (section != null && !isSection(section)) return { ok: false, error: 'unknown wishlist type' };
-  if (weight != null && !(typeof weight === 'number' && weight >= 1 && weight <= 5)) {
-    return { ok: false, error: 'weight must be from 1 to 5' };
-  }
-  return {
-    ok: true,
-    details: {
-      ...merged.details,
-      ...(bggId == null ? {} : { bggId }),
-      ...(year == null ? {} : { year }),
-      ...(img == null ? {} : { img }),
-      ...(section == null ? {} : { section }),
-      ...(weight == null ? {} : { weight }),
-    },
-  };
+  const extras = { bggId, year, img, section, weight };
+  const wrong = EXTRAS.find(([name, valid]) => extras[name] != null && !valid(extras[name]));
+  if (wrong) return { ok: false, error: wrong[2] };
+  const given = Object.fromEntries(Object.entries(extras).filter(([, value]) => value != null));
+  return { ok: true, details: { ...merged.details, ...given } };
 }
 
 // RPGs keep no BGG id: numbered apart, it could read as another game's.
@@ -212,15 +232,23 @@ export function playersLabel(min: number, max: number): string {
 }
 
 /** A game's row from its details, for a game added on the site. */
-export function gameFrom(
-  id: string,
-  name: string,
-  source: 'friend' | 'owner',
-  suggestedBy: string | null,
-  details: Details | null,
-  at: number,
-  art?: Pick<PickedArt, 'artPath' | 'artHash'> | null,
-): typeof games.$inferInsert {
+export function gameFrom({
+  id,
+  name,
+  source,
+  suggestedBy,
+  details,
+  at,
+  art,
+}: {
+  id: string;
+  name: string;
+  source: 'friend' | 'owner';
+  suggestedBy: string | null;
+  details: Details | null;
+  at: number;
+  art?: Pick<PickedArt, 'artPath' | 'artHash'> | null;
+}): typeof games.$inferInsert {
   const d = details ?? EMPTY;
   const known = !!details;
   return row(

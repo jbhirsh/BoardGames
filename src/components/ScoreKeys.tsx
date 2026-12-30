@@ -57,6 +57,85 @@ function Key({
   );
 }
 
+/** A key for each number a row takes, then Next. `each` is what a yes is worth, where the row asks one. */
+function ChoiceKeys({
+  choices,
+  chosen,
+  columns,
+  each,
+  onChoose,
+  children,
+}: {
+  choices: readonly number[];
+  chosen: number | null;
+  columns: string;
+  each: number | undefined;
+  onChoose: (n: number) => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`grid gap-2 ${choices.length < 4 ? 'auto-cols-fr grid-flow-col' : columns}`}>
+      {choices.map((n) => (
+        <Key
+          key={n}
+          pressed={n === chosen}
+          className={`${plainClass} ${n === chosen ? 'ring-2 ring-blue ring-inset' : ''}`}
+          onPress={() => onChoose(n)}
+        >
+          {each !== undefined && n ? `+${each}` : n}
+        </Key>
+      ))}
+      {children}
+    </div>
+  );
+}
+
+/** The digits, Delete and Next, under the signs the row takes: a ticket made or missed, or below zero. */
+function NumberKeys({
+  more,
+  negative,
+  onKey,
+  children,
+}: {
+  more: boolean;
+  negative: boolean | undefined;
+  onKey: (key: PadKey) => void;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      {(more || negative) && (
+        <div className="mb-2 grid auto-cols-fr grid-flow-col gap-2">
+          {more && (
+            <Key name="Ticket made" className={signClass} onPress={() => onKey('+')}>
+              <Mark className="-ml-1 text-ok-fg" d="M5 12h14M12 5v14" />
+              Made
+            </Key>
+          )}
+          <Key name={more ? 'Ticket missed' : undefined} className={signClass} onPress={() => onKey('-')}>
+            <Mark className="-ml-1 text-error-fg" d="M5 12h14" />
+            {more ? 'Missed' : 'Below zero'}
+          </Key>
+        </div>
+      )}
+      <div className="grid grid-cols-3 gap-2">
+        {DIGITS.map((key) => (
+          <Key key={key} className={plainClass} onPress={() => onKey(key)}>
+            {key}
+          </Key>
+        ))}
+        <Key name="Delete" className="text-text2" onPress={() => onKey('delete')}>
+          <Mark d="M9.5 5h11v14h-11l-6-7zM12.5 9.5l5 5m0-5l-5 5" />
+        </Key>
+        <Key className={plainClass} onPress={() => onKey('0')}>
+          0
+        </Key>
+        {children}
+      </div>
+    </>
+  );
+}
+
 /**
  * The keys for one square of the score sheet, under its name, its sum and its points. A row that
  * takes only a few numbers has a key for each. A number waits for Next, the last key of either.
@@ -119,50 +198,19 @@ export default function ScoreKeys({
       inline={inline}
     >
       {choices ? (
-        <div className={`grid gap-2 ${choices.length < 4 ? 'auto-cols-fr grid-flow-col' : columns}`}>
-          {choices.map((n) => (
-            <Key
-              key={n}
-              pressed={n === chosen}
-              className={`${plainClass} ${n === chosen ? 'ring-2 ring-blue ring-inset' : ''}`}
-              onPress={() => onChoose(n)}
-            >
-              {yesNo && n ? `+${must(field.points).each}` : n}
-            </Key>
-          ))}
+        <ChoiceKeys
+          choices={choices}
+          chosen={chosen}
+          columns={columns}
+          each={yesNo ? must(field.points).each : undefined}
+          onChoose={onChoose}
+        >
           {next}
-        </div>
+        </ChoiceKeys>
       ) : (
-        <>
-          {(more || field.negative) && (
-            <div className="mb-2 grid auto-cols-fr grid-flow-col gap-2">
-              {more && (
-                <Key name="Ticket made" className={signClass} onPress={() => onKey('+')}>
-                  <Mark className="-ml-1 text-ok-fg" d="M5 12h14M12 5v14" />
-                  Made
-                </Key>
-              )}
-              <Key name={more ? 'Ticket missed' : undefined} className={signClass} onPress={() => onKey('-')}>
-                <Mark className="-ml-1 text-error-fg" d="M5 12h14" />
-                {more ? 'Missed' : 'Below zero'}
-              </Key>
-            </div>
-          )}
-          <div className="grid grid-cols-3 gap-2">
-            {DIGITS.map((key) => (
-              <Key key={key} className={plainClass} onPress={() => onKey(key)}>
-                {key}
-              </Key>
-            ))}
-            <Key name="Delete" className="text-text2" onPress={() => onKey('delete')}>
-              <Mark d="M9.5 5h11v14h-11l-6-7zM12.5 9.5l5 5m0-5l-5 5" />
-            </Key>
-            <Key className={plainClass} onPress={() => onKey('0')}>
-              0
-            </Key>
-            {next}
-          </div>
-        </>
+        <NumberKeys more={more} negative={field.negative} onKey={onKey}>
+          {next}
+        </NumberKeys>
       )}
     </KeysFrame>
   );

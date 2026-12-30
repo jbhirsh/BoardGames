@@ -331,12 +331,12 @@ export function strayed(page: Page): string[] {
   return log;
 }
 
-export const test = base.extend<{ api: ApiStubs; _coverage: void }>({
+export const test = base.extend<{ api: ApiStubs; _coverage: undefined }>({
   // The coverage check's record of each shot (e2e/coverage/record.ts).
   _coverage: [
     async ({ page }, use, info) => {
       const start = Date.now();
-      await use();
+      await use(undefined);
       await recordCoverage(page, info, start);
     },
     { auto: true },

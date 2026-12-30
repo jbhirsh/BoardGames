@@ -48,11 +48,35 @@ function readUnit(
       ? [Number(word), words[i + 1] ?? '', 2]
       : [0, '', 0];
   if (count < 1) return null;
-  if (PLAYER_WORD.test(unit) && count <= MAX_PLAYERS) {
-    return { used, players: count, chip: { kind: 'players', label: `${count} ${count === 1 ? 'player' : 'players'}` } };
-  }
+  if (PLAYER_WORD.test(unit) && count <= MAX_PLAYERS) return { used, players: count, chip: playersChip(count) };
   const mins = MIN_WORD.test(unit) ? count : HOUR_WORD.test(unit) ? count * 60 : 0;
   return mins > 0 ? { used, mins, chip: { kind: 'time', label: timeLabel(0, mins) } } : null;
+}
+
+const playersChip = (count: number): SearchChip => ({
+  kind: 'players',
+  label: `${count} ${count === 1 ? 'player' : 'players'}`,
+});
+
+/** The players or time asked for at `i`, and how many words it takes. "for 4" and "for 60 min": the word "for" goes with the count after it. */
+function readAsk(words: string[], i: number): ReturnType<typeof readUnit> {
+  const isFor = words[i] === 'for';
+  const at = isFor ? i + 1 : i;
+  const unit = readUnit(words, at);
+  if (unit) return { ...unit, used: at + unit.used - i };
+  const count = Number(words[at]);
+  return isFor && COUNT.test(words[at] ?? '') && count >= 1 && count <= MAX_PLAYERS
+    ? { used: 2, players: count, chip: playersChip(count) }
+    : null;
+}
+
+/** The keyword whose label starts at `i`, the longest first. */
+function readKeyword(words: string[], i: number): { id: KeywordId; used: number } | null {
+  for (let used = Math.min(LONGEST_LABEL, words.length - i); used >= 1; used--) {
+    const id = KEYWORD_OF.get(words.slice(i, i + used).join(' '));
+    if (id) return { id, used };
+  }
+  return null;
 }
 
 export function parseSearch(text: string): ParsedSearch {
@@ -65,40 +89,21 @@ export function parseSearch(text: string): ParsedSearch {
   };
 
   for (let i = 0; i < words.length;) {
-    // "for 4" and "for 60 min": the word "for" goes with the count after it.
-    const at = words[i] === 'for' ? i + 1 : i;
-    const unit = readUnit(words, at);
-    if (unit) {
+    const ask = readAsk(words, i);
+    if (ask) {
       endRun();
-      if (unit.players) out.players = unit.players;
-      if (unit.mins) out.mins = unit.mins;
-      out.chips.push(unit.chip);
-      i = at + unit.used;
+      if (ask.players) out.players = ask.players;
+      if (ask.mins) out.mins = ask.mins;
+      out.chips.push(ask.chip);
+      i += ask.used;
       continue;
     }
-    if (
-      words[i] === 'for' &&
-      COUNT.test(words[i + 1] ?? '') &&
-      Number(words[i + 1]) >= 1 &&
-      Number(words[i + 1]) <= MAX_PLAYERS
-    ) {
+    const keyword = readKeyword(words, i);
+    if (keyword) {
       endRun();
-      out.players = Number(words[i + 1]);
-      out.chips.push({ kind: 'players', label: `${out.players} ${out.players === 1 ? 'player' : 'players'}` });
-      i += 2;
-      continue;
-    }
-    let taken = 0;
-    for (let n = Math.min(LONGEST_LABEL, words.length - i); n >= 1 && !taken; n--) {
-      const id = KEYWORD_OF.get(words.slice(i, i + n).join(' '));
-      if (!id) continue;
-      endRun();
-      if (!out.keywords.includes(id)) out.keywords.push(id);
-      out.chips.push({ kind: 'keyword', label: KW[id] });
-      taken = n;
-    }
-    if (taken) {
-      i += taken;
+      if (!out.keywords.includes(keyword.id)) out.keywords.push(keyword.id);
+      out.chips.push({ kind: 'keyword', label: KW[keyword.id] });
+      i += keyword.used;
       continue;
     }
     run.push(words[i] ?? '');

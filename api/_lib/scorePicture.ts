@@ -63,6 +63,12 @@ function isSafeSetting(name: string, value: string): boolean {
   return /^url\(#[\w-]+\)$/.test(value) || !/[:\\]|url/i.test(value);
 }
 
+/** Whether an opening tag is one of our shapes, an `<svg>` only outermost, with safe settings. */
+const isSafeShape = (name: string, settings: string, outermost: boolean): boolean =>
+  SHAPES.has(name) &&
+  (name === 'svg') === outermost &&
+  [...settings.matchAll(SETTING)].every(([, setting = '', value = '']) => isSafeSetting(setting, value));
+
 /** Whether it is one whole `<svg>` of only our shapes, each closed in turn. */
 function isSafeDrawing(svg: string): boolean {
   const open: string[] = [];
@@ -74,9 +80,7 @@ function isSafeDrawing(svg: string): boolean {
     if (closes) {
       if (open.pop() !== name || settings || empty) return false;
     } else {
-      if (!SHAPES.has(name) || (name === 'svg') !== (open.length === 0)) return false;
-      if (![...settings.matchAll(SETTING)].every(([, setting = '', value = '']) => isSafeSetting(setting, value)))
-        return false;
+      if (!isSafeShape(name, settings, open.length === 0)) return false;
       if (!empty) open.push(name);
     }
     rest = rest.slice(whole.length);

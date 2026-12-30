@@ -111,7 +111,7 @@ export function brake(
   const { p, speed } = spinAt(spin, at);
   const latest = spin.at + spin.ms - BRAKE_SAVES_MS - at;
   let best: Spin | null = null;
-  for (let target = Math.round(p); target !== spin.target; target += spin.dir) {
+  for (let target = Math.round(p); (spin.target - target) * spin.dir > 0; target += spin.dir) {
     // An ease-out cubic starts at three times its distance over its time.
     const ms = ((3 * (spin.dir * (target - p) + OVER)) / speed) * 1000;
     if (ms > latest) break;
@@ -181,7 +181,7 @@ export function drumLines<T>(lines: readonly T[]) {
           else if (lines.length >= FACES && i === winner && Math.abs(place - target) < FACES)
             i = wrap(target, lines.length);
         }
-        line = lines[i]!;
+        line = present(lines[i]);
         seen.set(place, line);
       }
       return line;
@@ -206,10 +206,10 @@ export interface Hop {
 /** A tile for each time, ending on `winner`, none the same as the one after it. */
 function lightAt(times: readonly number[], winner: number, count: number, random: () => number): Hop[] {
   let next = winner;
-  const hops: Hop[] = [{ at: times.at(-1)!, tile: winner }];
+  const hops: Hop[] = [{ at: present(times.at(-1)), tile: winner }];
   for (let i = times.length - 2; i >= 0; i--) {
     if (count > 1) next = (next + 1 + Math.floor(random() * (count - 1))) % count;
-    hops.unshift({ at: times[i]!, tile: next });
+    hops.unshift({ at: present(times[i]), tile: next });
   }
   return hops;
 }
@@ -218,21 +218,22 @@ function lightAt(times: readonly number[], winner: number, count: number, random
 export function planHops(total: number, count: number, winner: number, random: () => number): Hop[] {
   const end = total - LIT_MS;
   const gaps: number[] = [];
-  for (let t = FIRST_HOP_MS; t < end; t += gaps.at(-1)!)
+  for (let t = FIRST_HOP_MS; t < end; t += present(gaps.at(-1)))
     gaps.push(85 + 620 * ((t - FIRST_HOP_MS) / (end - FIRST_HOP_MS)) ** 3);
   // Stretched or shrunk to end on time exactly.
   const scale = (end - FIRST_HOP_MS) / gaps.reduce((sum, gap) => sum + gap, 0);
   const times = [FIRST_HOP_MS];
-  for (const gap of gaps) times.push(times.at(-1)! + gap * scale);
+  for (const gap of gaps) times.push(present(times.at(-1)) + gap * scale);
   times[times.length - 1] = end;
   return lightAt(times, winner, count, random);
 }
 
 /** The hops, stopped `t` ms in: five more, slowing, unless it ends sooner than that anyway. */
 export function brakeHops(hops: readonly Hop[], t: number, count: number, random: () => number): readonly Hop[] {
-  const last = hops.at(-1)!;
+  const last = present(hops.at(-1));
   const times: number[] = [];
   for (const gap of BRAKE_GAPS) times.push((times.at(-1) ?? t) + gap);
-  if (times.at(-1)! >= last.at) return hops;
+  if (present(times.at(-1)) >= last.at) return hops;
   return [...hops.filter((hop) => hop.at <= t), ...lightAt(times, last.tile, count, random)];
 }
+import { present } from '../../shared/must';

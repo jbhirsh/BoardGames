@@ -1,5 +1,5 @@
 import type { CalculatorJson } from '../data/gameCards';
-import { specFromSheet } from '../data/pads';
+import { specFromSheet } from '../data/sheetPads';
 import type { RuleLine } from '../data/scoreCalculators';
 import EndPad from './EndPad';
 

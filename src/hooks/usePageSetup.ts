@@ -11,6 +11,18 @@ import { must } from '../../shared/must.ts';
 const chipName = (addOn: { name: string; rulesLabel?: string }) =>
   addOn.rulesLabel ?? addOn.name.replace(' Player Extension', '');
 
+/**
+ * Expansions and tabs cite their own rulebook as book 1, which chips name. This is the tab `part`
+ * is, if it has one.
+ */
+function tabFor(game: Game | undefined, part: string | undefined) {
+  const addOn = game?.subgames?.find((s) => s.slug === part);
+  if (addOn?.kind === 'expansion' || addOn?.kind === 'extension') return { slug: addOn.slug, label: chipName(addOn) };
+  if (addOn) return undefined;
+  const moreRules = game?.moreRules?.find((r) => r.slug === part);
+  return moreRules && { slug: moreRules.slug, label: moreRules.label };
+}
+
 /** The setup card a rules page shows for its game and tab, and the cards it was made from. */
 export function usePageSetup(
   game: Game | undefined,
@@ -23,15 +35,8 @@ export function usePageSetup(
   // otherwise the game's.
   const partCards = games.cards?.get(`${slug}.${part}`);
   const stored = cardsOf(games.cards, slug ?? '', part);
-  // Expansions and tabs cite their own rulebook as book 1, which chips name.
   const addOn = game?.subgames?.find((s) => s.slug === part);
-  const moreRules = game?.moreRules?.find((r) => r.slug === part);
-  const tabAt =
-    addOn?.kind === 'expansion' || addOn?.kind === 'extension'
-      ? { slug: addOn.slug, label: chipName(addOn) }
-      : addOn
-        ? undefined
-        : moreRules && { slug: moreRules.slug, label: moreRules.label };
+  const tabAt = tabFor(game, part);
   const tab = partCards?.setup ? tabAt : undefined;
   // A part with no card of its own shows the game's, drafted from the game's books.
   const booksOf = (own: unknown) => game && cardBooks(game, own ? part : undefined);

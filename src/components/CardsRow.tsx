@@ -23,12 +23,29 @@ import ReviewCardsSheet from './ReviewCardsSheet';
 import { useConfirm } from './ConfirmSheet';
 import { tapTargetClass } from './sharedClasses';
 
+/** The row's icon and status line. */
+function rowStatus(cards: OwnerCard[] | null, generating: boolean, failed: boolean): [ReactNode, string] {
+  if (generating) return [null, 'Drafting…'];
+  if (cards === null && !failed) return [null, 'Reading…'];
+  const parts = cards ?? [];
+  const state = rowState(parts);
+  // Parts with no card, for the status line. The review drafts those and redrafts drafts. Discard an approved
+  // part to redraft it.
+  const missing = missingKinds(parts);
+  if (state !== 'custom' && state !== 'none' && missing.length > 0) {
+    const written = `${CARD_KINDS.length - missing.length} of ${CARD_KINDS.length} parts written`;
+    return [statusAlert, `${state === 'draft' ? 'Draft: ' : ''}${written}`];
+  }
+  if (state === 'draft') return [statusDot, 'Draft ready to review'];
+  // The calculator is the part that can't be approved, so the others' count is what stands: the review says why.
+  if (state === 'custom') return [statusAlert, `${parts.length - 1} of ${CARD_KINDS.length} approved`];
+  if (state === 'approved') return [statusCheck, 'Approved'];
+  return [null, 'Not drafted'];
+}
+
 /**
- * The edit sheet's Setup and score row (#517): the cards' state, read once on open. A tap drafts or reviews:
- *   - no cards: Generate;
- *   - a part not approved: Regenerate, which keeps approved parts and asks before replacing a draft;
- *   - every part approved: no pill; the row still opens the review;
- *   - needs custom calculator: a warning; the review offers a GitHub issue (no token).
+ * The edit sheet's Setup and score row (#517): the cards' state, read once on open. A tap drafts or reviews.
+ * Regenerate keeps approved parts and asks before replacing a draft.
  */
 export default function CardsRow({
   target,
@@ -85,20 +102,7 @@ export default function CardsRow({
   // Parts with no card, for the status line. The review drafts those and redrafts drafts. Discard an approved
   // part to redraft it.
   const missing = missingKinds(parts);
-  let icon: ReactNode = null;
-  let status = 'Not drafted';
-  if (generating) status = 'Drafting…';
-  else if (cards === null && error === null) status = 'Reading…';
-  else if (state !== 'custom' && state !== 'none' && missing.length > 0)
-    [icon, status] = [
-      statusAlert,
-      `${state === 'draft' ? 'Draft: ' : ''}${CARD_KINDS.length - missing.length} of ${CARD_KINDS.length} parts written`,
-    ];
-  else if (state === 'draft') [icon, status] = [statusDot, 'Draft ready to review'];
-  else if (state === 'custom')
-    // The calculator is the part that can't be approved, so the others' count is what stands: the review says why.
-    [icon, status] = [statusAlert, `${parts.length - 1} of ${CARD_KINDS.length} approved`];
-  else if (state === 'approved') [icon, status] = [statusCheck, 'Approved'];
+  const [icon, status] = rowStatus(cards, generating, error !== null);
   const stateLine = <StatusLine icon={icon}>{status}</StatusLine>;
   // Like the other rows: Generate while there is nothing, Regenerate after. Approved parts are never redrafted.
   let verb: 'Generate' | 'Regenerate' | null = null;

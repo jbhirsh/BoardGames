@@ -1,3 +1,4 @@
+import { present } from '../../shared/must';
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import cardBack from '../assets/fortune/card-back.svg';
 import type { Pick } from '../utils/resolvePick';
@@ -45,8 +46,8 @@ export default function FortuneCard({
   const flyRef = useRef<HTMLDivElement>(null);
   // Before the first paint: how far off, and how small, the card starts its flight.
   useLayoutEffect(() => {
-    const to = frameRef.current!.getBoundingClientRect();
-    const { style } = flyRef.current!;
+    const to = present(frameRef.current).getBoundingClientRect();
+    const { style } = present(flyRef.current);
     style.setProperty('--turn', from.turn);
     style.setProperty('--fly-x', `${from.left + from.width / 2 - to.left - to.width / 2}px`);
     style.setProperty('--fly-y', `${from.top + from.height / 2 - to.top - to.height / 2}px`);

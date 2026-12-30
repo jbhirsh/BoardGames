@@ -5,6 +5,7 @@ import { scorePictures } from '../../api/_db/schema';
 import { isSafePicture } from '../../api/_lib/scorePicture';
 import { listGames, listKingdomPictures, listRulePictures } from '../../api/_resolvers/games';
 import * as pads from '../data/pads';
+import { SHEET_PICTURES, TEAM_PICTURES } from '../data/sheetPads';
 import { readPictures } from '../data/scorePictures';
 import { testApi } from './helpers/api';
 import { testDb } from './helpers/testDb';
@@ -102,7 +103,7 @@ describe('the pictures the page reads', () => {
     const coded = Object.values(pads)
       .filter((v): v is pads.CodedPadSpec => typeof v === 'object' && 'fields' in v)
       .flatMap((spec) => spec.fields.flatMap((f) => (f.icon && 'picture' in f.icon ? [f.icon.picture] : [])));
-    const stored = [pads.SHEET_PICTURES, pads.TEAM_PICTURES].flatMap((of) =>
+    const stored = [SHEET_PICTURES, TEAM_PICTURES].flatMap((of) =>
       Object.values(of).flatMap((rows) => Object.values(rows)),
     );
     expect(coded.length).toBeGreaterThan(20);

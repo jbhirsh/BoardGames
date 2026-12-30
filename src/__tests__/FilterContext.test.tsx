@@ -18,7 +18,7 @@ function FilterControls() {
       <button onClick={() => dispatch({ type: 'SET_PLAYERS', payload: 4 })}>four</button>
       <button onClick={() => dispatch({ type: 'TOGGLE_KEYWORD', payload: 'strategy' })}>strategy</button>
       <button onClick={() => dispatch({ type: 'CLEAR_ALL' })}>clear</button>
-      <button onClick={() => navigate('/?d=30&p=6')}>push-different-url</button>
+      <button onClick={() => void navigate('/?d=30&p=6')}>push-different-url</button>
       <div data-testid="state-duration">{state.duration}</div>
       <div data-testid="state-players">{String(state.players)}</div>
     </>

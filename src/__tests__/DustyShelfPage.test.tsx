@@ -203,7 +203,7 @@ describe('the dusty shelf', () => {
     await screen.findByText(/^8 games/);
     // Chrome answers with a promise, which the card must not take for its cleanup.
     const scroll = vi.fn(() => Promise.resolve());
-    Element.prototype.scrollIntoView = scroll;
+    Element.prototype.scrollIntoView = scroll as unknown as Element['scrollIntoView'];
     const mysterium = box('Mysterium');
     expect(mysterium).toHaveAttribute('aria-expanded', 'false');
     expect(document.querySelector('.animate-dust-puff')).toBeNull();

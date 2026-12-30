@@ -103,7 +103,9 @@ describe('the box art picker scenario', () => {
     await picker.play(page, gif);
     const form = 'form Add a game';
     expect(
-      log.map(([what, name]) => (what === 'drag' ? 'drag' : `${what} ${String(name).replace(`${form} > `, '')}`)),
+      log.map(([what, name]) =>
+        what === 'drag' ? 'drag' : `${String(what)} ${String(name).replace(`${form} > `, '')}`,
+      ),
     ).toEqual([
       'tap label Game',
       'type Faraway',

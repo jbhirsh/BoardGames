@@ -71,6 +71,18 @@ function endedOf(json: string | null): { id: string; status: PlayStatus } | null
     : null;
 }
 
+/** How a play that left the queue ended. */
+function endedAs(item: QueueItem, done: boolean, code: string | undefined): PlayStatus {
+  if (done) return item.kind === 'delete' ? 'undone' : 'saved';
+  return GAME_GONE.has(code ?? '') ? 'dropped' : 'refused';
+}
+
+/** What a play that stays queued waits for. */
+function stuckAs(code: string | undefined): PlayStatus {
+  if (code === 'FORBIDDEN') return 'signin';
+  return navigator.onLine ? 'failed' : 'queued';
+}
+
 /**
  * The owner's play queue on this phone (#627), sent one at a time. Sends follow reconnect, return,
  * navigation or visit, never a timer. Open tabs share it, and one tab sends at a time.
@@ -133,16 +145,12 @@ export function PlayLogProvider({ children }: { children: ReactNode }) {
     const done = result.ok || (code === 'NO_PLAY' && item.kind === 'delete');
     if (done || !AGAIN.has(code)) {
       write(now.slice(1));
-      if (!waitingFor(now.slice(1), id)) {
-        // Its pad says how it ended; one the server will never take is dropped.
-        const refused = GAME_GONE.has(code ?? '') ? 'dropped' : 'refused';
-        end(id, !done ? refused : item.kind === 'delete' ? 'undone' : 'saved');
-      }
+      // Its pad says how it ended; one the server will never take is dropped.
+      if (!waitingFor(now.slice(1), id)) end(id, endedAs(item, done, code));
       return true;
     }
     // A retryable item stays first, blocking the rest until sign-in, Try again or a send moment.
-    const status = code === 'FORBIDDEN' ? 'signin' : navigator.onLine ? 'failed' : 'queued';
-    mark(now.map(idOf), status);
+    mark(now.map(idOf), stuckAs(code));
     return false;
   }, [end, mark, read, write]);
 

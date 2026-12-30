@@ -201,6 +201,62 @@ export interface Decided {
   lookup?: LookupOutcome;
 }
 
+type Db = Awaited<ReturnType<SuggestionsDeps['db']>>;
+type SuggestionRow = Awaited<ReturnType<typeof loadSuggestion>>;
+type Looked = Awaited<ReturnType<typeof detailsFor>>;
+
+/** The name and details an approval saves: what the owner changed, else what was suggested. */
+async function approval(deps: SuggestionsDeps, db: Db, item: SuggestionRow, input: ApprovalInput) {
+  let game = item.gameName;
+  if (input.game !== undefined) {
+    const g = validateGame(input.game);
+    if (!g.ok) throw new ApiError(400, g.error);
+    game = g.game;
+  }
+  const dup = await listedAs(db, game, item.id);
+  if (dup) throw alreadyListed(dup, 'list');
+  const given =
+    input.details === undefined ? undefined : input.details === null ? null : ok(previewedDetails(input.details));
+  return { game, saved: await detailsFor(deps, game, given) };
+}
+
+/** A decision to write: the suggestion, and for an approval the game it becomes. */
+interface Decision {
+  item: SuggestionRow;
+  status: 'approved' | 'denied';
+  added: { gameId: string; name: string; saved: Looked; art: Awaited<ReturnType<typeof pickArt>> | null } | null;
+  at: number;
+}
+
+/** The suggestion as decided, or null if another decision got there first. */
+function record(db: Db, { item, status, added, at }: Decision) {
+  return db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(suggestions)
+      .set({ status, decidedAt: at })
+      .where(and(eq(suggestions.id, item.id), inArray(suggestions.status, [...DECIDABLE])))
+      .returning();
+    if (!updated) return null;
+    if (!added) return updated;
+    const { gameId, name, saved, art } = added;
+    // The suggestion keeps its own id (the emailed links name it); the game has its own.
+    await tx.insert(games).values(
+      gameFrom({
+        id: gameId,
+        name,
+        source: item.source,
+        suggestedBy: item.source === 'friend' ? item.name : null,
+        details: saved.details,
+        at,
+        art,
+      }),
+    );
+    await saveInfo(tx, name, saved, at);
+    const [linked] = await tx.update(suggestions).set({ gameId }).where(eq(suggestions.id, item.id)).returning();
+    return linked;
+  });
+}
+
 /**
  * Approves or denies a suggestion. Already decided is a 409 with `extensions.status`. Approval
  * may rename (409 onto a listed name). One conditional UPDATE decides once.
@@ -220,20 +276,9 @@ export async function decideSuggestion(
     new ApiError(409, `${item.gameName} was already ${status}`, { code: 'ALREADY_DECIDED', status });
   if (!decidable(item.status)) throw already(item.status);
 
-  let game = item.gameName;
-  let saved: Awaited<ReturnType<typeof detailsFor>> | null = null;
-  if (input.decision === 'approve') {
-    if (input.game !== undefined) {
-      const g = validateGame(input.game);
-      if (!g.ok) throw new ApiError(400, g.error);
-      game = g.game;
-    }
-    const dup = await listedAs(db, game, item.id);
-    if (dup) throw alreadyListed(dup, 'list');
-    const given =
-      input.details === undefined ? undefined : input.details === null ? null : ok(previewedDetails(input.details));
-    saved = await detailsFor(deps, game, given);
-  }
+  const approved = input.decision === 'approve' ? await approval(deps, db, item, input) : null;
+  const game = approved?.game ?? item.gameName;
+  const saved = approved?.saved ?? null;
   // The game gets a readable id from its name, and its art file is named for it.
   const gameId = saved ? await mintGameId(db, game, item.id) : item.id;
   const picked = !saved
@@ -242,30 +287,14 @@ export async function decideSuggestion(
       ? await pickArt(deps, { gameId, bggId: saved.details?.bggId, name: game }, pick, deadline)
       : await mainArt(deps, { gameId, bggId: saved.details?.bggId, name: game }, mainDeadline);
 
-  const at = now();
-  const status = input.decision === 'approve' ? 'approved' : 'denied';
-  const decideInTransaction = () =>
-    db.transaction(async (tx) => {
-      const [updated] = await tx
-        .update(suggestions)
-        .set({ status, decidedAt: at })
-        .where(and(eq(suggestions.id, item.id), inArray(suggestions.status, [...DECIDABLE])))
-        .returning();
-      if (!updated) return null;
-      if (!saved) return updated;
-      // The suggestion keeps its own id (the emailed links name it); the game has its own.
-      await tx
-        .insert(games)
-        .values(
-          gameFrom(gameId, game, item.source, item.source === 'friend' ? item.name : null, saved.details, at, picked),
-        );
-      const info = saveInfo(tx, game, saved, at);
-      if (info) await info;
-      const [linked] = await tx.update(suggestions).set({ gameId }).where(eq(suggestions.id, item.id)).returning();
-      return linked;
-    });
+  const decision: Decision = {
+    item,
+    status: approved ? 'approved' : 'denied',
+    added: saved && { gameId, name: game, saved, art: picked },
+    at: now(),
+  };
   const decided = await writing(deps, db, picked, game, async () => {
-    const result = await decideInTransaction();
+    const result = await record(db, decision);
     if (!result) {
       const [current] = await db
         .select({ status: suggestions.status })
@@ -326,7 +355,11 @@ export async function addGame(deps: SuggestionsDeps, input: AddInput): Promise<D
       : await mainArt(deps, { gameId: id, bggId: saved.details?.bggId, name: game }, mainDeadline);
   await writing(deps, db, picked, game, () =>
     db.transaction(async (tx) => {
-      await tx.insert(games).values(gameFrom(id, game, 'owner', null, saved.details, at, picked));
+      await tx
+        .insert(games)
+        .values(
+          gameFrom({ id, name: game, source: 'owner', suggestedBy: null, details: saved.details, at, art: picked }),
+        );
       await tx.insert(suggestions).values(suggestion);
       const info = saveInfo(tx, game, saved, at);
       if (info) await info;

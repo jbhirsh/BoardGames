@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { MemoryRouter, useNavigate } from 'react-router';
+import { MemoryRouter, useNavigate, type NavigateFunction } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WinBanner from '../components/WinBanner';
 import { SAVED_LINE_MS } from '../components/PlaySavedLine';
@@ -242,7 +242,7 @@ describe('PlayLogProvider', () => {
 
   it('tries again when another page opens, as after signing in again', async () => {
     stubGraphql({ LogPlay: () => gqlError('owner sign-in required', 'FORBIDDEN', 403) });
-    let go: (to: string) => void = () => {};
+    let go!: NavigateFunction;
     const { result } = renderHook(
       () => {
         go = useNavigate();
@@ -253,7 +253,7 @@ describe('PlayLogProvider', () => {
     act(() => result.current.log(play('a')));
     await waitForHook(() => expect(result.current.status('a')).toBe('signin'));
     const spy = stubGraphql(ok);
-    act(() => go('/sign-in'));
+    act(() => void go('/sign-in'));
     await waitForHook(() => expect(result.current.status('a')).toBe('saved'));
     expect(operations(spy)).toHaveLength(1);
   });

@@ -21,7 +21,7 @@ export async function loadPlays(signal?: AbortSignal): Promise<Result<ShownPlay[
       playedOn,
       createdAt,
       ...(chapter ? { chapter } : {}),
-      ...(houseRules?.length ? { houseRules } : {}),
+      ...(houseRules.length ? { houseRules } : {}),
       players: players.map(({ name, score, won }) => ({ name, score: score ?? null, won })),
     })),
   };

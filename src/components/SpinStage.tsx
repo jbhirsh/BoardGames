@@ -1,3 +1,4 @@
+import { present } from '../../shared/must';
 import { useRef, useState } from 'react';
 import { unlockSound } from '../client/tableSound';
 import type { Game } from '../data/types';
@@ -41,11 +42,11 @@ export default function SpinStage({
   const waiting = play.way === 'slot' && !started;
   const spin = () => {
     if (sound) unlockSound();
-    wheelRef.current!.spin();
+    present(wheelRef.current).spin();
   };
   const stop = () => {
     setStopped(true);
-    (play.way === 'slot' ? wheelRef : spotlightRef).current!.stop();
+    present((play.way === 'slot' ? wheelRef : spotlightRef).current).stop();
   };
   return (
     <FortuneHand
@@ -68,7 +69,7 @@ export default function SpinStage({
             }}
             sound={sound}
             onStart={() => setStarted(true)}
-            onLand={(cover, instant) => onLand(winnerRef.current!, cover, instant)}
+            onLand={(cover, instant) => onLand(present(winnerRef.current), cover, instant)}
             className="[--row:clamp(54px,calc((100dvh-var(--rest)-34px)/5.6),78px)]"
           />
         ) : (

@@ -640,27 +640,36 @@ const enter = (word: string) => {
 const settled = () => act(async () => {});
 
 describe('WordChecker: what each verdict shows', () => {
-  it.each([
-    ['valid from the list', new Set(['hello']), 'hello', 'reject', 'Valid word', '✓', 'bg-ok-tint/12'],
-    ['invalid', null, 'hello', 'missing', 'Not a valid word', '✗', 'bg-bad-tint/10'],
-    ['unlisted', new Set(['other']), 'hello', 'reject', 'Not in our word list', '?', 'bg-info-bg'],
-    ['unchecked', null, 'hello', 'reject', "Couldn't check right now", '?', 'bg-gray-tint/12'],
-  ] as const)(
-    'marks a word %s with its own icon and colours',
-    async (_name, list, word, dictionary, text, icon, tint) => {
-      vi.mocked(loadWordList).mockResolvedValue(list);
-      const fetchSpy = vi.spyOn(globalThis, 'fetch');
-      if (dictionary === 'reject') fetchSpy.mockRejectedValue(new Error('offline'));
-      else fetchSpy.mockResolvedValue(notFound());
-      renderChecker();
-      enter(word);
-      const label = await screen.findByText(text);
-      await settled();
-      const badge = label.parentElement!;
-      expect(badge.querySelector('[aria-hidden="true"]')!.textContent).toBe(icon);
-      expect(badge).toHaveClass(tint);
-    },
-  );
+  it.each(
+    (
+      [
+        ['valid from the list', new Set(['hello']), 'hello', 'reject', 'Valid word', '✓', 'bg-ok-tint/12'],
+        ['invalid', null, 'hello', 'missing', 'Not a valid word', '✗', 'bg-bad-tint/10'],
+        ['unlisted', new Set(['other']), 'hello', 'reject', 'Not in our word list', '?', 'bg-info-bg'],
+        ['unchecked', null, 'hello', 'reject', "Couldn't check right now", '?', 'bg-gray-tint/12'],
+      ] as const
+    ).map(([name, list, word, dictionary, text, icon, tint]) => ({
+      name,
+      list,
+      word,
+      dictionary,
+      text,
+      icon,
+      tint,
+    })),
+  )('marks a word $name with its own icon and colours', async ({ list, word, dictionary, text, icon, tint }) => {
+    vi.mocked(loadWordList).mockResolvedValue(list);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    if (dictionary === 'reject') fetchSpy.mockRejectedValue(new Error('offline'));
+    else fetchSpy.mockResolvedValue(notFound());
+    renderChecker();
+    enter(word);
+    const label = await screen.findByText(text);
+    await settled();
+    const badge = label.parentElement!;
+    expect(badge.querySelector('[aria-hidden="true"]')!.textContent).toBe(icon);
+    expect(badge).toHaveClass(tint);
+  });
 
   it("numbers a sense's first two definitions, and shows no third", async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(found('hello', 'One', 'Two', 'Three'));

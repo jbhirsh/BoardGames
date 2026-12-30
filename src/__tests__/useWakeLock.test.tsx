@@ -10,7 +10,10 @@ function fakeWakeLock() {
   const request = vi.fn(() => {
     const sentinel: FakeSentinel = Object.assign(new EventTarget(), {
       released: false,
-      release: vi.fn(() => Promise.resolve(drop(sentinel))),
+      release: vi.fn(() => {
+        drop(sentinel);
+        return Promise.resolve();
+      }),
     });
     sentinels.push(sentinel);
     return Promise.resolve(sentinel);

@@ -21,7 +21,7 @@ function askedFor(state: FilterState): string {
 export function whyLine(state: FilterState, games: number): string {
   const asked = askedFor(state);
   const of = games === 1 ? 'the only match' : `one of ${games} games`;
-  return asked ? `Fits ${asked}, ${of}` : of[0].toUpperCase() + of.slice(1);
+  return asked ? `Fits ${asked}, ${of}` : of.charAt(0).toUpperCase() + of.slice(1);
 }
 
 /** What was dealt, and from how many games. */

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CalculatorJson, SheetCategoryJson } from '../data/gameCards';
 import { boardStanding, boardTarget } from '../utils/generatedPads';
-import { specFromSheet } from '../data/pads';
+import { specFromSheet } from '../data/sheetPads';
 import { fieldPoints, padTotals } from '../utils/pad';
 
 // A stored sheet card's sums, as the one pad works them out.

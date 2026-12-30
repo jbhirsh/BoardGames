@@ -1,0 +1,240 @@
+// What the rules page (RulesPage.tsx) shows around its Rule Helper. That is the header, and what
+// stands in for a game or a rulebook it can't show.
+import { Link } from 'react-router';
+import type { ComponentProps, ReactNode } from 'react';
+import { pageArt } from '../data/deckIcons';
+import { difficultyOf } from '../utils/difficulty';
+import { findGame } from '../utils/subPages';
+import { rulebookPath, chatParts, chatScope, starterQuestions } from '../utils/rulebooks';
+import { citedPage, linkCitations, mentionedRulebooks } from '../utils/citations';
+import { RulesChatPanel } from './RulesChat';
+import { WORD_CHECKER_GAME } from '../data/wordChecker';
+import { cameFromPage } from '../utils/fromList';
+import { KINGDOM_SIZE, pickedIn, setsFor } from '../utils/kingdomCards';
+import type { usePageSetup } from '../hooks/usePageSetup';
+import type { RulesView } from './rulesView';
+import { FactPills, KeywordsLine } from './HeaderFacts';
+import DifficultyMeta from './DifficultyMeta';
+import { ClockIcon, DiceIcon } from './TimerIcons';
+import { RuleHelperToggle } from './RuleHelper';
+import RulesHelper from './RulesHelper';
+import RulebookTabs from './RulebookTabs';
+import RulePieces from './RulePieces';
+import KingdomSheet from './KingdomSheet';
+import PageHeader from './PageHeader';
+import { headerActionsClass, headerButtonClass, headerButtonLiveClass } from './sharedClasses';
+import { must, present } from '../../shared/must.ts';
+
+type Game = NonNullable<ReturnType<typeof findGame>>;
+type Book = ReturnType<typeof import('../utils/rulebooks').rulebooks>[number];
+
+/** Tutorial, tools, AI assistant. Two sit side by side, three or more centered in two columns. */
+export function HeaderActions({
+  game,
+  view,
+  pathname,
+  wordCheckerOpen,
+  onWordChecker,
+  onHelper,
+}: {
+  game: Game;
+  view: RulesView;
+  pathname: string;
+  wordCheckerOpen: boolean;
+  onWordChecker: () => void;
+  onHelper: () => void;
+}) {
+  const { pickable, setupHere, timerPath, firstPath, hasHelper, helperOpen, headerButtonCount } = view;
+  return (
+    <div className={`${headerActionsClass(headerButtonCount)}`}>
+      {/* With a setup card, Pick a player is under its steps; only games without keep it here. */}
+      {pickable && !setupHere && (
+        <Link className={`${headerButtonClass} ${headerButtonLiveClass}`} to={firstPath} state={cameFromPage(pathname)}>
+          <DiceIcon /> Pick a player
+        </Link>
+      )}
+      {timerPath && (
+        <Link className={`${headerButtonClass} ${headerButtonLiveClass}`} to={timerPath} state={cameFromPage(pathname)}>
+          <ClockIcon /> Start the timer
+        </Link>
+      )}
+      {game.slug === WORD_CHECKER_GAME && (
+        <button
+          className={`${headerButtonClass} ${headerButtonLiveClass}`}
+          onClick={onWordChecker}
+          aria-expanded={wordCheckerOpen}
+        >
+          {wordCheckerOpen ? 'Close Word Checker' : 'Word Checker'}
+        </button>
+      )}
+      {hasHelper && <RuleHelperToggle open={helperOpen} onClick={onHelper} />}
+    </div>
+  );
+}
+
+export function RulesHeader({
+  game,
+  book,
+  view,
+  deckGame,
+  controls,
+  actions,
+}: {
+  game: Game;
+  book: Book;
+  view: RulesView;
+  deckGame: NonNullable<Game['subgames']>[number] | undefined;
+  controls: ReactNode;
+  actions: ReactNode;
+}) {
+  const { aloneBook, sub, hasHelper } = view;
+  // The header's facts are the game's, or those of the game inside it the page is turned to.
+  const facts = sub ?? game;
+  return (
+    <PageHeader
+      title={deckGame ? deckGame.name : aloneBook ? book.name : game.name}
+      desc={book.short}
+      art={deckGame ? { name: deckGame.name, img: pageArt(game, deckGame) } : game}
+      tight={hasHelper}
+      pills={
+        <FactPills
+          players={facts.players}
+          dur={facts.dur}
+          difficulty={<DifficultyMeta item={sub && difficultyOf(sub) !== null ? sub : game} bars labelled />}
+        />
+      }
+      keywords={<KeywordsLine kw={sub?.kw ?? game.kw} />}
+      controls={controls}
+    >
+      {actions}
+    </PageHeader>
+  );
+}
+
+/** The Kingdom pop-up, opened from a setup step, which it ticks once ten cards are chosen. */
+export function KingdomStep({
+  expansion,
+  step,
+  setup,
+  picked,
+  onChange,
+  onClose,
+}: {
+  expansion: boolean;
+  step: string;
+  setup: ReturnType<typeof usePageSetup>['setup'];
+  picked: string[];
+  onChange: (picked: string[]) => void;
+  onClose: () => void;
+}) {
+  return (
+    <KingdomSheet
+      expansion={expansion}
+      picked={picked}
+      onChange={onChange}
+      onClose={() => {
+        onClose();
+        // Ten cards chosen: the step it was opened from is done.
+        if (!present(setup).ticked.has(step) && pickedIn(picked, setsFor(expansion)) === KINGDOM_SIZE)
+          present(setup).tick(step);
+      }}
+    />
+  );
+}
+
+/** The page's chat, its answers' links resolved against the rulebook each was asked on. */
+export function RulesChatSide({
+  game,
+  book,
+  books,
+  arrival,
+  failed,
+  saved,
+  onCite,
+  onAnswer,
+}: {
+  game: Game;
+  book: Book;
+  books: readonly Book[];
+  arrival: object | undefined;
+  failed: boolean;
+  saved: boolean | 'asking';
+  onCite: (href: string, quote: string) => boolean;
+  onAnswer: (answer: string, askedOn: Book) => void;
+}) {
+  // The asked-on rulebook (its part, '' for the game's own), which an answer's links resolve against.
+  const askedOn = (tab: string | undefined) => must(books.find((b) => (b.part ?? '') === tab));
+  return (
+    <RulesChatPanel
+      slug={game.slug}
+      gameName={book.kind === undefined ? game.name : book.label}
+      parts={chatParts(game, book)}
+      scope={chatScope(game, book)}
+      tab={book.part ?? ''}
+      linksFor={(answer, tab) =>
+        mentionedRulebooks(answer, game, askedOn(tab)).map((b) => ({
+          label: b.label,
+          to: rulebookPath(game.slug, b.part),
+          state: arrival,
+        }))
+      }
+      citeLinks={(answer, tab) => linkCitations(answer, game, askedOn(tab))}
+      isCitation={(href) => citedPage(href, game) !== null}
+      onCite={failed ? undefined : onCite}
+      onAnswer={(answer, tab) => onAnswer(answer, askedOn(tab))}
+      starters={starterQuestions(game, book)}
+      rulebookFailed={failed}
+      rulebookSaved={saved}
+    />
+  );
+}
+
+/** The Rule Helper card, with the owner's campaign tab while she may have one. */
+export function HelperCard({
+  view,
+  admin,
+  queued,
+  onQueued,
+  part,
+  ...props
+}: {
+  view: RulesView;
+  admin: boolean;
+  queued: readonly string[];
+  onQueued: (id: string) => void;
+  part: string | undefined;
+} & Pick<
+  ComponentProps<typeof RulesHelper>,
+  'game' | 'book' | 'group' | 'arrival' | 'cards' | 'deck' | 'picks' | 'failed' | 'onKingdom'
+>) {
+  const { noPoints, calculatorNote, scorePath, gameEnd, campaign, setupHere, tutorial, firstPath } = view;
+  return (
+    <RulePieces slug={props.game.slug} part={part}>
+      <RulesHelper
+        {...props}
+        part={part}
+        setupHere={setupHere}
+        end={{ noPoints, calculatorNote, scorePath, gameEnd }}
+        campaign={campaign ? (admin ? 'ready' : 'loading') : null}
+        campaignPlays={{ queued, onQueued }}
+        tutorial={tutorial}
+        firstPath={firstPath}
+      />
+    </RulePieces>
+  );
+}
+
+/** A tab a rulebook, where there are several. */
+export function BookTabs({
+  game,
+  books,
+  current,
+  arrival,
+}: {
+  game: Game;
+  books: Book[];
+  current: string;
+  arrival: ComponentProps<typeof RulebookTabs>['arrival'];
+}) {
+  return books.length > 1 && <RulebookTabs slug={game.slug} books={books} current={current} arrival={arrival} />;
+}

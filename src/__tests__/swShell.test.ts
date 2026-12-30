@@ -256,12 +256,8 @@ describe('an update', () => {
     // A saves the first rulebook and tells B, which heals (sw.ts: tellNewer, then B's message handler).
     const told: string[] = [];
     const saving = saver(
-      A,
-      storage(fake),
-      () => Promise.resolve(new Response('%PDF')),
-      files,
-      ORIGIN,
-      (path) => told.push(path),
+      { build: A, caches: storage(fake), fetcher: () => Promise.resolve(new Response('%PDF')), files, origin: ORIGIN },
+      { saved: (path) => told.push(path) },
     );
     expect(await saving.save('/rules/azul.pdf')).toBe('saved');
     expect(told).toEqual(['/rules/azul.pdf']);
@@ -587,14 +583,13 @@ describe('the worker’s answers about files, in the details', () => {
   it('marks a rulebook with an empty hash when there is no answer to take one from', async () => {
     const fake = new FakeCaches();
     online(fake, A);
-    await saveRulebook(
-      '/rules/new.pdf',
-      A,
-      storage(fake),
-      () => Promise.resolve(new Response('%PDF')),
-      () => Promise.resolve(null),
-      ORIGIN,
-    );
+    await saveRulebook('/rules/new.pdf', {
+      build: A,
+      caches: storage(fake),
+      fetcher: () => Promise.resolve(new Response('%PDF')),
+      files: () => Promise.resolve(null),
+      origin: ORIGIN,
+    });
     expect((await (await fake.open(RULEBOOKS)).match('/rules/new.pdf'))!.headers.get(RULEBOOK_VERSION)).toBe('');
   });
 
@@ -606,7 +601,7 @@ describe('the worker’s answers about files, in the details', () => {
       const replies: SaveReply[] = [];
       return {
         replies,
-        saving: saver(A, storage(fake), fetcher, source, ORIGIN),
+        saving: saver({ build: A, caches: storage(fake), fetcher, files: source, origin: ORIGIN }),
         reply: (r: SaveReply) => void replies.push(r),
       };
     };
@@ -631,13 +626,14 @@ describe('the worker’s answers about files, in the details', () => {
       const told: string[] = [];
       const failing = (error: unknown) =>
         saver(
-          A,
-          storage(fake),
-          () => rejectWith(error),
-          () => Promise.resolve(FILES),
-          ORIGIN,
-          undefined,
-          (path) => told.push(path),
+          {
+            build: A,
+            caches: storage(fake),
+            fetcher: () => rejectWith(error),
+            files: () => Promise.resolve(FILES),
+            origin: ORIGIN,
+          },
+          { failed: (path) => told.push(path) },
         );
       expect(await failing(new TypeError('network')).save('/rules/catan.pdf')).toBe('failed');
       expect(told).toEqual(['/rules/catan.pdf']);
@@ -696,13 +692,13 @@ describe('a rulebook saved before the files moved to storage', () => {
     await fake.saveRulebook(OLD, 'azul1');
     const replies: SaveReply[] = [];
     const fetched: string[] = [];
-    const saving = saver(
-      A,
-      storage(fake),
-      (url) => Promise.resolve((fetched.push(url), new Response('%PDF'))),
-      () => Promise.resolve(stored),
-      ORIGIN,
-    );
+    const saving = saver({
+      build: A,
+      caches: storage(fake),
+      fetcher: (url) => Promise.resolve((fetched.push(url), new Response('%PDF'))),
+      files: () => Promise.resolve(stored),
+      origin: ORIGIN,
+    });
     await saving.answer({ type: SAVE_MESSAGE, path: NEW, save: true }, (r) => replies.push(r));
     expect(replies).toEqual([{ path: NEW, state: 'saved' }]);
     expect(fetched).toEqual([]);
@@ -715,14 +711,13 @@ describe('a rulebook saved before the files moved to storage', () => {
     )!;
     const fake = new FakeCaches();
     online(fake, A);
-    await saveRulebook(
-      `${STORE}/rules/catan.pdf`,
-      A,
-      storage(fake),
-      () => Promise.resolve(new Response('%PDF-c')),
-      () => Promise.resolve(stored),
-      ORIGIN,
-    );
+    await saveRulebook(`${STORE}/rules/catan.pdf`, {
+      build: A,
+      caches: storage(fake),
+      fetcher: () => Promise.resolve(new Response('%PDF-c')),
+      files: () => Promise.resolve(stored),
+      origin: ORIGIN,
+    });
     const copy = (await (await fake.open(RULEBOOKS)).match(`${STORE}/rules/catan.pdf`))!;
     expect(copy.headers.get(RULEBOOK_VERSION)).toBe('catan9');
   });
@@ -747,7 +742,7 @@ describe('saveRulebook', () => {
     const { fetcher } = serving(fake, {
       '/rules/catan.pdf': new Response('%PDF-catan', { headers: { 'Content-Type': 'application/pdf' } }),
     });
-    await saveRulebook('/rules/catan.pdf', A, storage(fake), fetcher, files, ORIGIN);
+    await saveRulebook('/rules/catan.pdf', { build: A, caches: storage(fake), fetcher, files, origin: ORIGIN });
     const copy = (await (await fake.open(RULEBOOKS)).match('/rules/catan.pdf'))!;
     expect(await copy.text()).toBe('%PDF-catan');
     expect(copy.status).toBe(200);
@@ -760,7 +755,7 @@ describe('saveRulebook', () => {
     const fake = new FakeCaches();
     const { fetched, fetcher } = serving(fake, {});
     await fake.saveRulebook('/rules/azul.pdf');
-    await saveRulebook('/rules/azul.pdf', A, storage(fake), fetcher, files, ORIGIN);
+    await saveRulebook('/rules/azul.pdf', { build: A, caches: storage(fake), fetcher, files, origin: ORIGIN });
     expect(fetched).toEqual([]);
     expect(await readerSaved(A, storage(fake))).toBe(true);
   });
@@ -771,12 +766,12 @@ describe('saveRulebook', () => {
       '/rules/catan.pdf': new Response('gone', { status: 404 }),
       '/rules/azul.pdf': new Response('%PDF', { status: 206 }),
     });
-    await expect(saveRulebook('/rules/catan.pdf', A, storage(fake), fetcher, files, ORIGIN)).rejects.toThrow(
-      '/rules/catan.pdf: 404',
-    );
-    await expect(saveRulebook('/rules/azul.pdf', A, storage(fake), fetcher, files, ORIGIN)).rejects.toThrow(
-      '/rules/azul.pdf: 206',
-    );
+    await expect(
+      saveRulebook('/rules/catan.pdf', { build: A, caches: storage(fake), fetcher, files, origin: ORIGIN }),
+    ).rejects.toThrow('/rules/catan.pdf: 404');
+    await expect(
+      saveRulebook('/rules/azul.pdf', { build: A, caches: storage(fake), fetcher, files, origin: ORIGIN }),
+    ).rejects.toThrow('/rules/azul.pdf: 206');
     expect(fake.paths(RULEBOOKS)).toEqual([]);
     expect(await readerSaved(A, storage(fake))).toBe(false);
   });
@@ -785,13 +780,15 @@ describe('saveRulebook', () => {
     const fake = new FakeCaches();
     const { fetcher } = serving(fake, { '/rules/catan.pdf': new Response('%PDF') });
     offline(fake);
-    await expect(saveRulebook('/rules/catan.pdf', A, storage(fake), fetcher, files, ORIGIN)).rejects.toThrow();
+    await expect(
+      saveRulebook('/rules/catan.pdf', { build: A, caches: storage(fake), fetcher, files, origin: ORIGIN }),
+    ).rejects.toThrow();
   });
 
   it('marks a rulebook the answer has no hash for with an empty one', async () => {
     const fake = new FakeCaches();
     const { fetcher } = serving(fake, { '/rules/new.pdf': new Response('%PDF') });
-    await saveRulebook('/rules/new.pdf', A, storage(fake), fetcher, files, ORIGIN);
+    await saveRulebook('/rules/new.pdf', { build: A, caches: storage(fake), fetcher, files, origin: ORIGIN });
     expect((await (await fake.open(RULEBOOKS)).match('/rules/new.pdf'))!.headers.get(RULEBOOK_VERSION)).toBe('');
     // The answer names no hash for it, so the update leaves it.
     await activate(A, storage(fake), FILES);
@@ -809,7 +806,7 @@ describe('saveRulebook', () => {
       hash = 'new';
       return Promise.resolve(new Response('%PDF-old'));
     };
-    await saveRulebook('/rules/azul.pdf', A, storage(fake), fetcher, named, ORIGIN, async () => {});
+    await saveRulebook('/rules/azul.pdf', { build: A, caches: storage(fake), fetcher, files: named, origin: ORIGIN });
     const copy = await (await fake.open(RULEBOOKS)).match('/rules/azul.pdf');
     expect(copy?.headers.get(RULEBOOK_VERSION)).toBe('old');
   });
@@ -834,7 +831,14 @@ describe('saver', () => {
     const reply = (r: SaveReply) => {
       replies.push(r);
     };
-    return { fake, fetched, release, replies, reply, saving: saver(A, storage(fake), fetcher, files, ORIGIN) };
+    return {
+      fake,
+      fetched,
+      release,
+      replies,
+      reply,
+      saving: saver({ build: A, caches: storage(fake), fetcher, files, origin: ORIGIN }),
+    };
   }
   const ask = (path: string, save: boolean) => ({ type: SAVE_MESSAGE, path, save });
   const states = (replies: SaveReply[]) => replies.map((r) => `${r.path} ${r.state}`);
@@ -946,12 +950,14 @@ describe('saver', () => {
     const told: string[] = [];
     let ok = true;
     const saving = saver(
-      A,
-      storage(fake),
-      () => Promise.resolve(new Response('%PDF', { status: ok ? 200 : 500 })),
-      files,
-      ORIGIN,
-      (path) => told.push(path),
+      {
+        build: A,
+        caches: storage(fake),
+        fetcher: () => Promise.resolve(new Response('%PDF', { status: ok ? 200 : 500 })),
+        files,
+        origin: ORIGIN,
+      },
+      { saved: (path) => told.push(path) },
     );
     const replies: SaveReply[] = [];
     await Promise.all([

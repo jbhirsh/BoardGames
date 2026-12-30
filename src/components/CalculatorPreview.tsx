@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createMemoryStorage } from '../client/safeStorage';
 import { teamRulesOf, type PlayableCalculator } from '../data/gameCards';
-import { specFromScoreboard } from '../data/pads';
+import { specFromScoreboard } from '../data/sheetPads';
 import { StorageContext } from '../context/storageContextValue';
 import CategoryPad from './CategoryPad';
 import HandsPad from './HandsPad';

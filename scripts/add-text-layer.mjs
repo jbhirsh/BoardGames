@@ -162,6 +162,46 @@ export function withIcons(lines, found = [], viewport) {
 
 const squash = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
+/** The word added after the `length` words matched from `at`, as wide as the last of them. */
+function placeAfter(line, at, length, text) {
+  const last = line.words[at + length - 1].bbox;
+  const bbox = { x0: last.x1, x1: last.x1 + (last.x1 - last.x0) };
+  line.words.splice(at + length, 0, { text, padded: true, confidence: 100, bbox });
+}
+
+/** A heading added as a line of its own above `line`, over the word at `first`. */
+function placeHeading(lines, line, first, text) {
+  const height = line.baseline.y0 - line.bbox.y0;
+  // A heading already above this line moves up, keeping two
+  // headings in order.
+  const above = lines[lines.indexOf(line) - 1];
+  if (above?.inserted) {
+    for (const b of [above.bbox, above.baseline]) {
+      b.y0 -= height * 1.3;
+      b.y1 -= height * 1.3;
+    }
+  }
+  const y1 = line.bbox.y0 - height * 0.3;
+  const bbox = { x0: first.x0, y0: y1 - height, x1: first.x0 + (line.bbox.x1 - line.bbox.x0) / 4, y1 };
+  const word = { text, padded: true, confidence: 100, bbox: { x0: bbox.x0, x1: bbox.x1 } };
+  const heading = { bbox, baseline: { x0: bbox.x0, y0: y1, x1: bbox.x1, y1 }, words: [word], inserted: true };
+  lines.splice(lines.indexOf(line), 0, heading);
+}
+
+/** Whether `fix` found its anchor in a line, where it is then placed. */
+function place(lines, fix) {
+  const anchor = (fix.after ?? fix.before).split(/\s+/).map(squash);
+  for (const line of lines) {
+    const have = line.words.map((w) => squash(w.text));
+    const at = have.findIndex((_, i) => anchor.every((a, k) => have[i + k] === a));
+    if (at < 0) continue;
+    if (fix.after !== undefined) placeAfter(line, at, anchor.length, fix.text);
+    else placeHeading(lines, line, line.words[at].bbox, fix.text);
+    return true;
+  }
+  return false;
+}
+
 /**
  * Adds words OCR missed, placed
  * `{ after: 'place the game 6 lord', text: 'VOLDEMORT' }`. Headings use
@@ -169,47 +209,7 @@ const squash = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
  * line; unmatched ones are returned. Changes `lines`.
  */
 export function withFixes(lines, fixes = []) {
-  const unplaced = [];
-  for (const fix of fixes) {
-    const anchor = (fix.after ?? fix.before).split(/\s+/).map(squash);
-    let placed = false;
-    for (const line of lines) {
-      const have = line.words.map((w) => squash(w.text));
-      const at = have.findIndex((_, i) => anchor.every((a, k) => have[i + k] === a));
-      if (at < 0) continue;
-      const first = line.words[at].bbox;
-      if (fix.after !== undefined) {
-        const last = line.words[at + anchor.length - 1].bbox;
-        const word = {
-          text: fix.text,
-          padded: true,
-          confidence: 100,
-          bbox: { x0: last.x1, x1: last.x1 + (last.x1 - last.x0) },
-        };
-        line.words.splice(at + anchor.length, 0, word);
-      } else {
-        const height = line.baseline.y0 - line.bbox.y0;
-        // A heading already above this line moves up, keeping two
-        // headings in order.
-        const above = lines[lines.indexOf(line) - 1];
-        if (above?.inserted) {
-          for (const b of [above.bbox, above.baseline]) {
-            b.y0 -= height * 1.3;
-            b.y1 -= height * 1.3;
-          }
-        }
-        const y1 = line.bbox.y0 - height * 0.3;
-        const bbox = { x0: first.x0, y0: y1 - height, x1: first.x0 + (line.bbox.x1 - line.bbox.x0) / 4, y1 };
-        const word = { text: fix.text, padded: true, confidence: 100, bbox: { x0: bbox.x0, x1: bbox.x1 } };
-        const heading = { bbox, baseline: { x0: bbox.x0, y0: y1, x1: bbox.x1, y1 }, words: [word], inserted: true };
-        lines.splice(lines.indexOf(line), 0, heading);
-      }
-      placed = true;
-      break;
-    }
-    if (!placed) unplaced.push(fix);
-  }
-  return unplaced;
+  return fixes.filter((fix) => !place(lines, fix));
 }
 
 /** A line read in a strip, moved back to where it is on the page. */
@@ -277,11 +277,112 @@ export function baselineAt(line, x) {
   return x1 === x0 ? y0 : y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
 }
 
+/** The lines of one page as drawn, read whole or in the columns it has. */
+async function pageLines({ worker, doc, file }, page, viewport, cuts) {
+  const full = await renderPage(page.source, viewport, doc.canvasFactory);
+  const read = async (image) => {
+    const { data } = await worker.recognize(image, {}, { blocks: true });
+    return data.blocks.flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
+  };
+  let lines = cuts?.length ? [] : await read(full.png);
+  if (!cuts) {
+    cuts = gutters(lines, viewport.width);
+    if (cuts.length > 0) {
+      lines = [];
+      console.log(`${file}: page ${page.number} read in columns, cut at ${cuts.join(', ')}`);
+    }
+  }
+  if (cuts.length === 0) return lines;
+  for (const [x0, x1] of strips(viewport.width, cuts)) {
+    const image = strip(doc.canvasFactory, full.canvas, x0, x1);
+    for (const line of await read(image)) lines.push(shifted(line, x0));
+  }
+  return lines;
+}
+
+/** Whether a word was read well enough to write, given its line's confidence. */
+const trusted = (line, word, text) =>
+  word.confidence >= MIN_CONFIDENCE &&
+  /[\p{L}\p{N}]/u.test(text) &&
+  !(line.confidence < LINE_CONFIDENCE && word.confidence < SURE);
+
+/** The operators writing one word where it is printed, or none when it has no size there. */
+function wordOps({ font, key, toPdf }, line, word, text) {
+  const lineHeight = baselineAt(line, line.bbox.x0) - line.bbox.y0;
+  const { x0, x1 } = word.bbox;
+  // The baseline's ends and line height, in PDF space; rotated pages
+  // aren't along x and y.
+  const [sx, sy] = toPdf(x0, baselineAt(line, x0));
+  const [ex, ey] = toPdf(x1, baselineAt(line, x1));
+  const [tx, ty] = toPdf(x0, baselineAt(line, x0) - lineHeight);
+  const along = Math.hypot(ex - sx, ey - sy);
+  const up = Math.hypot(tx - sx, ty - sy);
+  if (along === 0 || up === 0) return [];
+  const size = up / CAP_HEIGHT;
+  // Stretch the text to the word's printed width, so a highlight over
+  // it lands on the word.
+  const stretch = along / font.widthOfTextAtSize(text, size);
+  return [
+    setFontAndSize(key, size),
+    setTextMatrix(((ex - sx) / along) * stretch, ((ey - sy) / along) * stretch, (tx - sx) / up, (ty - sy) / up, sx, sy),
+    showText(font.encodeText(text)),
+  ];
+}
+
+/** The operators writing every trusted word of `lines` invisibly, and how many words that is. */
+function textOps(writing, lines) {
+  const ops = [pushGraphicsState(), beginText(), setTextRenderingMode(TextRenderingMode.Invisible)];
+  let words = 0;
+  for (const line of lines) {
+    if (baselineAt(line, line.bbox.x0) - line.bbox.y0 <= 0) continue;
+    for (const word of line.words) {
+      // Hand-added words lack the scan's gaps, so carry spaces to avoid
+      // joining neighbors.
+      const spoken = encodable(writing.font, word.text.trim());
+      const text = word.padded ? ` ${spoken} ` : spoken;
+      if (!trusted(line, word, text)) continue;
+      const written = wordOps(writing, line, word, text);
+      if (written.length === 0) continue;
+      ops.push(...written);
+      words++;
+    }
+  }
+  ops.push(endText(), popGraphicsState());
+  return { ops, words };
+}
+
+/** Reads one page and writes its words into it; returns how many. */
+async function layPage(reading, page, { columns, icons, fixes }) {
+  const { worker, doc, file, font } = reading;
+  const { source, number } = page;
+  const base = source.getViewport({ scale: 1 });
+  const scale = Math.min(6, Math.max(MIN_SCALE, TARGET_PX / Math.max(base.width, base.height)));
+  // Scans can sit sideways or upside down (Cranium's folded sheets). Turn
+  // upright, so readers and word order match.
+  const turn = await uprightTurn(worker, source, scale, doc.canvasFactory);
+  if (turn !== 0) {
+    page.out.setRotation(degrees((source.rotate + turn) % 360));
+    console.log(`${file}: page ${number} turned ${turn} degrees to read upright`);
+  }
+  // The viewport the page is drawn with, page rotation included, also
+  // takes the image's pixels back to PDF points.
+  const viewport = source.getViewport({ scale, rotation: (source.rotate + turn) % 360 });
+  const toPdf = (x, y) => viewport.convertToPdfPoint(x, y);
+  const lines = await pageLines(reading, page, viewport, columns[number]);
+  withIcons(lines, icons[number], viewport);
+  for (const fix of withFixes(lines, fixes[number]))
+    console.log(`${file}: page ${number}: no line to put "${fix.text}" in`);
+  const key = page.out.node.newFontDictionary(font.name, font.ref);
+  const { ops, words } = textOps({ font, key, toPdf }, lines);
+  page.out.pushOperators(...ops);
+  return words;
+}
+
 /**
  * OCRs `file` with tesseract `worker` and writes invisible text into it,
  * unless it has text.
  */
-export async function addTextLayer(file, worker, rulesDir, columns = {}, icons = {}, fixes = {}) {
+export async function addTextLayer(file, worker, rulesDir, { columns = {}, icons = {}, fixes = {} } = {}) {
   const path = join(rulesDir, file);
   const bytes = await readFile(path);
   if (await hasText(bytes)) {
@@ -292,90 +393,12 @@ export async function addTextLayer(file, worker, rulesDir, columns = {}, icons =
   const doc = await open(bytes);
   const out = await PDFDocument.load(bytes);
   const font = await out.embedFont(StandardFonts.Helvetica);
+  const reading = { worker, doc, file, font };
   let total = 0;
 
   for (const [i, page] of out.getPages().entries()) {
     const source = await doc.getPage(i + 1);
-    const base = source.getViewport({ scale: 1 });
-    const scale = Math.min(6, Math.max(MIN_SCALE, TARGET_PX / Math.max(base.width, base.height)));
-    // Scans can sit sideways or upside down (Cranium's folded sheets). Turn
-    // upright, so readers and word order match.
-    const turn = await uprightTurn(worker, source, scale, doc.canvasFactory);
-    if (turn !== 0) {
-      page.setRotation(degrees((source.rotate + turn) % 360));
-      console.log(`${file}: page ${i + 1} turned ${turn} degrees to read upright`);
-    }
-    // The viewport the page is drawn with, page rotation included, also
-    // takes the image's pixels back to PDF points.
-    const viewport = source.getViewport({ scale, rotation: (source.rotate + turn) % 360 });
-    const toPdf = (x, y) => viewport.convertToPdfPoint(x, y);
-    const full = await renderPage(source, viewport, doc.canvasFactory);
-    const read = async (image) => {
-      const { data } = await worker.recognize(image, {}, { blocks: true });
-      return data.blocks.flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
-    };
-    let cuts = columns[i + 1];
-    let lines = cuts?.length ? [] : await read(full.png);
-    if (!cuts) {
-      cuts = gutters(lines, viewport.width);
-      if (cuts.length > 0) {
-        lines = [];
-        console.log(`${file}: page ${i + 1} read in columns, cut at ${cuts.join(', ')}`);
-      }
-    }
-    if (cuts.length > 0) {
-      for (const [x0, x1] of strips(viewport.width, cuts)) {
-        const image = strip(doc.canvasFactory, full.canvas, x0, x1);
-        for (const line of await read(image)) lines.push(shifted(line, x0));
-      }
-    }
-    withIcons(lines, icons[i + 1], viewport);
-    for (const fix of withFixes(lines, fixes[i + 1]))
-      console.log(`${file}: page ${i + 1}: no line to put "${fix.text}" in`);
-    const key = page.node.newFontDictionary(font.name, font.ref);
-    const ops = [pushGraphicsState(), beginText(), setTextRenderingMode(TextRenderingMode.Invisible)];
-    let words = 0;
-
-    for (const line of lines) {
-      const lineHeight = baselineAt(line, line.bbox.x0) - line.bbox.y0;
-      if (lineHeight <= 0) continue;
-      for (const word of line.words) {
-        // Hand-added words lack the scan's gaps, so carry spaces to avoid
-        // joining neighbors.
-        const spoken = encodable(font, word.text.trim());
-        const text = word.padded ? ` ${spoken} ` : spoken;
-        if (word.confidence < MIN_CONFIDENCE || !/[\p{L}\p{N}]/u.test(text)) continue;
-        if (line.confidence < LINE_CONFIDENCE && word.confidence < SURE) continue;
-        const { x0, x1 } = word.bbox;
-        // The baseline's ends and line height, in PDF space; rotated pages
-        // aren't along x and y.
-        const [sx, sy] = toPdf(x0, baselineAt(line, x0));
-        const [ex, ey] = toPdf(x1, baselineAt(line, x1));
-        const [tx, ty] = toPdf(x0, baselineAt(line, x0) - lineHeight);
-        const along = Math.hypot(ex - sx, ey - sy);
-        const up = Math.hypot(tx - sx, ty - sy);
-        if (along === 0 || up === 0) continue;
-        const size = up / CAP_HEIGHT;
-        // Stretch the text to the word's printed width, so a highlight over
-        // it lands on the word.
-        const stretch = along / font.widthOfTextAtSize(text, size);
-        ops.push(
-          setFontAndSize(key, size),
-          setTextMatrix(
-            ((ex - sx) / along) * stretch,
-            ((ey - sy) / along) * stretch,
-            (tx - sx) / up,
-            (ty - sy) / up,
-            sx,
-            sy,
-          ),
-          showText(font.encodeText(text)),
-        );
-        words++;
-      }
-    }
-    ops.push(endText(), popGraphicsState());
-    page.pushOperators(...ops);
+    const words = await layPage(reading, { out: page, source, number: i + 1 }, { columns, icons, fixes });
     total += words;
     console.log(`${file}: page ${i + 1}/${out.getPageCount()}, ${words} words`);
   }
@@ -392,7 +415,8 @@ export async function run(args, rulesDir, columns = {}, icons = {}, fixes = {}) 
   const files = args.length > 0 ? args : (await readdir(rulesDir)).filter((f) => f.endsWith('.pdf')).sort();
 
   const worker = await createWorker('eng');
-  for (const file of files) await addTextLayer(file, worker, rulesDir, columns[file], icons[file], fixes[file]);
+  for (const file of files)
+    await addTextLayer(file, worker, rulesDir, { columns: columns[file], icons: icons[file], fixes: fixes[file] });
   await worker.terminate();
 }
 
