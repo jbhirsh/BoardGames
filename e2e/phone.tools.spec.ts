@@ -321,6 +321,7 @@ test("the owner's box art picker fits a phone: covers in a strip to swipe, a squ
   await stubOperation(page, 'AddGame', () => ({ addGame: { lookup: null } }));
   await serveCovers(page);
   await page.goto('/?c=want');
+  await page.getByRole('button', { name: /^Open owner tools/ }).click();
   const form = page.getByRole('form', { name: 'Add a game' });
   await form.getByLabel('Game').fill('Faraway');
   await form.getByRole('button', { name: 'Look up' }).click();

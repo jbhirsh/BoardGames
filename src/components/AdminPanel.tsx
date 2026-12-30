@@ -247,7 +247,7 @@ function QueueRow({
 }
 
 /** The pending suggestions, each with what BoardGameGeek has for it and the same approve/deny choice the email offers. */
-function PendingQueue() {
+function PendingQueue({ onWaiting }: { onWaiting: (waiting: number) => void }) {
   const { reload } = useWishlistItems();
   const [queue, setQueue] = useState<Queue>({ kind: 'loading' });
   const [busy, setBusy] = useState<string | null>(null);
@@ -272,6 +272,9 @@ function PendingQueue() {
       });
     return () => controller.abort();
   }, []);
+
+  const waiting = queue.kind === 'ready' ? queue.items.length : 0;
+  useEffect(() => onWaiting(waiting), [onWaiting, waiting]);
 
   const decide = async (...[item, decision, choice]: Parameters<Decide>) => {
     if (busy) return;
@@ -547,14 +550,11 @@ function AddGameForm() {
 }
 
 /** Everything the signed-in owner can do that isn't tied to one card. */
-export default function AdminPanel() {
+export default function AdminPanel({ onWaiting }: { onWaiting: (waiting: number) => void }) {
   return (
-    <section
-      className="mb-7 rounded-panel border border-blue-tint/18 bg-blue-tint/4 px-6 py-5"
-      aria-label="Owner tools"
-    >
+    <section className="px-5 py-4" aria-label="Owner tools">
       <h3 className="mb-3 text-[22px] font-bold text-dark">Owner tools</h3>
-      <PendingQueue />
+      <PendingQueue onWaiting={onWaiting} />
       <AddGameForm />
     </section>
   );

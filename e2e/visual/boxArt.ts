@@ -33,6 +33,7 @@ async function openAddPicker(page: Page, covers: unknown): Promise<void> {
   } else await answer(page, 'BoxArtCovers', { boxArtCovers: covers });
   await serveCovers(page);
   await page.goto('/?c=want&v=grid');
+  await page.getByRole('button', { name: /^Open owner tools/ }).click();
   const form = page.getByRole('form', { name: 'Add a game' });
   await form.getByLabel('Game').fill('Faraway');
   await form.getByRole('button', { name: 'Look up' }).click();
