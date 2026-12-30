@@ -141,7 +141,7 @@ export interface HowtoLineCard extends Cited {
   counts: number[] | null;
   /** New players or Experienced, for lines the rulebook gives one; null for both. */
   level: 'new' | 'experienced' | null;
-  /** A turn line's round phase, as the rulebook names it; null otherwise. */
+  /** A turn line's round phase, as the rulebook names it, or a forgotten rule's topic; null otherwise. */
   phase: string | null;
 }
 

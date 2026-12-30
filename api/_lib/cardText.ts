@@ -29,3 +29,38 @@ export function textProblem(text: string, what: string, max: number): string | n
 
 /** The name the SDK gives its own timeout, which a request with no time left is also given. */
 export const TIMEOUT_ERROR = 'APIConnectionTimeoutError';
+
+/** Words a game spells out letter by letter (S-P-O-O-N), which keep their capitals. */
+const SPELLED_OUT = new Set(['SPOON', 'DONKEY']);
+/** A word in all capitals, but for a plural "s" after it. */
+const CAPITALS = /(?<!\p{L})\p{Lu}[\p{Lu}'’-]*\p{Lu}(?=s?(?!\p{L}))/gu;
+/** Shorter words may be short forms (VP, TV), so the prompt decides those. */
+const CAPITALS_FROM = 5;
+
+/** A word spelled out letter by letter ("S-P-O-O-N"), and a Roman numeral. */
+const LETTERS = /^\p{Lu}(?:[-–]\p{Lu})+$/u;
+const ROMAN = /^M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$/;
+
+/** `text` with each long word in capitals written normally ("HOGWARTS" to "Hogwarts"). Roman numerals stay. */
+const lowered = (text: string): string =>
+  text.replace(CAPITALS, (word) =>
+    word.replace(/\P{L}/gu, '').length < CAPITALS_FROM ||
+    ROMAN.test(word) ||
+    LETTERS.test(word) ||
+    SPELLED_OUT.has(word)
+      ? word
+      : word[0] + word.slice(1).toLowerCase(),
+  );
+
+/** Every text in a drafted answer in normal capitals, its quoted sources left as the rulebook has them. */
+export function normalCapitals<T>(value: T): T {
+  if (typeof value === 'string') return lowered(value) as T;
+  if (Array.isArray(value)) return (value as unknown[]).map(normalCapitals) as T;
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).map(([key, v]) => [
+      key,
+      key === 'sources' ? v : normalCapitals(v),
+    ]),
+  ) as T;
+}
