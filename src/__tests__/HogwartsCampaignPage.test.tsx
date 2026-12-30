@@ -26,7 +26,7 @@ const { violations, passes, incomplete, inapplicable } = await axe(document.crea
 });
 const RULES = shares(
   [violations, passes, incomplete, inapplicable].flat().map((rule) => rule.id),
-  4,
+  8,
 );
 
 // The owner's Hogwarts Battle campaign: its record and castle, and the sheet that logs an attempt.
@@ -378,17 +378,8 @@ describe('the campaign page', () => {
   });
 
   // A share of the rules each: axe takes a while over the castle, and over the sheet's fields.
+  // The sheet's scans come first, as a file's first scan of a whole page runs far slower.
   const ruleShare = (values: string[]) => ({ runOnly: { type: 'rule' as const, values } });
-
-  it.each(RULES)(
-    'has no axe violations (rules, part %i)',
-    async (_part, rules) => {
-      const { container } = await show();
-      vi.useRealTimers();
-      expect(await axe(container, ruleShare(rules))).toHaveNoViolations();
-    },
-    30_000,
-  );
 
   it.each(RULES)(
     'has no axe violations in its sheet (rules, part %i)',
@@ -397,6 +388,16 @@ describe('the campaign page', () => {
       vi.useRealTimers();
       openSheet();
       expect(await axe(dialog()!, ruleShare(rules))).toHaveNoViolations();
+    },
+    30_000,
+  );
+
+  it.each(RULES)(
+    'has no axe violations (rules, part %i)',
+    async (_part, rules) => {
+      const { container } = await show();
+      vi.useRealTimers();
+      expect(await axe(container, ruleShare(rules))).toHaveNoViolations();
     },
     30_000,
   );
