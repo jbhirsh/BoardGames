@@ -42,7 +42,7 @@ export default function VoteNotices({
         vote && (
           <div className="fixed inset-x-gutter top-[calc(env(safe-area-inset-top,0px)+8px)] z-1100 mx-auto max-w-120 rounded-control shadow-(--shadow-md)">
             {vote}
-            <SheetClose label="Dismiss" onClick={onDismiss!} className="absolute top-2 right-2" />
+            <SheetClose label="Dismiss" onClick={() => onDismiss?.()} className="absolute top-2 right-2" />
           </div>
         )
       ) : (

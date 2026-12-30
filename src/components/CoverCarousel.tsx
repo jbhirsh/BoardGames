@@ -18,6 +18,7 @@ import { focusTarget } from '../client/focus';
 import { atOnce } from './glide';
 import { ownCovers, wantCovers, SECONDS_PER_COVER, STILL_COUNT, type HeroCover } from '../utils/heroCovers';
 import { PauseIcon, PlayIcon } from './Icons';
+import { must, present } from '../../shared/must.ts';
 
 // On-screen covers load with the page; others after settle, as lazy
 // clipped ones flash blank. data-warm marks all requested (screenshot
@@ -41,7 +42,7 @@ interface Press {
  */
 function jumpTo(anchor: string) {
   const target = document.getElementById(anchor);
-  const landing = target ?? document.getElementById('collection')!;
+  const landing = target ?? present(document.getElementById('collection'));
   landing.scrollIntoView({ block: 'start' });
   focusTarget(landing, target ? 'item' : 'title', { preventScroll: true });
   if (!target) return;
@@ -111,10 +112,10 @@ export default function CoverCarousel({ want }: { want: boolean }) {
     let offscreen = false;
     const update = () => setIdle(offscreen || document.hidden);
     const io = new IntersectionObserver(([entry]) => {
-      offscreen = !entry.isIntersecting;
+      offscreen = !must(entry).isIntersecting;
       update();
     });
-    io.observe(reelRef.current!);
+    io.observe(present(reelRef.current));
     document.addEventListener('visibilitychange', update);
     return () => {
       io.disconnect();
@@ -142,22 +143,22 @@ export default function CoverCarousel({ want }: { want: boolean }) {
   // animation to center it. Not for click focus, or the row jumps between
   // press and release, losing the click.
   const reveal = (e: FocusEvent<HTMLElement>) => {
-    const anim = trackRef.current!.getAnimations?.()[0];
+    const anim = (present(trackRef.current) as Partial<Element>).getAnimations?.()[0];
     if (!anim || !e.currentTarget.matches(':focus-visible')) return;
-    const li = e.currentTarget.parentElement!;
-    const view = viewRef.current!.getBoundingClientRect();
+    const li = present(e.currentTarget.parentElement);
+    const view = present(viewRef.current).getBoundingClientRect();
     const box = li.getBoundingClientRect();
     // The faded ends: the reel's --reel-fade, clamp(40px, 12vw, 200px), on a
     // row as wide as the screen.
     const fade = Math.min(200, Math.max(40, view.width * 0.12));
     if (box.left >= view.left + fade && box.right <= view.right - fade) return;
-    const half = trackRef.current!.scrollWidth / 2;
+    const half = present(trackRef.current).scrollWidth / 2;
     const offset = li.offsetLeft + li.offsetWidth / 2 - view.width / 2;
-    const lap = Number(anim.effect!.getComputedTiming().duration);
+    const lap = Number(present(anim.effect).getComputedTiming().duration);
     anim.currentTime = ((((-offset % half) + half) % half) / half) * lap;
     // The row can't center a start cover, so its twin shows, ringed. Focus stays, as screen readers skip
     // copies.
-    if (offset < 0) setTwin(shown[[...li.parentElement!.children].indexOf(li)].id);
+    if (offset < 0) setTwin(must(shown[[...present(li.parentElement).children].indexOf(li)]).id);
   };
 
   // A press holds the row for a click; moving sideways drags the
@@ -177,10 +178,10 @@ export default function CoverCarousel({ want }: { want: boolean }) {
       if (Math.abs(e.clientX - p.x) < DRAG_PX) return;
       // Missing for the frame between finishing, played backwards, and
       // being wound round (turn, below): the next move starts the drag.
-      const anim = trackRef.current!.getAnimations()[0];
+      const anim = present(trackRef.current).getAnimations()[0];
       if (!anim) return;
-      const half = trackRef.current!.scrollWidth / 2;
-      const lap = Number(anim.effect!.getComputedTiming().duration);
+      const half = present(trackRef.current).scrollWidth / 2;
+      const lap = Number(present(anim.effect).getComputedTiming().duration);
       p.drag = { anim, time: Number(anim.currentTime), half, lap, dx: 0 };
       // Keep the drag off-row, and drop the press's focus, which would
       // hold the row.
@@ -218,7 +219,7 @@ export default function CoverCarousel({ want }: { want: boolean }) {
     if (dx === 0) return;
     anim.playbackRate = dx > 0 ? 1 : -1;
     anim.onfinish = () => {
-      anim.currentTime = Number(anim.effect!.getComputedTiming().duration);
+      anim.currentTime = Number(present(anim.effect).getComputedTiming().duration);
     };
   };
 
@@ -241,7 +242,7 @@ export default function CoverCarousel({ want }: { want: boolean }) {
     e.preventDefault();
     const next = (to + shown.length) % shown.length;
     setActive(next);
-    e.currentTarget.closest('ul')!.querySelectorAll<HTMLElement>('.hero-reel-cover')[next].focus();
+    must(present(e.currentTarget.closest('ul')).querySelectorAll<HTMLElement>('.hero-reel-cover')[next]).focus();
   };
 
   const list = (copy: boolean) => (

@@ -1,5 +1,6 @@
 /** A setup card's extras: the pick step for cards without a starter, and the shown count. */
 import type { SetupCard, SetupLine } from './setupTypes';
+import { must } from '../../shared/must.ts';
 
 /**
  * The step a game whose rulebook names no starter ends with: the table picks
@@ -18,7 +19,7 @@ export function withPickFirst(card: SetupCard): SetupCard {
 /** Whether count changes steps; if not (and no level choice), no picker shows. */
 export function countMatters(card: SetupCard): boolean {
   const at = (n: number) => JSON.stringify(card.lines(n, false));
-  const first = at(card.counts[0]!);
+  const first = at(must(card.counts[0]));
   return card.counts.some((n) => at(n) !== first);
 }
 

@@ -11,6 +11,7 @@ import { ClockIcon, ListIcon, NextIcon, PauseIcon, PeopleIcon, PlayIcon, ResetIc
 import { iconChipClass, panelClass, timerMainClass, timerQuietClass } from './timerClasses';
 import { teamClass, teamInkClass } from './firstPlayer/panelTypes';
 import Stepper from './Stepper';
+import { present } from '../../shared/must.ts';
 
 export interface TableTimerProps {
   /** The card's turn length, in seconds. A length set by hand is kept until this changes. */
@@ -167,8 +168,8 @@ export default function TableTimer({
   useLayoutEffect(() => {
     const root = document.getElementById('root');
     if (!done || !root) return;
-    const opener = document.activeElement!;
-    const button = main.current!;
+    const opener = present(document.activeElement);
+    const button = present(main.current);
     root.inert = true;
     return () => {
       // Usable again first, as nothing inert takes focus. Only a sheet's control is sure to still be

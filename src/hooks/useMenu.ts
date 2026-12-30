@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { present } from '../../shared/must.ts';
 
 /**
  * A small menu's button state (Dropdown, Kingdom Sort and Deal 10). Escape or outside press closes;
@@ -13,7 +14,7 @@ export function useMenu() {
   // Focus goes back to the button when the menu closes, as a chosen row has just gone.
   const wasOpen = useRef(false);
   useEffect(() => {
-    if (wasOpen.current && !open) button.current!.focus();
+    if (wasOpen.current && !open) present(button.current).focus();
     wasOpen.current = open;
   }, [open]);
   useEffect(() => {
@@ -24,7 +25,7 @@ export function useMenu() {
     };
     const outside = (e: PointerEvent) => {
       if (over(e.target)) return;
-      if (!wrap.current!.contains(e.target as Node)) {
+      if (!present(wrap.current).contains(e.target as Node)) {
         // Pressing elsewhere leaves focus where it went.
         wasOpen.current = false;
         setOpen(false);

@@ -114,6 +114,7 @@ function plays() {
       part: '',
       playedOn: day(0),
       createdAt: 2,
+      houseRules: [],
       players: [
         { name: 'Jess', score: 78, won: false },
         { name: 'Maya', score: 81, won: true },
@@ -125,6 +126,7 @@ function plays() {
       part: '',
       playedOn: day(7),
       createdAt: 1,
+      houseRules: [],
       players: [
         { name: 'Sam', score: null, won: false },
         { name: 'Leo', score: null, won: true },
@@ -142,7 +144,7 @@ test('a play logged from the log page goes to the log, and an edit and a delete 
   await stubOperation(page, 'Plays', () => ({ plays: server }));
   await stubOperation(page, 'LogPlay', (vars) => {
     sent.push({ op: 'LogPlay', vars });
-    server = [{ ...(vars.play as Sent), createdAt: 3 }, ...server];
+    server = [{ ...(vars.play as Sent), houseRules: [], createdAt: 3 }, ...server];
     return { logPlay: { id: (vars.play as Sent).id } };
   });
   await stubOperation(page, 'EditPlay', (vars) => {

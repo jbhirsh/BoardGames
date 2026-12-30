@@ -1,5 +1,6 @@
 import { WALL, type AzulWall } from '../utils/azulWall';
 import { tileColorClass } from './azulClasses';
+import { must } from '../../shared/must.ts';
 
 /** From one tile to the next: 4px, and 1px between. */
 const STEP = 5;
@@ -17,7 +18,7 @@ export default function SmallWall({ wall, name }: { wall: AzulWall; name: string
             width="4"
             height="4"
             rx="1"
-            className={wall[row]![col] ? `fill-current ${tileColorClass[color]}` : 'fill-bg3'}
+            className={must(wall[row])[col] ? `fill-current ${tileColorClass[color]}` : 'fill-bg3'}
           />
         )),
       )}

@@ -6,6 +6,7 @@
 
 import type { TypedDocumentString } from '../gql/graphql';
 import { operationName, queryUrl } from '../utils/queryUrl';
+import { must } from '../../shared/must.ts';
 
 const ENDPOINT = '/api/graphql';
 const GENERIC_ERROR = 'Something went wrong. Try again in a minute.';
@@ -24,7 +25,7 @@ function publicKey(dsn: string | undefined): string | undefined {
 }
 
 /** A random number in [0, 1), as Sentry samples by. */
-const sampleRand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+const sampleRand = () => must(crypto.getRandomValues(new Uint32Array(1))[0]) / 2 ** 32;
 
 /** The start-up trace's two headers, `sentry-trace` and `baggage`; none without a valid DSN. */
 function beginTrace(): Record<string, string> | undefined {
@@ -50,7 +51,7 @@ function beginTrace(): Record<string, string> | undefined {
  * Requests precede the SDK, whose page load continues this trace (#354).
  */
 // The page's head may have begun it, asking for the games (index.html).
-let startupTrace = globalThis.window?.startupTrace ?? beginTrace();
+let startupTrace = (globalThis as { window?: Window }).window?.startupTrace ?? beginTrace();
 for (const [name, content] of Object.entries(startupTrace ?? {})) {
   const meta = document.createElement('meta');
   meta.name = name;
@@ -234,7 +235,7 @@ export async function errorCode(response: Response): Promise<string | undefined>
   try {
     const text = await response.text();
     const next = events(text).find((e) => e.event === 'next');
-    return readAnswer(JSON.parse(next ? next.data : text)).errors[0].code;
+    return must(readAnswer(JSON.parse(next ? next.data : text)).errors[0]).code;
   } catch {
     return undefined;
   }

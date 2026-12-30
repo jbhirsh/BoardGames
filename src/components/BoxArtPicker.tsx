@@ -150,7 +150,7 @@ function Picker({ bggId, name, onChange, open, onClose, onCover }: Props & { bgg
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (!size) return;
     drag.current = { x: e.clientX, y: e.clientY, place };
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    (e.currentTarget as Partial<Element>).setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const from = drag.current;

@@ -1,16 +1,18 @@
 /** Turns a `#rrggbb` colour around the colour wheel by `degrees`, keeping its lightness and saturation. */
+import { must } from '../../shared/must.ts';
+
 export function shiftHue(hex: string, degrees: number): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
+  const max = Math.max(must(r), must(g), must(b));
+  const min = Math.min(must(r), must(g), must(b));
   const l = (max + min) / 2;
   const d = max - min;
   const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
   let h = 0;
   if (d !== 0) {
-    if (max === r) h = ((g - b) / d) % 6;
-    else if (max === g) h = (b - r) / d + 2;
-    else h = (r - g) / d + 4;
+    if (max === r) h = ((must(g) - must(b)) / d) % 6;
+    else if (max === g) h = (must(b) - must(r)) / d + 2;
+    else h = (must(r) - must(g)) / d + 4;
   }
   const hue = (((h * 60 + degrees) % 360) + 360) % 360;
   const channel = (n: number) => {

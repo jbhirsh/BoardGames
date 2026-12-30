@@ -12,6 +12,8 @@
  */
 
 /** A number alone, as a mark holds it: 5, 6th, 1,000, 2–3, +2, $5, 4+, 50%. */
+import { must } from '../../shared/must.ts';
+
 const NUMBER = String.raw`[+−-]?\$?\d[\d,.–-]*(?:st|nd|rd|th|[%+])?`;
 const NUMBER_MARK = new RegExp(String.raw`\*\*(${NUMBER})\*\*`, 'g');
 
@@ -62,7 +64,7 @@ export function runsOf(text: string): Run[] {
         const bold = i % 2 === 1;
         if (j % 2 === 0) return { text: words, kind: 'plain', bold };
         const piece = /^piece (\d+): (.+)$/.exec(words);
-        if (piece) return { text: piece[2], kind: 'piece', bold, piece: Number(piece[1]) };
+        if (piece) return { text: must(piece[2]), kind: 'piece', bold, piece: Number(piece[1]) };
         const link = pickWords(words);
         return link === null ? { text: words, kind: 'number', bold } : { text: link, kind: 'pick', bold };
       }),

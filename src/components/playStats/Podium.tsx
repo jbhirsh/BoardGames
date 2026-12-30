@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { countOf } from '../../utils/playLog';
 import { bestGame, crownWords, standings, type PlayedGame, type Standing } from '../../utils/playStats';
 import { BoxArt, Meeple, panelClass, panelTitleClass } from './statsParts';
+import { must } from '../../../shared/must.ts';
 
 /** The podium's steps by how many people have more wins: gold, silver, bronze, and the floor's edge. */
 const STEPS = [
@@ -83,9 +84,9 @@ function Place({ person, colour, on, onPick }: { person: Standing; colour: numbe
             <Crown />
           </span>
         )}
-        <Meeple index={colour} className={`-mb-0.5 ${STEPS[rank].meeple}`} />
+        <Meeple index={colour} className={`-mb-0.5 ${must(STEPS[rank]).meeple}`} />
         <span
-          className={`flex w-full flex-none animate-step-rise flex-col items-center rounded-t-lg pt-1.75 shadow-(--shadow-step) ${STEPS[rank].step}`}
+          className={`flex w-full flex-none animate-step-rise flex-col items-center rounded-t-lg pt-1.75 shadow-(--shadow-step) ${must(STEPS[rank]).step}`}
         >
           <span className="text-[30px] leading-none font-extrabold tracking-[-1px]">{wins}</span>{' '}
           <span className="mt-px text-[12px] font-semibold">{wins === 1 ? 'win' : 'wins'}</span>
@@ -111,7 +112,7 @@ export default function Podium({ games, people }: { games: readonly PlayedGame[]
   if (plays.length === 0) return null;
   const ranked = standings(plays);
   const who = ranked.find((p) => p.key === picked) ?? ranked[0];
-  const best = bestGame(who.key, versus);
+  const best = bestGame(must(who).key, versus);
   return (
     <section aria-label="Who wins" className={`${panelClass} overflow-hidden shadow-(--shadow-md) max-sm:mt-4`}>
       <div className="relative px-4 pt-4.5 pb-4">
@@ -121,7 +122,7 @@ export default function Podium({ games, people }: { games: readonly PlayedGame[]
           {versus.length < games.length && ', co-op aside'}
         </p>
         <div className="relative mt-4 grid auto-cols-fr grid-flow-col grid-rows-[1fr_auto] gap-x-2">
-          {ranked[0].wins > 0 && <Confetti />}
+          {must(ranked[0]).wins > 0 && <Confetti />}
           {PLACES.flatMap((i) => ranked[i] ?? []).map((p) => (
             <Place
               key={p.key}
@@ -138,7 +139,7 @@ export default function Podium({ games, people }: { games: readonly PlayedGame[]
               <BoxArt src={best.game.img} className="size-12 rounded-lg" />
               <div className="min-w-0 flex-1">
                 <p className="text-[14px] leading-[1.3] font-semibold wrap-break-word text-dark">
-                  {who.name} wins most at {best.game.name}
+                  {must(who).name} wins most at {best.game.name}
                 </p>
                 <p className="text-[14px] text-text2">
                   Won {best.wins} of {best.played}
@@ -147,7 +148,7 @@ export default function Podium({ games, people }: { games: readonly PlayedGame[]
             </>
           ) : (
             <p className="flex-1 text-center text-[14px] wrap-break-word text-text2">
-              {who.name}'s first win here is still to come
+              {must(who).name}'s first win here is still to come
             </p>
           )}
         </div>

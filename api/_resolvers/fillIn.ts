@@ -81,7 +81,7 @@ function jobsOf(text: string | null): FillInAnswer['jobs'] {
   try {
     const parsed: unknown = JSON.parse(text);
     if (!Array.isArray(parsed)) return [];
-    return (parsed as JobResult[]).flatMap((j) =>
+    return (parsed as (Partial<Record<keyof JobResult, unknown>> | null)[]).flatMap((j) =>
       typeof j?.name === 'string' && typeof j.summary === 'string' && (j.state === 'succeeded' || j.state === 'failed')
         ? [{ name: j.name, state: j.state, summary: j.summary }]
         : [],

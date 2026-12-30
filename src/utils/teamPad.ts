@@ -1,6 +1,7 @@
 // TeamPad's pure scoring: TeamGameRules values turns and routes points; a game logs turns of
 // counts.
 import type { Band, TeamGameRules } from '../data/scoreCalculators';
+import { must } from '../../shared/must.ts';
 
 /** Most turns each a table can set, and the most of one kind in a turn. */
 export const MAX_TURNS = 9;
@@ -73,13 +74,13 @@ export function teamStanding(
   const target = two ? undefined : rules.target;
   // The turns played when the two first stood level at or past the target.
   let level: number | null = null;
-  log.forEach((counts, i) => {
+  for (const [i, counts] of log.entries()) {
     const side = i % 2;
     const { own, other } = turnPoints(rules, two, counts);
-    scores[side] += own;
-    if (!two) scores[1 - side] += other;
+    scores[side] = must(scores[side]) + own;
+    if (!two) scores[1 - side] = must(scores[1 - side]) + other;
     if (target !== undefined && level === null && scores[0] === scores[1] && scores[0] >= target) level = i + 1;
-  });
+  }
   const total = two ? scores[0] + scores[1] : Math.max(...scores);
   const unlevel = scores[0] !== scores[1];
   // Two players are done after their turns.
@@ -105,7 +106,7 @@ export function teamStanding(
 
 /** The rating for a total: the highest band it reaches. */
 export function bandFor(bands: readonly Band[], total: number): string {
-  let name = bands[0].name;
+  let name = must(bands[0]).name;
   for (const band of bands) if (total >= band.from) name = band.name;
   return name;
 }

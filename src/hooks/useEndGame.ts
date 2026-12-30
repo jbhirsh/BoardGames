@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { SafeStorage } from '../client/safeStorage';
 import type { PadValues } from '../utils/pad';
 import { useStorage } from './useStorage';
+import { must } from '../../shared/must.ts';
 
 /** A player at a score sheet: what was entered in each row's square, by the row's id. */
 export interface SheetPlayer {
@@ -107,7 +108,7 @@ export function useEndGame(key: string, seats: { min: number; max: number }, sta
     /** Gives a held card to a player, taking it from whoever had it, or puts it down. */
     hold: (at: number, id: string, has: boolean) =>
       setGame((g) => {
-        const who = g.players[at]!.id;
+        const who = must(g.players[at]).id;
         const rest = Object.fromEntries(
           Object.entries(g.held).filter(([row, by]) => row !== id || (!has && by !== who)),
         );

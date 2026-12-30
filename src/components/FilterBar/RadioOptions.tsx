@@ -2,6 +2,7 @@ import { dotClass, markClass, markOffClass, markOnClass, optionClass } from './o
 import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { CheckIcon } from '../Icons';
 import { radioMove } from '../../utils/radioMove';
+import { present } from '../../../shared/must.ts';
 
 interface Option<T> {
   value: T;
@@ -40,7 +41,7 @@ export default function RadioOptions<T extends string | number>({
     const to = radioMove(e.key, from, options.length);
     if (to === null) return;
     e.preventDefault();
-    refs.current[to]!.focus();
+    present(refs.current[to]).focus();
   };
 
   return (

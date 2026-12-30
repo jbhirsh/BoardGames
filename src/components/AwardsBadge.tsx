@@ -10,6 +10,7 @@ import {
   pillTapBorderedClass,
   tapTargetBorderedClass,
 } from './sharedClasses';
+import { must } from '../../shared/must.ts';
 
 /** A trophy tooltip's lines, in the pills' own type: the laurel and its wins, the ribbon and its nominations. */
 const tipClass = 'flex items-center gap-2 text-[14px] font-semibold whitespace-nowrap';
@@ -53,7 +54,7 @@ const LEADING_SEASON = /^(\d{4})\/(?:\d{2})?(\d{2})\s+(\S.*)$/;
 function tileParts(award: Award): { year: string | undefined; name: string } {
   if (award.year !== undefined) return { year: String(award.year), name: award.name };
   const season = LEADING_SEASON.exec(award.name);
-  return season ? { year: `${season[1]}/${season[2]}`, name: season[3] } : { year: undefined, name: award.name };
+  return season ? { year: `${season[1]}/${season[2]}`, name: must(season[3]) } : { year: undefined, name: award.name };
 }
 
 /** One open honor: gold laurel for wins, silver rosette else, year pill, name one line then wrapped. */

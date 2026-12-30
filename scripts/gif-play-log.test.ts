@@ -88,7 +88,7 @@ describe('the play-log scenario', () => {
     const fresh = { id: 'n', gameId: 'azul', part: '', playedOn: today(), players: [] };
     expect(shots.answers.LogPlay({ play: fresh })).toEqual({ logPlay: { id: 'n' } });
     const after = (shots.answers.Plays({}) as { plays: Play[] }).plays;
-    expect(after[0]).toEqual({ ...fresh, createdAt: 20 });
+    expect(after[0]).toEqual({ ...fresh, houseRules: [], createdAt: 20 });
     expect(after).toHaveLength(4);
   });
 

@@ -5,6 +5,7 @@
 // It needs this change's cards, so "before" may fail and be left out.
 import { showCardsView } from '../gif-steps.ts';
 import type { Scenario } from '../gif-types.ts';
+import { present } from '../../shared/must.ts';
 
 export default {
   name: 'redesign-browse',
@@ -17,7 +18,7 @@ export default {
   play: async (page, gif) => {
     const card = await showCardsView(page, gif, '.game-card');
     // A swipe across the picture turns to the next page of the game, where it has one.
-    const art = (await card.locator('.card-corner-img').boundingBox())!;
+    const art = present(await card.locator('.card-corner-img').boundingBox());
     await gif.swipe(
       page,
       { x: art.x + art.width * 0.8, y: art.y + art.height / 2 },

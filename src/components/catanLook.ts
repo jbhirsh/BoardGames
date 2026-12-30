@@ -3,10 +3,11 @@
 
 import type { CSSProperties } from 'react';
 import { COLORS } from '../utils/livePad';
+import { must } from '../../shared/must.ts';
 
 /** The seat's colour, as the variables `--pc`, `--pc-ink`, `--pc-edge` and `--pc-mark`. */
 export function seatStyle(color: number): CSSProperties {
-  const name = `var(--color-catan-${COLORS[color].toLowerCase()}`;
+  const name = `var(--color-catan-${must(COLORS[color]).toLowerCase()}`;
   return {
     '--pc': `${name})`,
     '--pc-ink': `${name}-ink)`,

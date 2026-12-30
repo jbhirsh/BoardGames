@@ -5,6 +5,8 @@
 // Imports nothing of the app's own: plain Node scripts load it.
 
 /** What a lookup fetches with: `fetch`, or a fake in tests. */
+import { must } from '../../shared/must.ts';
+
 export type FetchLike = (
   url: string,
   init?: { signal?: AbortSignal; headers?: Record<string, string> },
@@ -88,9 +90,9 @@ const DIACRITIC: Record<string, string> = {
 };
 
 function named(raw: string, name: string): string {
-  if (Object.hasOwn(NAMED, name)) return NAMED[name];
+  if (Object.hasOwn(NAMED, name)) return must(NAMED[name]);
   const m = /^([a-zA-Z])([a-z]+)$/.exec(name);
-  const mark = m && Object.hasOwn(DIACRITIC, m[2]) ? DIACRITIC[m[2]] : undefined;
+  const mark = m && Object.hasOwn(DIACRITIC, must(m[2])) ? DIACRITIC[must(m[2])] : undefined;
   const composed = m && mark ? (m[1] + mark).normalize('NFC') : '';
   return composed.length === 1 ? composed : raw;
 }
@@ -107,7 +109,7 @@ function decodeOnce(s: string): string {
 export function attr(tag: string, name: string): string | undefined {
   const start = `${name}="`;
   for (let at = tag.indexOf(start); at !== -1; at = tag.indexOf(start, at + 1)) {
-    if (at > 0 && !/\s/.test(tag[at - 1])) continue;
+    if (at > 0 && !/\s/.test(must(tag[at - 1]))) continue;
     const end = tag.indexOf('"', at + start.length);
     return end === -1 ? undefined : tag.slice(at + start.length, end);
   }
@@ -189,7 +191,7 @@ export function parseHonour(raw: string): Honour {
   const y = /^(\d{4}) (.*)/.exec(rest);
   if (y) {
     year = Number(y[1]);
-    rest = y[2];
+    rest = must(y[2]);
   }
   const lower = rest.toLowerCase();
   const word = RESULTS.find((r) => lower.endsWith(` ${r.toLowerCase()}`) || lower === r.toLowerCase());
@@ -323,7 +325,9 @@ export async function bggSpelling(
   try {
     r = await fetchLike(url, { signal: AbortSignal.timeout(budgetMs), headers: { Authorization: `Bearer ${token}` } });
     if (r.status !== 200) return null;
-    const names = [...(await r.text()).matchAll(/<name\b[^>]*\bvalue="([^"]*)"/g)].map((m) => decodeEntities(m[1]));
+    const names = [...(await r.text()).matchAll(/<name\b[^>]*\bvalue="([^"]*)"/g)].map((m) =>
+      decodeEntities(must(m[1])),
+    );
     return names.find((n) => normName(n) === target) ?? null;
   } catch {
     return null;

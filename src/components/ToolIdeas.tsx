@@ -21,6 +21,7 @@ import {
   ideasHeadClass,
   ideasIntroClass,
 } from './writeUpClasses';
+import { present } from '../../shared/must.ts';
 
 interface Props {
   /** The game's id, which every call names. */
@@ -80,7 +81,7 @@ export default function ToolIdeas({ gameId, name, note, onCount }: Props) {
       setError(result.error);
       return;
     }
-    const left = ideas!.filter((i) => i.id !== idea.id);
+    const left = present(ideas).filter((i) => i.id !== idea.id);
     setIdeas(left);
     onCount?.(left.length);
     headRef.current?.focus();

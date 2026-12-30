@@ -25,6 +25,7 @@ function yearOfPlays() {
     part: '',
     playedOn: new Date(PLAY_DAY.getTime() - ago * 86_400_000).toISOString().slice(0, 10),
     createdAt: 50 - i,
+    houseRules: [],
     players: players.map((name) => ({ name, score: null, won: won.includes(name) })),
   }));
   return [...loggedPlays(), ...older].sort((a, b) => b.playedOn.localeCompare(a.playedOn));

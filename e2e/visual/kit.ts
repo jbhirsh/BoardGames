@@ -212,6 +212,7 @@ export function loggedPlays() {
     part: '',
     playedOn: playedOn(ago),
     createdAt: 100 - i,
+    houseRules: [],
     players,
   }));
 }

@@ -4,6 +4,7 @@ import { head, outOfReach, savedCopy } from '../pdfjs/saved';
 import type { Rulebook } from '../utils/rulebooks';
 import { useOfflineSave } from './useOfflineSave';
 import { useOnline } from './useOnline';
+import { present } from '../../shared/must.ts';
 
 /**
  * The PDF's HEAD, asked once per reader (`attempt`). `reached` lets a failing reader check
@@ -19,7 +20,7 @@ function usePdfHead(pdf: string, attempt: number, wanted: boolean) {
   }, [pdf, attempt, wanted]);
   /** Whether the network answered this reader's HEAD, or a new one if it hasn't been sent. */
   return useCallback((of: string, at: number) => {
-    const a = answer.current!;
+    const a = present(answer.current);
     return a.pdf === of && a.attempt === at ? a.reached : head(of).then((res) => res !== null);
   }, []);
 }

@@ -8,6 +8,7 @@ import {
   recentNameClass,
   recentRowClass,
 } from './scorePadClasses';
+import { must, present } from '../../shared/must.ts';
 
 interface Props {
   /** The list's id, which its name box names in aria-controls. */
@@ -29,7 +30,7 @@ const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
 
 /** The list's names and Clear all, in order: what the arrow keys move between. */
 const stopsOf = (el: Element) => [
-  ...el.closest('[role="group"]')!.querySelectorAll<HTMLButtonElement>('[data-focus-target="recent-name"]'),
+  ...present(el.closest('[role="group"]')).querySelectorAll<HTMLButtonElement>('[data-focus-target="recent-name"]'),
 ];
 
 /**
@@ -52,11 +53,11 @@ export default function RecentNames({ id, names, onPick, onForget, onClearAll, o
       onLeave(true);
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      stops[Math.min(at + 1, stops.length - 1)].focus();
+      must(stops[Math.min(at + 1, stops.length - 1)]).focus();
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       if (at === 0) onLeave(false);
-      else stops[at - 1].focus();
+      else must(stops[at - 1]).focus();
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && name !== undefined && onForget) {
       e.preventDefault();
       // Focus moves to the next name (the one before it, at the end), as this row is about to go.

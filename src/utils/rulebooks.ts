@@ -1,5 +1,6 @@
 import type { Game, RulebookChange, SubGameKind } from '../data/types';
 import { fitsTable, isDeck, tableFiltered, type TableFilter } from './filterGames';
+import { must } from '../../shared/must.ts';
 
 export interface Rulebook {
   /** The rulebook's slug, or undefined for the game's own rulebook. */
@@ -32,8 +33,8 @@ export function cardBooks(game: Game, part?: string): (string | undefined)[] | u
   if (!s) return undefined;
   const addOn = s.kind === 'expansion' || s.kind === 'extension';
   if (s.slug === part) return addOn ? [part, ...own] : undefined;
-  const tabs = s.moreRules!.map((r) => r.slug);
-  const chain = [part, s.slug, ...tabs.slice(0, tabs.indexOf(part!))];
+  const tabs = must(s.moreRules).map((r) => r.slug);
+  const chain = [part, s.slug, ...tabs.slice(0, tabs.indexOf(must(part)))];
   return addOn ? [...chain, ...own] : chain;
 }
 
@@ -73,7 +74,7 @@ export function rulebooks(game: Game): Rulebook[] {
           label: s.rulesLabel ?? s.name,
           name: s.name,
           short: s.short,
-          pdf: s.rules!,
+          pdf: must(s.rules),
           ...(s.rulesBytes === undefined ? {} : { bytes: s.rulesBytes }),
           ...(s.rulesChanges === undefined ? {} : { changes: s.rulesChanges }),
           kind: s.kind,
@@ -99,14 +100,16 @@ export function rulebooks(game: Game): Rulebook[] {
  */
 export function chatParts(game: Game, shown: Rulebook): string[] {
   const own = (game.moreRules ?? []).map((r) => r.slug);
-  if (isDeck(game.subgames)) return shown.kind === undefined ? [] : [shown.part!];
+  if (isDeck(game.subgames)) return shown.kind === undefined ? [] : [must(shown.part)];
   const upTo = own.indexOf(shown.part ?? '');
   if (upTo >= 0) return own.slice(0, upTo + 1);
   if (shown.kind === undefined) return [];
-  const sub = game.subgames!.find((s) => s.slug === shown.part || s.moreRules?.some((r) => r.slug === shown.part))!;
+  const sub = must(
+    must(game.subgames).find((s) => s.slug === shown.part || s.moreRules?.some((r) => r.slug === shown.part)),
+  );
   // An add-on is played on top of the finished game (Monster Box assumes Game 7), so all moreRules go.
   const chain = [sub.slug, ...(sub.moreRules ?? []).map((r) => r.slug)];
-  return [...own, ...chain.slice(0, chain.indexOf(shown.part!) + 1)];
+  return [...own, ...chain.slice(0, chain.indexOf(must(shown.part)) + 1)];
 }
 
 /**
@@ -115,9 +118,9 @@ export function chatParts(game: Game, shown: Rulebook): string[] {
  */
 export function chatScope(game: Game, shown: Rulebook): string {
   const books = rulebooks(game);
-  const sent = [books[0], ...chatParts(game, shown).map((p) => books.find((b) => b.part === p)!)];
+  const sent = [books[0], ...chatParts(game, shown).map((p) => must(books.find((b) => b.part === p)))];
   if (isDeck(game.subgames) && shown.kind !== undefined) return `Reading ${shown.label}…`;
-  const others = numberRuns(sent.filter((b) => b.part !== shown.part).map((b) => b.label));
+  const others = numberRuns(sent.filter((b) => must(b).part !== shown.part).map((b) => must(b).label));
   if (others.length === 0) return books.length === 1 ? `Reading ${game.name} Rulebook…` : `Reading ${shown.label}…`;
   const list = others.length === 1 ? others[0] : `${others.slice(0, -1).join(', ')} and ${others.at(-1)}`;
   return `Reading ${shown.label}, plus ${list}…`;
@@ -138,7 +141,7 @@ function numberRuns(labels: string[]): string[] {
       continue;
     }
     flush();
-    if (m) run = { prefix: m[1], first: Number(m[2]), last: Number(m[2]) };
+    if (m) run = { prefix: must(m[1]), first: Number(m[2]), last: Number(m[2]) };
     else out.push(label);
   }
   flush();
@@ -183,8 +186,8 @@ export function starterQuestions(game: Game, book: Rulebook): string[] {
     if (isDeck(subs))
       return [
         `Which of these games work for ${seats(game)}?`,
-        `How do you play ${subs[0].name}?`,
-        `How do you win at ${(subs[1] ?? subs[0]).name}?`,
+        `How do you play ${must(subs[0]).name}?`,
+        `How do you win at ${must(subs[1] ?? subs[0]).name}?`,
       ];
     return [`How do we set up for ${seats(game)}?`, 'How does a turn go?', 'How do you win?'];
   }

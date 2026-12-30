@@ -2,13 +2,14 @@ import { use } from 'react';
 import { RulePiecesContext } from '../context/rulePiecesValue';
 import type { RulePiece } from '../data/rulePieces';
 import Popover from './Popover';
+import { must, present } from '../../shared/must.ts';
 
 /** How tall a set's pictures, and one in the words, are drawn against a pop-up of one piece. */
 const IN_SET = 32 / 88;
 const IN_WORDS = 20 / 88;
 
 function PiecePicture({ piece, scale = 1, inline = false }: { piece: RulePiece; scale?: number; inline?: boolean }) {
-  const { image, dark, size } = use(RulePiecesContext)!.pictures.get(piece)!;
+  const { image, dark, size } = must(present(use(RulePiecesContext)).pictures.get(piece));
   const [width, height] = size.map((px) => Math.round(px * scale));
   return (
     <picture>

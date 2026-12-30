@@ -1,6 +1,7 @@
 import type { LiveSpec } from '../data/pads';
 import { liveTotal, type LiveGame } from '../utils/livePad';
 import { HEX, HEX_CUT, seatStyle } from './catanLook';
+import { must } from '../../shared/must.ts';
 
 const badgeClass = 'rounded-full bg-gold/16 px-2 py-0.5 text-[12px] font-semibold text-gold-text';
 
@@ -46,11 +47,11 @@ export default function CatanPlayers({
             <button
               type="button"
               className={`flex min-h-15.5 w-full cursor-pointer items-center gap-2.5 py-1.5 pr-3 pl-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue ${i === chosen ? 'active bg-blue-tint/8 shadow-[inset_4px_0_0_var(--color-blue-fill)]' : ''}`}
-              style={seatStyle(colors[i])}
+              style={seatStyle(must(colors[i]))}
               aria-pressed={i === chosen}
               onClick={() => onChoose(i)}
             >
-              <SeatHex name={name} color={colors[i]} />
+              <SeatHex name={name} color={must(colors[i])} />
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[16px] font-semibold wrap-anywhere text-text">{name}</span>

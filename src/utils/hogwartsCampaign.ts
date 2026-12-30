@@ -5,6 +5,7 @@
 
 import { CAMPAIGN_GAME } from '../data/hogwartsCampaign';
 import { lostTogether, type ShownPlay } from './playLog';
+import { must } from '../../shared/must.ts';
 
 /** One campaign game: its id in the log and its number. */
 export interface Chapter {
@@ -116,7 +117,8 @@ interface HouseRule {
 export const isBoxRule = (rule: HouseRule): boolean => rule.text.startsWith('Monster Box:');
 
 /** What to log with no row open: the next game. With all seven won, the one last tried. */
-export const nextToPlay = (attempts: readonly Attempt[]): Chapter => nextGame(attempts) ?? attempts.at(-1)!.chapter;
+export const nextToPlay = (attempts: readonly Attempt[]): Chapter =>
+  nextGame(attempts) ?? must(attempts.at(-1)).chapter;
 
 /** What a new attempt starts from: the last attempt's players, house rules and added box. */
 export function freshAttempt(attempts: readonly Attempt[]): { players: string[]; rules: string[]; box: number } {

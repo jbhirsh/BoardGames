@@ -9,6 +9,7 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { must } from '../shared/must.ts';
 
 /** Words compared in runs of this many, so shared text means shared sentences, not shared vocabulary. */
 const SHINGLE = 5;
@@ -191,12 +192,12 @@ export function qualityProblems(
   const known = [...others].map(([key, text]) => [key, shingles(text)] as const);
   for (let i = 0; i < sets.length; i++) {
     for (const other of [...sets.slice(i + 1), ...known]) {
-      const share = shared(sets[i][1], other[1]);
-      const pair = [sets[i][0], other[0]].sort().join('|');
+      const share = shared(must(sets[i])[1], other[1]);
+      const pair = [must(sets[i])[0], other[0]].sort().join('|');
       if (pair in sharedOk) {
         if (share <= MAX_SHARED) problems.push(`rulebooks ${pair} now pass: take the pair off SHARED_OK`);
       } else if (share > MAX_SHARED) {
-        problems.push(`rulebooks ${sets[i][0]} and ${other[0]} share ${(share * 100).toFixed(0)}% of their text`);
+        problems.push(`rulebooks ${must(sets[i])[0]} and ${other[0]} share ${(share * 100).toFixed(0)}% of their text`);
       }
     }
   }

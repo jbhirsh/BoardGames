@@ -1,3 +1,4 @@
+import { must } from '../../shared/must.ts';
 /**
  * The first-player picker's pure choices (#422): who starts and team splits. Functions take
  * `random` in [0, 1); no clocks or globals.
@@ -60,5 +61,5 @@ export const dealCards = (players: number, random: Random): number => below(play
 
 /** The finger that goes first, out of the fingers' ids. */
 export function pickFinger<T>(fingers: readonly T[], random: Random): T {
-  return fingers[below(fingers.length, random)]!;
+  return must(fingers[below(fingers.length, random)]);
 }

@@ -6,6 +6,7 @@
 // values are passed in.
 
 import { z } from 'zod';
+import { must } from '../../shared/must.ts';
 
 /** A collection game's group, which the group sort and its headings read. */
 export const COLLECTION_GROUPS = ['social', 'word', 'party', 'strat', 'coop'] as const;
@@ -105,11 +106,11 @@ function tableProblems(t: Table, label: string): string[] {
   ) {
     const inHours = /hrs?$/.test(t.dur);
     const nums = numbers(t.dur);
-    say(Math.round(nums.at(-1)! * (inHours ? 60 : 1)) === t.minutes, `its time "${t.dur}" ends at its minutes`);
+    say(Math.round(must(nums.at(-1)) * (inHours ? 60 : 1)) === t.minutes, `its time "${t.dur}" ends at its minutes`);
     // Minutes stay under an hour, and for times that aren't whole or half hours ("75 min").
-    const staysInMinutes = nums[0] < 60 || t.minutes % 30 !== 0 || (nums.length > 1 && nums[0] % 30 !== 0);
+    const staysInMinutes = must(nums[0]) < 60 || t.minutes % 30 !== 0 || (nums.length > 1 && must(nums[0]) % 30 !== 0);
     say(
-      inHours ? nums[0] >= 1 : staysInMinutes,
+      inHours ? must(nums[0]) >= 1 : staysInMinutes,
       `its time "${t.dur}" is in hours from an hour up, and in minutes below`,
     );
   }

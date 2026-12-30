@@ -1,4 +1,5 @@
 import { useLayoutEffect, type RefObject } from 'react';
+import { must } from '../../shared/must.ts';
 
 const FOCUSABLE =
   'a[href], area[href], input:not([disabled]), select:not([disabled]), ' +
@@ -32,14 +33,14 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, open: boolean
       if (e.key !== 'Tab' || !dialog) return;
       const focusables = dialog.querySelectorAll<HTMLElement>(FOCUSABLE);
       if (focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
+      const first = must(focusables[0]);
+      const last = must(focusables[focusables.length - 1]);
       const active = document.activeElement as HTMLElement | null;
       if (!dialog.contains(active) || active === dialog) {
         // The dialog isn't in the focusables list: send Tab and Shift+Tab
         // to the first and last control.
         e.preventDefault();
-        (e.shiftKey ? last : first).focus();
+        must(e.shiftKey ? last : first).focus();
       } else if (e.shiftKey && active === first) {
         e.preventDefault();
         last.focus();

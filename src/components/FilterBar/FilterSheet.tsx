@@ -14,6 +14,7 @@ import DurationDropdown from './DurationDropdown';
 import SortDropdown from './SortDropdown';
 import SheetFrame from '../SheetFrame';
 import { sheetMainClass, sheetQuietClass } from '../formClasses';
+import { present } from '../../../shared/must.ts';
 
 // Search has its own box in the bar; the sheet holds, and clears, the rest.
 const SHEET_FILTERS: readonly FilterField[] = ['duration', 'players', 'keywords'];
@@ -47,7 +48,7 @@ export default function FilterSheet({
   const close = useCallback(() => {
     setOpen(false);
     setMenu(null);
-    triggerRef.current!.focus();
+    present(triggerRef.current).focus();
   }, []);
 
   // A shrunk list can leave the page past its end, unmovable while locked.
@@ -82,7 +83,7 @@ export default function FilterSheet({
   function clearFilters() {
     dispatch({ type: 'CLEAR_FILTERS', payload: SHEET_FILTERS });
     // The button goes once nothing is on; keep focus in the sheet.
-    doneRef.current!.focus();
+    present(doneRef.current).focus();
   }
 
   return (

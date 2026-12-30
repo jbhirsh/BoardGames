@@ -2,6 +2,8 @@
 // jsonOnly in _resolvers/index.ts).
 
 /** A request's headers as Node hands them over. */
+import { must } from '../../shared/must.ts';
+
 export type Headers = Record<string, string | string[] | undefined>;
 
 /**
@@ -11,5 +13,5 @@ export type Headers = Record<string, string | string[] | undefined>;
 export function isJsonRequest(headers: Headers): boolean {
   const ct = headers['content-type'];
   const value = Array.isArray(ct) ? ct[0] : ct;
-  return typeof value === 'string' && value.split(';')[0].trim().toLowerCase() === 'application/json';
+  return typeof value === 'string' && must(value.split(';')[0]).trim().toLowerCase() === 'application/json';
 }

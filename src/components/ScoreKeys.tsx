@@ -3,6 +3,7 @@ import type { PadField } from '../data/pads';
 import { choicesOf, entered, sumText, type PadKey, type PadValues } from '../utils/pad';
 import KeysFrame from './KeysFrame';
 import { keyClass, nextKeyClass } from './scorePadClasses';
+import { must } from '../../shared/must.ts';
 
 const plainClass = 'bg-bg3 text-[22px] font-medium text-text';
 
@@ -126,7 +127,7 @@ export default function ScoreKeys({
               className={`${plainClass} ${n === chosen ? 'ring-2 ring-blue ring-inset' : ''}`}
               onPress={() => onChoose(n)}
             >
-              {yesNo && n ? `+${field.points!.each}` : n}
+              {yesNo && n ? `+${must(field.points).each}` : n}
             </Key>
           ))}
           {next}

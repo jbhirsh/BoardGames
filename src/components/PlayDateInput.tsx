@@ -16,7 +16,7 @@ export default function PlayDateInput({ value, today, onChange }: Props) {
       max={today}
       required
       // Safari doesn't always open its picker for a tap on an invisible date input: ask for it.
-      onClick={(e) => e.currentTarget.showPicker?.()}
+      onClick={(e) => (e.currentTarget as Partial<HTMLInputElement>).showPicker?.()}
       // Cleared (a desktop date box's own clear), the play keeps its day.
       onChange={(e) => e.target.value && onChange(e.target.value)}
     />

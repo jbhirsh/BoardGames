@@ -6,6 +6,7 @@ import { hasPlayPage, rulesPathFor } from '../utils/rulebooks';
 import ArrivingPill from './ArrivingPill';
 import { ArrowRightIcon } from './TimerIcons';
 import { tapTargetClass } from './sharedClasses';
+import { must } from '../../shared/must.ts';
 
 /**
  * A small round Play arrow (44px tap on phones) to the rulebook; none without
@@ -34,7 +35,7 @@ export function PlayActions({ game }: { game: Game }) {
   if (!onItsWay) return <PlayLink game={game} />;
   return (
     <span className="relative z-10 inline-flex items-center gap-3">
-      <ArrivingPill name={game.name} arriving={game.arriving!} />
+      <ArrivingPill name={game.name} arriving={must(game.arriving)} />
       <PlayLink game={game} />
     </span>
   );

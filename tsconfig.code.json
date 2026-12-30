@@ -1,0 +1,11 @@
+{
+  // The app's shipped code, which reads every index as maybe missing. Its tests are checked
+  // without that by tsconfig.app.json, which covers this code too: a test's lookups may assume
+  // what it just set up.
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.code.tsbuildinfo",
+    "noUncheckedIndexedAccess": true
+  },
+  "exclude": ["src/sw", "src/__tests__", "src/setupTests.ts", "src/**/*.test.ts", "src/**/*.test.tsx"]
+}

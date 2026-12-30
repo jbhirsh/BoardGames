@@ -1,4 +1,5 @@
 import { TEAM_TEXT } from './timerClasses';
+import { must } from '../../shared/must.ts';
 
 function Heart({ filled }: { filled: boolean }) {
   return (
@@ -54,10 +55,10 @@ export default function TokenHearts({
                 type="button"
                 className="inline-flex size-11 flex-none cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
                 aria-label={`Set ${name} to ${h + 1} ${h === 0 ? 'token' : 'tokens'}`}
-                aria-pressed={h < tokens[i]}
+                aria-pressed={h < must(tokens[i])}
                 onClick={() => onSet(i, tokens[i] === h + 1 ? h : h + 1)}
               >
-                <Heart filled={h < tokens[i]} />
+                <Heart filled={h < must(tokens[i])} />
               </button>
             ))}
           </span>

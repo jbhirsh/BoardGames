@@ -1,5 +1,6 @@
 import type { Random } from '../../utils/firstPlayer';
 import { TEAM_COLOURS } from '../timerClasses';
+import { must } from '../../../shared/must.ts';
 
 /** What each way of picking who goes first (#422) is given. */
 export interface PanelProps {
@@ -41,7 +42,7 @@ export function resultWords(
 }
 
 /** The background class of a team's colour. */
-export const teamClass = (team: number): string => TEAM_COLOURS[team % TEAM_COLOURS.length];
+export const teamClass = (team: number): string => must(TEAM_COLOURS[team % TEAM_COLOURS.length]);
 
 /** The colour of a number drawn on a team's fill: white on the first team's light violet, black elsewhere. Written out in full, so Tailwind finds each class. */
 export const teamInkClass = (team: number, kind: 'fill' | 'text'): string => {

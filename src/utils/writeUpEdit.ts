@@ -2,6 +2,7 @@
 // (api/_lib/writeUp.ts sectionsProblem), refusing links or markup itself.
 
 import { BODY_MAX, HEADING_MAX, SECTIONS_MAX } from '../data/writeUpLimits';
+import { must } from '../../shared/must.ts';
 
 /** A section as the owner edits it: its heading and body, and what the draft's check flagged in it. */
 export interface EditSection {
@@ -39,9 +40,10 @@ export function publishProblem(sections: readonly EditSection[]): string | null 
     const n = i + 1;
     if (headings[i] === '') return `Section ${n} needs a heading.`;
     if (s.body.trim() === '') return `Section ${n} needs some text.`;
-    if (headings[i].length > HEADING_MAX) return `Section ${n}'s heading is longer than ${HEADING_MAX} characters.`;
+    if (must(headings[i]).length > HEADING_MAX)
+      return `Section ${n}'s heading is longer than ${HEADING_MAX} characters.`;
     if (s.body.trim().length > BODY_MAX) return `Section ${n}'s text is longer than ${BODY_MAX} characters.`;
-    if (/[\r\n]/.test(headings[i])) return `Section ${n}'s heading is more than one line.`;
+    if (/[\r\n]/.test(must(headings[i]))) return `Section ${n}'s heading is more than one line.`;
   }
   const dup = headings.findIndex((h, i) => headings.indexOf(h) !== i);
   return dup < 0 ? null : `Two sections are headed “${headings[dup]}”: give each its own heading.`;

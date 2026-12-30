@@ -17,6 +17,7 @@ import RowRulesSheet from './RowRulesSheet';
 import { ScoreIcon } from './ScoreIcons';
 import ScoreKeys from './ScoreKeys';
 import { TEAM_TEXT } from './timerClasses';
+import { must, present } from '../../shared/must.ts';
 
 /** A column of the sheet: a player, or the whole table. */
 export interface Seat {
@@ -102,7 +103,7 @@ function RowName({
 
 /** What a square shows: its points, a count for a row only another uses, or nothing yet. */
 function shown(field: PadField, seat: Seat): string | null {
-  if (field.input === 'holder') return seat.holds.includes(field.id) ? String(field.points!.each) : null;
+  if (field.input === 'holder') return seat.holds.includes(field.id) ? String(must(field.points).each) : null;
   const text = entered(field, seat.values);
   if (field.doubles) return num(text) ? `×${timesOf(field, seat.values)}` : text || null;
   if (field.counted) return text || null;
@@ -168,8 +169,8 @@ export default function ScoreTable({
   const [fresh, setFresh] = useState(true);
   const [about, setAbout] = useState<PadField | null>(null);
   const at = open && fields[open.row] && seats[open.seat] ? open : null;
-  const field = at && fields[at.row]!;
-  const seat = at && seats[at.seat]!;
+  const field = at && must(fields[at.row]);
+  const seat = at && must(seats[at.seat]);
   const isOpen = at !== null;
   const docked = isOpen && !inline;
   const row = at?.row;
@@ -181,7 +182,7 @@ export default function ScoreTable({
   // The sheet above a panel takes what the panel leaves of a phone's screen.
   useLayoutEffect(() => {
     if (!docked || !hasPanel) return;
-    const [above, below] = [sheet.current!, keys.current!];
+    const [above, below] = [present(sheet.current), present(keys.current)];
     const fit = () => above.style.setProperty('--panel', `${below.offsetHeight}px`);
     fit();
     const ro = new ResizeObserver(fit);
@@ -194,10 +195,10 @@ export default function ScoreTable({
   useEffect(() => {
     const square = cell.current;
     if (!square) return;
-    (hasPanel ? keys.current! : square).focus({ preventScroll: true });
-    const hidden = docked ? covered(keys.current!, square) : 0;
-    if (hidden) window.scrollBy(0, Math.min(hidden + KEYS_GAP, sheet.current!.getBoundingClientRect().top));
-    square.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    (hasPanel ? present(keys.current) : square).focus({ preventScroll: true });
+    const hidden = docked ? covered(present(keys.current), square) : 0;
+    if (hidden) window.scrollBy(0, Math.min(hidden + KEYS_GAP, present(sheet.current).getBoundingClientRect().top));
+    (square as Partial<Element>).scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     if (!hasPanel) return;
     // A panel takes the focus with it when it closes, so its square has it back.
     return () => {
@@ -234,26 +235,30 @@ export default function ScoreTable({
   };
   /** The next row down with something to enter, or null at the foot of the column. */
   const below = (from: number, step = 1): number | null => {
-    for (let r = from + step; fields[r]; r += step) if (fields[r].input !== 'set') return r;
+    for (let r = from + step; fields[r]; r += step) if (must(fields[r]).input !== 'set') return r;
     return null;
   };
   const next = (): Square | null => {
-    const down = below(at!.row);
-    if (down !== null) return { ...at!, row: down };
-    return at!.seat + 1 < seats.length ? { row: below(-1)!, seat: at!.seat + 1 } : null;
+    const down = below(present(at).row);
+    if (down !== null) return { ...present(at), row: down };
+    return present(at).seat + 1 < seats.length ? { row: present(below(-1)), seat: present(at).seat + 1 } : null;
   };
   const onward = () => {
     const to = next();
     go(to);
-    if (!to) onDone!();
+    if (!to) must(onDone)();
   };
   const press = (key: PadKey) => {
-    onValue!(at!.seat, field!.id, pressKey(field!, entered(field!, seat!.values), key, fresh));
+    must(onValue)(
+      present(at).seat,
+      present(field).id,
+      pressKey(present(field), entered(present(field), present(seat).values), key, fresh),
+    );
     setFresh(false);
   };
   const choose = (n: number) => {
-    if (field!.input === 'holder') onHold!(at!.seat, field!.id, n === 1);
-    else onValue!(at!.seat, field!.id, String(n));
+    if (present(field).input === 'holder') must(onHold)(present(at).seat, present(field).id, n === 1);
+    else must(onValue)(present(at).seat, present(field).id, String(n));
   };
 
   const typed = (e: KeyboardEvent) => {
@@ -273,12 +278,12 @@ export default function ScoreTable({
     else if (key === 'ArrowDown') move(down === null ? null : { ...at, row: down });
     else if (key === 'ArrowLeft') move({ ...at, seat: at.seat - 1 });
     else if (key === 'ArrowRight') move({ ...at, seat: at.seat + 1 });
-    else if (field!.input === 'tick' || field!.input === 'holder') return;
+    else if (present(field).input === 'tick' || present(field).input === 'holder') return;
     else if (key === 'Backspace') press('delete');
     else if (
       /^\d$/.test(key) ||
-      (field!.input === 'tickets' && !field!.cards && /^[+-]$/.test(key)) ||
-      (field!.negative && key === '-')
+      (present(field).input === 'tickets' && !present(field).cards && /^[+-]$/.test(key)) ||
+      (present(field).negative && key === '-')
     )
       press(key as PadKey);
     else return;
@@ -376,7 +381,7 @@ export default function ScoreTable({
             {fields.map((f, r) => (
               <tr key={f.id}>
                 <th scope="row" className={`${pinnedClass} z-1 h-11 p-0 text-left font-normal`} aria-label={f.label}>
-                  {own.get(f.id)!.length > 0 || worth(f) ? (
+                  {must(own.get(f.id)).length > 0 || worth(f) ? (
                     <button
                       type="button"
                       aria-label={`${f.short ?? f.label}, how it scores`}
@@ -451,17 +456,17 @@ export default function ScoreTable({
         <ScoreKeys
           key={field.id}
           field={field}
-          player={seat!.name}
-          values={seat!.values}
+          player={present(seat).name}
+          values={present(seat).values}
           unit={unit}
-          held={seat!.holds.includes(field.id)}
+          held={present(seat).holds.includes(field.id)}
           result={
             field.doubles
-              ? `×${timesOf(field, seat!.values)}`
+              ? `×${timesOf(field, present(seat).values)}`
               : showScore(
                   field.counted
-                    ? num(entered(field, seat!.values))
-                    : fieldPoints(field, seat!.values, seat!.holds.includes(field.id)),
+                    ? num(entered(field, present(seat).values))
+                    : fieldPoints(field, present(seat).values, present(seat).holds.includes(field.id)),
                 )
           }
           last={next() === null}
@@ -476,7 +481,7 @@ export default function ScoreTable({
         <RowRulesSheet
           field={about}
           worth={worth(about)}
-          lines={own.get(about.id)!}
+          lines={must(own.get(about.id))}
           slug={rules.slug}
           part={rules.part}
           onClose={() => setAbout(null)}

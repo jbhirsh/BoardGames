@@ -17,6 +17,7 @@ import { PlusIcon } from './Icons';
 import Segmented from './Segmented';
 import { SheetIconButton } from './SheetFrame';
 import { tapTargetClass } from './sharedClasses';
+import { must, present } from '../../shared/must.ts';
 
 const WORD: Record<EditKind, string> = { setup: 'Step', scoring: 'Rule', howto: 'Line' };
 
@@ -56,7 +57,7 @@ export function Field({
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
-    if (autoFocus) ref.current!.focus();
+    if (autoFocus) present(ref.current).focus();
   }, [autoFocus]);
   // An empty box, and one ending in a new line, needs a mark to hold that last line.
   const end = value === '' || value.endsWith('\n') ? '\u200b' : '';
@@ -137,7 +138,7 @@ export default function LineEditor({
   }, [keep, rows]);
 
   const move = (e: PointerEvent<HTMLButtonElement>, from: number) => {
-    const centers = Array.from(e.currentTarget.closest('ul')!.children, (li) => {
+    const centers = Array.from(present(e.currentTarget.closest('ul')).children, (li) => {
       const box = li.getBoundingClientRect();
       return box.top + box.height / 2;
     });
@@ -256,8 +257,8 @@ export default function LineEditor({
               // At the cursor of the line last typed in, else the end of the last line.
               const found = cursor ? rows.findIndex((r) => r.key === cursor.key) : -1;
               const index = found < 0 ? rows.length - 1 : found;
-              const text = rows[index]!.text;
-              onChange(setRowText(rows, index, insertPick(text, found < 0 ? text.length : cursor!.at)));
+              const text = must(rows[index]).text;
+              onChange(setRowText(rows, index, insertPick(text, found < 0 ? text.length : present(cursor).at)));
             }}
           >
             Pick link

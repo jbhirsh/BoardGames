@@ -20,6 +20,7 @@ import { useAuth } from '../context/useAuth';
 import LazySheet from './LazySheet';
 import { coopOf, playGames } from '../utils/playGames';
 import { CalendarPlusIcon } from './PlayLogIcons';
+import { must } from '../../shared/must.ts';
 
 // The owner's play sheets load when she first opens one.
 const LogPlayFlow = lazy(() => import('./LogPlayFlow'));
@@ -62,7 +63,7 @@ export default function GamePopup({ game, shown, onClose }: Props) {
         anchor={gameAnchor(game.slug)}
         name={name}
         img={art}
-        imgEdge={art === game.img ? pageEdge : (cur!.imgEdge ?? deckIconEdge(cur!.slug))}
+        imgEdge={art === game.img ? pageEdge : (must(cur).imgEdge ?? deckIconEdge(must(cur).slug))}
         turn={turn}
         artEdit={<CardEditButton name={game.name} target={() => fromGame(game, cur)} large />}
         heroControls={pager.pages > 1 && <PopupPager pager={pager} footDots />}

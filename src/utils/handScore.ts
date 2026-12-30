@@ -1,6 +1,7 @@
 // Scores `hands` cards (data/gameCards.ts) via a fixed interpreter that runs nothing stored:
 // numbers, inputs, seat sums, + - * and comparisons. Pure (HandsPad).
 import type { CalculatorJson, HandCondition, HandRuleJson, HandTo, HandValue } from '../data/gameCards';
+import { must } from '../../shared/must.ts';
 
 export type Hands = Extract<CalculatorJson, { type: 'hands' }>;
 
@@ -94,7 +95,7 @@ export function scoreHand(card: Hands, entry: HandEntry, carry: Carry): HandScor
     }
     for (const c of rule.counters) {
       const side = at.side;
-      if (side !== null && counters[c.id]) counters[c.id]![side] += valueOf(card, entry, c.add, at);
+      if (side !== null && counters[c.id]) must(counters[c.id])[side] += valueOf(card, entry, c.add, at);
     }
   };
   const first = (kind: HandRuleJson['for'], at: At) => {
@@ -107,9 +108,9 @@ export function scoreHand(card: Hands, entry: HandEntry, carry: Carry): HandScor
   first('hand', { seat: null, side: null });
   for (const c of card.counters)
     for (const side of [0, 1] as const) {
-      const times = Math.floor(counters[c.id]![side] / c.at);
+      const times = Math.floor(must(counters[c.id])[side] / c.at);
       if (times > 0) {
-        counters[c.id]![side] -= times * c.at;
+        must(counters[c.id])[side] -= times * c.at;
         points[side] += times * c.points;
       }
     }

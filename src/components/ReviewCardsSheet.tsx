@@ -52,6 +52,7 @@ import Segmented from './Segmented';
 import SheetFrame from './SheetFrame';
 import StatusLine from './StatusLine';
 import { tapTargetClass } from './sharedClasses';
+import { must } from '../../shared/must.ts';
 
 const MARKS: Record<NonNullable<PartStatus['mark']>, ReactNode> = {
   check: statusCheck,
@@ -133,7 +134,7 @@ const firstLong = <L extends { id: string }>(lines: readonly L[], notesOf: Notes
   lines.find((l) => notesOf(l.id).length > 0);
 /** The player count a part opens on: the lowest, or the lowest `line` is for. */
 const openingCount = (counts: readonly number[], line: { counts: readonly number[] | null } | undefined) =>
-  counts.find((n) => line?.counts?.includes(n)) ?? counts[0]!;
+  counts.find((n) => line?.counts?.includes(n)) ?? counts[0] ?? 0;
 
 function SetupBody({ card, notesOf }: { card: SetupCardJson; notesOf: NotesOf }) {
   // The app setup card's picker: player count, and New players or Experienced where lines differ.
@@ -411,7 +412,7 @@ export default function ReviewCardsSheet({
     ]),
   ].toSorted((x, y) => x - y);
 
-  const storedOf = (k: EditKind) => byKind.get(k)!.card as SetupCardJson | ScoringJson | HowtoJson;
+  const storedOf = (k: EditKind) => must(byKind.get(k)).card as SetupCardJson | ScoringJson | HowtoJson;
   /** The parts whose lines the owner has changed (`rows` holds only the part being edited, and none outside edit mode). */
   const changed = EDITABLE.filter((k) => rows[k] && isChanged(k, storedOf(k), rows[k], facts ?? undefined));
 
@@ -449,7 +450,7 @@ export default function ReviewCardsSheet({
 
   /** Saves each changed part as it was (a draft stays a draft, an approved part stays approved). */
   async function saveEdits() {
-    const built = changed.map((k) => ({ k, next: cardOf(k, storedOf(k), rows[k]!, facts ?? undefined) }));
+    const built = changed.map((k) => ({ k, next: cardOf(k, storedOf(k), must(rows[k]), facts ?? undefined) }));
     const bad = built.find((b) => 'problem' in b.next);
     if (bad && 'problem' in bad.next) return setError(`${PART_NAMES[bad.k]}: ${bad.next.problem}`);
     setBusy(true);
@@ -458,7 +459,7 @@ export default function ReviewCardsSheet({
     let done = 0;
     for (const { k, next } of built) {
       setStatus(`Saving ${done + 1} of ${built.length}…`);
-      const approved = byKind.get(k)!.status === 'approved';
+      const approved = must(byKind.get(k)).status === 'approved';
       const result = await saveCard(gameId, k, JSON.stringify((next as { card: object }).card), approved, partSlug);
       if (!result.ok) {
         setError(result.error);
@@ -484,7 +485,7 @@ export default function ReviewCardsSheet({
     let done = 0;
     for (const kind of kinds) {
       setStatus(`${approve ? 'Saving' : 'Discarding'} ${done + 1} of ${kinds.length}…`);
-      const part = byKind.get(kind)!;
+      const part = must(byKind.get(kind));
       const result = approve
         ? await saveCard(gameId, kind, part.body, true, partSlug)
         : await discardCard(gameId, kind, partSlug);
@@ -512,13 +513,13 @@ export default function ReviewCardsSheet({
 
   /** Discards the parts, asking first where one is approved: visitors lose it at once. */
   function discard(kinds: readonly CardKind[]) {
-    const shown = kinds.filter((k) => byKind.get(k)!.status === 'approved');
+    const shown = kinds.filter((k) => must(byKind.get(k)).status === 'approved');
     if (shown.length === 0) return void settle(kinds, false);
     const names = shown.map((k) => PART_NAMES[k]).join(', ');
     // The start and timer facts are the setup card's, so they go with it.
     const facts = shown.includes('setup') ? ' Who starts, teams and the timer go with Setup.' : '';
     ask({
-      title: kinds.length > 1 ? 'Discard all the cards?' : `Discard ${PART_NAMES[kinds[0]!]}?`,
+      title: kinds.length > 1 ? 'Discard all the cards?' : `Discard ${PART_NAMES[must(kinds[0])]}?`,
       body: `Visitors stop seeing ${names} as soon as it is gone, and it has to be generated again.${facts}`,
       yes: 'Discard',
       danger: true,
@@ -559,7 +560,7 @@ export default function ReviewCardsSheet({
             onAdd={() => {
               const next = addRow(editKind, lines, storedOf(editKind));
               setRows((prev) => ({ ...prev, [editKind]: next }));
-              setFresh(next.at(-1)!.key);
+              setFresh(must(next.at(-1)).key);
             }}
           />
           {facts && <SetupFactsEditor facts={facts} card={part.card as SetupCardJson} onChange={setFacts} />}

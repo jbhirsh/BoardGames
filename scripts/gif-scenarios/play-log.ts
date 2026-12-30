@@ -15,6 +15,7 @@ interface Logged {
   part: string;
   playedOn: string;
   createdAt: number;
+  houseRules: string[];
   players: { name: string; score: number | null; won: boolean }[];
 }
 
@@ -38,6 +39,7 @@ function startingLog(): Logged[] {
     part: '',
     playedOn: daysAgo(ago as number),
     createdAt: 10 - i,
+    houseRules: [],
     players: players as Logged['players'],
   }));
 }
@@ -53,7 +55,7 @@ export default {
       Plays: () => ({ plays }),
       LogPlay: (v) => {
         const play = v.play as Logged;
-        plays = [{ ...play, createdAt: 20 }, ...plays];
+        plays = [{ ...play, houseRules: [], createdAt: 20 }, ...plays];
         return { logPlay: { id: play.id } };
       },
     });

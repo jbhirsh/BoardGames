@@ -1,4 +1,5 @@
 import { BRIGHT_STARS, CANDLES, STARS } from '../data/castleDrawing';
+import { must } from '../../shared/must.ts';
 
 /** One floating candle: its glow, its wax and the flame that leans as it burns. */
 function Candle({ x, y, size, flame }: { x: number; y: number; size: number; flame: number }) {
@@ -8,7 +9,7 @@ function Candle({ x, y, size, flame }: { x: number; y: number; size: number; fla
     { animationDuration: '3.4s', animationDelay: '-1.2s' },
     { animationDuration: '3.9s', animationDelay: '-2.3s' },
   ];
-  const pace = FLAMES[flame % FLAMES.length];
+  const pace = must(FLAMES[flame % FLAMES.length]);
   return (
     <g>
       <circle

@@ -37,6 +37,7 @@ import {
   type HandRuleJson,
   type CalculatorJson,
 } from '../../shared/cards';
+import { must, present } from '../../shared/must.ts';
 
 export { CARD_BOUNDS, CARD_KINDS, TURN_MIN, TURN_MAX };
 export type {
@@ -436,7 +437,7 @@ export function cardsOf(
 
 /** Whether a line holds for every count the card has: no counts given, or all of them. */
 const forEveryCount = (l: { counts: number[] | null }, all: readonly number[]): boolean =>
-  l.counts === null || all.every((n) => l.counts!.includes(n));
+  l.counts === null || all.every((n) => present(l.counts).includes(n));
 
 /**
  * Sources as drawn: first page, quote and tab; rest as `more`. `books` maps books to tabs (cardBooks); books
@@ -529,7 +530,7 @@ export const plainRule = (text: string, counts: readonly number[] | null = null)
 
 /** "For 2 players: ", "For 2 or 3 players: ", "For 2, 3 or 4 players: ": which counts a rule is for. */
 export function forCounts(counts: readonly number[]): string {
-  const last = counts.at(-1)!;
+  const last = must(counts.at(-1));
   const rest = counts.slice(0, -1);
   const who = rest.length === 0 ? String(last) : `${rest.join(', ')} or ${last}`;
   return `For ${who} ${counts.length === 1 && last === 1 ? 'player' : 'players'}: `;
@@ -609,7 +610,7 @@ export function ruleCountsOf(
     .filter((n) => !seats || (n >= seats.min && n <= seats.max))
     .sort((x, y) => x - y);
   const at = (n: number) => json.rules.map((r) => r.counts === null || r.counts.includes(n)).join();
-  return { counts, differ: counts.some((n) => at(n) !== at(counts[0]!)) };
+  return { counts, differ: counts.some((n) => at(n) !== at(must(counts[0]))) };
 }
 
 /**

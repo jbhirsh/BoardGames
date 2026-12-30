@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { DUR_LABELS, DUR_PILL_LABELS } from '../data/keywords';
 import type { DurationCategory, TimeBudget } from '../data/types';
+import { must } from '../../shared/must.ts';
 
 interface Props {
   cat: DurationCategory;
@@ -25,7 +26,7 @@ export default function DurationPill({ cat, className, label, budget, onClick, i
         interactive
           ? (e) => {
               e.stopPropagation();
-              onClick!();
+              must(onClick)();
             }
           : undefined
       }
@@ -42,7 +43,7 @@ export default function DurationPill({ cat, className, label, budget, onClick, i
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 e.stopPropagation();
-                onClick!();
+                must(onClick)();
               }
             }
           : undefined

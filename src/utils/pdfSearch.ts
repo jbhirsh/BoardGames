@@ -2,6 +2,8 @@
 // match, then mapped back for highlighting.
 
 /** One text item: what pdf.js's getTextContent returns for a run of text. */
+import { must } from '../../shared/must.ts';
+
 export interface TextRun {
   str: string;
   hasEOL?: boolean;
@@ -76,7 +78,7 @@ export function findMatches(text: string, query: string): Match[] {
 function matchEnd(text: string, from: number, words: string[]): number {
   let at = from;
   for (const [i, word] of words.entries()) {
-    if (i > 0) while (/\s/.test(text[at])) at++;
+    if (i > 0) while (/\s/.test(text.charAt(at))) at++;
     if (!text.startsWith(word, at)) return -1;
     at += word.length;
   }
@@ -88,7 +90,7 @@ export function piecesOf(page: PageText, runs: readonly TextRun[], [start, end]:
   const pieces: Piece[] = [];
   page.starts.forEach((itemStart, item) => {
     const from = Math.max(start, itemStart) - itemStart;
-    const to = Math.min(end, itemStart + runs[item].str.length) - itemStart;
+    const to = Math.min(end, itemStart + must(runs[item]).str.length) - itemStart;
     if (to > from) pieces.push({ item, from, to });
   });
   return pieces;

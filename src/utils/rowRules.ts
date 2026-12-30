@@ -1,6 +1,7 @@
 // Which of a game's Scoring Rules lines are about each row of its score sheet (RowRulesSheet). Pure.
 import type { PadField } from '../data/pads';
 import type { RuleLine } from '../data/scoreCalculators';
+import { must } from '../../shared/must.ts';
 
 /** Words in a row's name that don't say which row it is. */
 const COMMON = new Set(
@@ -97,20 +98,20 @@ export function rowRules(fields: readonly PadField[], lines: readonly RuleLine[]
     const first = Math.min(...rows.filter((r) => r.score === best).map((r) => r.at));
     return rows.map((r) => (r.score === best && r.at === first ? r.score : 0));
   });
-  const most = fields.map((_, i) => Math.max(0, ...found.map((row) => row[i]!)));
+  const most = fields.map((_, i) => Math.max(0, ...found.map((row) => must(row[i]))));
   const picked = fields.map((f, i) => {
     const said = scoring.filter((l) => f.rule?.test(l.text));
-    return new Set(said.length ? said : scoring.filter((_, l) => most[i]! > 0 && found[l]![i] === most[i]));
+    return new Set(said.length ? said : scoring.filter((_, l) => must(most[i]) > 0 && must(found[l])[i] === most[i]));
   });
   const unclaimed = (line: RuleLine) => !picked.some((has) => has.has(line));
   const isAbout = (line: RuleLine, l: number, i: number) => {
     const subject = subjectOf(line.text);
-    const whole = own[i]!.length > 1 && found[l]![i]! > named[i]!.length;
-    return whole || own[i]!.some((w) => subject.has(w));
+    const whole = must(own[i]).length > 1 && must(must(found[l])[i]) > must(named[i]).length;
+    return whole || must(own[i]).some((w) => subject.has(w));
   };
   return new Map(
     fields.map((f, i) => {
-      const its = scoring.filter((line, l) => picked[i]!.has(line) || (unclaimed(line) && isAbout(line, l, i)));
+      const its = scoring.filter((line, l) => must(picked[i]).has(line) || (unclaimed(line) && isAbout(line, l, i)));
       const size = sizeOf(f.label);
       return [f.id, size === undefined ? its : its.flatMap((l) => forSize(l, size) ?? [])];
     }),

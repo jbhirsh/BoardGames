@@ -115,7 +115,7 @@ jobs:
                 echo
                 echo '| Project | Typed identifiers |'
                 echo '| --- | --- |'
-                for p in tsconfig.app.json api/tsconfig.json tsconfig.node.json tsconfig.eval.json tsconfig.sw.json tsconfig.e2e.json; do
+                for p in tsconfig.app.json api/tsconfig.json tsconfig.node.json tsconfig.eval.json tsconfig.sw.json tsconfig.e2e.json tsconfig.code.json tsconfig.tools.json; do
                   echo "| $p | $(npx type-coverage -p "$p" --strict | grep '%') |"
                 done
               } >> "$GITHUB_STEP_SUMMARY"

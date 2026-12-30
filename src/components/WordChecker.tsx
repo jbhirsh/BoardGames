@@ -7,6 +7,7 @@ import { loadWordList } from '../client/wordList';
 import { lookUp } from '../client/dictionary';
 import Notice from './Notice';
 import { checkClass, fieldClass, fieldRowClass, panelClass } from './chatClasses';
+import { present } from '../../shared/must.ts';
 
 /**
  * The verdict comes instantly from public/words/ (ENABLE plus newer words). Missing words are
@@ -113,7 +114,7 @@ export default function WordChecker() {
 
   /** Try again: the same question, with the box ready for the next word. */
   function retry(run: () => Promise<void>) {
-    inputRef.current!.focus();
+    present(inputRef.current).focus();
     void run();
   }
 

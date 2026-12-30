@@ -3,6 +3,7 @@ import CampaignCastle from './CampaignCastle';
 import CampaignMarks from './CampaignMarks';
 import CampaignTries from './CampaignTries';
 import { GAMES, gameStanding, isWon, nextGame, triesAt, type Attempt, type Chapter } from '../utils/hogwartsCampaign';
+import { present } from '../../shared/must.ts';
 
 interface Props {
   attempts: readonly Attempt[];
@@ -60,7 +61,10 @@ export default function CampaignMap(props: Props) {
   // The window last tapped, whose row is brought into view. A new object each tap, so a second tap does it again.
   const [picked, setPicked] = useState<{ id: string } | null>(null);
   useEffect(() => {
-    if (picked) rows.current!.querySelector(`[data-chapter="${picked.id}"]`)!.scrollIntoView({ block: 'nearest' });
+    if (picked)
+      present(present(rows.current).querySelector(`[data-chapter="${picked.id}"]`)).scrollIntoView({
+        block: 'nearest',
+      });
   }, [picked]);
   return (
     // In a wide card it takes the grid's tracks: the castle down the left, the rows beside it.

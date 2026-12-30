@@ -16,6 +16,7 @@ import type {
   Source,
 } from './cardBodies.ts';
 import { replyOf, WRITE_UP_MODEL, type DraftReply } from './writeUp.ts';
+import { must } from '../../shared/must.ts';
 
 /** The reason a line leaves the draft when its quote states nothing the line says. */
 export const UNBACKED = 'its quote does not state anything the line says';
@@ -94,7 +95,7 @@ const kept = <T extends { id: string; sources: Source[] }>(
 ) =>
   list
     .map((x) => ({ ...x, sources: x.sources.filter((_, i) => !unbacked.has(`${claim}:${x.id}#${i}`)) }))
-    .filter((x, i) => x.sources.length > 0 || list[i].sources.length === 0)
+    .filter((x, i) => x.sources.length > 0 || must(list[i]).sources.length === 0)
     .map((x, i) => ({ ...x, id: `${prefix}${i + 1}` }));
 
 /** The calculator without its unbacked claims, or null when what is left backs nothing. */
@@ -123,7 +124,7 @@ export function keepBacked(
   for (const c of claims) lines.set(c.line, [...(lines.get(c.line) ?? []), c]);
   const dropped: Dropped[] = [...lines.values()]
     .filter((cs) => cs.every((c) => unbacked.has(c.id)))
-    .map((cs) => ({ kind: cs[0].kind, text: cs[0].text, reason: UNBACKED }));
+    .map((cs) => ({ kind: must(cs[0]).kind, text: must(cs[0]).text, reason: UNBACKED }));
   const out: Drafted['cards'] = {};
   const gone = (kind: DraftKind) => missing.push(kind);
   const missing: DraftKind[] = [];

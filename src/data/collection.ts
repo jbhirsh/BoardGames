@@ -1,6 +1,7 @@
 import { KW } from './keywords';
 import { deckIconEdge, deckIconUrl } from './deckIcons';
 import type { DetailSection, ExtraRulebook, Game, GroupId, KeywordId, SubGame, SubGameKind } from './types';
+import { must } from '../../shared/must.ts';
 
 // Turns the games query's collection (#290, shaped like test-fixtures/game-room.fixture.json) into
 // `Game`s (utils/collectionAnswer.ts). Pure, for e2e too. Unindexed art and PDFs (#384) are null or
@@ -147,7 +148,7 @@ export function collectionGame(g: AnsweredGame): Game {
     desc: g.description,
     kw: g.keywords.filter((k): k is KeywordId => Object.hasOwn(KW, k)),
     ...(g.id === 'card-deck'
-      ? { img: deckIconUrl('card-deck')!, imgEdge: deckIconEdge('card-deck')! }
+      ? { img: must(deckIconUrl('card-deck')), imgEdge: must(deckIconEdge('card-deck')) }
       : {
           ...(g.art ? { img: g.art.url } : {}),
           ...(g.art?.edge ? { imgEdge: g.art.edge } : {}),

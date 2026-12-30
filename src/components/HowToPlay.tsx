@@ -10,6 +10,7 @@ import LineChips from './LineChips';
 import LineText from './LineText';
 import Segmented from './Segmented';
 import { hasColumns } from '../utils/howtoLayout';
+import { present } from '../../shared/must.ts';
 
 /** A section's lines in runs of one phase each: a turn's lines under their phase's heading, numbered again in each. */
 function runsOf(lines: readonly HowtoLine[]): { phase: string | null; lines: HowtoLine[] }[] {
@@ -76,7 +77,7 @@ function Topics({
   onOpen: (cite: Cite) => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
-  const topics = [...new Set(lines.map((l) => l.phase!))];
+  const topics = [...new Set(lines.map((l) => present(l.phase)))];
   return (
     <div className="mx-4 mt-1 mb-2 divide-y divide-border overflow-hidden rounded-control border border-border">
       {topics.map((topic) => {

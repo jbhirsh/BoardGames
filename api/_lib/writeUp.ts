@@ -410,8 +410,8 @@ const sourceTexts = (source: WriteUpSource): string[] => [
 /** Whether the word at `index` of `text` begins a sentence (or the text), where any word is capitalised. */
 function startsSentence(text: string, index: number): boolean {
   let i = index - 1;
-  while (OPENERS.has(text[i])) i -= 1; // text[-1] is undefined, in no set
-  return i < 0 || SENTENCE_ENDS.has(text[i]);
+  while (OPENERS.has(text.charAt(i))) i -= 1; // past the start it is '', in no set
+  return i < 0 || SENTENCE_ENDS.has(text.charAt(i));
 }
 
 /** The capitalised words of `text` that don't begin a sentence: its proper names, roughly. */

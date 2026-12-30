@@ -6,6 +6,7 @@ import { DeletePlayDocument, EditPlayDocument, LogPlayDocument } from '../gql/gr
 import { forgetPadPlays } from '../hooks/useSaveToLog';
 import { enqueue, idOf, readQueue, waitingFor, type LoggedPlay, type QueueItem } from '../utils/playQueue';
 import { PlayLogContext, type PlayLog, type PlayStatus } from './playLogValue';
+import { must } from '../../shared/must.ts';
 
 /** Where the queue is kept, so a play saved offline survives a reload and is sent on the next visit. */
 export const QUEUE_KEY = 'gameroom:plays:queue';
@@ -165,7 +166,7 @@ export function PlayLogProvider({ children }: { children: ReactNode }) {
       }
       if (item.kind === 'delete') safeStorage.set(DELETED_KEY, JSON.stringify([...gone, id].slice(-DELETED_KEPT)));
       const was = read();
-      const out = busy.current || (was.length > 0 && idOf(was[0]) === safeStorage.get(SENDING_KEY));
+      const out = busy.current || (was.length > 0 && idOf(must(was[0])) === safeStorage.get(SENDING_KEY));
       const next = enqueue(was, item, out);
       write(next);
       // A delete that took back a save not sent yet leaves nothing to send: it's done.

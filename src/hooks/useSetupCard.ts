@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { countMatters, supportedCount } from '../data/setupLines';
 import type { SetupCard, SetupLine } from '../data/setupTypes';
 import { useSavedState } from './useSavedState';
+import { must } from '../../shared/must.ts';
 
 /** What a game's setup card shows and does (#424), a tab of the Rule Helper card (#624). */
 export interface SetupCardState {
@@ -42,7 +43,7 @@ function useTicks(slug: string) {
 function idsOf(card: SetupCard | undefined): ReadonlySet<string> {
   const ids = new Set<string>();
   for (const n of card?.counts ?? [])
-    for (const experienced of [false, true]) for (const l of card!.lines(n, experienced)) ids.add(l.id);
+    for (const experienced of [false, true]) for (const l of must(card).lines(n, experienced)) ids.add(l.id);
   return ids;
 }
 
@@ -68,8 +69,8 @@ export function useSetupCard(slug: string, filterPlayers: number, card?: SetupCa
   const players = countMatters(card)
     ? (supportedCount(card, chosen ?? 0) ??
       supportedCount(card, filterPlayers) ??
-      (card.counts.includes(lastUsed!) ? lastUsed : null))
-    : card.counts[0]!;
+      (lastUsed !== null && card.counts.includes(lastUsed) ? lastUsed : null))
+    : must(card.counts[0]);
   const hasLevels = card.levels === true;
   const experienced = hasLevels && level;
   const lines = players === null ? [] : card.lines(players, experienced);

@@ -9,6 +9,7 @@ import { pieceDiscs } from '../e2e/fixtures/pieceDiscs.ts';
 import { SCORE_PAD_CARDS } from '../test-fixtures/scorePadCards.ts';
 import { SETUP_CARDS } from '../test-fixtures/setupCards.ts';
 import type { Setup } from './gif-types.ts';
+import { must, present } from '../shared/must.ts';
 
 /** The live site, whose wishlist and votes the recordings show (smoke.yml's TARGET_URL). */
 export const LIVE = 'https://board-games-silk.vercel.app';
@@ -81,7 +82,7 @@ const STUB_GAMES = {
         ...g,
         art: standIn(g.id),
         subgames: g.subgames.map((sub) => ({ ...sub, keywords: CARD_KEYWORDS[sub.slug] ?? [] })),
-        rulebooks: RULEBOOKS.get(g.id)!,
+        rulebooks: must(RULEBOOKS.get(g.id)),
       })),
       // The setup cards and the score cards of the pads once in code, as the live site's database holds them.
       cards: [...SETUP_CARDS, ...SCORE_PAD_CARDS],
@@ -173,7 +174,7 @@ export async function stubApi(page: Routes, origin: string, fixtures: boolean, l
     (url) => url.origin === origin && /^\/rules\/[\w.-]+\.pdf$/.test(url.pathname),
     async (r) => {
       const { bytes, type } = await rulebookFile(
-        /^\/rules\/([\w.-]+)\.pdf$/.exec(new URL(r.request().url()).pathname)![1]!,
+        must(present(/^\/rules\/([\w.-]+)\.pdf$/.exec(new URL(r.request().url()).pathname))[1]),
       );
       await r.fulfill({ status: 200, contentType: type, body: Buffer.from(bytes) });
     },

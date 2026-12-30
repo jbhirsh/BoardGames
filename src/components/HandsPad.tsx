@@ -24,6 +24,7 @@ import ScoringRules from './ScoringRules';
 import TickBox from './TickBox';
 import WinBanner from './WinBanner';
 import { checkClass, inputWrapClass, playerLabelClass, rowClass, sheetSubClass, winGrowClass } from './scorePadClasses';
+import { must, present } from '../../shared/must.ts';
 
 const SCORE_MAX = 9999;
 const round = 'Hand';
@@ -60,7 +61,7 @@ export default function HandsPad({
   // A card with seats is played by four; named sides alone are of any size.
   const lines = ruleLines(rules.seats ? 4 : null);
   // A game with seats names its players; one without names its two sides, as partnerships.
-  const defaultName = (i: number) => (seatCount ? `Player ${i + 1}` : rules.sides[i]!);
+  const defaultName = (i: number) => (seatCount ? `Player ${i + 1}` : must(rules.sides[i]));
   const defaults = Array.from({ length: seatCount || rules.sides.length });
   const [initial] = useState(() => {
     try {
@@ -123,8 +124,8 @@ export default function HandsPad({
 
   useEffect(() => {
     if (editing === null) return;
-    titleRef.current!.scrollIntoView?.({ block: 'start' });
-    titleRef.current!.focus({ preventScroll: true });
+    (present(titleRef.current) as Partial<Element>).scrollIntoView?.({ block: 'start' });
+    present(titleRef.current).focus({ preventScroll: true });
   }, [editing]);
 
   const celebrate = useJustWon(over && editing === null);
@@ -258,7 +259,7 @@ export default function HandsPad({
           label="Standings"
           cards={sides.map((name, i) => ({
             name,
-            score: showScore(totals[i]),
+            score: showScore(must(totals[i])),
             leads: over && leaders.includes(i),
             note:
               rules.counters.length > 0 ? (
@@ -273,14 +274,18 @@ export default function HandsPad({
             <WinBanner
               celebrate={celebrate}
               headline={`${leaders.map((i) => sides[i]).join(' and ')} ${leaders.length > 1 ? 'tie for the win' : 'wins'}.`}
-              detail={`${showScore(totals[leaders[0]])} pts`}
+              detail={`${showScore(must(totals[must(leaders[0])]))} pts`}
               result={
                 // Sides of seats are their players, each logged with the side's total.
                 rules.seats
                   ? rules.seats.flatMap((seats, side) =>
-                      seats.map((s) => ({ name: shown[s - 1], score: totals[side], won: leaders.includes(side) })),
+                      seats.map((s) => ({
+                        name: must(shown[s - 1]),
+                        score: must(totals[side]),
+                        won: leaders.includes(side),
+                      })),
                     )
-                  : sides.map((name, i) => ({ name, score: totals[i], won: leaders.includes(i) }))
+                  : sides.map((name, i) => ({ name, score: must(totals[i]), won: leaders.includes(i) }))
               }
             />
           </div>

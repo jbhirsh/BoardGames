@@ -1,0 +1,10 @@
+{
+  // The build's own code (vite config, scripts), which reads every index as maybe missing. Its
+  // tests are checked without that by tsconfig.node.json, which covers this code too.
+  "extends": "./tsconfig.node.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.tools.tsbuildinfo",
+    "noUncheckedIndexedAccess": true
+  },
+  "exclude": ["scripts/**/*.test.ts", "scripts/gif-*.ts", "scripts/gif-scenarios"]
+}

@@ -5,6 +5,7 @@
 // sharp is handed in: a native library cold starts shouldn't pay for. No app imports.
 
 import type Sharp from 'sharp';
+import { must } from '../../shared/must.ts';
 
 /** The side of a box art's square, in pixels. */
 export const ART_SIZE = 400;
@@ -92,11 +93,11 @@ function meanColour(
   for (let y = strip.top; y < strip.top + strip.height; y++) {
     for (let x = strip.left; x < strip.left + strip.width; x++) {
       const at = (y * info.width + x) * info.channels;
-      for (const c of sums.keys()) sums[c]! += data[at + c]!;
+      for (const c of sums.keys()) sums[c] = must(sums[c]) + must(data[at + c]);
     }
   }
   const [r, g, b] = sums.map((sum) => Math.round(sum / (strip.width * strip.height)));
-  return { r: r!, g: g!, b: b! };
+  return { r: must(r), g: must(g), b: must(b) };
 }
 
 /** Cuts `bytes` (an animation's first frame) as `cut` says; throws sharp's error for non-pictures. */
@@ -188,10 +189,10 @@ export async function cutCover(bytes: Uint8Array, cut: CoverCut, sharp: typeof S
       .resize(ART_SIZE, ART_SIZE, { fit: 'inside' })
       .png()
       .toBuffer();
-    out = await sharp({ create: { width: ART_SIZE, height: ART_SIZE, channels: 3, background: first! } })
+    out = await sharp({ create: { width: ART_SIZE, height: ART_SIZE, channels: 3, background: must(first) } })
       .composite([
         {
-          input: { create: { ...half, channels: 3, background: second! } },
+          input: { create: { ...half, channels: 3, background: must(second) } },
           left: wide ? 0 : ART_SIZE / 2,
           top: wide ? ART_SIZE / 2 : 0,
         },
@@ -244,7 +245,7 @@ export async function edgeColour(bytes: Uint8Array, sharp: typeof Sharp): Promis
     const inBand = y < ring || y >= height - ring;
     for (let x = 0; x < width; x++) {
       const at = (y * width + x) * channels;
-      const [r, g, b] = [0, 1, 2].map((c) => data[at + (channels < 3 ? 0 : c)]!) as [number, number, number];
+      const [r, g, b] = [0, 1, 2].map((c) => must(data[at + (channels < 3 ? 0 : c)])) as [number, number, number];
       if (inBand || x < ring || x >= width - ring) add(edge, r, g, b);
       if (spread(r, g, b) >= COLOURFUL) {
         colourfulPixels++;

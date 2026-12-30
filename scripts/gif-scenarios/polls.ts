@@ -6,6 +6,7 @@
 import { GAMES_ANSWER } from '../../e2e/games.ts';
 import { asOwner } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
+import { must } from '../../shared/must.ts';
 
 const SLUGS = GAMES_ANSWER.games.collection.slice(0, 3).map((g) => g.id);
 const ID = '0123456789abcdef';
@@ -21,7 +22,7 @@ export default {
       games: SLUGS,
       addedGames: [],
       closesAt: Date.UTC(2030, 0, 8, 12),
-      ballots: [{ name: 'Sam', picks: [SLUGS[1]!] }],
+      ballots: [{ name: 'Sam', picks: [must(SLUGS[1])] }],
       mine,
     });
     await asOwner(page, {

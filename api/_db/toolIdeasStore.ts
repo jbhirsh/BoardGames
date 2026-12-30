@@ -6,6 +6,7 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import type { ToolIdea } from '../_lib/toolIdeas.ts';
 import { games, toolIdeas } from './schema.ts';
 import { COLLECTION } from './writeUpStore.ts';
+import { must } from '../../shared/must.ts';
 
 /** An idea as the owner's sheet reads it. */
 export interface StoredIdea extends ToolIdea {
@@ -59,7 +60,7 @@ export async function saveIdeas(
       )
       .returning({ id: toolIdeas.id }),
   );
-  const saved = await db.batch([first, ...rest]);
+  const saved = await db.batch([must(first), ...rest]);
   return saved.reduce((total, rows) => total + rows.length, 0);
 }
 

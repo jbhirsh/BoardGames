@@ -13,6 +13,7 @@ import PlayersSetup from './PlayersSetup';
 import { finishedNewGameClass, panelClass, quietButtonClass, winFootClass, winGrowClass } from './scorePadClasses';
 import { choiceChipClass } from './sharedClasses';
 import { TEAM_TEXT } from './timerClasses';
+import { must } from '../../shared/must.ts';
 
 /** The game in progress: each player's name and the categories they have won, and whether the players are saved. */
 interface Saved {
@@ -149,14 +150,14 @@ export default function CategoryPad({
               <div
                 className="grid grid-cols-4 gap-2"
                 role="group"
-                aria-label={`${shown[i]} has ${categoriesWon(won[i])} of ${rules.categories.length} categories`}
+                aria-label={`${shown[i]} has ${categoriesWon(must(won[i]))} of ${rules.categories.length} categories`}
               >
                 {rules.categories.map((category, k) => (
                   <button
                     key={category}
                     type="button"
                     className={choiceChipClass}
-                    aria-pressed={won[i][k]}
+                    aria-pressed={must(won[i])[k]}
                     aria-label={`${shown[i]}: ${category}`}
                     onClick={() => toggle(i, k)}
                   >
@@ -177,7 +178,7 @@ export default function CategoryPad({
             celebrate={celebrate}
             headline={`${list} ${winners.length > 1 ? 'win' : 'wins'}.`}
             detail="A card from every category"
-            result={shown.map((name, i) => ({ name, score: categoriesWon(won[i]), won: winners.includes(i) }))}
+            result={shown.map((name, i) => ({ name, score: categoriesWon(must(won[i])), won: winners.includes(i) }))}
           />
         </div>
       )}

@@ -99,7 +99,7 @@ export function limits({ production }: { production: boolean }): Plugin {
       addValidationRule(maxAliases);
       addValidationRule(maxDepth);
       if (production) addValidationRule(NoSchemaIntrospectionCustomRule);
-      const { request }: { request?: Request } = context;
+      const { request } = context as { request?: Request };
       if (request?.method === 'GET') addValidationRule(queriesOnly);
     },
   };

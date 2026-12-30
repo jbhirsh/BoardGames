@@ -1,4 +1,5 @@
 import { focusTarget } from './focus';
+import { present } from '../../shared/must.ts';
 
 /**
  * Takes the reader to the wishlist's suggestion form (header button, or
@@ -6,7 +7,7 @@ import { focusTarget } from './focus';
  * them.
  */
 export function goToSuggest(): void {
-  const form = document.getElementById('suggest')!;
+  const form = present(document.getElementById('suggest'));
   form.scrollIntoView({ block: 'start' });
   focusTarget(form, 'field', { preventScroll: true });
 }

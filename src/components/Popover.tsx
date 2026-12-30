@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { present } from '../../shared/must.ts';
 
 interface Props {
   /** Class on the wrapper around the button. Words in a sentence have none. */
@@ -76,12 +77,12 @@ export default function Popover({
   // transforms. Below unless only above fits; scroll closes it.
   useLayoutEffect(() => {
     if (!open) return;
-    const r = btnRef.current!.getBoundingClientRect();
+    const r = present(btnRef.current).getBoundingClientRect();
     const width = widest(inText);
     // A quiet panel is as wide as its text, so it is the text's width that keeps it on screen.
-    const shown = quiet ? Math.min(width, popRef.current!.offsetWidth) : width;
+    const shown = quiet ? Math.min(width, present(popRef.current).offsetWidth) : width;
     const left = Math.max(8, Math.min(r.left, window.innerWidth - shown - 8));
-    const height = popRef.current!.offsetHeight;
+    const height = present(popRef.current).offsetHeight;
     const below = r.bottom + GAP;
     const above = r.top - GAP - height;
     const top = (preferAbove || below + height > window.innerHeight - 8) && above >= 8 ? above : below;
@@ -99,13 +100,13 @@ export default function Popover({
       if (e.key === 'Escape') close();
       // The dialog is last on the page, with nothing to move to. So a Tab goes on from the words.
       if (e.key === 'Tab' && inText) {
-        btnRef.current!.focus({ preventScroll: true });
+        present(btnRef.current).focus({ preventScroll: true });
         close();
       }
     };
     const onOutside = (e: Event) => {
       const t = e.target as Node;
-      if (!btnRef.current!.contains(t) && !popRef.current!.contains(t)) close();
+      if (!present(btnRef.current).contains(t) && !present(popRef.current).contains(t)) close();
     };
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
@@ -123,8 +124,8 @@ export default function Popover({
   // The dialog takes the focus, and gives it back unless something else has it.
   useEffect(() => {
     if (!open || !inText) return;
-    const word = btnRef.current!;
-    popRef.current!.focus({ preventScroll: true });
+    const word = present(btnRef.current);
+    present(popRef.current).focus({ preventScroll: true });
     return () => {
       if (document.activeElement === document.body) word.focus({ preventScroll: true });
     };

@@ -8,6 +8,7 @@ import { ClockIcon } from '../TimerIcons';
 import { panelClass, timerMainClass } from '../timerClasses';
 import Confetti from './Confetti';
 import { resultWords, teamClass, teamInkClass, teamName, type PanelProps } from './panelTypes';
+import { must } from '../../../shared/must.ts';
 
 const SIZE = 340;
 const R = 150;
@@ -127,9 +128,9 @@ export default function WheelPanel({
                 const [x1, y1] = point((i + 1) * slice, R);
                 const [tx, ty] = point((i + 0.5) * slice, R * 0.6);
                 // Team games: team colors; individuals cycle six. Others dim once one wins.
-                const colour = split ? split[i]! : i;
+                const colour = split ? must(split[i]) : i;
                 const faded = !split && winner !== null && winner !== i;
-                const fill = (faded ? TEAM_DIM : TEAM_FILLS)[colour % TEAM_FILLS.length]!;
+                const fill = must((faded ? TEAM_DIM : TEAM_FILLS)[colour % TEAM_FILLS.length]);
                 const ink = faded ? 'fill-text' : teamInkClass(colour, 'fill');
                 return (
                   <g key={i}>

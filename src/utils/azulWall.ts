@@ -1,6 +1,7 @@
 // Azul scored round by round (AzulPad), from its rulebook: tiles and links (pp. 4-5), the floor
 // line (p. 5) and the end (p. 6). A round is kept as one short text in a player's saved values.
 import type { PadValues } from './pad';
+import { must } from '../../shared/must.ts';
 
 /** The wall's rows, its columns, and how many of its colors. */
 const LINES = [0, 1, 2, 3, 4] as const;
@@ -13,7 +14,7 @@ export type TileColor = (typeof COLORS)[number];
 
 /** The colored side's wall: each row starts one color later than the row above. */
 export const WALL: readonly (readonly TileColor[])[] = LINES.map((row) =>
-  LINES.map((col) => COLORS[(col - row + LINES.length) % LINES.length]!),
+  LINES.map((col) => must(COLORS[(col - row + LINES.length) % LINES.length])),
 );
 
 /** One player's round, as tapped. */
@@ -64,8 +65,8 @@ export function scoreRounds(rounds: readonly AzulRound[]): ScoredRound[] {
     const after = before.map((r) => [...r]);
     // From the top down, as a tile counts the ones placed above it.
     const rows = tiles.map((col, row) => {
-      if (col === null || before[row]![col]) return null;
-      after[row]![col] = true;
+      if (col === null || must(before[row])[col]) return null;
+      must(after[row])[col] = true;
       const across = line(after, row, col, 0, 1);
       const down = line(after, row, col, 1, 0);
       return { across, down, points: across + down || 1 };
@@ -81,9 +82,9 @@ export function scoreRounds(rounds: readonly AzulRound[]): ScoredRound[] {
 
 /** How many rows, columns and colors a wall has complete. */
 export const fullLines = (wall: AzulWall) => ({
-  rows: LINES.filter((row) => LINES.every((col) => wall[row]![col])).length,
-  columns: LINES.filter((col) => LINES.every((row) => wall[row]![col])).length,
-  colors: COLORS.filter((color) => LINES.every((row) => wall[row]![WALL[row]!.indexOf(color)])).length,
+  rows: LINES.filter((row) => LINES.every((col) => must(wall[row])[col])).length,
+  columns: LINES.filter((col) => LINES.every((row) => must(wall[row])[col])).length,
+  colors: COLORS.filter((color) => LINES.every((row) => must(wall[row])[must(WALL[row]).indexOf(color)])).length,
 });
 
 /** What each complete line is worth at the end. */

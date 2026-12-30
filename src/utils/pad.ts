@@ -3,6 +3,7 @@
 import type { PadField, PadOptions, PadSpec, PadTie } from '../data/pads';
 import { num, showScore } from './scoreInput';
 import { places, type TieBreak } from './standings';
+import { must, present } from '../../shared/must.ts';
 
 /** What was entered in each row's square, by the row's id. */
 export type PadValues = Readonly<Record<string, string>>;
@@ -44,7 +45,7 @@ export function fieldPoints(field: PadField, values: PadValues, held = false): n
   if (field.doubles) return doubled(field.doubles, values) * (timesOf(field, values) - 1);
   if (!points) return num(text);
   if (input === 'holder') return held ? points.each : 0;
-  if (input === 'set') return points.each * Math.min(...field.set!.map((id) => num(values[id] ?? '')));
+  if (input === 'set') return points.each * Math.min(...must(field.set).map((id) => num(values[id] ?? '')));
   const n = Math.max(0, num(text));
   if (points.squared) return n * n * points.each;
   if (points.of) return n * worthOf(points, values) * points.each;
@@ -155,7 +156,7 @@ function ticketKey(text: string, key: PadKey, fresh: boolean): string {
   if (key === 'delete') return text.slice(0, -1);
   if (key === '+' || key === '-') return text.replace(/[+-]$/, '') + key;
   if (fresh && /\d$/.test(text)) return `${text}+${key}`;
-  const digits = /\d*$/.exec(text)![0];
+  const digits = present(/\d*$/.exec(text))[0];
   return digits.length < TICKET_DIGITS ? text + key : text;
 }
 

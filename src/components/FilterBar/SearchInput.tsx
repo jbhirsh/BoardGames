@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useFilter } from '../../context/useFilter';
 import { SearchIcon } from '../Icons';
+import { present } from '../../../shared/must.ts';
 
 export default function SearchInput() {
   const { state, dispatch } = useFilter();
@@ -8,7 +9,7 @@ export default function SearchInput() {
 
   // React ignores events for an instant as a glide starts. So the box hears the browser itself too.
   useEffect(() => {
-    const el = box.current!;
+    const el = present(box.current);
     const heard = () => dispatch({ type: 'SET_SEARCH', payload: el.value });
     el.addEventListener('input', heard);
     return () => el.removeEventListener('input', heard);

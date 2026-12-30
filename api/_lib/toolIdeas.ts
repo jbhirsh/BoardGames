@@ -8,6 +8,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { DESCRIPTION_MAX, plainRulesText, replyOf, type DraftReply, type WriteUpSource } from './writeUp.ts';
+import { must } from '../../shared/must.ts';
 
 /** The model every suggestion is made by. */
 export const TOOLS_MODEL = 'claude-sonnet-5-6';
@@ -87,7 +88,7 @@ export const PAD_GAMES: Readonly<Record<string, string>> = {
 
 /** The tools the site already has for the game `id`, in words: its own, and what every game has. */
 export function haveFor(id: string, hasRulebook: boolean): string[] {
-  const own = Object.hasOwn(PAD_GAMES, id) ? [PAD_GAMES[id]] : [];
+  const own = Object.hasOwn(PAD_GAMES, id) ? [must(PAD_GAMES[id])] : [];
   return [
     ...own,
     'a rules page',

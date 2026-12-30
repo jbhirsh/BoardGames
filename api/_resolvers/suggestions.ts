@@ -28,6 +28,7 @@ import { randomBytes } from 'node:crypto';
 import { lookUp, detailsFor } from './lookups.js';
 import { pickOf, artDeadline, pickArt, mainArt, writing } from './artPick.js';
 import { checked as row, suggestionRow } from '../_db/validation.js';
+import { must } from '../../shared/must.ts';
 
 type SuggestionStatus = (typeof suggestions.$inferSelect)['status'];
 
@@ -332,7 +333,7 @@ export async function addGame(deps: SuggestionsDeps, input: AddInput): Promise<D
     }),
   );
   const [stored] = await db.select().from(suggestions).where(eq(suggestions.id, suggestionId));
-  return { item: view(stored), ...(saved.lookup ? { lookup: saved.lookup } : {}) };
+  return { item: view(must(stored)), ...(saved.lookup ? { lookup: saved.lookup } : {}) };
 }
 
 export interface SuggestInput {

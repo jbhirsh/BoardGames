@@ -1,3 +1,4 @@
+import { must } from '../../shared/must.ts';
 /**
  * Keyword pills in two equal columns and two rows. Wide (`cell`) or lone pills take a row. "+N"
  * takes a free half or row (`moreFull`). `widths` are in draw order.
@@ -13,7 +14,7 @@ export function gridLayout(
     // The pill that has its row's left half and nothing beside it yet.
     let open: number | null = null;
     for (let i = 0; i < k; i++) {
-      if (widths[i]! > cell + 0.5) {
+      if (must(widths[i]) > cell + 0.5) {
         if (open !== null) full.add(open);
         open = null;
         full.add(i);

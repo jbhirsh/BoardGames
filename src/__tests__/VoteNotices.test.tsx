@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import VoteNotices from '../components/VoteNotices';
 
 afterEach(cleanup);
 
+const dismiss = vi.fn();
+
 const notices = (props: { failed: boolean; floating?: boolean }) =>
-  render(<VoteNotices loadFailed={false} onReload={vi.fn()} onRetry={vi.fn()} onDismiss={vi.fn()} {...props} />);
+  render(<VoteNotices loadFailed={false} onReload={vi.fn()} onRetry={vi.fn()} onDismiss={dismiss} {...props} />);
 
 describe('VoteNotices', () => {
   it('says nothing when nothing failed, inline or floating', () => {
@@ -24,6 +26,7 @@ describe('VoteNotices', () => {
   it('floats a failed vote with a way to put it away', () => {
     notices({ failed: true, floating: true });
     expect(screen.getByRole('alert')).toHaveTextContent("That vote didn't save");
-    expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(dismiss).toHaveBeenCalledOnce();
   });
 });

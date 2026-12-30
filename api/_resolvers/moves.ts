@@ -18,6 +18,7 @@ import { parseArrives } from '../_lib/arrives.js';
 import { inferGroup } from '../_lib/section.js';
 import { ApiError } from './errors.js';
 import { loadGame, PLACES } from './gameDetails.js';
+import { must } from '../../shared/must.ts';
 
 type GameRowType = typeof games.$inferSelect;
 type MoveTarget = 'arriving' | 'owned';
@@ -128,7 +129,7 @@ async function fetchArt(art: ArtDeps, sources: ArtSource[], deadline: AbortSigna
       gone = err;
     }
   }
-  return gone!;
+  return must(gone);
 }
 
 /**
@@ -232,7 +233,7 @@ export async function moveGame(deps: Pick<SuggestionsDeps, 'db' | 'art' | 'files
     if (refused.status === 404 && art.artPath) await dropArt(deps.files, game, art.artPath);
     throw refused;
   }
-  return moved(updated[0]);
+  return moved(must(updated[0]));
 }
 
 /**

@@ -25,6 +25,7 @@ import SmallWall from './SmallWall';
 import WallKeys from './WallKeys';
 import WinBanner from './WinBanner';
 import { tieNoteClass, wideNextClass } from './scorePadClasses';
+import { must } from '../../shared/must.ts';
 
 const UNIT = 'points';
 
@@ -75,7 +76,7 @@ export default function AzulPad({ ruleLines }: { ruleLines: (players: number) =>
   const finished = Math.min(...rounds.map((r) => r.filter((x) => x.played).length));
   /** The round that ends the game. */
   const lastRound = Array.from({ length: finished }, (_, r) => r).find((r) =>
-    scores.some((s) => fullLines(s[r]!.after).rows > 0),
+    scores.some((s) => fullLines(must(s[r]).after).rows > 0),
   );
   const ended = game.started && lastRound !== undefined && !open;
   const celebrate = useJustWon(ended);
@@ -117,30 +118,30 @@ export default function AzulPad({ ruleLines }: { ruleLines: (players: number) =>
 
   const count = (lastRound ?? finished) + 1;
   const names = game.players.map((p, i) => p.name.trim() || `Player ${i + 1}`);
-  const made = scores.map((s) => (ended ? fullLines(s[lastRound]!.after) : { rows: 0, columns: 0, colors: 0 }));
+  const made = scores.map((s) => (ended ? fullLines(must(s[lastRound]).after) : { rows: 0, columns: 0, colors: 0 }));
   const totals = scores.map(
     (s, i) =>
-      (s.slice(0, count).at(-1)?.total ?? 0) + BONUS_IDS.reduce((sum, id) => sum + made[i]![id] * BONUSES[id], 0),
+      (s.slice(0, count).at(-1)?.total ?? 0) + BONUS_IDS.reduce((sum, id) => sum + must(made[i])[id] * BONUSES[id], 0),
   );
   const ties = [{ label: 'full rows', values: made.map((m) => m.rows) }];
   const placed = places(totals, ties);
   const seats: Seat[] = game.players.map((p, i) => ({
     id: p.id,
-    name: names[i]!,
+    name: must(names[i]),
     holds: [],
-    total: totals[i]!,
+    total: must(totals[i]),
     values: {
-      ...Object.fromEntries(scores[i]!.map((s, r) => [roundId(r), String(s.points)])),
-      ...Object.fromEntries(BONUS_IDS.map((id) => [id, String(made[i]![id])])),
+      ...Object.fromEntries(must(scores[i]).map((s, r) => [roundId(r), String(s.points)])),
+      ...Object.fromEntries(BONUS_IDS.map((id) => [id, String(must(made[i])[id])])),
     },
-    ...(ended && { place: ordinal(placed[i]!), won: placed[i] === 1 }),
+    ...(ended && { place: ordinal(must(placed[i])), won: placed[i] === 1 }),
   }));
   const winners = seats.filter((s) => s.won);
   const lit = picked ?? placed.indexOf(1);
   const fields = Array.from({ length: count }, (_, r) => roundField(r));
   const pictures = Object.fromEntries(
     fields.map(({ id, label }, r) => {
-      const scored = scores[lit]![r];
+      const scored = must(scores[lit])[r];
       return [
         id,
         scored ? (
@@ -161,7 +162,7 @@ export default function AzulPad({ ruleLines }: { ruleLines: (players: number) =>
     : [];
 
   const wall = ({ row, seat }: Square) => {
-    const round = rounds[seat]![row] ?? EMPTY_ROUND;
+    const round = must(rounds[seat])[row] ?? EMPTY_ROUND;
     const last = seat + 1 === seats.length;
     const save = (to: AzulRound) => game.enter(seat, roundId(row), roundText(to));
     return (
@@ -169,10 +170,10 @@ export default function AzulPad({ ruleLines }: { ruleLines: (players: number) =>
         // A new one each time, so it takes the focus as it goes round the table.
         key={`${row}/${seat}`}
         ref={wallKeys}
-        player={names[seat]!}
-        label={fields[row]!.label}
+        player={must(names[seat])}
+        label={must(fields[row]).label}
         round={round}
-        scored={scoreRounds([...rounds[seat]!, round])[row]!}
+        scored={must(scoreRounds([...must(rounds[seat]), round])[row])}
         last={last}
         onChange={save}
         onNext={() => {
@@ -191,7 +192,7 @@ export default function AzulPad({ ruleLines }: { ruleLines: (players: number) =>
           <WinBanner
             celebrate={celebrate}
             headline={`${winners.map((s) => s.name).join(' and ')} ${winners.length > 1 ? 'win' : 'wins'}.`}
-            detail={amount(winners[0]!.total, UNIT)}
+            detail={amount(must(winners[0]).total, UNIT)}
             result={seats.map((s) => ({ name: s.name, score: s.total, won: s.won === true }))}
           />
         </div>

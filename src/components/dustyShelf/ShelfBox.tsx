@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { boxId, DEPTH, dustPile, puffs, specks, type PlacedBox } from '../../utils/shelfLayout';
 import { WebLines } from './shelfArt';
+import { must } from '../../../shared/must.ts';
 
 // Each by how dusty, from gleaming to never logged. FILM lies over the art, COLOUR is the art's under it,
 // and PILE is the dust on top.
@@ -12,7 +13,7 @@ const PILE = ['', 'opacity-50', 'opacity-80', 'opacity-90', 'opacity-95'];
 
 const film = (dust: number) => {
   const at = (alpha: number) => `rgba(var(--shelf-dust-rgb), ${alpha})`;
-  const a = FILM[dust];
+  const a = must(FILM[dust]);
   return `linear-gradient(172deg, ${at(a + 0.22)}, ${at(a)} 34%, ${at(a * 0.85)})`;
 };
 
@@ -110,10 +111,10 @@ export default function ShelfBox({ box, when, open, tonight, flip, onTap }: Prop
               data-lint-ok="buried: Jess 2026-12-27 kept the dusty shelf’s wood, cobwebs and dust layered as built"
             >
               <svg className="absolute inset-0 size-full stroke-(--shelf-speck)" viewBox="0 0 100 100" fill="none">
-                <path d={specks(seed, SPECKS[dust])} strokeWidth="1.1" strokeLinecap="round" />
+                <path d={specks(seed, must(SPECKS[dust]))} strokeWidth="1.1" strokeLinecap="round" />
                 <path
                   className="opacity-75"
-                  d={specks(seed + 40, FLECKS[dust])}
+                  d={specks(seed + 40, must(FLECKS[dust]))}
                   strokeWidth="2.2"
                   strokeLinecap="round"
                 />

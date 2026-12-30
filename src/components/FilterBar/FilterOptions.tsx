@@ -10,6 +10,7 @@ import RadioOptions from './RadioOptions';
 import type { DurationFilter, KeywordId } from '../../data/types';
 import type { ReactNode } from 'react';
 import { useEffect, useId, useState } from 'react';
+import { present } from '../../../shared/must.ts';
 
 // The filter choices, once for wide dropdowns (close on pick) and phone
 // sheet (until Done).
@@ -111,7 +112,7 @@ function KeywordTile({ id }: { id: KeywordId }) {
   useEffect(() => {
     if (!tip) return;
     const away = (e: PointerEvent) => {
-      if (!tile!.contains(e.target as Node)) setTip(false);
+      if (!present(tile).contains(e.target as Node)) setTip(false);
     };
     document.addEventListener('pointerdown', away);
     return () => document.removeEventListener('pointerdown', away);

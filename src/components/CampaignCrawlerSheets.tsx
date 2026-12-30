@@ -4,6 +4,7 @@ import { Chip, Row, SheetSection, StatIcon } from './CampaignParts';
 import { tallChipClass } from './campaignClasses';
 import SheetFrame from './SheetFrame';
 import { noteClass, wideNextClass } from './scorePadClasses';
+import { must } from '../../shared/must.ts';
 
 const doneButton = (onClick: () => void) => (
   <button type="button" className={wideNextClass} onClick={onClick}>
@@ -23,24 +24,24 @@ export function CrawlerSheet({
   onOpen: (sheet: 'race' | 'class') => void;
   onClose: () => void;
 }) {
-  const crawler = campaign.crawlers[who];
+  const crawler = must(campaign.crawlers[who]);
   const open = racesOpen(campaign);
   const stats = startingStats(crawler);
   const values = [stats.health, stats.mana, stats.gold];
   return (
-    <SheetFrame title={CRAWLERS[who].name} onClose={onClose} footer={doneButton(onClose)}>
+    <SheetFrame title={must(CRAWLERS[who]).name} onClose={onClose} footer={doneButton(onClose)}>
       <div className="flex flex-col gap-3">
         <div className="flex flex-col">
           <Row
             label="Race"
             locked={!open}
-            value={!open ? 'After Floor 2' : crawler.race < 0 ? 'Choose' : RACES[crawler.race].name}
+            value={!open ? 'After Floor 2' : crawler.race < 0 ? 'Choose' : must(RACES[crawler.race]).name}
             onClick={() => onOpen('race')}
           />
           <Row
             label="Class"
             locked={!open}
-            value={!open ? 'After Floor 2' : crawler.cls < 0 ? 'Choose' : CLASSES[crawler.cls].name}
+            value={!open ? 'After Floor 2' : crawler.cls < 0 ? 'Choose' : must(CLASSES[crawler.cls]).name}
             onClick={() => onOpen('class')}
           />
         </div>
@@ -49,7 +50,7 @@ export function CrawlerSheet({
             ? 'Race and class come with the Floor 2 reward.'
             : crawler.race < 0
               ? 'Set by your race card. 10, 2 and 3 until you choose one.'
-              : `Set by the ${RACES[crawler.race].name} card.`}
+              : `Set by the ${must(RACES[crawler.race]).name} card.`}
         </div>
         <div className="flex flex-col gap-1">
           {(['Health', 'Mana', 'Gold'] as const).map((label, i) => (
@@ -63,7 +64,7 @@ export function CrawlerSheet({
           ))}
         </div>
         <SheetSection title="Starting cards">
-          {CRAWLERS[who].startingCards.map((card) => (
+          {must(CRAWLERS[who]).startingCards.map((card) => (
             <div key={card} className="flex min-h-11 items-center text-[14px] text-text">
               {card}
             </div>

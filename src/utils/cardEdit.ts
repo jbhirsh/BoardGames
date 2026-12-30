@@ -7,6 +7,7 @@ import {
 } from '../data/gameCards';
 import { LENGTH_STEP, MAX_LENGTH, MIN_LENGTH } from './tableTimer';
 import { pickWords, ruleToText, setupToText, textToRule } from '../data/lineMarks';
+import { must } from '../../shared/must.ts';
 
 /**
  * The review sheet's edit mode (#517): steps and rules as editable, draggable lines, converted
@@ -91,7 +92,7 @@ export const removeRow = (rows: readonly Row[], at: number): Row[] => rows.filte
 export function moveRow(rows: readonly Row[], from: number, to: number): Row[] {
   const next = [...rows];
   const [moved] = next.splice(from, 1);
-  next.splice(Math.min(Math.max(to, 0), next.length), 0, moved!);
+  next.splice(Math.min(Math.max(to, 0), next.length), 0, must(moved));
   return next;
 }
 
@@ -255,7 +256,7 @@ export function notesOf(kind: EditKind, line: SetupLine | Rule | HowtoLine | nul
   if (!line) return [];
   const notes: string[] = [];
   if (kind === 'howto') {
-    notes.push(HOWTO_SECTIONS.find((s) => s.key === (line as HowtoLine).section)!.title);
+    notes.push(must(HOWTO_SECTIONS.find((s) => s.key === (line as HowtoLine).section)).title);
     const phase = (line as HowtoLine).phase;
     if (phase) notes.push(phase);
   }

@@ -25,6 +25,7 @@ import { DiceIcon } from './Icons';
 import KingdomCard, { cardCornerClass } from './KingdomCard';
 import { tapTargetBorderedClass } from './sharedClasses';
 import { menuRowClass } from './timerClasses';
+import { must, present } from '../../shared/must.ts';
 
 /**
  * The list in Dominion's Kingdom pop-up (`KingdomSheet`): tap whole cards, or deal ten (random or by
@@ -135,19 +136,19 @@ function MenuTile({
 }) {
   const { open, setOpen, wrap, button, id } = useMenu();
   const menu = useRef<HTMLDivElement>(null);
-  const items = () => [...menu.current!.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
+  const items = () => [...present(menu.current).querySelectorAll<HTMLElement>('[role^="menuitem"]')];
   // Opening moves into the menu, on the chosen row if there is one; arrows then move along it.
   useEffect(() => {
     if (!open) return;
     const rows = items();
-    (rows.find((row) => row.getAttribute('aria-checked') === 'true') ?? rows[0]).focus();
+    must(rows.find((row) => row.getAttribute('aria-checked') === 'true') ?? rows[0]).focus();
   }, [open]);
   const onKeyDown = (e: KeyboardEvent) => {
     const rows = items();
     const to = radioMove(e.key, rows.indexOf(document.activeElement as HTMLElement), rows.length);
     if (to === null) return;
     e.preventDefault();
-    rows[to].focus();
+    must(rows[to]).focus();
   };
   return (
     <div ref={wrap} className="relative">
@@ -219,7 +220,7 @@ export default function KingdomPicker({
     const next = new Set(sets);
     if (!next.delete(set)) next.add(set);
     setSets(next);
-    onChange(picked.filter((n) => next.has(KINGDOM_LIST.find((c) => c.name === n)!.set)));
+    onChange(picked.filter((n) => next.has(must(KINGDOM_LIST.find((c) => c.name === n)).set)));
   };
   // The cards' one handler, which taps with the picks as last drawn.
   const latest = useRef(onToggle);

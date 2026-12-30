@@ -44,6 +44,7 @@ import { RulesFallback } from './RouteFallback';
 import PageHeader from './PageHeader';
 import { backToPage, cameFromList, cameFromPage, FROM_LIST } from '../utils/fromList';
 import { headerActionsClass, headerButtonClass, headerButtonLiveClass } from './sharedClasses';
+import { must, present } from '../../shared/must.ts';
 
 /** The page, kept per game, so another game's page starts its choices afresh. */
 export default function RulesPage() {
@@ -86,7 +87,7 @@ function RulesPageFor() {
   const filterPlayers = useItemFilter().players;
   // A game inside a deck keeps its own count here, chosen on the deck's overview or in a pop-up.
   const deck = game !== undefined && isDeck(game.subgames);
-  const deckGame = deck ? game.subgames!.find((s) => s.slug === part) : undefined;
+  const deckGame = deck ? must(game.subgames).find((s) => s.slug === part) : undefined;
   const [deckCount, setDeckCount] = useTableCount(deckGame ? `${slug}.${part}` : null);
   // A game that seats one count only (Euchre: 4) has nothing to ask.
   const onlyCount = deckGame && deckGame.min === deckGame.max ? deckGame.min : null;
@@ -173,12 +174,12 @@ function RulesPageFor() {
   const versionPager = (at: string | undefined): PagerControls => {
     const pages = versionPages(game);
     return {
-      name: pages[0]!.label,
+      name: must(pages[0]).label,
       fitting: pages.slice(1).map((p) => ({ name: p.label })),
       pages: pages.length,
       at: pages.findIndex((p) => p.part === at),
       go: (to) =>
-        navigate(rulebookPath(game.slug, pages[(to + pages.length) % pages.length]!.part), {
+        navigate(rulebookPath(game.slug, must(pages[(to + pages.length) % pages.length]).part), {
           replace: true,
           state: arrival,
         }),
@@ -194,7 +195,7 @@ function RulesPageFor() {
    * The asked-on rulebook (its part, '' for the game's own), which an answer's links resolve
    * against.
    */
-  const askedOn = (tab: string | undefined) => books.find((b) => (b.part ?? '') === tab)!;
+  const askedOn = (tab: string | undefined) => must(books.find((b) => (b.part ?? '') === tab));
 
   // The calculator for this tab's game, a deck's Hearts having its own; else the game's (scoreLink).
   const scorePath = scoreLink(games.cards, game.slug, book.part);
@@ -217,7 +218,7 @@ function RulesPageFor() {
    * New-tab clicks stay the browser's.
    */
   const showCited = (href: string, quote: string) => {
-    const cited = citedPage(href, game)!;
+    const cited = present(citedPage(href, game));
     navigate(rulebookPath(game.slug, cited.book.part, cited.page), {
       replace: true,
       state: { ...arrival, quote },
@@ -240,7 +241,7 @@ function RulesPageFor() {
   // A version with its own rulebook (Cities & Knights) uses its own tutorial and setup card, never
   // the base's.
   const aloneBook = versioned && book.kind !== undefined && book.kind !== 'extension';
-  const tutorial = aloneBook ? game.subgames!.find((s) => s.slug === book.part)!.yt || game.yt : game.yt;
+  const tutorial = aloneBook ? must(must(game.subgames).find((s) => s.slug === book.part)).yt || game.yt : game.yt;
   const setupHere = aloneBook && !partCards?.setup ? null : setup;
   const howtoJson = book.part === undefined ? stored?.howto : undefined;
   const toggleChat = () => setChatOpen(!chatOpen);
@@ -284,15 +285,18 @@ function RulesPageFor() {
           groups && groups.length > 1 && group ? (
             <PopupPager
               pager={{
-                name: groups[0]!.name,
+                name: must(groups[0]).name,
                 fitting: groups.slice(1).map((g) => ({ name: g.name })),
                 pages: groups.length,
                 at: groups.indexOf(group),
                 go: (to) =>
-                  navigate(rulebookPath(game.slug, groups[(to + groups.length) % groups.length]!.books[0]!.part), {
-                    replace: true,
-                    state: arrival,
-                  }),
+                  navigate(
+                    rulebookPath(game.slug, must(must(groups[(to + groups.length) % groups.length]).books[0]).part),
+                    {
+                      replace: true,
+                      state: arrival,
+                    },
+                  ),
               }}
             />
           ) : (
@@ -422,10 +426,10 @@ function RulesPageFor() {
             setKingdomStep(null);
             // Ten cards chosen: the step it was opened from is done.
             if (
-              !setup!.ticked.has(kingdomStep) &&
+              !present(setup).ticked.has(kingdomStep) &&
               pickedIn(kingdomPicked, setsFor(part === 'intrigue')) === KINGDOM_SIZE
             )
-              setup!.tick(kingdomStep);
+              present(setup).tick(kingdomStep);
           }}
         />
       )}

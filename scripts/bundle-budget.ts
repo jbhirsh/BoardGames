@@ -4,6 +4,7 @@
 
 import { gzipSync } from 'node:zlib';
 import type { Plugin } from 'vite';
+import { must } from '../shared/must.ts';
 
 /** The most each may weigh, in gzipped bytes. */
 export interface Budget {
@@ -31,7 +32,7 @@ export function firstVisit(files: Built[], name: string): Budget {
   add(name);
   const size = (names: Set<string>) =>
     [...names].reduce((sum, fileName) => {
-      const file = byName.get(fileName)!;
+      const file = must(byName.get(fileName));
       return sum + gzipSync(file.type === 'chunk' ? file.code : file.source).length;
     }, 0);
   return { script: size(scripts), style: size(styles) };

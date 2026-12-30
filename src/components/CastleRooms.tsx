@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { GAME_WINDOWS, arch, type Hair, type Walk } from '../data/castleDrawing';
+import { must } from '../../shared/must.ts';
 
 // The people in the castle's lit windows. All are original figures, none of them a character of the books.
 
@@ -293,7 +294,7 @@ export function GameRoom({ n }: { n: number }) {
       <Standing x={8} left hair="brown" />
     </>,
   ];
-  const { cx, top } = GAME_WINDOWS[n - 1];
+  const { cx, top } = must(GAME_WINDOWS[n - 1]);
   const outline = arch(0, -38, 28, 38);
   return (
     <g transform={`translate(${cx} ${top + 29})`}>

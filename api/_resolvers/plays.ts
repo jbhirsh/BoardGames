@@ -10,6 +10,7 @@ import { campaignStarts, games, playPlayers, plays } from '../_db/schema.js';
 import { playPlayerRow, playRow } from '../_db/validation.js';
 import { ApiError } from './errors.js';
 import { partReads } from './gameCards.js';
+import { must } from '../../shared/must.ts';
 
 export interface PlaysDeps {
   db: () => Promise<LibSQLDatabase>;
@@ -57,7 +58,7 @@ const refused = (message: string) => new ApiError(400, message, { code: 'INVALID
 /** The value `schema` makes of `value`, or INVALID_PLAY with the first rule it breaks. */
 function valid<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
-  if (!result.success) throw refused(result.error.issues[0].message);
+  if (!result.success) throw refused(must(result.error.issues[0]).message);
   return result.data;
 }
 
@@ -243,7 +244,7 @@ export async function editPlay(deps: PlaysDeps, edit: PlayEdit): Promise<PlayAns
     saved.createdAt,
     now,
   );
-  checkWinner(game.group, players);
+  checkWinner(must(game).group, players);
   checkPart(row.part, subs, tabs);
   try {
     await db.batch([

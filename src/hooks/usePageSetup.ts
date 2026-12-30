@@ -5,6 +5,7 @@ import { cardsOf, setupCardOf, withExtension } from '../data/gameCards';
 import type { Game } from '../data/types';
 import { cardBooks } from '../utils/rulebooks';
 import { useSetupCard } from './useSetupCard';
+import { must } from '../../shared/must.ts';
 
 /** What a setup line's chip calls an add-on's rulebook: its short name, "5–6" for "5–6 Player Extension". */
 const chipName = (addOn: { name: string; rulesLabel?: string }) =>
@@ -49,7 +50,7 @@ export function usePageSetup(
           setupCardOf(
             extensionSetup,
             { slug: extension.slug, label: chipName(extension) },
-            cardBooks(game!, extension.slug),
+            cardBooks(must(game), extension.slug),
           ),
         )
       : ownSetup;

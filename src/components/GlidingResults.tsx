@@ -25,6 +25,7 @@ import { FilterResultsContext, type FilterResults } from '../context/filterConte
 import { useFilterResults } from '../context/useFilter';
 import { pageArt } from '../data/deckIcons';
 import { contentsKey, useKeepSectionInView } from '../hooks/useKeepSectionInView';
+import { present } from '../../shared/must.ts';
 
 /**
  * The move under way, drawn on its own before the change. React reads a layer's part from its last
@@ -155,7 +156,7 @@ export default function GlidingResults({
     if (!pending) return;
     let stale = false;
     const go = () => {
-      const el = box.current!;
+      const el = present(box.current);
       const kind = live.state.view !== held.state.view ? 'flip' : 'glide';
       const typing = live.state.search !== held.state.search;
       const stayed = onScreenGames(el);
@@ -202,9 +203,9 @@ export default function GlidingResults({
     const made = change.current;
     if (made?.to !== shown) return;
     change.current = null;
-    readyNearScreen(box.current!);
+    readyNearScreen(present(box.current));
     const { kind, stayed, typing } = made.move;
-    if (kind === 'glide') slideIn(box.current!, made.was, stayed, typing);
+    if (kind === 'glide') slideIn(present(box.current), made.was, stayed, typing);
     // Drawn into the same new picture. Left on, the router's transition would glide the games again,
     // or take them to another route.
     setMove(STILL);

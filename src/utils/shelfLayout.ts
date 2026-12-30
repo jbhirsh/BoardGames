@@ -4,6 +4,7 @@
  */
 
 import type { ShelfGame, ShelfSort } from './playStats';
+import { must } from '../../shared/must.ts';
 
 /** A small seeded generator, 0 to 1, so nothing here changes between two draws. */
 function seeded(seed: number): () => number {
@@ -62,7 +63,7 @@ function rowsOf(games: readonly ShelfGame[], width: number, sort: ShelfSort) {
     const side = boxSide(item.game.mins, item.game.slug);
     const row = rows.at(-1);
     const full = used + GAP + side + DEPTH > width;
-    if (!row || full || (sort !== 'az' && row[0].item.dust !== item.dust)) {
+    if (!row || full || (sort !== 'az' && must(row[0]).item.dust !== item.dust)) {
       rows.push([{ item, side }]);
       used = side + DEPTH;
     } else {

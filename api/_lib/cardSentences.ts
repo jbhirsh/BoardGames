@@ -141,7 +141,8 @@ export function quoteAcross(
   const tail = pages.get(endPage)?.slice(0, Math.max(last, 0));
   if (endPage !== page + 1 || first < 1 || !head?.length || !tail?.length) return '';
   const sentences = [...head, ...tail].slice(0, SENTENCES_MAX);
-  const cut = sentences[head.length - 1]!;
+  // Empty when the head alone fills the cap.
+  const cut = sentences[head.length - 1] ?? '';
   const rest = sentences[head.length];
   const hyphenated = rest !== undefined && /\p{Ll}-$/u.test(cut) && /^\p{Ll}/u.test(rest);
   if (hyphenated) sentences.splice(head.length - 1, 2, `${cut.slice(0, -1)}${rest}`);
