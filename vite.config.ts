@@ -3,11 +3,12 @@ import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, parseAst, type EnvironmentOptions, type Plugin, type UserConfig } from 'vite';
+import { defineConfig, parseSync, type EnvironmentOptions, type Plugin, type UserConfig } from 'vite';
 import { configDefaults } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
+import { must, present } from './shared/must.ts';
 import { bundleBudget } from './scripts/bundle-budget.ts';
 import { sharedWorkerFiles } from './scripts/shared-workers.ts';
 import { devApi } from './scripts/dev-api.ts';
@@ -40,7 +41,7 @@ function pdfjsAssets(): Plugin {
     name: 'pdfjs-assets',
     configureServer(server) {
       server.middlewares.use('/pdfjs/', (req, res, next) => {
-        const path = decodeURIComponent((req.url ?? '').split('?')[0]).replace(/^\//, '');
+        const path = decodeURIComponent(must((req.url ?? '').split('?')[0], 'path')).replace(/^\//, '');
         if (!files().includes(path)) return next();
         res.setHeader('Content-Type', extname(path) === '.wasm' ? 'application/wasm' : 'application/octet-stream');
         res.end(readFileSync(join(PDFJS, path)));
@@ -143,7 +144,7 @@ function earlyGames(): Plugin {
         SENTRY_KEY: key,
         SENTRY_ENV: process.env.VERCEL_ENV ?? '',
       };
-      return html.replace(/%(GAMES_URL|SENTRY_KEY|SENTRY_ENV)%/g, (_, name: string) => values[name]!);
+      return html.replace(/%(GAMES_URL|SENTRY_KEY|SENTRY_ENV)%/g, (_, name: string) => present(values[name]));
     },
   };
 }
@@ -156,7 +157,7 @@ function siteHeaders(): Plugin {
   const { headers } = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')) as {
     headers: { source: string; headers: { key: string; value: string }[] }[];
   };
-  const everywhere = headers.find((rule) => rule.source === '/(.*)')!;
+  const everywhere = present(headers.find((rule) => rule.source === '/(.*)'));
   return {
     name: 'site-headers',
     configurePreviewServer(server) {
@@ -168,6 +169,102 @@ function siteHeaders(): Plugin {
       });
     },
   };
+}
+
+/** The build's output, as a plugin's generateBundle is given it. */
+type Bundle = Parameters<Extract<NonNullable<Plugin['generateBundle']>, (...args: never[]) => unknown>>[1];
+
+/** The ids matching `code` that `chunk` holds some of. */
+const held = (chunk: { modules: Record<string, { renderedLength: number }> }, code: RegExp): string[] =>
+  Object.entries(chunk.modules)
+    .filter(([id, module]) => code.test(id) && module.renderedLength > 0)
+    .map(([id]) => id);
+
+/** The chunks holding a module that matches `id`. */
+const chunksWith = (bundle: Bundle, id: RegExp): string[] =>
+  Object.entries(bundle)
+    .filter(([, file]) => file.type === 'chunk' && Object.keys(file.modules).some((module) => id.test(module)))
+    .map(([name]) => name);
+
+/** The chunks `names` load with them. */
+const withImports = (bundle: Bundle, names: string[]) =>
+  loadedWith(names, (name) => {
+    const file = bundle[name];
+    return file?.type === 'chunk' ? file.imports : undefined;
+  });
+
+/** Each module of NOT_PRECACHED has a chunk of its own, and replay's code stays in it. */
+function checkSplit(bundle: Bundle): void {
+  // Each must get its own chunk; folded into main, it'd download every visit.
+  const lazy = Object.values(bundle).map((file) => file.type === 'chunk' && file.facadeModuleId);
+  const inlined = NOT_PRECACHED.filter((id) => !lazy.includes(id));
+  if (inlined.length) throw new Error(`not split into a chunk of its own: ${inlined.join(', ')}`);
+  // Replay (with rrweb) must stay only in that chunk; a static reference (e.g.
+  // Sentry.getReplay) would pull it all back.
+  for (const [name, file] of Object.entries(bundle)) {
+    if (file.type !== 'chunk' || (file.facadeModuleId && NOT_PRECACHED.includes(file.facadeModuleId))) continue;
+    const leaked = held(file, REPLAY_CODE);
+    if (leaked.length) throw new Error(`session replay's code is in ${name}: ${leaked.join(', ')}`);
+  }
+}
+
+/** What a visit downloads at once, and what the rules page adds, hold nothing that loads later. */
+function checkFirstLoad(bundle: Bundle): void {
+  // No Sentry in the entry and its imports: client/sentry.ts fetches it later.
+  // Found by the module, not `isEntry`: index.html and poll.html share main.tsx, so no chunk of it is an entry.
+  const entries = chunksWith(bundle, MAIN_MODULE);
+  if (!entries.length) throw new Error('no chunk holds src/main.tsx, so nothing checks what every visit downloads');
+  for (const name of withImports(bundle, entries)) {
+    const file = must(bundle[name], `chunk ${name}`);
+    if (file.type !== 'chunk') continue;
+    const sentry = held(file, SENTRY_CODE);
+    if (sentry.length)
+      throw new Error(`Sentry's SDK is in ${name}, which every visit downloads: ${sentry.slice(0, 3).join(', ')}`);
+    // Nor pdf.js (#689): the rulebook reader and the owner's sheets load it when opened.
+    if (held(file, PDFJS_CODE).length)
+      throw new Error(`pdf.js is in ${name}, which every visit downloads: something imports it statically`);
+  }
+  // The owner's screens and the chat's formatter load when first shown, not with a page.
+  const rulesPage = chunksWith(bundle, RULES_MODULE);
+  if (!rulesPage.length) throw new Error('no chunk holds RulesPage.tsx, so what it loads goes unchecked');
+  for (const name of withImports(bundle, [...entries, ...rulesPage])) {
+    const file = bundle[name];
+    if (file?.type !== 'chunk') continue;
+    const early = held(file, ON_DEMAND_CODE);
+    if (early.length) throw new Error(`${early.join(', ')} is in ${name}, loaded before it is used: import it lazily`);
+  }
+}
+
+/** The built files to save on install, and those of the rulebook reader. */
+function builtFiles(bundle: Bundle) {
+  const files = new Map<string, string | Uint8Array>();
+  const reader = new Map<string, string | Uint8Array>();
+  for (const [name, file] of Object.entries(bundle)) {
+    // poll.html is only for link previews; offline polls open on the app shell.
+    if (name === 'sw.js' || name === 'index.html' || name === 'poll.html' || name.endsWith('.map')) continue;
+    if (file.type === 'chunk' && file.facadeModuleId && NOT_PRECACHED.includes(file.facadeModuleId)) continue;
+    const body = file.type === 'chunk' ? file.code : file.source;
+    const when = savedWhen(name, file.type);
+    if (when === 'install') files.set(`/${name}`, body);
+    else if (when === 'reader') reader.set(`/${name}`, body);
+  }
+  // pdf.js's worker and each decoder, so a renamed one fails the build
+  // rather than a rulebook offline.
+  if (reader.size !== PDFJS_DECODERS.length + 1) {
+    throw new Error(
+      `expected pdf.js's worker and ${PDFJS_DECODERS.join(', ')} for the reader, found ${[...reader.keys()].join(', ')}`,
+    );
+  }
+  return { files, reader };
+}
+
+/** Adds the files of public/ that are saved on install. */
+function addPublicFiles(files: Map<string, string | Uint8Array>, publicDir: string): void {
+  for (const [dir, keep] of Object.entries(PRECACHE_PUBLIC)) {
+    for (const file of readdirSync(join(publicDir, dir)).filter(keep)) {
+      files.set(`/${dir ? `${dir}/` : ''}${file}`, readFileSync(join(publicDir, dir, file)));
+    }
+  }
 }
 
 // src/sw/sw.ts bundled to /sw.js with install files and reader files (utils/precache.ts), versioned
@@ -201,85 +298,17 @@ function serviceWorker(): Plugin {
         throw new Error('service worker or index.html missing from the build');
       // A classic worker can't import: shared code would split into a chunk and break registration.
       if (sw.imports.length || sw.dynamicImports.length) throw new Error('sw.js must not share code with the app');
-      // Each must get its own chunk; folded into main, it'd download every visit.
-      const lazy = Object.values(bundle).map((file) => file.type === 'chunk' && file.facadeModuleId);
-      const inlined = NOT_PRECACHED.filter((id) => !lazy.includes(id));
-      if (inlined.length) throw new Error(`not split into a chunk of its own: ${inlined.join(', ')}`);
-      // Replay (with rrweb) must stay only in that chunk; a static reference (e.g.
-      // Sentry.getReplay) would pull it all back.
-      for (const [name, file] of Object.entries(bundle)) {
-        if (file.type !== 'chunk' || (file.facadeModuleId && NOT_PRECACHED.includes(file.facadeModuleId))) continue;
-        const leaked = Object.entries(file.modules)
-          .filter(([id, module]) => REPLAY_CODE.test(id) && module.renderedLength > 0)
-          .map(([id]) => id);
-        if (leaked.length) throw new Error(`session replay's code is in ${name}: ${leaked.join(', ')}`);
-      }
-      // No Sentry in the entry and its imports: client/sentry.ts fetches it later.
-      // Found by the module, not `isEntry`: index.html and poll.html share main.tsx, so no chunk of it is an entry.
-      const entries = Object.entries(bundle)
-        .filter(([, file]) => file.type === 'chunk' && Object.keys(file.modules).some((id) => MAIN_MODULE.test(id)))
-        .map(([name]) => name);
-      if (!entries.length) throw new Error('no chunk holds src/main.tsx, so nothing checks what every visit downloads');
-      const upFront = loadedWith(entries, (name) => {
-        const file = bundle[name];
-        return file?.type === 'chunk' ? file.imports : undefined;
-      });
-      for (const name of upFront) {
-        const file = bundle[name];
-        if (file.type !== 'chunk') continue;
-        const sentry = Object.entries(file.modules)
-          .filter(([id, module]) => SENTRY_CODE.test(id) && module.renderedLength > 0)
-          .map(([id]) => id);
-        if (sentry.length)
-          throw new Error(`Sentry's SDK is in ${name}, which every visit downloads: ${sentry.slice(0, 3).join(', ')}`);
-        // Nor pdf.js (#689): the rulebook reader and the owner's sheets load it when opened.
-        if (Object.entries(file.modules).some(([id, module]) => PDFJS_CODE.test(id) && module.renderedLength > 0))
-          throw new Error(`pdf.js is in ${name}, which every visit downloads: something imports it statically`);
-      }
-      // The owner's screens and the chat's formatter load when first shown, not with a page.
-      const rulesPage = Object.entries(bundle)
-        .filter(([, file]) => file.type === 'chunk' && Object.keys(file.modules).some((id) => RULES_MODULE.test(id)))
-        .map(([name]) => name);
-      if (!rulesPage.length) throw new Error('no chunk holds RulesPage.tsx, so what it loads goes unchecked');
-      for (const name of loadedWith([...entries, ...rulesPage], (name) => {
-        const file = bundle[name];
-        return file?.type === 'chunk' ? file.imports : undefined;
-      })) {
-        const file = bundle[name];
-        if (file?.type !== 'chunk') continue;
-        const early = Object.entries(file.modules)
-          .filter(([id, module]) => ON_DEMAND_CODE.test(id) && module.renderedLength > 0)
-          .map(([id]) => id);
-        if (early.length)
-          throw new Error(`${early.join(', ')} is in ${name}, loaded before it is used: import it lazily`);
-      }
-      const files = new Map<string, string | Uint8Array>();
-      const reader = new Map<string, string | Uint8Array>();
-      for (const [name, file] of Object.entries(bundle)) {
-        // poll.html is only for link previews; offline polls open on the app shell.
-        if (name === 'sw.js' || name === 'index.html' || name === 'poll.html' || name.endsWith('.map')) continue;
-        if (file.type === 'chunk' && file.facadeModuleId && NOT_PRECACHED.includes(file.facadeModuleId)) continue;
-        const body = file.type === 'chunk' ? file.code : file.source;
-        const when = savedWhen(name, file.type);
-        if (when === 'install') files.set(`/${name}`, body);
-        else if (when === 'reader') reader.set(`/${name}`, body);
-      }
-      // pdf.js's worker and each decoder, so a renamed one fails the build
-      // rather than a rulebook offline.
-      if (reader.size !== PDFJS_DECODERS.length + 1) {
-        throw new Error(
-          `expected pdf.js's worker and ${PDFJS_DECODERS.join(', ')} for the reader, found ${[...reader.keys()].join(', ')}`,
-        );
-      }
-      for (const [dir, keep] of Object.entries(PRECACHE_PUBLIC)) {
-        for (const file of readdirSync(join(publicDir, dir)).filter(keep)) {
-          files.set(`/${dir ? `${dir}/` : ''}${file}`, readFileSync(join(publicDir, dir, file)));
-        }
-      }
+      checkSplit(bundle);
+      checkFirstLoad(bundle);
+      const { files, reader } = builtFiles(bundle);
+      addPublicFiles(files, publicDir);
       const paths = [...files.keys()].sort();
       const readerPaths = [...reader.keys()].sort();
       const saved = new Map([...files, ...reader]);
-      const version = hashOf(html.source, ...[...saved.keys()].sort().flatMap((path) => [path, saved.get(path)!]));
+      const version = hashOf(
+        html.source,
+        ...[...saved.keys()].sort().flatMap((path) => [path, present(saved.get(path))]),
+      );
       sw.code = `const __PRECACHE__=${JSON.stringify(paths)},__READER__=${JSON.stringify(readerPaths)},__SW_VERSION__=${JSON.stringify(version)};${sw.code}`;
     },
   };
@@ -346,8 +375,8 @@ const LAZY_PACKAGES = [
 export function packageOf(id: string): string | undefined {
   const parts = id.split(/[\\/]node_modules[\\/]/);
   if (parts.length < 2) return undefined;
-  const [first, second] = parts[parts.length - 1]!.split(/[\\/]/);
-  return first!.startsWith('@') ? `${first}/${second}` : first;
+  const [first, second] = present(parts[parts.length - 1]).split(/[\\/]/);
+  return present(first).startsWith('@') ? `${first}/${second}` : first;
 }
 
 const isLazy = (name: string) =>
@@ -363,10 +392,9 @@ export function lazyUpFront(chunks: ApiChunk[]): string[] {
   const upFront = loadedWith(entries, (name) => byName.get(name)?.imports);
   return [...upFront].flatMap((name) => {
     const held = new Set(
-      byName
-        .get(name)!
+      present(byName.get(name))
         .moduleIds.map(packageOf)
-        .concat(byName.get(name)!.imports)
+        .concat(present(byName.get(name)).imports)
         .filter((p) => p !== undefined && isLazy(p)),
     );
     return held.size ? [`${name}: ${[...held].sort().join(', ')}`] : [];
@@ -382,60 +410,73 @@ type SyntaxNode = Record<string, unknown>;
 const isNode = (value: unknown): value is SyntaxNode =>
   typeof value === 'object' && value !== null && typeof (value as SyntaxNode).type === 'string';
 
+// Rolldown 1.3.5 and later write `__require()("fs")`: the helper, called
+// bare, returns `require`, and the outer call's argument is the path.
+const isBareHelper = (call: unknown): boolean =>
+  isNode(call) &&
+  call.type === 'CallExpression' &&
+  isNode(call.callee) &&
+  REQUIRE.test(String(call.callee.name)) &&
+  (call.arguments as unknown[]).length === 0;
+
+/** Whether `node` calls the bundle's `require`, in either form. */
+const isRequire = (node: SyntaxNode): boolean =>
+  node.type === 'CallExpression' &&
+  (isBareHelper(node.callee) || (!isBareHelper(node) && isNode(node.callee) && REQUIRE.test(String(node.callee.name))));
+
+/** Adds what's wrong with the path `call` requires, if anything is. */
+function checkRequire(call: SyntaxNode, found: Set<string>): void {
+  const [argument] = call.arguments as unknown[];
+  const literal = isNode(argument) && argument.type === 'Literal' ? argument.value : undefined;
+  if (typeof literal !== 'string') found.add('a require of a computed path');
+  else if (!isBuiltin(literal) && !API_EXTERNALS.includes(literal)) found.add(`require("${literal}")`);
+}
+
+/** Records a `__dirname` or `__filename` as declared or used, unless it only names a property. */
+function recordPath(
+  node: SyntaxNode,
+  parent: SyntaxNode | undefined,
+  key: string,
+  seen: { declared: Set<string>; used: Set<string> },
+): void {
+  if (node.type !== 'Identifier' || !FILE_PATHS.includes(node.name as string)) return;
+  const name = node.name as string;
+  const declares =
+    (parent?.type === 'VariableDeclarator' && key === 'id') ||
+    (String(parent?.type).includes('Function') && key === 'params');
+  const named =
+    !parent?.computed &&
+    ((parent?.type === 'MemberExpression' && key === 'property') || (parent?.type === 'Property' && key === 'key'));
+  if (declares) seen.declared.add(name);
+  else if (!named) seen.used.add(name);
+}
+
 /**
  * What would fail deployed: undeclared `__dirname` or `__filename`, non-literal requires, or
  * requires beyond built-ins and API_EXTERNALS.
  */
 export function unshippedCode(code: string): string[] {
   const found = new Set<string>();
-  const used = new Set<string>();
-  const declared = new Set<string>();
+  const seen = { declared: new Set<string>(), used: new Set<string>() };
   const visit = (node: SyntaxNode, parent: SyntaxNode | undefined, key: string): void => {
-    if (node.type === 'Identifier' && FILE_PATHS.includes(node.name as string)) {
-      const name = node.name as string;
-      const declares =
-        (parent?.type === 'VariableDeclarator' && key === 'id') ||
-        (/Function/.test(`${parent?.type}`) && key === 'params');
-      const named =
-        (parent?.type === 'MemberExpression' && key === 'property' && !parent.computed) ||
-        (parent?.type === 'Property' && key === 'key' && !parent.computed);
-      if (declares) declared.add(name);
-      else if (!named) used.add(name);
-    }
-    // Rolldown 1.3.5 and later write `__require()("fs")`: the helper, called
-    // bare, returns `require`, and the outer call's argument is the path.
-    const isBareHelper = (call: unknown): boolean =>
-      isNode(call) &&
-      call.type === 'CallExpression' &&
-      isNode(call.callee) &&
-      REQUIRE.test(`${call.callee.name}`) &&
-      (call.arguments as unknown[]).length === 0;
-    const callee = node.callee;
-    if (node.type === 'CallExpression' && isBareHelper(callee)) {
-      const [argument] = node.arguments as unknown[];
-      const literal = isNode(argument) && argument.type === 'Literal' ? argument.value : undefined;
-      if (typeof literal !== 'string') found.add('a require of a computed path');
-      else if (!isBuiltin(literal) && !API_EXTERNALS.includes(literal)) found.add(`require("${literal}")`);
-    } else if (
-      node.type === 'CallExpression' &&
-      !isBareHelper(node) &&
-      isNode(callee) &&
-      REQUIRE.test(`${callee.name}`)
-    ) {
-      const [argument] = node.arguments as unknown[];
-      const literal = isNode(argument) && argument.type === 'Literal' ? argument.value : undefined;
-      if (typeof literal !== 'string') found.add('a require of a computed path');
-      else if (!isBuiltin(literal) && !API_EXTERNALS.includes(literal)) found.add(`require("${literal}")`);
-    }
+    recordPath(node, parent, key, seen);
+    if (isRequire(node)) checkRequire(node, found);
     for (const [childKey, child] of Object.entries(node)) {
       for (const item of Array.isArray(child) ? (child as unknown[]) : [child]) {
         if (isNode(item)) visit(item, node, childKey);
       }
     }
   };
-  visit(parseAst(code) as unknown as SyntaxNode, undefined, '');
-  for (const name of used) if (!declared.has(name)) found.add(name);
+  visit(parsed(code), undefined, '');
+  for (const name of seen.used) if (!seen.declared.has(name)) found.add(name);
   return [...found].sort();
+}
+
+/** The bundle's code as a syntax tree. */
+function parsed(code: string): SyntaxNode {
+  const { program, errors } = parseSync('bundle.js', code);
+  if (errors.length) throw new Error(`the bundle doesn't parse: ${errors[0]?.message ?? ''}`);
+  return program as unknown as SyntaxNode;
 }
 
 /**
@@ -515,7 +556,7 @@ const API_ENVIRONMENT: EnvironmentOptions = {
     // Off: with sign-in and AI split off, minifying saved only ~25 of 230 ms (#385), and renames
     // `__require`, blinding unshippedCode.
     minify: false,
-    rollupOptions: {
+    rolldownOptions: {
       input: { graphql: API_ENTRY },
       external: API_EXTERNALS,
       output: {
@@ -569,9 +610,7 @@ const config: UserConfig = {
         ...SENTRY_BUILD,
         // Runs whether or not there was an upload (no SENTRY_AUTH_TOKEN), so a
         // build never ships its maps.
-        sourcemaps: {
-          filesToDeleteAfterUpload: ['./dist/**/*.map'],
-        },
+        sourcemaps: { delete: true },
       }),
     ]),
     // The API's maps stay on disk, as tracing ships none of them.
@@ -639,7 +678,7 @@ export default defineConfig(({ command }) =>
           // entry names it main-<hash>.js, so it's renamed index-<hash>.js, which e2e specs expect.
           client: {
             build: {
-              rollupOptions: {
+              rolldownOptions: {
                 input: { main: 'index.html', poll: 'poll.html' },
                 output: {
                   chunkFileNames: (chunk) =>

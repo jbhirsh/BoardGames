@@ -83,6 +83,26 @@ function mentions(text: string, name: string): boolean {
   return false;
 }
 
+/** One page of the repo's issues and PRs, newest first. Throws on an unexpected answer. */
+async function issuePage(page: number, fetchFn: typeof fetch): Promise<Record<string, unknown>[]> {
+  const response = await fetchFn(`https://api.github.com/repos/${REPO}/issues?state=all&per_page=100&page=${page}`, {
+    headers: { accept: 'application/vnd.github+json' },
+    signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`GitHub's issues answered ${response.status}`);
+  const body: unknown = await response.json();
+  if (!Array.isArray(body)) throw new Error("GitHub's issues answered something that isn't a list");
+  return body as Record<string, unknown>[];
+}
+
+/** The item as an issue naming the game, or null: a PR, or one that doesn't name it. */
+function issueNaming(item: Record<string, unknown>, name: string): IssueRef | null {
+  const { number, title, state, pull_request: pull, body } = item;
+  if (pull !== undefined || typeof number !== 'number' || typeof title !== 'string') return null;
+  const text = `${title}\n${typeof body === 'string' ? body : ''}`;
+  return mentions(text, name) ? { number, open: state === 'open', title } : null;
+}
+
 /**
  * The repo's issues (not PRs) naming the game, newest first. Throws on an unexpected answer, or
  * the job would suggest what's filed.
@@ -90,19 +110,8 @@ function mentions(text: string, name: string): boolean {
 export async function gameIssues(name: string, fetchFn: typeof fetch = fetch): Promise<IssueRef[]> {
   const found: IssueRef[] = [];
   for (let page = 1; page <= PAGES; page++) {
-    const response = await fetchFn(`https://api.github.com/repos/${REPO}/issues?state=all&per_page=100&page=${page}`, {
-      headers: { accept: 'application/vnd.github+json' },
-      signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
-    });
-    if (!response.ok) throw new Error(`GitHub's issues answered ${response.status}`);
-    const body: unknown = await response.json();
-    if (!Array.isArray(body)) throw new Error("GitHub's issues answered something that isn't a list");
-    for (const item of body as Record<string, unknown>[]) {
-      const { number, title, state, pull_request: pull } = item;
-      if (pull !== undefined || typeof number !== 'number' || typeof title !== 'string') continue;
-      const text = `${title}\n${typeof item.body === 'string' ? item.body : ''}`;
-      if (mentions(text, name)) found.push({ number, open: state === 'open', title });
-    }
+    const body = await issuePage(page, fetchFn);
+    found.push(...body.flatMap((item) => issueNaming(item, name) ?? []));
     if (body.length < 100) break;
   }
   return found;

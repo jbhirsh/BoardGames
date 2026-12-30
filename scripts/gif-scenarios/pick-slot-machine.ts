@@ -1,6 +1,7 @@
 // Pick for us's slot machine: flicked down, it spins and lands on a game.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/pick-slot-machine.ts
+import { present } from '../../shared/must.ts';
 import { landed, pickScenario } from '../gif-pick.ts';
 
 /** How long the finger takes over its flick. */
@@ -26,7 +27,7 @@ const FRAME_APART = `{
 export default pickScenario('pick-slot-machine', 'Slot machine', async (page, gif, dialog) => {
   // Long enough for the wheel to give its nudge.
   await gif.hold(2000);
-  const wheel = (await dialog.getByTestId('wheel').boundingBox())!;
+  const wheel = present(await dialog.getByTestId('wheel').boundingBox());
   const x = wheel.x + wheel.width / 2;
   await page.evaluate(FRAME_APART);
   // gif.drag holds still before it lets go, which is no flick.

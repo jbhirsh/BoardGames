@@ -1,3 +1,4 @@
+import { present } from '../../shared/must';
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type CSSProperties, type Ref } from 'react';
 import { playHop } from '../client/tableSound';
 import type { Game } from '../data/types';
@@ -33,7 +34,7 @@ export default function Spotlight({
 }) {
   const gridRef = useRef<HTMLDivElement>(null);
   const stopRef = useRef<() => void>(null);
-  useImperativeHandle(ref, () => ({ stop: () => stopRef.current!() }), []);
+  useImperativeHandle(ref, () => ({ stop: () => present(stopRef.current)() }), []);
   const [at, setAt] = useState<number | null>(null);
   const [done, setDone] = useState(false);
   const reduced = useMediaQuery(REDUCED_MOTION);
@@ -43,7 +44,7 @@ export default function Spotlight({
     if (sound) playHop(tile);
   });
   const landed = useEffectEvent((tile: number, instant: boolean) =>
-    onLand(gridRef.current!.children[tile] as HTMLElement, instant),
+    onLand(present(gridRef.current).children[tile] as HTMLElement, instant),
   );
 
   useEffect(() => {
@@ -59,13 +60,13 @@ export default function Spotlight({
         () => {
           const t = performance.now() - began;
           // Hops overdue from a sleeping or slowed tab are skipped, to the last one due.
-          while (next + 1 < hops.length && hops[next + 1]!.at <= t) next++;
-          hopTo(hops[next]!.tile);
+          while (next + 1 < hops.length && present(hops[next + 1]).at <= t) next++;
+          hopTo(present(hops[next]).tile);
           if (++next < hops.length) return wait();
           setDone(true);
-          timer = setTimeout(() => landed(end, false), hops.at(-1)!.at + LIT_MS - t);
+          timer = setTimeout(() => landed(end, false), present(hops.at(-1)).at + LIT_MS - t);
         },
-        hops[next]!.at - (performance.now() - began),
+        present(hops[next]).at - (performance.now() - began),
       );
     };
     if (still) timer = setTimeout(() => landed(end, true), 0);

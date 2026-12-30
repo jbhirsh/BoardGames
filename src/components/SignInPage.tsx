@@ -43,6 +43,109 @@ const ALREADY_HERE = 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED';
 /** What to say when each action fails. */
 const PROBLEMS = { google: signInProblem, passkey: signInProblem, add: addPasskeyProblem, out: signOutProblem };
 
+/** What the panels' buttons do, and which one is at work. */
+interface Actions {
+  busy: Busy;
+  google: () => void;
+  passkey: () => void;
+  add: () => void;
+  out: () => void;
+}
+
+/** Signed in as the owner: the way to the wishlist, this device's passkey and signing out. */
+function OwnerPanel({
+  error,
+  message,
+  passkeyHere,
+  actions: { busy, google, add, out },
+}: {
+  error: ReactNode;
+  message: Message;
+  passkeyHere: boolean;
+  actions: Actions;
+}) {
+  return (
+    <>
+      {error}
+      <p className={`first:-mt-1.25 ${signInStatusClass}`} role="status">
+        You're signed in as the owner on this browser.
+      </p>
+      <div className={`mt-3 ${stackClass}`}>
+        {message?.tone === 'added' && <Notice tone="info">Passkey added. Next time, sign in with Face ID.</Notice>}
+        {message?.tone === 'known' && (
+          <Notice tone="info">This device already has a passkey. Next time, sign in with Face ID.</Notice>
+        )}
+        {message?.tone === 'stale' && (
+          <Notice tone="warning" action={{ label: 'Sign in with Google', onClick: google }}>
+            Adding a passkey needs a sign-in from today: sign in with Google again first.
+          </Notice>
+        )}
+        <Link to="/?c=want" className={`${buttonClass} ${signInPrimaryClass}`}>
+          Go to the wishlist
+        </Link>
+        {passkeyHere && message?.tone !== 'added' && message?.tone !== 'known' && (
+          <p className={signInStatusClass}>This device has a passkey. Next time, sign in with Face ID.</p>
+        )}
+        {!passkeyHere && (
+          <button type="button" className={ghostClass} disabled={busy !== null} onClick={add}>
+            <KeyIcon />
+            {busy === 'add' ? 'Adding a passkey…' : 'Add a passkey on this device'}
+          </button>
+        )}
+        <button type="button" className={ghostClass} disabled={busy !== null} onClick={out}>
+          {busy === 'out' ? 'Signing out…' : 'Sign out'}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** Signed in as someone else, which opens nothing: signing out is the way on. */
+function OtherAccountPanel({
+  error,
+  email,
+  actions: { busy, out },
+}: {
+  error: ReactNode;
+  email: string;
+  actions: Actions;
+}) {
+  return (
+    <>
+      {error}
+      <p className={`first:-mt-1.25 ${signInStatusClass}`} role="status">
+        You're signed in as {email}, which isn't the owner's account, so the site works as it does for everyone. To sign
+        in as the owner, sign out and choose the owner's Google account.
+      </p>
+      <button type="button" className={`mt-3 ${ghostClass}`} disabled={busy !== null} onClick={out}>
+        {busy === 'out' ? 'Signing out…' : 'Sign out'}
+      </button>
+    </>
+  );
+}
+
+function SignedOutPanel({ error, actions: { busy, google, passkey } }: { error: ReactNode; actions: Actions }) {
+  return (
+    <>
+      {error}
+      <div className={stackClass}>
+        <button type="button" className={ghostClass} disabled={busy !== null} onClick={google}>
+          <GoogleIcon />
+          {busy === 'google' ? 'Opening Google…' : 'Sign in with Google'}
+        </button>
+        <button type="button" className={ghostClass} disabled={busy !== null} onClick={passkey}>
+          <KeyIcon />
+          {busy === 'passkey' ? 'Signing in…' : 'Sign in with a passkey'}
+        </button>
+      </div>
+      <p className={`mt-3 last:-mb-1.25 ${signInStatusClass}`}>
+        These controls are the owner's: any other account signs in to nothing extra. A passkey works once you've added
+        one on this device.
+      </p>
+    </>
+  );
+}
+
 /**
  * /sign-in: the owner's admin entry (api/_auth.ts), unlinked and bookmarked. Google or passkey signed out; a
  * failed return's ?error is read once. Owner: wishlist, passkeys, sign out.
@@ -164,76 +267,13 @@ export default function SignInPage() {
     </Notice>
   );
 
+  const actions = { busy, google, passkey, add, out };
   let panel: ReactNode = null;
-  if (loaded && admin) {
-    panel = (
-      <>
-        {error}
-        <p className={`first:-mt-1.25 ${signInStatusClass}`} role="status">
-          You're signed in as the owner on this browser.
-        </p>
-        <div className={`mt-3 ${stackClass}`}>
-          {message?.tone === 'added' && <Notice tone="info">Passkey added. Next time, sign in with Face ID.</Notice>}
-          {message?.tone === 'known' && (
-            <Notice tone="info">This device already has a passkey. Next time, sign in with Face ID.</Notice>
-          )}
-          {message?.tone === 'stale' && (
-            <Notice tone="warning" action={{ label: 'Sign in with Google', onClick: google }}>
-              Adding a passkey needs a sign-in from today: sign in with Google again first.
-            </Notice>
-          )}
-          <Link to="/?c=want" className={`${buttonClass} ${signInPrimaryClass}`}>
-            Go to the wishlist
-          </Link>
-          {passkeyHere && message?.tone !== 'added' && message?.tone !== 'known' && (
-            <p className={signInStatusClass}>This device has a passkey. Next time, sign in with Face ID.</p>
-          )}
-          {!passkeyHere && (
-            <button type="button" className={ghostClass} disabled={busy !== null} onClick={add}>
-              <KeyIcon />
-              {busy === 'add' ? 'Adding a passkey…' : 'Add a passkey on this device'}
-            </button>
-          )}
-          <button type="button" className={ghostClass} disabled={busy !== null} onClick={out}>
-            {busy === 'out' ? 'Signing out…' : 'Sign out'}
-          </button>
-        </div>
-      </>
-    );
-  } else if (loaded && typeof email === 'string') {
-    panel = (
-      <>
-        {error}
-        <p className={`first:-mt-1.25 ${signInStatusClass}`} role="status">
-          You're signed in as {email}, which isn't the owner's account, so the site works as it does for everyone. To
-          sign in as the owner, sign out and choose the owner's Google account.
-        </p>
-        <button type="button" className={`mt-3 ${ghostClass}`} disabled={busy !== null} onClick={out}>
-          {busy === 'out' ? 'Signing out…' : 'Sign out'}
-        </button>
-      </>
-    );
-  } else if (loaded && email === null) {
-    panel = (
-      <>
-        {error}
-        <div className={stackClass}>
-          <button type="button" className={ghostClass} disabled={busy !== null} onClick={google}>
-            <GoogleIcon />
-            {busy === 'google' ? 'Opening Google…' : 'Sign in with Google'}
-          </button>
-          <button type="button" className={ghostClass} disabled={busy !== null} onClick={passkey}>
-            <KeyIcon />
-            {busy === 'passkey' ? 'Signing in…' : 'Sign in with a passkey'}
-          </button>
-        </div>
-        <p className={`mt-3 last:-mb-1.25 ${signInStatusClass}`}>
-          These controls are the owner's: any other account signs in to nothing extra. A passkey works once you've added
-          one on this device.
-        </p>
-      </>
-    );
-  }
+  if (loaded && admin)
+    panel = <OwnerPanel error={error} message={message} passkeyHere={passkeyHere} actions={actions} />;
+  else if (loaded && typeof email === 'string')
+    panel = <OtherAccountPanel error={error} email={email} actions={actions} />;
+  else if (loaded && email === null) panel = <SignedOutPanel error={error} actions={actions} />;
 
   return (
     <>

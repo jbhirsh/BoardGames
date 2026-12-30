@@ -5,12 +5,12 @@ import {
   DOMINION,
   DUEL,
   SEVEN_WONDERS,
-  specFromSheet,
   TACO_VS_BURRITO,
   TICKET_TO_RIDE,
   type PadField,
   type PadSpec,
 } from '../data/pads';
+import { specFromSheet } from '../data/sheetPads';
 import {
   choicesOf,
   entered,

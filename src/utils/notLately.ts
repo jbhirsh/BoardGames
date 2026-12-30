@@ -39,8 +39,7 @@ export function dealWeighted<T>(
     let roll = random() * left.reduce((sum, item) => sum + weight(item), 0);
     // -1, the last one, takes what rounding leaves over.
     const at = left.findIndex((item) => (roll -= weight(item)) < 0);
-    const [drawn] = left.splice(at, 1);
-    hand.splice(Math.floor(random() * (hand.length + 1)), 0, drawn);
+    hand.splice(Math.floor(random() * (hand.length + 1)), 0, ...left.splice(at, 1));
   }
   return hand;
 }

@@ -51,6 +51,21 @@ export async function bggHonours(db: LibSQLDatabase, bggId: number): Promise<Kno
   return from?.honours ?? [];
 }
 
+/** One award of the list, refused if it lacks a name, a year or a result. */
+function ownAward(item: unknown, thisYear: number): OwnAward {
+  const a = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
+  const result = AWARD_RESULTS.find((r) => r === a.result);
+  if (typeof a.name !== 'string' || typeof a.year !== 'number' || result === undefined)
+    throw new ApiError(400, 'each award needs a name, a year and a result (Winner, Nominee, Finalist or Inductee)');
+  const { year } = a;
+  const name = tidy(a.name);
+  if (name === '' || name.length > 200 || /[\p{C}]/u.test(name))
+    throw new ApiError(400, 'an award has a name of 1 to 200 characters');
+  if (!Number.isInteger(year) || year < 1900 || year > thisYear + 1)
+    throw new ApiError(400, `${name}: the year is a whole number from 1900 to ${thisYear + 1}`);
+  return { name, year, result };
+}
+
 /**
  * Checks an edit's list: MAX_OWN at most, years 1900 to next year. A repeated (name, year) keeps
  * its best result. Ones in `listed`, BoardGameGeek's, would show twice.
@@ -60,21 +75,12 @@ export function checkedAwards(raw: unknown, listed: readonly KnownAward[], thisY
   if (raw.length > MAX_OWN) throw new ApiError(400, `A game keeps at most ${MAX_OWN} awards of your own`);
   const byKey = new Map<string, OwnAward>();
   for (const item of raw as unknown[]) {
-    const a = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
-    const result = AWARD_RESULTS.find((r) => r === a.result);
-    if (typeof a.name !== 'string' || typeof a.year !== 'number' || result === undefined)
-      throw new ApiError(400, 'each award needs a name, a year and a result (Winner, Nominee, Finalist or Inductee)');
-    const { year } = a;
-    const name = tidy(a.name);
-    if (name === '' || name.length > 200 || /[\p{C}]/u.test(name))
-      throw new ApiError(400, 'an award has a name of 1 to 200 characters');
-    if (!Number.isInteger(year) || year < 1900 || year > thisYear + 1)
-      throw new ApiError(400, `${name}: the year is a whole number from 1900 to ${thisYear + 1}`);
+    const award = ownAward(item, thisYear);
     // One BGG lists by now (perhaps added after) isn't kept, or it would show twice.
-    if (listed.some((l) => awardKey(l.name, l.year) === awardKey(name, year) && l.result === result)) continue;
-    const key = awardKey(name, year);
+    const key = awardKey(award.name, award.year);
+    if (listed.some((l) => awardKey(l.name, l.year) === key && l.result === award.result)) continue;
     const kept = byKey.get(key);
-    if (!kept || WEIGHT[result] > WEIGHT[kept.result]) byKey.set(key, { name, year, result });
+    if (!kept || WEIGHT[award.result] > WEIGHT[kept.result]) byKey.set(key, award);
   }
   return [...byKey.values()];
 }

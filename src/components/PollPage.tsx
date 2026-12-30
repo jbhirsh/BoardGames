@@ -4,7 +4,7 @@ import { getDisplayName, setDisplayName } from '../client/displayName';
 import { useIsPhone } from '../hooks/useIsPhone';
 import { useGames } from '../context/useGames';
 import { usePoll } from '../hooks/usePoll';
-import { allBallots, leaders, orderKeys, pollEntries, votersByKey } from '../utils/poll';
+import { allBallots, leaders, orderKeys, pollEntries, votersByKey, type PollEntry } from '../utils/poll';
 import AddGameSheet from './AddGameSheet';
 import { PlusIcon } from './Icons';
 import { LoadingRows } from './LoadingList';
@@ -21,6 +21,153 @@ import {
   pageTitleClass,
   tapTargetClass,
 } from './sharedClasses';
+
+/** Who has voted, when the poll closes, whose name this phone votes as, and the leader on a wide screen. */
+function PollMeta({
+  poll,
+  voted,
+  name,
+  lead,
+  onRename,
+}: {
+  poll: { closesAt: number | string };
+  voted: number;
+  name: string | undefined;
+  lead: ReturnType<typeof leaders>;
+  onRename: () => void;
+}) {
+  return (
+    <p className="mt-3.25 flex flex-wrap items-center justify-center gap-x-2 text-[12px] text-text2 sm:justify-start">
+      <span>{voted} voted</span>
+      <span aria-hidden="true">·</span>
+      <span>Closes {new Date(poll.closesAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
+      {name !== undefined && (
+        <>
+          <span aria-hidden="true">·</span>
+          <span>
+            Voting as{' '}
+            <button
+              type="button"
+              className={`cursor-pointer font-semibold text-blue ${tapTargetClass}`}
+              aria-label={`Voting as ${name}. Change name`}
+              data-lint-input
+              onClick={onRename}
+            >
+              {name}
+            </button>
+          </span>
+        </>
+      )}
+      {voted > 0 && (
+        <>
+          <span aria-hidden="true" className="max-sm:hidden">
+            ·
+          </span>
+          <span className="text-award-fg max-sm:hidden">
+            🏆 <b className="font-semibold text-dark">{lead.names.join(' · ')}</b>{' '}
+            {lead.names.length > 1 ? 'tied with' : 'leads with'} {lead.votes} {lead.votes === 1 ? 'vote' : 'votes'}
+          </span>
+        </>
+      )}
+    </p>
+  );
+}
+
+/** The games to tick: rows on a phone, else cards. */
+function PollGames({
+  shown,
+  voters,
+  picks,
+  isPhone,
+  onTick,
+}: {
+  shown: readonly PollEntry[];
+  voters: ReadonlyMap<string, string[]>;
+  picks: readonly string[] | undefined;
+  isPhone: boolean;
+  onTick: (key: string) => void;
+}) {
+  return isPhone ? (
+    <ul className={openLinesClass}>
+      {shown.map((entry) => (
+        <PollGameRow
+          key={entry.key}
+          entry={entry}
+          voters={voters.get(entry.key) ?? []}
+          ticked={picks?.includes(entry.key) ?? false}
+          onTick={() => onTick(entry.key)}
+        />
+      ))}
+    </ul>
+  ) : (
+    <div className={`games-grid ${cardGridClass}`}>
+      {shown.map((entry) =>
+        entry.game ? (
+          <PollGameCard
+            key={entry.key}
+            game={entry.game}
+            entry={entry}
+            voters={voters.get(entry.key) ?? []}
+            ticked={picks?.includes(entry.key) ?? false}
+            onTick={() => onTick(entry.key)}
+          />
+        ) : (
+          <PollAddedCard
+            key={entry.key}
+            entry={entry}
+            voters={voters.get(entry.key) ?? []}
+            ticked={picks?.includes(entry.key) ?? false}
+            onTick={() => onTick(entry.key)}
+          />
+        ),
+      )}
+    </div>
+  );
+}
+
+/** What didn't load or save, each with its way to try again. */
+function PollNotices({
+  unloaded,
+  message,
+  tickLost,
+  gamesLost,
+  onReloadPoll,
+  onRetry,
+  onReloadGames,
+}: {
+  unloaded: 'offline' | 'error' | undefined;
+  message: string | null | undefined;
+  tickLost: boolean;
+  gamesLost: boolean;
+  onReloadPoll: () => void;
+  onRetry: () => void;
+  onReloadGames: () => void;
+}) {
+  return (
+    <>
+      {unloaded && (
+        <Notice
+          tone={unloaded === 'offline' ? 'warning' : 'error'}
+          action={{ label: 'Try again', onClick: onReloadPoll }}
+        >
+          {unloaded === 'offline'
+            ? "You're offline. Open the link again once you're back."
+            : (message ?? 'The poll did not load.')}
+        </Notice>
+      )}
+      {tickLost && (
+        <Notice tone="error" action={{ label: 'Try again', onClick: onRetry }}>
+          {message ? `That tick didn't save, so it was undone. ${message}` : "That tick didn't save, so it was undone."}
+        </Notice>
+      )}
+      {gamesLost && (
+        <Notice tone="error" action={{ label: 'Try again', onClick: onReloadGames }}>
+          The games didn't load. Check your connection and try again.
+        </Notice>
+      )}
+    </>
+  );
+}
 
 /**
  * A game night poll (#291), /poll/:id: cards to tick, voters and leader. First
@@ -87,67 +234,25 @@ export default function PollPage() {
             )}
           </div>
           {poll && (
-            <p className="mt-3.25 flex flex-wrap items-center justify-center gap-x-2 text-[12px] text-text2 sm:justify-start">
-              <span>{ballots.length} voted</span>
-              <span aria-hidden="true">·</span>
-              <span>
-                Closes {new Date(poll.closesAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-              </span>
-              {mine && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    Voting as{' '}
-                    <button
-                      type="button"
-                      className={`cursor-pointer font-semibold text-blue ${tapTargetClass}`}
-                      aria-label={`Voting as ${mine.name}. Change name`}
-                      data-lint-input
-                      onClick={() => setAsking('change')}
-                    >
-                      {mine.name}
-                    </button>
-                  </span>
-                </>
-              )}
-              {ballots.length > 0 && (
-                <>
-                  <span aria-hidden="true" className="max-sm:hidden">
-                    ·
-                  </span>
-                  <span className="text-award-fg max-sm:hidden">
-                    🏆 <b className="font-semibold text-dark">{lead.names.join(' · ')}</b>{' '}
-                    {lead.names.length > 1 ? 'tied with' : 'leads with'} {lead.votes}{' '}
-                    {lead.votes === 1 ? 'vote' : 'votes'}
-                  </span>
-                </>
-              )}
-            </p>
+            <PollMeta
+              poll={poll}
+              voted={ballots.length}
+              name={mine?.name}
+              lead={lead}
+              onRename={() => setAsking('change')}
+            />
           )}
         </header>
 
-        {(status === 'offline' || status === 'error') && !poll && (
-          <Notice
-            tone={status === 'offline' ? 'warning' : 'error'}
-            action={{ label: 'Try again', onClick: () => void reloadPoll() }}
-          >
-            {status === 'offline'
-              ? "You're offline. Open the link again once you're back."
-              : (message ?? 'The poll did not load.')}
-          </Notice>
-        )}
-        {failed && (
-          <Notice tone="error" action={{ label: 'Try again', onClick: retry }}>
-            {message
-              ? `That tick didn't save, so it was undone. ${message}`
-              : "That tick didn't save, so it was undone."}
-          </Notice>
-        )}
-        {collectionStatus === 'failed' && (
-          <Notice tone="error" action={{ label: 'Try again', onClick: reload }}>
-            The games didn't load. Check your connection and try again.
-          </Notice>
-        )}
+        <PollNotices
+          unloaded={!poll && (status === 'offline' || status === 'error') ? status : undefined}
+          message={message}
+          tickLost={failed}
+          gamesLost={collectionStatus === 'failed'}
+          onReloadPoll={() => void reloadPoll()}
+          onRetry={retry}
+          onReloadGames={reload}
+        />
 
         {(status === 'loading' || (poll && collectionStatus === 'loading')) && <LoadingRows label="Loading the poll" />}
 
@@ -170,42 +275,7 @@ export default function PollPage() {
                 </span>
               </div>
             )}
-            {isPhone ? (
-              <ul className={openLinesClass}>
-                {shown.map((entry) => (
-                  <PollGameRow
-                    key={entry.key}
-                    entry={entry}
-                    voters={voters.get(entry.key) ?? []}
-                    ticked={mine?.picks.includes(entry.key) ?? false}
-                    onTick={() => tick(entry.key)}
-                  />
-                ))}
-              </ul>
-            ) : (
-              <div className={`games-grid ${cardGridClass}`}>
-                {shown.map((entry) =>
-                  entry.game ? (
-                    <PollGameCard
-                      key={entry.key}
-                      game={entry.game}
-                      entry={entry}
-                      voters={voters.get(entry.key) ?? []}
-                      ticked={mine?.picks.includes(entry.key) ?? false}
-                      onTick={() => tick(entry.key)}
-                    />
-                  ) : (
-                    <PollAddedCard
-                      key={entry.key}
-                      entry={entry}
-                      voters={voters.get(entry.key) ?? []}
-                      ticked={mine?.picks.includes(entry.key) ?? false}
-                      onTick={() => tick(entry.key)}
-                    />
-                  ),
-                )}
-              </div>
-            )}
+            <PollGames shown={shown} voters={voters} picks={mine?.picks} isPhone={isPhone} onTick={tick} />
           </>
         )}
       </div>

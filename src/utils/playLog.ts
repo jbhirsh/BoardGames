@@ -3,6 +3,7 @@
  * unsent ones (utils/playQueue.ts). Days read against a passed-in today. Pure.
  */
 
+import { must } from '../../shared/must';
 import { idOf, type LoggedPlay, type LoggedPlayer, type QueueItem } from './playQueue';
 
 /** A log page play: the server's, with first-save ms, or one still on the phone. */
@@ -71,7 +72,7 @@ export function byMonth(plays: readonly ShownPlay[], today: string): PlayMonth[]
     const key = play.playedOn.slice(0, 7);
     let month = months.at(-1);
     if (month?.key !== key) {
-      const name = MONTHS[Number(key.slice(5, 7)) - 1];
+      const name = must(MONTHS[Number(key.slice(5, 7)) - 1], 'month name');
       month = { key, label: key.slice(0, 4) === today.slice(0, 4) ? name : `${name} ${key.slice(0, 4)}`, plays: [] };
       months.push(month);
     }
@@ -82,7 +83,7 @@ export function byMonth(plays: readonly ShownPlay[], today: string): PlayMonth[]
 
 /** "Dec 14", with the year after it for a day of another year than today's. */
 function shortDate(day: string, today: string): string {
-  const month = MONTHS[Number(day.slice(5, 7)) - 1].slice(0, 3);
+  const month = must(MONTHS[Number(day.slice(5, 7)) - 1], 'month name').slice(0, 3);
   const date = `${month} ${Number(day.slice(8, 10))}`;
   return day.slice(0, 4) === today.slice(0, 4) ? date : `${date}, ${day.slice(0, 4)}`;
 }

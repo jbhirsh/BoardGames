@@ -64,6 +64,298 @@ function useAutosize(value: string) {
   return ref;
 }
 
+/** What the sheet holds, as edited. */
+interface Fields {
+  name: string;
+  min: number;
+  max: number;
+  from: number;
+  mins: number;
+  short: string;
+  desc: string;
+  kw: ReadonlySet<KeywordId>;
+  arriving: string;
+  picked: PreviewDetails | null;
+  art: BoxArtPick | null;
+  awards: OwnAward[];
+}
+
+/** What the fields are compared with: the game as opened or last saved. */
+interface Before {
+  opened: EditTarget;
+  openedArriving: string;
+  savedPick: PreviewDetails | null;
+  savedAwards: OwnAward[];
+}
+
+/** The BoardGameGeek game picked since the last save, as the edit sends it; nothing when it's the same one. */
+function pickedChange({ picked }: Fields, { opened, savedPick }: Before) {
+  if (!picked || picked === savedPick || (!picked.rpg && picked.bggId === opened.bgg)) return {};
+  return { bgg: picked.rpg ? `https://boardgamegeek.com/rpgitem/${picked.bggId}` : String(picked.bggId) };
+}
+
+// Only what the owner changed is sent. The rest, as it was, would undo an edit made meanwhile. Sent
+// times would also rewrite an hours label ("1–8 hrs") as minutes.
+function detailsOf(fields: Fields, before: Before) {
+  const { min, max, from, mins, short, desc, kw, art } = fields;
+  const { opened } = before;
+  const sameKw = kw.size === opened.kw.length && opened.kw.every((k) => kw.has(k));
+  return {
+    ...(min !== opened.min || max !== opened.max ? { min, max } : {}),
+    ...(mins !== opened.mins || from !== opened.from ? { mins, from } : {}),
+    ...(desc.trim() !== opened.desc.trim() ? { desc: desc.trim() } : {}),
+    ...(short.trim() !== opened.short ? { short: short.trim() } : {}),
+    ...(sameKw ? {} : { kw: [...kw] }),
+    ...pickedChange(fields, before),
+    ...(art ? { art } : {}),
+  };
+}
+
+/** The edit to send: each thing that differs from the game as opened. */
+function editsOf(fields: Fields, before: Before) {
+  const { name, arriving, awards } = fields;
+  const { opened, openedArriving, savedAwards } = before;
+  const details = detailsOf(fields, before);
+  return {
+    ...(name.trim() !== opened.name ? { game: name.trim() } : {}),
+    ...(Object.keys(details).length > 0 ? { details } : {}),
+    // An arriving game keeps its date unless changed; moves carry theirs.
+    ...(opened.place === 'arriving' && arriving !== openedArriving ? { arriving } : {}),
+    ...(sameAwards(awards, savedAwards) ? {} : { awards }),
+  };
+}
+
+type Sent =
+  | { ok: true }
+  /** `saved`: the edit went in though the move didn't. `moving`: the move was what was refused. */
+  | { ok: false; error: string; saved: boolean; moving: boolean };
+
+/** Saves the edit, if there is one, then moves the game, if it moved. */
+async function sendSave(
+  target: EditTarget,
+  { edits, place, arriving }: { edits: ReturnType<typeof editsOf> | undefined; place: Place; arriving: string },
+): Promise<Sent> {
+  if (edits) {
+    const edited = await editGame({ id: target.id, ...edits });
+    if (!edited.ok) return { ok: false, error: edited.error, saved: false, moving: false };
+  }
+  if (place === target.place) return { ok: true };
+  const moved = await moveGame(target.id, place === 'owned' ? 'owned' : 'arriving', {
+    ...(place === 'arriving' && arriving ? { arriving } : {}),
+  });
+  if (moved.ok) return { ok: true };
+  const lead = edits ? "Saved, but it didn't move" : "It didn't move";
+  return { ok: false, error: `${lead}: ${moved.error}`, saved: edits !== undefined, moving: true };
+}
+
+type Sheet = 'art' | 'link' | 'players' | 'minutes';
+
+/** The art, name, BoardGameGeek match, players and minutes. */
+function SheetTop({
+  uid,
+  target,
+  img,
+  name,
+  onName,
+  match,
+  players,
+  minutes,
+  onOpen,
+}: {
+  uid: string;
+  target: EditTarget;
+  img: string | undefined;
+  name: string;
+  onName: (name: string) => void;
+  match: number | string | undefined;
+  players: string;
+  minutes: string;
+  onOpen: (sheet: Sheet) => void;
+}) {
+  return (
+    <div className="mt-2 flex items-stretch gap-4">
+      <div className="relative size-28 flex-none rounded-xl border border-border bg-art-matte">
+        {img && <img className="size-full rounded-xl object-contain filter-(--art-dim)" src={img} alt="" />}
+        <button
+          type="button"
+          className="absolute inset-0 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+          aria-label={`Change box art for ${target.name}`}
+          onClick={() => onOpen('art')}
+        >
+          <span
+            className="absolute -right-2 -bottom-2 flex size-6 items-center justify-center rounded-full bg-blue-fill text-on-fill [&_svg]:translate-y-[-0.375px]"
+            aria-hidden="true"
+          >
+            <PencilIcon />
+          </span>
+        </button>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+        <div className="-mt-1.5 flex items-start gap-2">
+          <label className="sr-only" htmlFor={`${uid}-name`}>
+            Name
+          </label>
+          <textarea
+            id={`${uid}-name`}
+            rows={1}
+            className="-my-2 field-sizing-content min-w-0 flex-initial resize-none bg-transparent py-2 text-[22px] leading-7 font-bold text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+            value={name}
+            onChange={(e) => onName(e.target.value.replace(/\n/g, ' '))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.preventDefault();
+            }}
+            required
+            minLength={GAME_MIN}
+            maxLength={GAME_MAX}
+          />
+          <button
+            type="button"
+            className={`-mt-px flex size-8 flex-none cursor-pointer items-center justify-center rounded-full border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass} ${
+              match === undefined ? 'border-warn-fg/40 bg-warn-bg text-warn-fg' : 'border-border2 text-ok-fg'
+            }`}
+            aria-label={match === undefined ? 'BoardGameGeek: not matched yet' : `BoardGameGeek: matched (${match})`}
+            aria-haspopup="dialog"
+            onClick={() => onOpen('link')}
+          >
+            <LinkIcon />
+          </button>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className={`${chipClass} flex-none`}
+            aria-haspopup="dialog"
+            onClick={() => onOpen('players')}
+          >
+            {players}
+          </button>
+          <button
+            type="button"
+            className={`${chipClass} flex-none`}
+            aria-haspopup="dialog"
+            onClick={() => onOpen('minutes')}
+          >
+            {minutes}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ArrivesField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <label className="relative flex min-h-12 items-center gap-3 rounded-xl border border-field bg-bg2 px-3 text-[14px] text-text focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="size-5 flex-none text-text3">
+        <path
+          d="M4 7.5h16v13H4zM4 11.5h16M8 3.5v4M16 3.5v4"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span className="flex-1">Arrives</span>
+      {value && <span className="translate-y-[-0.5px] text-text2">{arrivesLabel(value)}</span>}
+      <input
+        type="date"
+        aria-label="Arrives"
+        className="absolute inset-0 size-full cursor-pointer opacity-0"
+        value={value}
+        // Safari doesn't always open its picker for a tap on an invisible date input: ask for it.
+        onClick={(e) => (e.currentTarget as Partial<HTMLInputElement>).showPicker?.()}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </label>
+  );
+}
+
+function PlayersSheet({
+  min,
+  max,
+  onMin,
+  onMax,
+  onClose,
+}: {
+  min: number;
+  max: number;
+  onMin: (min: number) => void;
+  onMax: (max: number) => void;
+  onClose: () => void;
+}) {
+  return (
+    <StepperSheet
+      title="Players"
+      low={{
+        label: 'Fewest',
+        value: min,
+        step: 1,
+        min: 1,
+        max: PLAYERS_MAX,
+        onChange: (v) => {
+          onMin(v);
+          onMax(Math.max(max, v));
+        },
+      }}
+      high={{
+        label: 'Most',
+        value: max,
+        step: 1,
+        min: 1,
+        max: PLAYERS_MAX,
+        onChange: (v) => {
+          onMax(v);
+          onMin(Math.min(min, v));
+        },
+      }}
+      onClose={onClose}
+    />
+  );
+}
+
+function MinutesSheet({
+  from,
+  mins,
+  onFrom,
+  onMins,
+  onClose,
+}: {
+  from: number;
+  mins: number;
+  onFrom: (from: number) => void;
+  onMins: (mins: number) => void;
+  onClose: () => void;
+}) {
+  return (
+    <StepperSheet
+      title="Minutes"
+      low={{
+        label: 'Shortest',
+        value: from,
+        step: 5,
+        min: 0,
+        max: MINS_MAX,
+        onChange: (v) => {
+          onFrom(v);
+          onMins(Math.max(mins, v));
+        },
+      }}
+      high={{
+        label: 'Longest',
+        value: mins,
+        step: 5,
+        min: 0,
+        max: MINS_MAX,
+        onChange: (v) => {
+          onMins(v);
+          onFrom(Math.min(from, v));
+        },
+      }}
+      onClose={onClose}
+    />
+  );
+}
+
 /**
  * The one edit sheet (#456) for any game, Where moving one way only. Only Save saves: the edit, then any move (a
  * refused move keeps the edit). Claude runs only on Generate or Find.
@@ -89,7 +381,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
   const [savedPick, setSavedPick] = useState<PreviewDetails | null>(null);
   const [art, setArt] = useState<BoxArtPick | null>(null);
   const [artSrc, setArtSrc] = useState<string | null>(null);
-  const [open, setOpen] = useState<'art' | 'link' | 'players' | 'minutes' | null>(null);
+  const [open, setOpen] = useState<Sheet | null>(null);
   const [desc, setDesc] = useState(target.desc);
   const savedAwards: OwnAward[] = opened.awards
     .filter((a) => a.own && a.year !== undefined)
@@ -121,27 +413,8 @@ export default function EditGameSheet({ target, onClose }: Props) {
       return next;
     });
 
-  // Only what the owner changed is sent. The rest, as it was, would undo an edit made meanwhile. Sent
-  // times would also rewrite an hours label ("1–8 hrs") as minutes.
-  const sameKw = kw.size === opened.kw.length && opened.kw.every((k) => kw.has(k));
-  const details = {
-    ...(min !== opened.min || max !== opened.max ? { min, max } : {}),
-    ...(mins !== opened.mins || from !== opened.from ? { mins, from } : {}),
-    ...(desc.trim() !== opened.desc.trim() ? { desc: desc.trim() } : {}),
-    ...(short.trim() !== opened.short ? { short: short.trim() } : {}),
-    ...(sameKw ? {} : { kw: [...kw] }),
-    ...(picked && picked !== savedPick && (picked.rpg || picked.bggId !== opened.bgg)
-      ? { bgg: picked.rpg ? `https://boardgamegeek.com/rpgitem/${picked.bggId}` : String(picked.bggId) }
-      : {}),
-    ...(art ? { art } : {}),
-  };
-  const edits = {
-    ...(name.trim() !== opened.name ? { game: name.trim() } : {}),
-    ...(Object.keys(details).length > 0 ? { details } : {}),
-    // An arriving game keeps its date unless changed; moves carry theirs.
-    ...(opened.place === 'arriving' && arriving !== openedArriving ? { arriving } : {}),
-    ...(sameAwards(awards, savedAwards) ? {} : { awards }),
-  };
+  const fields = { name, min, max, from, mins, short, desc, kw, arriving, picked, art, awards };
+  const edits = editsOf(fields, { opened, openedArriving, savedPick, savedAwards });
   const editing = Object.keys(edits).length > 0;
   // A move refused after its edit was saved: closing on that choice loses nothing typed.
   const move = `${place} ${arriving}`;
@@ -176,33 +449,21 @@ export default function EditGameSheet({ target, onClose }: Props) {
     if (!editing && place === target.place) return onClose();
     setBusy(true);
     setError(null);
-    if (editing) {
-      const edited = await editGame({ id: target.id, ...edits });
-      if (!edited.ok) {
-        setBusy(false);
-        setError(edited.error);
-        return;
+    const result = await sendSave(target, { edits: editing ? edits : undefined, place, arriving });
+    if (!result.ok) {
+      // A move refused after its edit was saved keeps the sheet open on what was saved.
+      if (result.saved) {
+        rebase();
+        setRefused(move);
       }
+      setBusy(false);
+      setError(result.error);
+      if (result.moving) reload();
+      return;
     }
-    if (place !== target.place) {
-      const moved = await moveGame(target.id, place === 'owned' ? 'owned' : 'arriving', {
-        ...(place === 'arriving' && arriving ? { arriving } : {}),
-      });
-      if (!moved.ok) {
-        // The edit is saved; the move is what was refused.
-        if (editing) {
-          rebase();
-          setRefused(move);
-        }
-        setBusy(false);
-        setError(editing ? `Saved, but it didn't move: ${moved.error}` : `It didn't move: ${moved.error}`);
-        reload();
-        return;
-      }
-      reload();
-      // The game is leaving where it was, taking focus with it: the list's heading gets it.
-      focusSection();
-    } else reload();
+    reload();
+    // A game moved leaves where it was, taking focus with it: the list's heading gets it.
+    if (place !== target.place) focusSection();
     setBusy(false);
     onClose();
   };
@@ -230,7 +491,6 @@ export default function EditGameSheet({ target, onClose }: Props) {
   // A role-playing item keeps no board-game id, but it is a match all the same, picked now or saved.
   const rpgNow = picked ? (picked.rpg ? picked.bggId : undefined) : target.rpg;
   const match = bgg ?? (rpgNow === undefined ? undefined : `rpg item ${rpgNow}`);
-  const linked = match !== undefined;
   // Awards and Generate need a board-game id, which a role-playing item doesn't have.
   const matched = bgg !== undefined;
   return (
@@ -261,73 +521,17 @@ export default function EditGameSheet({ target, onClose }: Props) {
         }
       >
         <form id={`${uid}-form`} className="contents" aria-label="Game details" onSubmit={(e) => void save(e)}>
-          <div className="mt-2 flex items-stretch gap-4">
-            <div className="relative size-28 flex-none rounded-xl border border-border bg-art-matte">
-              {img && <img className="size-full rounded-xl object-contain filter-(--art-dim)" src={img} alt="" />}
-              <button
-                type="button"
-                className="absolute inset-0 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
-                aria-label={`Change box art for ${target.name}`}
-                onClick={() => setOpen('art')}
-              >
-                <span
-                  className="absolute -right-2 -bottom-2 flex size-6 items-center justify-center rounded-full bg-blue-fill text-on-fill [&_svg]:translate-y-[-0.375px]"
-                  aria-hidden="true"
-                >
-                  <PencilIcon />
-                </span>
-              </button>
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
-              <div className="-mt-1.5 flex items-start gap-2">
-                <label className="sr-only" htmlFor={`${uid}-name`}>
-                  Name
-                </label>
-                <textarea
-                  id={`${uid}-name`}
-                  rows={1}
-                  className="-my-2 field-sizing-content min-w-0 flex-initial resize-none bg-transparent py-2 text-[22px] leading-7 font-bold text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
-                  value={name}
-                  onChange={(e) => setName(e.target.value.replace(/\n/g, ' '))}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') e.preventDefault();
-                  }}
-                  required
-                  minLength={GAME_MIN}
-                  maxLength={GAME_MAX}
-                />
-                <button
-                  type="button"
-                  className={`-mt-px flex size-8 flex-none cursor-pointer items-center justify-center rounded-full border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass} ${
-                    linked ? 'border-border2 text-ok-fg' : 'border-warn-fg/40 bg-warn-bg text-warn-fg'
-                  }`}
-                  aria-label={linked ? `BoardGameGeek: matched (${match})` : 'BoardGameGeek: not matched yet'}
-                  aria-haspopup="dialog"
-                  onClick={() => setOpen('link')}
-                >
-                  <LinkIcon />
-                </button>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  className={`${chipClass} flex-none`}
-                  aria-haspopup="dialog"
-                  onClick={() => setOpen('players')}
-                >
-                  {playersChip(min, max)}
-                </button>
-                <button
-                  type="button"
-                  className={`${chipClass} flex-none`}
-                  aria-haspopup="dialog"
-                  onClick={() => setOpen('minutes')}
-                >
-                  {minutesChip(from, mins)}
-                </button>
-              </div>
-            </div>
-          </div>
+          <SheetTop
+            uid={uid}
+            target={target}
+            img={img}
+            name={name}
+            onName={setName}
+            match={match}
+            players={playersChip(min, max)}
+            minutes={minutesChip(from, mins)}
+            onOpen={setOpen}
+          />
 
           <Segmented
             radio
@@ -342,30 +546,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
             <Notice tone="warning">{`Needs ${lacks.join(', ')} first`}</Notice>
           )}
 
-          {place === 'arriving' && (
-            <label className="relative flex min-h-12 items-center gap-3 rounded-xl border border-field bg-bg2 px-3 text-[14px] text-text focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue">
-              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="size-5 flex-none text-text3">
-                <path
-                  d="M4 7.5h16v13H4zM4 11.5h16M8 3.5v4M16 3.5v4"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <span className="flex-1">Arrives</span>
-              {arriving && <span className="translate-y-[-0.5px] text-text2">{arrivesLabel(arriving)}</span>}
-              <input
-                type="date"
-                aria-label="Arrives"
-                className="absolute inset-0 size-full cursor-pointer opacity-0"
-                value={arriving}
-                // Safari doesn't always open its picker for a tap on an invisible date input: ask for it.
-                onClick={(e) => (e.currentTarget as Partial<HTMLInputElement>).showPicker?.()}
-                onChange={(e) => setArriving(e.target.value)}
-              />
-            </label>
-          )}
+          {place === 'arriving' && <ArrivesField value={arriving} onChange={setArriving} />}
 
           <div>
             <label className="sr-only" htmlFor={`${uid}-short`}>
@@ -431,60 +612,10 @@ export default function EditGameSheet({ target, onClose }: Props) {
         <BggLinkSheet name={target.name} current={bgg} onPick={choose} onClose={() => setOpen(null)} />
       )}
       {open === 'players' && (
-        <StepperSheet
-          title="Players"
-          low={{
-            label: 'Fewest',
-            value: min,
-            step: 1,
-            min: 1,
-            max: PLAYERS_MAX,
-            onChange: (v) => {
-              setMin(v);
-              setMax(Math.max(max, v));
-            },
-          }}
-          high={{
-            label: 'Most',
-            value: max,
-            step: 1,
-            min: 1,
-            max: PLAYERS_MAX,
-            onChange: (v) => {
-              setMax(v);
-              setMin(Math.min(min, v));
-            },
-          }}
-          onClose={() => setOpen(null)}
-        />
+        <PlayersSheet min={min} max={max} onMin={setMin} onMax={setMax} onClose={() => setOpen(null)} />
       )}
       {open === 'minutes' && (
-        <StepperSheet
-          title="Minutes"
-          low={{
-            label: 'Shortest',
-            value: from,
-            step: 5,
-            min: 0,
-            max: MINS_MAX,
-            onChange: (v) => {
-              setFrom(v);
-              setMins(Math.max(mins, v));
-            },
-          }}
-          high={{
-            label: 'Longest',
-            value: mins,
-            step: 5,
-            min: 0,
-            max: MINS_MAX,
-            onChange: (v) => {
-              setMins(v);
-              setFrom(Math.min(from, v));
-            },
-          }}
-          onClose={() => setOpen(null)}
-        />
+        <MinutesSheet from={from} mins={mins} onFrom={setFrom} onMins={setMins} onClose={() => setOpen(null)} />
       )}
     </>
   );

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { DOMINION, DUEL, SEVEN_WONDERS, specFromSheet, TICKET_TO_RIDE, type PadField } from '../data/pads';
+import { DOMINION, DUEL, SEVEN_WONDERS, TICKET_TO_RIDE, type PadField } from '../data/pads';
+import { specFromSheet } from '../data/sheetPads';
 import type { RuleLine } from '../data/scoreCalculators';
 import { fieldsFor } from '../utils/pad';
 import { rowRules } from '../utils/rowRules';

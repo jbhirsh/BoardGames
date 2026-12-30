@@ -37,6 +37,7 @@ export const playOf = (playedOn: string, gameId: string, who: string[], won: str
     part,
     playedOn,
     createdAt: 1,
+    houseRules: [],
     players: who.map((name) => ({ name, score: null, won: won.includes(name) })),
   };
 };

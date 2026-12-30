@@ -111,10 +111,7 @@ export async function gameCardsOf(deps: Pick<WriteUpDeps, 'db'>, id: unknown, pa
 export async function saveGameCard(
   deps: Pick<WriteUpDeps, 'db' | 'now'>,
   id: unknown,
-  kind: unknown,
-  text: string,
-  approve: boolean,
-  partName?: unknown,
+  { kind, body: text, approve, part: partName }: { kind: unknown; body: string; approve: boolean; part?: unknown },
 ): Promise<CardAnswer> {
   const db = await deps.db();
   const game = await writeUpGame(db, id);

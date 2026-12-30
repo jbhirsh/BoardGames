@@ -337,7 +337,7 @@ const Mutation = {
   ) =>
     guarded(...WRITE_UP, async () => {
       await requireAdmin(ctx);
-      return saveGameCard(ctx.deps.writeUp, args.id, args.kind, args.body, args.approve, args.part);
+      return saveGameCard(ctx.deps.writeUp, args.id, args);
     }),
 
   discardGameCard: (_: unknown, args: { id: string; kind: string; part?: string | null }, ctx: ApiContext) =>

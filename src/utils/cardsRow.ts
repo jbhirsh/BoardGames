@@ -139,6 +139,29 @@ const given = (text: string, sources: readonly Source[], note: string | null = n
 });
 const typed = (text: string): CalcInput => ({ text, fromRules: false, note: TYPED, sources: [] });
 
+type Scoreboard = Extract<PlayableCalculator, { type: 'scoreboard' }>;
+
+/** How the game on a scoreboard ends. */
+function endingOf(card: Scoreboard): string {
+  if (card.rounds !== null) return `Ends after ${plural(card.rounds, 'round')}`;
+  if (card.targetByCount !== null)
+    return `Ends at ${card.targetByCount.map((t) => `${t.target} with ${plural(t.players, 'player')}`).join(', ')}`;
+  return card.target !== null ? `Ends at ${card.target}` : 'Has no end of its own';
+}
+
+function scoreboardInputs(card: Scoreboard, players: CalcInput): CalcInput[] {
+  const { sources } = card;
+  return [
+    given(endingOf(card), sources),
+    given(card.direction === 'low' ? 'The lowest total wins' : 'The highest total wins', sources),
+    given(`Everyone starts at ${card.start}`, sources),
+    given(card.negatives ? 'A round can score below zero' : 'A round cannot score below zero', sources),
+    players,
+    typed('Players’ names'),
+    typed('Each player’s score, every round'),
+  ];
+}
+
 /**
  * The review sheet's Inputs: card values from scoring rules (end, winner, start, categories, turns)
  * and what players type.
@@ -153,27 +176,7 @@ export function calculatorInputs(card: PlayableCalculator, seats?: { min: number
       : 'Chosen by the players; no setup card, so 2 to 6',
     sources: [],
   };
-  if (card.type === 'scoreboard') {
-    const { sources } = card;
-    return [
-      given(
-        card.rounds !== null
-          ? `Ends after ${plural(card.rounds, 'round')}`
-          : card.targetByCount !== null
-            ? `Ends at ${card.targetByCount.map((t) => `${t.target} with ${plural(t.players, 'player')}`).join(', ')}`
-            : card.target !== null
-              ? `Ends at ${card.target}`
-              : 'Has no end of its own',
-        sources,
-      ),
-      given(card.direction === 'low' ? 'The lowest total wins' : 'The highest total wins', sources),
-      given(`Everyone starts at ${card.start}`, sources),
-      given(card.negatives ? 'A round can score below zero' : 'A round cannot score below zero', sources),
-      players,
-      typed('Players’ names'),
-      typed('Each player’s score, every round'),
-    ];
-  }
+  if (card.type === 'scoreboard') return scoreboardInputs(card, players);
   if (card.type === 'categories')
     return [
       given(`Win by one card from each of ${card.categories.join(', ')}`, card.sources),

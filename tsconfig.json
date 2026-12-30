@@ -6,6 +6,8 @@
     { "path": "./tsconfig.node.json" },
     { "path": "./api" },
     { "path": "./tsconfig.eval.json" },
-    { "path": "./tsconfig.e2e.json" }
+    { "path": "./tsconfig.e2e.json" },
+    { "path": "./tsconfig.code.json" },
+    { "path": "./tsconfig.tools.json" }
   ]
 }

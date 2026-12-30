@@ -217,17 +217,22 @@ export async function* readEvents<T>(reader: ReadableStreamDefaultReader<Uint8Ar
   for (;;) {
     const { done, value } = await reader.read();
     buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
-    // Only whole events: the rest waits for the next read.
-    const cut = buffer.lastIndexOf('\n\n');
-    const end = done ? buffer.length : cut < 0 ? 0 : cut + 2;
-    const ready = buffer.slice(0, end);
-    buffer = buffer.slice(end);
+    const [ready, rest] = wholeEvents(buffer, done);
+    buffer = rest;
     for (const { event, data } of events(ready)) {
       if (event === 'complete') return;
       if (event === 'next') yield readAnswer<T>(JSON.parse(data));
     }
     if (done) return;
   }
+}
+
+/** The buffer's whole events, and the rest, which waits for the next read. At the end, it is all whole. */
+function wholeEvents(buffer: string, done: boolean): [string, string] {
+  if (done) return [buffer, ''];
+  const cut = buffer.lastIndexOf('\n\n');
+  const end = cut < 0 ? 0 : cut + 2;
+  return [buffer.slice(0, end), buffer.slice(end)];
 }
 
 /** The code of the error a refused request or stream answered with, if it said one. */

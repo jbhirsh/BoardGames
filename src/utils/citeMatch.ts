@@ -67,23 +67,23 @@ const NUMBERS = new Map(
  * "-ies" to "y"), "-er", doubled consonant, final "e". Only needs consistency.
  */
 export function stem(word: string): string {
-  let base = word;
-  let cut = '';
-  if (!base.endsWith('ss')) {
-    for (const suffix of SUFFIXES) {
-      if (base.endsWith(suffix) && base.length - suffix.length >= 3) {
-        base = base.slice(0, -suffix.length) + (suffix === 'ies' ? 'y' : '');
-        cut = suffix;
-        break;
-      }
-    }
-  }
+  const [dropped, suffix] = withoutSuffix(word);
+  let base = dropped;
+  let cut = suffix;
   if (base.endsWith('er') && base.length >= 5) {
     base = base.slice(0, -2);
     cut = 'er';
   }
   if (DOUBLING.has(cut) && /([^aeioulsfz])\1$/.test(base)) base = base.slice(0, -1);
   return base.length > 3 && base.endsWith('e') ? base.slice(0, -1) : base;
+}
+
+/** `word` without its first ending that leaves 3 letters, and the ending cut ('' for none). */
+function withoutSuffix(word: string): [string, string] {
+  if (word.endsWith('ss')) return [word, ''];
+  const suffix = SUFFIXES.find((s) => word.endsWith(s) && word.length - s.length >= 3);
+  if (suffix === undefined) return [word, ''];
+  return [word.slice(0, -suffix.length) + (suffix === 'ies' ? 'y' : ''), suffix];
 }
 
 /** The words of a text, lowercased and stemmed, with where each one is. */
@@ -146,6 +146,46 @@ function inOrder(a: readonly string[], b: readonly string[]): number {
  */
 type Window = { found: string[]; crossed: number; ordered: number; rarity: number; from: number; to: number };
 
+/** What every window of one page is read against. */
+interface Search {
+  all: ReturnType<typeof words>;
+  wanted: ReadonlySet<string>;
+  freq: ReadonlyMap<string, number>;
+  span: number;
+  /** A sentence ends after word k, or a heading does. */
+  endsAfter: readonly boolean[];
+}
+
+/** The clause words held from word `i` on: how rare and how far, plus sentence ends crossed. */
+function heldFrom({ all, wanted, freq, span, endsAfter }: Search, i: number) {
+  const found: string[] = [];
+  let rarity = 0;
+  let to = i;
+  let crossing = 0;
+  let crossed = 0;
+  for (let j = i; j < Math.min(all.length, i + span); j++) {
+    if (j > i && endsAfter[j - 1]) crossing++;
+    const s = must(all[j]).stem;
+    if (!wanted.has(s) || found.includes(s)) continue;
+    found.push(s);
+    if (!GENERIC.has(s)) rarity += 1 / must(freq.get(s));
+    to = j;
+    crossed = crossing;
+  }
+  return { found, rarity, to, crossed };
+}
+
+/** The window starting at word `i`, or null where it holds too little of the clause. */
+function windowAt(search: Search, order: readonly string[], i: number): Window | null {
+  const { found, rarity, to, crossed } = heldFrom(search, i);
+  const distinct = found.filter((s) => !GENERIC.has(s)).length;
+  if (found.length < MIN_MATCHED || distinct < MIN_DISTINCT || found.length < search.wanted.size * MIN_SHARE)
+    return null;
+  // Three words spread over two sentences are as likely a coincidence.
+  if (crossed > 0 && found.length <= MIN_MATCHED) return null;
+  return { found, crossed, ordered: inOrder(order, found), rarity, from: i, to };
+}
+
 /**
  * The likeliest passage for a citing clause as [start, end) offsets, or null. Needs three
  * meaningful words, two non-generic, and half; more across sentences. Widened to near sentence
@@ -161,31 +201,13 @@ export function findCited(page: string, clause: string, breaks: readonly number[
   const span = Math.max(MIN_SPAN, Math.round(said.length * SPAN_FACTOR));
   const gap = (k: number) => page.slice(must(all[k]).end, all[k + 1]?.start);
   const crosses = (a: number, b: number) => breaks.some((at) => at > a && at <= b);
-  // A sentence ends after word k, or a heading does.
   const endsAfter = all.map((w, k) => ENDS.test(gap(k)) || crosses(w.end, all[k + 1]?.start ?? page.length));
 
+  const search: Search = { all, wanted, freq, span, endsAfter };
   let best: Window | null = null;
   for (let i = 0; i < all.length; i++) {
-    const found: string[] = [];
-    let rarity = 0;
-    let to = i;
-    let crossing = 0;
-    let crossed = 0;
-    for (let j = i; j < Math.min(all.length, i + span); j++) {
-      if (j > i && endsAfter[j - 1]) crossing++;
-      const s = must(all[j]).stem;
-      if (!wanted.has(s) || found.includes(s)) continue;
-      found.push(s);
-      if (!GENERIC.has(s)) rarity += 1 / must(freq.get(s));
-      to = j;
-      crossed = crossing;
-    }
-    const distinct = found.filter((s) => !GENERIC.has(s)).length;
-    if (found.length < MIN_MATCHED || distinct < MIN_DISTINCT || found.length < wanted.size * MIN_SHARE) continue;
-    // Three words spread over two sentences are as likely a coincidence.
-    if (crossed > 0 && found.length <= MIN_MATCHED) continue;
-    const window = { found, crossed, ordered: inOrder(order, found), rarity, from: i, to };
-    if (best === null || better(window, best)) best = window;
+    const window = windowAt(search, order, i);
+    if (window && (best === null || better(window, best))) best = window;
   }
   if (!best) return null;
   return widen(page, all, endsAfter, best.from, best.to);

@@ -9,8 +9,9 @@ let context: AudioContext | null = null;
 
 function make(): AudioContext | null {
   if (context) return context;
-  const Ctor: AudioContextCtor | undefined =
-    window.AudioContext ?? (window as { webkitAudioContext?: AudioContextCtor }).webkitAudioContext;
+  // Older Safari has only the prefixed one, and a browser with no Web Audio has neither.
+  const audio = window as { AudioContext?: AudioContextCtor; webkitAudioContext?: AudioContextCtor };
+  const Ctor = audio.AudioContext ?? audio.webkitAudioContext;
   if (!Ctor) return null;
   try {
     context = new Ctor();
@@ -18,7 +19,7 @@ function make(): AudioContext | null {
     context = null;
   }
   // A locked phone interrupts the engine, and a timer ending later has no tap to restart it with.
-  if (context) document.addEventListener('visibilitychange', () => void wake(context!)?.catch(() => {}));
+  if (context) document.addEventListener('visibilitychange', () => void wake(present(context))?.catch(() => {}));
   return context;
 }
 
@@ -138,7 +139,7 @@ const SPY_BASS = [110, 110, 131, 110, 147, 110, 131, 98];
 
 /** A hot-potato beat: walking bass, halfway tick, accent every fourth. */
 export function playPotatoBeat(n: number, gapMs: number): void {
-  tone(SPY_BASS[n % SPY_BASS.length]!, gapMs * 0.7, 0, 0.3, 'triangle');
+  tone(present(SPY_BASS[n % SPY_BASS.length]), gapMs * 0.7, 0, 0.3, 'triangle');
   tone(2200, 25, gapMs / 2, 0.04, 'square');
   if (n % 4 === 0) tone(220, gapMs * 0.4, 0, 0.08, 'square');
 }
@@ -175,7 +176,8 @@ export function playClack(strength = 1): void {
 
 /** The spotlight hopping to tile `n`: a soft marimba note, each tile its own. */
 export function playHop(n: number): void {
-  const hz = [392, 440, 523, 587, 659, 784, 880, 1047][n % 8]!;
+  const hz = present([392, 440, 523, 587, 659, 784, 880, 1047][n % 8]);
   tone(hz, 160, 0, 0.16, 'sine');
   tone(hz * 4, 40, 0, 0.03, 'sine');
 }
+import { present } from '../../shared/must';

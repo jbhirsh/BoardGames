@@ -32,8 +32,8 @@ const velocity = fc.option(
 const unit = fc.double({ min: 0, max: 1, maxExcluded: true, noNaN: true });
 
 describe('the wheel, whatever is done to it', () => {
-  it('always takes 8 to 20 seconds', () => {
-    fc.assert(
+  it('always takes 8 to 20 seconds', async () => {
+    await fc.assert(
       fc.property(unit, (roll) => {
         const ms = spinMs(() => roll);
         expect(ms >= 8000 && ms < 20_000).toBe(true);
@@ -41,8 +41,8 @@ describe('the wheel, whatever is done to it', () => {
     );
   });
 
-  it('ends on time, on the winner where the list is short', () => {
-    fc.assert(
+  it('ends on time, on the winner where the list is short', async () => {
+    await fc.assert(
       fc.property(total, aim, velocity, (ms, to, v) => {
         const spin = planSpin(0, ms, to, v);
         expect(spinEnd(spin)).toBeCloseTo(ms);
@@ -52,8 +52,8 @@ describe('the wheel, whatever is done to it', () => {
     );
   });
 
-  it('never takes longer for being stopped', () => {
-    fc.assert(
+  it('never takes longer for being stopped', async () => {
+    await fc.assert(
       fc.property(total, aim, velocity, fc.double({ min: 0, max: 20_000, noNaN: true }), (ms, to, v, t) => {
         const spin = planSpin(0, ms, to, v);
         const braked = brake(spin, t, to);
@@ -62,8 +62,8 @@ describe('the wheel, whatever is done to it', () => {
     );
   });
 
-  it('is never faster for being stopped, lands on the winner and ends no later', () => {
-    fc.assert(
+  it('is never faster for being stopped, lands on the winner and ends no later', async () => {
+    await fc.assert(
       fc.property(total, aim, velocity, fc.double({ min: 0, max: 20_000, noNaN: true }), (ms, to, v, t) => {
         const spin = planSpin(0, ms, to, v);
         const lines = Array.from({ length: to.count }, (_, i) => i);
@@ -85,11 +85,11 @@ describe('the wheel, whatever is done to it', () => {
     );
   });
 
-  it('rests the spotlight on the winner, on time, and no later for being stopped', () => {
+  it('rests the spotlight on the winner, on time, and no later for being stopped', async () => {
     const table = fc
       .integer({ min: 1, max: 15 })
       .chain((count) => fc.record({ count: fc.constant(count), winner: fc.nat(count - 1) }));
-    fc.assert(
+    await fc.assert(
       fc.property(
         total,
         table,
@@ -107,9 +107,9 @@ describe('the wheel, whatever is done to it', () => {
     );
   });
 
-  it('makes of any drag either nothing or a speed within its limits', () => {
+  it('makes of any drag either nothing or a speed within its limits', async () => {
     const touch = fc.tuple(fc.integer({ min: 0, max: 10_000 }), fc.integer({ min: -5000, max: 5000 }));
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(touch), touch, fc.integer({ min: 1, max: 100 }), (trail, end, row) => {
         const speed = flickStart(flickSpeed(trail, end, row));
         if (speed !== null) expect(Math.abs(speed) >= 8 && Math.abs(speed) <= 22).toBe(true);

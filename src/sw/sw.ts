@@ -74,14 +74,15 @@ function fail(kind: FailureKind, path?: string): Promise<void> {
 
 // Each rulebook saved once despite many requests; a waiting newer build is told (tellNewer).
 const saving = saver(
-  BUILD,
-  caches,
-  // Asked of the server, as the browser's own copy may be of the file this one replaced.
-  (path) => fetch(path, { cache: 'no-cache' }),
-  files,
-  self.location.origin,
-  () => tellNewer(),
-  (path) => void fail('rulebook-save', path),
+  {
+    build: BUILD,
+    caches,
+    // Asked of the server, as the browser's own copy may be of the file this one replaced.
+    fetcher: (path) => fetch(path, { cache: 'no-cache' }),
+    files,
+    origin: self.location.origin,
+  },
+  { saved: () => tellNewer(), failed: (path) => void fail('rulebook-save', path) },
 );
 // Give a slow network this long before a page comes from the saved app.
 const PAGE_TIMEOUT_MS = 4000;

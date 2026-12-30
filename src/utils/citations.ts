@@ -92,6 +92,81 @@ function citedName(text: string): string {
 /** Text safe inside a Markdown link's [text]. */
 const linkText = (text: string) => text.replace(/[\\[\]*_`]/g, '\\$&');
 
+/** One rulebook's pages in a group, as cited. */
+interface Linked {
+  book: Rulebook;
+  named: boolean;
+  pages: Cited[];
+}
+
+/** A group's parts in order: linked pages, or words left as written, each with its separator. */
+type Part = { sep: string; cite: Linked | string };
+
+/**
+ * The rulebook a citation means: the one it names, else `unnamed`. Names may carry the game's name
+ * first ("Ticket to Ride Europe" is Europe).
+ */
+function bookFor(name: string, unnamed: Rulebook | undefined, sent: readonly Rulebook[], game: Game) {
+  if (name === '') return unnamed;
+  const names = (b: Rulebook) => [b.label, b.name, b.part ?? game.slug].map(bareWords);
+  return sent.find((b) => names(b).some((n) => ` ${name} `.endsWith(n)));
+}
+
+/** Each citation's rulebook and pages, same-rulebook runs merged, or its raw words. */
+function partsOf(cites: NonNullable<ReturnType<typeof citesIn>>, sent: readonly Rulebook[], game: Game): Part[] {
+  const parts: Part[] = [];
+  let last: Rulebook | undefined;
+  for (const [i, cite] of cites.entries()) {
+    const name = citedName(cite.name).trim();
+    // Unnamed, the first citation means the only rulebook sent, and a later one the one before's.
+    const unnamed = i > 0 ? last : sent.length === 1 ? sent[0] : undefined;
+    const book = bookFor(name, unnamed, sent, game);
+    const pages = book && citedPages(cite.pages);
+    last = pages ? book : undefined;
+    const prev = parts.at(-1)?.cite;
+    if (!book || !pages) parts.push({ sep: cite.sep, cite: cite.raw.trim() });
+    else if (typeof prev === 'object' && prev.book === book) prev.pages.push(...pages);
+    else parts.push({ sep: cite.sep, cite: { book, named: name !== '', pages } });
+  }
+  return parts;
+}
+
+/** A rulebook's pages as links, each page once. `several` is whether the game has more than one. */
+function linked({ book, named, pages }: Linked, several: boolean): string {
+  const where = several ? book.label : `${book.name} rulebook`;
+  // A page past the end still links: the count isn't known here, and the reader says so.
+  const link = (page: number, text: string, says: boolean) => {
+    const title = says ? '' : ` "${`${text}, ${where}`.replace(/["\\]/g, '\\$&')}"`;
+    return `[${linkText(text)}](${book.pdf}#page=${page}${title})`;
+  };
+  // The tab label only where there are tabs to tell apart.
+  const label = named && several ? `${book.label} ` : '';
+  const seen = new Set<string>();
+  return pages
+    .filter((p) => {
+      const key = 'page' in p ? `${p.page}` : `${p.from}–${p.to}`;
+      return !seen.has(key) && seen.add(key);
+    })
+    .map((p, i) => {
+      const first = i === 0 ? label : '';
+      return 'page' in p
+        ? link(p.page, `${first}p. ${p.page}`, first !== '')
+        : `${link(p.from, `${first}p. ${p.from}`, first !== '')}–${link(p.to, `p. ${p.to}`, false)}`;
+    })
+    .join(', ');
+}
+
+/** Two linked rulebooks are split by "; "; words left as written keep the separator they were written with. */
+function joined(parts: readonly Part[], several: boolean): string {
+  return parts
+    .map((p, i) => {
+      const sep =
+        i === 0 ? '' : typeof p.cite === 'string' || typeof must(parts[i - 1]).cite === 'string' ? p.sep : '; ';
+      return sep + (typeof p.cite === 'string' ? p.cite : linked(p.cite, several));
+    })
+    .join('');
+}
+
 /**
  * Links each cited page. A bare "(p. 5)" is the own book if sent alone, or the last named one.
  * Unnamed links get an accessible title, text first (WCAG 2.5.3). Unsent books or page 0 stay as
@@ -101,61 +176,12 @@ export function linkCitations(answer: string, game: Game, shown: Rulebook): stri
   const books = rulebooks(game);
   const read = new Set(chatParts(game, shown));
   const sent = books.filter((b) => b.part === undefined || read.has(b.part));
-  // Names may carry the game's name first ("Ticket to Ride Europe" is Europe).
-  const names = (b: Rulebook) => [b.label, b.name, b.part ?? game.slug].map(bareWords);
   return answer.replace(GROUP, (whole, inner: string) => {
     const cites = citesIn(inner);
     if (!cites) return whole;
-    // Each citation's rulebook and pages, same-rulebook runs merged, or its raw words; with
-    // preceding separators.
-    type Linked = { book: Rulebook; named: boolean; pages: Cited[] };
-    const parts: { sep: string; cite: Linked | string }[] = [];
-    let last: Rulebook | undefined;
-    for (const [i, cite] of cites.entries()) {
-      const name = citedName(cite.name).trim();
-      let book: Rulebook | undefined;
-      if (name !== '') book = sent.find((b) => names(b).some((n) => ` ${name} `.endsWith(n)));
-      else book = i > 0 ? last : sent.length === 1 ? sent[0] : undefined;
-      const pages = book && citedPages(cite.pages);
-      last = pages ? book : undefined;
-      const prev = parts.at(-1)?.cite;
-      if (!book || !pages) parts.push({ sep: cite.sep, cite: cite.raw.trim() });
-      else if (typeof prev === 'object' && prev.book === book) prev.pages.push(...pages);
-      else parts.push({ sep: cite.sep, cite: { book, named: name !== '', pages } });
-    }
+    const parts = partsOf(cites, sent, game);
     if (parts.every((p) => typeof p.cite === 'string')) return whole;
-    const linked = ({ book, named, pages }: Linked) => {
-      const where = books.length > 1 ? book.label : `${book.name} rulebook`;
-      // A page past the end still links: the count isn't known here, and the reader says so.
-      const link = (page: number, text: string, says: boolean) => {
-        const title = says ? '' : ` "${`${text}, ${where}`.replace(/["\\]/g, '\\$&')}"`;
-        return `[${linkText(text)}](${book.pdf}#page=${page}${title})`;
-      };
-      // The tab label only where there are tabs to tell apart.
-      const label = named && books.length > 1 ? `${book.label} ` : '';
-      const seen = new Set<string>();
-      return pages
-        .filter((p) => {
-          const key = 'page' in p ? `${p.page}` : `${p.from}–${p.to}`;
-          return !seen.has(key) && seen.add(key);
-        })
-        .map((p, i) => {
-          const first = i === 0 ? label : '';
-          return 'page' in p
-            ? link(p.page, `${first}p. ${p.page}`, first !== '')
-            : `${link(p.from, `${first}p. ${p.from}`, first !== '')}–${link(p.to, `p. ${p.to}`, false)}`;
-        })
-        .join(', ');
-    };
-    // Two linked rulebooks are split by "; "; words left as written keep
-    // the separator they were written with.
-    return `(${parts
-      .map((p, i) => {
-        const sep =
-          i === 0 ? '' : typeof p.cite === 'string' || typeof must(parts[i - 1]).cite === 'string' ? p.sep : '; ';
-        return sep + (typeof p.cite === 'string' ? p.cite : linked(p.cite));
-      })
-      .join('')})`;
+    return `(${joined(parts, books.length > 1)})`;
   });
 }
 

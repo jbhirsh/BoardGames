@@ -105,7 +105,7 @@ describe('AddGameSheet', () => {
   });
 
   it('shows the search under way on the button, and runs one search at a time', async () => {
-    let finish: (answer: unknown) => void = () => undefined;
+    let finish!: (answer: unknown) => void;
     const { sheet, spy } = renderSheet({ SearchPollGames: () => new Promise((resolve) => (finish = resolve)) });
     search(sheet, 'wing');
     const button = await within(sheet).findByRole('button', { name: '…' });
@@ -172,7 +172,7 @@ describe('AddGameSheet', () => {
   });
 
   it('clears the last refusal when the next search starts', async () => {
-    let finish: (answer: unknown) => void = () => undefined;
+    let finish!: (answer: unknown) => void;
     let attempt = 0;
     const { sheet } = renderSheet({
       SearchPollGames: () =>
@@ -220,7 +220,7 @@ describe('AddGameSheet', () => {
   });
 
   it('holds every button while one add runs, marks its own, and clears the last refusal as it starts', async () => {
-    let finish: (problem: string | null) => void = () => undefined;
+    let finish!: (problem: string | null) => void;
     let attempt = 0;
     const { sheet, add, onClose } = renderSheet({}, 'Dana', () =>
       ++attempt === 1 ? Promise.resolve('That game is already in the poll.') : new Promise((r) => (finish = r)),

@@ -92,7 +92,9 @@ export function withCover(change: () => void, anchor?: string): void {
   changes += 1;
   delete document.documentElement.dataset.cover;
   // React draws a change made on Back at once, so no transition would end and tidy up.
-  if (!canGlide() || window.event?.type === 'popstate') return change();
+  // `window.event` is marked deprecated, but nothing else says a change is Back's.
+  const { event } = window as { event?: Event };
+  if (!canGlide() || event?.type === 'popstate') return change();
   const panel = openPanel();
   const up = panel?.dataset.growPanel;
   // A pop-up on its way out is still in the page. A tap on another row then opens that one.
@@ -112,6 +114,43 @@ export function withCover(change: () => void, anchor?: string): void {
 
 const inset = (top: number, right: number, bottom: number, left: number, round: string) =>
   `inset(${top}px ${right}px ${bottom}px ${left}px round ${round})`;
+
+/** With nowhere to grow from, the pop-up fades, and its row (when there is one) the other way. */
+function fadeOnly(image: ViewTransitionInstance['new'], rowLayer: string | null, open: boolean, duration: number) {
+  const fade = { duration, fill: 'both' } as const;
+  const made = [image.animate({ opacity: open ? [0, 1] : [1, 0] }, fade)];
+  if (rowLayer) {
+    const frames = { opacity: open ? [1, 0] : [0, 1] };
+    made.push(document.documentElement.animate(frames, { ...fade, pseudoElement: rowLayer }));
+  }
+  return made;
+}
+
+type Shape = { transform: string; clipPath: string };
+
+/**
+ * The pop-up's way back into its row. Only plain paper goes in under the row: its colors and edge fade
+ * first. It's cut to the row's size early, so no blank patch hangs beside the row.
+ */
+function shutSheet(
+  t: ViewTransitionInstance,
+  image: ViewTransitionInstance['old'],
+  small: Shape,
+  full: Shape,
+  time: number,
+) {
+  const move = { duration: time, easing: EASE, fill: 'both' } as const;
+  const paper = getComputedStyle(document.documentElement).getPropertyValue('--color-surface').trim();
+  return [
+    t.group.animate([{ transform: full.transform }, { transform: small.transform }], move),
+    t.group.animate([{ clipPath: full.clipPath }, { clipPath: small.clipPath }], { ...move, duration: time * CUT }),
+    t.group.animate(
+      { backgroundColor: [paper, paper, 'transparent', 'transparent'], offset: [0, 0.08, 0.36, 1] },
+      { duration: time, fill: 'both' },
+    ),
+    image.animate({ opacity: [1, 0, 0], offset: [0.05, CUT, 1] }, { duration: time, fill: 'both' }),
+  ];
+}
 
 /**
  * Moves the pop-up and its row as one, cover on cover, so each way ends with nothing to swap.
@@ -140,9 +179,7 @@ export function growPopup(t: ViewTransitionInstance, anchor: string, open: boole
   const box = row?.getBoundingClientRect();
   // With no row, no cover, or a row wholly behind a bar or off the screen, the pop-up only fades.
   if (!row || !box || !sheet || !from || box.bottom <= bars.top || box.top >= bars.bottom) {
-    const fade = { duration: time / 2, fill: 'both' } as const;
-    made.push(image.animate({ opacity: open ? [0, 1] : [1, 0] }, fade));
-    if (row) made.push(root.animate({ opacity: open ? [1, 0] : [0, 1] }, { ...fade, pseudoElement: rowLayer }));
+    made.push(...fadeOnly(image, row ? rowLayer : null, open, time / 2));
     return done;
   }
 
@@ -188,22 +225,8 @@ export function growPopup(t: ViewTransitionInstance, anchor: string, open: boole
   };
   const move = { duration: time, easing: EASE, fill: 'both' } as const;
   const cut = { ...move, duration: time * CUT };
-  if (open) {
-    made.push(image.animate([small, full], move));
-  } else {
-    // Only plain paper goes in under the row. The pop-up's colors and edge fade first.
-    // It's cut to the row's size early, so no blank patch hangs beside the row.
-    made.push(t.group.animate([{ transform: full.transform }, { transform: small.transform }], move));
-    made.push(t.group.animate([{ clipPath: full.clipPath }, { clipPath: small.clipPath }], cut));
-    const paper = getComputedStyle(root).getPropertyValue('--color-surface').trim();
-    made.push(
-      t.group.animate(
-        { backgroundColor: [paper, paper, 'transparent', 'transparent'], offset: [0, 0.08, 0.36, 1] },
-        { duration: time, fill: 'both' },
-      ),
-    );
-    made.push(image.animate({ opacity: [1, 0, 0], offset: [0.05, CUT, 1] }, { duration: time, fill: 'both' }));
-  }
+  if (open) made.push(image.animate([small, full], move));
+  else made.push(...shutSheet(t, image, small, full, time));
 
   // The row, over the pop-up's head at the pop-up's full size, and in its own place.
   const grown = 1 / scale;

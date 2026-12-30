@@ -15,14 +15,19 @@ const joined = (...parts: string[]) => parts.filter(Boolean).join(' ');
 describe('findCitedAcross', () => {
   it('marks exactly the two halves of a quote, whatever stands around them', async () => {
     await fc.assert(
-      fc.property(quoted(1), quoted(1), around, around, around, around, (head, tail, over, foot, top, under) => {
-        const first = joined(over, head, foot);
-        const next = joined(top, tail, under);
-        const at = findCitedAcross(first, next, `${head} ${tail}`)!;
-        expect(first.slice(...at.match!)).toBe(head);
-        expect(next.slice(...at.next!)).toBe(tail);
-        expect(at.passage).toBe(`${head} ${tail}`);
-      }),
+      fc.property(
+        quoted(1),
+        quoted(1),
+        fc.tuple(around, around, around, around),
+        (head, tail, [over, foot, top, under]) => {
+          const first = joined(over, head, foot);
+          const next = joined(top, tail, under);
+          const at = findCitedAcross(first, next, `${head} ${tail}`)!;
+          expect(first.slice(...at.match!)).toBe(head);
+          expect(next.slice(...at.next!)).toBe(tail);
+          expect(at.passage).toBe(`${head} ${tail}`);
+        },
+      ),
     );
   });
 

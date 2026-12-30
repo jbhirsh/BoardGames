@@ -63,7 +63,13 @@ async function play(scenario: Scenario, hasMatch = true) {
           const result = (value as (...a: unknown[]) => unknown)(...args);
           const text = args
             .map((a) =>
-              a instanceof RegExp ? a.source : typeof a === 'object' ? (a as { name?: string }).name : String(a),
+              a instanceof RegExp
+                ? a.source
+                : typeof a === 'string'
+                  ? a
+                  : typeof a === 'object'
+                    ? (a as { name?: string }).name
+                    : JSON.stringify(a),
             )
             .join(' ');
           return result && typeof result === 'object' && 'getByRole' in result

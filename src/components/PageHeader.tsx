@@ -1,5 +1,5 @@
 import { NameWithTag } from './KindTag';
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 import type { Game } from '../data/types';
 import TintedHeader from './TintedHeader';
 import { pageDescClass, pageHeaderClass, pageHeaderTightClass, pageTitleClass } from './sharedClasses';
@@ -55,34 +55,8 @@ interface Props {
 const artFrameClass = 'group/art relative min-h-16 w-16 shrink-0 self-stretch sm:min-h-20 sm:w-20';
 const artClass =
   'rules-box-art absolute inset-0 size-full rounded-control border border-border bg-art-matte object-cover filter-(--art-dim)';
-/** Game header art: a top square on phones; fills from 769px. */
-const gameArtClass =
-  'rules-box-art absolute top-0 left-0 aspect-square w-full rounded-control border border-border bg-art-matte object-cover filter-(--art-dim) sm:inset-0 sm:aspect-auto sm:size-full';
-const stackedArtClass =
-  'rules-box-art size-40 shrink-0 rounded-control border border-border bg-art-matte object-cover filter-(--art-dim)';
-// A loading page's words, in grey bars the length of the words to come.
-const skeletonClass = 'skeleton-text rounded-md bg-bg3 box-decoration-clone text-transparent';
-
-export default function PageHeader({
-  title,
-  desc,
-  art,
-  loading = false,
-  narrow = false,
-  tight = false,
-  stacked = false,
-  artCorner,
-  titleTag,
-  between,
-  pills,
-  keywords,
-  controls,
-  children,
-}: Props) {
-  const edge = typeof art === 'object' ? art.imgEdge : undefined;
-  // A game's header (pills given) is a grid on a phone, its art a square.
-  const gameHeader = pills !== undefined;
-  // From sm:, square as tall as the text column (≥128px).
+/** From sm:, a square as tall as the text column (at least 128px): the column's ref, and the art's side. */
+function useColumnSizedArt(gameHeader: boolean) {
   const infoRef = useRef<HTMLDivElement>(null);
   const [artSize, setArtSize] = useState(128);
   useLayoutEffect(() => {
@@ -102,7 +76,11 @@ export default function PageHeader({
       ro.disconnect();
     };
   }, [gameHeader]);
-  // On phones, a square as tall as title, line and facts (88-128px).
+  return [infoRef, artSize] as const;
+}
+
+/** On phones, a square as tall as title, line and facts (88-128px): the art box's ref. */
+function useRowSizedArt(gameHeader: boolean, art: Props['art']) {
   const artRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const box = artRef.current;
@@ -132,6 +110,113 @@ export default function PageHeader({
       ro.disconnect();
     };
   }, [gameHeader, art]);
+  return artRef;
+}
+
+/** The box art, or its grey square while there's none, with what sits in its corner. */
+function HeaderArt({
+  art,
+  loading,
+  stacked,
+  gameHeader,
+  boxRef,
+  size,
+  corner,
+}: {
+  art: Exclude<Props['art'], false | undefined>;
+  loading: boolean;
+  stacked: boolean;
+  gameHeader: boolean;
+  boxRef: Ref<HTMLDivElement>;
+  size: number;
+  corner: Props['artCorner'];
+}) {
+  return (
+    <div
+      className={
+        stacked
+          ? 'group/art relative shrink-0'
+          : gameHeader
+            ? 'group/art relative col-start-1 row-span-3 row-start-1 min-h-22 shrink-0 self-stretch sm:size-(--art) sm:self-center'
+            : artFrameClass
+      }
+      ref={boxRef}
+      style={gameHeader ? ({ '--art': `${size}px` } as CSSProperties) : undefined}
+    >
+      {loading || art === true || !art.img ? (
+        <div className={stacked ? stackedArtClass : gameHeader ? gameArtClass : artClass} />
+      ) : (
+        <img
+          src={art.img}
+          alt={`${art.name} box art`}
+          className={stacked ? stackedArtClass : gameHeader ? gameArtClass : artClass}
+        />
+      )}
+      {corner}
+    </div>
+  );
+}
+
+/** The title, its line, and a game's facts and keywords under them. */
+function HeaderText({
+  title,
+  titleTag,
+  desc,
+  gameHeader,
+  pills,
+  keywords,
+}: Pick<Props, 'title' | 'titleTag' | 'desc' | 'pills' | 'keywords'> & { gameHeader: boolean }) {
+  return (
+    <>
+      <div className={gameHeader ? 'max-sm:col-start-2 max-sm:row-start-1' : undefined}>
+        <h1 className={gameHeader ? `${pageTitleClass} mb-0! sm:[text-box:trim-both_cap_alphabetic]` : pageTitleClass}>
+          <NameWithTag name={title} tag={titleTag} />
+        </h1>
+      </div>
+      <p
+        className={
+          gameHeader
+            ? `${pageDescClass} leading-[1.3]! max-sm:col-start-2 max-sm:row-start-2 sm:[text-box:trim-both_cap_alphabetic]`
+            : pageDescClass
+        }
+      >
+        {desc}
+      </p>
+      {pills && <div className="mt-2 max-sm:col-start-2 max-sm:row-start-3 max-sm:mt-0 max-sm:self-end">{pills}</div>}
+      {keywords && <div className="mt-1 max-sm:col-span-2 max-sm:row-start-4 max-sm:mt-0">{keywords}</div>}
+    </>
+  );
+}
+
+/** Game header art: a top square on phones; fills from 769px. */
+const gameArtClass =
+  'rules-box-art absolute top-0 left-0 aspect-square w-full rounded-control border border-border bg-art-matte object-cover filter-(--art-dim) sm:inset-0 sm:aspect-auto sm:size-full';
+const stackedArtClass =
+  'rules-box-art size-40 shrink-0 rounded-control border border-border bg-art-matte object-cover filter-(--art-dim)';
+// A loading page's words, in grey bars the length of the words to come.
+const skeletonClass = 'skeleton-text rounded-md bg-bg3 box-decoration-clone text-transparent';
+
+export default function PageHeader({
+  title,
+  desc,
+  art,
+  loading = false,
+  narrow = false,
+  tight = false,
+  stacked = false,
+  artCorner,
+  titleTag,
+  between,
+  pills,
+  keywords,
+  controls,
+  children,
+}: Props) {
+  const edge = typeof art === 'object' ? art.imgEdge : undefined;
+  // A game's header (pills given) is a grid on a phone, its art a square.
+  const gameHeader = pills !== undefined;
+  const [infoRef, artSize] = useColumnSizedArt(gameHeader);
+  const artRef = useRowSizedArt(gameHeader, art);
   return (
     // Loading, everything pulses grey, restyling the same parts the page
     // draws.
@@ -157,28 +242,15 @@ export default function PageHeader({
         aria-hidden={loading || undefined}
       >
         {art && (
-          <div
-            className={
-              stacked
-                ? 'group/art relative shrink-0'
-                : gameHeader
-                  ? 'group/art relative col-start-1 row-span-3 row-start-1 min-h-22 shrink-0 self-stretch sm:size-(--art) sm:self-center'
-                  : artFrameClass
-            }
-            ref={artRef}
-            style={gameHeader ? ({ '--art': `${artSize}px` } as CSSProperties) : undefined}
-          >
-            {loading || art === true || !art.img ? (
-              <div className={stacked ? stackedArtClass : gameHeader ? gameArtClass : artClass} />
-            ) : (
-              <img
-                src={art.img}
-                alt={`${art.name} box art`}
-                className={stacked ? stackedArtClass : gameHeader ? gameArtClass : artClass}
-              />
-            )}
-            {artCorner}
-          </div>
+          <HeaderArt
+            art={art}
+            loading={loading}
+            stacked={stacked}
+            gameHeader={gameHeader}
+            boxRef={artRef}
+            size={artSize}
+            corner={artCorner}
+          />
         )}
         <div
           ref={infoRef}
@@ -194,30 +266,14 @@ export default function PageHeader({
               </div>
             </>
           ) : (
-            <>
-              <div className={gameHeader ? 'max-sm:col-start-2 max-sm:row-start-1' : undefined}>
-                <h1
-                  className={
-                    gameHeader ? `${pageTitleClass} mb-0! sm:[text-box:trim-both_cap_alphabetic]` : pageTitleClass
-                  }
-                >
-                  <NameWithTag name={title} tag={titleTag} />
-                </h1>
-              </div>
-              <p
-                className={
-                  gameHeader
-                    ? `${pageDescClass} leading-[1.3]! max-sm:col-start-2 max-sm:row-start-2 sm:[text-box:trim-both_cap_alphabetic]`
-                    : pageDescClass
-                }
-              >
-                {desc}
-              </p>
-              {pills && (
-                <div className="mt-2 max-sm:col-start-2 max-sm:row-start-3 max-sm:mt-0 max-sm:self-end">{pills}</div>
-              )}
-              {keywords && <div className="mt-1 max-sm:col-span-2 max-sm:row-start-4 max-sm:mt-0">{keywords}</div>}
-            </>
+            <HeaderText
+              title={title}
+              titleTag={titleTag}
+              desc={desc}
+              gameHeader={gameHeader}
+              pills={pills}
+              keywords={keywords}
+            />
           )}
         </div>
         {between}

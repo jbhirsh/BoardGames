@@ -1,6 +1,6 @@
+import { must, present } from '../../shared/must';
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { createPortal, flushSync } from 'react-dom';
-import { useNavigate } from 'react-router';
+import { createPortal } from 'react-dom';
 import { playFanfare, tapFanfare, unlockSound } from '../client/tableSound';
 import { useAuth } from '../context/useAuth';
 import { useFilterResults } from '../context/useFilter';
@@ -12,24 +12,21 @@ import { useSavedState } from '../hooks/useSavedState';
 import { useScrollLock } from '../hooks/useScrollLock';
 import { dealtLine, spinLine, spinningLine, WAYS, whyLine, type Way } from '../utils/drawLines';
 import { filterGames } from '../utils/filterGames';
-import { FROM_LIST } from '../utils/fromList';
 import { dealWeighted, lastPlayedLine, waitWeight } from '../utils/notLately';
 import { playKey } from '../utils/playLog';
 import { localDay } from '../utils/playQueue';
+import { pickNames } from '../utils/pickNames';
 import { offeredIn, resolvePick, type Pick } from '../utils/resolvePick';
-import { rulebookPath } from '../utils/rulebooks';
 import { shuffled } from '../utils/shuffle';
-import { rulesURL } from '../utils/urls';
 import { SPOTS } from '../utils/wheel';
-import ExternalLink from './ExternalLink';
 import { FortuneSky } from './FortuneArt';
 import FortuneCard from './FortuneCard';
 import FortuneHand, { type CardPlace } from './FortuneHand';
 import { DiceIcon } from './Icons';
+import PickRules from './PickRules';
 import PickSheet from './PickSheet';
 import type SpinStageType from './SpinStage';
 import type { SpinPlay } from './SpinStage';
-import { rulesButtonClass } from './fortuneClasses';
 import { phoneActionClass, pickButtonClass, pickHeaderClass } from './sharedClasses';
 
 // The spins load as the sheet opens, to keep them out of a first visit. Once in, a deal draws
@@ -83,13 +80,13 @@ const oddsOf = (days: ReadonlyMap<string, string> | null, today: string) => (g: 
 /** A round's cards, by its own random numbers. */
 function handOf({ from, rolls, today }: Pool, days: ReadonlyMap<string, string> | null): Game[] {
   let at = 0;
-  return dealWeighted(from, HAND, oddsOf(days, today), () => rolls[at++]);
+  return dealWeighted(from, HAND, oddsOf(days, today), () => must(rolls[at++], 'roll'));
 }
 
 /** A spin's winner: one draw by the odds, the same for a round however often it's asked. */
 function spinWinner({ from, rolls, today }: Pool, days: ReadonlyMap<string, string> | null): Game {
   // A second number places it among the winners, of which there is one.
-  return dealWeighted(from, 1, oddsOf(days, today), () => rolls[0])[0];
+  return must(dealWeighted(from, 1, oddsOf(days, today), () => must(rolls[0], 'roll'))[0], 'winner');
 }
 
 /**
@@ -107,7 +104,6 @@ export default function RandomPicker({
   const { state, filteredGames } = useFilterResults();
   const { collection, collectionStatus } = useGames();
   const { admin } = useAuth();
-  const navigate = useNavigate();
   const [asking, setAsking] = useState(false);
   // A way tapped while the play log is still on its way.
   const [chosen, setChosen] = useState<Way | null>(null);
@@ -130,7 +126,7 @@ export default function RandomPicker({
   const close = useCallback(() => {
     setRound(null);
     setRevealed(null);
-    triggerRef.current!.focus();
+    present(triggerRef.current).focus();
   }, []);
   const dismiss = () => {
     setAsking(false);
@@ -211,8 +207,8 @@ export default function RandomPicker({
 
   // The button pressed goes with its stage: the dialog keeps the focus, and starts from its top.
   const toTop = () => {
-    dialogRef.current!.focus({ preventScroll: true });
-    dialogRef.current!.scrollTop = 0;
+    present(dialogRef.current).focus({ preventScroll: true });
+    present(dialogRef.current).scrollTop = 0;
   };
 
   useScrollLock(open);
@@ -220,35 +216,7 @@ export default function RandomPicker({
 
   const disabled = filteredGames.length === 0;
 
-  // A deck's game is named on its own ("Hearts"); an add-on rides with its game.
-  const pick = revealed?.pick;
-  const sub = pick?.sub;
-  const ownGame = sub?.kind === 'card-game';
-  const playName = ownGame ? sub.name : (pick?.game.name ?? '');
-  // What the dialog and the live region announce, add-on included.
-  const spoken = pick ? `Tonight, play — ${sub && !ownGame ? `${playName} with the ${sub.name}` : playName}` : '';
-
-  const viewRules = ({ game, sub: part }: Pick) =>
-    game.rules || part?.rules ? (
-      <button
-        type="button"
-        className={rulesButtonClass}
-        onClick={() => {
-          const to = rulebookPath(game.slug, part?.rules ? part.slug : undefined);
-          // Closed before leaving: the scroll lock's cleanup restores the list's offset, which the
-          // router saves for Back. Still pinned, the page would read as 0.
-          flushSync(close);
-          navigate(to, { state: FROM_LIST });
-        }}
-      >
-        View rules
-      </button>
-    ) : (
-      // A game without its own rulebook (one the owner moved) has no rules page: search the web instead.
-      <ExternalLink className={rulesButtonClass} href={rulesURL(game.name)}>
-        View rules
-      </ExternalLink>
-    );
+  const { ownPart, playName, spoken } = pickNames(revealed?.pick);
 
   return (
     <>
@@ -308,13 +276,11 @@ export default function RandomPicker({
                   name={playName}
                   why={revealed.why}
                   lastPlayed={
-                    days
-                      ? lastPlayedLine(days.get(playKey(revealed.pick.game.slug, ownGame ? sub.slug : '')), round.today)
-                      : undefined
+                    days ? lastPlayedLine(days.get(playKey(revealed.pick.game.slug, ownPart)), round.today) : undefined
                   }
                   from={revealed.from}
                   fallen={revealed.fallen}
-                  rules={viewRules(revealed.pick)}
+                  rules={<PickRules pick={revealed.pick} onClose={close} />}
                   again={round.play.way === 'cards' ? 'Deal again' : 'Spin again'}
                   flat={round.play.way !== 'cards'}
                   onDeal={() => {
@@ -332,8 +298,8 @@ export default function RandomPicker({
                     onFlip: (at, places) =>
                       reveal(
                         round,
-                        hand[at],
-                        places[at],
+                        must(hand[at], 'card'),
+                        must(places[at], 'card place'),
                         places.filter((_, i) => i !== at),
                       ),
                   }}

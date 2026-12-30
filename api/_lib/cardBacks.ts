@@ -70,17 +70,21 @@ export function claimsOf(cards: Drafted['cards']): Claim[] {
     claims.push(...claimsFor('scoring', `scoring:${r.id}`, plain(r.text), r.sources));
   for (const l of cards.howto?.lines ?? [])
     claims.push(...claimsFor('howto', `howto:${l.id}`, plain(l.text), l.sources));
-  const calc = cards.calculator;
-  if (calc?.type === 'sheet') {
-    for (const c of calc.categories) {
-      const rate = c.rate ? `${c.rate.count} for ${c.rate.points} points` : c.held ? `held ${c.held}` : 'typed in';
-      claims.push(...claimsFor('calculator', `calc:${c.id}`, `${c.label}: ${rate}`, c.sources));
-    }
-  } else if (calc?.type === 'teams') {
-    for (const k of calc.kinds)
-      claims.push(...claimsFor('calculator', `calc:${k.id}`, k.note ? `${k.label}: ${k.note}` : k.label, k.sources));
-  }
+  claims.push(...calculatorClaims(cards.calculator));
   return claims;
+}
+
+function calculatorClaims(calc: Drafted['cards']['calculator']): Claim[] {
+  if (calc?.type === 'sheet')
+    return calc.categories.flatMap((c) => {
+      const rate = c.rate ? `${c.rate.count} for ${c.rate.points} points` : c.held ? `held ${c.held}` : 'typed in';
+      return claimsFor('calculator', `calc:${c.id}`, `${c.label}: ${rate}`, c.sources);
+    });
+  if (calc?.type === 'teams')
+    return calc.kinds.flatMap((k) =>
+      claimsFor('calculator', `calc:${k.id}`, k.note ? `${k.label}: ${k.note}` : k.label, k.sources),
+    );
+  return [];
 }
 
 /**
@@ -97,6 +101,23 @@ const kept = <T extends { id: string; sources: Source[] }>(
     .map((x) => ({ ...x, sources: x.sources.filter((_, i) => !unbacked.has(`${claim}:${x.id}#${i}`)) }))
     .filter((x, i) => x.sources.length > 0 || must(list[i]).sources.length === 0)
     .map((x, i) => ({ ...x, id: `${prefix}${i + 1}` }));
+
+type Setup = NonNullable<Drafted['cards']['setup']>;
+
+/** The setup part without its unbacked lines and facts, or null when no line is left. */
+function setupKept(card: Setup, unbacked: ReadonlySet<string>): Setup | null {
+  const lines = kept(card.lines, 'setup', unbacked, 's');
+  if (lines.length === 0) return null;
+  const setup = { ...card, levels: lines.some((l) => l.level !== null), lines };
+  for (const fact of FACTS) {
+    const f = setup[fact];
+    if (!f) continue;
+    const sources = f.sources.filter((_, i) => !unbacked.has(`setup:${fact}#${i}`));
+    if (sources.length > 0) setup[fact] = { ...f, sources };
+    else Reflect.deleteProperty(setup, fact);
+  }
+  return setup;
+}
 
 /** The calculator without its unbacked claims, or null when what is left backs nothing. */
 function calculatorKept(calc: CalculatorBody, unbacked: ReadonlySet<string>): CalculatorBody | null {
@@ -126,38 +147,22 @@ export function keepBacked(
     .filter((cs) => cs.every((c) => unbacked.has(c.id)))
     .map((cs) => ({ kind: must(cs[0]).kind, text: must(cs[0]).text, reason: UNBACKED }));
   const out: Drafted['cards'] = {};
-  const gone = (kind: DraftKind) => missing.push(kind);
   const missing: DraftKind[] = [];
-  if (cards.setup) {
-    const lines = kept(cards.setup.lines, 'setup', unbacked, 's');
-    if (lines.length > 0) {
-      const setup = { ...cards.setup, levels: lines.some((l) => l.level !== null), lines };
-      for (const fact of FACTS) {
-        const f = setup[fact];
-        if (!f) continue;
-        const sources = f.sources.filter((_, i) => !unbacked.has(`setup:${fact}#${i}`));
-        if (sources.length > 0) setup[fact] = { ...f, sources };
-        else Reflect.deleteProperty(setup, fact);
-      }
-      out.setup = setup;
-    } else gone('setup');
-  }
+  /** Keeps what is left of a drafted part, or lists it as gone. */
+  const keep = <K extends DraftKind>(kind: K, left: Drafted['cards'][K] | null) => {
+    if (left) out[kind] = left;
+    else missing.push(kind);
+  };
+  if (cards.setup) keep('setup', setupKept(cards.setup, unbacked));
   if (cards.scoring) {
     const rules = kept(cards.scoring.rules, 'scoring', unbacked, 'r');
-    if (rules.length > 0) out.scoring = { rules };
-    else gone('scoring');
+    keep('scoring', rules.length > 0 ? { rules } : null);
   }
   if (cards.howto) {
     const lines = kept(cards.howto.lines, 'howto', unbacked, 'h');
-    if (lines.length > 0) out.howto = { lines };
-    else gone('howto');
+    keep('howto', lines.length > 0 ? { lines } : null);
   }
-  const calc = cards.calculator;
-  if (calc) {
-    const left = calculatorKept(calc, unbacked);
-    if (left) out.calculator = left;
-    else gone('calculator');
-  }
+  if (cards.calculator) keep('calculator', calculatorKept(cards.calculator, unbacked));
   return { cards: out, dropped, missing };
 }
 

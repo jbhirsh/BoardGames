@@ -93,7 +93,7 @@ describe('DescriptionsRow', () => {
   });
 
   it('keeps focus on the Generate button while Claude writes, so the review hands it back when it closes', async () => {
-    let finish: (answer: unknown) => void = () => undefined;
+    let finish!: (answer: unknown) => void;
     stubGraphql({
       WriteUpDraft: () => ({ writeUpDraft: null }),
       DraftWriteUp: () => new Promise((resolve) => (finish = resolve)),
@@ -733,7 +733,7 @@ describe('ToolIdeasRow', () => {
   });
 
   it('says nothing until the ideas are read, and closes the sheet from its ✕', async () => {
-    let answer: (value: unknown) => void = () => undefined;
+    let answer!: (value: unknown) => void;
     stubGraphql({ ToolIdeas: () => new Promise((resolve) => (answer = resolve)) });
     render(<ToolIdeasRow target={target()} />);
     expect(screen.getByRole('status').textContent).toBe('\u00A0');

@@ -100,12 +100,9 @@ function booksAt(keyAt: ReadonlyMap<string, string>, files: readonly BlobFile[],
  * site-moved games exist only there.
  */
 function strayPdfs(
-  pdfs: readonly BlobFile[],
-  sitePdfs: readonly BlobFile[],
+  { pdfs, sitePdfs }: { pdfs: readonly BlobFile[]; sitePdfs: readonly BlobFile[] },
   keyAt: ReadonlyMap<string, string>,
-  production: boolean,
-  problems: string[],
-  log: (line: string) => void,
+  { production, problems, log }: { production: boolean; problems: string[]; log: (line: string) => void },
 ) {
   for (const { path } of pdfs) {
     if (parseRulebookPath(path) === null) problems.push(`${path} isn't named rules/<key>.pdf`);
@@ -123,45 +120,56 @@ function strayPdfs(
  * Each game's newest art/ picture, hash-checked. Shelved or arriving games
  * without one are refused, naming the fix.
  */
-async function artToWrite(
-  store: BlobStore,
-  shelf: ReadonlyArray<{
-    id: string;
-    name: string;
-    status: string;
-    artPath: string | null;
-    artHash: string | null;
-    artEdge: string | null;
-  }>,
-  inside: ReadonlyArray<{
-    gameId: string;
-    slug: string;
-    artPath: string | null;
-    artHash: string | null;
-    artEdge: string | null;
-  }>,
-  pictures: BlobFile[],
-  expected: DbEnvironment | undefined,
-  problems: string[],
-  edgeOf: IndexDeps['edge'],
+/** A row's recorded picture. */
+interface Recorded {
+  artPath: string | null;
+  artHash: string | null;
+  artEdge: string | null;
+}
+
+/** The games, those inside them, and the pictures the store holds for them. */
+interface ArtRows {
+  shelf: ReadonlyArray<{ id: string; name: string; status: string } & Recorded>;
+  inside: ReadonlyArray<{ gameId: string; slug: string } & Recorded>;
+  pictures: BlobFile[];
+}
+
+/** How a run reads the pictures: its store, its environment, where it reports, and how it reads an edge. */
+interface ArtReading {
+  store: BlobStore;
+  expected: DbEnvironment | undefined;
+  problems: string[];
+  edgeOf: IndexDeps['edge'];
   /** Given for a dry run: it says each picture it would read, and reads none. */
-  wouldRead?: (line: string) => void,
+  wouldRead?: ((line: string) => void) | undefined;
+}
+
+/** The games the pages show a cover for that the store holds none for. */
+function missingArt(
+  shelf: ArtRows['shelf'],
+  newest: ReadonlyMap<string, unknown>,
+  expected: DbEnvironment | undefined,
+): string[] {
+  const boxArt = ['npm run box-art --', expected, '<game id>'].filter(Boolean).join(' ');
+  return shelf
+    .filter((g) => !newest.has(g.id) && (g.status === 'owned' || g.status === 'arriving'))
+    .map(
+      (g) =>
+        `${g.id}: ${g.name} is ${g.status === 'owned' ? 'in the collection' : 'on Coming Soon'} but its box art isn't in the store; cut it (${boxArt.replace('<game id>', g.id)}), upload it (npm run upload-files -- --art box-art), then index again`,
+    );
+}
+
+async function artToWrite(
+  { shelf, inside, pictures }: ArtRows,
+  { store, expected, problems, edgeOf, wouldRead }: ArtReading,
 ) {
   const { newest, problems: orphans } = artOf(
     pictures,
     new Set([...shelf.map((g) => g.id), ...inside.map((s) => subArtId(s.gameId, s.slug))]),
   );
-  problems.push(...orphans);
-  const boxArt = ['npm run box-art --', expected, '<game id>'].filter(Boolean).join(' ');
-  for (const g of shelf) {
-    if (!newest.has(g.id) && (g.status === 'owned' || g.status === 'arriving')) {
-      problems.push(
-        `${g.id}: ${g.name} is ${g.status === 'owned' ? 'in the collection' : 'on Coming Soon'} but its box art isn't in the store; cut it (${boxArt.replace('<game id>', g.id)}), upload it (npm run upload-files -- --art box-art), then index again`,
-      );
-    }
-  }
+  problems.push(...orphans, ...missingArt(shelf, newest, expected));
   const art: Array<{ id: string; path: string; hash: string; edge: string }> = [];
-  const recorded = new Map<string, { artPath: string | null; artHash: string | null; artEdge: string | null }>([
+  const recorded = new Map<string, Recorded>([
     ...shelf.map((g) => [g.id, g] as const),
     ...inside.map((s) => [subArtId(s.gameId, s.slug), s] as const),
   ]);
@@ -180,120 +188,119 @@ async function artToWrite(
   return art;
 }
 
-/**
- * Checks every file and writes findings; on any broken rule, writes nothing
- * and throws.
- *
- * With `game`, only its rulebooks, no art; text is compared with others'
- * stored `rulebook_text`.
- */
-export async function indexFiles(deps: IndexDeps, { game, dryRun }: IndexOptions = {}): Promise<Indexed> {
-  const { db, store, dictionary } = deps;
+type Art = Awaited<ReturnType<typeof artToWrite>>;
+
+/** What a run reads and writes, found before anything is read. */
+interface Plan {
+  books: Book[];
+  art: Art;
+  insideSubs: Array<{ gameId: string; slug: string }>;
+  others: Array<readonly [string, string]>;
+}
+
+/** Every rulebook not yet indexed as the store holds it, and every picture not yet recorded. */
+async function planAll(deps: IndexDeps, problems: string[], wouldRead: ArtReading['wouldRead']): Promise<Plan> {
+  const { db, store } = deps;
   const log = deps.log ?? (() => {});
-  checkEnvironment(await recordedEnvironment(db), deps.expected);
-  const problems: string[] = [];
+  const [rows, shelf, inside, pdfs, sitePdfs, pictures, texts] = await Promise.all([
+    db
+      .select({ key: rulebooks.key, inSite: rulebooks.inSite, size: rulebooks.size, hash: rulebooks.hash })
+      .from(rulebooks),
+    db
+      .select({
+        id: games.id,
+        name: games.name,
+        status: games.status,
+        artPath: games.artPath,
+        artHash: games.artHash,
+        artEdge: games.artEdge,
+      })
+      .from(games),
+    db
+      .select({
+        gameId: subGames.gameId,
+        slug: subGames.slug,
+        artPath: subGames.artPath,
+        artHash: subGames.artHash,
+        artEdge: subGames.artEdge,
+      })
+      .from(subGames),
+    store.list('rules/'),
+    store.list('site/rules/'),
+    store.list('art/'),
+    db.select({ key: rulebookText.key, text: rulebookText.text }).from(rulebookText),
+  ]);
+  const keyAt = pathsOf(rows);
+  strayPdfs({ pdfs, sitePdfs }, keyAt, { production: deps.expected === 'production', problems, log });
+  const stored = new Map(texts.map((t) => [t.key, t.text]));
+  const recorded = new Map(rows.map((r) => [r.key, r]));
+  const present = booksAt(keyAt, [...pdfs, ...sitePdfs], problems);
+  // A book whose size is the recorded one, with its hash and text, is what an earlier run wrote.
+  const unchanged = (b: Book) => {
+    const row = recorded.get(b.key);
+    return row?.size === b.file.size && row.hash != null && stored.has(b.key);
+  };
+  const others = present.filter(unchanged).map((b) => [b.key, must(stored.get(b.key))] as const);
+  if (others.length > 0) log(`${others.length} rulebook(s) unchanged since they were indexed; not read.`);
+  const art = await artToWrite(
+    { shelf, inside, pictures },
+    { store, expected: deps.expected, problems, edgeOf: deps.edge, wouldRead },
+  );
+  return { books: present.filter((b) => !unchanged(b)), art, insideSubs: inside, others };
+}
 
-  // Writes are per rulebook and art row, so stopped runs rerun safely. Full runs skip unchanged files: Blob
-  // allows 10 GB a month (the Dec 19 pause). `--game` always reads.
-  let books: Book[];
-  let art: Array<{ id: string; path: string; hash: string; edge: string }> = [];
-  let insideSubs: Array<{ gameId: string; slug: string }> = [];
-  let others: Array<readonly [string, string]>;
-  if (game === undefined) {
-    const [rows, shelf, inside, pdfs, sitePdfs, pictures, texts] = await Promise.all([
-      db
-        .select({ key: rulebooks.key, inSite: rulebooks.inSite, size: rulebooks.size, hash: rulebooks.hash })
-        .from(rulebooks),
-      db
-        .select({
-          id: games.id,
-          name: games.name,
-          status: games.status,
-          artPath: games.artPath,
-          artHash: games.artHash,
-          artEdge: games.artEdge,
-        })
-        .from(games),
-      db
-        .select({
-          gameId: subGames.gameId,
-          slug: subGames.slug,
-          artPath: subGames.artPath,
-          artHash: subGames.artHash,
-          artEdge: subGames.artEdge,
-        })
-        .from(subGames),
-      store.list('rules/'),
-      store.list('site/rules/'),
-      store.list('art/'),
-      db.select({ key: rulebookText.key, text: rulebookText.text }).from(rulebookText),
-    ]);
-    const keyAt = pathsOf(rows);
-    strayPdfs(pdfs, sitePdfs, keyAt, deps.expected === 'production', problems, log);
-    const stored = new Map(texts.map((t) => [t.key, t.text]));
-    const recorded = new Map(rows.map((r) => [r.key, r]));
-    const present = booksAt(keyAt, [...pdfs, ...sitePdfs], problems);
-    // A book whose size is the recorded one, with its hash and text, is what an earlier run wrote.
-    const unchanged = (b: Book) => {
-      const row = recorded.get(b.key);
-      return row?.size === b.file.size && row.hash != null && stored.has(b.key);
-    };
-    books = present.filter((b) => !unchanged(b));
-    others = present.filter(unchanged).map((b) => [b.key, must(stored.get(b.key))] as const);
-    if (others.length > 0) log(`${others.length} rulebook(s) unchanged since they were indexed; not read.`);
-    insideSubs = inside;
-    art = await artToWrite(
-      store,
-      shelf,
-      inside,
-      pictures,
-      deps.expected,
-      problems,
-      deps.edge,
-      dryRun ? log : undefined,
-    );
-  } else {
-    const [found, rows, stored] = await Promise.all([
-      db.select({ id: games.id }).from(games).where(eq(games.id, game)),
-      db.select({ key: rulebooks.key, inSite: rulebooks.inSite }).from(rulebooks).where(eq(rulebooks.gameId, game)),
-      db
-        .select({ key: rulebookText.key, text: rulebookText.text, gameId: rulebooks.gameId })
-        .from(rulebookText)
-        .innerJoin(rulebooks, eq(rulebooks.key, rulebookText.key)),
-    ]);
-    if (found.length === 0) throw new Error(`no game ${game} in this database`);
-    // A caller asks for one game to index its rulebook: with none, nothing would be.
-    if (rows.length === 0)
-      throw new Error(`game ${game} has no rulebook in this database, so there is nothing to index`);
-    const keyAt = pathsOf(rows);
-    const folders = new Set([...keyAt.keys()].map((path) => path.slice(0, path.lastIndexOf('/') + 1)));
-    const files = (await Promise.all([...folders].map((folder) => store.list(folder)))).flat();
-    books = booksAt(keyAt, files, problems);
-    others = stored.filter((r) => r.gameId !== game).map((r) => [r.key, r.text] as const);
-  }
+/** One game's rulebooks, and every other's stored text to compare them with. No art. */
+async function planGame(deps: IndexDeps, game: string, problems: string[]): Promise<Plan> {
+  const { db, store } = deps;
+  const [found, rows, stored] = await Promise.all([
+    db.select({ id: games.id }).from(games).where(eq(games.id, game)),
+    db.select({ key: rulebooks.key, inSite: rulebooks.inSite }).from(rulebooks).where(eq(rulebooks.gameId, game)),
+    db
+      .select({ key: rulebookText.key, text: rulebookText.text, gameId: rulebooks.gameId })
+      .from(rulebookText)
+      .innerJoin(rulebooks, eq(rulebooks.key, rulebookText.key)),
+  ]);
+  if (found.length === 0) throw new Error(`no game ${game} in this database`);
+  // A caller asks for one game to index its rulebook: with none, nothing would be.
+  if (rows.length === 0) throw new Error(`game ${game} has no rulebook in this database, so there is nothing to index`);
+  const keyAt = pathsOf(rows);
+  const folders = new Set([...keyAt.keys()].map((path) => path.slice(0, path.lastIndexOf('/') + 1)));
+  const files = (await Promise.all([...folders].map((folder) => store.list(folder)))).flat();
+  const others = stored.filter((r) => r.gameId !== game).map((r) => [r.key, r.text] as const);
+  return { books: booksAt(keyAt, files, problems), art: [], insideSubs: [], others };
+}
 
-  if (dryRun) {
-    for (const { file } of books) log(`would read ${file.path} (${file.size} bytes)`);
-    const total = books.reduce((sum, b) => sum + b.file.size, 0);
-    for (const problem of problems) log(`problem: ${problem}`);
-    log(
-      `dry run: ${books.length} rulebook(s) (${total} bytes) and the pictures listed above would be read; nothing was read or written.`,
-    );
-    return { rulebooks: 0, art: 0 };
-  }
-  const files: Array<{ key: string; size: number; hash: string; text: string }> = [];
+function reportDryRun(books: Book[], problems: string[], log: (line: string) => void): Indexed {
+  for (const { file } of books) log(`would read ${file.path} (${file.size} bytes)`);
+  const total = books.reduce((sum, b) => sum + b.file.size, 0);
+  for (const problem of problems) log(`problem: ${problem}`);
+  log(
+    `dry run: ${books.length} rulebook(s) (${total} bytes) and the pictures listed above would be read; nothing was read or written.`,
+  );
+  return { rulebooks: 0, art: 0 };
+}
+
+interface Read {
+  key: string;
+  size: number;
+  hash: string;
+  text: string;
+}
+
+async function readBooks(deps: IndexDeps, books: Book[]): Promise<Read[]> {
+  const log = deps.log ?? (() => {});
+  const files: Read[] = [];
   for (const { key, file } of books) {
-    const bytes = await store.read(file);
-    files.push({ key, size: bytes.length, hash: contentHash(bytes), text: await deps.extract(bytes, key) });
-    log(`${key}: ${bytes.length} bytes, ${must(files.at(-1)).text.length} characters of text`);
+    const bytes = await deps.store.read(file);
+    const text = await deps.extract(bytes, key);
+    files.push({ key, size: bytes.length, hash: contentHash(bytes), text });
+    log(`${key}: ${bytes.length} bytes, ${text.length} characters of text`);
   }
-  problems.push(...qualityProblems(new Map(files.map((f) => [f.key, f.text])), dictionary, others));
+  return files;
+}
 
-  if (problems.length > 0)
-    throw new Error(
-      `the files break their rules, so nothing was written:\n${problems.map((p) => `  ${p}`).join('\n')}`,
-    );
-
+/** Writes are per rulebook and art row, so a stopped run reruns safely. */
+async function record(db: IndexDeps['db'], files: Read[], { art, insideSubs }: Plan) {
   for (const { key, size, hash, text } of files) {
     await db.batch([
       db.update(rulebooks).set({ size, hash }).where(eq(rulebooks.key, key)),
@@ -313,8 +320,36 @@ export async function indexFiles(deps: IndexDeps, { game, dryRun }: IndexOptions
         .where(and(eq(subGames.gameId, sub.gameId), eq(subGames.slug, sub.slug)));
     else await db.update(games).set(set).where(eq(games.id, id));
   }
-  log(`${files.length} rulebook(s) and ${art.length} picture(s) recorded.`);
-  return { rulebooks: files.length, art: art.length };
+}
+
+/**
+ * Checks every file and writes findings; on any broken rule, writes nothing
+ * and throws.
+ *
+ * With `game`, only its rulebooks, no art; text is compared with others'
+ * stored `rulebook_text`.
+ */
+export async function indexFiles(deps: IndexDeps, { game, dryRun }: IndexOptions = {}): Promise<Indexed> {
+  const { db, dictionary } = deps;
+  const log = deps.log ?? (() => {});
+  checkEnvironment(await recordedEnvironment(db), deps.expected);
+  const problems: string[] = [];
+
+  // Full runs skip unchanged files: Blob allows 10 GB a month (the Dec 19 pause). `--game` always reads.
+  const plan =
+    game === undefined ? await planAll(deps, problems, dryRun ? log : undefined) : await planGame(deps, game, problems);
+  if (dryRun) return reportDryRun(plan.books, problems, log);
+
+  const files = await readBooks(deps, plan.books);
+  problems.push(...qualityProblems(new Map(files.map((f) => [f.key, f.text])), dictionary, plan.others));
+  if (problems.length > 0)
+    throw new Error(
+      `the files break their rules, so nothing was written:\n${problems.map((p) => `  ${p}`).join('\n')}`,
+    );
+
+  await record(db, files, plan);
+  log(`${files.length} rulebook(s) and ${plan.art.length} picture(s) recorded.`);
+  return { rulebooks: files.length, art: plan.art.length };
 }
 
 /** A box art's edge colour, reading it with sharp (a native library, loaded when a run needs it). */

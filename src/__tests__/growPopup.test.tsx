@@ -184,7 +184,7 @@ describe("a move's end after a newer tap", () => {
 
 /** The transform the pop-up's group ends its way back on. */
 const framesBack = (layer: { animate: ReturnType<typeof vi.fn> }) =>
-  (layer.animate.mock.calls[0]![0] as { transform: string }[])[1]!.transform;
+  (layer.animate.mock.calls[0][0] as { transform: string }[])[1].transform;
 
 describe('the mark on <html>', () => {
   const mark = () => document.documentElement.dataset.cover;
@@ -227,7 +227,7 @@ describe('the mark on <html>', () => {
 describe('growPopup', () => {
   /** The frames the pop-up's layer was given, first and last. */
   const framesOf = (layer: { animate: ReturnType<typeof vi.fn> }, at = 0) =>
-    layer.animate.mock.calls[at]![0] as { transform: string; clipPath: string }[];
+    layer.animate.mock.calls[at][0] as { transform: string; clipPath: string }[];
 
   it('grows from the row, cover on cover, and clears up after itself', () => {
     able();
@@ -238,10 +238,10 @@ describe('growPopup', () => {
     const done = growPopup(p.t, 'game-azul', true);
     const [small, full] = framesOf(p.new);
     // The panel's cover, 128px at (20, 224), lands on the row's, 64px at (14, 304).
-    expect(small!.transform).toBe('translate(4px, 192px) scale(0.5)');
-    expect(full!.transform).toBe('translate(0px, 0px) scale(1)');
-    expect(full!.clipPath).toBe('inset(200px 0px 0px 0px round 20px 20px 0px 0px)');
-    expect(p.new.animate.mock.calls[0]![1]).toMatchObject({ duration: 380 });
+    expect(small.transform).toBe('translate(4px, 192px) scale(0.5)');
+    expect(full.transform).toBe('translate(0px, 0px) scale(1)');
+    expect(full.clipPath).toBe('inset(200px 0px 0px 0px round 20px 20px 0px 0px)');
+    expect(p.new.animate.mock.calls[0][1]).toMatchObject({ duration: 380 });
     expect(p.root).toHaveBeenCalledWith(expect.anything(), {
       duration: 380,
       easing: 'cubic-bezier(0.3, 0.7, 0.35, 1)',
@@ -261,9 +261,9 @@ describe('growPopup', () => {
     const p = pictures();
     growPopup(p.t, 'game-azul', false);
     const [full, small] = framesOf(p.group);
-    expect(full!.transform).toBe('translate(0px, 0px) scale(1)');
-    expect(small!.transform).toBe('translate(4px, 192px) scale(0.5)');
-    expect(p.group.animate.mock.calls[1]![1]).toMatchObject({ duration: 340 * 0.42 });
+    expect(full.transform).toBe('translate(0px, 0px) scale(1)');
+    expect(small.transform).toBe('translate(4px, 192px) scale(0.5)');
+    expect(p.group.animate.mock.calls[1][1]).toMatchObject({ duration: 340 * 0.42 });
     expect(p.old.animate).toHaveBeenCalledWith(
       { opacity: [1, 0, 0], offset: [0.05, 0.42, 1] },
       { duration: 340, fill: 'both' },
@@ -283,7 +283,7 @@ describe('growPopup', () => {
     panel();
     const p = pictures();
     growPopup(p.t, 'game-azul', true);
-    expect(framesOf(p.new)[1]!.clipPath).toBe('inset(140px 740px -60px -60px round 20px 20px 20px 20px)');
+    expect(framesOf(p.new)[1].clipPath).toBe('inset(140px 740px -60px -60px round 20px 20px 20px 20px)');
   });
 
   it.each([

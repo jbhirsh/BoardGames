@@ -21,8 +21,9 @@ function show(lines = games(30), { winner = 7, sound = true } = {}) {
     <Wheel ref={ref} lines={lines} pick={() => winner} sound={sound} onStart={onStart} onLand={onLand} />,
   );
   const box = view.container.firstElementChild as HTMLElement;
-  box.setPointerCapture = vi.fn();
-  return { ...view, ref, box, onStart, onLand };
+  const capture = vi.fn();
+  box.setPointerCapture = capture;
+  return { ...view, ref, box, capture, onStart, onLand };
 }
 
 /** The line in front of the pointers: the face turned neither way. */
@@ -650,9 +651,9 @@ describe('a spin, frame by frame', () => {
 
 describe('a finger on it', () => {
   it('turns it line for line while down, keeping hold of the pointer', () => {
-    const { box } = show(games(30), { sound: false });
+    const { box, capture } = show(games(30), { sound: false });
     pointer(box, 'pointerDown', 0, 100);
-    expect(box.setPointerCapture).toHaveBeenCalledWith(1);
+    expect(capture).toHaveBeenCalledWith(1);
     pointer(box, 'pointerMove', 20, 130);
     run(20);
     expect(nearest(box)).toMatchInlineSnapshot(`

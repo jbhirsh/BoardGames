@@ -177,9 +177,7 @@ describe('tableSound', () => {
     expect(running.oscillators).toHaveLength(18);
     vi.resetModules();
     const refused = stubAudio('suspended');
-    refused.resume.mockImplementation(async () => {
-      throw new Error('not allowed');
-    });
+    refused.resume.mockImplementation(() => Promise.reject(new Error('not allowed')));
     sound = await import('../client/tableSound');
     sound.tapFanfare();
     await Promise.resolve();

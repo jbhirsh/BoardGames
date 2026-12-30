@@ -105,6 +105,59 @@ function checkHistory(sent: readonly unknown[] | null | undefined): ChatHistoryE
 const refuse = (refusal: { status: number; error: string; code?: string }) =>
   new ApiError(refusal.status, refusal.error, refusal.code ? { code: refusal.code } : {});
 
+/** A question's fields, refused (400) when they aren't ones the model should be asked. */
+function checkedQuestion({ slug, message, parts, history }: AskRulesInput) {
+  if (!SLUG_RE.test(slug)) throw new ApiError(400, 'slug is required');
+  // Sibling rulebooks to read too. Each picks a row, so is shape-checked; repeats would resend to a paid model.
+  const sent = parts ?? undefined;
+  if (sent !== undefined && !isRulebookList(sent)) {
+    throw new ApiError(400, 'parts must be a list of rulebook names');
+  }
+  if (!message.trim()) throw new ApiError(400, 'message is required');
+  if (message.length > 500) throw new ApiError(400, 'message must be 500 characters or less');
+  return { slug, message, parts: sent, history: checkHistory(history) };
+}
+
+async function rulesFor(deps: ChatDeps, slug: string, parts: string[] | undefined): Promise<string> {
+  try {
+    return await deps.assembleRulesText(slug, parts);
+  } catch (err) {
+    if (err instanceof NoRulesText) throw new ApiError(404, 'Rules not found for this game');
+    // The database failing is not a game without rules: report it, and answer 500.
+    await reportError('Rules text error:', err);
+    throw new ApiError(500, 'Failed to load the rules');
+  }
+}
+
+/** What one question sends the model, but for the time it has left. */
+type Asked = Omit<StreamRulesAnswerOptions, 'timeoutMs'>;
+
+/** One attempt, up to its first words. Nothing is on the wire till then, so a failure can still retry. */
+async function attempt(deps: ChatDeps, asked: Asked, timeoutMs: number, answered: Answered) {
+  const response = await deps.streamRulesAnswer({ ...asked, timeoutMs });
+  const chunks = response[Symbol.asyncIterator]();
+  for (;;) {
+    const next = await chunks.next();
+    if (next.done) {
+      answered.charge();
+      return ending(answered.stop);
+    }
+    answered.take(next.value);
+    if (next.value.text) return answer(next.value.text, chunks, answered);
+  }
+}
+
+/** The error a question ends in, once no retry is left for it. */
+async function failure(err: unknown): Promise<ApiError> {
+  if (isSpentLimit(err)) {
+    // Not a fault in the code: the Console's cap or the credit is spent.
+    Sentry.captureMessage('rules chat: the Claude spend cap or credit is spent', 'warning');
+    return refuse({ status: 429, ...DAILY_LIMIT_REFUSAL });
+  }
+  await reportError('Claude API error:', err);
+  return new ApiError(500, 'Failed to generate response');
+}
+
 /**
  * Resolves at the first chunk with the stream. Refusals and Claude failures (one immediate
  * retry) throw ApiError first. Later failures end with CUT_OFF_NOTE. Token limits or declines
@@ -121,29 +174,8 @@ export async function askRules(
   const perIp = await rateLimitRefusal(deps.limiter, ip, { defer, name: 'chat-per-ip' });
   if (perIp) throw refuse(perIp);
 
-  const { slug, message } = input;
-  if (!SLUG_RE.test(slug)) throw new ApiError(400, 'slug is required');
-
-  // Sibling rulebooks to read too. Each picks a row, so is shape-checked; repeats would resend to a paid model.
-  const sentParts = input.parts ?? undefined;
-  if (sentParts !== undefined && !isRulebookList(sentParts)) {
-    throw new ApiError(400, 'parts must be a list of rulebook names');
-  }
-  const parts = sentParts;
-
-  if (!message.trim()) throw new ApiError(400, 'message is required');
-  if (message.length > 500) throw new ApiError(400, 'message must be 500 characters or less');
-  const history = checkHistory(input.history);
-
-  let rulesText: string;
-  try {
-    rulesText = await deps.assembleRulesText(slug, parts);
-  } catch (err) {
-    if (err instanceof NoRulesText) throw new ApiError(404, 'Rules not found for this game');
-    // The database failing is not a game without rules: report it, and answer 500.
-    await reportError('Rules text error:', err);
-    throw new ApiError(500, 'Failed to load the rules');
-  }
+  const { slug, message, parts, history } = checkedQuestion(input);
+  const rulesText = await rulesFor(deps, slug, parts);
 
   // Daily budgets are checked last, so only questions reaching the model count, and abuse or bad
   // requests can't burn them. Without the database both fail closed.
@@ -164,36 +196,14 @@ export async function askRules(
   for (;;) {
     const answered = new Answered(deps.spend, defer);
     try {
-      const response = await deps.streamRulesAnswer({
-        rulesText,
-        message,
-        history,
-        timeoutMs: Math.max(0, deadline - Date.now()),
-      });
-      const chunks = response[Symbol.asyncIterator]();
-      // Nothing is on the wire until the first chunk, so a failure can still retry or set a status.
-      for (;;) {
-        const next = await chunks.next();
-        if (next.done) {
-          answered.charge();
-          return ending(answered.stop);
-        }
-        answered.take(next.value);
-        if (next.value.text) return answer(next.value.text, chunks, answered);
-      }
+      return await attempt(deps, { rulesText, message, history }, Math.max(0, deadline - Date.now()), answered);
     } catch (err) {
       answered.charge();
       if (!retried && isTransient(err)) {
         retried = true;
         continue;
       }
-      if (isSpentLimit(err)) {
-        // Not a fault in the code: the Console's cap or the credit is spent.
-        Sentry.captureMessage('rules chat: the Claude spend cap or credit is spent', 'warning');
-        throw refuse({ status: 429, ...DAILY_LIMIT_REFUSAL });
-      }
-      await reportError('Claude API error:', err);
-      throw new ApiError(500, 'Failed to generate response');
+      throw await failure(err);
     }
   }
 }

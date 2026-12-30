@@ -5,7 +5,7 @@ import { boardStanding, boardTarget, rateNote, readBoardSave, handIssue, moonSho
 import type { CalculatorJson } from '../data/gameCards';
 import { opensScorePad } from '../utils/subPages';
 import { readCards } from '../data/gameCards';
-import { specFromSheet } from '../data/pads';
+import { specFromSheet } from '../data/sheetPads';
 import { fieldPoints, padTotals } from '../utils/pad';
 
 // A stored sheet card's sums, as the one pad works them out.

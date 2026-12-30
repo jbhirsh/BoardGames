@@ -5,7 +5,7 @@ import CalculatorPreview from '../components/CalculatorPreview';
 import ScoreboardPad from '../components/ScoreboardPad';
 import TeamPad from '../components/TeamPad';
 import type { PlayableCalculator } from '../data/gameCards';
-import { cardKeyOf, specFromScoreboard } from '../data/pads';
+import { cardKeyOf, specFromScoreboard } from '../data/sheetPads';
 import type { TeamGameRules } from '../data/scoreCalculators';
 import { namedIn, pickScores, readBoardSave } from '../utils/generatedPads';
 

@@ -3,6 +3,7 @@
  * cards' pictures are in the database (`useKingdomPictures`).
  */
 
+import { present } from '../../shared/must';
 import { shuffled } from './shuffle';
 
 export type DominionSet = 'base' | 'intrigue';
@@ -168,7 +169,7 @@ export function dealKingdom(pool: readonly KingdomCardInfo[], evenCosts: boolean
   const picked: string[] = [];
   while (picked.length < KINGDOM_SIZE && [...bands.values()].some((b) => b.length > 0)) {
     for (const band of shuffled([...bands.keys()], random)) {
-      const next = bands.get(band)!.pop();
+      const next = present(bands.get(band)).pop();
       if (next && picked.length < KINGDOM_SIZE) picked.push(next.name);
     }
   }

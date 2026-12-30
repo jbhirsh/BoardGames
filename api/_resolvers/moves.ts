@@ -174,60 +174,76 @@ async function artFields(
   return { artPath: path, artHash: hash };
 }
 
+type Db = Awaited<ReturnType<SuggestionsDeps['db']>>;
+type MoveDeps = Pick<SuggestionsDeps, 'db' | 'art' | 'files'>;
+type To = Parameters<typeof refusedMove>[2];
+
+/** The row as moved (none when the UPDATE refused it), and the art this move put in the store. */
+interface Move {
+  updated: Pick<GameRowType, 'id' | 'name' | 'status'>[];
+  art: Awaited<ReturnType<typeof artFields>>;
+}
+
+const sent = (group: unknown) => group !== undefined && group !== null;
+const answered = { id: games.id, name: games.name, status: games.status };
+
+/** Off the wishlist, to Coming Soon or the shelf. A refused move may leave saved art; a retry writes the same path. */
+async function fromWishlist(deps: MoveDeps, db: Db, game: GameRowType, input: MoveInput, to: To): Promise<Move> {
+  // The group is inferred from the keywords unless one is sent; the due date is Coming Soon's only.
+  const group = sent(input.group) ? parseGroup(input.group) : inferGroup({ kw: game.keywords });
+  const label = to === 'arriving' ? parseArrives(input.arriving) : null;
+  const missing = missingDetails(game);
+  if (missing.length > 0) throw new ApiError(409, missingMessage(game, missing));
+  const arriving = await arrivingFields(db, game, group, label, to);
+  // Checked before fetching art, so a failing row leaves no unused file.
+  row(gameRow, { ...game, ...arriving, position: 0 }, `${game.name}'s row`);
+  const art = await artFields(deps.art, game);
+  const updated = await db
+    .update(games)
+    .set({
+      ...arriving,
+      ...art,
+      position: sql`(SELECT COALESCE(MAX(${games.position}), -1) + 1 FROM ${games} WHERE ${games.status} IN ('owned', 'arriving'))`,
+    })
+    .where(
+      and(
+        eq(games.id, game.id),
+        eq(games.status, 'wanted'),
+        isNotNull(games.players),
+        isNotNull(games.dur),
+        gt(games.minutes, 0),
+        isNotNull(games.image),
+      ),
+    )
+    .returning(answered);
+  return { updated, art };
+}
+
+/** It's arrived saves the group and art in one UPDATE: a refused move changes nothing. */
+async function arrived(deps: MoveDeps, db: Db, game: GameRowType, input: MoveInput): Promise<Move> {
+  const group = sent(input.group) ? parseGroup(input.group) : undefined;
+  const art = await artFields(deps.art, game, true);
+  const updated = await db
+    .update(games)
+    .set({ status: 'owned', arriving: null, ...(group ? { collectionGroup: group } : {}), ...art })
+    .where(and(eq(games.id, game.id), eq(games.status, 'arriving')))
+    .returning(answered);
+  return { updated, art };
+}
+
 /**
  * Moves a game one step, 409 without players, time or art. A wishlist game's `group` is inferred
  * unless sent; `arriving` is for Coming Soon only.
  */
-export async function moveGame(deps: Pick<SuggestionsDeps, 'db' | 'art' | 'files'>, input: MoveInput): Promise<Moved> {
+export async function moveGame(deps: MoveDeps, input: MoveInput): Promise<Moved> {
   const db = await deps.db();
   if (!isTarget(input.to)) throw new ApiError(400, 'a game moves to Coming Soon or the collection');
   const to = input.to;
   const game = await loadGame(db, input.id, ANY_STATUS);
   if (!FROM[to].includes(game.status)) throw new ApiError(409, `${game.name} is ${PLACES[game.status]} now`);
 
-  let updated: Pick<GameRowType, 'id' | 'name' | 'status'>[];
-  // The art this move put in the store, if it put any.
-  let art: Awaited<ReturnType<typeof artFields>>;
-  // A refused move may leave saved art in the store; a retry writes the same path.
-  if (game.status === 'wanted') {
-    // The group is inferred from the keywords unless one is sent; the due date is Coming Soon's only.
-    const group =
-      input.group === undefined || input.group === null ? inferGroup({ kw: game.keywords }) : parseGroup(input.group);
-    const label = to === 'arriving' ? parseArrives(input.arriving) : null;
-    const missing = missingDetails(game);
-    if (missing.length > 0) throw new ApiError(409, missingMessage(game, missing));
-    const arriving = await arrivingFields(db, game, group, label, to);
-    // Checked before fetching art, so a failing row leaves no unused file.
-    row(gameRow, { ...game, ...arriving, position: 0 }, `${game.name}'s row`);
-    art = await artFields(deps.art, game);
-    const fields = { ...arriving, ...art };
-    updated = await db
-      .update(games)
-      .set({
-        ...fields,
-        position: sql`(SELECT COALESCE(MAX(${games.position}), -1) + 1 FROM ${games} WHERE ${games.status} IN ('owned', 'arriving'))`,
-      })
-      .where(
-        and(
-          eq(games.id, game.id),
-          eq(games.status, 'wanted'),
-          isNotNull(games.players),
-          isNotNull(games.dur),
-          gt(games.minutes, 0),
-          isNotNull(games.image),
-        ),
-      )
-      .returning({ id: games.id, name: games.name, status: games.status });
-  } else {
-    // It's arrived saves the group and art in one UPDATE: a refused move changes nothing.
-    const group = input.group === undefined || input.group === null ? undefined : parseGroup(input.group);
-    art = await artFields(deps.art, game, true);
-    updated = await db
-      .update(games)
-      .set({ status: 'owned', arriving: null, ...(group ? { collectionGroup: group } : {}), ...art })
-      .where(and(eq(games.id, game.id), eq(games.status, 'arriving')))
-      .returning({ id: games.id, name: games.name, status: games.status });
-  }
+  const { updated, art } =
+    game.status === 'wanted' ? await fromWishlist(deps, db, game, input, to) : await arrived(deps, db, game, input);
   if (updated.length === 0) {
     const refused = await refusedMove(db, game.id, to);
     if (refused.status === 404 && art.artPath) await dropArt(deps.files, game, art.artPath);

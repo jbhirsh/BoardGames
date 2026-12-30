@@ -147,7 +147,7 @@ export async function main(argv: string[], deps: EvalDeps = {}): Promise<number>
   // or DEV_DB_PATH.
   const rules = await (deps.openRulesText ?? openRulesText)(process.env);
   try {
-    return await grade(options, golden, goldenPath, signIn, rules.reader, deps.plan);
+    return await grade(options, { golden, goldenPath }, { signIn, reader: rules.reader, plan: deps.plan });
   } finally {
     rules.close();
   }
@@ -156,11 +156,12 @@ export async function main(argv: string[], deps: EvalDeps = {}): Promise<number>
 /** The eval proper, over a golden set and the rules text it reads: the quote check, then each entry. */
 async function grade(
   options: ReturnType<typeof parseCliArgs>,
-  golden: GoldenSet,
-  goldenPath: string,
-  signIn: ReturnType<typeof claudeSignIn>,
-  reader: RulesTextReader,
-  plan?: Plan,
+  { golden, goldenPath }: { golden: GoldenSet; goldenPath: string },
+  {
+    signIn,
+    reader,
+    plan,
+  }: { signIn: ReturnType<typeof claudeSignIn>; reader: RulesTextReader; plan?: Plan | undefined },
 ): Promise<number> {
   const quotes = await quoteProblems(golden.entries, reader);
   if (quotes.length > 0) {

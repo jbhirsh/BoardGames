@@ -1,3 +1,4 @@
+import { must, present } from '../../shared/must';
 import { useRef, type CSSProperties, type ReactNode } from 'react';
 import cardBack from '../assets/fortune/card-back.svg';
 import { DiceIcon } from './Icons';
@@ -43,9 +44,10 @@ function Hand({ round, dealt, onFlip }: Cards) {
   const handRef = useRef<HTMLDivElement>(null);
   const flip = (at: number) => {
     // The frames, which stay level: each card is turned inside its own.
-    const places = [...handRef.current!.children].map((frame, i) => {
+    const places = [...present(handRef.current).children].map((frame, i) => {
       const { left, top, width, height } = frame.getBoundingClientRect();
-      return { left, top, width, height, turn: LIE[i].turn, fall: LIE[i].fall };
+      const { turn, fall } = must(LIE[i], 'card lie');
+      return { left, top, width, height, turn, fall };
     });
     onFlip(at, places);
   };

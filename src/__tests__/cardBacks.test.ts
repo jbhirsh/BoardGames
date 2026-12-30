@@ -68,7 +68,7 @@ const ANSWER = {
   },
 };
 
-const asks: AskCards = (_src, kinds) =>
+const asks: AskCards = (...[, kinds]) =>
   Promise.resolve({
     text: JSON.stringify(Object.fromEntries(kinds.map((k) => [k, ANSWER[k]]))),
     stop: 'end_turn',
@@ -479,7 +479,9 @@ describe('requestBacks', () => {
 
 describe('the review pass, a second answer to the first draft', () => {
   const setupOf = async (ask: AskCards, review = true) =>
-    (await cardsFrom(ask, SRC, ['setup'], { review })).cards.setup?.lines.map((l) => l.text.join(' '));
+    (await cardsFrom(ask, SRC, ['setup'], { review })).cards.setup?.lines.map((l) =>
+      l.text.map((t) => (typeof t === 'string' ? t : JSON.stringify(t))).join(' '),
+    );
   const corrected = {
     setup: { ...ANSWER.setup, lines: [{ ...ANSWER.setup.lines[0], text: 'Deal 5 tiles to each player.' }] },
   };

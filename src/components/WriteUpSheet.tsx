@@ -69,6 +69,86 @@ const wordsOf = (sections: readonly EditSection[]) => JSON.stringify(sections.ma
 /** What the sheet is waiting on, if anything. */
 type Busy = 'publishing' | 'drafting' | 'discarding' | null;
 
+/** One section of the draft: its heading and text, each with its count, and what still wants a look. */
+function SectionFields({
+  section,
+  number,
+  headingId,
+  bodyId,
+  busy,
+  onRemove,
+  onEdit,
+}: {
+  section: EditSection;
+  number: number;
+  headingId: string;
+  bodyId: string;
+  busy: boolean;
+  onRemove: () => void;
+  onEdit: (change: Partial<EditSection>) => void;
+}) {
+  return (
+    <fieldset className={sectionBoxClass} disabled={busy}>
+      {/* The legend names the group for screen readers; the row below shows it with
+                    Remove, disabled by the fieldset mid-call. */}
+      <legend className="sr-only">Section {number}</legend>
+      <span className={writeUpSectionHeadClass}>
+        <span className={writeUpSectionNameClass} aria-hidden="true">
+          <span className={sectionNumberClass}>{number}</span>
+          Section {number}
+        </span>
+        <SheetClose label={`Remove section ${number}`} onClick={onRemove} />
+      </span>
+      <span className={labelRowClass}>
+        <label className={fieldLabelClass} htmlFor={headingId}>
+          Heading
+        </label>
+        <span className={countClass}>
+          {section.heading.length}/{HEADING_MAX}
+        </span>
+      </span>
+      <input
+        id={headingId}
+        className={`${fieldClass} h-11 ${sectionFieldClass}`}
+        maxLength={HEADING_MAX}
+        value={section.heading}
+        onChange={(e) => onEdit({ heading: e.target.value })}
+      />
+      <span className={labelRowClass}>
+        <label className={fieldLabelClass} htmlFor={bodyId}>
+          Text
+        </label>
+        <span className={countClass}>
+          {section.body.length}/{BODY_MAX}
+        </span>
+      </span>
+      <textarea
+        id={bodyId}
+        className={`${fieldClass} field-sizing-content min-h-28 py-2 leading-normal ${sectionFieldClass}`}
+        maxLength={BODY_MAX}
+        value={section.body}
+        onChange={(e) => onEdit({ body: e.target.value })}
+      />
+      <LongNotes notes={section.tooLong} />
+      {flagsStillThere(section).length > 0 && (
+        <Notice tone="warning" live={false}>
+          {checkMessage(flagsStillThere(section))}
+        </Notice>
+      )}
+    </fieldset>
+  );
+}
+
+/** Just above the footer, so results show however far sections scrolled. */
+function RunNotice({ error, drafting }: { error: string | null; drafting: boolean }) {
+  if (!error && !drafting) return null;
+  return (
+    <div className={sheetNoticeClass}>
+      {error ? <Notice tone="error">{error}</Notice> : <Notice tone="info">Writing a new draft…</Notice>}
+    </div>
+  );
+}
+
 /**
  * The owner's review of a drafted write-up (#391), up to 5 sections (data/writeUpLimits.ts).
  * Publishing none discards the draft or clears the published one. Close keeps the draft. Nothing
@@ -192,54 +272,16 @@ export default function WriteUpSheet({
                 Drafted from the rulebook and description. Check every line, then publish it.
               </p>
               {sections.map((section, i) => (
-                <fieldset key={i} className={sectionBoxClass} disabled={busy !== null}>
-                  {/* The legend names the group for screen readers; the row below shows it with
-                    Remove, disabled by the fieldset mid-call. */}
-                  <legend className="sr-only">Section {i + 1}</legend>
-                  <span className={writeUpSectionHeadClass}>
-                    <span className={writeUpSectionNameClass} aria-hidden="true">
-                      <span className={sectionNumberClass}>{i + 1}</span>
-                      Section {i + 1}
-                    </span>
-                    <SheetClose label={`Remove section ${i + 1}`} onClick={() => remove(i)} />
-                  </span>
-                  <span className={labelRowClass}>
-                    <label className={fieldLabelClass} htmlFor={`${uid}-h${i}`}>
-                      Heading
-                    </label>
-                    <span className={countClass}>
-                      {section.heading.length}/{HEADING_MAX}
-                    </span>
-                  </span>
-                  <input
-                    id={`${uid}-h${i}`}
-                    className={`${fieldClass} h-11 ${sectionFieldClass}`}
-                    maxLength={HEADING_MAX}
-                    value={section.heading}
-                    onChange={(e) => setSections((s) => withSection(s, i, { heading: e.target.value }))}
-                  />
-                  <span className={labelRowClass}>
-                    <label className={fieldLabelClass} htmlFor={`${uid}-b${i}`}>
-                      Text
-                    </label>
-                    <span className={countClass}>
-                      {section.body.length}/{BODY_MAX}
-                    </span>
-                  </span>
-                  <textarea
-                    id={`${uid}-b${i}`}
-                    className={`${fieldClass} field-sizing-content min-h-28 py-2 leading-normal ${sectionFieldClass}`}
-                    maxLength={BODY_MAX}
-                    value={section.body}
-                    onChange={(e) => setSections((s) => withSection(s, i, { body: e.target.value }))}
-                  />
-                  <LongNotes notes={section.tooLong} />
-                  {flagsStillThere(section).length > 0 && (
-                    <Notice tone="warning" live={false}>
-                      {checkMessage(flagsStillThere(section))}
-                    </Notice>
-                  )}
-                </fieldset>
+                <SectionFields
+                  key={i}
+                  section={section}
+                  number={i + 1}
+                  headingId={`${uid}-h${i}`}
+                  bodyId={`${uid}-b${i}`}
+                  busy={busy !== null}
+                  onRemove={() => remove(i)}
+                  onEdit={(change) => setSections((s) => withSection(s, i, change))}
+                />
               ))}
               {sections.length === 0 && (
                 <Notice tone="info">
@@ -259,12 +301,7 @@ export default function WriteUpSheet({
                 Add a section
               </button>
             </div>
-            {/* Just above the footer, so results show however far sections scrolled. */}
-            {(error || busy === 'drafting') && (
-              <div className={sheetNoticeClass}>
-                {error ? <Notice tone="error">{error}</Notice> : <Notice tone="info">Writing a new draft…</Notice>}
-              </div>
-            )}
+            <RunNotice error={error} drafting={busy === 'drafting'} />
             <div className={sheetFootClass}>
               <button
                 type="button"

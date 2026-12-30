@@ -36,15 +36,14 @@ export class DraftRefused extends Error {
     status: 409 | 429 | 502 | 504,
     message: string,
     line: string,
-    notice?: Notice,
-    options?: { cause?: unknown },
+    extra: { notice?: Notice; cause?: unknown } = {},
   ) {
-    super(message, options);
+    super(message, extra.cause === undefined ? undefined : { cause: extra.cause });
     this.name = 'DraftRefused';
     this.code = code;
     this.status = status;
     this.line = line;
-    this.notice = notice;
+    this.notice = extra.notice;
   }
 }
 
@@ -82,7 +81,7 @@ async function askClaude(
         429,
         "Claude's spend cap is reached, so there are no drafts until it resets.",
         "No draft: Claude's spend cap is reached.",
-        { message: 'write-up: the Claude spend cap or credit is spent' },
+        { notice: { message: 'write-up: the Claude spend cap or credit is spent' } },
       );
     }
     if (isTimedOut(err)) {
@@ -105,7 +104,12 @@ function sectionsOf(reply: DraftReply, name: string) {
       502,
       `Claude declined to draft a write-up for ${name}. Write one yourself, or try again.`,
       'No draft: Claude declined to write one.',
-      { message: 'write-up: the model declined to draft', tags: { refusal_category: reply.refusal ?? 'none' } },
+      {
+        notice: {
+          message: 'write-up: the model declined to draft',
+          tags: { refusal_category: reply.refusal ?? 'none' },
+        },
+      },
     );
   }
   const parsed = reply.stop === 'end_turn' ? parseDraft(reply.text) : { refused: `it stopped early (${reply.stop})` };
@@ -115,7 +119,6 @@ function sectionsOf(reply: DraftReply, name: string) {
       502,
       `Claude's draft for ${name} couldn't be used (${parsed.refused}). Draft again.`,
       `No draft: Claude's answer couldn't be used (${parsed.refused}).`,
-      undefined,
       { cause: new Error(parsed.refused) },
     );
   }

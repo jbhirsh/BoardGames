@@ -158,6 +158,72 @@ function OwnersOnly({ title }: { title: string }) {
   return <EmailedLinkPage title={title}>{body}</EmailedLinkPage>;
 }
 
+/** What the page says instead of asking: still loading, why the link can't be used, or that it was used. */
+function saidOf(decision: Decision, outcome: LinkOutcome<Emailed> | null): { title: string; text: string } | null {
+  if (!outcome)
+    return { title: decision === 'approve' ? 'Approve a suggestion' : 'Deny a suggestion', text: 'Loading…' };
+  if (!outcome.ok) return linkRefused(outcome);
+  if (outcome.data.open) return null;
+  return {
+    title: `Already ${outcome.data.status}`,
+    text: `${outcome.data.game} was ${outcome.data.status} earlier. Nothing changed.`,
+  };
+}
+
+/** The suggestion waiting on a decision: who sent it, what was found, and the button. */
+function DecisionForm({
+  uid,
+  decision,
+  data,
+  shown,
+  sending,
+  onDecide,
+  onLookUp,
+}: {
+  uid: string;
+  decision: Decision;
+  data: Emailed;
+  shown: string;
+  sending: boolean;
+  onDecide: () => void;
+  onLookUp: (name: string) => void;
+}) {
+  const renamed = normalizeName(shown) !== normalizeName(data.game);
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-[14px] leading-[1.4] text-text">
+        Suggested by <strong className="font-semibold text-dark">{data.name}</strong>
+        {decision === 'approve' && renamed && ` as “${data.game}”`}
+      </p>
+      {data.note && (
+        <blockquote className="rounded-r-control border-l-3 border-blue bg-bg2 px-3.5 py-2.5 text-[14px] leading-[1.45] text-text italic">
+          “{data.note}”
+        </blockquote>
+      )}
+      {data.preview &&
+        (data.preview.outcome === 'found' && data.preview.details ? (
+          <PreviewCard details={data.preview.details} className="mt-0" />
+        ) : (
+          decision === 'approve' &&
+          data.preview.outcome !== 'found' && (
+            <p className={signInStatusClass}>{missText(shown, data.preview.outcome)}</p>
+          )
+        ))}
+      <div className={signInActionsClass}>
+        <button
+          type="button"
+          className={decision === 'approve' ? approveClass : denyClass}
+          disabled={sending}
+          onClick={onDecide}
+        >
+          {decision === 'approve' ? 'Approve' : 'Deny'}
+        </button>
+      </div>
+      {decision === 'approve' && <RenameForm key={shown} uid={uid} game={shown} onLookUp={onLookUp} />}
+    </div>
+  );
+}
+
 /** The owner's page: the suggestion, what BoardGameGeek has for it, and the button. */
 function Decide({ decision }: { decision: Decision }) {
   const [params, setParams] = useSearchParams();
@@ -202,17 +268,7 @@ function Decide({ decision }: { decision: Decision }) {
 
   // A page that only says something: the outcome, why the link can't be
   // used, or that it was used already.
-  let said: { title: string; text: string } | null = null;
-  if (result?.kind === 'done') said = result;
-  else if (!outcome)
-    said = { title: decision === 'approve' ? 'Approve a suggestion' : 'Deny a suggestion', text: 'Loading…' };
-  else if (!outcome.ok) said = linkRefused(outcome);
-  else if (!outcome.data.open)
-    said = {
-      title: `Already ${outcome.data.status}`,
-      text: `${outcome.data.game} was ${outcome.data.status} earlier. Nothing changed.`,
-    };
-
+  const said = result?.kind === 'done' ? result : saidOf(decision, outcome);
   const waiting = outcome?.ok && outcome.data.open ? outcome.data : null;
   let title = said?.title ?? '';
   let body: ReactNode = said && (
@@ -221,45 +277,18 @@ function Decide({ decision }: { decision: Decision }) {
     </p>
   );
   if (!said && waiting) {
-    const data = waiting;
     // Only a real rename says what the friend typed.
-    const renamed = normalizeName(shown) !== normalizeName(data.game);
-    title = decision === 'approve' ? `Approve ${shown}?` : `Deny ${data.game}?`;
-    const sending = result?.kind === 'sending';
+    title = decision === 'approve' ? `Approve ${shown}?` : `Deny ${waiting.game}?`;
     body = (
-      <div className="flex flex-col gap-4">
-        <p className="text-[14px] leading-[1.4] text-text">
-          Suggested by <strong className="font-semibold text-dark">{data.name}</strong>
-          {decision === 'approve' && renamed && ` as “${data.game}”`}
-        </p>
-        {data.note && (
-          <blockquote className="rounded-r-control border-l-3 border-blue bg-bg2 px-3.5 py-2.5 text-[14px] leading-[1.45] text-text italic">
-            “{data.note}”
-          </blockquote>
-        )}
-        {data.preview &&
-          (data.preview.outcome === 'found' && data.preview.details ? (
-            <PreviewCard details={data.preview.details} className="mt-0" />
-          ) : (
-            decision === 'approve' &&
-            data.preview.outcome !== 'found' && (
-              <p className={signInStatusClass}>{missText(shown, data.preview.outcome)}</p>
-            )
-          ))}
-        <div className={signInActionsClass}>
-          <button
-            type="button"
-            className={decision === 'approve' ? approveClass : denyClass}
-            disabled={sending}
-            onClick={() => void decide(data)}
-          >
-            {decision === 'approve' ? 'Approve' : 'Deny'}
-          </button>
-        </div>
-        {decision === 'approve' && (
-          <RenameForm key={shown} uid={uid} game={shown} onLookUp={(name) => setParams({ id, game: name })} />
-        )}
-      </div>
+      <DecisionForm
+        uid={uid}
+        decision={decision}
+        data={waiting}
+        shown={shown}
+        sending={result?.kind === 'sending'}
+        onDecide={() => void decide(waiting)}
+        onLookUp={(name) => setParams({ id, game: name })}
+      />
     );
   }
 

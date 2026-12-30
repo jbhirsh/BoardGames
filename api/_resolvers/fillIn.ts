@@ -216,8 +216,7 @@ async function runWork(
   work: FillInWork,
   game: { id: string; name: string },
   options: RunOptions,
-  before: Row | undefined,
-  claimedAt: number,
+  { before, claimedAt }: { before: Row | undefined; claimedAt: number },
 ): Promise<void> {
   let result: WorkResult;
   try {
@@ -285,6 +284,6 @@ export async function start(deps: FillInDeps, id: unknown, options: RunOptions):
   }
   // A new search or tools run takes the place of the review before it, whose PDF is no use now.
   if (!publishing) await dropPdf(work, before?.pdfPath ?? null);
-  deps.defer(runWork(deps, work, { id: game.id, name: game.name }, options, before, claimedAt));
+  deps.defer(runWork(deps, work, { id: game.id, name: game.name }, options, { before, claimedAt }));
   return RUNNING;
 }
