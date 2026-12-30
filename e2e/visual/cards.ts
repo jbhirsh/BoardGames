@@ -35,7 +35,7 @@ async function cardsEdit(page: Page, parts: ReturnType<typeof allParts>) {
 /** The review sheet over it, with the part named `open` ('Setup', 'Scoring Rules', ...) opened. */
 async function cardsReview(page: Page, calculator: unknown, open: string) {
   const sheet = await cardsEdit(page, allParts(calculator, 'draft'));
-  await sheet.getByRole('button', { name: 'Review', exact: true }).click();
+  await sheet.getByRole('button', { name: /Review the cards for Lost Cities/ }).click();
   const review = page.getByRole('dialog', { name: 'Review cards for Lost Cities' });
   await expect(review).toBeVisible();
   // The part's own heading button: the first whose words begin with `open` (Approve and Discard begin otherwise).
@@ -67,7 +67,7 @@ async function cardsReviewQuotes(page: Page) {
   const scoring = { ...owned('scoring', { rules }, 'draft'), tooLong: [{ ...LONG_MARK[0]!, line: 'r2' }] };
   const parts = allParts(SCOREBOARD, 'draft').map((c) => (c.kind === 'scoring' ? scoring : c));
   const sheet = await cardsEdit(page, parts);
-  await sheet.getByRole('button', { name: 'Review', exact: true }).click();
+  await sheet.getByRole('button', { name: /Review the cards for Lost Cities/ }).click();
   const review = page.getByRole('dialog', { name: 'Review cards for Lost Cities' });
   await expect(review).toBeVisible();
   await review.getByRole('button', { name: /^Scoring Rules/ }).click();
@@ -80,7 +80,7 @@ async function cardsReviewQuotes(page: Page) {
 async function cardsReviewSetup(page: Page, editing: boolean) {
   const parts = allParts(SHEET, 'draft').map((c) => (c.kind === 'setup' ? owned('setup', SETUP_FACTS, 'draft') : c));
   const sheet = await cardsEdit(page, parts);
-  await sheet.getByRole('button', { name: 'Review', exact: true }).click();
+  await sheet.getByRole('button', { name: /Review the cards for Lost Cities/ }).click();
   const review = page.getByRole('dialog', { name: 'Review cards for Lost Cities' });
   await review.getByRole('button', { name: /^Setup/ }).click();
   const facts = review.getByRole('region', { name: 'Start and timer' });

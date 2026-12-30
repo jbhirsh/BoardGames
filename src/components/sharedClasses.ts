@@ -24,7 +24,7 @@ export const tapTargetBorderedClass = `${tapTargetClass} max-sm:after:-m-px`;
 export const pickButtonClass =
   'inline-flex shrink-0 cursor-pointer items-center bg-blue-fill font-semibold whitespace-nowrap text-on-fill [transition:background_0.15s,transform_0.15s,opacity_0.15s] disabled:cursor-not-allowed disabled:opacity-[0.45] can-hover:hover:not-disabled:transform-[translateY(-1px)] can-hover:hover:not-disabled:bg-blue-fill-hover';
 /** The blue button's size on a section's heading line. */
-export const pickHeaderClass = 'h-8.5 gap-2 rounded-control px-3.5 text-[14px]';
+export const pickHeaderClass = 'h-8 gap-1.5 rounded-control px-3 text-[12px]';
 /** The blue button's size mid phone bar, at the thumb; narrowest phones drop its icon. */
 export const phoneActionClass =
   'h-12 w-40 justify-center gap-2 rounded-[14px] px-5 text-[14px] shadow-(--shadow-phone-action) max-xs:w-36 max-xs:px-3.5 max-xs:[&_svg]:hidden';
@@ -74,6 +74,8 @@ export const headerFactClass = `cmeta inline-flex items-center gap-1 text-[12px]
 
 /** Players, time or difficulty beside its icon, on a card or an add-on's row. */
 export const metaClass = 'cmeta flex items-center gap-1 text-[12px] text-text3 [&_svg]:shrink-0';
+/** metaClass at the list rows' text size, the same as their description. */
+export const rowMetaClass = 'cmeta flex items-center gap-1 text-[14px] text-text3 [&_svg]:shrink-0';
 
 /** A choice chip: 32px grey, blue when `aria-pressed`, 44px tap. */
 export const choiceChipClass = `relative grid h-8 min-w-0 cursor-pointer place-items-center rounded-control bg-bg3 px-3 text-[14px] font-semibold text-text [transition:background_0.15s,color_0.15s] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue aria-pressed:bg-blue-fill aria-pressed:text-on-fill can-hover:hover:bg-blue-bg2 can-hover:hover:aria-pressed:bg-blue-fill ${tapTargetClass}`;
@@ -103,8 +105,11 @@ export const cardMetaClass = 'my-auto flex flex-wrap gap-x-3 gap-y-1 min-[521px]
 /** A card's tags, under its meta (pt-2 and the corner's clearance on a card; mb-3.5 in an open line). */
 export const tagsClass = 'card-kw flex flex-wrap items-start gap-1';
 /** A card's body: its description, and what More opens. */
-/** The row of a card's actions under its description, at the right; shared by the collection's card and the wishlist's. */
-export const cardActionsClass = 'relative z-10 flex items-center justify-end gap-2';
+/**
+ * The actions under a card's description, at the right: the collection card's and the wishlist's. They sit at the
+ * card's foot, clear of the words, so they line up across a grid row.
+ */
+export const cardActionsClass = 'relative z-10 mt-auto flex items-center justify-end gap-2 pt-2.5';
 
 /** Card head layout shared by collection and wishlist cards: art left, name, meta and keywords right. */
 export const cardHeadLayoutClass =

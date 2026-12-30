@@ -166,12 +166,13 @@ describe('CollectionCard name fitting', () => {
     const { unmount } = card();
     expect(sizes()).toEqual([]);
     expect(add).toHaveBeenCalledWith('loadingdone', expect.any(Function));
-    const refit = add.mock.calls.find(([type]) => type === 'loadingdone')![1] as () => void;
+    // The keyword row listens too: tell every listener, as the browser would.
+    const refits = add.mock.calls.filter(([type]) => type === 'loadingdone').map(([, run]) => run as () => void);
     heights = { none: 70, '16': 60, '14': 45 };
-    act(() => refit());
+    act(() => refits.forEach((refit) => refit()));
     expect(sizes()).toEqual(['14']);
     unmount();
-    expect(remove).toHaveBeenCalledWith('loadingdone', refit);
+    for (const refit of refits) expect(remove).toHaveBeenCalledWith('loadingdone', refit);
   });
 
   it('stops watching and drops a frame it was waiting for when it goes', () => {

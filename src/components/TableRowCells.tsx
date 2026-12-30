@@ -12,7 +12,7 @@ import { FlipCover } from './GlidingResults';
 import DifficultyMeta from './DifficultyMeta';
 import { ClockIcon, UserIcon } from './Icons';
 import { cellClass, nameClass } from './tableClasses';
-import { metaClass, pillTapClass } from './sharedClasses';
+import { rowMetaClass, pillTapClass } from './sharedClasses';
 
 interface CellsProps {
   name: string;
@@ -134,10 +134,10 @@ export default function TableRowCells({
         </div>
       </td>
       <td
-        className={`col-hide col-players-h col-players ${cellClass(isOpen)} hidden text-[12px] whitespace-nowrap text-text2 lg:table-cell`}
+        className={`col-hide col-players-h col-players ${cellClass(isOpen)} hidden text-[14px] whitespace-nowrap text-text2 lg:table-cell`}
       >
         {players && (
-          <span className={metaClass}>
+          <span className={rowMetaClass}>
             <UserIcon /> {players}
           </span>
         )}
@@ -146,7 +146,7 @@ export default function TableRowCells({
         {dur && (
           <DurationPill
             cat={durationCategory(mins)}
-            className={`row-dur inline-flex items-center gap-1 rounded-[20px] px-2.5 py-0.75 text-[12px] font-medium tracking-[0.4px] whitespace-nowrap [transition:background_0.15s,color_0.15s,border-color_0.15s,transform_0.12s] ${pillTapClass} ${budget ? 'cursor-pointer can-hover:hover:transform-[scale(1.05)] can-hover:hover:border-blue-tint/30 can-hover:hover:bg-blue-bg can-hover:hover:text-blue' : ''}`}
+            className={`row-dur inline-flex items-center gap-1 rounded-[20px] px-2.5 py-0.75 text-[14px] font-medium whitespace-nowrap [transition:background_0.15s,color_0.15s,border-color_0.15s,transform_0.12s] ${pillTapClass} ${budget ? 'cursor-pointer can-hover:hover:transform-[scale(1.05)] can-hover:hover:border-blue-tint/30 can-hover:hover:bg-blue-bg can-hover:hover:text-blue' : ''}`}
             label={dur}
             icon={<ClockIcon />}
             budget={budget}
@@ -181,7 +181,8 @@ export default function TableRowCells({
       </td>
       <td className={`col-hide col-tags col-kw ${cellClass(isOpen)} hidden sm:table-cell`}>
         {/* w-0 min-w-full: fill the Keywords column without adding width. */}
-        <div className="w-0 min-w-full">
+        {/* From 2xl:, wide enough that a label fits half of it, so two rows are used before "+N". */}
+        <div className="w-0 min-w-full 2xl:min-w-60">
           <KeywordRow tiny grid keywords={kw} className="w-full" />
         </div>
       </td>

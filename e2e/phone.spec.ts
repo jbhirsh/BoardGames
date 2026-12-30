@@ -1488,7 +1488,7 @@ test('the owner edits who starts and the timer on a setup card, and Save keeps t
   await page.getByRole('button', { name: 'Edit Lost Cities' }).click();
   await page
     .getByRole('dialog', { name: 'Edit Lost Cities' })
-    .getByRole('button', { name: 'Review', exact: true })
+    .getByRole('button', { name: /Review the cards for Lost Cities/ })
     .click();
   const review = page.getByRole('dialog', { name: 'Review cards for Lost Cities' });
   await review.getByRole('button', { name: /^Setup/ }).click();

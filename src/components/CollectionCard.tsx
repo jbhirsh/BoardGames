@@ -189,7 +189,7 @@ export default function CollectionCard({
           {editTarget && <CardEditButton name={name} target={editTarget} />}
         </div>
       </div>
-      <div className={`${cardBodyClass} ${footerActions ? cardBodyFooterClass : 'pb-2'}`}>
+      <div className={`${cardBodyClass} ${footerActions ? cardBodyFooterClass : 'flex flex-col pb-3'}`}>
         <p className={cardDescClass}>
           {shortLead} {shortTail}
           {/* The keyboard and screen reader control; background taps open too. */}

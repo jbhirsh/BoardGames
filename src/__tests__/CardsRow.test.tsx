@@ -98,7 +98,7 @@ describe('opening at the start', () => {
 
   it('does not open the review by itself otherwise', async () => {
     show([card('setup', 'draft', SETUP)]);
-    expect(await screen.findByRole('button', { name: 'Review' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Regenerate setup and score' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
@@ -111,7 +111,7 @@ describe('the row states', () => {
     expect(operations(spy).map((o) => o.operationName)).toEqual(['GameCards']);
   });
 
-  it('has Review for a draft waiting', async () => {
+  it('has Regenerate for a draft waiting', async () => {
     show([
       card('setup', 'draft', SETUP),
       card('scoring', 'approved', SCORING),
@@ -119,7 +119,7 @@ describe('the row states', () => {
       card('howto', 'approved', HOWTO),
     ]);
     expect(await screen.findByText('Draft ready to review')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Regenerate setup and score' })).toBeInTheDocument();
   });
 
   it('says how many parts are written, not Approved, while one has no card', async () => {
@@ -139,8 +139,22 @@ describe('the row states', () => {
       card('howto', 'approved', HOWTO),
     ]);
     expect(await screen.findByText('Approved')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Generate|Regenerate/ })).not.toBeInTheDocument();
+  });
+
+  it('drafts every part not approved from the row’s Regenerate', async () => {
+    const spy = show([card('setup', 'draft', SETUP), card('scoring', 'approved', SCORING)], {
+      GenerateGameCards: () => ({
+        generateGameCards: { cards: [], kept: ['scoring'], notStored: [], unsourced: [] },
+      }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Regenerate setup and score' }));
+    // A draft would be replaced, so nothing is drafted before she says so.
+    const asking = screen.getByRole('dialog', { name: 'Regenerate the drafts?' });
+    expect(operations(spy).some((o) => o.operationName === 'GenerateGameCards')).toBe(false);
+    fireEvent.click(within(asking).getByRole('button', { name: 'Regenerate' }));
+    await waitFor(() => expect(operations(spy).some((o) => o.operationName === 'GenerateGameCards')).toBe(true));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('lets a part with nothing sourced be generated again while the others stay as they are', async () => {
@@ -149,8 +163,8 @@ describe('the row states', () => {
         generateGameCards: { cards: [], kept: [], notStored: ['calculator'], unsourced: [] },
       }),
     });
-    // With some parts written the row says Review; the missing part is generated from its own row in the sheet.
-    expect(await screen.findByRole('button', { name: 'Review' })).toBeInTheDocument();
+    // With some parts written the row says Regenerate. One missing part can be generated from its row in the sheet.
+    expect(await screen.findByRole('button', { name: 'Regenerate setup and score' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Generate setup and score' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Review the cards/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Review cards for Azul' });
@@ -174,7 +188,7 @@ describe('the row states', () => {
       card('howto', 'approved', HOWTO),
     ]);
     expect(await screen.findByText('3 of 4 approved')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Regenerate setup and score' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Open issue/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/^Why:/)).not.toBeInTheDocument();
   });
@@ -602,12 +616,14 @@ describe('drafting', () => {
 
   it('opens the review when any part came back a draft, even beside an approved one', async () => {
     const mixed = [card('setup', 'approved', SETUP), card('scoring', 'draft', SCORING)];
-    show([], { GenerateGameCards: () => GENERATED(mixed), GameCards: () => ({ gameCards: mixed }) });
-    fireEvent.click(await screen.findByRole('button', { name: 'Generate setup and score' }));
+    let reads = 0;
+    show([], { GenerateGameCards: () => GENERATED(mixed), GameCards: () => ({ gameCards: reads++ ? mixed : [] }) });
+    await screen.findByText('Not drafted');
+    fireEvent.click(screen.getByRole('button', { name: 'Generate setup and score' }));
     expect(await screen.findByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
   });
 
-  it('opens it from the row, from its button and from the Review pill, and shuts it on close', async () => {
+  it('opens it from the row and from its button, and shuts it on close', async () => {
     show(drafts3);
     await screen.findByText('Draft ready to review');
     const row = screen.getByText('Setup and score').closest('[role="presentation"]')!;
@@ -615,9 +631,6 @@ describe('drafting', () => {
     expect(screen.getByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Close/ }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
-    expect(screen.getByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /^Close/ }));
     fireEvent.click(screen.getByRole('button', { name: /Review the cards/ }));
     expect(screen.getByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
   });
@@ -629,7 +642,7 @@ describe('drafting', () => {
     expect(screen.getByRole('dialog', { name: 'Review cards for Azul' })).toBeInTheDocument();
   });
 
-  it('keeps the Review pill and says no why for a custom score beside a draft', async () => {
+  it('keeps the Regenerate pill and says no why for a custom score beside a draft', async () => {
     show([
       card('setup', 'draft', SETUP),
       card('scoring', 'approved', SCORING),
@@ -637,7 +650,7 @@ describe('drafting', () => {
       card('howto', 'approved', HOWTO),
     ]);
     expect(await screen.findByText('Draft ready to review')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Regenerate setup and score' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Open issue/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/^Why:/)).not.toBeInTheDocument();
   });
