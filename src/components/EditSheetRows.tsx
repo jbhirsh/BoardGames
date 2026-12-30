@@ -11,6 +11,8 @@ import Notice from './Notice';
 import RowNotices from './RowNotices';
 import PickerSheet from './PickerSheet';
 import RulebookReviewPanel from './RulebookReviewPanel';
+import RulebookViewPanel from './RulebookViewPanel';
+import { useIsPhone } from '../hooks/useIsPhone';
 import SheetFrame from './SheetFrame';
 import ToolIdeas from './ToolIdeas';
 import WriteUpSheet from './WriteUpSheet';
@@ -278,6 +280,8 @@ export function RulebookRow({ target, onPublished }: { target: EditTarget; onPub
     target,
     onPublished,
   );
+  const [viewing, setViewing] = useState(false);
+  const isPhone = useIsPhone();
 
   const size = target.rulesBytes === undefined ? '' : ` · ${(target.rulesBytes / 1048576).toFixed(1)} MB`;
   const publish = publishOf(run, approved);
@@ -289,13 +293,16 @@ export function RulebookRow({ target, onPublished }: { target: EditTarget; onPub
       ? {
           name: `Open the rulebook for ${target.name}`,
           href: rulesHref,
-          open: () => window.open(rulesHref, '_blank', 'noopener,noreferrer'),
+          // A phone reads the PDF itself; wider screens keep the sheet and turn its pages in a pop-up.
+          open: isPhone ? () => void window.open(rulesHref, '_blank', 'noopener,noreferrer') : () => setViewing(true),
         }
       : null;
+  // A found book waiting to be approved comes before the one on the site.
+  const openRow = review && !going ? () => setReviewing(true) : openBook?.open;
   const state = rulebookState({ run, review, going, approved, target, size });
   return (
     <>
-      <div role="presentation" className={`${rowClass}${openBook ? `${openRowClass}` : ''}`} onClick={openBook?.open}>
+      <div role="presentation" className={`${rowClass}${openRow ? `${openRowClass}` : ''}`} onClick={openRow}>
         {bookIcon}
         {openBook ? (
           <a
@@ -303,7 +310,13 @@ export function RulebookRow({ target, onPublished }: { target: EditTarget; onPub
             href={openBook.href}
             target="_blank"
             rel="noreferrer"
-            onClick={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              // A click meant for a new tab or window stays the browser's.
+              if (isPhone || e.metaKey || e.ctrlKey || e.shiftKey) return;
+              e.preventDefault();
+              openRow?.();
+            }}
           >
             <span className={labelClass}>Rulebook</span>
             <span className={stateClass} role="status">
@@ -338,6 +351,11 @@ export function RulebookRow({ target, onPublished }: { target: EditTarget; onPub
         <div className="px-3 pb-3">
           <Notice tone="error">{error ?? publish?.summary}</Notice>
         </div>
+      )}
+      {viewing && openBook && (
+        <PickerSheet title="Rulebook" done={false} onClose={() => setViewing(false)}>
+          <RulebookViewPanel href={openBook.href} name={target.name} size={size.replace(' · ', '')} />
+        </PickerSheet>
       )}
       {reviewing && review && (
         <PickerSheet title="Rulebook found" done={false} onClose={() => setReviewing(false)}>

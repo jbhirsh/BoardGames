@@ -1,21 +1,15 @@
-import { useState } from 'react';
 import { useRulebookPages } from '../hooks/useRulebookPages';
 import type { RulebookReview } from '../client/fillInApi';
 import ExternalLink from './ExternalLink';
+import RulebookPageColumn from './RulebookPageColumn';
 import { tapTargetClass } from './sharedClasses';
 import {
   reviewActionsClass,
   reviewApproveClass,
-  reviewArrowClass,
   reviewBadClass,
   reviewChecksClass,
   reviewOkClass,
   reviewOpenClass,
-  reviewPageWrapClass,
-  reviewPageClass,
-  reviewPageColumnClass,
-  reviewPageFrameClass,
-  reviewPagerClass,
   reviewPanelClass,
   reviewRowClass,
   reviewTurnDownClass,
@@ -48,59 +42,21 @@ const FULL_RULES = 'Full rules';
  * are drawn from the site's saved PDF, loading nothing else.
  */
 export default function RulebookReviewPanel({ review, name, busy, onApprove, onTurnDown }: Props) {
-  const [page, setPage] = useState(0);
   const drawn = useRulebookPages(review.pdfUrl);
-  const last = drawn.pictures.length - 1;
   const pages = drawn.pages;
   const pagesWord = pages === 1 ? 'page' : 'pages';
   return (
     <div className={reviewPanelClass} role="group" aria-label={`Rulebook found for ${name}`}>
       <div className={reviewRowClass}>
-        <div className={reviewPageColumnClass}>
-          <div className={reviewPageWrapClass}>
-            <div className={reviewPageFrameClass}>
-              {drawn.pictures[page] ? (
-                <img
-                  src={drawn.pictures[page]}
-                  alt={`Page ${page + 1} of the rulebook found for ${name}`}
-                  className={reviewPageClass}
-                />
-              ) : (
-                <p role="status" className="p-4 text-center text-[14px] text-text2">
-                  {drawn.failed ? "The pages couldn't be drawn: open the PDF at its source." : 'Drawing the pages…'}
-                </p>
-              )}
-            </div>
-            <ExternalLink href={review.url} className={reviewOpenClass} aria-label={`Open the PDF at ${review.host}`}>
-              <span aria-hidden="true">↗</span>
-            </ExternalLink>
-          </div>
-          {last > 0 && (
-            <div className={reviewPagerClass}>
-              <button
-                type="button"
-                className={reviewArrowClass}
-                aria-label="Previous page"
-                disabled={page === 0}
-                onClick={() => setPage(page - 1)}
-              >
-                <span aria-hidden="true">‹</span>
-              </button>
-              <span aria-live="polite">
-                {page + 1} / {drawn.pictures.length}
-              </span>
-              <button
-                type="button"
-                className={reviewArrowClass}
-                aria-label="Next page"
-                disabled={page === last}
-                onClick={() => setPage(page + 1)}
-              >
-                <span aria-hidden="true">›</span>
-              </button>
-            </div>
-          )}
-        </div>
+        <RulebookPageColumn
+          drawn={drawn}
+          name={`the rulebook found for ${name}`}
+          failed="The pages couldn't be drawn: open the PDF at its source."
+        >
+          <ExternalLink href={review.url} className={reviewOpenClass} aria-label={`Open the PDF at ${review.host}`}>
+            <span aria-hidden="true">↗</span>
+          </ExternalLink>
+        </RulebookPageColumn>
         <ul className={reviewChecksClass} aria-label="What Claude checked">
           {review.checks.map((check) => (
             <li key={check.label} className={check.ok ? reviewOkClass : reviewBadClass}>
