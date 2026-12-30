@@ -94,7 +94,7 @@ test('the row holds still under the pointer', async ({ page }) => {
   await expect.poll(() => playState(row)).toBe('paused');
 });
 
-test('only a cover holds the row still, not the gaps or the room round it', async ({ page }) => {
+test('the covers and the gaps between hold the row still, not the room round it', async ({ page }) => {
   await page.goto('/');
   const row = track(page);
   const covers = row.getByRole('button');
@@ -108,13 +108,13 @@ test('only a cover holds the row still, not the gaps or the room round it', asyn
 
   await page.mouse.move(x, y);
   await expect.poll(() => playState(row)).toBe('paused');
-  // The gap between two covers.
+  // The gap between two covers: still held, or the row jumps along between them.
   await page.mouse.move((a.x + a.width + b.x) / 2, y);
-  await expect.poll(() => playState(row)).toBe('running');
+  expect(await playState(row)).toBe('paused');
   // Just above the row and just under it, in the room for the lift and
   // the shadows.
   await page.mouse.move(x, a.y - 6);
-  expect(await playState(row)).toBe('running');
+  await expect.poll(() => playState(row)).toBe('running');
   await page.mouse.move(x, a.y + a.height + 12);
   expect(await playState(row)).toBe('running');
   // A cover's bottom edge, which its hover lift rises off: still held.
