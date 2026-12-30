@@ -244,8 +244,9 @@ describe('shortProblem, for any line', () => {
   it('never throws, and a line it keeps is in the band, one line, with no quote, markup or link', async () => {
     await fc.assert(
       fc.property(fc.string({ maxLength: 120 }), (text) => {
-        const problem = shortProblem(text.trim());
-        if (problem !== null) return;
+        const judge = () => shortProblem(text.trim());
+        expect(judge).not.toThrow();
+        if (judge() !== null) return;
         const line = text.trim();
         expect(line.length).toBeGreaterThanOrEqual(SHORT_LINE_MIN);
         expect(line.length).toBeLessThanOrEqual(SHORT_LINE_MAX);

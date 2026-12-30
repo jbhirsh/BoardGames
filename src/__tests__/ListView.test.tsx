@@ -90,37 +90,22 @@ describe('ListView', () => {
     expect(screen.getByText('Keywords')).toBeInTheDocument();
   });
 
-  it('clicking Name header toggles sort', () => {
+  it.each(['Name', 'Duration', 'Players'])('clicking %s header toggles sort', (name) => {
     renderListView(FEW_GAMES);
-    const nameHeader = screen.getByText('Name').closest('th')!;
-    fireEvent.click(nameHeader);
-    // After first click, sort should be name-asc or name-desc
-    // Click again to toggle
-    fireEvent.click(nameHeader);
-  });
-
-  it('clicking Duration header toggles sort', () => {
-    renderListView(FEW_GAMES);
-    const header = screen.getByText('Duration').closest('th')!;
+    const header = screen.getByText(name).closest('th')!;
     fireEvent.click(header);
+    expect(header).toHaveClass('sort-asc');
     fireEvent.click(header);
-  });
-
-  it('clicking Players header toggles sort', () => {
-    renderListView(FEW_GAMES);
-    const header = screen.getByText('Players').closest('th')!;
-    fireEvent.click(header);
+    expect(header).toHaveClass('sort-desc');
   });
 
   it('toggling a row open and closed', () => {
     renderListView(THREE_GAMES);
-    const firstGame = THREE_GAMES[0];
-    const row = screen.getByText(firstGame.name).closest('tr')!;
-
-    // Click to open
+    const row = screen.getByText(THREE_GAMES[0].name).closest('tr')!;
     fireEvent.click(row);
-    // Click again to close
+    expect(row).toHaveClass('open');
     fireEvent.click(row);
+    expect(row).not.toHaveClass('open');
   });
 
   it('renders grouped view when sort is group', () => {

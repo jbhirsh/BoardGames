@@ -275,7 +275,8 @@ describe('RecentNames', () => {
     store(['Priya']);
     render(<Setup />);
     fireEvent.focus(box(2));
-    for (const el of list()!.querySelectorAll('[aria-label]'))
-      expect(el.getAttribute('aria-label')).not.toMatch(/Priya/);
+    expect(list()).toHaveTextContent('Priya');
+    const labels = [...document.querySelectorAll('[aria-label]')].map((el) => el.getAttribute('aria-label')!);
+    expect(labels.filter((label) => label.includes('Priya'))).toEqual([]);
   });
 });

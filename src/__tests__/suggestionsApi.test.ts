@@ -934,7 +934,7 @@ describe('previewBggId', () => {
   });
 
   it('asks for an item of a pasted /rpg/ line when saving an edit', async () => {
-    seed(db.db, { gameRows: [curated({ bggId: 7 })] });
+    await seed(db.db, { gameRows: [curated({ bggId: 7 })] });
     const error = await refusal(
       editGame(deps({ lookupById: async () => found(WINGSPAN) }), {
         id: 'seti',
@@ -946,7 +946,7 @@ describe('previewBggId', () => {
   });
 
   it('saves a role-playing game picked by link without its BGG id', async () => {
-    seed(db.db, { gameRows: [curated({ bggId: 7 })] });
+    await seed(db.db, { gameRows: [curated({ bggId: 7 })] });
     const lookupById = vi.fn<(bggId: number, rpg?: boolean) => Promise<LookupResult>>(async () =>
       found({ ...WINGSPAN, bggId: 118267, rpg: true }),
     );
@@ -961,14 +961,14 @@ describe('previewBggId', () => {
   });
 
   it('forgets a role-playing item when a board game is picked afterward', async () => {
-    seed(db.db, { gameRows: [curated({ bggId: null, rpgId: 118267 })] });
+    await seed(db.db, { gameRows: [curated({ bggId: null, rpgId: 118267 })] });
     const lookupById = vi.fn<(bggId: number, rpg?: boolean) => Promise<LookupResult>>(async () => found(WINGSPAN));
     const edited = await editedRow(deps({ lookupById }), { id: 'seti', details: { bgg: '266192' } });
     expect([edited.bggId, edited.rpgId]).toEqual([WINGSPAN.bggId, null]);
   });
 
   it("never reads the old board game's id for awards saved with a move to a role-playing game", async () => {
-    seed(db.db, { gameRows: [curated({ bggId: 7 })] });
+    await seed(db.db, { gameRows: [curated({ bggId: 7 })] });
     const lookupById = vi.fn<(bggId: number, rpg?: boolean) => Promise<LookupResult>>(async () =>
       found({ ...WINGSPAN, bggId: 118267, rpg: true }),
     );

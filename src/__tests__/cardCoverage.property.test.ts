@@ -5,7 +5,10 @@ import { coverageBlock, tokensOf, uncitedSentences, type Uncited } from '../../a
 
 // Whatever a rulebook holds, the list never repeats a cited sentence and never outgrows its room.
 
-const sentence = fc.string({ minLength: 0, maxLength: 120 }).map((s) => s.replace(/\s+/g, ' ').trim());
+// Any line, or one long and ruleish enough for the list to take.
+const anyLine = fc.string({ minLength: 0, maxLength: 120 }).map((s) => s.replace(/\s+/g, ' ').trim());
+const ruleLine = anyLine.map((s) => `Each player must draw two cards ${s}`.trim());
+const sentence = fc.oneof(anyLine, ruleLine);
 const pagesOf = fc.array(fc.tuple(fc.integer({ min: 1, max: 30 }), fc.array(sentence, { maxLength: 8 })), {
   maxLength: 6,
 });
@@ -18,7 +21,9 @@ describe('uncitedSentences', () => {
         const cited = books.flatMap((pages, i) =>
           [...pages].slice(0, take).map(([page, ss]) => ({ book: i + 1, page, quote: ss.join(' ') })),
         );
-        for (const e of uncitedSentences(books, cited)) {
+        const entries = uncitedSentences(books, cited);
+        expect(entries.length).toBeLessThanOrEqual(books.flatMap((pages) => [...pages.values()].flat()).length);
+        for (const e of entries) {
           expect(books[e.book - 1]!.get(e.page)![e.n - 1]).toBe(e.text);
           const quotes = cited.filter((c) => c.book === e.book && c.page === e.page);
           expect(quotes.some((c) => c.quote.includes(e.text))).toBe(false);

@@ -155,7 +155,7 @@ describe("the Kingdom cards' pictures", () => {
       );
       expect(data).toEqual({ kingdomPictures: [{ name: 'Village', image: painting }], whole: [] });
     } finally {
-      api.close();
+      await api.close();
     }
   });
 });

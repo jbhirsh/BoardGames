@@ -63,7 +63,11 @@ describe('readHandsSave', () => {
       expect(readHandsSave(bad, 2)).toBeNull();
   });
   it('never throws, whatever it is given', async () => {
-    await fc.assert(fc.property(fc.anything(), fc.integer({ min: 0, max: 6 }), (v, n) => void readHandsSave(v, n)));
+    await fc.assert(
+      fc.property(fc.anything(), fc.integer({ min: 0, max: 6 }), (v, n) => {
+        expect(() => readHandsSave(v, n)).not.toThrow();
+      }),
+    );
   });
 });
 

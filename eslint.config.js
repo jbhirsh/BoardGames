@@ -148,7 +148,7 @@ export default defineConfig([
       'playwright/prefer-web-first-assertions': 'error',
       // The visual specs assert through shoot() (e2e/visual/), and the phone's tap tests through
       // takesTaps44().
-      'playwright/expect-expect': ['warn', { assertFunctionNames: ['shoot', 'takesTaps44'] }],
+      'playwright/expect-expect': ['error', { assertFunctionNames: ['shoot', 'takesTaps44'] }],
     },
   },
   // Their lint that needs types, synced from jbhirsh/ci: a forgotten `await` fails.

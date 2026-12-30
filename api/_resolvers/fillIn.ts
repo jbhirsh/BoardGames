@@ -227,7 +227,7 @@ async function runWork(
         ? await work.publish(game, before?.review ?? null, before?.pdfPath ?? null)
         : await work.find(game);
   } catch (err) {
-    reportError(`fill-in: the run for ${game.name} (${game.id}) failed`, err);
+    await reportError(`fill-in: the run for ${game.name} (${game.id}) failed`, err);
     result = { jobs: failedJobs(options) };
   }
   try {
@@ -256,7 +256,7 @@ async function runWork(
     if (stored.length === 0) await dropPdf(work, result.pdfPath ?? null);
     else if (settled) await dropPdf(work, before?.pdfPath ?? null);
   } catch (err) {
-    reportError(`fill-in: writing the end of the run for ${game.name} (${game.id}) failed`, err);
+    await reportError(`fill-in: writing the end of the run for ${game.name} (${game.id}) failed`, err);
     await dropPdf(work, result.pdfPath ?? null);
   }
 }

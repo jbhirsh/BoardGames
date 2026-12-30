@@ -126,15 +126,19 @@ describe('GameRow', () => {
   it('clicking duration pill dispatches SET_DURATION', () => {
     const onToggle = vi.fn();
     renderRow(quickGame, false, onToggle);
-    const pill = screen.getByText('10 min');
-    fireEvent.click(pill);
-    // stopPropagation should prevent onToggle from firing
+    fireEvent.click(screen.getByText('10 min'));
+    // stopPropagation keeps the click from opening the row.
+    expect(onToggle).not.toHaveBeenCalled();
   });
 
   it('renders keyword pills and clicking them dispatches', () => {
-    renderRow(quickGame);
-    const pill = screen.getByText('Cards');
+    const onToggle = vi.fn();
+    renderRow(quickGame, false, onToggle);
+    const pill = screen.getByRole('button', { name: /Cards/ });
+    expect(pill).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(pill);
+    expect(pill).toHaveAttribute('aria-pressed', 'true');
+    expect(onToggle).not.toHaveBeenCalled();
   });
 
   it('points Rules at the add-on the players filter admits the game through', () => {

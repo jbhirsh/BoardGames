@@ -578,6 +578,8 @@ const config: UserConfig = {
     ...onlyIn('api', [apiBundle(), sentryVitePlugin(SENTRY_BUILD)]),
   ],
   test: {
+    // A test that checks nothing fails.
+    expect: { requireAssertions: true },
     globals: true,
     environment: 'jsdom',
     setupFiles: './src/setupTests.ts',

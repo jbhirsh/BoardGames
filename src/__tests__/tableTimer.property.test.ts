@@ -69,7 +69,9 @@ describe('the table timer, for any taps at any moments', () => {
   it('never throws on a stored value, and reads only timers in range', async () => {
     await fc.assert(
       fc.property(fc.anything(), (stored) => {
-        const timer = readTimer(stored);
+        const read = () => readTimer(stored);
+        expect(read).not.toThrow();
+        const timer = read();
         if (timer) {
           expect(timer.length).toBeGreaterThanOrEqual(MIN_LENGTH);
           expect(timer.length).toBeLessThanOrEqual(MAX_LENGTH);
