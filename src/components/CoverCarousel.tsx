@@ -75,8 +75,8 @@ function reelClass({
 
 /**
  * The hero's covers (wishlist in Want), drawn twice to loop without jumps;
- * screen readers and Tab skip the copy. One Tab stop. Holds on a hovered
- * cover (not gaps), press, focus, off screen, or paused (WCAG 2.2.2).
+ * screen readers and Tab skip the copy. One Tab stop. Holds on hover over
+ * the row, gaps too, press, focus, off screen, or paused (WCAG 2.2.2).
  */
 export default function CoverCarousel({ want }: { want: boolean }) {
   const { dispatch, filteredGames } = useFilter();
@@ -348,7 +348,7 @@ export default function CoverCarousel({ want }: { want: boolean }) {
         {/* Keyed on the list, so a switch starts the new row from its first cover. */}
         <div
           ref={trackRef}
-          className={`hero-reel-track relative flex will-change-transform group-focus-within/view:[animation-play-state:paused] can-hover:has-[li:hover]:[animation-play-state:paused] [body:has([aria-modal=true])_&]:[animation-play-state:paused] ${still ? 'w-auto' : 'w-max animate-hero-reel'} ${paused || idle || held ? '[animation-play-state:paused]' : ''}`}
+          className={`hero-reel-track relative flex will-change-transform group-focus-within/view:[animation-play-state:paused] can-hover:hover:[animation-play-state:paused] [body:has([aria-modal=true])_&]:[animation-play-state:paused] ${still ? 'w-auto' : 'w-max animate-hero-reel'} ${paused || idle || held ? '[animation-play-state:paused]' : ''}`}
           key={want ? 'want' : 'own'}
         >
           {list(false)}
