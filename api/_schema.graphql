@@ -84,7 +84,7 @@ type Query {
   """
   searchPollGames(query: String!): [GameMatch!]!
 
-  "Owner, as JSON: the plays logged (#627), newest first: one game's, or every game's when gameId is left out."
+  "As JSON: the plays logged (#627), newest first: one game's, or every game's when gameId is left out. A visitor gets no chapter or house rules, and a count for createdAt."
   plays(gameId: String): [Play!]!
 
   "Owner, as JSON: when the game's campaign was last started over, in ms, or null if never."

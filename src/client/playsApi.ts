@@ -1,8 +1,8 @@
-// The owner's play log read back (#627): every play for the log page, each
-// one's day for Pick for us. Owner only, as a JSON POST (the service
-// worker keeps neither answer). Saves, edits and deletes go through the
-// queue (context/PlayLogContext.tsx), not here. A failure resolves to the
-// API's message and code, never a throw.
+// The owner's play log read back (#627): every play for the History and stats
+// pages, each one's day for Pick for us. A JSON POST, so the service worker
+// keeps neither answer. Saves, edits and deletes go through the queue
+// (context/PlayLogContext.tsx), not here. A failure resolves to the API's
+// message and code, never a throw.
 
 import { CampaignStartDocument, LastPlaysDocument, PlaysDocument, StartCampaignDocument } from '../gql/graphql';
 import type { ShownPlay } from '../utils/playLog';

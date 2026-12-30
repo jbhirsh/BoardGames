@@ -126,12 +126,8 @@ describe('GamePopup, turned to a game inside it', () => {
 });
 
 describe('GamePopup’s foot', () => {
-  it('holds the version dots and Play only for a game with pages or a play page', () => {
-    expect(open(game()).foot).toBeFalsy();
-    cleanup();
-    expect(open(game({ subgames: [sub({})] })).foot).toBeTruthy();
-    cleanup();
-    expect(open(game({ rules: '/g.pdf' })).foot).toBeTruthy();
+  it('is pinned for every game, as each has its History', () => {
+    expect(open(game()).foot).toBeTruthy();
   });
 });
 

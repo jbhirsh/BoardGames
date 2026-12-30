@@ -9,7 +9,6 @@ import { playGameOf, playGames, type PlayGame } from '../utils/playGames';
 import { localDay, waitingFor } from '../utils/playQueue';
 import LogPlayFlow from './LogPlayFlow';
 import LogPlaySheet from './LogPlaySheet';
-import NotFoundPage from './NotFoundPage';
 import Notice from './Notice';
 import PlayQueueNotice from './PlayQueueNotice';
 import RouteFallback from './RouteFallback';
@@ -36,9 +35,13 @@ const tilesClass =
 const tileClass =
   'border-border sm:overflow-hidden sm:rounded-xl sm:border sm:bg-surface sm:shadow-(--shadow-sm) [&+&]:border-t';
 
-/** A play's button: game, players, day. */
+/** A play's line: game, players, day. */
+const playRowClass =
+  'flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left sm:h-full sm:flex-col sm:items-stretch sm:gap-2 sm:p-3';
+
+/** What makes the line the owner's button. */
 const playButtonClass =
-  'flex min-h-14 w-full cursor-pointer items-center gap-3 px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue sm:h-full sm:flex-col sm:items-stretch sm:gap-2 sm:p-3 can-hover:hover:bg-bg2';
+  'cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-bg2';
 
 /** A play's players, winners first and crowned, each with their total when it has one. */
 function Players({ play }: { play: ShownPlay }) {
@@ -68,9 +71,8 @@ function Players({ play }: { play: ShownPlay }) {
 }
 
 /**
- * The owner's play log (#627), /plays: newest first by month with totals and
- * winners; tap edits. Log a play picks a game; `?game=` filters. Unsent plays show
- * (hooks/usePlays.ts). Others get not-found.
+ * History (#627), /plays: plays by month, winners first; `?game=` filters. Anyone reads it.
+ * The owner alone logs, edits, sees unsent plays and has the shelf's link.
  */
 export default function PlaysPage() {
   const { admin, loaded } = useAuth();
@@ -78,7 +80,7 @@ export default function PlaysPage() {
   const { pending } = usePlayLog();
   const [params, setParams] = useSearchParams();
   const gameId = params.get('game');
-  const { plays: all, answered, error, retry } = usePlays(admin);
+  const { plays: all, answered, error, retry } = usePlays(loaded);
   // The plays this visit saved, edited or deleted, to say so if one never reaches the log.
   const [queued, setQueued] = useState<readonly string[]>([]);
   const [open, setOpen] = useState<Open | null>(null);
@@ -86,8 +88,7 @@ export default function PlaysPage() {
 
   const games = playGames(collection);
 
-  if (!loaded) return <RouteFallback title="Plays" desc="" art={false} />;
-  if (!admin) return <NotFoundPage />;
+  if (!loaded) return <RouteFallback title="History" desc="" art={false} />;
 
   const filtered = gameId ? all.filter((p) => p.gameId === gameId) : all;
   const months = byMonth(filtered, today);
@@ -99,34 +100,38 @@ export default function PlaysPage() {
 
   return (
     <>
-      <title>Plays · The Game Room</title>
+      <title>History · The Game Room</title>
       <div className="my-4 flex flex-wrap items-center gap-3">
-        <h1 className="text-[22px] leading-[1.2] font-bold text-dark sm:text-[30px]">Plays</h1>
+        <h1 className="text-[22px] leading-[1.2] font-bold text-dark sm:text-[30px]">History</h1>
         {filtered.length > 0 && <span className={playCaptionClass}>{playsCount(filtered.length)}</span>}
         {/* Phones: a second row under the title; wider, the top right corner beside Log a play. */}
         <nav
           aria-label="More from the log"
-          className="order-last grid w-full grid-cols-2 gap-2 sm:order-0 sm:ml-auto sm:w-max"
+          className={`order-last grid w-full gap-2 sm:order-0 sm:ml-auto sm:w-max ${admin ? 'grid-cols-2' : ''}`}
         >
           <Link to="/stats" className={moreClass}>
             <PodiumIcon />
             Play stats
           </Link>
-          <Link to="/shelf" className={moreClass}>
-            <ShelvedIcon />
-            Dusty shelf
-          </Link>
+          {admin && (
+            <Link to="/shelf" className={moreClass}>
+              <ShelvedIcon />
+              Dusty shelf
+            </Link>
+          )}
         </nav>
-        <button
-          type="button"
-          className={`${moreClass} ml-auto flex-none cursor-pointer sm:ml-0 [&_svg]:size-4`}
-          aria-haspopup="dialog"
-          // One game's view logs it (or inner games); all asks.
-          onClick={() => setOpen({ kind: 'log', games: logGames.length ? logGames : games })}
-        >
-          <PlusIcon />
-          Log a play
-        </button>
+        {admin && (
+          <button
+            type="button"
+            className={`${moreClass} ml-auto flex-none cursor-pointer sm:ml-0 [&_svg]:size-4`}
+            aria-haspopup="dialog"
+            // One game's view logs it (or inner games); all asks.
+            onClick={() => setOpen({ kind: 'log', games: logGames.length ? logGames : games })}
+          >
+            <PlusIcon />
+            Log a play
+          </button>
+        )}
       </div>
       {filterGame && (
         <button
@@ -141,7 +146,7 @@ export default function PlaysPage() {
           </svg>
         </button>
       )}
-      <PlayQueueNotice saved={queued} />
+      {admin && <PlayQueueNotice saved={queued} />}
       {error && (
         <Notice tone="error" className="mb-4" action={{ label: 'Try again', onClick: retry }}>
           {error}
@@ -161,29 +166,38 @@ export default function PlaysPage() {
           <ul className={`${linesClass} ${tilesClass}`}>
             {month.plays.map((play) => {
               const game = gameOf(play);
+              const line = (
+                <>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[16px] leading-tight font-bold text-dark">{game.name}</span>
+                    <Players play={play} />
+                  </span>
+                  <span className="flex flex-none items-center gap-1 text-[14px] text-text2 tabular-nums">
+                    {waitingFor(pending, play.id) && (
+                      <>
+                        <ClockIcon />
+                        <span className="sr-only">Not sent yet,</span>
+                      </>
+                    )}
+                    {playDay(play.playedOn, today)}
+                  </span>
+                </>
+              );
               return (
                 <li key={play.id} className={tileClass}>
-                  <button
-                    type="button"
-                    className={playButtonClass}
-                    aria-haspopup="dialog"
-                    onClick={() => setOpen({ kind: 'edit', game, play })}
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[16px] leading-tight font-bold text-dark">{game.name}</span>
-                      <Players play={play} />
-                    </span>
-                    <span className="flex flex-none items-center gap-1 text-[14px] text-text2 tabular-nums">
-                      {waitingFor(pending, play.id) && (
-                        <>
-                          <ClockIcon />
-                          <span className="sr-only">Not sent yet,</span>
-                        </>
-                      )}
-                      {playDay(play.playedOn, today)}
-                    </span>
-                    <ArrowRightSmallIcon className="size-4 text-text3 sm:hidden" />
-                  </button>
+                  {admin ? (
+                    <button
+                      type="button"
+                      className={`${playRowClass} ${playButtonClass}`}
+                      aria-haspopup="dialog"
+                      onClick={() => setOpen({ kind: 'edit', game, play })}
+                    >
+                      {line}
+                      <ArrowRightSmallIcon className="size-4 text-text3 sm:hidden" />
+                    </button>
+                  ) : (
+                    <div className={playRowClass}>{line}</div>
+                  )}
                 </li>
               );
             })}

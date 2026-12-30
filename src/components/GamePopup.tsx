@@ -8,22 +8,16 @@ import { useVersionPager } from '../hooks/useVersionPager';
 import { gameAnchor } from '../utils/heroCovers';
 import { FROM_LIST } from '../utils/fromList';
 import { hasPlayPage, rulebookPath, rulesPathFor } from '../utils/rulebooks';
-import { lazy, useState } from 'react';
-import CardPopup, { popupHeadButtonClass } from './CardPopup';
+import { useState } from 'react';
+import { must } from '../../shared/must.ts';
+import CardPopup from './CardPopup';
 import DifficultyMeta from './DifficultyMeta';
 import { deckIconEdge, pageArt } from '../data/deckIcons';
 import PopupPager, { VersionDots } from './PopupPager';
 import CardEditButton from './CardEditButton';
 import { fromGame } from '../utils/editTarget';
 import { ArrowRightIcon } from './TimerIcons';
-import { useAuth } from '../context/useAuth';
-import LazySheet from './LazySheet';
-import { coopOf, playGames } from '../utils/playGames';
-import { CalendarPlusIcon } from './PlayLogIcons';
-import { must } from '../../shared/must.ts';
-
-// The owner's play sheets load when she first opens one.
-const LogPlayFlow = lazy(() => import('./LogPlayFlow'));
+import { HistoryIcon } from './PlayLogIcons';
 
 interface Props {
   game: Game;
@@ -33,11 +27,14 @@ interface Props {
 }
 
 const playClass =
-  'inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-blue-fill text-[14px] font-semibold text-on-fill hover:bg-blue-fill-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue [&_svg]:size-4';
+  'inline-flex h-11 flex-2 items-center justify-center gap-2 rounded-full bg-blue-fill text-[14px] font-semibold text-on-fill hover:bg-blue-fill-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue [&_svg]:size-4';
+
+const historyClass =
+  'inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full border border-border px-5 text-[14px] font-semibold text-text hover:bg-bg2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue [&_svg]:size-4';
 
 /**
- * A game's pop-up (CardPopup): Play pinned (with rulebook) opens the shown page's book. Inner games matching filters
- * are pages; it opens on the card's. The owner (#627) gets a calendar to log a play (LogPlaySheet).
+ * A game's pop-up (CardPopup). History is pinned, to the game's logged plays. So is Play with a rulebook, opening
+ * the shown page's book. Inner games matching filters are pages; it opens on the card's.
  */
 export default function GamePopup({ game, shown, onClose }: Props) {
   const filter = useItemFilter();
@@ -51,8 +48,6 @@ export default function GamePopup({ game, shown, onClose }: Props) {
   const art = pageArt(game, cur);
   const pageEdge = game.imgEdge && at > 0 ? shiftHue(game.imgEdge, at * PAGE_HUE) : game.imgEdge;
   const kind = cur && shownKind(cur.name, cur.kind);
-  const { admin } = useAuth();
-  const [logging, setLogging] = useState(false);
   // "7 Wonders Duel" names itself; "Cities & Knights" gets the game's name first.
   const name =
     cur && cur.kind !== 'card-game' && !namesGame(page.name, game.name) ? `${game.name}: ${page.name}` : page.name;
@@ -67,19 +62,6 @@ export default function GamePopup({ game, shown, onClose }: Props) {
         turn={turn}
         artEdit={<CardEditButton name={game.name} target={() => fromGame(game, cur)} large />}
         heroControls={pager.pages > 1 && <PopupPager pager={pager} footDots />}
-        action={
-          admin && (
-            <button
-              type="button"
-              className={popupHeadButtonClass}
-              aria-label={`Log a play of ${name}`}
-              aria-haspopup="dialog"
-              onClick={() => setLogging(true)}
-            >
-              <CalendarPlusIcon />
-            </button>
-          )
-        }
         players={page.players}
         dur={page.dur}
         difficulty={<DifficultyMeta item={cur ?? game} bars labelled />}
@@ -89,9 +71,18 @@ export default function GamePopup({ game, shown, onClose }: Props) {
         detail={page.detail ?? game.detail}
         awards={cur ? undefined : game.awards}
         foot={
-          (pager.pages > 1 || hasPlayPage(game)) && (
-            <>
-              <VersionDots pager={pager} plain />
+          <>
+            <VersionDots pager={pager} plain />
+            <div className="flex gap-3">
+              <Link
+                className={historyClass}
+                to={`/plays?game=${encodeURIComponent(game.slug)}`}
+                state={FROM_LIST}
+                aria-label={`History of ${name}`}
+              >
+                <HistoryIcon />
+                History
+              </Link>
               {hasPlayPage(game) && (
                 <Link
                   className={playClass}
@@ -102,20 +93,11 @@ export default function GamePopup({ game, shown, onClose }: Props) {
                   Play <ArrowRightIcon />
                 </Link>
               )}
-            </>
-          )
+            </div>
+          </>
         }
         onClose={onClose}
       />
-      {logging && (
-        <LazySheet title="Log a play" onClose={() => setLogging(false)}>
-          <LogPlayFlow
-            // The page it's turned to, or on a box of games' own page, which of the games inside it.
-            games={cur ? [{ gameId: game.slug, part: cur.slug, name, img: art, ...coopOf(game) }] : playGames([game])}
-            onClose={() => setLogging(false)}
-          />
-        </LazySheet>
-      )}
     </>
   );
 }

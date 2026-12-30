@@ -1,7 +1,7 @@
-# The owner's play log (#627, api/_resolvers/plays.ts): a pad's result saved
-# by itself and sent from the queue (context/PlayLogContext.tsx), and read
-# back by the log page and a game's pop-up. Owner only, as JSON; the
-# players' names go only as variables.
+# The play log (#627, api/_resolvers/plays.ts): a pad's result saved by
+# itself and sent from the queue (context/PlayLogContext.tsx), and read back
+# by the History and stats pages. Anyone reads it and only the owner changes
+# it, as JSON; the players' names go only as variables.
 
 mutation LogPlay($play: PlayInput!) {
   logPlay(play: $play) {

@@ -42,7 +42,7 @@ import { present } from '../shared/must.ts';
 askGamesEarly();
 
 /** The stats page's Back link goes to the log it counts. */
-const BACK_TO_PLAYS = { to: '/plays', label: 'Plays' };
+const BACK_TO_PLAYS = { to: '/plays', label: 'History' };
 
 const decision = (choice: 'approve' | 'deny') => (
   <AuthProvider>
@@ -113,14 +113,14 @@ const router = createBrowserRouter(
         </AuthProvider>
       ),
       plays: (
-        // Remembered, as the score pads are: a visitor's page never asks for the session, and reads as not found.
+        // Anyone's to read. Remembered, as the score pads are: a visitor's page never asks for the session.
         <AuthProvider remembered>
-          <PageFrame fallback={<RouteFallback title="Plays" desc="" art={false} />}>
+          <PageFrame fallback={<RouteFallback title="History" desc="" art={false} />}>
             <PlaysPage />
           </PageFrame>
         </AuthProvider>
       ),
-      // What the play log adds up to; the owner's alone, as the log is.
+      // What the play log adds up to; anyone's, as the log is.
       stats: (
         <AuthProvider remembered>
           <PageFrame fallback={<RouteFallback title="Play stats" desc="" art={false} />} back={BACK_TO_PLAYS}>

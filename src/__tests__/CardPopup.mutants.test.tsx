@@ -213,14 +213,8 @@ describe('CardPopup, its title', () => {
     expect(title()).not.toHaveClass('text-[30px]');
   });
 
-  it('keeps room for the corner buttons on its first line only, more with a Log a play button', () => {
+  it('keeps room for the corner button on its first line only', () => {
     popup({});
-    const gap = () => title().querySelector<HTMLElement>('span[aria-hidden]')!;
-    expect(gap()).toHaveClass('float-right', 'w-9');
-    expect(gap()).not.toHaveClass('w-19');
-    cleanup();
-    popup({ action: <button type="button">Log</button> });
-    expect(gap()).toHaveClass('w-19');
-    expect(gap()).not.toHaveClass('w-9');
+    expect(title().querySelector<HTMLElement>('span[aria-hidden]')!).toHaveClass('float-right', 'w-9');
   });
 });

@@ -231,7 +231,7 @@ describe("a page's loading header", () => {
     ['/approve', 'Approve'],
     ['/deny', 'Deny'],
     ['/poll/0123456789abcdef', 'Game night'],
-    ['/plays', 'Plays'],
+    ['/plays', 'History'],
     ['/stats', 'Play stats'],
     ['/shelf', 'The dusty shelf'],
   ])('%s shows the header of %s while its code loads', async (path, title) => {

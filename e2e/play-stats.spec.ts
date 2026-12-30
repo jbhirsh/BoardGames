@@ -71,28 +71,22 @@ test('the log leads to its stats, and they to the dusty shelf, where a tap blows
   await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('Played in the last month');
 });
 
-test('the first few plays show as they are, with what opens next', async ({ page }) => {
+test('the first few plays already show the podium, with what opens next', async ({ page }) => {
   await asOwner(page, PLAYS.slice(0, 2));
   await page.goto('/stats');
-  await expect(page.getByRole('heading', { name: /^Two plays in/ })).toBeVisible();
-  await expect(page.getByText('3 more plays to go')).toBeVisible();
-  await expect(page.getByText('8 more plays to go')).toBeVisible();
-  await page.getByRole('button', { name: 'Log a play' }).click();
-  await expect(page.getByRole('dialog', { name: 'Log a play' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Most played' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Who wins' })).toBeVisible();
   // Back goes to the log.
-  await page.getByRole('button', { name: 'Close Log a play' }).click();
-  await page.getByRole('link', { name: '← Plays' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Plays' })).toBeVisible();
+  await page.getByRole('link', { name: '← History' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
 });
 
-for (const path of ['/stats', '/shelf']) {
-  test(`${path} is the not-found page for a visitor, and asks for no plays`, async ({ page }) => {
-    const asked: string[] = [];
-    page.on('request', (request) => {
-      if (request.url().endsWith('/api/graphql') && request.postData()?.includes('"Plays"')) asked.push('Plays');
-    });
-    await page.goto(path);
-    await expect(page.getByRole('heading', { name: 'This box is empty' })).toBeVisible();
-    expect(asked).toEqual([]);
+test('the dusty shelf is the not-found page for a visitor, and asks for no plays', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/graphql') && request.postData()?.includes('"Plays"')) asked.push('Plays');
   });
-}
+  await page.goto('/shelf');
+  await expect(page.getByRole('heading', { name: 'This box is empty' })).toBeVisible();
+  expect(asked).toEqual([]);
+});

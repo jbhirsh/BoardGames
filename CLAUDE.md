@@ -101,9 +101,12 @@ the module.
   - Don't leave out a table that references `games`. Every Remove of a game with a row there would
     fail on the foreign key.
   - A table keyed by one of those rows goes too, before it (`play_players`, by `plays`).
-- **The play log is the owner's alone** (#627, `api/_resolvers/plays.ts`).
-  - Its operations all call `requireAdmin`, the reads included. These show only for her:
-    - its pages: `/plays`, `/stats` and `/shelf`;
+- **Anyone reads the play log, and only the owner changes it** (#627, `api/_resolvers/plays.ts`).
+  - History (`/plays`) and Play stats (`/stats`) show to everyone, players' names included, by the
+    owner's decision. A visitor's `plays` answer has no chapter, house rules or save times
+    (`publicPlays`). Both pages ask search engines to skip them.
+  - Every other operation calls `requireAdmin`. These show only for her:
+    - `/shelf`, and logging, editing and deleting a play;
     - the Campaign tab of Hogwarts Battle's Rule Helper, whose attempts are plays with a `chapter`.
       `/campaign/hogwarts-battle` opens it;
     - a pop-up's line;

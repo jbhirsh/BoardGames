@@ -7,7 +7,6 @@ import { countOf, playsCount } from '../utils/playLog';
 import { gamesPlayed, missing, playsIn, rangeWords, shelfGames, type StatsRange } from '../utils/playStats';
 import { localDay } from '../utils/playQueue';
 import LogPlayFlow from './LogPlayFlow';
-import NotFoundPage from './NotFoundPage';
 import Notice from './Notice';
 import RouteFallback from './RouteFallback';
 import WideSwitch from './WideSwitch';
@@ -26,28 +25,26 @@ const RANGES = [
 ] as const;
 
 /**
- * The owner's play stats, /stats, over a month, a year or the whole log. Every view shows from the
- * first play. Others get not-found.
+ * Play stats, /stats, over a month, a year or the whole log. Every view shows from the first play. Anyone
+ * reads it; the owner alone can log a play from it and go on to the dusty shelf.
  */
 export default function PlayStatsPage() {
   const { admin, loaded } = useAuth();
   const { collection, comingSoon, collectionStatus, reload } = useGames();
-  const { plays, answered, error, retry } = usePlays(admin);
+  const { plays, answered, error, retry } = usePlays(loaded);
   const [range, setRange] = useState<StatsRange>('all');
   const [logging, setLogging] = useState(false);
   const [today] = useState(() => localDay(new Date()));
   const known = useMemo(() => [...collection, ...comingSoon], [collection, comingSoon]);
 
   if (!loaded) return <RouteFallback title="Play stats" desc="" art={false} />;
-  if (!admin) return <NotFoundPage />;
 
   const counted = playsIn(plays, range, today);
   const games = gamesPlayed(counted, known);
   const first = plays.at(-1)?.playedOn;
-  const log = () => setLogging(true);
-  const summary = first
-    ? `${playsCount(counted.length)} of ${countOf(games.length, 'game')} ${rangeWords(range, first, today)}. Only you see this.`
-    : 'Only you see this.';
+  const log = admin ? () => setLogging(true) : undefined;
+  const summary =
+    first && `${playsCount(counted.length)} of ${countOf(games.length, 'game')} ${rangeWords(range, first, today)}.`;
 
   return (
     <>
@@ -65,7 +62,7 @@ export default function PlayStatsPage() {
       )}
       {answered && collectionStatus === 'loaded' && (
         <>
-          <p className="mt-1 mb-4 text-[14px] text-text2">{summary}</p>
+          {summary && <p className="mt-1 mb-4 text-[14px] text-text2">{summary}</p>}
           {first && (
             <div className="mb-4 sm:max-w-100">
               <WideSwitch items={RANGES} value={range} onChange={setRange} label="Which plays to count" />
@@ -78,7 +75,7 @@ export default function PlayStatsPage() {
                 <p className="text-[16px] font-semibold text-dark">
                   No plays {range === 'month' ? 'this month' : 'this year'} yet
                 </p>
-                <LogPlayButton onLog={log} />
+                {log && <LogPlayButton onLog={log} />}
               </section>
             )}
             {counted.length > 0 && (
@@ -88,7 +85,7 @@ export default function PlayStatsPage() {
             <Podium key={`podium-${range}`} games={games} />
             {counted.length > 0 && <WonTogether games={games} />}
             {plays.length > 0 && (
-              <MissingTable games={missing(shelfGames(collection, plays, today), today)} today={today} />
+              <MissingTable games={missing(shelfGames(collection, plays, today), today)} today={today} shelf={admin} />
             )}
           </div>
         </>

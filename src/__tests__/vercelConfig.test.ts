@@ -48,11 +48,11 @@ describe('vercel.json referrers', () => {
     for (const path of ['/', '/sign-in', '/rules/catan', '/approved', '/polls']) expect(path).not.toMatch(source);
   });
 
-  it('asks search engines not to index a poll, whose address is its capability', () => {
+  it('asks search engines not to index a poll, whose address is its capability, or the pages that name players', () => {
     const rule = config.headers?.find((r) => r.headers.some((h) => h.key === 'X-Robots-Tag'));
     expect(rule?.headers).toEqual([{ key: 'X-Robots-Tag', value: 'noindex' }]);
     const source = new RegExp(`^${rule?.source ?? '$^'}$`);
-    expect('/poll/0123456789abcdef').toMatch(source);
+    for (const path of ['/poll/0123456789abcdef', '/plays', '/stats']) expect(path).toMatch(source);
     for (const path of ['/', '/approve', '/rules/catan']) expect(path).not.toMatch(source);
   });
 });

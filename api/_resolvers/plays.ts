@@ -1,5 +1,5 @@
-// The owner's play log (#627), owner only, reads included, JSON. Names are friends', so
-// none goes in the games answer or errors, only GraphQL variables. Deleted plays aren't
+// The play log (#627), JSON. Anyone reads it, players' names included, by the owner's choice; only
+// the owner changes it. No name goes in the games answer or errors, only GraphQL variables. Deleted plays aren't
 // remembered, so the queue drops unsent saves on Undo. The page also drops a queued
 // play refused NO_GAME or NOT_IN_COLLECTION, as it can never save.
 
@@ -167,6 +167,13 @@ export async function listPlays(deps: PlaysDeps, gameId?: string | null): Promis
   const db = await deps.db();
   return answers(...(await db.batch(playReads(db, gameId == null ? undefined : eq(plays.gameId, gameId)))));
 }
+
+/**
+ * The log as a visitor gets it: what its pages show, so no campaign game or house rules. A count stands
+ * for each save time, keeping the order.
+ */
+export const publicPlays = (list: PlayAnswer[]): PlayAnswer[] =>
+  list.map((play, i) => ({ ...play, createdAt: list.length - i, chapter: '', houseRules: [] }));
 
 /** When the game's campaign was last started over, or null if never. */
 export async function campaignStart(deps: PlaysDeps, gameId: string): Promise<number | null> {

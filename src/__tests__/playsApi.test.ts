@@ -402,9 +402,33 @@ describe('editPlay and deletePlay', () => {
   });
 });
 
-describe('every play operation', () => {
+describe('a visitor reading the log', () => {
+  it('sees who played and won, and not what the page never shows them', async () => {
+    await shelf();
+    await owner(LOG, { play: play({ chapter: 'game-4', houseRules: ['Split by cost'] }) });
+    await owner(LOG, { play: play({ id: ID_2 }) });
+    const res = await api.run(LIST);
+    expect(res.errors).toEqual([]);
+    const [newer, older] = (res.data as { plays: Record<string, unknown>[] }).plays;
+    // The same order, but not when each was saved, the campaign game or the house rules.
+    expect([newer.createdAt, older.createdAt]).toEqual([2, 1]);
+    expect(older).toMatchObject({ chapter: '', houseRules: [] });
+    expect(older.players).toEqual(((await owner(LIST)).data as { plays: { players: unknown }[] }).plays[1].players);
+  });
+
+  it('is sent only as JSON', async () => {
+    await shelf();
+    await owner(LOG, { play: play() });
+    const res = await api.fetch(`/api/graphql?${new URLSearchParams({ query: LIST })}`, {
+      headers: { 'x-graphql-yoga-csrf': '1' },
+    });
+    expect(res.status).toBe(403);
+    expect(await res.text()).not.toContain('Sam');
+  });
+});
+
+describe('every play operation that changes the log', () => {
   it.each([
-    ['plays', LIST, {}],
     ['logPlay', LOG, { play: play() }],
     ['editPlay', EDIT, { play: { id: ID, playedOn: '2026-12-18', players } }],
     ['deletePlay', DELETE, { id: ID }],

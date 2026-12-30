@@ -34,7 +34,9 @@ function yearOfPlays() {
 /** The owner's play stats (/stats), once the plays are in. */
 async function ownerStats(page: Page, plays: ReturnType<typeof loggedPlays>): Promise<void> {
   await ownerLog(page, plays, '/stats', 'Play stats');
-  await expect(page.getByText(/Only you see this\.$/)).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: /^(Most played|No plays|No plays yet|Who wins)$/ }).first(),
+  ).toBeVisible();
 }
 
 /** The owner's dusty shelf (/shelf), once its boxes stand on it. */
