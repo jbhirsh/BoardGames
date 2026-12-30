@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { FilterProvider } from '../context/FilterContext';
@@ -53,11 +53,10 @@ describe('SearchChips', () => {
 });
 
 describe('PlayersInput with a count named in the search', () => {
-  it('shows the count, takes no typing, and leaves its pad shut', () => {
-    const onOpen = vi.fn();
+  it('shows the count and takes no typing', () => {
     wrap(
       <>
-        <PlayersInput className="x" onOpen={onOpen} />
+        <PlayersInput className="x" />
         <PlayersProbe />
       </>,
       '/?q=4%20players',
@@ -67,7 +66,6 @@ describe('PlayersInput with a count named in the search', () => {
     expect(input.value).toBe('4');
     fireEvent.focus(input);
     fireEvent.click(input);
-    expect(onOpen).not.toHaveBeenCalled();
     fireEvent.change(input, { target: { value: '9' } });
     expect(screen.getByLabelText('stored players')).toHaveTextContent('0');
     expect(input.value).toBe('4');
@@ -75,28 +73,18 @@ describe('PlayersInput with a count named in the search', () => {
 });
 
 describe('PlayersInput with no count in the search', () => {
-  it('is typed in, and opens its pad on focus and on a click', () => {
-    const onOpen = vi.fn();
+  it('is typed in', () => {
     wrap(
       <>
-        <PlayersInput className="x" onOpen={onOpen} />
+        <PlayersInput className="x" />
         <PlayersProbe />
       </>,
       '/?q=party',
     );
     const input = screen.getByLabelText('Number of players') as HTMLInputElement;
     expect(input).not.toHaveAttribute('readonly');
-    fireEvent.focus(input);
-    expect(onOpen).toHaveBeenCalledTimes(1);
-    fireEvent.click(input);
-    expect(onOpen).toHaveBeenCalledTimes(2);
     fireEvent.change(input, { target: { value: '3' } });
     expect(screen.getByLabelText('stored players')).toHaveTextContent('3');
-  });
-
-  it('takes a click without a pad to open', () => {
-    wrap(<PlayersInput className="x" />, '/');
-    expect(() => fireEvent.click(screen.getByLabelText('Number of players'))).not.toThrow();
   });
 });
 

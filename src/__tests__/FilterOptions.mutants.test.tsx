@@ -7,12 +7,11 @@ import { PlayersInput } from '../components/FilterBar/FilterOptions';
 afterEach(cleanup);
 
 describe('PlayersInput', () => {
-  it('selects what is in the field when it gets focus, and opens its pad', () => {
-    const onOpen = vi.fn();
+  it('selects what is in the field when it gets focus', () => {
     render(
       <MemoryRouter initialEntries={['/?players=4']}>
         <FilterProvider>
-          <PlayersInput className="x" onOpen={onOpen} />
+          <PlayersInput className="x" />
         </FilterProvider>
       </MemoryRouter>,
     );
@@ -20,6 +19,5 @@ describe('PlayersInput', () => {
     const select = vi.spyOn(input, 'select');
     fireEvent.focus(input);
     expect(select).toHaveBeenCalledTimes(1);
-    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 });

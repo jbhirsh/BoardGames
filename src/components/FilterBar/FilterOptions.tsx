@@ -58,9 +58,8 @@ export function SortOptions({ onPicked }: PickProps) {
   );
 }
 
-/** A blue "Any" until a number is typed or picked on the pad. */
-export function PlayersInput({ className, id, onOpen }: { className: string; id?: string; onOpen?: () => void }) {
-  // With our desktop pad, hide the system keypad; phones leave it to iOS.
+/** A blue "Any" until a number is typed. */
+export function PlayersInput({ className, id }: { className: string; id?: string }) {
   const { state, dispatch } = useFilter();
   // A player count typed in the search stands in for the pill's while it is there.
   const named = parseSearch(state.search).players;
@@ -70,17 +69,13 @@ export function PlayersInput({ className, id, onOpen }: { className: string; id?
       id={id}
       readOnly={named > 0}
       type="text"
-      inputMode={onOpen ? 'none' : 'numeric'}
-      pattern={onOpen ? undefined : '[0-9]*'}
+      inputMode="numeric"
+      pattern="[0-9]*"
       aria-label="Number of players"
       placeholder="Any"
       className={className}
       value={n === 0 ? '' : String(n)}
-      onFocus={(e) => {
-        e.currentTarget.select();
-        if (named === 0) onOpen?.();
-      }}
-      onClick={named === 0 ? onOpen : undefined}
+      onFocus={(e) => e.currentTarget.select()}
       onChange={(e) => {
         if (named > 0) return;
         const digits = e.target.value.replace(/\D/g, '');
@@ -100,7 +95,7 @@ export function PlayersBox() {
     >
       <PlayersInput
         id={id}
-        className="h-7 w-20 bg-transparent p-0 text-center text-[16px] font-semibold text-blue outline-none placeholder:text-[14px] placeholder:font-semibold placeholder:text-blue"
+        className="h-7 w-20 bg-transparent p-0 text-center text-[16px] font-semibold text-blue outline-none placeholder:text-[14px] placeholder:font-semibold placeholder:text-blue focus:placeholder:text-transparent"
       />
     </label>
   );

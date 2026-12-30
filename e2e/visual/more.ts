@@ -208,7 +208,7 @@ export const MORE: Scenario[] = [
     },
   },
   {
-    // The phone has no number pad of ours (iOS's), so its shot is Filters with Players focused.
+    // The field with nothing typed yet, focused: on a phone it is in Filters.
     name: 'players-pad',
     open: async (page) => {
       await page.goto('/');
@@ -221,7 +221,6 @@ export const MORE: Scenario[] = [
         return;
       }
       await page.getByRole('textbox', { name: 'Number of players' }).click();
-      await expect(page.getByRole('group', { name: 'Number of players pad' })).toBeVisible();
     },
   },
   {

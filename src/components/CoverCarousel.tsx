@@ -81,6 +81,25 @@ export default function CoverCarousel({ want }: { want: boolean }) {
   // Set as a drag is let go, so the click that follows doesn't open a game.
   const dragged = useRef(false);
 
+  // Two fingers sideways on a trackpad wind the row, as a drag does. It needs its own listener.
+  // React's wheel handlers are passive, so they can't stop the page going back and forward.
+  useEffect(() => {
+    const view = viewRef.current!;
+    if (still) return;
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      const anim = trackRef.current!.getAnimations?.()[0];
+      if (!anim) return;
+      e.preventDefault();
+      const half = trackRef.current!.scrollWidth / 2;
+      const lap = Number(anim.effect!.getComputedTiming().duration);
+      const t = Number(anim.currentTime) - (e.deltaX / half) * lap;
+      anim.currentTime = ((t % lap) + lap) % lap;
+    };
+    view.addEventListener('wheel', wheel, { passive: false });
+    return () => view.removeEventListener('wheel', wheel);
+  }, [still]);
+
   const covers = useMemo(() => (want ? wantCovers(items) : ownCovers(collection)), [want, items, collection]);
   // Reduced motion: a still row of the first few, with nothing to pause.
   const shown = still ? covers.slice(0, STILL_COUNT) : covers;
@@ -315,7 +334,7 @@ export default function CoverCarousel({ want }: { want: boolean }) {
         {/* Keyed on the list, so a switch starts the new row from its first cover. */}
         <div
           ref={trackRef}
-          className={`hero-reel-track relative flex will-change-transform group-focus-within/view:[animation-play-state:paused] can-hover:has-[li:hover]:[animation-play-state:paused] ${still ? 'w-auto' : 'w-max animate-hero-reel'} ${paused || idle || held ? '[animation-play-state:paused]' : ''}`}
+          className={`hero-reel-track relative flex will-change-transform group-focus-within/view:[animation-play-state:paused] can-hover:has-[li:hover]:[animation-play-state:paused] [body:has([aria-modal=true])_&]:[animation-play-state:paused] ${still ? 'w-auto' : 'w-max animate-hero-reel'} ${paused || idle || held ? '[animation-play-state:paused]' : ''}`}
           key={want ? 'want' : 'own'}
         >
           {list(false)}

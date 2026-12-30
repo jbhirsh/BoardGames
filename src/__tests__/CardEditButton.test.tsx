@@ -70,7 +70,7 @@ describe('CardEditButton', () => {
   it('is a light pencil on a dark circle, so it shows on any art', () => {
     renderButton(true);
     const pencil = screen.getByRole('button', { name: 'Edit Root' });
-    expect(pencil).toHaveClass('bg-black/80', 'text-on-fill', 'size-6');
+    expect(pencil).toHaveClass('bg-black/80', 'text-white', 'size-6');
     expect(pencil).not.toHaveClass('size-7');
   });
 
@@ -84,7 +84,7 @@ describe('CardEditButton', () => {
   it('is bigger on the pop-up, over the corner of its bigger art', () => {
     renderButton(true, vi.fn(), true);
     const pencil = screen.getByRole('button', { name: 'Edit Root' });
-    expect(pencil).toHaveClass('size-7', '-top-2.5', '-right-2.5', 'bg-black/80', 'text-on-fill');
+    expect(pencil).toHaveClass('size-7', '-top-2.5', '-right-2.5', 'bg-black/80', 'text-white');
     expect(pencil).not.toHaveClass('size-6');
   });
 });

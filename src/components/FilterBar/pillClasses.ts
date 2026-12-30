@@ -6,7 +6,7 @@ const pillBaseClass =
   'inline-flex h-8 cursor-pointer items-center gap-2 rounded-[20px] border px-2.75 text-[14px] whitespace-nowrap select-none [transition:border-color_0.18s,color_0.18s,box-shadow_0.18s] sm:h-8.5 sm:px-3.5 sm:text-[14px]';
 const pillOnClass = 'border-blue-tint/40 bg-blue-bg font-medium text-blue';
 const pillOpenClass = 'border-blue bg-surface font-normal text-dark';
-const pillOffClass = 'border-border2 bg-surface font-normal text-text2 hover:border-border-hover hover:text-text';
+const pillOffClass = 'border-field bg-surface font-normal text-text2 hover:border-field hover:text-text';
 const ringClass = 'shadow-[0_0_0_3px_var(--color-blue-bg2)]';
 const shadowClass = 'shadow-(--shadow-sm)';
 
