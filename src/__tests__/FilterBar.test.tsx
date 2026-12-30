@@ -213,7 +213,7 @@ describe('Dropdown', () => {
     renderFilterBar();
     fireEvent.click(getDDButton('Time'));
     expect(screen.getByText('Up to 15 min')).toBeInTheDocument();
-    fireEvent.mouseDown(document.body);
+    fireEvent.pointerDown(document.body);
     expect(screen.queryByText('Up to 15 min')).not.toBeInTheDocument();
   });
 
