@@ -111,9 +111,12 @@ export default function KeywordRow({
       frame = requestAnimationFrame(fit);
     });
     ro.observe(row);
+    // The web font can arrive after the first fit: its narrower labels may let more pills in.
+    document.fonts.addEventListener('loadingdone', fit);
     return () => {
       cancelAnimationFrame(frame);
       ro.disconnect();
+      document.fonts.removeEventListener('loadingdone', fit);
     };
   }, [ordered, grid]);
 
@@ -158,7 +161,7 @@ export default function KeywordRow({
   // The title overlay opens a sheet, so "+N" sits above, keeping taps. The bubble sits beside its button (pills are
   // buttons); hover keeps it open.
   const moreWrap = `${grid ? `w-full ${moreFull ? 'col-span-2' : ''}` : 'shrink-0'} group/more relative z-10 inline-flex`;
-  const morePill = `${grid ? 'w-full justify-center' : ''} relative inline-flex cursor-pointer items-center before:absolute before:content-[''] max-sm:before:-inset-x-2.5 max-sm:before:-inset-y-[13px] ${tiny ? 'h-6 rounded-md border px-1.75' : pillShapeClass} border-tag-border bg-transparent text-[12px] text-text2 [transition:background_0.15s,color_0.15s,border-color_0.15s] can-hover:group-hover/more:border-blue-tint/30 can-hover:group-hover/more:bg-blue-bg can-hover:group-hover/more:text-blue`;
+  const morePill = `${grid ? 'w-full justify-center' : ''} relative inline-flex cursor-pointer items-center before:absolute before:content-[''] max-sm:before:-inset-x-2.5 max-sm:before:-inset-y-[13px] ${tiny ? 'h-6 rounded-md border px-1.75 sm:text-[14px]' : pillShapeClass} border-tag-border bg-transparent text-[12px] text-text2 [transition:background_0.15s,color_0.15s,border-color_0.15s] can-hover:group-hover/more:border-blue-tint/30 can-hover:group-hover/more:bg-blue-bg can-hover:group-hover/more:text-blue`;
 
   return (
     <div

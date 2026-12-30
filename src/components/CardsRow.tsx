@@ -20,14 +20,15 @@ import {
 import StatusLine from './StatusLine';
 import RowNotices from './RowNotices';
 import ReviewCardsSheet from './ReviewCardsSheet';
+import { useConfirm } from './ConfirmSheet';
 import { tapTargetClass } from './sharedClasses';
 
 /**
- * The edit sheet's Setup and score row (#517): the cards' state. Generate drafts them on tap only. States:
+ * The edit sheet's Setup and score row (#517): the cards' state, read once on open. A tap drafts or reviews:
  *   - no cards: Generate;
- *   - any card: Review, with the cards' state;
+ *   - a part not approved: Regenerate, which keeps approved parts and asks before replacing a draft;
+ *   - every part approved: no pill; the row still opens the review;
  *   - needs custom calculator: a warning; the review offers a GitHub issue (no token).
- * Read once on open.
  */
 export default function CardsRow({
   target,
@@ -78,6 +79,7 @@ export default function CardsRow({
   };
 
   const { reload } = useGames();
+  const { ask, dialog } = useConfirm();
   const parts = cards ?? [];
   const state = rowState(parts);
   // Parts with no card, for the status line. The review drafts those and redrafts drafts. Discard an approved
@@ -98,6 +100,10 @@ export default function CardsRow({
     [icon, status] = [statusAlert, `${parts.length - 1} of ${CARD_KINDS.length} approved`];
   else if (state === 'approved') [icon, status] = [statusCheck, 'Approved'];
   const stateLine = <StatusLine icon={icon}>{status}</StatusLine>;
+  // Like the other rows: Generate while there is nothing, Regenerate after. Approved parts are never redrafted.
+  let verb: 'Generate' | 'Regenerate' | null = null;
+  if (parts.length === 0) verb = 'Generate';
+  else if (state !== 'approved' || missing.length > 0) verb = 'Regenerate';
   const opens = cards !== null && !generating;
 
   return (
@@ -129,27 +135,32 @@ export default function CardsRow({
           >
             {bigSpinner}
           </button>
-        ) : parts.length === 0 ? (
-          <button
-            type="button"
-            className={pillClass}
-            aria-label="Generate setup and score"
-            onClick={(e) => {
-              e.stopPropagation();
-              void run();
-            }}
-          >
-            {sparkle}
-            Generate
-          </button>
         ) : (
-          // The row's own tap opens the review (the pill only names it).
-          <button type="button" className={pillClass}>
-            Review
-          </button>
+          verb && (
+            <button
+              type="button"
+              className={pillClass}
+              aria-label={`${verb} setup and score`}
+              onClick={(e) => {
+                e.stopPropagation();
+                // A draft may hold the owner's own edits, and drafting again replaces it.
+                if (!parts.some((c) => c.status === 'draft')) return void run();
+                ask({
+                  title: 'Regenerate the drafts?',
+                  body: 'Drafts are replaced with new ones drafted from the rulebook.',
+                  yes: 'Regenerate',
+                  run: () => void run(),
+                });
+              }}
+            >
+              {sparkle}
+              {verb}
+            </button>
+          )
         )}
       </div>
       <RowNotices note={note} error={error} />
+      {dialog}
       {reviewing && (
         <ReviewCardsSheet
           gameId={target.id}

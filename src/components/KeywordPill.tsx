@@ -26,7 +26,7 @@ export default function KeywordPill({ keyword, active, onClick, small = false, s
   const interactive = typeof onClick === 'function';
   return (
     <span
-      className={`${tiny ? (interactive ? `${tinyClass} cursor-pointer` : tinyClass) : interactive ? pillBaseClass : pillLabelClass} ${stacked ? 'my-0 flex-col gap-0 rounded-lg px-1 pt-[4.5px] pb-[3.5px] leading-tight' : ''} ${small ? 'my-0.5 mr-0.5 text-[12px]' : 'text-[12px]'} ${active ? 'lit border-blue-tint/35 bg-blue-bg font-medium text-blue' : `border-tag-border bg-transparent text-text2${interactive ? ' can-hover:hover:border-blue-tint/25 can-hover:hover:bg-blue-bg can-hover:hover:text-blue' : ''}`}`}
+      className={`${tiny ? (interactive ? `${tinyClass} cursor-pointer` : tinyClass) : interactive ? pillBaseClass : pillLabelClass} ${stacked ? 'my-0 flex-col gap-0 rounded-lg px-1 pt-[4.5px] pb-[3.5px] leading-tight' : ''} ${small ? 'my-0.5 mr-0.5 text-[12px]' : tiny ? 'text-[12px] sm:text-[14px]' : 'text-[12px]'} ${active ? 'lit border-blue-tint/35 bg-blue-bg font-medium text-blue' : `border-tag-border bg-transparent text-text2${interactive ? ' can-hover:hover:border-blue-tint/25 can-hover:hover:bg-blue-bg can-hover:hover:text-blue' : ''}`}`}
       onClick={
         interactive
           ? (e) => {

@@ -238,6 +238,20 @@ describe('KeywordRow fitting', () => {
     expect(observers.every((o) => o.disconnect.mock.calls.length > 0)).toBe(true);
   });
 
+  it('fits again when the fonts finish loading, though the row kept its size, and stops listening when it goes', () => {
+    const add = vi.spyOn(document.fonts, 'addEventListener');
+    const remove = vi.spyOn(document.fonts, 'removeEventListener');
+    stub({ client: 128, widths: { 'quick-play': 60, 'card-game': 80, cooperative: 100 } });
+    const { unmount } = row();
+    expect(pills()).toHaveLength(1);
+    const refit = add.mock.calls.find(([type]) => type === 'loadingdone')![1] as () => void;
+    layout.widths = WIDTHS;
+    act(() => refit());
+    expect(pills()).toHaveLength(3);
+    unmount();
+    expect(remove).toHaveBeenCalledWith('loadingdone', refit);
+  });
+
   it('keeps one refit waiting at a time, and drops it when it goes', () => {
     stub({ client: 128 });
     let id = 0;
