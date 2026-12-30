@@ -5,6 +5,7 @@ import { useItemFilter } from '../context/useFilter';
 import { namesGame, shownKind } from '../utils/subgames';
 import { PAGE_HUE, shiftHue } from '../utils/tint';
 import { useVersionPager } from '../hooks/useVersionPager';
+import { gameAnchor } from '../utils/heroCovers';
 import { FROM_LIST } from '../utils/fromList';
 import { hasPlayPage, rulebookPath, rulesPathFor } from '../utils/rulebooks';
 import { lazy, useState } from 'react';
@@ -58,6 +59,7 @@ export default function GamePopup({ game, shown, onClose }: Props) {
     <>
       <CardPopup
         id={`pop-${game.slug}`}
+        anchor={gameAnchor(game.slug)}
         name={name}
         img={art}
         imgEdge={art === game.img ? pageEdge : (cur!.imgEdge ?? deckIconEdge(cur!.slug))}

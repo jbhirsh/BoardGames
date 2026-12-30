@@ -196,7 +196,7 @@ describe('WishLine', () => {
     expect(onVote).toHaveBeenCalledWith(WISHLIST[0].id);
     expect(onToggle).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: `More about ${WISHLIST[0].name}` }));
-    expect(onToggle).toHaveBeenCalledWith(WISHLIST[0].id);
+    expect(onToggle).toHaveBeenCalledWith(WISHLIST[0].id, `wish-${WISHLIST[0].id}`);
   });
 });
 
@@ -208,6 +208,8 @@ describe('WishlistPhoneListView', () => {
     const groups = groupItems(FEW_WISHES, WISHLIST_TYPE_ORDER, (w) => w.type)
       .slice(0, 2)
       .map((g) => ({ ...g, items: g.items.slice(0, 2) }));
+    // Two groups under one key would make React warn.
+    const warned = vi.spyOn(console, 'error');
     renderWithFilter(
       <WishlistPhoneListView
         groups={groups}
@@ -227,6 +229,7 @@ describe('WishlistPhoneListView', () => {
     expect(buttonIn(document, `More about ${a.name}`)).toHaveAttribute('aria-expanded', 'false');
     press(document, `More about ${b.name}`);
     expect(buttonIn(document, `More about ${b.name}`)).toBeInTheDocument();
+    expect(warned).not.toHaveBeenCalled();
   });
 
   it('shows each entry its own votes, and none as no votes', () => {

@@ -7,6 +7,7 @@ import KeywordRow from './KeywordRow';
 import LineMeta from './LineMeta';
 import PhoneLine from './PhoneLine';
 import PollVote from './PollVote';
+import { withCover } from './growPopup';
 import { fromGame } from '../utils/editTarget';
 import { gameAnchor } from '../utils/heroCovers';
 
@@ -47,9 +48,9 @@ export default function PollGameRow({
       }
       action={<PollVote name={entry.name} voters={voters} ticked={ticked} onTick={onTick} />}
       isOpen={open}
-      onToggle={() => game && setOpen((o) => !o)}
+      onToggle={() => game && withCover(() => setOpen((o) => !o), gameAnchor(entry.key))}
     >
-      {open && game && <GamePopup game={game} onClose={() => setOpen(false)} />}
+      {open && game && <GamePopup game={game} onClose={() => withCover(() => setOpen(false))} />}
     </PhoneLine>
   );
 }

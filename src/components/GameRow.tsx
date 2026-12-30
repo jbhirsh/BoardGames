@@ -20,7 +20,7 @@ interface Props {
    * Given the name, so one callback serves every row, keeping memoized rows
    * still.
    */
-  onToggle: (name: string) => void;
+  onToggle: (name: string, anchor: string) => void;
 }
 
 /**
@@ -30,7 +30,7 @@ interface Props {
 export default memo(GameRow);
 
 function GameRow({ game, isOpen, onToggle: toggleRow }: Props) {
-  const onToggle = () => toggleRow(game.name);
+  const onToggle = () => toggleRow(game.name, gameAnchor(game.slug));
   const pager = useVersionPager(game);
   const { shown, cur } = pager;
   return (

@@ -1264,3 +1264,33 @@
     animation-duration: 0.16s;
   }
 }
+/* A pop-up growing out of its cover (growPopup, #862). <html>'s `data-cover` is `open` or `shut`.
+   growPopup moves the pop-up (`.sheet`) and its row (`.lift`), so neither has a move of its own. */
+:root[data-cover] {
+  &::view-transition {
+    pointer-events: none;
+  }
+  &::view-transition-old(root),
+  &::view-transition-new(root) {
+    animation-duration: 0.3s;
+    animation-timing-function: ease-out;
+  }
+  &::view-transition-group(.sheet) {
+    z-index: 1;
+    transform-origin: 0 0;
+  }
+  &::view-transition-group(.lift) {
+    z-index: 2;
+    animation: none;
+  }
+  &::view-transition-old(.sheet),
+  &::view-transition-new(.sheet),
+  &::view-transition-old(.lift),
+  &::view-transition-new(.lift) {
+    animation: none;
+    transform-origin: 0 0;
+  }
+}
+:root[data-cover="shut"]::view-transition-group(.sheet) {
+  background: var(--color-surface);
+}

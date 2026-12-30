@@ -55,7 +55,18 @@ afterEach(() => {
 });
 
 const popup = (props: Partial<React.ComponentProps<typeof CardPopup>> = {}) =>
-  render(<CardPopup id="p" name="Azul" players="2–4" short="Tiles." kw={[]} onClose={() => {}} {...props} />);
+  render(
+    <CardPopup
+      id="p"
+      anchor="game-azul"
+      name="Azul"
+      players="2–4"
+      short="Tiles."
+      kw={[]}
+      onClose={() => {}}
+      {...props}
+    />,
+  );
 const bar = () => document.querySelector<HTMLElement>('.pointer-events-none.absolute.top-5')!;
 const thumb = () => bar().firstElementChild as HTMLElement;
 const scroller = () => document.querySelector<HTMLElement>('[data-sheet-scroll]')!;

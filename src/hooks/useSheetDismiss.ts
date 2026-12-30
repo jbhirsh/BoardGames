@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { canGlide } from '../components/glide';
 import { useModalSheet } from './useModalSheet';
 
 /** A release past this many px, or a quick flick past 30, closes the sheet. */
@@ -20,8 +21,13 @@ const sendAway = (el: HTMLElement, ease: 'ease-in' | 'ease-out') => {
   fadeBackdrop(el);
 };
 
+/** The sheet's backdrop: beside it, or beside the layer that holds it (CardPopup). */
+const backdropOf = (el: HTMLElement) =>
+  (el.previousElementSibling ?? el.parentElement?.previousElementSibling?.firstElementChild) as
+    HTMLElement | null | undefined;
+
 const fadeBackdrop = (el: HTMLElement) => {
-  const backdrop = el.previousElementSibling as HTMLElement | null;
+  const backdrop = backdropOf(el);
   if (!backdrop) return;
   backdrop.style.transition = 'opacity .2s ease-out';
   backdrop.style.opacity = '0';
@@ -32,7 +38,7 @@ const bringBack = (el: HTMLElement) => {
   el.style.transition = 'transform .2s ease-out, opacity .2s ease-out';
   el.style.transform = '';
   el.style.opacity = '';
-  const backdrop = el.previousElementSibling as HTMLElement | null;
+  const backdrop = backdropOf(el);
   if (backdrop) backdrop.style.opacity = '';
 };
 
@@ -44,10 +50,10 @@ const NOT_A_GRAB =
   'a,button,input,textarea,select,label,summary,[role=button],[role=radio],[role=checkbox],[contenteditable]';
 
 /**
- * Manual dismissal for CardPopup and SheetFrame: a swipe animates, then calls `onClose`. So do taps and Escape,
- * unless `animated: false`. A `false` from `onClose` keeps the sheet.
+ * Manual dismissal for CardPopup and SheetFrame: taps, Escape and swipes animate, then call
+ * `onClose`. A `false` keeps the sheet. `grows: true` leaves the move to a view transition.
  */
-export function useSheetDismiss(onClose: SheetClose, { animated = true, drag: draggable = true } = {}) {
+export function useSheetDismiss(onClose: SheetClose, { animated = true, drag: draggable = true, grows = false } = {}) {
   // `drag: false` turns swiping off. The scroller takes `scrollRef` and `data-sheet-scroll`, the handle
   // `data-sheet-grab`.
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -70,18 +76,22 @@ export function useSheetDismiss(onClose: SheetClose, { animated = true, drag: dr
   }, []);
   const leave = useCallback(
     (el: HTMLElement, ease: 'ease-in' | 'ease-out') => {
+      if (grows && canGlide()) {
+        closeRef.current();
+        return;
+      }
       leaving.current = true;
       sendAway(el, ease);
       guard.current = setTimeout(() => finish(el), LEAVE_GUARD);
     },
-    [finish],
+    [finish, grows],
   );
   // Fade the blurred backdrop before unmounting; removing it in one frame looked like a Safari
   // reload.
   const animClose = () => {
     const el = panelRef.current;
     if (leaving.current || !el) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || (grows && canGlide())) {
       onClose();
       return;
     }

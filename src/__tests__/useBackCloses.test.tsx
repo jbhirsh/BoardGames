@@ -17,7 +17,15 @@ function Page() {
         Open
       </button>
       {popup && (
-        <CardPopup id="p" name="Root" players="2–4" kw={[]} short="Woods." onClose={() => setPopup(false)}>
+        <CardPopup
+          id="p"
+          anchor="game-root"
+          name="Root"
+          players="2–4"
+          kw={[]}
+          short="Woods."
+          onClose={() => setPopup(false)}
+        >
           <button type="button" onClick={() => setSheet(true)}>
             More
           </button>

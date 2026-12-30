@@ -25,7 +25,7 @@ interface Props {
   onVote: (id: string) => void;
   disabled?: boolean;
   isOpen: boolean;
-  onToggle: (id: string) => void;
+  onToggle: (id: string, anchor: string) => void;
 }
 
 /**
@@ -45,7 +45,7 @@ function WishlistRow({
 }: Props) {
   const { pager, item, voteCount, voted } = useWishEntry(head, headVotes, headVoted, family);
   const owned = useOwnedGames().some((g) => g.name === needsBase(item));
-  const onToggle = () => toggleRow(head.id);
+  const onToggle = () => toggleRow(head.id, wishAnchor(head.id));
   return (
     <>
       <tr

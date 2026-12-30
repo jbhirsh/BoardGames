@@ -24,7 +24,7 @@ interface Props {
   onVote: (id: string) => void;
   disabled?: boolean;
   isOpen: boolean;
-  onToggle: (id: string) => void;
+  onToggle: (id: string, anchor: string) => void;
   headingLevel: 3 | 4;
 }
 
@@ -46,7 +46,7 @@ function WishLine({
   headingLevel,
 }: Props) {
   const { pager, item, voteCount, voted } = useWishEntry(head, headVotes, headVoted, family);
-  const close = () => onToggle(head.id);
+  const close = () => onToggle(head.id, wishAnchor(head.id));
   return (
     <PhoneLine
       id={wishAnchor(head.id)}
