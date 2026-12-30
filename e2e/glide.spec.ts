@@ -95,7 +95,7 @@ test('a computer slides arriving rows in', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => {
     // The browser's own, to call with each element as `this`.
-    const animate = Reflect.get(Element.prototype, 'animate') as Element['animate'];
+    const animate = Reflect.get(Element.prototype, 'animate');
     Element.prototype.animate = function (...args) {
       if (this.id.startsWith('game-')) Object.assign(window, { slid: true });
       return animate.apply(this, args);

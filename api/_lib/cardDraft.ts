@@ -22,15 +22,7 @@ import { normalCapitals } from './cardText.ts';
 import { isTimedOut, type DraftReply, type WriteUpSource } from './writeUp.ts';
 import { DraftRefused } from './writeUpRun.ts';
 import { writingReport } from './writingCheck.ts';
-import {
-  DRAFT_KINDS,
-  type CalculatorBody,
-  type Drafted,
-  type DraftKind,
-  type Dropped,
-  type SetupText,
-  type Source,
-} from './cardBodies.ts';
+import { DRAFT_KINDS, type Drafted, type DraftKind, type Dropped, type Source } from './cardBodies.ts';
 import { must } from '../../shared/must.ts';
 import {
   parseCards,
@@ -60,7 +52,7 @@ export { parseCards } from './cardShapes.ts';
 export { pagesOf, sourceProblem, setupText, checkSources, playerCounts } from './cardQuotes.ts';
 export { sourceFigures } from './cardCalculator.ts';
 
-export { DRAFT_KINDS, type CalculatorBody, type Drafted, type DraftKind, type Dropped, type SetupText };
+export { DRAFT_KINDS, type Drafted, type DraftKind, type Dropped };
 
 export { CARD_BOUNDS };
 

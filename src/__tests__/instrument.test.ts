@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { BrowserOptions, ErrorEvent } from '@sentry/react';
 
-const dsn = vi.hoisted(() => ({ value: 'https://key@o1.ingest.sentry.io/1' as string | undefined }));
+const dsn = vi.hoisted((): { value: string | undefined } => ({ value: 'https://key@o1.ingest.sentry.io/1' }));
 const client = vi.hoisted(() => ({ getDsn: () => dsn.value, on: vi.fn<(hook: string, callback: unknown) => void>() }));
 const sentry = vi.hoisted(() => ({
   init: vi.fn<(options: BrowserOptions) => void>(),

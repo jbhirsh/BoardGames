@@ -1,6 +1,6 @@
 // The rules page's state from its address and its game (RulesPage.tsx).
 import { useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, type Location } from 'react-router';
 import { focusTarget } from '../client/focus';
 import { useTableCount } from '../hooks/useTableCount';
 import { isDeck } from '../utils/filterGames';
@@ -15,7 +15,7 @@ export function useRulesLocation() {
   // from. A citation's state also carries its words (showCitation).
   const location = useLocation();
   const { search, key, pathname } = location;
-  const state: unknown = location.state;
+  const { state } = location as Location<unknown>;
   // A tool's page the rules were opened from (backTo) is kept across the tabs too, so Back still lands there.
   const backTo = backToPage(state);
   const arrival = cameFromList(state) ? FROM_LIST : backTo === undefined ? undefined : cameFromPage(backTo);

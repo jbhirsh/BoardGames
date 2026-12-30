@@ -81,7 +81,7 @@ describe('BackLink on a deck game', () => {
     });
     expect(router.state.historyAction).toBe('PUSH');
     expect(router.state.location.pathname).toBe('/rules/card-deck');
-    const state = router.state.location.state as unknown;
+    const { state } = router.state.location as { state: unknown };
     expect(cameFromList(state)).toBe(false);
   });
 

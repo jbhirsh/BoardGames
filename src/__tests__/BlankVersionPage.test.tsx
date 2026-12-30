@@ -7,7 +7,7 @@ import type { PagerControls } from '../hooks/useVersionPager';
 import { renderRouted } from './routed';
 
 // The header's own parts are stand-ins that keep what the page hands them.
-const seen = vi.hoisted(() => ({ item: undefined as unknown, kw: undefined as unknown }));
+const seen = vi.hoisted((): { item: unknown; kw: unknown } => ({ item: undefined, kw: undefined }));
 vi.mock('../components/DifficultyMeta', () => ({
   default: ({ item }: { item: unknown }) => {
     seen.item = item;

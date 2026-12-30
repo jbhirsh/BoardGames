@@ -1,37 +1,15 @@
-import js from '@eslint/js';
 import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import jsxA11y from 'eslint-plugin-jsx-a11y-x';
-import tseslint from 'typescript-eslint';
 import playwright from 'eslint-plugin-playwright';
 import playwrightTyped from './eslint.playwright.js';
-import eslintComments from '@eslint-community/eslint-plugin-eslint-comments';
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
-import jsdoc from 'eslint-plugin-jsdoc';
 import drizzle from 'eslint-plugin-drizzle';
 import betterTailwindcss from 'eslint-plugin-better-tailwindcss';
 import { getDefaultSelectors } from 'eslint-plugin-better-tailwindcss/defaults';
 import { defineConfig, globalIgnores } from 'eslint/config';
-
-// JSDoc is checked where written, never demanded elsewhere. A tag must name
-// a real parameter, say something, and parse. No function needs a comment,
-// and TypeScript's types stay in the signature (no-types).
-const JSDOC_OPTIONAL = {
-  'jsdoc/require-jsdoc': 'off',
-  'jsdoc/require-param': 'off',
-  'jsdoc/require-param-description': 'off',
-  'jsdoc/require-property': 'off',
-  'jsdoc/require-property-description': 'off',
-  'jsdoc/require-returns': 'off',
-  'jsdoc/require-returns-description': 'off',
-  'jsdoc/require-yields': 'off',
-  'jsdoc/require-next-type': 'off',
-  'jsdoc/require-throws-type': 'off',
-  'jsdoc/require-yields-type': 'off',
-  // Blank lines between tags are layout, not accuracy.
-  'jsdoc/tag-lines': 'off',
-};
+import shared from './eslint.shared.config.js';
 
 // Class names that style nothing. Tests, e2e specs and scripts find
 // elements by them. A few parent variants key on them
@@ -79,31 +57,38 @@ export default defineConfig([
     'playwright-report',
     'blob-report',
   ]),
+  // The rules every repo holds (ci#613), synced from jbhirsh/ci: a rule changes there.
+  ...shared,
+  {
+    // The typed rules read the app's TypeScript projects, the stricter ones first. A file is checked
+    // with the first that holds it. The Playwright files have their own (eslint.playwright.js).
+    files: ['**/*.{ts,tsx}'],
+    ignores: ['e2e/**', 'playwright.config.ts', 'scripts/gif-setup.ts', 'scripts/gif-scenarios/**/*.ts'],
+    languageOptions: {
+      parserOptions: {
+        project: [
+          './tsconfig.code.json',
+          './api/tsconfig.json',
+          './tsconfig.tools.json',
+          './tsconfig.eval.json',
+          './tsconfig.sw.json',
+          './tsconfig.e2e.json',
+          './tsconfig.app.json',
+          './tsconfig.node.json',
+        ],
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+  },
   {
     files: ['**/*.{ts,tsx}'],
     // The Playwright suite runs in Node and has its own block below. React's
     // rules would read a fixture's `use()` as a hook.
     ignores: ['e2e/**', 'playwright.config.ts'],
-    extends: [
-      js.configs.recommended,
-      tseslint.configs.recommended,
-      reactHooks.configs.flat.recommended,
-      reactRefresh.configs.vite,
-      jsxA11y.configs.recommended,
-    ],
+    extends: [reactHooks.configs.flat.recommended, reactRefresh.configs.vite, jsxA11y.configs.recommended],
     languageOptions: {
       ecmaVersion: 2020,
       globals: globals.browser,
-    },
-    plugins: {
-      '@eslint-community/eslint-comments': eslintComments,
-    },
-    rules: {
-      // Never suppress lint or type errors: ban inline control comments (eslint-disable,
-      // eslint-enable, …). The sanctioned escape hatch stays the file-scoped
-      // overrides below. Those are configuration. Type ones are already blocked by
-      // @typescript-eslint/ban-ts-comment.
-      '@eslint-community/eslint-comments/no-use': 'error',
     },
   },
   {
@@ -129,16 +114,12 @@ export default defineConfig([
   {
     // Playwright end-to-end tests (`npm run test:e2e`).
     files: ['e2e/**/*.ts', 'playwright.config.ts'],
-    extends: [js.configs.recommended, tseslint.configs.recommended, playwright.configs['flat/recommended']],
+    extends: [playwright.configs['flat/recommended']],
     languageOptions: {
       ecmaVersion: 2022,
       globals: globals.node,
     },
-    plugins: {
-      '@eslint-community/eslint-comments': eslintComments,
-    },
     rules: {
-      '@eslint-community/eslint-comments/no-use': 'error',
       // Find elements as a user does (role, label, text), never by CSS or
       // XPath. Wait on UI state, not the clock.
       'playwright/no-raw-locators': 'error',
@@ -163,8 +144,7 @@ export default defineConfig([
   {
     // Plain Node CI helpers (.github/scripts) and the data scripts
     // (scripts/). Untyped JS.
-    files: ['.github/scripts/**/*.mjs', 'scripts/**/*.mjs'],
-    extends: [js.configs.recommended],
+    files: ['.github/scripts/**/*.mjs', 'scripts/**/*.mjs', 'api/**/*.mjs'],
     languageOptions: { globals: globals.node },
   },
   {
@@ -228,17 +208,6 @@ export default defineConfig([
     rules: {
       'react-hooks/refs': 'off',
     },
-  },
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [jsdoc.configs['flat/recommended-typescript-error']],
-    rules: JSDOC_OPTIONAL,
-  },
-  {
-    // Plain JS documents its types in JSDoc, so those are checked too.
-    files: ['**/*.{js,mjs,cjs}'],
-    extends: [jsdoc.configs['flat/recommended-error']],
-    rules: JSDOC_OPTIONAL,
   },
   // Last, so it switches off every rule above that only argues with
   // Prettier's layout (npm run format); Prettier owns formatting.

@@ -7,7 +7,10 @@ import scenario from './gif-scenarios/play-log.ts';
 // The play-log scenario (#627) on a fake page: sign-in, stubs, then taps and
 // fills in order.
 
-const shots = vi.hoisted(() => ({ clicked: [] as string[], answers: {} as Record<string, (v: object) => unknown> }));
+const shots = vi.hoisted((): { clicked: string[]; answers: Record<string, (variables: object) => unknown> } => ({
+  clicked: [],
+  answers: {},
+}));
 vi.mock('./gif-shots.ts', () => ({
   asOwner: (_page: unknown, answers: Record<string, (v: object) => unknown>) => {
     shots.answers = answers;
@@ -65,7 +68,7 @@ describe('the play-log scenario', () => {
   it('opens the collection at phone size, in a browser that was the owner’s', async () => {
     const { page, scripts } = fakes();
     expect([scenario.path, scenario.viewport]).toEqual(['/plays', { width: 402, height: 874 }]);
-    await scenario.setup!(page);
+    await scenario.setup(page);
     const stored = new Map<string, string>();
     vi.stubGlobal('localStorage', { setItem: (k: string, v: string) => stored.set(k, v) });
     scripts.forEach((s) => s());
@@ -75,7 +78,7 @@ describe('the play-log scenario', () => {
 
   it('answers a log of three plays, newest first, and keeps a play it saves at the top', async () => {
     const { page } = fakes();
-    await scenario.setup!(page);
+    await scenario.setup(page);
     const { plays } = shots.answers.Plays({}) as { plays: Play[] };
     expect(plays.map((p) => [p.gameId, p.createdAt])).toEqual([
       ['catan', 10],
@@ -94,7 +97,7 @@ describe('the play-log scenario', () => {
 
   it('is ready once the log page shows', async () => {
     const { page, log } = fakes();
-    await scenario.ready!(page);
+    await scenario.ready(page);
     expect(log).toEqual(['waitFor heading Plays']);
   });
 

@@ -22,7 +22,11 @@ describe('parsePick (properties)', () => {
         fc.record({ imageId: fc.oneof(fc.integer(), fc.double()), zoom: number, x: number, y: number }),
         (raw) => {
           const pick = parsePick(raw);
-          if (pick === null) return;
+          // Every run asserts, so a test whose inputs are all refused still checks something.
+          if (pick === null) {
+            expect(pick).toBeNull();
+            return;
+          }
           expect(Number.isSafeInteger(pick.imageId) && pick.imageId > 0).toBe(true);
           for (const v of [pick.zoom, pick.x, pick.y]) {
             expect(v).toBeGreaterThanOrEqual(0);

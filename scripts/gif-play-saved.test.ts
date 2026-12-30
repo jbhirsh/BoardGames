@@ -7,7 +7,10 @@ import scenario from './gif-scenarios/play-saved.ts';
 // The play-saved scenario (#627) on a fake page: sign-in, answers, taps
 // and waits in order.
 
-const shots = vi.hoisted(() => ({ clicked: [] as string[], answers: {} as Record<string, (v: object) => unknown> }));
+const shots = vi.hoisted((): { clicked: string[]; answers: Record<string, (variables: object) => unknown> } => ({
+  clicked: [],
+  answers: {},
+}));
 vi.mock('./gif-shots.ts', () => ({
   asOwner: (_page: unknown, answers: Record<string, (v: object) => unknown>) => {
     shots.answers = answers;
@@ -62,7 +65,7 @@ describe('the play-saved scenario', () => {
   it('opens Love Letter at phone size, in a browser that was the owner’s', async () => {
     const { page, scripts } = fakes();
     expect([scenario.path, scenario.viewport]).toEqual(['/score/love-letter', { width: 402, height: 874 }]);
-    await scenario.setup!(page);
+    await scenario.setup(page);
     const stored = new Map<string, string>();
     vi.stubGlobal('localStorage', { setItem: (k: string, v: string) => stored.set(k, v) });
     scripts.forEach((s) => s());
@@ -74,7 +77,7 @@ describe('the play-saved scenario', () => {
 
   it('is ready once its Start shows', async () => {
     const { page, log } = fakes();
-    await scenario.ready!(page);
+    await scenario.ready(page);
     expect(log).toEqual(['waitFor button Start']);
   });
 

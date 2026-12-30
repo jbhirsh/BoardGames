@@ -15,7 +15,7 @@ describe('PlayersInput', () => {
         </FilterProvider>
       </MemoryRouter>,
     );
-    const input = screen.getByLabelText('Number of players') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Number of players');
     const select = vi.spyOn(input, 'select');
     fireEvent.focus(input);
     expect(select).toHaveBeenCalledTimes(1);

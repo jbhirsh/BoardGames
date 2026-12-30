@@ -43,7 +43,7 @@ export const CARD_SYSTEM =
   'Keep every scoring category the rulebook names: when it lists the sources of points at the end (a score sheet or a scoring summary), the calculator has a category for each one and SCORING a rule for each one, none left out. The three parts must agree: every value the calculator takes from the rulebook (each sheet category and its points, the target, who wins, the start, whether a score can go negative) also has its own rule in SCORING, a separate line for each (one rule for each sheet category, even one that only says what it is worth or how it is counted), never several folded into one line. ' +
   'Anything a calculator takes from the rulebook (target, who wins, the start, whether it can go negative, the points of a category) goes in the card; never leave it for the player to enter. For "none" and "needs-custom", the sources may be an empty list. For every field that does not apply to the type chosen, give null, an empty string or an empty list.';
 
-export const source = {
+const source = {
   type: 'object',
   properties: {
     book: { type: 'integer' },

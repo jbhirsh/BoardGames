@@ -18,12 +18,14 @@ const entryState = (router: { state: { location: Location<unknown> } }): unknown
 // pdf.js needs a real browser; PdfReader.test.tsx covers the reader itself.
 // This one says it has failed when a test sets `reader.fails`, and throws
 // for a rulebook whose path holds `reader.broken`.
-const reader = vi.hoisted(() => ({
-  fails: false,
-  broken: 'vampire' as string | null,
-  // Each reader's way to say it failed, for a test that has one fail late.
-  failers: [] as Array<{ src: string; fail: () => void }>,
-}));
+const reader = vi.hoisted(
+  (): { fails: boolean; broken: string | null; failers: Array<{ src: string; fail: () => void }> } => ({
+    fails: false,
+    broken: 'vampire',
+    // Each reader's way to say it failed, for a test that has one fail late.
+    failers: [],
+  }),
+);
 vi.mock('../client/sentry', async (actual) => ({
   ...(await actual<typeof import('../client/sentry')>()),
   captureMessage: vi.fn(),
@@ -476,7 +478,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     renderBare(undefined);
     openGameEnd();
     const rules = within(screen.getByRole('region', { name: 'Scoring rules' }));
-    fireEvent.click(rules.getAllByRole('link')[0]!);
+    fireEvent.click(rules.getAllByRole('link')[0]);
     expect(await screen.findByRole('region', { name: `${bare.name} rules` })).toHaveAttribute(
       'data-quote',
       'The player with the most points wins',
@@ -504,7 +506,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     );
     openGameEnd();
     const rules = within(screen.getByRole('region', { name: 'Scoring rules' }));
-    expect(fireEvent.click(rules.getAllByRole('link')[0]!)).toBe(false);
+    expect(fireEvent.click(rules.getAllByRole('link')[0])).toBe(false);
     expect(router.state.historyAction).toBe('REPLACE');
     expect(router.state.location.search).toBe('?page=2');
     expect(router.state.location.pathname).toBe(`/rules/${bare.slug}`);
@@ -512,7 +514,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
   });
 
   it('keeps a Game end citation on the rulebook the card is shown on', () => {
-    const sub = bare.subgames![0]!.slug;
+    const sub = bare.subgames![0].slug;
     const router = createMemoryRouter(
       [
         {
@@ -533,7 +535,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     );
     openGameEnd();
     const rules = within(screen.getByRole('region', { name: 'Scoring rules' }));
-    fireEvent.click(rules.getAllByRole('link')[0]!);
+    fireEvent.click(rules.getAllByRole('link')[0]);
     expect(router.state.location.pathname).toBe(`/rules/${bare.slug}/${sub}`);
     expect(router.state.location.search).toBe('?page=2');
   });
@@ -826,7 +828,7 @@ describe('which rulebook a stored card’s own book is, and what it is called', 
   const werewolf = { ...SHELF.find((g) => g.slug === 'one-night-werewolf')!, slug: 'night' };
   const [daybreak, vampire] = werewolf.subgames!;
   // Extensions play atop the game; an expansion's tab shows a setup card only if code has one.
-  const extended = { ...werewolf, subgames: [daybreak!, { ...vampire!, kind: 'extension' as const }] };
+  const extended = { ...werewolf, subgames: [daybreak, { ...vampire, kind: 'extension' as const }] };
   const open = (
     path: string,
     kept: string,
@@ -855,9 +857,9 @@ describe('which rulebook a stored card’s own book is, and what it is called', 
 
   it('tags the chip of an extension’s own book with the label of that extension, not another game inside', () => {
     open('/rules/night/vampire', 'night.vampire', [extended]);
-    expect(screen.getByText(`${vampire!.rulesLabel ?? vampire!.name} p.2`).closest('a')).toHaveAttribute(
+    expect(screen.getByText(`${vampire.rulesLabel ?? vampire.name} p.2`).closest('a')).toHaveAttribute(
       'href',
-      `${vampire!.rules}#page=2`,
+      `${vampire.rules}#page=2`,
     );
     expect(screen.getByText('p.4').closest('a')).toHaveAttribute('href', `${werewolf.rules}#page=4`);
   });
@@ -866,11 +868,11 @@ describe('which rulebook a stored card’s own book is, and what it is called', 
     open('/rules/night/vampire', 'night.vampire', [werewolf]);
     expect(screen.getByRole('checkbox', { name: /Use the frame pieces/ })).toBeInTheDocument();
     // Its own book's chip names the expansion, as an extension's does.
-    expect(screen.getByText(`${vampire!.rulesLabel ?? vampire!.name} p.2`)).toBeInTheDocument();
+    expect(screen.getByText(`${vampire.rulesLabel ?? vampire.name} p.2`)).toBeInTheDocument();
   });
 
   it('leaves the chip of a game inside that is no add-on untagged, its own book still the one it opens', () => {
-    const alone = { ...werewolf, subgames: [daybreak!, { ...vampire!, kind: 'card-game' as const }] };
+    const alone = { ...werewolf, subgames: [daybreak, { ...vampire, kind: 'card-game' as const }] };
     open('/rules/night/vampire', 'night.vampire', [alone]);
     expect(screen.queryByText(/\S p\.2$/)).not.toBeInTheDocument();
     expect(screen.getByText('p.2').closest('a')).toHaveAttribute('href', `${werewolf.rules}#page=2`);

@@ -73,7 +73,7 @@ describe('tableSound', () => {
     expect(sound.unlockSound()).toBe(true);
     sound.playTick();
     expect(oscillators).toHaveLength(1);
-    expect(oscillators[0]!.start).toHaveBeenCalled();
+    expect(oscillators[0].start).toHaveBeenCalled();
   });
 
   it('chimes six notes at the end, and plays a four-note fanfare', async () => {
@@ -113,7 +113,7 @@ describe('tableSound', () => {
     sound.unlockSound();
     sound.playClack(0.5);
     expect(noises).toHaveLength(1);
-    expect(noises[0]!.start).toHaveBeenCalled();
+    expect(noises[0].start).toHaveBeenCalled();
     expect(oscillators.map((o) => o.frequency.value)).toEqual([190]);
     oscillators.length = 0;
     sound.playHop(0);
@@ -132,7 +132,7 @@ describe('tableSound', () => {
 
   // iOS leaves the context 'interrupted' after the phone has been locked (#780).
   it('resumes an interrupted context from a tap, and on coming back to the page', async () => {
-    const { resume } = stubAudio('interrupted' as AudioContextState);
+    const { resume } = stubAudio('interrupted');
     const sound = await import('../client/tableSound');
     sound.unlockSound();
     expect(resume).toHaveBeenCalledTimes(1);
@@ -142,7 +142,7 @@ describe('tableSound', () => {
 
   // The listener also runs as the page is hidden, where iOS can refuse.
   it('takes a refusal to resume on coming back quietly', async () => {
-    const { resume } = stubAudio('interrupted' as AudioContextState);
+    const { resume } = stubAudio('interrupted');
     // A stand-in that shows who takes the refusal: vi.fn would handle a rejected promise itself.
     const taken = vi.fn();
     resume.mockReturnValue({ catch: taken, then: () => {} } as unknown as Promise<void>);

@@ -8,7 +8,7 @@ import scenario from './gif-scenarios/play-stats.ts';
 // The play-stats scenario on a fake page: sign-in, the log it answers, then
 // each tap in order.
 
-const shots = vi.hoisted(() => ({ answers: {} as Record<string, (v: object) => unknown> }));
+const shots = vi.hoisted((): { answers: Record<string, (variables: object) => unknown> } => ({ answers: {} }));
 vi.mock('./gif-shots.ts', () => ({
   asOwner: (_page: unknown, answers: typeof shots.answers) => {
     shots.answers = answers;
