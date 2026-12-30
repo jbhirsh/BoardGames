@@ -2500,6 +2500,43 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     };
     const card = () => within(screen.getByLabelText('How to play', { selector: 'div' }));
 
+    it('offers a way back after a page ref is tapped, and takes it once', () => {
+      const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+      renderBare(undefined, true, howto(hline('a', 'Draw a card.', null)));
+      openHelper();
+      expect(screen.queryByRole('button', { name: /^Back to where you were/ })).not.toBeInTheDocument();
+      vi.spyOn(window, 'scrollY', 'get').mockReturnValue(420);
+      fireEvent.click(card().getByRole('link', { name: /p\.2/ }));
+      fireEvent.click(screen.getByRole('button', { name: /^Back to where you were/ }));
+      expect(scroll).toHaveBeenCalledWith({ top: 420, behavior: 'smooth' });
+      expect(screen.queryByRole('button', { name: /^Back to where you were/ })).not.toBeInTheDocument();
+    });
+
+    it('scrolls without easing and hands the ref the focus, under reduced motion', () => {
+      stubMatchMedia(true);
+      const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+      renderBare(undefined, true, howto(hline('a', 'Draw a card.', null)));
+      openHelper();
+      vi.spyOn(window, 'scrollY', 'get').mockReturnValue(130);
+      const ref = card().getByRole('link', { name: /p\.2/ });
+      fireEvent.click(ref);
+      fireEvent.click(screen.getByRole('button', { name: /^Back to where you were/ }));
+      expect(scroll).toHaveBeenCalledWith({ top: 130, behavior: 'instant' });
+      expect(ref).toHaveFocus();
+      vi.unstubAllGlobals();
+    });
+
+    it('hands the focus back to the ref that was tapped, not another on the same page', () => {
+      vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+      renderBare(undefined, true, howto(hline('a', 'Draw a card.', null), hline('b', 'Play a card.', null)));
+      openHelper();
+      const refs = card().getAllByRole('link', { name: /p\.2/ });
+      expect(refs).toHaveLength(2);
+      fireEvent.click(refs[1]!);
+      fireEvent.click(screen.getByRole('button', { name: /^Back to where you were/ }));
+      expect(refs[1]).toHaveFocus();
+    });
+
     it('gives a line no chip for a source in a book the page does not hold', () => {
       const far = { ...hline('a', 'Draw a card.', null), sources: [{ book: 9, page: 7, quote: 'Draw a card' }] };
       renderBare(undefined, true, howto(far));
@@ -2694,6 +2731,21 @@ describe('a game inside a game, with a card of its own (#575)', () => {
     expect(screen.getByRole('checkbox', { name: /Deal the base cards/ })).toBeInTheDocument();
     expect(screen.getByText(/p\.2/)).toHaveTextContent(/^\S.*p\.2/);
     expect(screen.getByText('p.4')).toBeInTheDocument();
+  });
+
+  it('goes back to the rulebook a ref was tapped in, when the ref opened another', async () => {
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    vi.spyOn(window, 'scrollY', 'get').mockReturnValue(310);
+    open(`catan.${part}`);
+    openSetup();
+    const ref = () => screen.getByText('p.4').closest('a')!;
+    const href = ref().getAttribute('href');
+    fireEvent.click(ref());
+    scroll.mockClear();
+    fireEvent.click(await screen.findByRole('button', { name: /^Back to where you were/ }));
+    await waitFor(() => expect(scroll).toHaveBeenCalledWith({ top: 310, behavior: 'smooth' }));
+    expect(document.activeElement).toHaveAttribute('href', href);
+    expect(screen.queryByRole('button', { name: /^Back to where you were/ })).not.toBeInTheDocument();
   });
 
   it('shows no card for it from a card kept only for the game under another key', () => {
