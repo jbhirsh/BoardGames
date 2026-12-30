@@ -316,7 +316,7 @@ test("on a phone a citation of another tab's rulebook opens that tab at the page
     'href',
     '/rules/catan.cities-and-knights.pdf#page=4',
   );
-  await expect(page.getByText('Reading Base game…')).toBeAttached();
+  await expect(page.getByText(/^Read(ing)? Base game/)).toBeAttached();
 });
 
 test('on a phone a jump lands on its page in a rulebook of mixed page sizes', async ({ page }) => {

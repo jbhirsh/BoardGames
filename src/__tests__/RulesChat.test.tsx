@@ -353,7 +353,7 @@ describe('RulesChat', () => {
   it('says what it is reading when told, and nothing when not', () => {
     setup(['game-2'], 'Reading Game 2, plus Game 1…');
     openPanel();
-    expect(screen.getByText('Reading Game 2, plus Game 1…')).toHaveClass('rules-chat-scope');
+    expect(screen.getByText('Reading Game 2, plus Game 1…').closest('p')).toHaveClass('rules-chat-scope');
   });
 
   it('shows no reading line without a scope', () => {

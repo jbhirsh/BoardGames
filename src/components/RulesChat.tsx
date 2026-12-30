@@ -23,6 +23,7 @@ import { AskRulesDocument, type AskRulesSubscription } from '../gql/graphql';
 import { fieldClass, fieldRowClass, panelClass, checkClass } from './chatClasses';
 import { tapTargetClass } from './sharedClasses';
 import SheetFrame, { SheetClose } from './SheetFrame';
+import ReadingLine from './ReadingLine';
 import { useIsPhone } from '../hooks/useIsPhone';
 
 // The answers' formatter loads with the first chat opened. Where it can't, the words show as they are.
@@ -504,11 +505,7 @@ export function RulesChatPanel({
         className={`flex flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4 sm:px-5 sm:pt-2 sm:pb-5 ${phone ? 'h-[min(360px,45svh)]' : ''}`}
         ref={messagesContainerRef}
       >
-        {scope && (
-          <p className="rules-chat-scope text-[14px] text-text2" aria-live="polite">
-            {scope}
-          </p>
-        )}
+        {scope && <ReadingLine key={scope} scope={scope} />}
         {messages.map((msg, i) => (
           // A notice gets its own key so it mounts fresh and its alert is announced.
           <div
@@ -562,7 +559,8 @@ export function RulesChatPanel({
           </div>
         ))}
         {fresh && starters.length > 0 && (
-          <div className="flex flex-col gap-3" role="group" aria-label="Try asking">
+          // Each starter is as wide as its words from sm: up, and fills the line on a phone.
+          <div className="flex flex-col gap-3 sm:items-start" role="group" aria-label="Try asking">
             {starters.map((q) => (
               <button
                 key={q}
