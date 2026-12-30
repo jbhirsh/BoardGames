@@ -66,9 +66,8 @@ describe('the play stats', () => {
     expect(await screen.findByText('14 plays of 7 games since Dec 20, 2026. Only you see this.')).toBeInTheDocument();
     expect(screen.getByText('Play stats', { selector: 'h1' })).toBeInTheDocument();
     expect(document.title).toBe('Play stats · The Game Room');
-    expect(screen.queryByText('Still in the box')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByLabelText('Plays so far', { selector: 'section' })).toBeNull();
+    expect(screen.queryByLabelText('No plays yet', { selector: 'section' })).toBeNull();
     expect(screen.queryByLabelText('No plays', { selector: 'section' })).toBeNull();
   });
 
@@ -391,108 +390,35 @@ describe('a log of few people or games', () => {
 });
 
 describe('the first few plays', () => {
-  const FIRST = [
-    playOf('2027-04-16', 'love-letter', [J, T], [T]),
-    playOf('2027-04-15', 'codenames', [J, S, P, T], [J, S]),
-    playOf('2027-04-12', 'pandemic', [J, S, P, T], [J, S, P, T]),
-    playOf('2027-04-10', 'azul', [J, P], [P]),
-  ];
-
-  it('shows each box and who won it, and what opens next', async () => {
-    stubPlays(FIRST);
+  it('shows most played and the podium from the first play', async () => {
+    stubPlays([playOf('2027-04-17', 'azul', [J, P], [P])]);
     render(ownerPage(<PlayStatsPage />));
-    expect(await screen.findByText('4 plays since Apr 10. Only you see this.')).toBeInTheDocument();
-    const soFar = region('Plays so far');
-    expect(within(soFar).getByRole('heading')).toHaveTextContent("Four plays in, and everyone's won one");
-    expect(within(soFar).getByText("A lovely start. Here's every box you've opened so far.")).toBeInTheDocument();
-    const boxes = [...soFar.querySelectorAll('.animate-tier-drop')];
-    expect(boxes.every((b) => b.classList.contains('motion-reduce:animate-none'))).toBe(true);
-    expect(boxes.map((b) => b.querySelector('img')!.getAttribute('src'))).toEqual(
-      ['azul', 'pandemic', 'codenames', 'love-letter'].map(art),
-    );
-    expect(boxes.map((b) => /(?:^| )(-?rotate-\S+)/.exec(b.className)![1])).toEqual([
-      '-rotate-9',
-      'rotate-4',
-      '-rotate-4',
-      'rotate-10',
-    ]);
-    expect(soFar.querySelector('img')).toHaveAttribute('src', art('azul'));
-    const rows = within(region('The first plays')).getAllByRole('listitem');
-    expect(texts(rows)).toEqual([
-      'AzulPriya wonApr 10',
-      'PandemicWon togetherApr 12',
-      'CodenamesJess and Sam wonApr 15',
-      'Love LetterTheo wonApr 16',
-    ]);
-    expect(rows.map((r) => r.querySelectorAll('svg').length)).toEqual([0, 0, 0, 0]);
-    expect(screen.queryByRole('group', { name: 'Which plays to count' })).toBeNull();
-    for (const name of ['Who wins', 'Won together']) expect(screen.queryByRole('region', { name })).toBeNull();
-
-    const waiting = ['Most played', "The winners' podium"].map(region);
-    expect(texts(waiting)).toEqual([
-      'Most playedA tower of boxes, one for each play1 more play to go',
-      "The winners' podiumWho takes the crown, and at which game6 more plays to go",
-    ]);
-    const pips = (el: HTMLElement) =>
-      [...el.querySelectorAll('svg.size-4')].map((s) => /text-team-text-\d/.exec(s.getAttribute('class')!)?.[0] ?? '');
-    expect(pips(waiting[0])).toEqual([1, 2, 3, 4].map((n) => `text-team-text-${n}`).concat(''));
-    expect(pips(waiting[1])).toHaveLength(10);
-    expect(pips(waiting[1]).filter((c) => c)).toHaveLength(4);
-    // The dusty shelf is always open: the panel and its way there, never a card that waits.
-    expect(screen.getByRole('link', { name: 'See the dusty shelf' })).toHaveAttribute('href', '/shelf');
-    expect(waiting.map((w) => w.querySelector('svg')!.outerHTML)).toMatchSnapshot();
+    expect(await screen.findByText('1 play of 1 game since today. Only you see this.')).toBeInTheDocument();
+    expect(within(region('Most played')).getAllByRole('button')).toHaveLength(1);
+    expect(within(region('Who wins')).getAllByRole('button')).toHaveLength(2);
+    expect(screen.getByRole('group', { name: 'Which plays to count' })).toBeInTheDocument();
   });
 
-  it('logs a play from there', async () => {
-    stubPlays(FIRST);
+  it('leaves the podium out while every play was co-op', async () => {
+    stubPlays([playOf('2027-03-01', 'pandemic', [J], [])]);
     render(ownerPage(<PlayStatsPage />));
-    fireEvent.click(await screen.findByRole('button', { name: 'Log a play' }));
-    expect(screen.getByRole('dialog', { name: 'Log a play' })).toBeInTheDocument();
+    await screen.findByText(/^1 play of 1 game/);
+    expect(region('Most played')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Who wins' })).toBeNull();
+    expect(within(region('Not played lately')).getAllByRole('listitem')).toHaveLength(1);
   });
 
-  it('starts from nothing', async () => {
+  it('asks for the first play, and logs it, while there are none', async () => {
     stubPlays([]);
     render(ownerPage(<PlayStatsPage />));
     expect(await screen.findByText('Only you see this.')).toBeInTheDocument();
-    const soFar = region('Plays so far');
-    expect(within(soFar).getByRole('heading')).toHaveTextContent('Your first play starts the count');
-    expect(
-      within(soFar).getByText('Log a game when the box goes back on the shelf, and see who wins here.'),
-    ).toBeInTheDocument();
-    expect(soFar.querySelector('img')).toBeNull();
-    expect(soFar.querySelector('.border-b-3')).toBeNull();
-    expect(screen.queryByRole('region', { name: 'The first plays' })).toBeNull();
-    expect(region('Most played')).toHaveTextContent('5 more plays to go');
+    const none = region('No plays yet');
+    expect(within(none).getByRole('heading')).toHaveTextContent('Your first play starts the count');
+    for (const name of ['Most played', 'Who wins']) expect(screen.queryByRole('region', { name })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Which plays to count' })).toBeNull();
     expect(screen.queryByText(/dusty shelf/i)).toBeNull();
-  });
-
-  it('opens most played at five plays, and keeps the rest in the box', async () => {
-    stubPlays([playOf('2027-04-17', 'azul', [J, P], [P]), ...FIRST]);
-    render(ownerPage(<PlayStatsPage />));
-    await screen.findByText('5 plays of 4 games since Apr 10. Only you see this.');
-    expect(within(region('Most played')).getAllByRole('button')).toHaveLength(4);
-    expect(region("The winners' podium")).toHaveTextContent('5 more plays to go');
-    expect(screen.getByRole('link', { name: 'See the dusty shelf' })).toBeInTheDocument();
-    expect(screen.queryByText('A tower of boxes, one for each play')).toBeNull();
-    expect(region('Won together')).toBeInTheDocument();
-  });
-
-  it('always opens the way to the dusty shelf, however few the plays', async () => {
-    stubPlays([playOf('2027-03-01', 'pandemic', [J], [])]);
-    render(ownerPage(<PlayStatsPage />));
-    expect(await screen.findByText('Lost together')).toBeInTheDocument();
-    expect(within(region('Not played lately')).getAllByRole('listitem')).toHaveLength(1);
-    expect(screen.queryByText("Games that haven't been out for a while")).toBeNull();
-    expect(region('The first plays').querySelectorAll('li svg')).toHaveLength(0);
-    expect(region("The winners' podium")).toBeInTheDocument();
-  });
-
-  it('keeps nothing in the box once the podium is open', async () => {
-    stubPlays(Array.from({ length: 10 }, () => playOf('2027-04-17', 'azul', [J, S, P, T, 'Ana'], [J])));
-    render(ownerPage(<PlayStatsPage />));
-    await screen.findByText(/^10 plays/);
-    expect(screen.queryByRole('region', { name: "The winners' podium" })).toBeNull();
-    expect(screen.queryByText('Still in the box')).toBeNull();
+    fireEvent.click(within(none).getByRole('button', { name: 'Log a play' }));
+    expect(screen.getByRole('dialog', { name: 'Log a play' })).toBeInTheDocument();
   });
 });
 

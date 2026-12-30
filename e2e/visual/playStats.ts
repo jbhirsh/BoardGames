@@ -50,7 +50,7 @@ async function toPanel(page: Page, name: string, role: 'region' | 'dialog' = 're
     .evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - 16, behavior: 'instant' }));
 }
 
-/** What the play log adds up to: stats, from the first plays to a year's, and the dusty shelf. */
+/** What the play log adds up to: stats, from none to a year's, and the dusty shelf. */
 export const PLAY_STATS: Scenario[] = [
   { name: 'stats-most-played', open: (page) => ownerStats(page, yearOfPlays()) },
   {
@@ -75,14 +75,8 @@ export const PLAY_STATS: Scenario[] = [
       await toPanel(page, 'Not played lately');
     },
   },
-  { name: 'stats-first-plays', open: (page) => ownerStats(page, loggedPlays().slice(0, 4)) },
-  {
-    name: 'stats-still-in-the-box',
-    open: async (page) => {
-      await ownerStats(page, loggedPlays().slice(0, 4));
-      await toPanel(page, 'Most played');
-    },
-  },
+  { name: 'stats-first-plays', open: (page) => ownerStats(page, loggedPlays().slice(0, 1)) },
+  { name: 'stats-few-plays', open: (page) => ownerStats(page, loggedPlays().slice(0, 4)) },
   { name: 'stats-empty', open: (page) => ownerStats(page, []) },
   { name: 'shelf-dustiest', open: (page) => ownerShelf(page) },
   {
