@@ -1046,3 +1046,28 @@ test('closing after turning to another page of the game still goes back to its r
   await expect(dialog).not.toHaveAccessibleName('About Catan');
   await expectCover(page, 'shut', () => dialog.getByRole('button', { name: 'Close' }).click());
 });
+
+// A finger swiping to the next version drifts down a little. The sheet must not follow it, or the room under Play
+// shrinks and grows as the pages turn.
+test('a sideways swipe in a pop-up leaves the room under Play as it is', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'More about Catan' }).click();
+  const dialog = page.getByRole('dialog', { name: 'About Catan' });
+  const play = dialog.getByRole('link', { name: 'Play Catan' });
+  // The room between Play and the foot of the screen, once the sheet has risen.
+  const below = () => play.evaluate((el) => innerHeight - el.getBoundingClientRect().bottom);
+  await expect.poll(below).toBe(17);
+  // Read in the same task as each touch, as the sheet glides back once the finger lifts.
+  const during = await dialog.evaluate((d) => {
+    const body = d.querySelector('[data-sheet-scroll] p')!;
+    const button = d.querySelector('[data-sheet-foot] a')!;
+    const touch = (type: string, clientX: number, clientY: number) => {
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(e, 'touches', { value: [{ clientX, clientY }] });
+      body.dispatchEvent(e);
+      return innerHeight - button.getBoundingClientRect().bottom;
+    };
+    return [touch('touchstart', 300, 400), touch('touchmove', 280, 408), touch('touchmove', 180, 430)];
+  });
+  expect(during).toEqual([17, 17, 17]);
+});

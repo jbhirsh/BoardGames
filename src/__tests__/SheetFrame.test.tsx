@@ -133,6 +133,22 @@ describe('SheetFrame', () => {
     fireEvent.transitionEnd(dialog);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+  it('stays put for a sideways swipe that drifts downward, which turns a page', () => {
+    stubMatchMedia(() => true);
+    const onClose = vi.fn();
+    render(
+      <SheetFrame title="Stats" onClose={onClose}>
+        <p>Body</p>
+      </SheetFrame>,
+    );
+    const body = screen.getByText('Body');
+    fireEvent.touchStart(body, { touches: [{ clientX: 300, clientY: 100 }] });
+    fireEvent.touchMove(body, { touches: [{ clientX: 280, clientY: 108 }] });
+    fireEvent.touchMove(body, { touches: [{ clientX: 100, clientY: 300 }] });
+    expect(screen.getByRole('dialog').style.transform).toBe('');
+    fireEvent.touchEnd(body);
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });
 
 describe('SheetFrame wheel and mouse', () => {
