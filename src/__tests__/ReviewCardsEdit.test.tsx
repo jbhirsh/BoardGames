@@ -123,6 +123,24 @@ describe('a swipe on the review', () => {
   });
 });
 
+describe('folding the part being edited', () => {
+  const header = () => screen.getByRole('button', { name: /^Setup/ });
+
+  it('asks first where lines changed, keeping the edit on Cancel and ending it on Discard', () => {
+    review();
+    edit();
+    type('Step 1', 'Deal {6} tiles.');
+    fireEvent.click(header());
+    const ask = () => screen.getByRole('dialog', { name: 'Discard your edits?' });
+    fireEvent.click(within(ask()).getByRole('button', { name: 'Cancel' }));
+    expect(header()).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(header());
+    fireEvent.click(within(ask()).getByRole('button', { name: 'Discard edits' }));
+    expect(header()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+  });
+});
+
 describe('edit mode', () => {
   it('turns the lines into text areas, and Cancel with nothing changed saves nothing', () => {
     const sheet = review();
