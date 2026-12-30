@@ -1,3 +1,4 @@
+import { must } from '../../shared/must.ts';
 /**
  * /sign-in's error lines by code (Better Auth's ?error, or passkey/WebAuthn). Own words only;
  * unknown codes get a general line; nothing from the address is shown.
@@ -44,7 +45,7 @@ const GOOGLE_UNAVAILABLE = new Set([
 
 /** What to say when signing in failed with `code`. */
 export function signInProblem(code: string): string {
-  if (Object.hasOwn(SIGN_IN, code)) return SIGN_IN[code];
+  if (Object.hasOwn(SIGN_IN, code)) return must(SIGN_IN[code]);
   if (PASSKEY_CANCELLED.has(code)) return 'Signing in with a passkey was cancelled or timed out.';
   if (EXPIRED.has(code)) return 'That sign-in expired before it finished. Try again.';
   if (GOOGLE_UNAVAILABLE.has(code)) return "Google couldn't sign you in just now. Try again in a minute.";

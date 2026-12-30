@@ -17,6 +17,7 @@ export function loggedPlay(at: number, gameId: string, ago: number, players: str
     part: '',
     playedOn: daysAgo(ago),
     createdAt: 100 - at,
+    houseRules: [],
     players: players.map((name) => ({ name, score: null as number | null, won: won.includes(name) })),
   };
 }

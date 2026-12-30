@@ -3,6 +3,7 @@
 
 import type { Game } from '../data/types';
 import { chatParts, rulebooks, type Rulebook } from './rulebooks';
+import { must } from '../../shared/must.ts';
 
 /** Lowercase words only: "Cities & Knights" and "cities and knights" match, as do "5–6" and "5-6". */
 function bareWords(text: string): string {
@@ -59,7 +60,7 @@ function citesIn(inner: string): { sep: string; raw: string; name: string; pages
     CITE.lastIndex = at;
     const m = CITE.exec(inner);
     if (!m) break;
-    cites.push({ sep: m[1], raw: m[2], name: m[3], pages: m[4] });
+    cites.push({ sep: must(m[1]), raw: must(m[2]), name: must(m[3]), pages: must(m[4]) });
     at = CITE.lastIndex;
   }
   return cites.length > 0 && inner.slice(at).trim() === '' ? cites : null;
@@ -150,7 +151,8 @@ export function linkCitations(answer: string, game: Game, shown: Rulebook): stri
     // the separator they were written with.
     return `(${parts
       .map((p, i) => {
-        const sep = i === 0 ? '' : typeof p.cite === 'string' || typeof parts[i - 1].cite === 'string' ? p.sep : '; ';
+        const sep =
+          i === 0 ? '' : typeof p.cite === 'string' || typeof must(parts[i - 1]).cite === 'string' ? p.sep : '; ';
         return sep + (typeof p.cite === 'string' ? p.cite : linked(p.cite));
       })
       .join('')})`;
@@ -172,8 +174,8 @@ export function citedPage(href: string, game: Game): { book: Rulebook; page: num
 export function citationsIn(answer: string, game: Game, shown: Rulebook): { book: Rulebook; page: number }[] {
   const found = new Map<string, { book: Rulebook; page: number }>();
   for (const [, href] of linkCitations(answer, game, shown).matchAll(/\]\(([^\s)]+)/g)) {
-    const cited = citedPage(href, game);
-    if (cited) found.set(href, cited);
+    const cited = citedPage(must(href), game);
+    if (cited) found.set(must(href), cited);
   }
   return [...found.values()];
 }

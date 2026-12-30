@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { KW, KW_HINT } from '../data/keywords';
 import { KeywordIcon } from './KeywordIcon';
 import type { KeywordId } from '../data/types';
+import { present } from '../../shared/must.ts';
 
 const WIDTH = 252;
 const GAP = 8;
@@ -15,7 +16,7 @@ const EDGE = 12;
 export default function KeywordTip({ id, anchor, tipId }: { id: KeywordId; anchor: HTMLElement; tipId: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const tip = ref.current!;
+    const tip = present(ref.current);
     const r = anchor.getBoundingClientRect();
     const width = Math.min(WIDTH, window.innerWidth - 2 * EDGE);
     const above = r.top - GAP - tip.offsetHeight;

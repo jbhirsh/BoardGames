@@ -105,7 +105,7 @@ export default function PreviewCard({
           <ul className="mt-1 flex flex-wrap gap-2" aria-label="Keywords">
             {details.kw.map((k) => (
               <li key={k} className="rounded-[20px] border border-border bg-bg2 px-2 py-0.5 text-[12px] text-text2">
-                {KW[k as keyof typeof KW] ?? k}
+                {(KW as Partial<Record<string, string>>)[k] ?? k}
               </li>
             ))}
           </ul>

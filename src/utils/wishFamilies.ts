@@ -1,4 +1,5 @@
 import type { WishlistItem } from '../data/types';
+import { must } from '../../shared/must.ts';
 
 /** The most hops from a game to the one its family hangs on, so a loop in the data ends. */
 const MOST_HOPS = 5;
@@ -38,8 +39,8 @@ export function indexFamilies(all: readonly WishlistItem[]): FamilyIndex {
     if (members.length < 2) continue;
     // The base game, when it is on the wishlist, is the first page.
     const pages = [...members.filter((m) => !m.expands), ...members.filter((m) => m.expands)];
-    pagesOf.set(pages[0]!.id, pages);
-    for (const p of pages) headOf.set(p.id, pages[0]!.id);
+    pagesOf.set(must(pages[0]).id, pages);
+    for (const p of pages) headOf.set(p.id, must(pages[0]).id);
   }
   return { pagesOf, headOf };
 }
@@ -63,7 +64,7 @@ export function collapseWith(shown: readonly WishlistItem[], index: FamilyIndex)
     if (!head) items.push(w);
     else if (!emitted.has(head)) {
       emitted.add(head);
-      items.push(index.pagesOf.get(head)![0]!);
+      items.push(must(must(index.pagesOf.get(head))[0]));
     }
   }
   return { items, pagesOf: index.pagesOf };
@@ -76,7 +77,7 @@ export const collapseFamilies = (shown: readonly WishlistItem[], all: readonly W
 /** Every page of the family a game is in, itself among them; just the game when it is alone. */
 export function familyOf(item: WishlistItem, all: readonly WishlistItem[]): readonly WishlistItem[] {
   const { pagesOf, items } = collapseFamilies([item], all);
-  return pagesOf.get(items[0]!.id) ?? [item];
+  return pagesOf.get(must(items[0]).id) ?? [item];
 }
 
 /**

@@ -2,6 +2,7 @@ import type { LiveAward, LivePiece, LiveSpec, PieceShape } from '../data/pads';
 import { blocked, canTakeBack, liveTotal, step, toggle, type LiveGame } from '../utils/livePad';
 import { seatStyle } from './catanLook';
 import { ScoreIcon } from './ScoreIcons';
+import { must } from '../../shared/must.ts';
 
 /** Each model's outline, its shaded side and the mark on it, in a 48 by 48 box. */
 const SHAPES: Readonly<Record<PieceShape, { body: string; shade: string; mark: string }>> = {
@@ -142,7 +143,7 @@ export default function CatanTray({
   return (
     <section
       className="mt-3 overflow-hidden rounded-panel border border-border bg-surface"
-      style={seatStyle(colors[player])}
+      style={seatStyle(must(colors[player]))}
       aria-label={`${name}’s points`}
     >
       <div className="flex min-h-10.5 items-center justify-between gap-3 border-b border-(--pc-edge) bg-(--pc) px-4 py-2 text-(--pc-ink)">
@@ -157,8 +158,8 @@ export default function CatanTray({
             <Tile
               key={piece.id}
               piece={piece}
-              name={name}
-              count={game.hands[player][piece.id]}
+              name={must(name)}
+              count={must(must(game.hands[player])[piece.id])}
               why={blocked(spec, game, player, piece)}
               onAdd={() => onChange(step(game, player, piece, 1), `${name} ${piece.added}`)}
               onRemove={

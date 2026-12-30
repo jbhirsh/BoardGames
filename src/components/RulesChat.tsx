@@ -25,6 +25,7 @@ import { tapTargetClass } from './sharedClasses';
 import SheetFrame, { SheetClose } from './SheetFrame';
 import ReadingLine from './ReadingLine';
 import { useIsPhone } from '../hooks/useIsPhone';
+import { must, present } from '../../shared/must.ts';
 
 // The answers' formatter loads with the first chat opened. Where it can't, the words show as they are.
 const Markdown = lazy(() =>
@@ -86,7 +87,7 @@ export function AskAiPill() {
   // The chat's own close button goes away with it: focus comes back to the pill that opened it.
   useEffect(() => {
     if (wasOpen.current && !isOpen && (!document.activeElement || document.activeElement === document.body)) {
-      button.current!.focus();
+      present(button.current).focus();
     }
     wasOpen.current = isOpen;
   }, [isOpen]);
@@ -128,15 +129,15 @@ const NO_CITATIONS = () => false;
 /** The answer's text before a link, in the paragraph or list item that holds it. */
 function textBefore(link: HTMLElement): string {
   const range = document.createRange();
-  range.setStart(link.closest('p, li') ?? link.parentElement!, 0);
+  range.setStart(link.closest('p, li') ?? present(link.parentElement), 0);
   range.setEndBefore(link);
   // Another citation's chip reads as the parenthesis it was, which ends the words before it.
   const words = range.cloneContents();
   for (const chip of words.querySelectorAll('a[data-cite]')) chip.replaceWith(`(${chip.textContent})`);
   // The line the chips sit on is a break, not the end of the sentence before it.
   for (const br of words.querySelectorAll('br')) {
-    const after = br.nextSibling!;
-    after.textContent = after.textContent!.replaceAll('\n', ' ');
+    const after = present(br.nextSibling);
+    after.textContent = present(after.textContent).replaceAll('\n', ' ');
   }
   return words.textContent;
 }
@@ -200,7 +201,7 @@ function chipCitations(markdown: string): string {
     }
     const before = markdown.slice(from, open).trimEnd();
     from = at + 1;
-    if (markdown[from] === '.' && (from + 1 === markdown.length || /\s/.test(markdown[from + 1]!))) from += 1;
+    if (markdown[from] === '.' && (from + 1 === markdown.length || /\s/.test(must(markdown[from + 1])))) from += 1;
     out += `${before}  \n${links.join(' ')}`;
   }
   return out + markdown.slice(from);
@@ -313,7 +314,7 @@ export function RulesChatPanel({
   // The last answer, once it is whole: not the greeting, a notice, or one
   // still coming in.
   const last = messages[messages.length - 1];
-  const answer = !isLoading && messages.length > 1 && last.role === 'assistant' && !last.error ? last : null;
+  const answer = !isLoading && messages.length > 1 && last?.role === 'assistant' && !last.error ? last : null;
   const answered = useEffectEvent((a: Message) => onAnswer?.(a.content, a.tab ?? tab));
   useEffect(() => {
     if (answer) answered(answer);
@@ -338,8 +339,8 @@ export function RulesChatPanel({
     // read-only first so no phone keyboard comes up.
     const at = document.activeElement;
     if (at instanceof HTMLButtonElement && panelRef.current?.contains(at)) {
-      inputRef.current!.readOnly = true;
-      inputRef.current!.focus({ preventScroll: true });
+      present(inputRef.current).readOnly = true;
+      present(inputRef.current).focus({ preventScroll: true });
     }
     setIsLoading(true);
 
@@ -354,7 +355,7 @@ export function RulesChatPanel({
     // Aborts when nothing arrives for STALL_MS: no headers, or a stream gone quiet.
     const controller = new AbortController();
     requestRef.current = controller;
-    let timedOut = false;
+    let timedOut = false as boolean;
     const giveUp = () => {
       timedOut = true;
       controller.abort();
@@ -366,7 +367,7 @@ export function RulesChatPanel({
     };
 
     // On failure the question returns to the box and any half answer is removed, for a clean retry.
-    let failed = false;
+    let failed = false as boolean;
     const fail = (notice: string) => {
       setMessages([...prior, { role: 'assistant', content: notice, error: true }]);
       setInput((current) => current || userMsg);
@@ -383,7 +384,7 @@ export function RulesChatPanel({
     let received = false;
     // Only request failures (fetch or stream reading) can be blamed on the network; others are our
     // faults, for Sentry.
-    let lost = false;
+    let lost = false as boolean;
     const network = <T,>(request: Promise<T>) =>
       request.catch((err: unknown) => {
         lost = true;
@@ -417,14 +418,14 @@ export function RulesChatPanel({
         return;
       }
 
-      const answers = readEvents<AskRulesSubscription>(response.body!.getReader());
+      const answers = readEvents<AskRulesSubscription>(present(response.body).getReader());
 
       setMessages((prev) => [...prev, { role: 'assistant', content: '', tab }]);
 
       const append = (text: string) =>
         setMessages((prev) => {
           const updated = [...prev];
-          const last = updated[updated.length - 1];
+          const last = must(updated[updated.length - 1]);
           updated[updated.length - 1] = { ...last, content: last.content + text };
           return updated;
         });
@@ -432,7 +433,7 @@ export function RulesChatPanel({
       let whole = '';
       // Each event is a chunk of the answer (readEvents joins a character a
       // read cut in two). An error in the stream is a fault of ours.
-      while (true) {
+      for (;;) {
         const { done, value } = await network(answers.next());
         if (done) break;
         stillAlive();
@@ -482,7 +483,7 @@ export function RulesChatPanel({
     if (phone) toggle();
   };
   const citeAndStep = (href: string, quote: string) => {
-    const handled = onCite!(href, quote);
+    const handled = must(onCite)(href, quote);
     if (handled) stepAside();
     return handled;
   };
@@ -575,7 +576,7 @@ export function RulesChatPanel({
             ))}
           </div>
         )}
-        {isLoading && last.role !== 'assistant' && (
+        {isLoading && last?.role !== 'assistant' && (
           <div className="flex justify-start">
             <div className={`${bubbleClass('assistant')} text-text3 italic`}>Thinking...</div>
           </div>

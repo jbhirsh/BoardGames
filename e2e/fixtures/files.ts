@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PDFDocument } from 'pdf-lib';
+import { must } from '../../shared/must.ts';
 
 const RULES = fileURLToPath(new URL('./rules/', import.meta.url));
 const ART = fileURLToPath(new URL('./art/', import.meta.url));
@@ -77,7 +78,7 @@ export const rulebookPath = (key: string): string => `/rules/${key}.pdf`;
 /** What the server answers at `pathname`, or null for a path that is none of the files'. */
 export async function servedAt(pathname: string): Promise<Served | null> {
   const book = /^\/rules\/([\w.-]+)\.pdf$/.exec(pathname);
-  if (book) return rulebookFile(book[1]);
+  if (book) return rulebookFile(must(book[1]));
   const art = /^\/art\/([a-z0-9-]+)-[0-9a-f]{12}\.webp$/.exec(pathname);
-  return art ? artFile(art[1]) : null;
+  return art ? artFile(must(art[1])) : null;
 }

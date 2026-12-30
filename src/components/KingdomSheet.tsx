@@ -8,6 +8,7 @@ import KingdomPicker from './KingdomPicker';
 import SheetFrame from './SheetFrame';
 import { sheetMainClass } from './formClasses';
 import { tapTargetClass } from './sharedClasses';
+import { present } from '../../shared/must.ts';
 
 /** How long the word on an 11th card stays up, in ms. */
 const FULL_FOR = 4000;
@@ -54,7 +55,7 @@ export default function KingdomSheet({
   // A card taken out of the hand takes its button, and the focus, with it.
   const done = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (document.activeElement === document.body) done.current!.focus({ preventScroll: true });
+    if (document.activeElement === document.body) present(done.current).focus({ preventScroll: true });
   }, [picked]);
 
   return (

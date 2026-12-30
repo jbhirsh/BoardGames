@@ -4,6 +4,7 @@
 // Gap: fetch resolves names again, so DNS rebinding isn't caught; bytes only reach a PDF check.
 
 import { isIP } from 'node:net';
+import { must } from '../../shared/must.ts';
 
 /** What the download reaches outside itself. */
 export interface SafeFetchDeps {
@@ -44,11 +45,11 @@ export function isPrivateAddress(address: string): boolean {
   if (v === 6) {
     const text = address.toLowerCase();
     const mapped = /^(?:::ffff:|::)(\d+\.\d+\.\d+\.\d+)$/.exec(text);
-    if (mapped) return isPrivateAddress(mapped[1]!);
+    if (mapped) return isPrivateAddress(must(mapped[1]));
     const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(text);
     if (hex) {
-      const hi = parseInt(hex[1]!, 16);
-      const lo = parseInt(hex[2]!, 16);
+      const hi = parseInt(must(hex[1]), 16);
+      const lo = parseInt(must(hex[2]), 16);
       return isPrivateAddress(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
     }
     return (

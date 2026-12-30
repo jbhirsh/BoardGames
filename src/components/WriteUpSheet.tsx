@@ -40,6 +40,7 @@ import {
   sheetNoticeClass,
   sheetTitleClass,
 } from './writeUpClasses';
+import { present } from '../../shared/must.ts';
 
 interface Props {
   /** The game's id, which every call names. */
@@ -107,7 +108,7 @@ export default function WriteUpSheet({
     const next = focusNext.current;
     if (next === undefined) return;
     focusNext.current = undefined;
-    document.getElementById(`${uid}-h${next}`)!.focus();
+    present(document.getElementById(`${uid}-h${next}`)).focus();
   }, [sections, uid]);
 
   const add = () => {

@@ -8,6 +8,7 @@
 import { coverUrl, serveCovers } from '../../e2e/covers.ts';
 import { asOwner } from '../gif-shots.ts';
 import type { Scenario } from '../gif-types.ts';
+import { present } from '../../shared/must.ts';
 
 const GAME = 'Faraway';
 
@@ -74,7 +75,7 @@ export default {
     await gif.clickInShot(page, sheet.getByRole('button', { name: 'Zoom in' }));
     await gif.hold(900);
     // Drag the cover to put its top band and picture where they should be.
-    const box = (await frame.boundingBox())!;
+    const box = present(await frame.boundingBox());
     const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     await gif.drag(page, middle, { x: middle.x - 18, y: middle.y + 24 });
     await gif.hold(1200);

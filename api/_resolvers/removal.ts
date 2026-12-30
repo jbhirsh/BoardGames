@@ -27,6 +27,7 @@ import { artPrefix, parseArtPath, storedRulebookPath, type FileStoreDeps } from 
 import { reportError } from '../_lib/sentry.js';
 import { ApiError } from './errors.js';
 import { checkedGame, gameId, PLACES } from './gameDetails.js';
+import { must } from '../../shared/must.ts';
 
 /** Whether no game or `honours_from` uses a BGG id in `column`; shared BGG data goes only then. */
 const unused = (column: AnySQLiteColumn): SQL =>
@@ -121,7 +122,7 @@ export async function removeGame(deps: Pick<SuggestionsDeps, 'db' | 'files' | 'n
   }
   // A search's PDF waiting for a decision is the game's file too.
   const waiting = removedRuns[0]?.pdfPath ?? null;
-  const arts = [removed[0].artPath, ...removedSubs.map((s) => s.artPath)].filter(
+  const arts = [must(removed[0]).artPath, ...removedSubs.map((s) => s.artPath)].filter(
     (path): path is string => path !== null,
   );
   const known = [...arts, ...removedBooks.map(storedRulebookPath), ...(waiting === null ? [] : [waiting])];

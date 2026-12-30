@@ -452,7 +452,7 @@ export function AwardsRow({
   const [error, setError] = useState<string | null>(null);
 
   // BoardGameGeek's honours, newest first, with the owner's edited list in place of the saved one.
-  const bgg = (target.awards ?? []).filter((a) => !a.own).sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
+  const bgg = target.awards.filter((a) => !a.own).sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
   const all = [...bgg, ...own];
 
   const run = async () => {

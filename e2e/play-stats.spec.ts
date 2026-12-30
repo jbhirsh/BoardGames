@@ -17,6 +17,7 @@ const play = (n: number, gameId: string, ago: number, players: string[], won: st
   part: '',
   playedOn: daysAgo(ago),
   createdAt: 100 - n,
+  houseRules: [],
   players: players.map((name) => ({ name, score: null, won: won.includes(name) })),
 });
 /** Ten plays: Azul five times, most of them Priya's, two of Pandemic, and older ones. */

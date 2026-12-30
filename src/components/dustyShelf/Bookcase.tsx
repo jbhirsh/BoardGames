@@ -5,6 +5,7 @@ import { boxId, grainAcross, grainDown, packShelves, type Shelf } from '../../ut
 import { CaseFoot, CaseLight, CaseTop, OrnamentArt, Web } from './shelfArt';
 import ShelfBox from './ShelfBox';
 import ShelfCard from './ShelfCard';
+import { must, present } from '../../../shared/must.ts';
 
 /** What the posts and the shelf's ends take from the bookcase's width, in px. */
 const SIDES = 44;
@@ -89,8 +90,8 @@ export default function Bookcase({ games, sort, today, since, tonight, onTonight
   const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
-    const ro = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
-    ro.observe(caseRef.current!);
+    const ro = new ResizeObserver(([entry]) => setWidth(Math.round(must(entry).contentRect.width)));
+    ro.observe(present(caseRef.current));
     return () => ro.disconnect();
   }, []);
 
@@ -112,7 +113,7 @@ export default function Bookcase({ games, sort, today, since, tonight, onTonight
             const items = shelf.boxes.map((b) => b.item);
             const shown = shelf.boxes.find((b) => b.item.game.slug === open);
             return (
-              <Fragment key={items[0].game.slug}>
+              <Fragment key={must(items[0]).game.slug}>
                 <div className="relative bg-(image:--shelf-back)" style={{ height: shelf.tallest + 24 }}>
                   <BayBack shelf={shelf} seed={at + 5} />
                   {shelf.boxes.map((box) => {

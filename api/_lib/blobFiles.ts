@@ -7,6 +7,7 @@
 // Imports nothing of the app's own: plain Node scripts load it.
 
 import { createHash } from 'node:crypto';
+import { must } from '../../shared/must.ts';
 
 /** What a removal needs of the store (api/_resolvers/removal.ts), each call a phase where api/_api.ts builds it. */
 export interface FileStoreDeps {
@@ -76,7 +77,7 @@ const RULEBOOK_PATH_RE = /^(?:site\/)?rules\/([A-Za-z0-9][A-Za-z0-9.-]*)\.pdf$/;
 /** The game id and hash an art path names, or null. */
 export function parseArtPath(path: string): { gameId: string; hash: string } | null {
   const match = ART_PATH_RE.exec(path);
-  return match ? { gameId: match[1], hash: match[2] } : null;
+  return match ? { gameId: must(match[1]), hash: must(match[2]) } : null;
 }
 
 /** The rulebook key a rulebook path names (`rules/<key>.pdf` or `site/rules/<key>.pdf`), or null. */

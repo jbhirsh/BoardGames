@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { rulebooks } from '../../utils/rulebooks';
 import { dustNote, type ShelfGame } from '../../utils/playStats';
 import { ClockIcon, UserIcon } from '../Icons';
+import { present } from '../../../shared/must.ts';
 
 interface Props {
   item: ShelfGame;
@@ -24,8 +25,8 @@ export default function ShelfCard({ item, when, since, arrow, tonight, onTonight
   const dialog = useRef<HTMLDivElement>(null);
   // A box near the foot of the screen opens its card below it, and the card takes the focus.
   useEffect(() => {
-    ref.current!.scrollIntoView?.({ block: 'nearest' });
-    dialog.current!.focus({ preventScroll: true });
+    (present(ref.current) as Partial<Element>).scrollIntoView?.({ block: 'nearest' });
+    present(dialog.current).focus({ preventScroll: true });
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

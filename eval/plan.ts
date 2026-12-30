@@ -234,7 +234,8 @@ const HANG = 600_000;
 
 /** A whole message as the events of its stream, as far as the rules chat reads them (streamRulesAnswer). */
 function eventsOf(message: Anthropic.Message): object[] {
-  const usage = message.usage ?? {};
+  // An answer read from claude's print may carry none.
+  const usage = (message as { usage?: Anthropic.Usage }).usage ?? {};
   return [
     { type: 'message_start', message: { usage } },
     ...message.content.flatMap((block) =>
@@ -259,6 +260,8 @@ export function planClient(
   tally: Tally = newTally(),
 ): Anthropic {
   let api: Promise<Anthropic | null> | undefined;
+  // Asked afresh: another send may have started paying while this one waited.
+  const paying = () => api !== undefined;
   const send = async (
     params: Params,
     onApi: (client: Anthropic) => PromiseLike<Anthropic.Message>,
@@ -268,7 +271,7 @@ export function planClient(
         return await answer(params, run, tally);
       } catch (err) {
         if (!paid || !atPlanLimit(err)) throw err;
-        if (!api) console.log('The plan is at its usage limit: the rest goes to the API, on paid credits');
+        if (!paying()) console.log('The plan is at its usage limit: the rest goes to the API, on paid credits');
       }
       api ??= paid();
     }

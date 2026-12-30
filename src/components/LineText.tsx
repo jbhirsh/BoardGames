@@ -5,6 +5,7 @@ import { isPictured } from '../context/cardPicturesValue';
 import { useMarkPieces } from '../context/rulePiecesValue';
 import { ListCredit, WithCard } from './CardPictures';
 import PieceWord from './PieceWord';
+import { must } from '../../shared/must.ts';
 
 interface Look {
   /** The line's bold words and headings stand out from its own colour; a ticked setup step's don't. */
@@ -104,7 +105,7 @@ function Block({ lead, block, look }: { lead: string; block: HowtoBlock; look: L
     );
   }
   if (block.kind === 'table') {
-    const cards = cardsOf(block.rows.map((r) => r[0]!));
+    const cards = cardsOf(block.rows.map((r) => must(r[0])));
     return (
       <div className="mt-1 overflow-x-auto">
         <table aria-label={spoken(lead) || undefined} className="w-full border-collapse">

@@ -1,5 +1,6 @@
 import { Walker } from './CastleRooms';
 import { SLITS, WALKERS, WAVES, arch, pennant, type Wave } from '../data/castleDrawing';
+import { must } from '../../shared/must.ts';
 
 const PENNANTS = ['fill-castle-red', 'fill-castle-yellow', 'fill-castle-blue', 'fill-castle-green'];
 
@@ -48,7 +49,13 @@ function Tower({
         d={`M${x - 5} ${top - 3}Q${cx - 3} ${top - roof * 0.45} ${cx} ${top - roof}Q${cx + 3} ${top - roof * 0.45} ${x + w + 5} ${top - 3}Z`}
       />
       <path className="stroke-castle-pole" d={`M${cx} ${top - roof}v-13`} strokeWidth="1.2" />
-      <Flag x={cx} y={top - roof - 13} wave={WAVES[flag]} fill={PENNANTS[flag % PENNANTS.length]} still={still} />
+      <Flag
+        x={cx}
+        y={top - roof - 13}
+        wave={must(WAVES[flag])}
+        fill={must(PENNANTS[flag % PENNANTS.length])}
+        still={still}
+      />
     </g>
   );
 }

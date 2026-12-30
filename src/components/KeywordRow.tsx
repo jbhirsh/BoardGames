@@ -5,6 +5,7 @@ import { useFilterDispatch, useItemFilter } from '../context/useFilter';
 import KeywordPill from './KeywordPill';
 import { gridLayout } from '../utils/keywordGrid';
 import { pillShapeClass } from './sharedClasses';
+import { must, present } from '../../shared/must.ts';
 
 /** The "+N" pill's room: its widest case, "+9". */
 const MORE_WIDTH = 34;
@@ -67,7 +68,7 @@ export default function KeywordRow({
   }
 
   useLayoutEffect(() => {
-    const row = rowRef.current!;
+    const row = present(rowRef.current);
     const fit = () => {
       // Widths never transition: reduced motion's 0.01ms transitions end a frame late and skew measurement.
       row.setAttribute('data-natural', '');
@@ -87,7 +88,7 @@ export default function KeywordRow({
       if (room <= 0 || ordered.some((k) => !widths.current.has(k))) return setShown(ordered.length);
       if (grid) {
         const laid = gridLayout(
-          ordered.map((k) => widths.current.get(k)!),
+          ordered.map((k) => must(widths.current.get(k))),
           (room - GAP) / 2,
         );
         setFull(new Set(ordered.filter((_, i) => laid.full.has(i))));
@@ -95,7 +96,7 @@ export default function KeywordRow({
         return setShown(laid.shown);
       }
       const need = (k: number) => {
-        const ws = ordered.slice(0, k).map((x) => widths.current.get(x)!);
+        const ws = ordered.slice(0, k).map((x) => must(widths.current.get(x)));
         return ws.reduce((sum, w) => sum + w, 0) + Math.max(k - 1, 0) * GAP;
       };
       if (need(ordered.length) <= room) return setShown(ordered.length);
@@ -122,10 +123,10 @@ export default function KeywordRow({
 
   // The bubble hangs from "+N" within the clipping card, narrowing and sliding to fit.
   useLayoutEffect(() => {
-    const row = rowRef.current!;
+    const row = present(rowRef.current);
     const more = row.querySelector<HTMLElement>('[data-more]');
     if (!more) return;
-    const bubble = more.querySelector<HTMLElement>('[data-bubble]')!;
+    const bubble = present(more.querySelector<HTMLElement>('[data-bubble]'));
     const place = () => {
       let clip: HTMLElement | null = row;
       do clip = clip.parentElement;
@@ -151,7 +152,7 @@ export default function KeywordRow({
   useEffect(() => {
     if (!open) return;
     const away = (e: Event) => {
-      if (!rowRef.current!.contains(e.target as Node)) setOpen(false);
+      if (!present(rowRef.current).contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener('pointerdown', away);
     return () => document.removeEventListener('pointerdown', away);

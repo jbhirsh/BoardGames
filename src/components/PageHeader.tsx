@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode }
 import type { Game } from '../data/types';
 import TintedHeader from './TintedHeader';
 import { pageDescClass, pageHeaderClass, pageHeaderTightClass, pageTitleClass } from './sharedClasses';
+import { present } from '../../shared/must.ts';
 
 interface Props {
   /** The page's heading. */
@@ -108,7 +109,7 @@ export default function PageHeader({
     if (!gameHeader || !box) return;
     // Wrapping depends on art width, so results varied with measure timing. Trying 128px down
     // picks the largest.
-    const header = box.closest('header')!;
+    const header = present(box.closest('header'));
     const fit = () => {
       let col = 128;
       for (;;) {

@@ -20,6 +20,7 @@ import {
   type Chapter,
 } from '../utils/hogwartsCampaign';
 import { localDay } from '../utils/playQueue';
+import { present } from '../../shared/must.ts';
 
 /** What the last save or fresh start did. It holds the note to show and the game to stamp. */
 interface Saved {
@@ -80,7 +81,7 @@ export default function HogwartsCampaign({
 
   // Brings the result into view, with the castle's newly lit window under it.
   useEffect(() => {
-    if (saved?.chapter) result.current!.scrollIntoView({ block: 'start' });
+    if (saved?.chapter) present(result.current).scrollIntoView({ block: 'start' });
   }, [saved]);
 
   if (!answered && !error) return <CampaignLoading />;

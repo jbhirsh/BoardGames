@@ -31,6 +31,7 @@ import { captureException } from './client/sentry';
 import { reportWorkerFailures } from './client/swFailures';
 import { reportArtFailures } from './client/loadFailures';
 import { opensFirstPlayer, opensRulesPage, opensScorePad, opensTimer } from './utils/subPages';
+import { present } from '../shared/must.ts';
 
 // The app's entry: error reporting (./startSentry), then routes.ts's router. Home and not-found are in
 // the main bundle, the rest lazy (lazyPages.ts). /sign-in is bookmarked, unlinked. It, emailed links and
@@ -157,7 +158,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 reportArtFailures();
 
 // React's self-recovered errors reach Sentry too (#358).
-createRoot(document.getElementById('root')!, {
+createRoot(present(document.getElementById('root')), {
   onRecoverableError: (error) => captureException(error, { tags: { kind: 'recoverable' } }),
 }).render(
   <StrictMode>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { WishlistItem } from '../data/types';
 import type { PagerControls } from './useVersionPager';
+import { must } from '../../shared/must.ts';
 
 /** What the wishlist's pager shows: the entry, or one of the other games in its family. */
 export interface WishPager extends PagerControls {
@@ -23,11 +24,11 @@ function useWishPager(pages: readonly WishlistItem[], startAt?: string): WishPag
   const count = pages.length;
   const at = Math.min(page, count - 1);
   return {
-    name: pages[0]!.name,
+    name: must(pages[0]).name,
     fitting: pages.slice(1),
     pages: count,
     at,
-    shown: pages[at]!,
+    shown: must(pages[at]),
     go: (to) => setPage((to + count) % count),
   };
 }
@@ -80,10 +81,10 @@ export function useWishPageRoute(pages: readonly WishlistItem[], current: string
     pages.findIndex((p) => p.id === current),
   );
   return {
-    name: pages[0].name,
+    name: must(pages[0]).name,
     fitting: pages.slice(1),
     pages: pages.length,
     at,
-    go: (to) => void navigate(`/wish/${pages[(to + pages.length) % pages.length].id}`, { replace: true }),
+    go: (to) => void navigate(`/wish/${must(pages[(to + pages.length) % pages.length]).id}`, { replace: true }),
   };
 }

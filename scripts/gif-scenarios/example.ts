@@ -6,20 +6,21 @@
 // pr-gif-attach.yml). Delete PR-only copies before merging, or every later PR
 // touching them records again.
 import type { Scenario } from '../gif-types.ts';
+import { present } from '../../shared/must.ts';
 
 export default {
   path: '/',
   // From the carousel's box, the window's width, with room above and below for the pointer.
   clip: async (page) => {
-    const box = (await page.getByRole('list', { name: 'Collection covers' }).boundingBox())!;
-    return { x: 0, y: Math.max(0, box.y - 45), width: page.viewportSize()!.width, height: box.height + 165 };
+    const box = present(await page.getByRole('list', { name: 'Collection covers' }).boundingBox());
+    return { x: 0, y: Math.max(0, box.y - 45), width: present(page.viewportSize()).width, height: box.height + 165 };
   },
   ready: async (page) => {
     await page.getByRole('list', { name: 'Collection covers' }).waitFor();
   },
   play: async (page, gif) => {
-    const row = (await page.getByRole('list', { name: 'Collection covers' }).boundingBox())!;
-    const width = page.viewportSize()!.width;
+    const row = present(await page.getByRole('list', { name: 'Collection covers' }).boundingBox());
+    const width = present(page.viewportSize()).width;
     const y = row.y + row.height / 2;
     // Rest under the row, in shot but off the covers, which would hold it.
     const rest = { x: width / 2, y: y + row.height / 2 + 30 };

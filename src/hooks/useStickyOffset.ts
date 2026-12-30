@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from 'react';
+import { must } from '../../shared/must.ts';
 
 /**
  * Publishes the sticky header's height as `--thead-top` for the table head. Measures the border box
@@ -13,7 +14,9 @@ export function useStickyOffset(ref: RefObject<HTMLElement | null>) {
     // notifications".
     let frame = 0;
     const ro = new ResizeObserver(([entry]) => {
-      const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.target.getBoundingClientRect().height;
+      const height =
+        (must(entry) as Partial<ResizeObserverEntry>).borderBoxSize?.[0]?.blockSize ??
+        must(entry).target.getBoundingClientRect().height;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => document.documentElement.style.setProperty('--thead-top', `${height}px`));
     });

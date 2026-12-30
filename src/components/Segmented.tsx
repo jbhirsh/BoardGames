@@ -1,6 +1,7 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import { radioMove } from '../utils/radioMove';
 import { tapTargetClass } from './sharedClasses';
+import { must, present } from '../../shared/must.ts';
 
 interface Item<K extends string> {
   key: K;
@@ -54,9 +55,9 @@ export default function Segmented<K extends string>({
     );
     if (to === null) return;
     e.preventDefault();
-    const buttons = e.currentTarget.parentElement!.querySelectorAll('button');
-    buttons[items.indexOf(open[to])].focus();
-    onChange(open[to].key);
+    const buttons = present(e.currentTarget.parentElement).querySelectorAll('button');
+    must(buttons[items.indexOf(must(open[to]))]).focus();
+    onChange(must(open[to]).key);
   };
   return (
     <div

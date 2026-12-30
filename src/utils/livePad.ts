@@ -1,6 +1,7 @@
 // A live pad's game (data/pads.ts, LivePad): what each player has built, who holds each award and
 // the dice rolled. Pure.
 import type { LiveAward, LivePiece, LiveSpec } from '../data/pads';
+import { must } from '../../shared/must.ts';
 
 /** A player's pieces: how many of each, by the piece's id. */
 export type Hand = Record<string, number>;
@@ -10,10 +11,10 @@ export const COLORS = ['Red', 'Blue', 'Orange', 'White', 'Green', 'Brown'] as co
 
 /** The seats' colours with `seat` moved to the next one, whoever had it taking the old one. */
 export function nextColor(colors: readonly number[], seat: number): number[] {
-  const next = (colors[seat] + 1) % COLORS.length;
+  const next = (must(colors[seat]) + 1) % COLORS.length;
   return colors.map((c, i) => {
     if (i === seat) return next;
-    return c === next ? colors[seat] : c;
+    return c === next ? must(colors[seat]) : c;
   });
 }
 
@@ -57,29 +58,29 @@ export const newGame = (spec: LiveSpec, players: number): LiveGame => ({
 });
 
 export function liveTotal(spec: LiveSpec, game: LiveGame, player: number): number {
-  const pieces = spec.pieces.reduce((sum, p) => sum + p.points * (game.hands[player][p.id] ?? 0), 0);
+  const pieces = spec.pieces.reduce((sum, p) => sum + p.points * (must(game.hands[player])[p.id] ?? 0), 0);
   return spec.awards.reduce((sum, a) => sum + (game.held[a.id] === player ? a.points : 0), pieces);
 }
 
-const oneOf = (spec: LiveSpec, id: string) => spec.pieces.find((p) => p.id === id)!.one;
+const oneOf = (spec: LiveSpec, id: string) => must(spec.pieces.find((p) => p.id === id)).one;
 
 /** Why the player can't add one more of `piece`, or null when they can. */
 export function blocked(spec: LiveSpec, game: LiveGame, player: number, piece: LivePiece): string | null {
-  const hand = game.hands[player];
-  if (hand[piece.id] >= piece.max) return piece.gone;
-  if (game.hands.reduce((sum, h) => sum + h[piece.id], 0) >= (piece.shared ?? Infinity)) return piece.gone;
+  const hand = must(game.hands[player]);
+  if (must(hand[piece.id]) >= piece.max) return piece.gone;
+  if (game.hands.reduce((sum, h) => sum + must(h[piece.id]), 0) >= (piece.shared ?? Infinity)) return piece.gone;
   // A piece that needs no other looks up '', which no hand holds, so neither test below is true.
-  if (hand[piece.from ?? ''] < 1) return `Needs a ${oneOf(spec, piece.from!)}`;
-  if (hand[piece.on ?? ''] <= hand[piece.id]) return `Needs a ${oneOf(spec, piece.on!)}`;
+  if ((hand[piece.from ?? ''] ?? Infinity) < 1) return `Needs a ${oneOf(spec, must(piece.from))}`;
+  if ((hand[piece.on ?? ''] ?? Infinity) <= must(hand[piece.id])) return `Needs a ${oneOf(spec, must(piece.on))}`;
   return null;
 }
 
 /** Whether one of `piece` can be taken back: a city only where a settlement can return. */
 export function canTakeBack(spec: LiveSpec, game: LiveGame, player: number, piece: LivePiece): boolean {
-  const hand = game.hands[player];
-  if (hand[piece.id] < 1) return false;
-  if (spec.pieces.some((p) => p.on === piece.id && hand[p.id] >= hand[piece.id])) return false;
-  return spec.pieces.every((p) => p.id !== piece.from || hand[p.id] < p.max);
+  const hand = must(game.hands[player]);
+  if (must(hand[piece.id]) < 1) return false;
+  if (spec.pieces.some((p) => p.on === piece.id && must(hand[p.id]) >= must(hand[piece.id]))) return false;
+  return spec.pieces.every((p) => p.id !== piece.from || must(hand[p.id]) < p.max);
 }
 
 /** The game with one of `piece` added (`by` 1) or taken back (-1), its `from` piece moving the other way. */
@@ -90,8 +91,8 @@ export function step(game: LiveGame, player: number, piece: LivePiece, by: 1 | -
       i === player
         ? {
             ...hand,
-            [piece.id]: hand[piece.id] + by,
-            ...(piece.from === undefined ? {} : { [piece.from]: hand[piece.from] - by }),
+            [piece.id]: must(hand[piece.id]) + by,
+            ...(piece.from === undefined ? {} : { [piece.from]: must(hand[piece.from]) - by }),
           }
         : hand,
     ),
@@ -113,7 +114,7 @@ export const liveWinner = (spec: LiveSpec, game: LiveGame): number =>
 /** What a player's points are made of: "3 settlements, 2 cities, Road". */
 export function madeOf(spec: LiveSpec, game: LiveGame, player: number): string {
   const pieces = spec.pieces.flatMap((p) => {
-    const n = game.hands[player][p.id];
+    const n = must(game.hands[player])[p.id];
     return n ? [`${n} ${n === 1 ? p.one : p.many}`] : [];
   });
   return [...pieces, ...spec.awards.filter((a) => game.held[a.id] === player).map((a) => a.short)].join(', ');
@@ -124,7 +125,7 @@ export function rollCounts(rolls: readonly number[]): { roll: number; count: num
   return ROLLS.map((roll) => ({
     roll,
     count: rolls.filter((r) => r === roll).length,
-    expected: (rolls.length * WAYS[roll]) / 36,
+    expected: (rolls.length * must(WAYS[roll])) / 36,
   }));
 }
 
@@ -154,7 +155,7 @@ export function diceTalk(rolls: readonly number[]): { line: string; sub: string 
   const missing = [6, 8, 5, 9].find((n) => rolls.length >= 12 && !rolls.includes(n));
   if (missing !== undefined)
     return { line: `Has anyone seen a ${missing}?`, sub: `${rolls.length} rolls and not one yet.` };
-  const hot = [...counts].sort((a, b) => b.count - b.expected - (a.count - a.expected))[0];
+  const hot = must([...counts].sort((a, b) => b.count - b.expected - (a.count - a.expected))[0]);
   if (hot.count - hot.expected >= 2) {
     return {
       line: `${hot.roll} is running hot`,
@@ -167,7 +168,7 @@ export function diceTalk(rolls: readonly number[]): { line: string; sub: string 
 /** The number rolled most and how often, or null before any roll. */
 export function topRoll(rolls: readonly number[]): { roll: number; count: number } | null {
   if (rolls.length === 0) return null;
-  return [...rollCounts(rolls)].sort((a, b) => b.count - a.count)[0];
+  return must([...rollCounts(rolls)].sort((a, b) => b.count - a.count)[0]);
 }
 
 /** What a saved game holds, as the pad writes it. */

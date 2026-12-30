@@ -21,6 +21,7 @@ import { FactPills, KeywordsLine } from './HeaderFacts';
 import TintedHeader from './TintedHeader';
 import { NameWithTag } from './KindTag';
 import { cornerArtClass, tapTargetClass } from './sharedClasses';
+import { present } from '../../shared/must.ts';
 
 interface Props {
   id: string;
@@ -155,9 +156,9 @@ export default function CardPopup({
   // Native scrollbars would hit rounded corners, so a thin inset one is
   // drawn above the foot.
   useEffect(() => {
-    const sc = scrollRef.current!;
-    const th = thumbRef.current!;
-    const tr = trackRef.current!;
+    const sc = present(scrollRef.current);
+    const th = present(thumbRef.current);
+    const tr = present(trackRef.current);
     const draw = () => {
       const { scrollTop, scrollHeight, clientHeight } = sc;
       const bar = sc.querySelector<HTMLElement>('[data-sheet-foot]')?.offsetHeight ?? 0;
@@ -190,7 +191,7 @@ export default function CardPopup({
       <div
         className="fixed inset-0 z-1000"
         // The page behind is locked, so a wheel over the dimmed area scrolls the sheet.
-        onWheel={(e) => scrollRef.current!.scrollBy({ top: e.deltaY })}
+        onWheel={(e) => present(scrollRef.current).scrollBy({ top: e.deltaY })}
       >
         <Backdrop onClick={animClose} />
       </div>

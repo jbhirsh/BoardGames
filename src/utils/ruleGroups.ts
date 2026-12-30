@@ -2,6 +2,7 @@
 import type { PadField } from '../data/pads';
 import type { RuleLine } from '../data/scoreCalculators';
 import { rowRules } from './rowRules';
+import { must, present } from '../../shared/must.ts';
 
 /** Rules under one heading. */
 export interface RuleGroup {
@@ -26,14 +27,14 @@ const FILLER = new Set(['structures', 'cards', 'tokens', 'points', 'scoring', 't
 
 const openingOf = (text: string) => OPENING.exec(text)?.[2];
 const wordsIn = (text: string): string[] => text.toLowerCase().match(/[a-z0-9']+/g) ?? [];
-const firstLine = (text: string) => text.split('\n')[0]!;
+const firstLine = (text: string) => must(text.split('\n')[0]);
 
 const saying = (line: RuleLine, text: string): RuleLine => ({
   ...line,
   text: text.charAt(0).toUpperCase() + text.slice(1),
 });
 /** A rule without its opening. */
-const withoutOpening = (line: RuleLine) => saying(line, OPENING.exec(line.text)![3]!);
+const withoutOpening = (line: RuleLine) => saying(line, must(present(OPENING.exec(line.text))[3]));
 
 /** Whether an opening only repeats a heading, or the heading less its bracket. */
 const repeats = (opening: string, heading: string) =>
@@ -54,7 +55,7 @@ interface RowGroup {
  * Ticket to Ride's lengths are one set, whichever of them a line is about.
  */
 function byRow(rowsOf: ReadonlyMap<RuleLine, PadField[]>): RowGroup[] {
-  const alone = new Set([...rowsOf.values()].filter((rows) => rows.length === 1).map((rows) => rows[0]!));
+  const alone = new Set([...rowsOf.values()].filter((rows) => rows.length === 1).map((rows) => must(rows[0])));
   const groups = new Map<string, RowGroup>();
   for (const [line, all] of rowsOf) {
     if (all.length === 0) continue;
@@ -85,7 +86,7 @@ function byTopic(groups: readonly RowGroup[]): RowGroup[] {
 
 /** A group of rows' rules under their heading, each without an opening that repeats it. */
 function headed({ rows, lines, topic }: RowGroup): RuleGroup {
-  const one = rows.length === 1 ? rows[0]! : null;
+  const one = rows.length === 1 ? must(rows[0]) : null;
   const shorts = rows.map((f) => f.short ?? f.label).join(', ');
   const name = topic ?? (one ? one.label : rows.every((f) => f.cars) ? 'Train routes' : shorts);
   const optional = lines.every((l) => OPTIONAL.test(l.text));
@@ -110,15 +111,18 @@ export function groupRules(lines: readonly RuleLine[], fields: readonly PadField
   const own = rowRules(fields, lines);
   // By its first line, as a row for one size has its table cut to that size.
   const rowsOf = new Map(
-    lines.map((l) => [l, fields.filter((f) => own.get(f.id)!.some((o) => firstLine(o.text) === firstLine(l.text)))]),
+    lines.map((l) => [
+      l,
+      fields.filter((f) => must(own.get(f.id)).some((o) => firstLine(o.text) === firstLine(l.text))),
+    ]),
   );
   const at = (f: PadField) => fields.indexOf(f);
   const rows = byTopic(byRow(rowsOf))
     .map((g) => ({ ...g, rows: [...g.rows].sort((a, b) => at(a) - at(b)) }))
-    .sort((a, b) => at(a.rows[0]!) - at(b.rows[0]!))
+    .sort((a, b) => at(must(a.rows[0])) - at(must(b.rows[0])))
     .map(headed);
 
-  const rest = lines.filter((l) => rowsOf.get(l)!.length === 0);
+  const rest = lines.filter((l) => must(rowsOf.get(l)).length === 0);
   const some = (name: string, of: (l: RuleLine) => boolean): RuleGroup[] => {
     const its = rest.filter(of);
     // "The game ends when either happens" under "The game ends when". "Ties go to" keeps its words under "Ties".
@@ -140,5 +144,5 @@ export function groupRules(lines: readonly RuleLine[], fields: readonly PadField
     })),
     ...some(rows.length > 0 ? 'General rules' : 'Scoring', (l) => plain(l) && !TIE.test(l.text)),
   ];
-  return groups.length === 1 && groups[0]!.name === 'Scoring' ? [{ ...groups[0]!, name: null }] : groups;
+  return groups.length === 1 && must(groups[0]).name === 'Scoring' ? [{ ...must(groups[0]), name: null }] : groups;
 }

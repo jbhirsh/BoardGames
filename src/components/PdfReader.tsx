@@ -33,6 +33,7 @@ import {
 import { pdfNoteClass, tapTargetClass, toolButtonClass } from './sharedClasses';
 import { SearchIcon } from './Icons';
 import { CloseIcon } from './RulebookIcons';
+import { must, present } from '../../shared/must.ts';
 
 // The rules page's pdf.js viewer (phone browsers can't): selectable,
 // searchable, citation-marked. Loaded on demand. Pages are canvases under
@@ -108,7 +109,7 @@ function revealPassage(box: HTMLElement): boolean {
       mark.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
     return true;
   }
-  const parts = across.split(' ').map((part) => marksIn(part === 'here' ? box : box.nextElementSibling!));
+  const parts = across.split(' ').map((part) => marksIn(part === 'here' ? box : present(box.nextElementSibling)));
   if (parts.some((marks) => marks.length === 0)) return false;
   const rects = parts.flat().map((mark) => mark.getBoundingClientRect());
   const top = Math.min(...rects.map((r) => r.top));
@@ -294,10 +295,10 @@ function PdfPage({
   // Whether the page is near the screen, followed as the reader scrolls.
   const placed = useEffectEvent(onPlaced);
   useEffect(() => {
-    const box = boxRef.current!;
+    const box = present(boxRef.current);
     const io = new IntersectionObserver(
       (entries) => {
-        setNear(entries[entries.length - 1].isIntersecting);
+        setNear(must(entries[entries.length - 1]).isIntersecting);
         placed();
       },
       { rootMargin: NEAR },
@@ -319,7 +320,7 @@ function PdfPage({
     return box ? drawOrder(box.getBoundingClientRect(), window.innerHeight, asked) : OFF_SCREEN;
   });
   useEffect(() => {
-    const canvas = canvasRef.current!;
+    const canvas = present(canvasRef.current);
     // The image drawn before (or the failure) is going, so a new promise.
     if (painted.current.done) painted.current = deferred();
     if (!drawn || width === 0) {
@@ -327,7 +328,7 @@ function PdfPage({
       drawing.current = Promise.resolve();
       return;
     }
-    let cancelled = false;
+    let cancelled = false as boolean;
     let task: RenderTask | null = null;
     let over = () => {};
     drawing.current = new Promise((resolve) => {
@@ -393,21 +394,23 @@ function PdfPage({
   useEffect(() => {
     if (!wanted || width === 0) return;
     let cancelled = false;
+    // Read by a call after an await: the cleanup may have run while it waited.
+    const gone = () => cancelled;
     let textLayer: TextLayer | null = null;
     const turn = drawing.current;
     (async () => {
       await turn;
-      if (cancelled) return;
+      if (gone()) return;
       const page = await doc.getPage(n);
       const data = await textOf(n);
-      if (cancelled) return;
+      if (gone()) return;
       const viewport = page.getViewport({ scale: width / page.getViewport({ scale: 1 }).width });
-      const container = textRef.current!;
+      const container = present(textRef.current);
       container.replaceChildren();
       container.style.setProperty('--total-scale-factor', String(viewport.scale));
       textLayer = new TextLayer({ textContentSource: data.content, container, viewport });
       await textLayer.render();
-      if (!cancelled) setLayer({ divs: textLayer.textDivs, data });
+      if (!gone()) setLayer({ divs: textLayer.textDivs, data });
     })().catch(() => {});
     return () => {
       cancelled = true;
@@ -418,17 +421,17 @@ function PdfPage({
   // Marks page matches (current stronger) and the cited passage.
   useEffect(() => {
     if (!layer) {
-      if (current) boxRef.current!.scrollIntoView?.({ block: 'start' });
+      if (current) (present(boxRef.current) as Partial<Element>).scrollIntoView?.({ block: 'start' });
       return;
     }
     const { divs, data } = layer;
     divs.forEach((div, i) => {
-      if (div.childElementCount > 0) div.textContent = data.runs[i].str;
+      if (div.childElementCount > 0) div.textContent = must(data.runs[i]).str;
     });
     const byItem = planMarks(data.text, data.runs, matches, current, quoted);
     let currentMark: HTMLElement | null = null;
     for (const [item, pieces] of byItem) {
-      const str = data.runs[item].str;
+      const str = must(data.runs[item]).str;
       const parts: (string | HTMLElement)[] = [];
       let at = 0;
       for (const p of pieces) {
@@ -441,9 +444,9 @@ function PdfPage({
         at = p.to;
       }
       parts.push(str.slice(at));
-      divs[item].replaceChildren(...parts);
+      must(divs[item]).replaceChildren(...parts);
     }
-    currentMark?.scrollIntoView?.({ block: 'center' });
+    (currentMark as Partial<Element> | undefined)?.scrollIntoView?.({ block: 'center' });
     if (revealRef.current?.()) revealRef.current = null;
   }, [layer, matches, current, quoted, revealRef]);
 
@@ -460,14 +463,16 @@ function PdfPage({
     box.focus({ preventScroll: true });
     const scroll = scrollToPage(box);
     let cancelled = false;
+    // Read by a call after an await: the cleanup may have run while it waited.
+    const gone = () => cancelled;
     let fade: ReturnType<typeof setTimeout> | undefined;
     void (async () => {
       const ranItsCourse = await scroll.ended;
-      if (cancelled) return;
+      if (gone()) return;
       if (ranItsCourse && Math.abs(offTarget(box)) > 1) box.scrollIntoView({ block: 'start', behavior: 'instant' });
       if (!ranItsCourse) landed(true);
       const drew = await painted.current.promise;
-      if (cancelled) return;
+      if (gone()) return;
       landed(!ranItsCourse);
       // The passage may be marked only after: a text layer waits for the jump.
       if (ranItsCourse) revealRef.current = revealPassage(box) ? null : () => revealPassage(box);
@@ -617,7 +622,7 @@ export default function PdfReader({
   const magnifierRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
   useEffect(() => {
-    if (searchOpen) fieldRef.current!.focus();
+    if (searchOpen) present(fieldRef.current).focus();
     else if (wasOpen.current) magnifierRef.current?.focus();
     wasOpen.current = searchOpen;
   }, [searchOpen]);
@@ -633,7 +638,7 @@ export default function PdfReader({
 
   // Keyed by PDF, so each book gets a fresh reader.
   useEffect(() => {
-    let cancelled = false;
+    let cancelled = false as boolean;
     const fail = () => {
       if (cancelled) return;
       setFailed(true);
@@ -655,7 +660,7 @@ export default function PdfReader({
           task = openDocument(src);
           return task.promise;
         })
-      : task!.promise;
+      : present(task).promise;
     loaded
       .then(async (pdf) => {
         const first = (await pdf.getPage(1)).getViewport({ scale: 1 });
@@ -681,7 +686,7 @@ export default function PdfReader({
   // Open and load outside the queue, so network stalls hold nothing.
   useEffect(() => {
     if (!placed) return;
-    let cancelled = false;
+    let cancelled = false as boolean;
     const dequeues: (() => void)[] = [];
     for (const w of warm ?? []) {
       if (w.src === src) continue;
@@ -697,13 +702,13 @@ export default function PdfReader({
 
   // Redraw on width change (rotation), keeping the top page at top.
   useEffect(() => {
-    const box = pagesRef.current!;
+    const box = present(pagesRef.current);
     const remember = () => {
       // Rotation reflow scrolls; remember place only at the drawn width.
       if (Math.floor(box.getBoundingClientRect().width) === drawnWidth.current) place.current = readingPlace(box);
     };
     window.addEventListener('scroll', remember, { passive: true });
-    const ro = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
+    const ro = new ResizeObserver(([entry]) => setWidth(Math.floor(must(entry).contentRect.width)));
     ro.observe(box);
     return () => {
       window.removeEventListener('scroll', remember);
@@ -715,13 +720,13 @@ export default function PdfReader({
     drawnWidth.current = width;
     const box = pagesRef.current;
     const at = place.current;
-    const el = at && box!.children[at.page];
+    const el = at && present(box).children[at.page];
     if (!el || window.scrollY === 0) return;
     const top = el.getBoundingClientRect();
     window.scrollBy(0, top.top + at.into * top.height);
   }, [width]);
 
-  const textOf = useCallback((n: number) => readTextOf(texts.current, doc!, n), [doc]);
+  const textOf = useCallback((n: number) => readTextOf(texts.current, present(doc), n), [doc]);
 
   async function search(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -760,13 +765,13 @@ export default function PdfReader({
   }, [hits]);
 
   const active = hits?.[current] ?? null;
-  const step = (by: number) => setCurrent((c) => (c + by + hits!.length) % hits!.length);
+  const step = (by: number) => setCurrent((c) => (c + by + present(hits).length) % present(hits).length);
 
   // A citation's jump, unless this reader's page was already left there:
   // the jumps made before it opened are passed over.
   const [made] = useState(madeJumps);
   const jumpId = jump ? `${jump.key} ${src} ${jump.page}` : null;
-  const wanted = jump && !made.has(jumpId!) ? jump : null;
+  const wanted = jump && !made.has(present(jumpId)) ? jump : null;
   const target = doc && wanted && wanted.page <= doc.numPages ? wanted : null;
   const missing = doc && wanted && wanted.page > doc.numPages ? wanted.page : null;
   const pageCount = doc?.numPages ?? 0;
@@ -782,16 +787,18 @@ export default function PdfReader({
   useEffect(() => {
     // A target has a document, as only one that opened has a page to go to.
     if (upTo === undefined) return;
-    let cancelled = false;
+    let cancelled = false as boolean;
     void Promise.all(
       Array.from({ length: upTo }, (_, i) =>
-        doc!.getPage(i + 1).then(
-          (page) => {
-            const base = page.getViewport({ scale: 1 });
-            return base.height / base.width;
-          },
-          () => undefined,
-        ),
+        present(doc)
+          .getPage(i + 1)
+          .then(
+            (page) => {
+              const base = page.getViewport({ scale: 1 });
+              return base.height / base.width;
+            },
+            () => undefined,
+          ),
       ),
     ).then((ratios) => {
       if (cancelled) return;
@@ -806,7 +813,7 @@ export default function PdfReader({
     if (quote) {
       const textAt = (n: number) => textOf(n).then(({ text }) => text.text);
       const search =
-        endPage !== undefined && endPage <= doc!.numPages
+        endPage !== undefined && endPage <= present(doc).numPages
           ? Promise.all([textAt(upTo), textAt(endPage)]).then(([first, next]): Passage | null => {
               const at = findCitedAcross(first, next, quote);
               return at && { match: at.match, next: at.next, start: passageStart(at.passage) };
@@ -843,12 +850,12 @@ export default function PdfReader({
       : `Highlighted on page ${endPage}`;
   const [landedId, setLandedId] = useState<string | null>(null);
   // Only the cited page calls these, so there is a jump.
-  const onJump = useCallback(() => rememberJump(jumpId!), [jumpId]);
+  const onJump = useCallback(() => rememberJump(present(jumpId)), [jumpId]);
   const onLanded = useCallback(
     (takenOver: boolean) => {
       setLandedId(jumpId);
       if (told.current?.id === jumpId) return;
-      told.current = { id: jumpId!, more: marked === undefined && !takenOver };
+      told.current = { id: present(jumpId), more: marked === undefined && !takenOver };
       // The page's text is usually read by now. A passage found later is added, unless the visitor scrolled
       // away.
       const where = book ? `${book}, page ${upTo}` : `Page ${upTo}`;
@@ -862,7 +869,7 @@ export default function PdfReader({
     // `more` is set only while no passage was marked at the landing, so one is marked now.
     if (jumped?.id !== jumpId || !jumped.more) return;
     jumped.more = false;
-    add(`${highlighted}: ${marked!}`);
+    add(`${highlighted}: ${must(marked)}`);
   }, [marked, highlighted, jumpId, add]);
 
   // Past-the-end citations (model error) say so, per tap.
@@ -879,7 +886,7 @@ export default function PdfReader({
   else if (result?.scanned)
     status = 'This rulebook is a scanned image, so its text can’t be searched. Try asking the rules assistant.';
   else if (hits && hits.length === 0) status = `No matches for “${searched}”.`;
-  else if (active) status = `${current + 1} of ${hits!.length} · page ${active.page}`;
+  else if (active) status = `${current + 1} of ${present(hits).length} · page ${active.page}`;
   else if (missing !== null) status = noted;
 
   return (

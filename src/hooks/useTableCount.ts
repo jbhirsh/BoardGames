@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { safeStorage } from '../client/safeStorage';
+import { present } from '../../shared/must.ts';
 
 /**
  * A table count without version choice, per device (`gameroom:players:<key>`): Card Deck and
@@ -10,7 +11,7 @@ const storageKey = (key: string) => `gameroom:players:${key}`;
 function readCount(key: string): number | null {
   try {
     const stored = JSON.parse(safeStorage.get(storageKey(key)) ?? 'null') as { players?: unknown } | null;
-    return Number.isInteger(stored?.players) ? (stored!.players as number) : null;
+    return Number.isInteger(stored?.players) ? (present(stored).players as number) : null;
   } catch {
     return null;
   }

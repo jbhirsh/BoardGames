@@ -17,6 +17,7 @@ import {
   type ShownPlay,
 } from './playLog';
 import { nameKey } from './playerNames';
+import { must, present } from '../../shared/must.ts';
 
 /** Which plays the stats page counts. */
 export type StatsRange = 'month' | 'year' | 'all';
@@ -99,7 +100,7 @@ export const peopleInOrder = (plays: readonly ShownPlay[]): string[] => [
 export function crownWords(people: readonly Standing[]): string {
   const leaders = people.filter((p) => p.rank === 0);
   if (leaders.every((p) => p.wins === 0)) return 'No crown yet';
-  if (leaders.length === 1) return `${leaders[0].name} wears the crown`;
+  if (leaders.length === 1) return `${must(leaders[0]).name} wears the crown`;
   return leaders.length === 2 ? `${listNames(leaders.map((p) => p.name))} share the crown` : 'Too close to call';
 }
 
@@ -110,7 +111,7 @@ export function championWords(game: PlayedGame): string {
   const most = top[0]?.wins ?? 0;
   if (most < 2 || top.length > 2) return '';
   if (top.length === 2) return `${listNames(top.map((p) => p.name))} have won ${most} each. `;
-  return `${top[0].name} wins it most, ${most === 2 ? 'twice' : `${most} times`}. `;
+  return `${must(top[0]).name} wins it most, ${most === 2 ? 'twice' : `${most} times`}. `;
 }
 
 /** The game a person wins most, with their wins and plays there; null before their first win. */
@@ -234,12 +235,12 @@ export function sortShelf(shelf: readonly ShelfGame[], sort: ShelfSort): ShelfGa
 /** The plate under a shelf: how long since its games were played, or its first letters. */
 export function plateWords(row: readonly ShelfGame[], sort: ShelfSort): string {
   if (sort === 'az') {
-    const [first, last] = [row[0], row[row.length - 1]].map((g) => g.game.name[0].toUpperCase());
-    return first === last ? first : `${first} to ${last}`;
+    const [first, last] = [row[0], row[row.length - 1]].map((g) => must(must(g).game.name[0]).toUpperCase());
+    return first === last ? must(first) : `${first} to ${last}`;
   }
-  if (row[0].dust === 4) return 'Never logged';
-  if (row[0].dust === 0) return 'Played in the last month';
-  const months = row.map((g) => g.months!);
+  if (must(row[0]).dust === 4) return 'Never logged';
+  if (must(row[0]).dust === 0) return 'Played in the last month';
+  const months = row.map((g) => present(g.months));
   const [low, high] = [Math.min(...months), Math.max(...months)];
   return low === high ? `${countOf(low, 'month')} ago` : `${low} to ${high} months ago`;
 }

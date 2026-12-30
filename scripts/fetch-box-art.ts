@@ -13,13 +13,14 @@ import { games as gamesTable } from '../api/_db/schema.ts';
 import sharp from 'sharp';
 import { cutCover, type CoverCut, type CutCover } from '../api/_lib/coverArt.ts';
 import { openFor } from './db.ts';
+import { must } from '../shared/must.ts';
 
 const UA = 'TheGameRoom-art-script (personal collection site)';
 const THING_URL = (bgg: number) => `https://boardgamegeek.com/xmlapi2/thing?id=${bgg}&versions=1`;
 /** The pictures an XML answer lists, the game's own main image first, each by its `pic<id>`. */
 function listedImages(xml: string): { main: string | undefined; byId: Map<number, string> } {
   const urls = [...xml.matchAll(/<image>\s*([^<]*?)\s*<\/image>/g)]
-    .map((m) => m[1]!.replaceAll('&amp;', '&'))
+    .map((m) => must(m[1]).replaceAll('&amp;', '&'))
     .filter((url) => url.startsWith('https://cf.geekdo-images.com/'));
   const byId = new Map<number, string>();
   for (const url of urls) {

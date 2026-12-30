@@ -11,6 +11,8 @@
  */
 
 /** One part of speech's definitions, as plain text, for the checker to show. */
+import { must } from '../../shared/must.ts';
+
 export interface Meaning {
   partOfSpeech: string;
   definitions: { definition: string; example?: string }[];
@@ -53,7 +55,7 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 function decodeEntities(text: string): string {
   return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
     if (name[0] === '#') {
-      const code = name[1].toLowerCase() === 'x' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+      const code = must(name[1]).toLowerCase() === 'x' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
       return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
     }
     return ENTITIES[name.toLowerCase()] ?? whole;
@@ -64,7 +66,7 @@ function decodeEntities(text: string): string {
  * A definition's HTML as one text line, without sub-senses, stylesheets or tags, entities decoded.
  */
 export function htmlToText(html: string): string {
-  const own = html.split(/<(?:ol|ul|dl)\b/i)[0];
+  const own = must(html.split(/<(?:ol|ul|dl)\b/i)[0]);
   return decodeEntities(stripTags(own)).replace(/\s+/g, ' ').trim();
 }
 
@@ -91,7 +93,7 @@ function stripTags(html: string): string {
 /** Whether a definition, as text, makes the word playable. */
 function isPlayableDefinition(text: string, word: string): boolean {
   if (!text || NOT_A_WORD.test(text) || LETTER_CASE.test(text)) return false;
-  const target = ALTERNATIVE.exec(text)?.[1].replace(/[.,;:]+$/, '');
+  const target = ALTERNATIVE.exec(text)?.[1]?.replace(/[.,;:]+$/, '');
   return !(target && target !== word && target.toLowerCase() === word);
 }
 

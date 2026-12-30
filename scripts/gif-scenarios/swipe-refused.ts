@@ -10,13 +10,14 @@ import { SCOREBOARD, allParts } from '../../e2e/cards.ts';
 import { IDLE_SHEET, asOwner } from '../gif-shots.ts';
 import { editButtonReady, openEditSheet } from '../gif-steps.ts';
 import type { Gif, Scenario } from '../gif-types.ts';
+import { present } from '../../shared/must.ts';
 
 const GAME = 'Lost Cities';
 
 /** A finger dragging the sheet's grab bar down: the sheet listens for touches, which a mouse drag isn't. */
 async function swipeDown(page: Page, gif: Gif, name: string) {
   const grab = page.getByRole('dialog', { name }).locator('[data-sheet-grab]').first();
-  const box = (await grab.boundingBox())!;
+  const box = present(await grab.boundingBox());
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   await gif.glide(page, { x, y });

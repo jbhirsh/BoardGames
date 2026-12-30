@@ -1,3 +1,4 @@
+import { must } from '../../shared/must.ts';
 // A reader's page draw order, like pdf.js's PDFRenderingQueue. One worker on slow phones draws one
 // page at a time, most important first, so not all finish late.
 
@@ -57,7 +58,7 @@ export function renderQueue(limit: number): RenderQueue {
   const next = () => {
     const orders = new Map(waiting.map((job) => [job, orderOf(job)]));
     // Compared rather than subtracted: FIRST less FIRST is no number.
-    waiting.sort((a, b) => Math.sign(orders.get(a)! - orders.get(b)!) || 0);
+    waiting.sort((a, b) => Math.sign(must(orders.get(a)) - must(orders.get(b))) || 0);
     for (const job of [...waiting]) {
       const lane = orders.get(job) === FIRST ? 'asked' : 'rest';
       if (running[lane] >= (lane === 'asked' ? 1 : limit)) {

@@ -22,6 +22,7 @@ import { cachedReads, limitedReads, vercelStore, type BlobFile, type BlobStore }
 import { databaseFor } from './db.ts';
 import { rulesTextOf } from './extract-rules-text.mjs';
 import { loadDictionary, qualityProblems } from './rules-text-quality.ts';
+import { must } from '../shared/must.ts';
 
 /** What a run needs from outside itself. */
 export interface IndexDeps {
@@ -238,7 +239,7 @@ export async function indexFiles(deps: IndexDeps, { game, dryRun }: IndexOptions
       return row?.size === b.file.size && row.hash != null && stored.has(b.key);
     };
     books = present.filter((b) => !unchanged(b));
-    others = present.filter(unchanged).map((b) => [b.key, stored.get(b.key)!] as const);
+    others = present.filter(unchanged).map((b) => [b.key, must(stored.get(b.key))] as const);
     if (others.length > 0) log(`${others.length} rulebook(s) unchanged since they were indexed; not read.`);
     insideSubs = inside;
     art = await artToWrite(
@@ -284,7 +285,7 @@ export async function indexFiles(deps: IndexDeps, { game, dryRun }: IndexOptions
   for (const { key, file } of books) {
     const bytes = await store.read(file);
     files.push({ key, size: bytes.length, hash: contentHash(bytes), text: await deps.extract(bytes, key) });
-    log(`${key}: ${bytes.length} bytes, ${files.at(-1)!.text.length} characters of text`);
+    log(`${key}: ${bytes.length} bytes, ${must(files.at(-1)).text.length} characters of text`);
   }
   problems.push(...qualityProblems(new Map(files.map((f) => [f.key, f.text])), dictionary, others));
 
@@ -323,7 +324,7 @@ export const edgeOfBytes: IndexDeps['edge'] = async (bytes) => edgeColour(bytes,
 export function parseArgs(args: readonly string[]): { names: string[]; game?: string; dryRun?: boolean } {
   const parsed: { names: string[]; game?: string; dryRun?: boolean } = { names: [] };
   for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
+    const arg = must(args[i]);
     if (arg === '--game') {
       const id = args[++i];
       // The id goes into a query and the log: held to a game id's shape where it enters.

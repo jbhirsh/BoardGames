@@ -3,6 +3,7 @@
 
 import type { Award, Game, KeywordId, WishlistItem } from '../data/types';
 import { timeLabel } from './timeLabel';
+import { must } from '../../shared/must.ts';
 
 /** Where a game lives, as the sheet's switch says it. */
 export type Place = 'wanted' | 'arriving' | 'owned';
@@ -124,7 +125,7 @@ export const isIsoDate = (v: string) => ISO_DATE.test(v);
 export function arrivesText(stored: string): string {
   if (!isIsoDate(stored)) return stored;
   const [y, m, d] = stored.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', {
+  return new Date(Date.UTC(must(y), must(m) - 1, d)).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',

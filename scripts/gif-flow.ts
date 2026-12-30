@@ -3,6 +3,7 @@
 // "before" replays where possible.
 import type { Locator, Page } from '@playwright/test';
 import type { Gif, Scenario } from './gif-types.ts';
+import { must } from '../shared/must.ts';
 
 /** A control, found on the page. */
 export type Pick = (page: Page) => Locator;
@@ -23,7 +24,7 @@ async function firstShown(page: Page, picks: Pick[]): Promise<Locator> {
     throw new Error(`none of ${found.map(String).join(' | ')} showed up at ${page.url()}`);
   });
   const shown = await Promise.all(found.map((locator) => locator.isVisible()));
-  return found[shown.indexOf(true)]!;
+  return must(found[shown.indexOf(true)]);
 }
 
 async function move(page: Page, gif: Gif, step: Step): Promise<void> {

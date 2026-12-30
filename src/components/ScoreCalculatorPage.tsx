@@ -23,6 +23,7 @@ import AzulPad from './AzulPad';
 import EndPad from './EndPad';
 import TablePad from './TablePad';
 import LivePad from './LivePad';
+import { must } from '../../shared/must.ts';
 
 /** The game a pad scores, as the pad itself knows it, for a header with no answer to name it. */
 const padName = (pad: ScorePad) => (pad.kind === 'campaign' ? CAMPAIGN_GAMES[pad.game].name : pad.spec.name);
@@ -65,7 +66,7 @@ export default function ScoreCalculatorPage() {
   const padGame = { gameId: slug, part: part ?? '', logs: admin && owned };
   // The count its rules page keeps: under the part where that has a setup card of its own.
   const setupKey = part && games.cards?.get(`${slug}.${part}`)?.setup ? `${slug}.${part}` : slug;
-  const deckKey = sub && isDeck(game!.subgames) ? `${slug}.${part}` : undefined;
+  const deckKey = sub && isDeck(must(game).subgames) ? `${slug}.${part}` : undefined;
   const startCount = usePadPlayers(
     setupKey,
     pad?.kind === 'live' || pad?.kind === 'pad'

@@ -21,6 +21,7 @@ import CampaignLoading from './CampaignLoading';
 import SetupCard from './SetupCard';
 import HogwartsCampaign from './LazyCampaign';
 import ReturnButton from './ReturnButton';
+import { must } from '../../shared/must.ts';
 
 /** The step of Dominion's setup card that names the rulebook's first-game cards, by the card's key. */
 const FIRST_GAME_STEPS: Readonly<Record<string, string | undefined>> = { dominion: 'first-game' };
@@ -247,11 +248,11 @@ export default function RulesHelper({
               onNext={howtoJson ? () => picks.setTab('howto') : undefined}
               chooseCards={{
                 lineId: KINGDOM_STEPS[cardKey],
-                onOpen: () => onKingdom(KINGDOM_STEPS[cardKey]!),
+                onOpen: () => onKingdom(must(KINGDOM_STEPS[cardKey])),
               }}
               firstGame={{
                 lineId: FIRST_GAME_STEPS[cardKey],
-                onUse: () => onKingdom(FIRST_GAME_STEPS[cardKey]!, FIRST_GAME),
+                onUse: () => onKingdom(must(FIRST_GAME_STEPS[cardKey]), FIRST_GAME),
               }}
               whoStarts={{
                 to: firstPath,

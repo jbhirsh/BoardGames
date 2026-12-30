@@ -2,6 +2,7 @@ import { KW } from '../data/keywords';
 import type { KeywordId } from '../data/types';
 import { KeywordIcon } from './KeywordIcon';
 import { pillShapeClass, pillTapBorderedClass } from './sharedClasses';
+import { must } from '../../shared/must.ts';
 
 interface Props {
   keyword: KeywordId;
@@ -31,7 +32,7 @@ export default function KeywordPill({ keyword, active, onClick, small = false, s
         interactive
           ? (e) => {
               e.stopPropagation();
-              onClick!();
+              must(onClick)();
             }
           : undefined
       }
@@ -44,7 +45,7 @@ export default function KeywordPill({ keyword, active, onClick, small = false, s
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 e.stopPropagation();
-                onClick!();
+                must(onClick)();
               }
             }
           : undefined

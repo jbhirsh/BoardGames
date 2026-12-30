@@ -31,6 +31,7 @@ import TokenHearts from './TokenHearts';
 import WinBanner from './WinBanner';
 import { TEAM_TEXT } from './timerClasses';
 import { hintClass, panelClass, playerLabelClass, quietButtonClass, rowClass, winGrowClass } from './scorePadClasses';
+import { must, present } from '../../shared/must.ts';
 
 /** A scoreboard card, with what its game asks of a round beyond it (data/pads.ts, specFromScoreboard). */
 type Scoreboard = Extract<CalculatorJson, { type: 'scoreboard' }> & { picks?: readonly RoundPick[] };
@@ -148,8 +149,8 @@ export default function ScoreboardPad({
 
   useEffect(() => {
     if (editing === null) return;
-    titleRef.current!.scrollIntoView?.({ block: 'start' });
-    titleRef.current!.focus({ preventScroll: true });
+    (present(titleRef.current) as Partial<Element>).scrollIntoView?.({ block: 'start' });
+    present(titleRef.current).focus({ preventScroll: true });
   }, [editing]);
 
   const celebrate = useJustWon(over && editing === null);
@@ -172,7 +173,7 @@ export default function ScoreboardPad({
       ? `${rules.handTotal.points - typed} pts left`
       : undefined;
   const issue = rules.handTotal && !shot && complete ? handIssue(draft.boxes, rules.handTotal) : null;
-  const heartWinners = hearts ? totals.flatMap((t, i) => (target !== null && t >= target ? [i] : [])) : leaders;
+  const heartWinners = hearts ? totals.flatMap((t, i) => (t >= target ? [i] : [])) : leaders;
   const winners = heartWinners.map((i) => shown[i]);
   const setHearts = (player: number, n: number) =>
     setRounds((prev) => [...prev, totals.map((t, i) => (i === player ? n - t : 0))]);
@@ -190,7 +191,7 @@ export default function ScoreboardPad({
 
   const made = () => {
     if (picks) return pickScores(picks, draft.named, players);
-    if (shot) return moonScores(players, draft.moon, rules.handTotal!.points);
+    if (shot) return moonScores(players, draft.moon, must(rules.handTotal).points);
     return draft.boxes.map((d, i) => (i === draft.out ? WENT_OUT : num(d)));
   };
   // Only the Add button calls this, and it is disabled until the round is complete.
@@ -206,7 +207,7 @@ export default function ScoreboardPad({
   const name = (k: number, player: number) =>
     setDraft((d) => ({
       ...d,
-      named: picks!.map((_, j) => (j === k ? player : d.named[j] === player ? null : (d.named[j] ?? null))),
+      named: must(picks).map((_, j) => (j === k ? player : d.named[j] === player ? null : (d.named[j] ?? null))),
     }));
 
   if (!started) {
@@ -243,7 +244,7 @@ export default function ScoreboardPad({
             label="Standings"
             cards={shown.map((name, i) => ({
               name,
-              score: showScore(totals[i]),
+              score: showScore(must(totals[i])),
               leads: over && heartWinners.includes(i),
             }))}
           />
@@ -253,8 +254,12 @@ export default function ScoreboardPad({
             <WinBanner
               celebrate={celebrate}
               headline={`${winners.join(' and ')} ${winners.length > 1 ? 'tie for the win' : 'wins'}.`}
-              detail={hearts ? `${totals[heartWinners[0]]} tokens` : `${showScore(totals[leaders[0]])} ${unit}`}
-              result={shown.map((name, i) => ({ name, score: totals[i], won: heartWinners.includes(i) }))}
+              detail={
+                hearts
+                  ? `${totals[must(heartWinners[0])]} tokens`
+                  : `${showScore(must(totals[must(leaders[0])]))} ${unit}`
+              }
+              result={shown.map((name, i) => ({ name, score: must(totals[i]), won: heartWinners.includes(i) }))}
             />
           </div>
         ) : (
@@ -305,7 +310,7 @@ export default function ScoreboardPad({
           )}
           {shot && (
             <p className={hintClass}>
-              {shown[draft.moon]} scores 0 and everyone else {rules.handTotal!.points}.
+              {shown[draft.moon]} scores 0 and everyone else {must(rules.handTotal).points}.
             </p>
           )}
           {shown.map((n, i) =>
@@ -318,7 +323,7 @@ export default function ScoreboardPad({
                   id={`${formId}-box-${i}`}
                   unit={unit}
                   negative={rules.negatives}
-                  value={draft.boxes[i]!}
+                  value={must(draft.boxes[i])}
                   onChange={(e) =>
                     setDraft((d) => ({
                       ...d,

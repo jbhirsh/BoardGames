@@ -27,7 +27,7 @@ export function boardStanding(
   rounds: readonly (readonly number[])[],
   players: number,
 ): BoardStanding {
-  const start = rules.start ?? 0;
+  const { start } = rules;
   const target = boardTarget(rules, players);
   const totals = Array.from({ length: players }, (_, i) => rounds.reduce((sum, r) => sum + (r[i] ?? 0), start));
   const best = rules.direction === 'low' ? Math.min(...totals) : Math.max(...totals);

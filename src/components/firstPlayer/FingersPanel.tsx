@@ -6,6 +6,7 @@ import ActionRow from './ActionRow';
 import { panelClass, timerQuietClass } from '../timerClasses';
 import Confetti from './Confetti';
 import { teamInkClass, type PanelProps } from './panelTypes';
+import { must, present } from '../../../shared/must.ts';
 
 interface Finger {
   id: number;
@@ -50,7 +51,7 @@ export default function FingersPanel({ players, sound, random, timerHref, onPick
   function run(now: Finger[], chosen: Finger) {
     const stop = 2 * now.length + now.indexOf(chosen);
     const step = (n: number) => {
-      setCursor(now[n % now.length]!.id);
+      setCursor(must(now[n % now.length]).id);
       if (sound) playTick();
       if (n === stop) {
         hold.current = window.setTimeout(() => land(chosen), SLOW_MS);
@@ -71,7 +72,7 @@ export default function FingersPanel({ players, sound, random, timerHref, onPick
     }, HOLD_MS);
   }
   function position(e: PointerEvent): { x: number; y: number } {
-    const box = area.current!.getBoundingClientRect();
+    const box = present(area.current).getBoundingClientRect();
     // A finger's circle stays inside the pad: its centre is kept a radius from every edge.
     const keep = (at: number, size: number) => Math.min(Math.max(at, FINGER_RADIUS), size - FINGER_RADIUS);
     return { x: keep(e.clientX - box.left, box.width), y: keep(e.clientY - box.top, box.height) };

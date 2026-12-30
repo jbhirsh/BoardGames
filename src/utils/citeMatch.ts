@@ -3,6 +3,7 @@
 // highlights are worse than none.
 
 import type { Match, TextRun } from './pdfSearch';
+import { must, present } from '../../shared/must.ts';
 
 /** A word of a text: its stem, and where it is, as [start, end) offsets. */
 export interface Word {
@@ -132,10 +133,11 @@ function inOrder(a: readonly string[], b: readonly string[]): number {
   let row = new Array<number>(b.length + 1).fill(0);
   for (const x of a) {
     const next = [0];
-    for (let j = 0; j < b.length; j++) next.push(x === b[j] ? row[j] + 1 : Math.max(row[j + 1], next[j]));
+    for (let j = 0; j < b.length; j++)
+      next.push(x === b[j] ? must(row[j]) + 1 : Math.max(must(row[j + 1]), must(next[j])));
     row = next;
   }
-  return row[b.length];
+  return must(row[b.length]);
 }
 
 /**
@@ -157,7 +159,7 @@ export function findCited(page: string, clause: string, breaks: readonly number[
   const freq = new Map<string, number>();
   for (const w of all) freq.set(w.stem, (freq.get(w.stem) ?? 0) + 1);
   const span = Math.max(MIN_SPAN, Math.round(said.length * SPAN_FACTOR));
-  const gap = (k: number) => page.slice(all[k].end, all[k + 1]?.start);
+  const gap = (k: number) => page.slice(must(all[k]).end, all[k + 1]?.start);
   const crosses = (a: number, b: number) => breaks.some((at) => at > a && at <= b);
   // A sentence ends after word k, or a heading does.
   const endsAfter = all.map((w, k) => ENDS.test(gap(k)) || crosses(w.end, all[k + 1]?.start ?? page.length));
@@ -171,10 +173,10 @@ export function findCited(page: string, clause: string, breaks: readonly number[
     let crossed = 0;
     for (let j = i; j < Math.min(all.length, i + span); j++) {
       if (j > i && endsAfter[j - 1]) crossing++;
-      const s = all[j].stem;
+      const s = must(all[j]).stem;
       if (!wanted.has(s) || found.includes(s)) continue;
       found.push(s);
-      if (!GENERIC.has(s)) rarity += 1 / freq.get(s)!;
+      if (!GENERIC.has(s)) rarity += 1 / must(freq.get(s));
       to = j;
       crossed = crossing;
     }
@@ -218,16 +220,18 @@ export function findCitedAcross(first: string, next: string, quote: string): Acr
     before.map((w) => w.stem),
   );
   const tails = alignFrom(said.toReversed(), after.map((w) => w.stem).toReversed());
-  const score = (k: number) => heads[k].score + tails[said.length - k].score;
+  const score = (k: number) => must(heads[k]).score + must(tails[said.length - k]).score;
   // Try one page before cutting, so stray words elsewhere never win ties.
   let cut = score(0) >= score(said.length) ? 0 : said.length;
   for (let k = 1; k < said.length; k++) if (score(k) > score(cut)) cut = k;
   if (said.length === 0 || score(cut) < said.length * FOUND * ACROSS_SHARE) return null;
-  const head = heads[cut];
-  const tail = tails[said.length - cut];
-  const match = head.from === null ? null : spanOf(first, before[head.from], before[head.to!]);
+  const head = must(heads[cut]);
+  const tail = must(tails[said.length - cut]);
+  const match = head.from === null ? null : spanOf(first, must(before[head.from]), must(before[present(head.to)]));
   const rest =
-    tail.from === null ? null : spanOf(next, after[after.length - 1 - tail.to!], after[after.length - 1 - tail.from]);
+    tail.from === null
+      ? null
+      : spanOf(next, must(after[after.length - 1 - present(tail.to)]), must(after[after.length - 1 - tail.from]));
   return {
     match,
     next: rest,
@@ -253,19 +257,21 @@ function alignFrom(said: readonly string[], page: readonly string[]): Run[] {
   const best: Run[] = [none];
   for (let i = 0; i < said.length; i++) {
     const dropped = (run: Run): Run => ({ ...run, score: run.score + SKIPPED });
-    const nextRow: Run[] = [dropped(row[0])];
+    const nextRow: Run[] = [dropped(must(row[0]))];
     let top = nextRow[0];
     for (let j = 1; j <= page.length; j++) {
       const hit = said[i] === page[j - 1];
       const took: Run = hit
-        ? { score: row[j - 1].score + FOUND, from: row[j - 1].from ?? j - 1, to: j - 1 }
-        : dropped(row[j - 1]);
-      const run = [took, dropped(row[j]), dropped(nextRow[j - 1])].reduce((a, b) => (b.score > a.score ? b : a));
+        ? { score: must(row[j - 1]).score + FOUND, from: must(row[j - 1]).from ?? j - 1, to: j - 1 }
+        : dropped(must(row[j - 1]));
+      const run = [took, dropped(must(row[j])), dropped(must(nextRow[j - 1]))].reduce((a, b) =>
+        b.score > a.score ? b : a,
+      );
       nextRow.push(run);
-      if (run.score >= top.score) top = run;
+      if (run.score >= must(top).score) top = run;
     }
     row = nextRow;
-    best.push(top);
+    best.push(must(top));
   }
   return best;
 }
@@ -273,7 +279,7 @@ function alignFrom(said: readonly string[], page: readonly string[]): Run[] {
 /** Words `a` through `b`, with opening quote or bracket and full stop. */
 function spanOf(page: string, a: Word, b: Word): Match {
   let start = a.start;
-  while (OPENERS.includes(page[start - 1])) start--;
+  while (start > 0 && OPENERS.includes(page.charAt(start - 1))) start--;
   return [start, b.end + (ENDS.exec(page.slice(b.end))?.[0].length ?? 0)];
 }
 
@@ -294,21 +300,21 @@ function better(a: Window, b: Window): boolean {
 
 /** Words `from` to `to`, widened to nearby sentence ends (findCited). */
 function widen(page: string, all: readonly Word[], endsAfter: readonly boolean[], from: number, to: number): Match {
-  let start = all[from].start;
+  let start = must(all[from]).start;
   for (let k = from, n = 0; n <= BACK_WORDS; k--, n++) {
     // A sentence, heading or paragraph starts at word k.
-    if (k === 0 || endsAfter[k - 1] || NEW_LINE.test(page.slice(all[k - 1].end, all[k].start + 1))) {
-      start = all[k].start;
+    if (k === 0 || endsAfter[k - 1] || NEW_LINE.test(page.slice(must(all[k - 1]).end, must(all[k]).start + 1))) {
+      start = must(all[k]).start;
       // With the bracket or quote it opens with: "(2) Then…", "“Distance…".
-      while (OPENERS.includes(page[start - 1])) start--;
+      while (start > 0 && OPENERS.includes(page.charAt(start - 1))) start--;
       break;
     }
   }
-  let end = all[to].end;
+  let end = must(all[to]).end;
   for (let k = to, n = 0; n <= AHEAD_WORDS; k++, n++) {
     if (endsAfter[k]) {
       // Through its full stop, or to the end of a heading, which has none.
-      end = all[k].end + (ENDS.exec(page.slice(all[k].end))?.[0].length ?? 0);
+      end = must(all[k]).end + (ENDS.exec(page.slice(must(all[k]).end))?.[0].length ?? 0);
       break;
     }
   }
@@ -332,7 +338,7 @@ export function lineBreaks(runs: readonly StyledRun[], starts: readonly number[]
   runs.forEach((run, i) => {
     if (run.str.trim() !== '') {
       if (last && newLine && (run.fontName !== last.fontName || run.transform?.[3] !== last.transform?.[3]))
-        out.push(starts[i]);
+        out.push(must(starts[i]));
       last = run;
       newLine = false;
     }

@@ -21,6 +21,7 @@ import sources from '../../scripts/rulebook-sources.json' with { type: 'json' };
 import { rulesTextOf } from '../../scripts/extract-rules-text.mjs';
 import { classify, overlap, tally, type Outcome } from './overlap.ts';
 import { realJudge } from './sameGame.ts';
+import { must } from '../../shared/must.ts';
 
 /** One game's blind search. */
 export interface GameOutcome {
@@ -56,8 +57,14 @@ export interface Selection {
 /** Parses `--limit <n>` or `--games <id>,<id>`: the games to search. */
 export function parseSelection(argv: readonly string[]): Selection {
   if (argv.length === 0) return { limit: null, games: null };
-  if (argv.length === 2 && argv[0] === '--games' && argv[1]!.split(',').every((g) => g !== '')) {
-    return { limit: null, games: argv[1]!.split(',') };
+  if (
+    argv.length === 2 &&
+    argv[0] === '--games' &&
+    must(argv[1])
+      .split(',')
+      .every((g) => g !== '')
+  ) {
+    return { limit: null, games: must(argv[1]).split(',') };
   }
   const n = Number(argv[1]);
   if (argv[0] !== '--limit' || argv.length !== 2 || !Number.isInteger(n) || n < 1) throw new Error(USAGE);

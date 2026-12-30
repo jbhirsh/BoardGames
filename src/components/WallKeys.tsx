@@ -5,6 +5,7 @@ import { tileColorClass } from './azulClasses';
 import KeysFrame from './KeysFrame';
 import { PadPicture } from './PadIcon';
 import { keyClass, nextKeyClass } from './scorePadClasses';
+import { must } from '../../shared/must.ts';
 
 const spaceClass = 'block size-12 flex-none rounded-lg min-[1344px]:size-11';
 const pickedClass = 'animate-pick-pop shadow-[0_0_0_1px_var(--color-surface),0_0_0_3px_var(--color-blue-fill)]';
@@ -57,7 +58,7 @@ export default function WallKeys({
           return (
             <div key={row} className="flex items-center gap-1 xs:gap-2 min-[1344px]:gap-1">
               {colors.map((color, col) => {
-                const old = scored.before[row]![col]!;
+                const old = must(must(scored.before[row])[col]);
                 const mine = !old && round.tiles[row] === col;
                 const name = `${color}, row ${row + 1}, column ${col + 1}`;
                 return (

@@ -74,7 +74,7 @@ export async function findRulebook(deps: FindDeps, id: string): Promise<Found> {
     name: game.name,
     bggId: game.bggId,
     players: game.players ?? `${game.minPlayers} to ${game.maxPlayers}`,
-    description: game.description ?? '',
+    description: game.description,
   });
   const candidates = rank(reported, deps.sources ?? (sources as Sources));
   const best = pick(candidates);

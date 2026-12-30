@@ -26,6 +26,7 @@ import ScoringRules from './ScoringRules';
 import { useScoringLines } from '../hooks/useScoringLines';
 import SheetFrame from './SheetFrame';
 import { nameInputClass, noteClass, panelClass, quietButtonClass, wideNextClass } from './scorePadClasses';
+import { must } from '../../shared/must.ts';
 
 type Sheet =
   | { kind: 'party' }
@@ -74,7 +75,11 @@ export default function CampaignSheetPad({ game }: { game: CampaignGameId }) {
   const setCrawler = (who: number, change: Partial<Campaign['crawlers'][number]>) =>
     update((c) => ({ ...c, crawlers: c.crawlers.map((x, i) => (i === who ? { ...x, ...change } : x)) }));
 
-  const sub = [campaign.name.trim(), DIFFICULTIES[campaign.difficulty].name, campaign.two ? '2 crawlers' : '1 crawler']
+  const sub = [
+    campaign.name.trim(),
+    must(DIFFICULTIES[campaign.difficulty]).name,
+    campaign.two ? '2 crawlers' : '1 crawler',
+  ]
     .filter(Boolean)
     .join(' · ');
 
@@ -128,17 +133,20 @@ export default function CampaignSheetPad({ game }: { game: CampaignGameId }) {
           onClick={() => setSheet({ kind: 'party' })}
         />
         {crew.map((who) => {
-          const crawler = campaign.crawlers[who];
+          const crawler = must(campaign.crawlers[who]);
           const stats = startingStats(crawler);
           const chosen = racesOpen(campaign) && (crawler.race >= 0 || crawler.cls >= 0);
           return (
             <Row
               key={who}
-              label={CRAWLERS[who].name}
+              label={must(CRAWLERS[who]).name}
               onClick={() => setSheet({ kind: 'crawler', who })}
               value={
                 chosen ? (
-                  [crawler.race >= 0 && RACES[crawler.race].name, crawler.cls >= 0 && CLASSES[crawler.cls].name]
+                  [
+                    crawler.race >= 0 && must(RACES[crawler.race]).name,
+                    crawler.cls >= 0 && must(CLASSES[crawler.cls]).name,
+                  ]
                     .filter(Boolean)
                     .join(' ')
                 ) : racesOpen(campaign) ? (
@@ -236,14 +244,14 @@ export default function CampaignSheetPad({ game }: { game: CampaignGameId }) {
       )}
       {sheet?.kind === 'race' && (
         <RaceSheet
-          chosen={campaign.crawlers[sheet.who].race}
+          chosen={must(campaign.crawlers[sheet.who]).race}
           onChoose={(race) => setCrawler(sheet.who, { race })}
           onClose={() => setSheet({ kind: 'crawler', who: sheet.who })}
         />
       )}
       {sheet?.kind === 'class' && (
         <ClassSheet
-          chosen={campaign.crawlers[sheet.who].cls}
+          chosen={must(campaign.crawlers[sheet.who]).cls}
           onChoose={(cls) => setCrawler(sheet.who, { cls })}
           onClose={() => setSheet({ kind: 'crawler', who: sheet.who })}
         />

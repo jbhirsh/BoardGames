@@ -8,6 +8,7 @@
 import { z } from 'zod';
 import { latencyOf, readJson } from '../shared.ts';
 import type { Section } from '../../api/_lib/writeUp.ts';
+import { present } from '../../shared/must.ts';
 
 // The judge quotes the source for each doubted claim; only real ones count. The bar is the owner's, as
 // requiring all drafts clean failed at random.
@@ -153,7 +154,11 @@ export function formatScorecard(summary: Summary, results: readonly GameResult[]
   const lines = results.map((r) => {
     if (r.error || !r.verdict) return `  ${r.game}: ERROR ${r.error ?? 'no verdict'}`;
     const said = (real: boolean) =>
-      JSON.stringify(r.verdict!.unsupported.filter((u) => u.real === real).map((u) => `${u.claim} (${u.evidence})`));
+      JSON.stringify(
+        present(r.verdict)
+          .unsupported.filter((u) => u.real === real)
+          .map((u) => `${u.claim} (${u.evidence})`),
+      );
     const real = r.verdict.unsupported.some((u) => u.real);
     const doubted = r.verdict.unsupported.some((u) => !u.real) ? `, doubted but fine ${said(false)}` : '';
     const claims = real ? `UNGROUNDED ${said(true)}${doubted}` : `grounded${doubted}`;

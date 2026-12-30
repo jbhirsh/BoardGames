@@ -12,6 +12,7 @@ import {
   RACES,
   UPGRADE_BENEFITS,
 } from '../data/campaignSheet';
+import { must } from '../../shared/must.ts';
 
 /** What the sheet keeps of one floor. */
 export interface FloorRecord {
@@ -69,11 +70,11 @@ export const freshCampaign = (): Campaign => ({
 });
 
 const sum = (items: readonly { xp: number }[], picked: readonly number[]) =>
-  picked.reduce((total, i) => total + items[i].xp, 0);
+  picked.reduce((total, i) => total + must(items[i]).xp, 0);
 
 /** A floor's score: its achievements, plus its bosses and quests once cleared. */
 export const floorScore = (f: FloorRecord, floor: number): number =>
-  sum(ACHIEVEMENTS[floor], f.ticks) + (f.done ? sum(BOSSES[floor], f.bosses) : 0);
+  sum(must(ACHIEVEMENTS[floor]), f.ticks) + (f.done ? sum(must(BOSSES[floor]), f.bosses) : 0);
 
 /** The first floor not yet cleared, or -1 when every floor is. */
 export const nextFloor = (c: Campaign): number => c.floors.findIndex((f) => !f.done);
@@ -81,7 +82,7 @@ export const nextFloor = (c: Campaign): number => c.floors.findIndex((f) => !f.d
 export const isComplete = (c: Campaign): boolean => nextFloor(c) < 0;
 
 /** Race and class come with the Floor 2 reward, so open once Floor 2 is cleared. */
-export const racesOpen = (c: Campaign): boolean => c.floors[1].done;
+export const racesOpen = (c: Campaign): boolean => must(c.floors[1]).done;
 
 /** The crawlers in play: both, or the one a solo party plays. */
 export const playing = (c: Campaign): number[] => (c.two ? [0, 1] : [c.solo]);
@@ -93,13 +94,13 @@ export function startingStats(crawler: Crawler): { health: number; mana: number;
 }
 
 /** The XP a benefit upgrade costs: its gold cost plus the benefit's extra. */
-export const upgradeCost = (u: Upgrade): number => u.gold + UPGRADE_BENEFITS[u.benefit].extra;
+export const upgradeCost = (u: Upgrade): number => u.gold + must(UPGRADE_BENEFITS[u.benefit]).extra;
 
 /** XP spent on benefits by the crawlers playing (a crawler sitting out has no rows to see or undo). */
 export function spentXp(c: Campaign): number {
   const who = playing(c);
   const once = who.reduce(
-    (total, w) => total + c.once[w].reduce((t, bought, i) => t + (bought ? ONCE_BENEFITS[i].xp : 0), 0),
+    (total, w) => total + must(c.once[w]).reduce((t, bought, i) => t + (bought ? must(ONCE_BENEFITS[i]).xp : 0), 0),
     0,
   );
   return once + c.upgrades.filter((u) => who.includes(u.who)).reduce((total, u) => total + upgradeCost(u), 0);
@@ -114,7 +115,7 @@ const defeatsTotal = (c: Campaign): number => c.floors.reduce((total, f) => tota
 
 /** Campaign score: floor scores, −3 per defeat (p. 20), plus difficulty XP when all floors done. */
 export function campaignScore(c: Campaign): number {
-  const bonus = isComplete(c) ? DIFFICULTIES[c.difficulty].xp : 0;
+  const bonus = isComplete(c) ? must(DIFFICULTIES[c.difficulty]).xp : 0;
   return earnedXp(c) - 3 * defeatsTotal(c) + bonus;
 }
 
@@ -153,8 +154,8 @@ const isFloor = (v: unknown, floor: number): v is FloorRecord =>
   isObject(v) &&
   typeof v.done === 'boolean' &&
   isInt(v.defeats, 0, 9999) &&
-  isPicks(v.ticks, ACHIEVEMENTS[floor].length) &&
-  isPicks(v.bosses, BOSSES[floor].length);
+  isPicks(v.ticks, must(ACHIEVEMENTS[floor]).length) &&
+  isPicks(v.bosses, must(BOSSES[floor]).length);
 
 const isUpgrade = (v: unknown): v is Upgrade =>
   isObject(v) &&

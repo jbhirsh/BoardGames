@@ -186,8 +186,8 @@ function namePageLoad(options: StartSpanOptions): StartSpanOptions {
  */
 function nameNavigation(span: Span): void {
   const { attributes } = Sentry.spanToJSON(span);
-  const path = attributes?.['url.path'];
-  const op = attributes?.['sentry.op'];
+  const path = attributes['url.path'];
+  const op = attributes['sentry.op'];
   // A redirect's span (`navigation.redirect`) too.
   if (typeof op === 'string' && op.startsWith('navigation') && typeof path === 'string') {
     span.updateName(routeName(path));

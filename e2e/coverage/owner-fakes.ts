@@ -7,8 +7,8 @@ import { LOST_CITIES_DRAFT, LOST_CITIES_REVIEW } from '../games';
 const DAY = '2026-12-21';
 const P = (name: string, score: number, won = false) => ({ name, score, won });
 const PLAYS = [
-  { id: '00000000-0000-4000-8000-000000000001', gameId: '7-wonders', part: '', playedOn: DAY, createdAt: 2, players: [P('Maya', 99, true), P('Jess', 97)] },
-  { id: '00000000-0000-4000-8000-000000000002', gameId: 'azul', part: '', playedOn: DAY, createdAt: 1, players: [P('Jess', 78, true), P('Sam', 64)] },
+  { id: '00000000-0000-4000-8000-000000000001', gameId: '7-wonders', part: '', playedOn: DAY, createdAt: 2, houseRules: [], players: [P('Maya', 99, true), P('Jess', 97)] },
+  { id: '00000000-0000-4000-8000-000000000002', gameId: 'azul', part: '', playedOn: DAY, createdAt: 1, houseRules: [], players: [P('Jess', 78, true), P('Sam', 64)] },
 ];
 
 /** A fill-in whose search found a rulebook, waiting for her approval. */

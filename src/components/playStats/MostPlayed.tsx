@@ -3,6 +3,7 @@ import { ChevronIcon } from '../Icons';
 import { countOf, playDay } from '../../utils/playLog';
 import { championWords, placeWords, tierHeight, towerTiers, type PlayedGame } from '../../utils/playStats';
 import { ArtGlow, BoxArt, panelClass } from './statsParts';
+import { must } from '../../../shared/must.ts';
 
 // Each tower's cover tilts its own way, and its boxes sit a little out of line.
 const TILTS = ['-rotate-3', 'rotate-[2.5deg]', '-rotate-2', 'rotate-4'];
@@ -78,30 +79,31 @@ export default function MostPlayed({ games, today }: { games: readonly PlayedGam
   const [open, setOpen] = useState(false);
   const listId = useId();
   const chosen = games.find((g) => g.key === picked) ?? games[0];
-  const tallest = games[0].plays.length;
+  const tallest = must(games[0]).plays.length;
   return (
     <div>
       <section aria-label="Most played" className="relative rounded-panel text-white shadow-(--shadow-md)">
-        <ArtGlow src={chosen.game.img} />
+        <ArtGlow src={must(chosen).game.img} />
         <div className="relative p-4.5 pb-4">
           <div className="flex min-h-26 items-start gap-3" aria-live="polite">
             <div className="min-w-0 flex-1">
               <h2>
-                <span className="block text-[14px] font-bold">{placeWords(games, chosen)}</span>{' '}
+                <span className="block text-[14px] font-bold">{placeWords(games, must(chosen))}</span>{' '}
                 <span className="mt-1 block text-[30px] leading-[1.1] font-extrabold tracking-[-0.5px] text-balance wrap-break-word">
-                  {chosen.game.name}
+                  {must(chosen).game.name}
                 </span>
               </h2>
               <p className="mt-2 text-[14px] leading-[1.4]">
-                {championWords(chosen)}Last out {playDay(chosen.plays[0].playedOn, today).replace('Today', 'today')}.
+                {championWords(must(chosen))}Last out{' '}
+                {playDay(must(must(chosen).plays[0]).playedOn, today).replace('Today', 'today')}.
               </p>
             </div>
             <p className="flex-none text-right">
               <span className="block text-[72px] leading-[0.86] font-extrabold tracking-[-3px] tabular-nums">
-                {chosen.plays.length}
+                {must(chosen).plays.length}
               </span>
               <span className="mt-2 block text-[14px] font-semibold">
-                {chosen.plays.length === 1 ? 'play' : 'plays'}
+                {must(chosen).plays.length === 1 ? 'play' : 'plays'}
               </span>
             </p>
           </div>

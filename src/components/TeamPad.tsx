@@ -38,6 +38,7 @@ import {
   winFootClass,
   winGrowClass,
 } from './scorePadClasses';
+import { must } from '../../shared/must.ts';
 
 /** Seconds left at which the timer pill turns amber and blinks. */
 const WARN_SECONDS = 10;
@@ -99,7 +100,7 @@ export default function TeamPad({
   const standing = teamStanding(rules, two, view.turns, view.log);
   const celebrate = useJustWon(standing.over);
   const base = two ? 'Player' : 'Team';
-  const shown = [0, 1].map((i) => view.names[i].trim() || `${base} ${i + 1}`);
+  const shown = [0, 1].map((i) => must(view.names[i]).trim() || `${base} ${i + 1}`);
 
   if (!save) {
     const setup = draftSetup;
@@ -169,7 +170,7 @@ export default function TeamPad({
   /** Takes the last turn back: its counts return to the steppers to change and end again. */
   const undoTurn = () => {
     timer.reset();
-    setSave({ ...save, log: save.log.slice(0, -1), draft: save.log[save.log.length - 1] });
+    setSave({ ...save, log: save.log.slice(0, -1), draft: must(save.log[save.log.length - 1]) });
   };
 
   const newGame = () => {
@@ -204,8 +205,8 @@ export default function TeamPad({
       <ScoreCards
         label="Teams"
         cards={[0, 1].map((i) => ({
-          name: shown[i],
-          score: standing.scores[i],
+          name: must(shown[i]),
+          score: must(standing.scores[i]),
           active: !standing.over && side === i,
           leads: standing.winner === i,
         }))}
@@ -227,8 +228,8 @@ export default function TeamPad({
             }
             // Two players play as one team, and share its rating: both are its winners.
             result={[0, 1].map((i) => ({
-              name: shown[i],
-              score: standing.scores[i],
+              name: must(shown[i]),
+              score: must(standing.scores[i]),
               won: save.two || standing.winner === i,
             }))}
           />
@@ -291,7 +292,7 @@ export default function TeamPad({
                   {kind.label}
                   {kind.note && (
                     <span className="block text-[14px] text-text3">
-                      {kind.note.replace('the other team', shown[1 - side])}
+                      {kind.note.replace('the other team', must(shown[1 - side]))}
                     </span>
                   )}
                 </span>
@@ -299,8 +300,8 @@ export default function TeamPad({
               <Stepper
                 value={String(save.draft[i])}
                 label={kind.label}
-                onLess={save.draft[i] > 0 ? () => bump(i, -1) : undefined}
-                onMore={save.draft[i] < MAX_COUNT ? () => bump(i, 1) : undefined}
+                onLess={must(save.draft[i]) > 0 ? () => bump(i, -1) : undefined}
+                onMore={must(save.draft[i]) < MAX_COUNT ? () => bump(i, 1) : undefined}
               />
             </div>
           ))}

@@ -1,6 +1,7 @@
 // Anonymous wishlist voting: one `votes` row per game and browser id. A vote's game is checked
 // again as written (else 404); reads aren't filtered. Both are rate limited per IP.
 
+import { must } from '../../shared/must.ts';
 import { and, count, eq, exists, inArray, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { SLUG_RE } from '../_lib/slug.js';
@@ -58,11 +59,11 @@ export async function castVote(
       ? db.insert(votes).select(onList).onConflictDoNothing()
       : db.delete(votes).where(and(eq(votes.gameId, itemId), eq(votes.anonId, anonId), exists(listed)));
   // One batch, so one call: the write, whether the game is on the list, and its new count.
-  const [, [game], [{ n }]] = await db.batch([
+  const [, [game], [counted]] = await db.batch([
     write,
     listed,
     db.select({ n: count() }).from(votes).where(eq(votes.gameId, itemId)),
   ]);
   if (!game) throw new ApiError(404, 'unknown itemId');
-  return { itemId, count: n, myVote: vote };
+  return { itemId, count: must(counted).n, myVote: vote };
 }

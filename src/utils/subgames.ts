@@ -1,5 +1,6 @@
 import type { SubGame, SubGameKind } from '../data/types';
 import { fitsTable, isDeck, tableFiltered, type TableFilter } from './filterGames';
+import { must } from '../../shared/must.ts';
 
 /**
  * Inner games listed as add-ons. Extensions are part of the game (counts, setup, rules tab), never
@@ -17,7 +18,7 @@ export function subgameNoun(all: SubGame[], count: number): string {
 }
 
 function sharedKind(subs: SubGame[]): SubGameKind | null {
-  return subs.length > 0 && subs.every((s) => s.kind === subs[0].kind) ? subs[0].kind : null;
+  return subs.length > 0 && subs.every((s) => s.kind === must(subs[0]).kind) ? must(subs[0]).kind : null;
 }
 
 /** An inner game's kind tag, or null: deck games and "5–6 Player Extension" need none. */
@@ -31,7 +32,7 @@ export function subgameTitle(all: SubGame[]): string {
   const subs = listedSubgames(all);
   if (isDeck(subs)) return 'Games in this deck';
   const plural = subgameNoun(subs, 2);
-  return plural[0].toUpperCase() + plural.slice(1);
+  return must(plural[0]).toUpperCase() + plural.slice(1);
 }
 
 /** Inner games fitting players and time, in data order; all if unfiltered. */

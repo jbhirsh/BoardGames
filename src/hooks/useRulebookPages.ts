@@ -26,11 +26,13 @@ export function useRulebookPages(src: string): RulebookPages {
   const [drawn, setState] = useState<RulebookPages & { src: string }>({ src, ...NONE });
   useEffect(() => {
     let cancelled = false;
+    // Read by a call after an await: the cleanup may have run while it waited.
+    const gone = () => cancelled;
     const task = openDocument(src);
     void (async () => {
       try {
         const doc = await task.promise;
-        if (cancelled) return;
+        if (gone()) return;
         setState((s) => ({ ...(s.src === src ? s : { src, ...NONE }), pages: doc.numPages }));
         for (let n = 1; n <= Math.min(doc.numPages, PAGES_SHOWN); n++) {
           const page = await doc.getPage(n);
@@ -40,12 +42,12 @@ export function useRulebookPages(src: string): RulebookPages {
           canvas.width = Math.floor(viewport.width);
           canvas.height = Math.floor(viewport.height);
           await page.render({ canvas, viewport }).promise;
-          if (cancelled) return;
+          if (gone()) return;
           const picture = canvas.toDataURL('image/webp', 0.7);
           setState((s) => ({ ...s, pictures: [...s.pictures, picture] }));
         }
       } catch {
-        if (!cancelled) setState((s) => ({ ...(s.src === src ? s : { src, ...NONE }), failed: true }));
+        if (!gone()) setState((s) => ({ ...(s.src === src ? s : { src, ...NONE }), failed: true }));
       }
     })();
     return () => {

@@ -9,6 +9,8 @@
  * Mixed or none: paragraphs. Pure.
  */
 
+import { must } from '../../shared/must.ts';
+
 export type HowtoBlock =
   | { kind: 'steps'; items: string[] }
   | { kind: 'labels'; rows: { label: string; text: string }[] }
@@ -32,7 +34,7 @@ const LABEL = /^((?:\{[^{}]*\}|[^:.!?{}]){1,40}):\s+(.+)/;
 /** An item's label and text. Null when it has none, or when its colon is inside bold words. */
 function labelOf(item: string): { label: string; text: string } | null {
   const m = LABEL.exec(item);
-  return m && m[1].split('**').length % 2 === 1 ? { label: m[1].trim(), text: m[2] } : null;
+  return m && must(m[1]).split('**').length % 2 === 1 ? { label: must(m[1]).trim(), text: must(m[2]) } : null;
 }
 
 const cellsOf = (row: string) => row.split('|').map((c) => c.trim());
@@ -49,7 +51,8 @@ function blockOf(lines: readonly string[]): HowtoBlock {
   if (rows.every((r) => r !== undefined)) {
     const [head, ...body] = (rows as string[]).map(cellsOf);
     // A table has a row under its headings, each with as many cells.
-    if (body.length > 0 && body.every((r) => r.length === head.length)) return { kind: 'table', head, rows: body };
+    if (body.length > 0 && body.every((r) => r.length === must(head).length))
+      return { kind: 'table', head: must(head), rows: body };
   }
   return { kind: 'paragraphs', items: [...lines] };
 }
@@ -67,8 +70,8 @@ export function howtoLayout(text: string): HowtoLayout {
     .map((l) => l.trim())
     .filter((l) => l !== '');
   if (lines.length <= 1) return { lead: lines[0] ?? '', block: null };
-  const opensList = STEP.test(lines[0]) || ITEM.test(lines[0]) || ROW.test(lines[0]);
-  const [lead, rest] = opensList ? ['', lines] : [lines[0], lines.slice(1)];
+  const opensList = STEP.test(must(lines[0])) || ITEM.test(must(lines[0])) || ROW.test(must(lines[0]));
+  const [lead, rest] = opensList ? ['', lines] : [must(lines[0]), lines.slice(1)];
   return { lead, block: blockOf(rest) };
 }
 

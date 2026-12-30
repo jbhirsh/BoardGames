@@ -11,6 +11,7 @@ import { database } from '../_db/client.js';
 import { connection } from '../_db/connection.js';
 import { rateLimits } from '../_db/schema.js';
 import { spendWindows, type SpendBudget } from './spend.js';
+import { must } from '../../shared/must.ts';
 
 /** What rateLimitRefusal needs: counts one request under a key, answering whether it may go ahead. */
 export interface RateLimiter {
@@ -151,7 +152,7 @@ export function counterLimiter(
               ),
           );
         }
-        return row.count;
+        return must(row).count;
       };
       return { success: (await within(count(), options.timeoutMs)) <= requests };
     },

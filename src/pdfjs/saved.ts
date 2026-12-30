@@ -34,7 +34,7 @@ function legacyKey(src: string): string | null {
 export async function savedCopy(
   src: string,
   nav: Online = navigator as Online,
-  store: CacheStorage | undefined = globalThis.caches,
+  store: CacheStorage | undefined = (globalThis as { caches?: CacheStorage }).caches,
 ): Promise<boolean> {
   if (!store || !nav.serviceWorker?.controller) return false;
   const legacy = legacyKey(src);
@@ -85,7 +85,7 @@ export async function outOfReach(
   src: string,
   reached: () => Promise<boolean> = async () => (await head(src)) !== null,
   nav: Online = navigator as Online,
-  store: CacheStorage | undefined = globalThis.caches,
+  store: CacheStorage | undefined = (globalThis as { caches?: CacheStorage }).caches,
 ): Promise<boolean> {
   if (await savedCopy(src, nav, store)) return false;
   if (!nav.onLine) return true;

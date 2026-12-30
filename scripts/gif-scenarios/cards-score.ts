@@ -6,6 +6,7 @@
 import { SCOREBOARD, SCORING, SETUP, QUEST, withCards } from '../../e2e/cards.ts';
 import { answerGames } from '../gif-setup.ts';
 import type { Scenario } from '../gif-types.ts';
+import { must } from '../../shared/must.ts';
 
 const ANSWER = withCards(['setup', SETUP], ['scoring', SCORING], ['calculator', SCOREBOARD]);
 
@@ -35,10 +36,10 @@ export default {
       ['Player 1 name', 'Ana'],
       ['Player 2 name', 'Ben'],
     ]) {
-      await gif.click(page, page.getByLabel(label!));
+      await gif.click(page, page.getByLabel(must(label)));
       // The field holds "Player 1": select it, so the name replaces it.
       await page.keyboard.press('ControlOrMeta+a');
-      await page.keyboard.type(name!, { delay: 200 });
+      await page.keyboard.type(must(name), { delay: 200 });
     }
     await gif.click(page, page.getByRole('button', { name: 'Start' }));
     await page.getByRole('spinbutton', { name: 'Ana' }).waitFor();

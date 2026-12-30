@@ -6,6 +6,7 @@ import type { CollectionMode } from '../data/types';
 import RandomPicker from './RandomPicker';
 import { HeartIcon, PlusIcon, ShelfIcon } from './Icons';
 import { phoneActionClass, pickButtonClass } from './sharedClasses';
+import { must } from '../../shared/must.ts';
 
 const TABS: { mode: CollectionMode; label: string; Icon: ComponentType }[] = [
   { mode: 'own', label: 'Collection', Icon: ShelfIcon },
@@ -42,7 +43,7 @@ export default function PhoneNav() {
       aria-label="Which games to show"
       data-phone-nav
     >
-      {tab(TABS[0])}
+      {tab(must(TABS[0]))}
       <div className="flex justify-center">
         <RandomPicker variant="bar" hidden={collection !== 'own'} />
         <button
@@ -56,7 +57,7 @@ export default function PhoneNav() {
           Suggest a game
         </button>
       </div>
-      {tab(TABS[1])}
+      {tab(must(TABS[1]))}
     </nav>
   );
 }

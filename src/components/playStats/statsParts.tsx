@@ -1,4 +1,6 @@
 /** The colour of each person's meeple, by when they first played; the seventh starts again. */
+import { must } from '../../../shared/must.ts';
+
 const PERSON = [
   'text-team-text-1',
   'text-team-text-2',
@@ -9,7 +11,7 @@ const PERSON = [
 ];
 
 /** The colour class of the person at `index`; past everyone known (-1), the first. */
-const personClass = (index: number): string => PERSON[Math.max(0, index) % PERSON.length];
+const personClass = (index: number): string => must(PERSON[Math.max(0, index) % PERSON.length]);
 
 /** The outline of a meeple, in a 64 by 64 view. */
 export const MEEPLE =

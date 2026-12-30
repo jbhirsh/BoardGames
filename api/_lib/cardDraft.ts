@@ -49,6 +49,7 @@ import {
   type SetupLineCard,
   type Source,
 } from './cardBodies.ts';
+import { must } from '../../shared/must.ts';
 export { DRAFT_KINDS, type CalculatorBody, type Drafted, type DraftKind, type Dropped, type SetupText };
 
 /**
@@ -890,15 +891,19 @@ function startFacts(
   const names = answer.teamNames.map((n) => n.trim());
   if (names.length === 0) return facts;
   const [one, two] = names;
-  if (names.length !== 2 || !names.every((n) => inRulebook(books, n)) || one!.toLowerCase() === two!.toLowerCase()) {
+  if (
+    names.length !== 2 ||
+    !names.every((n) => inRulebook(books, n)) ||
+    must(one).toLowerCase() === must(two).toLowerCase()
+  ) {
     drop(`Team names: ${names.join(', ')}`, 'the rulebook does not give two such names');
     return facts;
   }
-  facts.teamNames = [names[0]!, names[1]!];
+  facts.teamNames = [must(names[0]), must(names[1])];
   const startingTeam = sentence(answer.startingTeam);
   if (!startingTeam) return facts;
   // The picker picks among the first team's players, so the sentence has to be about that team.
-  if (hasName(startingTeam.text, one!)) facts.startingTeam = startingTeam;
+  if (hasName(startingTeam.text, must(one))) facts.startingTeam = startingTeam;
   else drop(startingTeam.text, `it does not name ${one}, the first team`);
   return facts;
 }
@@ -988,10 +993,10 @@ const teamsLabel = (label: string): string => {
 function teamNames(names: readonly string[]): [string, string] | null {
   const [a, b] = names.map((n) => n.trim());
   return names.length === 2 &&
-    textProblem(a, 'a team name', 40) === null &&
-    textProblem(b, 'a team name', 40) === null &&
+    textProblem(must(a), 'a team name', 40) === null &&
+    textProblem(must(b), 'a team name', 40) === null &&
     a !== b
-    ? [a, b]
+    ? [must(a), must(b)]
     : null;
 }
 
@@ -1738,9 +1743,9 @@ async function reviewAll(
   );
   if (lastIndex === -1) return reviews as Exclude<Parsed, { refused: string }>[];
   const settled = drafts.map((d, i) => ({ ...d, parsed: reviews[i] ?? d.parsed }));
-  const howtoRepeats = repeatedCitations(bodies(reviews.map((r, i) => r ?? drafts[i]!.parsed))).get('howto');
+  const howtoRepeats = repeatedCitations(bodies(reviews.map((r, i) => r ?? must(drafts[i]).parsed))).get('howto');
   reviews[lastIndex] = await review(
-    drafts[lastIndex]!,
+    must(drafts[lastIndex]),
     [othersFor('howto', settled), howtoRepeats].filter((part) => part !== undefined).join('\n\n') || undefined,
   );
   return reviews as Exclude<Parsed, { refused: string }>[];

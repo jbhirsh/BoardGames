@@ -1,6 +1,8 @@
 // Pure grading and scorecard logic for the rules-assistant eval harness.
 // No I/O in this module — everything here is unit-tested from src/__tests__.
 
+import { must } from '../shared/must.ts';
+
 const MATCH_TYPES = ['exact', 'contains', 'regex', 'judge', 'citation'] as const;
 
 type MatchType = (typeof MATCH_TYPES)[number];
@@ -146,7 +148,7 @@ function isCitation(inner: string): boolean {
 
 /** The answer's page citations, brackets and all. */
 export function citations(answer: string): string[] {
-  return [...answer.matchAll(GROUP)].filter((m) => isCitation(m[1])).map((m) => m[0]);
+  return [...answer.matchAll(GROUP)].filter((m) => isCitation(must(m[1]))).map((m) => m[0]);
 }
 
 /**

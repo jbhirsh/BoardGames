@@ -6,6 +6,7 @@
 import type { Game } from '../data/types';
 import { pageArt } from '../data/deckIcons';
 import { isDeck } from './filterGames';
+import { must } from '../../shared/must.ts';
 
 /** A loggable game: id, part ('' is the game) and display. */
 export interface PlayGame {
@@ -25,7 +26,7 @@ export function playGames(collection: readonly Game[]): PlayGame[] {
   return collection
     .flatMap((game) =>
       isDeck(game.subgames)
-        ? game.subgames!.map((sub) => ({
+        ? must(game.subgames).map((sub) => ({
             gameId: game.slug,
             part: sub.slug,
             name: sub.name,

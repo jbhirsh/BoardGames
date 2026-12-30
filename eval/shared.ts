@@ -8,6 +8,7 @@ import { CLAUDE_MAX_RETRIES } from '../api/_lib/claude.ts';
 import type { z } from 'zod';
 import { claudeSignIn } from './cli.ts';
 import { formatTally, planClient, type Plan } from './plan.ts';
+import { must } from '../shared/must.ts';
 
 export const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -84,7 +85,7 @@ export function readJson<T extends z.ZodType>(shape: T, text: string): z.infer<T
 /** The value at fraction `q` of `sorted`, nearest rank; 0 for none. */
 function percentile(sorted: readonly number[], q: number): number {
   if (sorted.length === 0) return 0;
-  return sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)];
+  return must(sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)]);
 }
 
 /** The median, 95th percentile and longest of some times in ms. */

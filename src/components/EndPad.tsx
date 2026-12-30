@@ -16,6 +16,7 @@ import ScoreTable, { type Seat, type Square } from './ScoreTable';
 import ScoringRules from './ScoringRules';
 import WinBanner from './WinBanner';
 import { tieNoteClass, wideNextClass } from './scorePadClasses';
+import { must, present } from '../../shared/must.ts';
 
 /** What the table picked that changes the sheet, and how a new game clears it. */
 function useOptions(from: CodedPadSpec['options']): { options: PadOptions; clear: () => void } {
@@ -35,13 +36,13 @@ function useOptions(from: CodedPadSpec['options']): { options: PadOptions; clear
 function Won({ seats, unit }: { seats: readonly Seat[]; unit: string }) {
   const winners = seats.filter((s) => s.won);
   const banner = useRef<HTMLDivElement>(null);
-  useEffect(() => banner.current!.focus({ preventScroll: true }), []);
+  useEffect(() => present(banner.current).focus({ preventScroll: true }), []);
   return (
     <div ref={banner} tabIndex={-1} className="mb-3 outline-none">
       <WinBanner
         celebrate={useCelebrateOnMount(true)}
         headline={`${winners.map((s) => s.name).join(' and ')} ${winners.length > 1 ? 'win' : 'wins'}.`}
-        detail={amount(winners[0]!.total, unit)}
+        detail={amount(must(winners[0]).total, unit)}
         result={seats.map((s) => ({ name: s.name, score: s.total, won: s.won === true }))}
       />
     </div>
@@ -133,8 +134,8 @@ export default function EndPad({
   const ended = done && scored;
   const table: Seat[] = players.map((p, i) => ({
     ...p,
-    total: totals[i]!,
-    ...(ended && { place: ordinal(places[i]!), won: places[i] === 1 }),
+    total: must(totals[i]),
+    ...(ended && { place: ordinal(must(places[i])), won: places[i] === 1 }),
   }));
   const notes =
     ended && spec.tied

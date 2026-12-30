@@ -5,6 +5,7 @@ import { useConfirm } from './ConfirmSheet';
 import { focusTarget } from '../client/focus';
 import { isTyped, namesToOffer } from '../utils/playerNames';
 import type { RememberedNames } from '../hooks/useRememberedNames';
+import { present } from '../../shared/must.ts';
 
 interface Props {
   /** The names as typed (an empty one stands for its seat, "Player 2"). */
@@ -53,7 +54,7 @@ export default function PlayerNames({
     if (open === null) return;
     const outside = (e: PointerEvent) => {
       const target = e.target as Element;
-      if (openWrap.current?.contains(target) || target.closest?.('[role="dialog"]')) return;
+      if (openWrap.current?.contains(target) || (target as Partial<Element>).closest?.('[role="dialog"]')) return;
       setOpen(null);
     };
     document.addEventListener('pointerdown', outside);
@@ -80,7 +81,7 @@ export default function PlayerNames({
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
       // The box's own wrapper holds its list.
-      focusTarget(e.currentTarget.parentElement!, 'recent-name');
+      focusTarget(present(e.currentTarget.parentElement), 'recent-name');
     }
   }
 
@@ -156,7 +157,7 @@ export default function PlayerNames({
                 }
                 onLeave={(closing) => {
                   // Focusing the box opens its list again, so a close comes after it.
-                  document.getElementById(boxId(i))!.focus();
+                  present(document.getElementById(boxId(i))).focus();
                   if (closing) setOpen(null);
                 }}
               />

@@ -11,6 +11,7 @@ import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { games } from '../_db/schema.js';
 import { eq } from 'drizzle-orm';
 import { reportError } from '../_lib/sentry.js';
+import { present } from '../../shared/must.ts';
 
 /** The pick the owner sent, cleaned: none for an absent or null one, a 400 for one out of range. */
 export function pickOf(raw: unknown): BoxArtPick | null {
@@ -39,7 +40,7 @@ export async function pickArt(
   pick: BoxArtPick,
   deadline: AbortSignal,
 ): Promise<PickedArt> {
-  const art = deps.art!;
+  const art = present(deps.art);
   if (bggId === undefined) throw new ApiError(400, `${name} has no BoardGameGeek entry to pick a cover from`);
   const failed = (what: string) => (err: unknown) => {
     if (!(err instanceof ArtFailure)) throw err;

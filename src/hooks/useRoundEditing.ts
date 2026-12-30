@@ -1,6 +1,7 @@
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { unlockSound } from '../client/tableSound';
 import { useNewPlay } from './useSaveToLog';
+import { must, present } from '../../shared/must.ts';
 
 /** What a round pad asks the confirm sheet, as `useConfirm` gives it. */
 type Ask = (a: { title: string; body?: string; yes: string; run: () => void }) => void;
@@ -85,7 +86,7 @@ export function useRoundEditing<Round, Draft>({
   function edit(i: number) {
     if (editing === null) setAside(draft);
     setEditing(i);
-    setDraft(draftOf(rounds[i]!));
+    setDraft(draftOf(must(rounds[i])));
     setSaid(`Editing ${roundName(i).toLowerCase()}.`);
   }
 
@@ -115,7 +116,7 @@ export function useRoundEditing<Round, Draft>({
    */
   function undoRound() {
     const back = () => {
-      setDraft(draftOf(rounds.at(-1)!));
+      setDraft(draftOf(must(rounds.at(-1))));
       setRounds((prev) => prev.slice(0, -1));
       setSaid(`${roundName(rounds.length - 1)} taken back.`);
     };
@@ -129,7 +130,7 @@ export function useRoundEditing<Round, Draft>({
       });
   }
 
-  const typed = editing === null ? draft : aside!;
+  const typed = editing === null ? draft : present(aside);
 
   return { editing, said, typed, cancel, remove, save, edit, newGame, undoRound };
 }

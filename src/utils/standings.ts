@@ -1,6 +1,8 @@
 // Places for the score pads: total, then tie-breaks; all level shares.
 
 /** A tie-break: what it's called in a note, and each player's value, more being better. */
+import { must } from '../../shared/must.ts';
+
 export interface TieBreak {
   /** As the note reads it, "broken on tickets completed". */
   label: string;
@@ -14,9 +16,9 @@ export interface TieBreak {
  * ("1st, 1st, 3rd").
  */
 export function places(totals: readonly number[], breaks: readonly TieBreak[] = []): number[] {
-  const keys = totals.map((total, i) => [total, ...breaks.map((b) => b.values[i])]);
+  const keys = totals.map((total, i) => [total, ...breaks.map((b) => must(b.values[i]))]);
   const beats = (a: number[], b: number[]) => {
-    for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return a[k] > b[k];
+    for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return must(a[k]) > must(b[k]);
     return false;
   };
   return keys.map((mine) => 1 + keys.filter((theirs) => beats(theirs, mine)).length);
@@ -49,21 +51,24 @@ export function tieNotes(
   for (const total of [...new Set(totals)].sort((a, b) => b - a)) {
     const tied = totals.flatMap((t, i) => (t === total ? [i] : []));
     if (tied.length < 2) continue;
-    const who = names(tied.map((i) => players[i]));
-    const settles = breaks.find((b) => tied.some((i) => b.values[i] !== b.values[tied[0]]));
+    const who = names(tied.map((i) => must(players[i])));
+    const settles = breaks.find((b) => tied.some((i) => b.values[i] !== b.values[must(tied[0])]));
     if (!settles) {
       notes.push(
-        `${who} tie on ${shown[tied[0]]}${breaks.length ? ' and every tie-break' : ''}, ${shared(ordinal(placed[tied[0]]))}.`,
+        `${who} tie on ${shown[must(tied[0])]}${breaks.length ? ' and every tie-break' : ''}, ${shared(ordinal(must(placed[must(tied[0])])))}.`,
       );
       continue;
     }
     const still = [...new Set(tied.map((i) => placed[i]))]
       .map((place) => tied.filter((i) => placed[i] === place))
       .filter((group) => group.length > 1)
-      .map((group) => ` ${names(group.map((i) => players[i]))} still share ${ordinal(placed[group[0]])}.`);
-    const value = (i: number) => (settles.show ?? String)(settles.values[i]);
+      .map(
+        (group) =>
+          ` ${names(group.map((i) => must(players[i])))} still share ${ordinal(must(placed[must(group[0])]))}.`,
+      );
+    const value = (i: number) => (settles.show ?? String)(must(settles.values[i]));
     const counts = tied.map((i) => `${players[i]} ${value(i)}`).join(', ');
-    notes.push(`${who} tie on ${shown[tied[0]]}, broken on ${settles.label}: ${counts}.${still.join('')}`);
+    notes.push(`${who} tie on ${shown[must(tied[0])]}, broken on ${settles.label}: ${counts}.${still.join('')}`);
   }
   return notes;
 }

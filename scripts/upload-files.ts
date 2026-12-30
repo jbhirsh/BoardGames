@@ -22,6 +22,7 @@ import { open } from '../api/_db/connection.ts';
 import { rulebooks } from '../api/_db/schema.ts';
 import { vercelStore, type BlobFile, type BlobStore } from './blob-store.ts';
 import { databaseFor } from './db.ts';
+import { must } from '../shared/must.ts';
 
 /** What a run may leave in the store: the free plan's 1 GB, less some room. */
 export const STORE_LIMIT_BYTES = 900_000_000;
@@ -99,7 +100,7 @@ export async function uploadFiles(store: BlobStore, options: UploadOptions): Pro
     const path = rulebookPath(file.slice(0, -'.pdf'.length));
     if (parseRulebookPath(path) === null)
       throw new Error(`${file} isn't named for a rulebook: <key>.pdf, letters, digits, dots and dashes`);
-    const bytes = await bytesOf(join(options.rulesDir!, file));
+    const bytes = await bytesOf(join(must(options.rulesDir), file));
     const there = stored.get(path);
     if (there && (await sameAsStored(store, there, bytes, options.recorded?.get(path)))) {
       log(`${path}: already there`);
@@ -120,7 +121,7 @@ export async function uploadFiles(store: BlobStore, options: UploadOptions): Pro
   for (const dir of [options.artDir, options.artDir && join(options.artDir, 'wishlist')]) {
     for (const file of await filesIn(dir, '.webp')) {
       const id = file.slice(0, -'.webp'.length);
-      const bytes = await bytesOf(join(dir!, file));
+      const bytes = await bytesOf(join(must(dir), file));
       const path = artPath(id, contentHash(bytes));
       if (parseArtPath(path) === null)
         throw new Error(`${file} isn't named for a game: <id>.webp, lowercase letters, digits and dashes`);

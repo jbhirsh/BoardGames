@@ -8,7 +8,9 @@
     "types": [],
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    // Every index reads as maybe missing (tsconfig.code.json says why).
+    "noUncheckedIndexedAccess": true
   },
   "include": ["src/sw"]
 }

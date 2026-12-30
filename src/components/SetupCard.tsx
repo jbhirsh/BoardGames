@@ -16,6 +16,7 @@ import { CheckIcon } from './Icons';
 import { ResetIcon } from './TimerIcons';
 import Segmented from './Segmented';
 import { choiceChipClass, tapTargetClass } from './sharedClasses';
+import { present } from '../../shared/must.ts';
 
 const boxClass = (on: boolean) =>
   `grid size-6 shrink-0 place-items-center rounded-control border-2 [transition:background_0.15s,border-color_0.15s] [&_svg]:size-2.75 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-2 ${on ? 'border-blue-fill bg-blue-fill text-on-fill' : 'border-text3 bg-surface text-transparent'}`;
@@ -97,7 +98,7 @@ export default function SetupCard({
   /** Unticks the card for the next game. The tapped button goes away, so the first step takes focus. */
   const restart = () => {
     flushSync(setup.restart);
-    list.current!.querySelector<HTMLElement>('[role="checkbox"]')!.focus();
+    present(present(list.current).querySelector<HTMLElement>('[role="checkbox"]')).focus();
   };
   return (
     <section id="setup-card" aria-label={`Setup for ${game.name}`}>

@@ -11,6 +11,7 @@ import type {
 import { KW, TIME_BUDGETS } from '../data/keywords';
 import { initialFilterState } from '../data/initialFilterState';
 import { filterOn, sortAllowed } from './filterState';
+import { must } from '../../shared/must.ts';
 
 // Old bucket links (d=quick|medium|long) map to budgets still showing their games; "long" had no
 // upper end, so no time filter.
@@ -52,7 +53,7 @@ export function filterToSearchParams(state: FilterState): URLSearchParams {
 function parseDuration(d: string | null): DurationFilter {
   // A missing `d` reads as 0 minutes, no budget, as an empty one does.
   const key = d ?? '';
-  if (Object.hasOwn(LEGACY_DURATIONS, key)) return LEGACY_DURATIONS[key];
+  if (Object.hasOwn(LEGACY_DURATIONS, key)) return must(LEGACY_DURATIONS[key]);
   const mins = Number(key);
   return TIME_BUDGETS.includes(mins as TimeBudget) ? (mins as TimeBudget) : initialFilterState.duration;
 }

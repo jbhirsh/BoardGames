@@ -2,6 +2,7 @@
 // the Rule Helper's opening. Taps in shot are the tool's `gif.clickInShot`.
 import type { Locator, Page } from '@playwright/test';
 import { operation } from './gif-setup.ts';
+import { present } from '../shared/must.ts';
 
 /** A GraphQL answer, as the page's fetch reads it. */
 const answer = (data: unknown) => ({
@@ -35,7 +36,7 @@ export async function asOwner(
     (route) => {
       const op = operation(route.request());
       const reply = op && Object.hasOwn(all, op.name) ? all[op.name] : undefined;
-      return reply ? route.fulfill(answer(reply(op!.variables))) : route.fallback();
+      return reply ? route.fulfill(answer(reply(present(op).variables))) : route.fallback();
     },
   );
 }

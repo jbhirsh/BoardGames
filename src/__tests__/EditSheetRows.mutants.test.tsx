@@ -291,12 +291,6 @@ describe('AwardsRow', () => {
     expect(theirs.queryByText('Mine')).toBeNull();
   });
 
-  it('counts a game with no awards listed at all as having none', () => {
-    stubGraphql({});
-    render(<AwardsRow {...props} target={{ ...target(), awards: undefined } as unknown as EditTarget} />);
-    expect(screen.getByRole('status')).toHaveTextContent('None');
-  });
-
   it('opens its sheet from a tap anywhere on a matched row, and closes it again', () => {
     stubGraphql({});
     render(<AwardsRow {...props} target={target()} />);

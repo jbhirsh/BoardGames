@@ -7,6 +7,7 @@ import CastleSky from './CastleSky';
 import { GAME_WINDOWS, arch } from '../data/castleDrawing';
 import { REDUCED_MOTION, useMediaQuery } from '../hooks/useMediaQuery';
 import { GAMES, isWon, nextGame, type Attempt, type Chapter } from '../utils/hogwartsCampaign';
+import { must, present } from '../../shared/must.ts';
 
 /** The drawing's two-stop and three-stop fills, by the ids its shapes name. */
 function Fills() {
@@ -60,7 +61,7 @@ function Fills() {
 
 /** A game's window: opened on a lit room once won, blue and ringed when it's next, else dark. */
 function GameWindow({ game, won, now, stamped }: { game: Chapter; won: boolean; now: boolean; stamped: boolean }) {
-  const { cx, top } = GAME_WINDOWS[game.n - 1];
+  const { cx, top } = must(GAME_WINDOWS[game.n - 1]);
   const looks = now
     ? { fill: 'fill-castle-next', ink: 'fill-castle-white' }
     : { fill: 'fill-castle-shut', ink: 'fill-castle-shut-ink' };
@@ -99,7 +100,7 @@ function windowAt(drawing: DOMRect, x: number, y: number): string | undefined {
   const across = (x - drawing.left) * scale;
   const down = (y - drawing.bottom) * scale + 384;
   return GAMES.find((game) => {
-    const { cx, top } = GAME_WINDOWS[game.n - 1];
+    const { cx, top } = must(GAME_WINDOWS[game.n - 1]);
     return Math.hypot(across - cx, down - top - 14.5) <= REACH;
   })?.id;
 }
@@ -119,7 +120,7 @@ export default function CampaignCastle({ attempts, stamped, onPick }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [sky, setSky] = useState(0);
   useEffect(() => {
-    const drawing = box.current!;
+    const drawing = present(box.current);
     const watcher = new ResizeObserver(() => {
       const { clientWidth, clientHeight } = drawing;
       if (clientWidth > 0) setSky(Math.max(0, Math.round((clientHeight / clientWidth) * 370 - 384)));
@@ -142,7 +143,7 @@ export default function CampaignCastle({ attempts, stamped, onPick }: Props) {
       >
         <Fills />
         <CastleSky more={sky} />
-        <CastleBuildings busy={isWon(attempts, GAMES[3])} still={still} />
+        <CastleBuildings busy={isWon(attempts, must(GAMES[3]))} still={still} />
         {GAMES.map((game) => (
           <GameWindow
             key={game.id}

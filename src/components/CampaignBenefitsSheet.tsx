@@ -6,6 +6,7 @@ import SheetFrame from './SheetFrame';
 import Stepper from './Stepper';
 import { noteClass, wideNextClass } from './scorePadClasses';
 import { choiceChipClass } from './sharedClasses';
+import { must } from '../../shared/must.ts';
 
 const doneButton = (onClick: () => void) => (
   <button type="button" className={wideNextClass} onClick={onClick}>
@@ -45,18 +46,18 @@ export function BenefitsSheet({
           <div className="flex gap-3" role="group" aria-label="Crawler">
             {playing(campaign).map((i) => (
               <Chip key={i} className="flex-1" on={who === i} onClick={() => onWho(i)}>
-                {CRAWLERS[i].name}
+                {must(CRAWLERS[i]).name}
               </Chip>
             ))}
           </div>
         )}
         {ONCE_BENEFITS.map((benefit, i) => {
-          const bought = campaign.once[who][i];
+          const bought = must(campaign.once[who])[i];
           return (
             <div key={benefit.name} className="flex min-h-14 items-center justify-between gap-3 text-[14px] text-text">
               <span className="min-w-0 flex-1">{benefit.name}</span>
               <Chip
-                on={bought}
+                on={must(bought)}
                 locked={!bought && benefit.xp > spendableXp(campaign)}
                 onClick={() => onToggleOnce(who, i)}
                 label={`${benefit.name}, ${benefit.xp} XP`}
@@ -108,7 +109,7 @@ export function UpgradeGoldSheet({
   onClose: () => void;
 }) {
   const [gold, setGold] = useState(2);
-  const cost = gold + UPGRADE_BENEFITS[benefit].extra;
+  const cost = gold + must(UPGRADE_BENEFITS[benefit]).extra;
   return (
     <SheetFrame
       title="Upgrade’s gold cost"
@@ -127,7 +128,7 @@ export function UpgradeGoldSheet({
           onLess={gold > 0 ? () => setGold(gold - 1) : undefined}
           onMore={gold < MAX_UPGRADE_GOLD ? () => setGold(gold + 1) : undefined}
         />
-        <div className={`${noteClass} text-center`}>{UPGRADE_BENEFITS[benefit].name}</div>
+        <div className={`${noteClass} text-center`}>{must(UPGRADE_BENEFITS[benefit]).name}</div>
       </div>
     </SheetFrame>
   );

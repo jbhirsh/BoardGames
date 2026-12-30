@@ -361,7 +361,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
                 className="absolute inset-0 size-full cursor-pointer opacity-0"
                 value={arriving}
                 // Safari doesn't always open its picker for a tap on an invisible date input: ask for it.
-                onClick={(e) => e.currentTarget.showPicker?.()}
+                onClick={(e) => (e.currentTarget as Partial<HTMLInputElement>).showPicker?.()}
                 onChange={(e) => setArriving(e.target.value)}
               />
             </label>

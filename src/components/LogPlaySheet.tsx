@@ -18,6 +18,7 @@ import { localDay, logName, type LoggedPlayer } from '../utils/playQueue';
 import { namesToRemember } from '../utils/playerNames';
 import { playDay, winnersFirst, type ShownPlay } from '../utils/playLog';
 import type { PlayGame } from '../utils/playGames';
+import { must } from '../../shared/must.ts';
 
 /** The most players a play takes (api/_db/validation.ts's PLAY_PLAYERS_MAX). */
 const PLAYERS_MAX = 20;
@@ -86,7 +87,7 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
   // A play only some won has neither, and keeps its seats.
   const [together, setTogether] = useState<boolean | null>(() => {
     const ends = new Set(play?.players.map((p) => p.won));
-    return ends.size === 1 ? [...ends][0] : null;
+    return ends.size === 1 ? must([...ends][0]) : null;
   });
   // What the sheet opened with: leaving asks only when something differs from it.
   const [opened] = useState(() => JSON.stringify([playedOn, seats, together]));

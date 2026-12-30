@@ -5,6 +5,7 @@ import { Chip, SheetSection } from './CampaignParts';
 import SheetFrame from './SheetFrame';
 import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import { noteClass, wideNextClass } from './scorePadClasses';
+import { must } from '../../shared/must.ts';
 
 /** A thing to tick for XP: its name and a "+ n XP" button that becomes a check. */
 function XpRow({ item, on, locked, onToggle }: { item: XpItem; on: boolean; locked: boolean; onToggle: () => void }) {
@@ -42,7 +43,7 @@ export default function CampaignFloorSheet({
   onEdit: (ticks: number[], bosses: number[]) => void;
   onClose: () => void;
 }) {
-  const record = campaign.floors[floor];
+  const record = must(campaign.floors[floor]);
   const [answer, setAnswer] = useState<boolean | null>(record.done ? true : null);
   const [ticks, setTicks] = useState(record.ticks);
   const [bosses, setBosses] = useState(record.bosses);
@@ -117,7 +118,7 @@ export default function CampaignFloorSheet({
           {answer !== null && (
             <>
               <SheetSection title="Achievements">
-                {ACHIEVEMENTS[floor].map((item, i) => (
+                {must(ACHIEVEMENTS[floor]).map((item, i) => (
                   <XpRow
                     key={item.name}
                     item={item}
@@ -128,8 +129,8 @@ export default function CampaignFloorSheet({
                 ))}
               </SheetSection>
               {answer && (
-                <SheetSection title={BOSS_HEADING[floor]}>
-                  {BOSSES[floor].map((item, i) => (
+                <SheetSection title={must(BOSS_HEADING[floor])}>
+                  {must(BOSSES[floor]).map((item, i) => (
                     <XpRow
                       key={item.name}
                       item={item}

@@ -19,7 +19,9 @@
     // For the modules the evals and scripts load as TypeScript under Node, which
     // doesn't map a `.js` import to its `.ts` file. The rest of api/ keeps `.js`,
     // as the NodeNext loader needs.
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    // Every index reads as maybe missing (tsconfig.code.json says why).
+    "noUncheckedIndexedAccess": true
   },
   "include": [".", "../shared"]
 }
