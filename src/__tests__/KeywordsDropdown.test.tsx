@@ -86,16 +86,16 @@ describe('KeywordsDropdown', () => {
     expect(panel.firstElementChild).toHaveClass('p-4');
   });
 
-  it('hangs a wide panel from the right edge unless the caller lays it out', () => {
+  it('hangs a panel about as wide as its choices from the right edge unless the caller lays it out', () => {
     renderPill({ isOpen: true });
-    expect(document.querySelector('[data-dd="keywords"]')).toHaveClass('right-0', 'w-190', 'max-w-[calc(100vw-2rem)]');
+    expect(document.querySelector('[data-dd="keywords"]')).toHaveClass('right-0', 'w-156', 'max-w-[calc(100vw-2rem)]');
   });
 
   it("takes the caller's panel and wrapper classes, and fills its row on request", () => {
     const { pill } = renderPill({ isOpen: true, panelClass: 'left-0', className: 'flex-1', fill: true });
     const panel = document.querySelector('[data-dd="keywords"]')!;
     expect(panel).toHaveClass('left-0');
-    expect(panel).not.toHaveClass('w-190');
+    expect(panel).not.toHaveClass('w-156');
     expect(pill.parentElement).toHaveClass('flex-1');
     expect(pill.parentElement).not.toHaveClass('shrink-0');
     expect(pill).toHaveClass('w-full', 'justify-center');
