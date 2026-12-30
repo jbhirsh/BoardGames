@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { AwardsRow, DescriptionsRow, RulebookRow } from '../components/EditSheetRows';
 import { fromWishlist, type EditTarget } from '../utils/editTarget';
 import type { WishlistItem } from '../data/types';
+import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
 
 // Beyond tap-through: where taps go (buttons don't reach the row), what opens, and search repeats while
@@ -16,6 +17,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const item: WishlistItem = {
@@ -136,7 +138,8 @@ describe('DescriptionsRow, taps and what the row opens', () => {
 });
 
 describe('RulebookRow, taps and the search that asks again', () => {
-  it('opens the rulebook from the row, and from its link without opening it twice', () => {
+  it('opens the rulebook from the row, and from its link without opening it twice, on a phone', () => {
+    stubMatchMedia(true);
     stubGraphql({ FillInRun: () => ({ fillInRun: run('NONE') }) });
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     const behindTap = vi.fn();

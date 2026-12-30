@@ -76,6 +76,44 @@ async function clearDraft() {
   fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
 }
 
+describe('RulebookRow, opening the pop-up', () => {
+  const onSite = () => target({ rules: 'https://x/rules/azul.pdf', rulesBytes: 2097152 });
+  const row = () => screen.getByText('Rulebook').closest('[role="presentation"]') as HTMLElement;
+
+  it('opens the book on the site in a pop-up from the row or its link, with a way to the PDF', () => {
+    stubGraphql({ FillInRun: () => ({ fillInRun: run('NONE') }) });
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    render(<RulebookRow target={onSite()} />);
+    for (const tap of [row(), screen.getByRole('link', { name: /Open the rulebook for Azul/ })]) {
+      fireEvent.click(tap);
+      const sheet = within(screen.getByRole('dialog', { name: 'Rulebook' }));
+      expect(sheet.getByRole('img', { name: 'Page 1 of the rulebook for Azul' })).toBeInTheDocument();
+      expect(sheet.getByText('12 pages · 2.0 MB')).toBeInTheDocument();
+      expect(sheet.getByRole('link', { name: 'Open the PDF in a new tab' })).toHaveAttribute(
+        'href',
+        'https://x/rules/azul.pdf',
+      );
+      fireEvent.click(sheet.getByRole('button', { name: 'Close Rulebook' }));
+    }
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('leaves a modified click on the link to the browser', () => {
+    stubGraphql({ FillInRun: () => ({ fillInRun: run('NONE') }) });
+    render(<RulebookRow target={onSite()} />);
+    expect(fireEvent.click(screen.getByRole('link', { name: /Open the rulebook/ }), { metaKey: true })).toBe(true);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('opens a found book waiting for approval from the row', async () => {
+    stubGraphql({ FillInRun: () => ({ fillInRun: previewed }), RulebookReview: () => ({ rulebookReview: review }) });
+    render(<RulebookRow target={target()} />);
+    await screen.findByRole('button', { name: 'Review' });
+    fireEvent.click(row());
+    expect(screen.getByRole('dialog', { name: 'Rulebook found' })).toBeInTheDocument();
+  });
+});
+
 describe('DescriptionsRow', () => {
   it('says not written, and generates only on a tap', async () => {
     const spy = stubGraphql({
