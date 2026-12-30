@@ -170,11 +170,6 @@ describe('the play stats', () => {
       'h-22',
       'h-13.5',
     ]);
-    // Each in the colour of when they first played: Theo, Jess, Sam, then Priya.
-    const colours = places.map(
-      (p) => /text-team-text-\d/.exec(p.querySelector('svg.block')!.getAttribute('class')!)![0],
-    );
-    expect(colours).toEqual(['text-team-text-3', 'text-team-text-4', 'text-team-text-2', 'text-team-text-1']);
     expect(wins.querySelector('svg:has(> svg)')).toMatchSnapshot();
     expect(within(wins).getByText('Priya wins most at Azul')).toBeInTheDocument();
     expect(within(wins).getByText('Won 3 of 4')).toBeInTheDocument();
@@ -197,14 +192,6 @@ describe('the play stats', () => {
       within(team).getByText("Won 2 of 3. Co-op games count for all of us, so they're not on the podium"),
     ).toBeInTheDocument();
     expect(texts(within(team).getAllByRole('listitem'))).toEqual(['PandemicWon 1 of 2', 'Hogwarts Battle1 team win']);
-    const crew = team.querySelector('svg')!;
-    expect(crew).toHaveAttribute('viewBox', '0 0 166.5 64');
-    expect([...crew.querySelectorAll('path')].map((p) => p.getAttribute('transform'))).toEqual([
-      'translate(0 0)',
-      'translate(33.5 0)',
-      'translate(67 0)',
-      'translate(100.5 0)',
-    ]);
   });
 
   it('counts the picked game’s plays in the plural, and webs the games missing the table', async () => {
@@ -322,7 +309,7 @@ describe('a log of few people or games', () => {
     expect(within(lately).queryByRole('listitem')).toBeNull();
   });
 
-  it('keeps to four people arm in arm and three co-op games, however many there are', async () => {
+  it('keeps to four on the podium and three co-op games, however many there are', async () => {
     const collection = SHELF.map((g) => (g.slug === 'azul' ? { ...g, group: 'coop' as const } : g));
     stubPlays([
       ...many(6, 'azul', [J, S, P, T, 'Ana'], [J, S, P, T, 'Ana']),
@@ -333,10 +320,6 @@ describe('a log of few people or games', () => {
     await screen.findByText(/^10 plays/);
     const team = region('Won together');
     expect(within(team).getAllByRole('listitem')).toHaveLength(3);
-    const crew = [...team.querySelector('svg')!.querySelectorAll('path')];
-    expect(crew.map((p) => /text-team-text-\d/.exec(p.getAttribute('class')!)![0])).toEqual(
-      [1, 2, 3, 4].map((n) => `text-team-text-${n}`),
-    );
     // Four stand on the podium.
     expect(within(region('Who wins')).getAllByRole('button')).toHaveLength(4);
   });

@@ -4,15 +4,7 @@ import { useGames } from '../context/useGames';
 import { usePlays } from '../hooks/usePlays';
 import { playGames } from '../utils/playGames';
 import { countOf, playsCount } from '../utils/playLog';
-import {
-  gamesPlayed,
-  missing,
-  peopleInOrder,
-  playsIn,
-  rangeWords,
-  shelfGames,
-  type StatsRange,
-} from '../utils/playStats';
+import { gamesPlayed, missing, playsIn, rangeWords, shelfGames, type StatsRange } from '../utils/playStats';
 import { localDay } from '../utils/playQueue';
 import LogPlayFlow from './LogPlayFlow';
 import NotFoundPage from './NotFoundPage';
@@ -49,7 +41,6 @@ export default function PlayStatsPage() {
   if (!loaded) return <RouteFallback title="Play stats" desc="" art={false} />;
   if (!admin) return <NotFoundPage />;
 
-  const people = peopleInOrder(plays);
   const counted = playsIn(plays, range, today);
   const games = gamesPlayed(counted, known);
   const first = plays.at(-1)?.playedOn;
@@ -94,8 +85,8 @@ export default function PlayStatsPage() {
               // Fresh for each range, so nothing stays picked that the range may not have.
               <MostPlayed key={range} games={games} today={today} />
             )}
-            <Podium key={`podium-${range}`} games={games} people={people} />
-            {counted.length > 0 && <WonTogether games={games} people={people} />}
+            <Podium key={`podium-${range}`} games={games} />
+            {counted.length > 0 && <WonTogether games={games} />}
             {plays.length > 0 && (
               <MissingTable games={missing(shelfGames(collection, plays, today), today)} today={today} />
             )}

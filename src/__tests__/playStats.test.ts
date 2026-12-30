@@ -11,7 +11,6 @@ import {
   gamesPlayed,
   listNames,
   missing,
-  peopleInOrder,
   placeWords,
   plateWords,
   playsIn,
@@ -193,14 +192,6 @@ describe('who wins', () => {
 
   it('settles a level table by name', () => {
     expect(standings([play(TODAY, 'azul', 'TSJ', '')]).map((p) => p.name)).toEqual(['Jess', 'Sam', 'Theo']);
-  });
-
-  it('lists people by when they first played', () => {
-    expect(peopleInOrder([play(TODAY, 'azul', 'TJ', 'T'), play('2027-04-01', 'azul', 'SJ', 'J')])).toEqual([
-      'sam',
-      'jess',
-      'theo',
-    ]);
   });
 
   it('says who has the crown', () => {
