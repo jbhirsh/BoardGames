@@ -19,11 +19,18 @@ const box = fc
     Math.min(1, Math.max(b, d) + 0.001),
   ]);
 
+const readingList = fc
+  .array(fc.record({ near: fc.string(), text: fc.string(), box }), { maxLength: 4 })
+  .map((list) => JSON.stringify(list));
+
 describe('parseReadings (property)', () => {
   it('never throws and keeps only readings with words and a box on the page', async () => {
     await fc.assert(
-      fc.property(fc.string(), (raw) => {
-        for (const r of parseReadings(raw)) {
+      // Any answer, and a list of readings with any words, so that some are kept.
+      fc.property(fc.oneof(fc.string(), readingList), (raw) => {
+        const read = () => parseReadings(raw);
+        expect(read).not.toThrow();
+        for (const r of read()) {
           expect(r.text.length).toBeGreaterThan(0);
           expect(r.text.length).toBeLessThanOrEqual(READING_MAX);
           expect(r.box[0]).toBeGreaterThanOrEqual(0);

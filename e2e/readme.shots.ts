@@ -99,5 +99,7 @@ test('7 Wonders score calculator', async ({ page }) => {
   await fill(page, 'Military', '5');
   await fill(page, 'Treasury', '7');
   await fill(page, 'Wonder', '10');
+  // 7 coins count 2 points.
+  await expect(page.getByRole('button', { name: /Treasury, Player 1/ })).toHaveText('2');
   await shot(page, 'score-calculator');
 });

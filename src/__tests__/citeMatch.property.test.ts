@@ -28,8 +28,13 @@ describe('findCitedAcross', () => {
 
   it('never throws, and never marks an empty part, on any pages and quote', async () => {
     await fc.assert(
-      fc.property(fc.string(), fc.string(), fc.string(), (first, next, quote) => {
-        const at = findCitedAcross(first, next, quote);
+      // Half the quotes are cut from the pages, so that some are found.
+      fc.property(fc.string(), fc.string(), fc.string(), fc.boolean(), fc.nat(), (first, next, other, cut, from) => {
+        const pages = `${first} ${next}`;
+        const quote = cut ? pages.slice(from % pages.length) : other;
+        const find = () => findCitedAcross(first, next, quote);
+        expect(find).not.toThrow();
+        const at = find();
         if (at?.match) expect(first.slice(...at.match)).not.toBe('');
         if (at?.next) expect(next.slice(...at.next)).not.toBe('');
       }),

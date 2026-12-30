@@ -286,9 +286,9 @@ describe('Wishlist', () => {
   it('says when nothing fits the filters, with a button that clears them', async () => {
     mockVotes({}, [], [], { wishes: [FEW_WISHES[0].id] });
     renderWishlist('/?c=want&q=zzzz-no-such-game');
-    await screen.findByText('No wishlist games match your filters.');
+    expect(await screen.findByText('No wishlist games match your filters.')).toBeInTheDocument();
     press(document, 'Clear filters');
-    await screen.findByText(FEW_WISHES[0].name);
+    expect(await screen.findByText(FEW_WISHES[0].name)).toBeInTheDocument();
   });
 
   it('switches to list layout when the filter view is set to list', async () => {

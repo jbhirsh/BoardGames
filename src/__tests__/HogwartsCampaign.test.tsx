@@ -530,6 +530,7 @@ describe('starting a new campaign', () => {
     unmount();
     // A throw from the answer's handler would fail the run, as an unhandled rejection.
     await act(async () => answer({ startCampaign: 100 }));
+    expect(document.body).toHaveTextContent(/^$/);
   });
 
   it('says when it could not start over, and tries again', async () => {

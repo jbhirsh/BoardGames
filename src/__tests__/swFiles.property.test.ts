@@ -15,7 +15,9 @@ describe('filesIn, for any answer', () => {
   it('never throws, and answers none or the files with a hash', async () => {
     await fc.assert(
       fc.property(fc.anything({ values: [fc.string(), fc.constant(null), fc.integer()] }), (answer) => {
-        const files = filesIn(answer, ORIGIN);
+        const read = () => filesIn(answer, ORIGIN);
+        expect(read).not.toThrow();
+        const files = read();
         if (files === null) return;
         expect(Object.keys(files.rulebooks).length + Object.keys(files.art).length).toBeGreaterThan(0);
         expect(Object.values({ ...files.rulebooks, ...files.art }).every((h) => h !== '')).toBe(true);

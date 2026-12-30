@@ -8,7 +8,11 @@ import { parsePick } from '../../api/_lib/boxArtPick';
 
 describe('parsePick (properties)', () => {
   it('never throws, whatever it is given', async () => {
-    await fc.assert(fc.property(fc.anything(), (raw) => void parsePick(raw)));
+    await fc.assert(
+      fc.property(fc.anything(), (raw) => {
+        expect(() => parsePick(raw)).not.toThrow();
+      }),
+    );
   });
 
   it('keeps what it takes in range and stable under being taken again', async () => {

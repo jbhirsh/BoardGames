@@ -891,7 +891,7 @@ describe('through the API', () => {
       convert: async () => new Uint8Array([2]),
       put: () => Promise.reject(cause),
     };
-    api.close();
+    await api.close();
     api = testApi((base) => ({ suggestions: { ...base.suggestions, art } }));
     await seedRows(await api.db(), {
       gameRows: [curated({ image: 'https://cf.geekdo-images.com/x__thumb/img/y=/pic1.jpg' })],
