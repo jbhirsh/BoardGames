@@ -10,6 +10,7 @@ export function SearchBar({
   onOpen,
   query,
   onQuery,
+  onClose,
   onSubmit,
   ready,
   fieldRef,
@@ -18,9 +19,11 @@ export function SearchBar({
 }: {
   hidden: boolean;
   open: boolean;
-  onOpen: (open: boolean) => void;
+  onOpen: () => void;
   query: string;
   onQuery: (query: string) => void;
+  /** Puts the field away along with the search. */
+  onClose: () => void;
   onSubmit: (e: SubmitEvent<HTMLFormElement>) => void;
   /** Whether the rulebook has loaded, to search. */
   ready: boolean;
@@ -36,17 +39,19 @@ export function SearchBar({
       inert={hidden}
     >
       {open ? (
-        <form role="search" className="flex h-11 items-center gap-2 px-1.5" onSubmit={onSubmit}>
-          <input
-            className="h-8 min-w-0 flex-1 rounded-control border border-border bg-bg px-3 text-[16px] text-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
-            type="search"
-            aria-label="Search the rulebook"
-            placeholder="Search the rulebook"
-            value={query}
-            onChange={(e) => onQuery(e.target.value)}
-            enterKeyHint="search"
-            ref={fieldRef}
-          />
+        <form role="search" className="flex h-11 items-center gap-3 px-1.5" onSubmit={onSubmit}>
+          <label className="flex h-11 min-w-0 flex-1 items-center">
+            <input
+              className="h-8 min-w-0 flex-1 rounded-control border border-field bg-bg px-3 text-[16px] text-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
+              type="search"
+              aria-label="Search the rulebook"
+              placeholder="Search the rulebook"
+              value={query}
+              onChange={(e) => onQuery(e.target.value)}
+              enterKeyHint="search"
+              ref={fieldRef}
+            />
+          </label>
           <button
             type="submit"
             className={`${toolButtonClass} ${tapTargetClass} disabled:cursor-default disabled:opacity-50`}
@@ -59,7 +64,7 @@ export function SearchBar({
             type="button"
             className={`${toolButtonClass} ${tapTargetClass}`}
             aria-label="Close search"
-            onClick={() => onOpen(false)}
+            onClick={onClose}
           >
             <CloseIcon />
           </button>
@@ -72,7 +77,7 @@ export function SearchBar({
             className={`${toolButtonClass} ${tapTargetClass}`}
             aria-label="Search the rulebook"
             disabled={!ready}
-            onClick={() => onOpen(true)}
+            onClick={onOpen}
           >
             <SearchIcon />
           </button>
@@ -95,9 +100,10 @@ export function SearchResults({
   onStep: (by: number) => void;
 }) {
   return (
-    // Kept while empty (late live regions go unread), taking no room.
+    // Kept while empty (late live regions go unread), taking no room. It sticks level with the Ask AI pill, so its
+    // arrows stop short of the pill's corner.
     <div
-      className={`pdf-search-results flex items-center justify-between gap-2 ${status ? 'sticky bottom-[env(safe-area-inset-bottom,0px)] z-2 min-h-10 border-t border-border bg-surface px-3 py-1' : 'pdf-search-results--idle'}`}
+      className={`pdf-search-results flex items-center justify-between gap-2 ${status ? 'sticky bottom-[env(safe-area-inset-bottom,0px)] z-2 min-h-10 border-t border-border bg-surface px-3 py-1 [body:has([data-ask-pill])_&]:pr-32 sm:[body:has([data-ask-pill])_&]:pr-36' : 'pdf-search-results--idle'}`}
     >
       <p className="text-[14px] text-text2" role="status">
         {status}

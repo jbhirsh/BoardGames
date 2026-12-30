@@ -495,3 +495,25 @@ test('a rulebook that differs from our box says so, and lists what we use instea
   await page.keyboard.press('Escape');
   await expect(list).toBeHidden();
 });
+
+// On a phone the arrows' bar sticks above the home indicator, level with Ask AI. A test browser has no such inset.
+// So what is held is that the two never share a column.
+for (const [width, height] of [
+  [402, 874],
+  [769, 900],
+  [1470, 956],
+] as const) {
+  test(`Ask AI leaves the search arrows free at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/rules/azul');
+    const reader = page.getByRole('region', { name: 'Azul rules' });
+    await expect(reader.getByText('Factory').first()).toBeAttached({ timeout: 15_000 });
+    await reader.getByRole('button', { name: 'Search the rulebook' }).click();
+    await reader.getByRole('searchbox', { name: 'Search the rulebook' }).fill('factory');
+    await reader.getByRole('button', { name: 'Search', exact: true }).click();
+    const next = reader.getByRole('button', { name: 'Next match' });
+    const ask = page.getByRole('button', { name: 'Ask AI' });
+    // The arrows' 44px tap areas reach 6px past what is drawn.
+    await expect.poll(async () => (await ask.boundingBox())!.x - (await next.boundingBox())!.x).toBeGreaterThan(32 + 6);
+  });
+}

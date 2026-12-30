@@ -4,6 +4,7 @@ import '../pdfjs/polyfills';
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -233,6 +234,34 @@ export default function PdfReader({
     return map;
   }, [hits]);
 
+  // The last search's marks, count and arrows go, one still running included.
+  function clearSearch() {
+    searchId.current += 1;
+    setSearching(false);
+    setSearched('');
+    setResult(null);
+    setCurrent(0);
+  }
+
+  function closeSearch() {
+    setSearchOpen(false);
+    setQuery('');
+    clearSearch();
+  }
+
+  // Escape anywhere in the reader puts an open search away, its arrows included.
+  const escaped = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || !searchOpen) return;
+    e.preventDefault();
+    closeSearch();
+  });
+  useEffect(() => {
+    const reader = present(readerRef.current);
+    const onKey = (e: KeyboardEvent) => escaped(e);
+    reader.addEventListener('keydown', onKey);
+    return () => reader.removeEventListener('keydown', onKey);
+  }, []);
+
   const active = hits?.[current] ?? null;
   const step = (by: number) => setCurrent((c) => (c + by + present(hits).length) % present(hits).length);
 
@@ -257,9 +286,13 @@ export default function PdfReader({
         <SearchBar
           hidden={barHidden}
           open={searchOpen}
-          onOpen={setSearchOpen}
+          onOpen={() => setSearchOpen(true)}
           query={query}
-          onQuery={setQuery}
+          onQuery={(next) => {
+            setQuery(next);
+            if (next === '') clearSearch();
+          }}
+          onClose={closeSearch}
           onSubmit={(e) => void search(e)}
           ready={!!doc}
           fieldRef={fieldRef}
