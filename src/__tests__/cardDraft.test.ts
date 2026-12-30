@@ -1453,14 +1453,26 @@ describe('verifyCards: How to play phases and lists', () => {
   const stored = (out: ReturnType<typeof run>) =>
     (out.cards.howto as { lines: { text: string; phase: string | null }[] }).lines;
 
-  it('keeps a turn line its phase, trimmed, and gives one elsewhere, or past 40 characters, none', () => {
+  it('keeps a turn line its phase and a forgotten rule its topic, trimmed, and gives one elsewhere none', () => {
     const out = run([
       line({ phase: ' Upkeep ' }),
       line({ phase: 'Mythos', section: 'forget' }),
       line({ phase: 'P'.repeat(41) }),
+      line({ phase: 'Goal', section: 'goal' }),
       line({}),
     ]);
-    expect(stored(out).map((l) => l.phase)).toEqual(['Upkeep', null, null, null]);
+    // Lines come back in section order: goal, turn, forget.
+    expect(stored(out).map((l) => l.phase)).toEqual([null, 'Upkeep', null, null, 'Mythos']);
+  });
+
+  it('writes long words in capitals normally, keeping short forms, numerals and spelled words', () => {
+    const text = 'Draw HOGWARTS cards: VOLDEMORTs, VP, XVIII, SPOON, DONKEY, S-P-O-O-N and CIVIL.';
+    expect(stored(run([line({ text })])).map((l) => l.text)).toEqual([
+      'Draw Hogwarts cards: Voldemorts, VP, XVIII, SPOON, DONKEY, S-P-O-O-N and Civil.',
+    ]);
+    const out = run([line({ phase: 'DARK ARTS' })]);
+    // Only words of five capitals or more, so the prompt decides "DARK" and "ARTS".
+    expect(stored(out).map((l) => l.phase)).toEqual(['DARK ARTS']);
   });
 
   it('reads a step’s own number as no figure, but a number in the step’s words as one', () => {
@@ -1752,6 +1764,12 @@ describe('siblingLines', () => {
     const text = 'The game ends at once.';
     expect(siblingLines(rules({ text, [field]: a }, { text, [field]: b }))).toBeUndefined();
     expect(sets(rules({ text, [field]: a }, { text, [field]: a }))).toBe(`- ${text}\n- ${text}`);
+  });
+
+  it('keeps forgotten rules together whatever their topics', () => {
+    const text = 'The game ends at once.';
+    const lines = ['Cards', 'Combat'].map((phase) => ({ text, section: 'forget', phase }));
+    expect(sets(rules(...lines))).toBe(`- ${text}\n- ${text}`);
   });
 
   it('takes a line with no words, and a part with no lines', () => {

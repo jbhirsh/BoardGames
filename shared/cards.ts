@@ -34,7 +34,7 @@ export const CARD_TEXT = {
   label: 80,
   /** A kind of point's note. */
   note: 120,
-  /** A turn line's round phase. */
+  /** A turn line's round phase, or a forgotten rule's topic. */
   phase: 40,
   /** A side, a category to take from, or what the turns are called. */
   short: 40,
@@ -175,7 +175,7 @@ interface HowtoLineJson extends Cited {
   /** New players or Experienced only; null for both. */
   level: 'new' | 'experienced' | null;
   /**
-   * A turn line's round phase as the rulebook names it, its heading; null or absent (older drafts) for
+   * A turn line's round phase, its heading, or a forgotten rule's topic. Null or absent (older drafts) for
    * none.
    */
   phase?: string | null;
