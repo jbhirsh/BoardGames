@@ -743,6 +743,39 @@ describe('PdfReader', () => {
         expect(screen.getByRole('button', { name: 'Search the rulebook' })).toHaveFocus();
       });
 
+      it.each([
+        ['its ✕', () => fireEvent.click(screen.getByRole('button', { name: 'Close search' }))],
+        ['Escape in the field', () => fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })],
+        [
+          'Escape on a match arrow',
+          () => fireEvent.keyDown(screen.getByRole('button', { name: 'Next match' }), { key: 'Escape' }),
+        ],
+      ])('is dismissed with its marks, count and arrows by %s', async (_, dismiss) => {
+        await open([['tile tile']]);
+        await search('tile');
+        await flush();
+        expect(marks()).toHaveLength(2);
+        dismiss();
+        await flush();
+        expect(screen.queryByRole('search')).not.toBeInTheDocument();
+        expect(marks()).toEqual([]);
+        expect(screen.queryByRole('button', { name: 'Next match' })).not.toBeInTheDocument();
+        expect(screen.getByRole('status')).toBeEmptyDOMElement();
+        fireEvent.click(screen.getByRole('button', { name: 'Search the rulebook' }));
+        expect(screen.getByRole('searchbox')).toHaveValue('');
+      });
+
+      it('takes its marks, count and arrows away as the field is emptied, and stays open', async () => {
+        await open([['tile tile']]);
+        await search('tile');
+        await flush();
+        fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
+        await flush();
+        expect(marks()).toEqual([]);
+        expect(screen.queryByRole('button', { name: 'Next match' })).not.toBeInTheDocument();
+        expect(screen.getByRole('search')).toBeInTheDocument();
+      });
+
       it('holds the search button until the rulebook is open, and gives it to a reader with one', async () => {
         const view = await open([['One']]);
         expect(screen.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();

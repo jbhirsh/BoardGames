@@ -33,6 +33,20 @@ export const CORE: Scenario[] = [
     },
   },
   {
+    // A search with matches: the results bar, with its arrows, stuck to the foot of the screen beside Ask AI.
+    name: 'rules-search',
+    open: async (page) => {
+      await page.goto('/rules/azul');
+      await firstPageDrawn(page);
+      const reader = page.getByRole('region', { name: 'Azul rules' });
+      await reader.getByRole('button', { name: 'Search the rulebook' }).click();
+      await reader.getByRole('searchbox').fill('factory');
+      await reader.getByRole('button', { name: 'Search', exact: true }).click();
+      await expect(reader.getByRole('button', { name: 'Next match' })).toBeInViewport();
+      await settle(page);
+    },
+  },
+  {
     // Where the owner's box differs from the rulebook: the Rule Helper's row.
     name: 'rules-adjusted',
     open: async (page) => {
