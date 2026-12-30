@@ -103,6 +103,14 @@ const QUICK: FilterAction = { type: 'SET_SORT', payload: 'long' };
 const sortedNames = () => [...THREE_GAMES].sort((x, y) => y.mins - x.mins).map((g) => g.name);
 
 describe('the collection gliding', () => {
+  it('changes at once for keywords that leave the same games', async () => {
+    // One game: the file's first draw runs far slower, so it is this small one.
+    render(page([A]));
+    await act_({ type: 'SET_PLAYERS', payload: 0 });
+    await tick(150);
+    expect(root().dataset.gliding).toBeUndefined();
+  });
+
   it('holds the old list until the covers are ready, then gives it the new one', async () => {
     render(page());
     const before = names();
@@ -216,13 +224,6 @@ describe('the collection gliding', () => {
     render(page());
     await act_(QUICK);
     expect(names()).toEqual(sortedNames());
-    await tick(150);
-    expect(root().dataset.gliding).toBeUndefined();
-  });
-
-  it('changes at once for keywords that leave the same games', async () => {
-    render(page());
-    await act_({ type: 'SET_PLAYERS', payload: 0 });
     await tick(150);
     expect(root().dataset.gliding).toBeUndefined();
   });
