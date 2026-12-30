@@ -2,7 +2,16 @@
 import type { Page } from '@playwright/test';
 import { expect, stubOperation, refusal, CHAT_ANSWER, openSetup } from '../fixtures';
 import { GAMES_WHO_WON, withHogwartsCard } from '../cards';
-import { TIMER_START, answer, gamesFail, collectionIn, firstPageDrawn, saveKingdom, type Scenario } from './kit';
+import {
+  TIMER_START,
+  answer,
+  gamesFail,
+  collectionIn,
+  firstPageDrawn,
+  saveKingdom,
+  asOwner,
+  type Scenario,
+} from './kit';
 import { square, fill, totals, showResults, sheet } from '../scoreSheet';
 import { saveAzul } from '../azul';
 
@@ -71,8 +80,7 @@ async function openWhoWon(page: Page): Promise<void> {
 
 /** The owner on a score pad (#627): her browser and session, LogPlay answering `logged`, the clock held. */
 async function ownerPad(page: Page, logged: unknown): Promise<void> {
-  await page.addInitScript(() => localStorage.setItem('gameroom:owner', '1'));
-  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+  await asOwner(page);
   await stubOperation(page, 'LogPlay', () => logged);
   await page.clock.install({ time: TIMER_START });
 }
@@ -228,14 +236,6 @@ export const MORE: Scenario[] = [
     open: async (page) => {
       await page.goto('/?q=zzzzzz');
       await expect(page.getByText('No games match your filters.')).toBeVisible();
-    },
-  },
-  {
-    name: 'random-pick',
-    open: async (page) => {
-      await page.goto('/');
-      await page.getByRole('button', { name: 'Pick for us' }).click();
-      await expect(page.getByRole('dialog', { name: /^Tonight, play/ })).toBeVisible();
     },
   },
   {

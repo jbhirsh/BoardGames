@@ -106,7 +106,8 @@ the module.
     - its pages: `/plays`, `/stats` and `/shelf`;
     - the Campaign tab of Hogwarts Battle's Rule Helper, whose attempts are plays with a `chapter`.
       `/campaign/hogwarts-battle` opens it;
-    - a pop-up's line.
+    - a pop-up's line;
+    - the switch and last played line of Pick for us.
   - None of it is in the games answer. That answer is the same for every caller, and the service
     worker keeps it.
   - Its names are her friends'. So they travel only as GraphQL variables (Sentry collects none), and

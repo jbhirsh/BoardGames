@@ -383,6 +383,11 @@ export type StartCampaignMutationVariables = Exact<{
 
 export type StartCampaignMutation = { startCampaign: number };
 
+export type LastPlaysQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type LastPlaysQuery = { plays: Array<{ id: string, gameId: string, part: string, playedOn: string }> };
+
 export type PollShownFragment = { id: string, title: string, games: Array<string>, closesAt: number, addedGames: Array<{ key: string, name: string, players: string, dur: string, img: string | null, addedBy: string, awards: Array<{ name: string, year: number | null, result: string }> }>, ballots: Array<{ name: string, picks: Array<string> }>, mine: { name: string, picks: Array<string> } | null };
 
 export type PollQueryVariables = Exact<{
@@ -1100,6 +1105,16 @@ export const StartCampaignDocument = new TypedDocumentString(`
   startCampaign(gameId: $gameId)
 }
     `) as unknown as TypedDocumentString<StartCampaignMutation, StartCampaignMutationVariables>;
+export const LastPlaysDocument = new TypedDocumentString(`
+    query LastPlays {
+  plays {
+    id
+    gameId
+    part
+    playedOn
+  }
+}
+    `) as unknown as TypedDocumentString<LastPlaysQuery, LastPlaysQueryVariables>;
 export const PollDocument = new TypedDocumentString(`
     query Poll($id: String!, $voterId: String) {
   poll(id: $id, voterId: $voterId) {

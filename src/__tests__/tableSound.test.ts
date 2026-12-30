@@ -16,6 +16,7 @@ type Oscillator = {
 
 function stubAudio(state: AudioContextState = 'running') {
   const oscillators: Oscillator[] = [];
+  const noises: { start: ReturnType<typeof vi.fn> }[] = [];
   const resume = vi.fn(async () => {});
   class FakeContext {
     state = state;
@@ -34,17 +35,27 @@ function stubAudio(state: AudioContextState = 'running') {
       oscillators.push(osc);
       return osc;
     }
+    sampleRate = 1000;
+    createBuffer(_channels: number, length: number) {
+      const data = new Float32Array(length);
+      return { getChannelData: () => data };
+    }
+    createBufferSource() {
+      const source = { buffer: null, start: vi.fn(), connect: () => ({ connect: () => ({ connect: () => ({}) }) }) };
+      noises.push(source);
+      return source;
+    }
     createBiquadFilter() {
       const param = { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() };
-      return { type: '', frequency: param, connect: () => ({ connect: () => ({}) }) };
+      return { type: '', frequency: param, Q: { value: 0 }, connect: () => ({ connect: () => ({}) }) };
     }
     createGain() {
       const param = { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() };
-      return { gain: param, connect: () => ({ connect: () => ({}) }) };
+      return { gain: { ...param, value: 0 }, connect: () => ({ connect: () => ({}) }) };
     }
   }
   vi.stubGlobal('AudioContext', FakeContext);
-  return { oscillators, resume };
+  return { oscillators, resume, noises };
 }
 
 afterEach(() => {
@@ -92,6 +103,22 @@ describe('tableSound', () => {
     oscillators.length = 0;
     sound.playPotatoEnd();
     expect(oscillators.map((o) => o.frequency.value)).toEqual([110, 110, 1320, 2640]);
+  });
+
+  it('clacks a peg with a burst of noise and a low knock, and gives each spotlight tile its own note', async () => {
+    const { oscillators, noises } = stubAudio();
+    const sound = await import('../client/tableSound');
+    sound.playClack();
+    expect(noises).toHaveLength(0);
+    sound.unlockSound();
+    sound.playClack(0.5);
+    expect(noises).toHaveLength(1);
+    expect(noises[0]!.start).toHaveBeenCalled();
+    expect(oscillators.map((o) => o.frequency.value)).toEqual([190]);
+    oscillators.length = 0;
+    sound.playHop(0);
+    sound.playHop(9);
+    expect(oscillators.map((o) => o.frequency.value)).toEqual([392, 1568, 440, 1760]);
   });
 
   it('resumes a suspended context from the tap, and plays nothing while it stays suspended', async () => {

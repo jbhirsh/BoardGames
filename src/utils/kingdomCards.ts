@@ -3,6 +3,8 @@
  * cards' pictures are in the database (`useKingdomPictures`).
  */
 
+import { shuffled } from './shuffle';
+
 export type DominionSet = 'base' | 'intrigue';
 export type KingdomSort = 'name' | 'bonus' | 'set' | 'cost';
 
@@ -147,15 +149,6 @@ export function sortCards(list: readonly KingdomCardInfo[], sort: KingdomSort): 
     cost: (a: KingdomCardInfo, b: KingdomCardInfo) => a.cost - b.cost,
   }[sort];
   return [...list].sort((a, b) => key(a, b) || byName(a, b));
-}
-
-function shuffled<T>(items: readonly T[], random: () => number): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [out[i], out[j]] = [out[j]!, out[i]!];
-  }
-  return out;
 }
 
 /**
