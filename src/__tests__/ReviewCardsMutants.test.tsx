@@ -226,15 +226,26 @@ describe('what a part offers', () => {
 });
 
 describe('while a part is edited', () => {
-  it('locks its header and takes its Discard, Edit and Approve away', () => {
+  it('takes its Discard, Edit and Approve away, and ends when its header folds it', () => {
     const { dialog } = review(drafts());
     unfold(dialog, 'Setup');
     edit();
     const setup = part(dialog, 'Setup');
-    expect(within(setup).getByRole('button', { name: /^Setup/ })).toBeDisabled();
     for (const name of ['Discard setup', 'Edit setup', 'Approve setup'])
       expect(within(setup).queryByRole('button', { name, hidden: true })).toBeNull();
     expect(within(part(dialog, 'Scoring Rules')).getByRole('button', { name: /^Scoring Rules/ })).toBeEnabled();
+    fireEvent.click(within(setup).getByRole('button', { name: /^Setup/ }));
+    expect(within(setup).getByRole('button', { name: /^Setup/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the edit when only another part is opened, then folded back', () => {
+    const { dialog } = review(drafts());
+    unfold(dialog, 'Setup');
+    edit();
+    unfold(dialog, 'Scoring Rules');
+    unfold(dialog, 'Setup');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
   });
 
   it('clears an earlier refusal when Edit starts', async () => {

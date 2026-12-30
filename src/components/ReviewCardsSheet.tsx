@@ -654,8 +654,16 @@ export default function ReviewCardsSheet({
                       type="button"
                       aria-expanded={unfolded}
                       aria-controls={panel}
-                      disabled={part === undefined || editing === kind}
-                      onClick={() => setOpen(unfolded ? null : kind)}
+                      disabled={part === undefined}
+                      // Folding the part being edited ends the edit, asking first where lines were changed.
+                      onClick={() =>
+                        unfolded && editing === kind
+                          ? void leave(() => {
+                              stopEdit();
+                              setOpen(null);
+                            })
+                          : setOpen(unfolded ? null : kind)
+                      }
                       className={`flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue disabled:cursor-default`}
                     >
                       <span className="min-w-0 flex-1 leading-4">
