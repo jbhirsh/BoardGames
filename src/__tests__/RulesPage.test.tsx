@@ -9,7 +9,7 @@ import { FROM_LIST } from '../utils/fromList';
 import { renderRouted } from './routed';
 import type { ReactElement } from 'react';
 import type { InitialEntry } from 'react-router';
-import { PROBE_MS, type SaveState } from '../pdfjs/saved';
+import { PROBE_MS } from '../pdfjs/saved';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { COLLECTION } from './helpers/collection';
 import { CollectionFixture } from './helpers/GamesFixture';
@@ -1494,25 +1494,10 @@ describe("RulesPage's reader", () => {
     // Icons in the reader's toolbar, named by their words.
     expect(within(open).getByText('Open PDF')).toHaveClass('sr-only');
   });
-  describe('Save for offline', () => {
-    const SEVEN = '/rules/7-wonders.pdf';
-    /**
-     * A controlling service worker answers rulebook questions
-     * (`asked(path)`, `saving(path)`): answer lists, or a port function.
-     */
-    function worker({
-      asked = () => ['unsaved'],
-      saving = () => ['saving', 'saved'],
-    }: {
-      asked?: (path: string) => SaveState[] | ((say: (state: SaveState) => void) => void);
-      saving?: (path: string) => SaveState[] | ((say: (state: SaveState) => void) => void);
-    } = {}) {
-      const postMessage = vi.fn((message: { path: string; save: boolean }, [port]: Transferable[]) => {
-        const say = (state: SaveState) => (port as MessagePort).postMessage({ path: message.path, state });
-        const answers = (message.save ? saving : asked)(message.path);
-        if (typeof answers === 'function') answers(say);
-        else answers.forEach(say);
-      });
+  describe('keeping a rulebook offline', () => {
+    /** A controlling service worker, keeping the messages it is posted. */
+    function worker() {
+      const postMessage = vi.fn<(message: { path: string; save: boolean }, transfer: Transferable[]) => void>();
       controlledBy(postMessage);
       return postMessage;
     }
@@ -1523,13 +1508,6 @@ describe("RulesPage's reader", () => {
       });
     const asks = (post: ReturnType<typeof worker>) =>
       post.mock.calls.map(([m]) => `${m.path} ${m.save ? 'save' : 'ask'}`);
-    /** The Save for offline button, once the page has asked the worker after its rulebook. */
-    const saveButton = async () => {
-      const button = await screen.findByRole('button', { name: 'Save for offline' });
-      await act(async () => {});
-      return button;
-    };
-    const links = () => screen.getByLabelText('7 Wonders rules', { selector: 'section' });
 
     afterEach(() => {
       delete (navigator as { serviceWorker?: unknown }).serviceWorker;
@@ -1537,155 +1515,38 @@ describe("RulesPage's reader", () => {
       reader.broken = 'vampire';
     });
 
-    it('offers nothing without a service worker in charge, which would save nothing', async () => {
-      const fetchSpy = headWith({});
+    it('offers no button for it, only the toolbar’s Download and Open', async () => {
+      headWith({});
+      savedHere();
+      const post = worker();
       renderAt('/rules/7-wonders');
-      await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      await screen.findByRole('link', { name: /Download PDF/ });
       await act(async () => {});
       expect(screen.queryByRole('button', { name: /^Save/ })).not.toBeInTheDocument();
       expect(screen.queryByText(/Sav(ed|ing)/)).not.toBeInTheDocument();
-      expect(document.querySelector('.rules-save')).toBeNull();
+      // 4.6 MB is too large to keep, so nothing is asked of the worker.
+      expect(post).not.toHaveBeenCalled();
     });
 
-    it('offers to save a large rulebook in the toolbar, described by its size, without waiting for the HEAD', async () => {
-      vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
+    it('has the worker save a small rulebook, unless it is saved already', async () => {
+      headWith({});
       savedHere();
       const post = worker();
-      renderAt('/rules/7-wonders');
-      const button = await saveButton();
-      expect(button).toHaveAccessibleDescription('4.6 MB');
-      expect(asks(post)).toEqual([`${SEVEN} ask`]);
-      // In the reader's toolbar, beside Download PDF and Open PDF; nothing
-      // in the header.
-      expect(document.querySelector('header') as HTMLElement).not.toContainElement(button);
-      expect(links()).toContainElement(button);
-    });
-
-    it('points the button at the download size only where the build knows one', async () => {
-      vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}));
-      savedHere();
-      // Unknown size, small: save is asked at once; the worker awaits a tap.
-      worker({ saving: () => ['unsaved'] });
-      const seven = SHELF.find((g) => g.slug === '7-wonders')!;
-      renderAt('/rules/7-wonders', {
-        collection: SHELF.map((g) => (g === seven ? { ...g, rulesBytes: undefined } : g)),
-      });
-      const button = await saveButton();
-      expect(button).not.toHaveAttribute('aria-describedby');
-    });
-
-    it('saves it on a tap, saying it is saving and then that it is saved', async () => {
-      headWith({});
-      savedHere();
-      let finish: (state: SaveState) => void = () => {};
-      const post = worker({
-        saving: () => (say) => {
-          say('saving');
-          finish = say;
-        },
-      });
-      renderAt('/rules/7-wonders');
-      fireEvent.click(await saveButton());
-      expect(screen.getByText('Saving…')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Sav/ })).not.toBeInTheDocument();
-      expect(asks(post)).toEqual([`${SEVEN} ask`, `${SEVEN} save`]);
-      await act(async () => finish('saved'));
-      expect(await screen.findByText('Saved on this device')).toBeInTheDocument();
-      expect(screen.getByText('Saved on this device.')).toHaveAttribute('aria-live', 'polite');
-    });
-
-    it('says when a save fails, and tries again on another tap', async () => {
-      headWith({});
-      savedHere();
-      const post = worker({ saving: () => ['saving', 'failed'] });
-      renderAt('/rules/7-wonders');
-      fireEvent.click(await saveButton());
-      const retry = await screen.findByRole('button', { name: 'Couldn’t save. Try again' });
-      fireEvent.click(retry);
-      expect(asks(post)).toEqual([`${SEVEN} ask`, `${SEVEN} save`, `${SEVEN} save`]);
-    });
-
-    it('says when the device has no room for it, with nothing to try again', async () => {
-      headWith({});
-      savedHere();
-      worker({ saving: () => ['saving', 'full'] });
-      renderAt('/rules/7-wonders');
-      fireEvent.click(await saveButton());
-      expect(await screen.findByText('Not enough space on this device')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Try again/ })).not.toBeInTheDocument();
-    });
-
-    it('says Saving… of a small rulebook from the first, then Saved, having the worker save it', async () => {
-      headWith({});
-      savedHere();
-      let finish: (state: SaveState) => void = () => {};
-      const post = worker({
-        saving: () => (say) => {
-          say('saving');
-          finish = say;
-        },
-      });
       renderAt('/rules/azul');
-      await vi.waitFor(() => expect(screen.getByText('Saving…')).toBeVisible());
-      expect(screen.queryByRole('button', { name: 'Save for offline' })).not.toBeInTheDocument();
-      expect(asks(post)).toEqual(['/rules/azul.pdf save']);
-      await act(async () => finish('saved'));
-      expect(await screen.findByText('Saved on this device')).toBeInTheDocument();
+      await vi.waitFor(() => expect(asks(post)).toEqual(['/rules/azul.pdf save']));
     });
 
-    it('says Saved of a rulebook already saved, without asking the service worker', async () => {
+    it('asks nothing of a rulebook saved already', async () => {
       headWith({});
       savedHere('/rules/azul.pdf');
       const post = worker();
       renderAt('/rules/azul');
-      expect(await screen.findByText('Saved on this device')).toBeInTheDocument();
+      await screen.findByRole('link', { name: /Download PDF/ });
       await act(async () => {});
       expect(post).not.toHaveBeenCalled();
-      // Saved already: nothing announced.
-      expect(screen.queryByText('Saved on this device.')).not.toBeInTheDocument();
     });
 
-    it("acts on the tab on screen, an add-on's rulebook included, announcing only a save that ends", async () => {
-      headWith({});
-      savedHere();
-      const post = worker({ asked: (path) => [path === '/rules/catan.pdf' ? 'saved' : 'unsaved'] });
-      renderAt('/rules/catan');
-      expect(await screen.findByText('Saved on this device')).toBeInTheDocument();
-      fireEvent.click(
-        within(screen.getByRole('navigation', { name: 'Rulebooks' })).getByRole('link', { name: /Cities & Knights/ }),
-      );
-      fireEvent.click(await saveButton());
-      expect(asks(post)).toEqual([
-        '/rules/catan.pdf ask',
-        '/rules/catan.cities-and-knights.pdf ask',
-        '/rules/catan.cities-and-knights.pdf save',
-      ]);
-      expect(await screen.findByText('Saved on this device')).toBeInTheDocument();
-      expect(screen.getByText('Saved on this device.')).toBeInTheDocument();
-      // Back on the base game, what was said of it stands, and isn't news.
-      fireEvent.click(
-        within(screen.getByRole('navigation', { name: 'Rulebooks' })).getByRole('link', { name: 'Base game' }),
-      );
-      expect(await screen.findByText('Saved on this device')).toBeInTheDocument();
-      expect(screen.queryByText('Saved on this device.')).not.toBeInTheDocument();
-    });
-
-    it('keeps Saved offline, and offers nothing for a rulebook offline and unsaved', async () => {
-      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-      vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
-      savedHere('/rules/azul.pdf');
-      const post = worker();
-      const { unmount } = renderAt('/rules/azul');
-      expect(await screen.findByText('Saved on this device')).toBeInTheDocument();
-      unmount();
-      renderAt('/rules/catan');
-      await screen.findByRole('region', { name: 'Catan rules' });
-      await act(async () => {});
-      expect(screen.queryByRole('button', { name: /^Save/ })).not.toBeInTheDocument();
-      expect(post).not.toHaveBeenCalled();
-    });
-
-    it('offers nothing for a rulebook out of reach, whose notice says to tap it next time there is signal', async () => {
+    it('says a rulebook too big to keep needs signal, and a small one to open it with signal', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       reader.broken = '7-wonders';
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
@@ -1694,52 +1555,19 @@ describe("RulesPage's reader", () => {
       worker();
       renderAt('/rules/7-wonders');
       expect(await screen.findByRole('status')).toHaveTextContent(
-        'Not saved on this device yet. Tap Save for offline next time you have signal.',
+        'This rulebook is too big to keep offline, so it needs signal.',
       );
-      expect(screen.queryByRole('button', { name: /^Save/ })).not.toBeInTheDocument();
     });
 
-    it('says the same of a small rulebook while the browser saves data, when none saves itself', async () => {
+    it('saves nothing while the browser saves data', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true });
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
       vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
       renderAt('/rules/one-night-werewolf/vampire');
       expect(await screen.findByRole('status')).toHaveTextContent(
-        'Not saved on this device yet. Tap Save for offline next time you have signal.',
+        'Data saver stops this rulebook being saved, so it needs signal.',
       );
-    });
-
-    it('asks again when the network comes back', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {});
-      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
-      savedHere();
-      const post = worker({ saving: () => ['saving', 'saved'] });
-      renderAt('/rules/one-night-werewolf/vampire');
-      expect(await screen.findByText(/Not saved on this device yet/)).toBeInTheDocument();
-      expect(post).not.toHaveBeenCalled();
-
-      reader.broken = null;
-      fetchSpy.mockReturnValue(new Promise(() => {}));
-      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
-      act(() => {
-        window.dispatchEvent(new Event('online'));
-      });
-      await screen.findByRole('region', { name: /Vampire rules/ });
-      expect(await screen.findByText('Saved on this device')).toBeInTheDocument();
-      expect(asks(post)).toEqual(['/rules/one-night-werewolf.vampire.pdf save']);
-    });
-
-    it('hides the item when the network the browser claims finds no rulebook', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {});
-      reader.broken = '7-wonders';
-      vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
-      savedHere();
-      worker();
-      renderAt('/rules/7-wonders');
-      expect(await screen.findByRole('status')).toHaveTextContent(/Tap Save for offline next time/);
-      expect(screen.queryByRole('button', { name: /^Save/ })).not.toBeInTheDocument();
     });
   });
 });
@@ -1820,11 +1648,10 @@ describe("RulesPage's pieces", () => {
     renderWith('/rules/azul', { collection: SHELF.map((g) => (g.slug === 'azul' ? unsized : g)) });
     await screen.findByRole('region', { name: 'Azul rules' });
     expect(screen.getByRole('link', { name: 'Download PDF' })).toBeInTheDocument();
-    expect(document.getElementById('rules-download-size')).toBeNull();
     cleanup();
     renderWith('/rules/azul');
     await screen.findByRole('region', { name: 'Azul rules' });
-    expect(document.getElementById('rules-download-size')).toHaveTextContent(/^1\.5 MB$/);
+    expect(screen.getByRole('link', { name: 'Download PDF 1.5 MB' })).toBeInTheDocument();
   });
 
   it('passes the reader only a quote that is words', async () => {
@@ -1931,7 +1758,7 @@ describe("RulesPage's pieces", () => {
 
   it.each([
     ['a network that answers', true, /couldn’t be shown here/],
-    ['one that does not', false, /Not saved on this device yet/],
+    ['one that does not', false, /too big to keep offline/],
   ])(
     'judges a late failure of an earlier reader of the same rulebook by a HEAD of its own, on %s',
     async (_name, answers, note) => {

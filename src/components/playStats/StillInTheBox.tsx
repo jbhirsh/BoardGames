@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { playDay, playsCount } from '../../utils/playLog';
+import { playsCount } from '../../utils/playLog';
 import { MOST_PLAYED_AT, PODIUM_AT, type unlocked } from '../../utils/playStats';
 import { MEEPLE, Meeple, panelClass, panelTitleClass } from './statsParts';
 
@@ -50,26 +50,6 @@ function PodiumPicture() {
       <path d={MEEPLE} strokeWidth="4.6" transform="translate(30 21) scale(.38)" />
       <path d={MEEPLE} strokeWidth="5" transform="translate(57.5 42) scale(.33)" />
       <path className="stroke-crown" d="m34 19-2-10 5.5 4L42 5l4.5 8L52 9l-2 10z" />
-    </svg>
-  );
-}
-
-function ShelfPicture() {
-  return (
-    <svg
-      className={`h-22 w-23 ${ghostClass}`}
-      viewBox="0 0 92 88"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M4 74h84M12 74v8M80 74v8" />
-      <path
-        strokeDasharray="4 3.5"
-        d="M14 42a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v32H14zM30 34a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v40H30zM47 43l11-3.5 11 33L58 76z"
-      />
-      <path strokeWidth="1.2" d="M92 4 62 9M92 4 70 24M92 4l-8 30M72 8q0 8 6 9M78 17q7 2 9 6" />
     </svg>
   );
 }
@@ -126,16 +106,14 @@ export default function StillInTheBox({
   plays,
   people,
   open,
-  today,
 }: {
   plays: number;
   /** How many people have played: the meeples take turns in their colours. */
   people: number;
   open: ReturnType<typeof unlocked>;
-  today: string;
 }) {
   // The podium opens after most played, so it stands for both.
-  if (open.podium && open.dusty) return null;
+  if (open.podium) return null;
   const crowd = Math.max(1, people);
   return (
     <div className="max-sm:mt-3.5 sm:col-span-2">
@@ -162,14 +140,6 @@ export default function StillInTheBox({
             plays={plays}
             goal={PODIUM_AT}
             people={crowd}
-          />
-        )}
-        {!open.dusty && (
-          <Locked
-            picture={<ShelfPicture />}
-            title="The dusty shelf"
-            line="Games that haven't been out for a while"
-            when={open.dustyOn ? `Opens ${playDay(open.dustyOn, today)}` : 'Opens a month after the first play'}
           />
         )}
       </div>

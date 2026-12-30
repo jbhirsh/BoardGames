@@ -121,24 +121,6 @@ describe('Icons', () => {
     );
   });
 
-  it('SaveOfflineIcon', () => {
-    expect(markup(<Icons.SaveOfflineIcon />)).toMatchInlineSnapshot(
-      `"<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.75v8M4.75 6.75L8 10l3.25-3.25" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path><path d="M2 10.5v2.25c0 .83.67 1.5 1.5 1.5h9c.83 0 1.5-.67 1.5-1.5V10.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path></svg>"`,
-    );
-  });
-
-  it('SavedIcon', () => {
-    expect(markup(<Icons.SavedIcon />)).toMatchInlineSnapshot(
-      `"<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5l3.25 3.25L13 4.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>"`,
-    );
-  });
-
-  it('SavingIcon', () => {
-    expect(markup(<Icons.SavingIcon />)).toMatchInlineSnapshot(
-      `"<svg class="animate-spin" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.4" opacity=".25"></circle><path d="M8 2a6 6 0 0 1 6 6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path></svg>"`,
-    );
-  });
-
   it('PauseIcon', () => {
     expect(markup(<Icons.PauseIcon />)).toMatchInlineSnapshot(
       `"<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="1.5" y="1" width="2.4" height="8" rx=".8" fill="currentColor"></rect><rect x="6.1" y="1" width="2.4" height="8" rx=".8" fill="currentColor"></rect></svg>"`,

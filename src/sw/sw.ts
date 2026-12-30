@@ -290,7 +290,7 @@ let open: { path: string; body: Blob; type: string } | null = null;
 
 /**
  * A rulebook from its copy or network. The Cache API can't store ranges, so it's kept whole. Small
- * ones save on first open unless data saver; large ones only via Save for offline. Warm requests
+ * ones save on first open unless data saver; large ones never. Warm requests
  * save nothing.
  */
 async function rulebook(event: FetchEvent): Promise<Response> {

@@ -96,7 +96,7 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
   const [open, setOpen] = useState<'players' | 'scores' | null>(null);
   const coop = game.coop === true;
 
-  // Blank name boxes are left out. Saving needs a player, and a winner or a co-op ending.
+  // Blank name boxes are left out. Saving needs a player, and a winner or a co-op ending: until then Save is greyed.
   // Names are page text, never aria-labels, so none reaches Sentry's breadcrumbs (#354).
   const seated = coop && together !== null ? seats.map((s) => ({ ...s, won: together })) : seats;
   const named = seated.filter((s) => logName(s.name) !== '');
@@ -104,11 +104,7 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
   const winners = named.filter((s) => s.won);
   const scored = seats.some((s) => s.score !== null);
   const outOfRange = named.some((s) => Math.abs(s.score ?? 0) > SCORE_MAX);
-  let missing = '';
-  if (!named.length) missing = 'Add who played to save the play';
-  else if (coop && !play && together === null) missing = 'Say whether you won to save the play';
-  else if (!coop && !winners.length) missing = 'Pick who won to save the play';
-  else if (outOfRange) missing = 'A score is at most a million either way';
+  const ready = named.length > 0 && (coop ? !!play || together !== null : winners.length > 0) && !outOfRange;
   const change = (i: number, seat: Partial<Seat>) =>
     setSeats((was) => was.map((s, at) => (at === i ? { ...s, ...seat } : s)));
 
@@ -160,7 +156,7 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
                 Delete play
               </button>
             )}
-            <button type="button" className={sheetMainClass} disabled={missing !== ''} onClick={save}>
+            <button type="button" className={sheetMainClass} disabled={!ready} onClick={save}>
               Save
             </button>
           </div>
@@ -222,9 +218,9 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
             />
           )}
         </div>
-        {missing && (
+        {outOfRange && (
           <p className="text-[12px] text-text2" role="status">
-            {missing}
+            A score is at most a million either way
           </p>
         )}
         {!play && (

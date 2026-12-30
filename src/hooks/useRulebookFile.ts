@@ -25,7 +25,7 @@ function usePdfHead(pdf: string, attempt: number, wanted: boolean) {
 }
 
 /**
- * Whether the rulebook is saved, for the offline notice and Save button. Re-asked when going
+ * Whether the rulebook is saved, for the offline notice. Re-asked when going
  * offline ('asking' unless already saved). Other tabs keep their last answer meanwhile, so notices
  * don't flicker.
  */
@@ -57,7 +57,7 @@ export function useRulebookFile(book: Rulebook | undefined) {
   const size = book?.bytes ?? null;
   const online = useOnline();
   const saved = useSaved(book?.pdf ?? '', online);
-  const offline = useOfflineSave(book?.pdf ?? '', size, saved, online);
+  useOfflineSave(book?.pdf ?? '', size, saved, online);
   const readerFails = useCallback(
     (pdf: string) => {
       // This failure, and not one after it, is what the answer is for.
@@ -82,5 +82,5 @@ export function useRulebookFile(book: Rulebook | undefined) {
     window.addEventListener('online', retry);
     return () => window.removeEventListener('online', retry);
   }, [failed]);
-  return { failure, attempt, failed, saved, offline, readerFails };
+  return { failure, attempt, failed, saved, readerFails };
 }

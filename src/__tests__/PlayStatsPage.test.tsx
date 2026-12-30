@@ -424,33 +424,23 @@ describe('the first few plays', () => {
       'CodenamesJess and Sam wonApr 15',
       'Love LetterTheo wonApr 16',
     ]);
-    expect(rows.map((r) => r.querySelectorAll('svg').length)).toEqual([1, 4, 2, 1]);
-    expect(rows[0].querySelector('svg')).toHaveClass('text-team-text-2');
+    expect(rows.map((r) => r.querySelectorAll('svg').length)).toEqual([0, 0, 0, 0]);
     expect(screen.queryByRole('group', { name: 'Which plays to count' })).toBeNull();
-    for (const name of ['Who wins', 'Won together', 'Not played lately'])
-      expect(screen.queryByRole('region', { name })).toBeNull();
+    for (const name of ['Who wins', 'Won together']) expect(screen.queryByRole('region', { name })).toBeNull();
 
-    const waiting = ['Most played', "The winners' podium", 'The dusty shelf'].map(region);
+    const waiting = ['Most played', "The winners' podium"].map(region);
     expect(texts(waiting)).toEqual([
       'Most playedA tower of boxes, one for each play1 more play to go',
       "The winners' podiumWho takes the crown, and at which game6 more plays to go",
-      "The dusty shelfGames that haven't been out for a whileOpens May 10",
     ]);
     const pips = (el: HTMLElement) =>
       [...el.querySelectorAll('svg.size-4')].map((s) => /text-team-text-\d/.exec(s.getAttribute('class')!)?.[0] ?? '');
     expect(pips(waiting[0])).toEqual([1, 2, 3, 4].map((n) => `text-team-text-${n}`).concat(''));
     expect(pips(waiting[1])).toHaveLength(10);
     expect(pips(waiting[1]).filter((c) => c)).toHaveLength(4);
-    expect(pips(waiting[2])).toEqual([]);
+    // The dusty shelf is always open: the panel and its way there, never a card that waits.
+    expect(screen.getByRole('link', { name: 'See the dusty shelf' })).toHaveAttribute('href', '/shelf');
     expect(waiting.map((w) => w.querySelector('svg')!.outerHTML)).toMatchSnapshot();
-  });
-
-  it('draws no empty row of pips for the shelf, which counts days', async () => {
-    stubPlays(FIRST);
-    render(ownerPage(<PlayStatsPage />));
-    await screen.findByText(/^4 plays/);
-    expect(region('The dusty shelf').querySelector('.flex-wrap')).toBeNull();
-    expect(region('Most played').querySelector('.flex-wrap')).not.toBeNull();
   });
 
   it('logs a play from there', async () => {
@@ -473,7 +463,7 @@ describe('the first few plays', () => {
     expect(soFar.querySelector('.border-b-3')).toBeNull();
     expect(screen.queryByRole('region', { name: 'The first plays' })).toBeNull();
     expect(region('Most played')).toHaveTextContent('5 more plays to go');
-    expect(region('The dusty shelf')).toHaveTextContent('Opens a month after the first play');
+    expect(screen.queryByText(/dusty shelf/i)).toBeNull();
   });
 
   it('opens most played at five plays, and keeps the rest in the box', async () => {
@@ -482,12 +472,12 @@ describe('the first few plays', () => {
     await screen.findByText('5 plays of 4 games since Apr 10. Only you see this.');
     expect(within(region('Most played')).getAllByRole('button')).toHaveLength(4);
     expect(region("The winners' podium")).toHaveTextContent('5 more plays to go');
-    expect(region('The dusty shelf')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See the dusty shelf' })).toBeInTheDocument();
     expect(screen.queryByText('A tower of boxes, one for each play')).toBeNull();
     expect(region('Won together')).toBeInTheDocument();
   });
 
-  it('opens the dusty shelf by the calendar, however few the plays', async () => {
+  it('always opens the way to the dusty shelf, however few the plays', async () => {
     stubPlays([playOf('2027-03-01', 'pandemic', [J], [])]);
     render(ownerPage(<PlayStatsPage />));
     expect(await screen.findByText('Lost together')).toBeInTheDocument();
@@ -497,17 +487,12 @@ describe('the first few plays', () => {
     expect(region("The winners' podium")).toBeInTheDocument();
   });
 
-  it('keeps the shelf in the box while the podium is open', async () => {
+  it('keeps nothing in the box once the podium is open', async () => {
     stubPlays(Array.from({ length: 10 }, () => playOf('2027-04-17', 'azul', [J, S, P, T, 'Ana'], [J])));
-    const { unmount } = render(ownerPage(<PlayStatsPage />));
-    await screen.findByText(/^10 plays/);
-    expect(region('The dusty shelf')).toHaveTextContent('Opens May 17');
-    expect(screen.queryByRole('region', { name: "The winners' podium" })).toBeNull();
-    unmount();
-    stubPlays([playOf('2027-04-17', 'pandemic', [J, S, P, T, 'Ana'], [J, S, P, T, 'Ana'])]);
     render(ownerPage(<PlayStatsPage />));
-    await screen.findByText('Won together');
-    expect(region('The first plays').querySelectorAll('li svg')).toHaveLength(4);
+    await screen.findByText(/^10 plays/);
+    expect(screen.queryByRole('region', { name: "The winners' podium" })).toBeNull();
+    expect(screen.queryByText('Still in the box')).toBeNull();
   });
 });
 

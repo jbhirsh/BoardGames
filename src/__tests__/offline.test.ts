@@ -194,7 +194,7 @@ describe('savesOnOpen', () => {
     expect(savesOnOpen(reader, whole(SAVE_ON_OPEN_BELOW - 1), false)).toBe(true);
   });
 
-  it('leaves one of 3 MB or more for Save for offline', () => {
+  it('never saves one of 3 MB or more', () => {
     expect(savesOnOpen(reader, range(SAVE_ON_OPEN_BELOW), false)).toBe(false);
     expect(savesOnOpen(reader, whole(16_445_120), false)).toBe(false);
   });

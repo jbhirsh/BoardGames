@@ -1,8 +1,8 @@
 // @vitest-environment node
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { monthsBetween, type ShownPlay } from '../utils/playLog';
-import { monthAfter, sortShelf, standings, type ShelfGame, type ShelfSort } from '../utils/playStats';
+import { type ShownPlay } from '../utils/playLog';
+import { sortShelf, standings, type ShelfGame, type ShelfSort } from '../utils/playStats';
 import { mediumGame } from './testData';
 
 const day = fc
@@ -43,18 +43,6 @@ describe('the play stats, for any plays', () => {
         const sorted = sortShelf(games, by);
         expect(sorted.map((s) => s.game.slug).sort()).toEqual(games.map((s) => s.game.slug).sort());
       }),
-    );
-  });
-
-  it('opens the shelf on the first day a month has passed, and not before', () => {
-    fc.assert(
-      fc.property(day, (from) => {
-        const opens = monthAfter(from);
-        const eve = new Date(Date.parse(opens) - 86_400_000).toISOString().slice(0, 10);
-        expect(monthsBetween(from, opens)).toBe(1);
-        expect(monthsBetween(from, eve)).toBe(0);
-      }),
-      { examples: [['2027-01-31'], ['2028-01-30'], ['2027-03-31']] },
     );
   });
 });

@@ -10,7 +10,6 @@ import { startPad } from './helpers/startPad';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import SignInPage from '../components/SignInPage';
 import RulesPage from '../components/RulesPage';
-import SaveOffline from '../components/SaveOffline';
 import ListView from '../components/ListView';
 import { FilterProvider } from '../context/FilterContext';
 import { WISHLIST, answerWith } from './helpers/wishlist';
@@ -71,21 +70,6 @@ describe('accessibility', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
-
-  // The small pages come first, as the first scans run at half the speed.
-  it.each(['unsaved', 'saving', 'saved', 'failed', 'full'] as const)(
-    'Save for offline item has no axe violations when %s',
-    async (state) => {
-      const { container } = render(
-        <main>
-          <span id="rules-download-size">4.6 MB</span>
-          <SaveOffline pdf="/rules/7-wonders.pdf" state={state} sized onSave={() => {}} />
-        </main>,
-      );
-      expect(await axe(container, axeOptions)).toHaveNoViolations();
-    },
-    TIMEOUT_MS,
-  );
 
   /** The sign-in page; `passkeyHere`, the device known to hold a passkey (client/passkeyHere.ts). */
   function renderSignIn(admin: boolean, entry = '/sign-in', passkeyHere = false) {

@@ -22,11 +22,9 @@ import { playCaptionClass } from './playLogClasses';
 /** What the page has open over it: Log a play (for one of `games`), or a play's sheet. */
 type Open = { kind: 'log'; games: readonly PlayGame[] } | { kind: 'edit'; game: PlayGame; play: ShownPlay };
 
-const logButtonClass = `ml-auto inline-flex h-8 flex-none cursor-pointer items-center gap-2 rounded-full border border-border2 bg-transparent px-3.5 text-[14px] text-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-bg3 [&_svg]:size-4 ${tapTargetClass}`;
-
 const chipClass = `inline-flex h-8 cursor-pointer items-center gap-1.5 self-start rounded-full border border-blue/30 bg-blue-bg px-3 text-[14px] text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-blue-bg2 ${tapTargetClass}`;
 
-/** A way to what the log adds up to: the stats page, the dusty shelf. */
+/** Log a play, and the ways to what the log adds up to: the stats page, the dusty shelf. */
 const moreClass =
   'flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-[14px] font-semibold text-blue shadow-(--shadow-sm) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue can-hover:hover:bg-bg2';
 
@@ -102,22 +100,14 @@ export default function PlaysPage() {
   return (
     <>
       <title>Plays · The Game Room</title>
-      <div className="my-4 flex items-center gap-3">
+      <div className="my-4 flex flex-wrap items-center gap-3">
         <h1 className="text-[22px] leading-[1.2] font-bold text-dark sm:text-[30px]">Plays</h1>
         {filtered.length > 0 && <span className={playCaptionClass}>{playsCount(filtered.length)}</span>}
-        <button
-          type="button"
-          className={logButtonClass}
-          aria-haspopup="dialog"
-          // One game's view logs it (or inner games); all asks.
-          onClick={() => setOpen({ kind: 'log', games: logGames.length ? logGames : games })}
+        {/* Phones: a second row under the title; wider, the top right corner beside Log a play. */}
+        <nav
+          aria-label="More from the log"
+          className="order-last grid w-full grid-cols-2 gap-2 sm:order-0 sm:ml-auto sm:w-max"
         >
-          <PlusIcon />
-          Log a play
-        </button>
-      </div>
-      {!filterGame && (
-        <nav aria-label="More from the log" className="mb-4 grid grid-cols-2 gap-2 sm:w-max">
           <Link to="/stats" className={moreClass}>
             <PodiumIcon />
             Play stats
@@ -127,7 +117,17 @@ export default function PlaysPage() {
             Dusty shelf
           </Link>
         </nav>
-      )}
+        <button
+          type="button"
+          className={`${moreClass} ml-auto flex-none cursor-pointer sm:ml-0 [&_svg]:size-4`}
+          aria-haspopup="dialog"
+          // One game's view logs it (or inner games); all asks.
+          onClick={() => setOpen({ kind: 'log', games: logGames.length ? logGames : games })}
+        >
+          <PlusIcon />
+          Log a play
+        </button>
+      </div>
       {filterGame && (
         <button
           type="button"

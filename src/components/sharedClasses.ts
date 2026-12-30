@@ -203,15 +203,6 @@ export const headerButtonLiveClass =
 /** A rulebook's quiet line: loading, or why it can't be shown. */
 export const pdfNoteClass = 'py-6 text-center text-[14px] text-text2';
 
-/**
- * Phone rules-page links keep one line from first paint, shortened (Download, Open, Save offline).
- * rules-more hides words but reads them; rules-short replaces on screen; rules-wide goes entirely.
- */
-export const fewerWordsClass =
-  'max-md:[&_.rules-more]:sr-only [&_.rules-short]:hidden max-md:[&_.rules-short]:inline max-md:[&_.rules-wide]:hidden';
-/** The rules page's Save for offline item, in the reader's toolbar. */
-export const rulesLinkClass = `rules-download inline-flex items-center gap-2 text-[14px] font-medium text-blue [transition:opacity_0.15s] hover:opacity-70 max-xs:gap-1.25 ${tapTargetClass}`;
-
 /** A rulebook toolbar icon: 32px to see, with the shared invisible tap area round it. */
 export const toolButtonClass =
   'inline-flex size-8 cursor-pointer items-center justify-center rounded-control text-blue [transition:opacity_0.15s] hover:opacity-70 [&_svg]:size-4';
