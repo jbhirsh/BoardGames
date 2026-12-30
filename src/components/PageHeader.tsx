@@ -181,7 +181,7 @@ export default function PageHeader({
         )}
         <div
           ref={infoRef}
-          className={`rules-title-info min-w-0 ${stacked ? 'w-full' : gameHeader ? 'max-sm:contents sm:flex sm:min-h-32 sm:min-w-48 sm:flex-[1_1_12rem] sm:flex-col sm:justify-between sm:*:m-0!' : 'flex-[1_1_calc(100%-80px)] sm:min-w-48 sm:flex-[1_1_12rem]'}`}
+          className={`rules-title-info min-w-0 ${stacked ? 'w-full' : gameHeader ? 'max-sm:contents sm:flex sm:min-h-32 sm:min-w-48 sm:flex-[1_1_12rem] sm:flex-col sm:justify-between sm:gap-3 sm:*:m-0!' : 'flex-[1_1_calc(100%-80px)] sm:min-w-48 sm:flex-[1_1_12rem]'}`}
         >
           {loading ? (
             <>
