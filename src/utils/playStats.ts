@@ -146,21 +146,6 @@ export function coopResults(games: readonly PlayedGame[]) {
 export const teamWords = (wins: number, played: number): string =>
   wins === played ? countOf(wins, 'team win') : `Won ${wins} of ${played}`;
 
-/** A play in the first few's list: "Won together", "Lost together", "Jess and Sam won". */
-export function resultWords(play: ShownPlay, coop: boolean): string {
-  if (lostTogether(play)) return coop ? 'Lost together' : 'Nobody won';
-  return coop ? 'Won together' : `${listNames(play.players.filter((p) => p.won).map((p) => p.name))} won`;
-}
-
-const FEW = ['No', 'One', 'Two', 'Three', 'Four'];
-
-/** The headline over the first few plays: "Four plays in, and everyone's won one". */
-export function firstPlaysWords(plays: readonly ShownPlay[]): string {
-  if (plays.length === 0) return 'Your first play starts the count';
-  const start = `${FEW[plays.length]} ${plays.length === 1 ? 'play' : 'plays'} in`;
-  return plays.length > 1 && standings(plays).every((p) => p.wins > 0) ? `${start}, and everyone's won one` : start;
-}
-
 /** How many tiers of box each tower has: one a play, scaled down once the tallest would leave the page. */
 export function towerTiers(count: number, tallest: number): number {
   return tallest <= MOST_TIERS ? count : Math.max(1, Math.round((count * MOST_TIERS) / tallest));
@@ -170,18 +155,6 @@ const MOST_TIERS = 40;
 /** A tier's height in px: 13, or less where the tallest tower is over 170. */
 export const tierHeight = (tallest: number): number =>
   Math.min(13, Math.floor(170 / Math.min(Math.max(tallest, 1), MOST_TIERS)));
-
-/** Plays before Most played opens, and before the podium does. */
-export const MOST_PLAYED_AT = 5;
-export const PODIUM_AT = 10;
-
-/** What the log has enough plays for. The dusty shelf is always open. */
-export function unlocked(plays: readonly ShownPlay[]) {
-  return {
-    mostPlayed: plays.length >= MOST_PLAYED_AT,
-    podium: plays.length >= PODIUM_AT,
-  };
-}
 
 /** agoWords for Missing the table, which counts in weeks for the first year. */
 export const weeksAgo = (day: string, today: string): string =>

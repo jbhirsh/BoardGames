@@ -8,7 +8,6 @@ import {
   coopResults,
   crownWords,
   dustNote,
-  firstPlaysWords,
   gamesPlayed,
   listNames,
   missing,
@@ -17,7 +16,6 @@ import {
   plateWords,
   playsIn,
   rangeWords,
-  resultWords,
   shelfGames,
   shelfSummary,
   sortShelf,
@@ -25,7 +23,6 @@ import {
   teamWords,
   tierHeight,
   towerTiers,
-  unlocked,
   weeksAgo,
   type ShelfGame,
 } from '../utils/playStats';
@@ -271,34 +268,6 @@ describe('won together', () => {
       'Won 2 of 3',
       'Won 0 of 1',
     ]);
-  });
-});
-
-describe('the first plays', () => {
-  it('says who won each', () => {
-    expect(resultWords(play(TODAY, 'azul', 'JSP', 'JP'), false)).toBe('Jess and Priya won');
-    expect(resultWords(play(TODAY, 'azul', 'JSP', ''), false)).toBe('Nobody won');
-    expect(resultWords(play(TODAY, 'pandemic', 'JS', 'JS'), true)).toBe('Won together');
-    expect(resultWords(play(TODAY, 'pandemic', 'JS', ''), true)).toBe('Lost together');
-  });
-
-  it('heads them by how many there are, and whether everyone has won', () => {
-    const win = play(TODAY, 'azul', 'JS', 'J');
-    const other = play(TODAY, 'azul', 'JS', 'S');
-    expect(firstPlaysWords([])).toBe('Your first play starts the count');
-    expect(firstPlaysWords([play(TODAY, 'pandemic', 'JS', 'JS')])).toBe('One play in');
-    expect(firstPlaysWords([win, win])).toBe('Two plays in');
-    expect(firstPlaysWords([win, other, win])).toBe("Three plays in, and everyone's won one");
-    expect(firstPlaysWords([win, other, win, win])).toBe("Four plays in, and everyone's won one");
-  });
-
-  it('opens each view once the log is long enough', () => {
-    const log = (n: number, first: string) => Array.from({ length: n }, () => play(first, 'azul', 'J', 'J'));
-    expect(unlocked([])).toEqual({ mostPlayed: false, podium: false });
-    expect(unlocked(log(4, TODAY))).toEqual({ mostPlayed: false, podium: false });
-    expect(unlocked(log(5, TODAY))).toEqual({ mostPlayed: true, podium: false });
-    expect(unlocked(log(9, TODAY)).podium).toBe(false);
-    expect(unlocked(log(10, TODAY)).podium).toBe(true);
   });
 });
 
