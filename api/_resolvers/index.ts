@@ -31,6 +31,7 @@ import {
   deletePlay,
   editPlay,
   listPlays,
+  publicPlays,
   logPlay,
   startCampaign,
   type PlayEdit,
@@ -111,11 +112,12 @@ const Query = {
       return suggestions.pendingList(ctx.deps.suggestions);
     }),
 
-  // The owner's alone and sent as JSON, as the names in it are her friends' (plays.ts).
+  // Anyone's to read, the names too (the owner's choice), and only as JSON. Changing it is the owner's.
   plays: (_: unknown, args: { gameId?: Maybe<string> }, ctx: ApiContext) =>
     guarded(...PLAYS, async () => {
-      await requireAdmin(ctx);
-      return listPlays(ctx.deps.suggestions, args.gameId);
+      requireJson(ctx);
+      const list = await listPlays(ctx.deps.suggestions, args.gameId);
+      return (await ctx.admin()) ? list : publicPlays(list);
     }),
 
   campaignStart: (_: unknown, args: { gameId: string }, ctx: ApiContext) =>

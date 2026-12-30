@@ -11,7 +11,7 @@ import { fakeLog } from './helpers/padLog';
 import { SHELF } from './helpers/collection';
 
 // The owner's log page (#627): plays by month, one game's, unsent ones, and
-// no way in for others.
+// what others can't do there.
 
 const P = (name: string, score: number | null, won = false) => ({ name, score, won });
 const play = (id: string, gameId: string, playedOn: string, players: ShownPlay['players'], part = ''): ShownPlay => ({
@@ -88,7 +88,7 @@ describe('the log page', () => {
     stubPlays();
     render(page());
     expect(await screen.findByRole('heading', { name: 'December' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Plays' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'History' })).toBeInTheDocument();
     expect(screen.getByText('3 plays')).toBeInTheDocument();
     const december = screen.getByRole('region', { name: 'December' });
     expect(
@@ -98,7 +98,7 @@ describe('the log page', () => {
     ).toEqual(['AzulMaya 99, Jess 97, Sam 65Today', 'CatanLeo, SamDec 14']);
     const november = screen.getByRole('region', { name: 'November' });
     expect(within(november).getByRole('listitem')).toHaveTextContent('HeartsJess, AnaNov 30');
-    expect(document.title).toBe('Plays · The Game Room');
+    expect(document.title).toBe('History · The Game Room');
     expect(screen.queryByText('No plays yet')).toBeNull();
     expect(screen.getByRole('button', { name: /^Catan/ }).querySelector('svg')).not.toBeNull();
   });
@@ -358,11 +358,15 @@ describe('the log page', () => {
     ).toBeVisible();
   });
 
-  it('is the not-found page for anyone but the owner, who asks for nothing', () => {
-    const spy = stubPlays();
+  it('shows anyone else the plays to read, with nothing to log, change or open', async () => {
+    stubPlays();
     render(page('/plays', { admin: false }));
-    expect(screen.getByRole('heading', { name: 'This box is empty' })).toBeInTheDocument();
-    expect(operations(spy)).toEqual([]);
+    expect(await screen.findByText('3 plays')).toBeInTheDocument();
+    expect(rows()[0]).toBe('AzulMaya 99, Jess 97, Sam 65Today');
+    expect(screen.queryByRole('button', { name: 'Log a play' })).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'December' })).queryByRole('button')).toBeNull();
+    const more = within(screen.getByRole('navigation', { name: 'More from the log' })).getAllByRole('link');
+    expect(more.map((a) => a.getAttribute('href'))).toEqual(['/stats']);
   });
 
   it('shows its header in grey while the session is asked', () => {

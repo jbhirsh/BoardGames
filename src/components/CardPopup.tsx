@@ -35,8 +35,6 @@ interface Props {
   artEdit?: ReactNode;
   /** The hero's PopupPager: nothing on the band (dots in footer), swipe turns pages. */
   heroControls?: ReactNode;
-  /** A round button beside the ✕, drawn with `popupHeadButtonClass` (the owner's Log a play). */
-  action?: ReactNode;
   /** Which way the page just turned (1 forward, -1 back, 0 none): the text slides in from that side. */
   turn?: number;
   players: string;
@@ -62,11 +60,6 @@ interface Props {
 
 const headButtonClass = `${tapTargetClass} absolute! top-3 z-10 grid size-8 cursor-pointer place-items-center rounded-full border border-border bg-bg2 text-text2 hover:bg-bg3 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue`;
 const closeClass = `${headButtonClass} right-3`;
-/**
- * A button beside the ✕ (CardPopup's `action`): the same round button, 8px to its left. The ✕'s tap area covers 4px of a
- * centred one, so its own sits 4px further left.
- */
-export const popupHeadButtonClass = `${headButtonClass} right-13 max-sm:after:-translate-x-1`;
 
 /** The custom scroll indicator's gap from the sheet's top and bottom, and above the foot bar. */
 const SCROLL_INSET = 20;
@@ -104,7 +97,6 @@ export default function CardPopup({
   imgEdge,
   artEdit,
   heroControls,
-  action,
   turn = 0,
   players,
   dur,
@@ -223,8 +215,6 @@ export default function CardPopup({
             data-grow-panel={anchor}
             className={`pointer-events-auto relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-panel border border-border bg-surface shadow-(--shadow-dialog) outline-none sm:max-w-160 sm:rounded-panel ${grew ? '' : 'animate-sheet-up sm:animate-pop-in'}`}
           >
-            {/* Before the ✕ it's drawn to the left of, so Tab meets them as they're read. */}
-            {action}
             <button type="button" className={closeClass} aria-label="Close" onClick={animClose}>
               <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
                 <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
@@ -259,7 +249,7 @@ export default function CardPopup({
                     </div>
                   )}
                   <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
-                    <TitleRow name={name} tag={tag} reserve={action ? 'w-19' : 'w-9'} />
+                    <TitleRow name={name} tag={tag} reserve="w-9" />
                     <FactPills players={players} dur={dur} difficulty={difficulty} />
                     <KeywordsLine lead={lead} kw={kw} />
                   </div>

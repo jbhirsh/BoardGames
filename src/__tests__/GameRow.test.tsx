@@ -181,7 +181,9 @@ describe('GameRow', () => {
     expect(within(popup).queryByRole('link', { name: /Score|Word Checker|YouTube/ })).not.toBeInTheDocument();
     cleanup();
     renderRow({ ...quickGame, rules: '' }, true);
-    expect(within(screen.getByRole('dialog')).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getAllByRole('link')).toEqual([
+      within(screen.getByRole('dialog')).getByRole('link', { name: `History of ${quickGame.name}` }),
+    ]);
   });
 
   it('renders Play link to /rules/slug when game has rules', () => {

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PlayStatsPage from '../components/PlayStatsPage';
 import type { ShownPlay } from '../utils/playLog';
 import { SHELF } from './helpers/collection';
-import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
+import { gqlError, stubGraphql } from './helpers/graphqlFetch';
 import { ownerPage, playOf } from './helpers/ownerPage';
 import { fakeLog } from './helpers/padLog';
 import { buttonIn, press } from './helpers/buttons';
@@ -63,7 +63,7 @@ describe('the play stats', () => {
   it('sums up the whole log first', async () => {
     stubPlays();
     render(ownerPage(<PlayStatsPage />));
-    expect(await screen.findByText('14 plays of 7 games since Dec 20, 2026. Only you see this.')).toBeInTheDocument();
+    expect(await screen.findByText('14 plays of 7 games since Dec 20, 2026.')).toBeInTheDocument();
     expect(screen.getByText('Play stats', { selector: 'h1' })).toBeInTheDocument();
     expect(document.title).toBe('Play stats · The Game Room');
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -227,7 +227,7 @@ describe('the play stats', () => {
     press(region('Most played'), /Pandemic/);
     press(region('Who wins'), /Theo/);
     press(document, 'This month');
-    expect(screen.getByText('5 plays of 3 games in April. Only you see this.')).toBeInTheDocument();
+    expect(screen.getByText('5 plays of 3 games in April.')).toBeInTheDocument();
     expect(buttonIn(region('Most played'), /Azul/)).toHaveAttribute('aria-pressed', 'true');
     press(region('Most played'), /Pandemic/);
     expect(within(region('Most played')).getByText('play')).toBeInTheDocument();
@@ -236,7 +236,7 @@ describe('the play stats', () => {
     expect(within(region('Won together')).getByRole('heading')).toHaveTextContent('No team wins yet');
     expect(within(region('Won together')).getByText(/^Won 0 of 1\. Co-op games/)).toBeInTheDocument();
     press(document, 'This year');
-    expect(screen.getByText('11 plays of 6 games in 2027. Only you see this.')).toBeInTheDocument();
+    expect(screen.getByText('11 plays of 6 games in 2027.')).toBeInTheDocument();
   });
 
   it('sums up a log with no plays this year', async () => {
@@ -251,7 +251,7 @@ describe('the play stats', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'This month' }));
     const none = region('No plays');
     expect(within(none).getByText('No plays this month yet')).toBeInTheDocument();
-    expect(screen.getByText('0 plays of 0 games in April. Only you see this.')).toBeInTheDocument();
+    expect(screen.getByText('0 plays of 0 games in April.')).toBeInTheDocument();
     for (const name of ['Most played', 'Who wins', 'Won together'])
       expect(screen.queryByLabelText(name, { selector: 'section' })).toBeNull();
     expect(region('Not played lately')).toBeInTheDocument();
@@ -376,7 +376,7 @@ describe('the first few plays', () => {
   it('shows most played and the podium from the first play', async () => {
     stubPlays([playOf('2027-04-17', 'azul', [J, P], [P])]);
     render(ownerPage(<PlayStatsPage />));
-    expect(await screen.findByText('1 play of 1 game since today. Only you see this.')).toBeInTheDocument();
+    expect(await screen.findByText('1 play of 1 game since today.')).toBeInTheDocument();
     expect(within(region('Most played')).getAllByRole('button')).toHaveLength(1);
     expect(within(region('Who wins')).getAllByRole('button')).toHaveLength(2);
     expect(screen.getByRole('group', { name: 'Which plays to count' })).toBeInTheDocument();
@@ -394,8 +394,7 @@ describe('the first few plays', () => {
   it('asks for the first play, and logs it, while there are none', async () => {
     stubPlays([]);
     render(ownerPage(<PlayStatsPage />));
-    expect(await screen.findByText('Only you see this.')).toBeInTheDocument();
-    const none = region('No plays yet');
+    const none = await screen.findByRole('region', { name: 'No plays yet' });
     expect(within(none).getByRole('heading')).toHaveTextContent('Your first play starts the count');
     for (const name of ['Most played', 'Who wins']) expect(screen.queryByRole('region', { name })).toBeNull();
     expect(screen.queryByRole('group', { name: 'Which plays to count' })).toBeNull();
@@ -420,7 +419,7 @@ describe('the page itself', () => {
     });
     render(ownerPage(<PlayStatsPage />));
     expect(await screen.findByRole('alert')).toHaveTextContent('The log is resting');
-    expect(screen.queryByText(/Only you see this/)).toBeNull();
+    expect(screen.queryByText(/^\d+ plays? of/)).toBeNull();
     fail = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(/^14 plays/)).toBeInTheDocument();
@@ -432,14 +431,24 @@ describe('the page itself', () => {
     render(ownerPage(<PlayStatsPage />, { games: { collectionStatus: 'loading', collection: [], comingSoon: [] } }));
     await act(async () => {});
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
-    expect(screen.queryByText(/Only you see this/)).toBeNull();
+    expect(screen.queryByText(/^\d+ plays? of/)).toBeNull();
   });
 
-  it('is the not-found page for anyone but the owner, who asks for nothing', () => {
-    const spy = stubPlays();
+  it('shows anyone else the stats, with no way to log a play or to the dusty shelf', async () => {
+    stubPlays();
     render(ownerPage(<PlayStatsPage />, { admin: false }));
-    expect(screen.getByRole('heading', { name: 'This box is empty' })).toBeInTheDocument();
-    expect(operations(spy)).toEqual([]);
+    expect(await screen.findByText(/^14 plays/)).toBeInTheDocument();
+    expect(region('Not played lately')).toBeInTheDocument();
+    expect(screen.queryByText(/dusty shelf/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Log a play' })).toBeNull();
+  });
+
+  it('tells anyone else there are no plays yet, and asks nothing of them', async () => {
+    stubPlays([]);
+    render(ownerPage(<PlayStatsPage />, { admin: false }));
+    const none = await screen.findByRole('region', { name: 'No plays yet' });
+    expect(none).toHaveTextContent(/^No plays yet$/);
+    expect(screen.queryByRole('button', { name: 'Log a play' })).toBeNull();
   });
 
   it('shows its header in grey while the session is asked', () => {

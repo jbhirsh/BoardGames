@@ -31,7 +31,7 @@ export default function OwnerTools({ panel: Panel }: { panel: ComponentType<Owne
         <WrenchIcon />
         {waiting > 0 && (
           <span
-            className="absolute -top-1.5 -right-1.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-blue px-1 text-[11px] leading-none font-bold text-on-fill"
+            className="absolute -top-1.5 -right-1.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-blue px-1 text-[12px] leading-none font-bold text-on-fill"
             aria-hidden="true"
           >
             {waiting}

@@ -14,13 +14,16 @@ const WEB_MASK = svgMask(
 
 const TILTS = ['-rotate-2', 'rotate-[1.5deg]', '-rotate-1'];
 
-/** The games longest off the table, their covers faded, and the way to the dusty shelf. */
+/** The games longest off the table, their covers faded, and for the owner the way to the dusty shelf. */
 export default function MissingTable({
   games,
   today,
+  shelf,
 }: {
   games: readonly { game: Game; last: string }[];
   today: string;
+  /** The dusty shelf's link, the owner's alone. */
+  shelf: boolean;
 }) {
   return (
     <section
@@ -59,13 +62,17 @@ export default function MissingTable({
           ))}
         </ul>
       </div>
-      <Link
-        to="/shelf"
-        className="relative mt-4 flex min-h-13 items-center border-t border-border px-4 py-2 text-[14px] font-medium text-blue focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
-      >
-        <span className="flex-1">See the dusty shelf</span>
-        <ArrowRightSmallIcon className="size-4" />
-      </Link>
+      {shelf ? (
+        <Link
+          to="/shelf"
+          className="relative mt-4 flex min-h-13 items-center border-t border-border px-4 py-2 text-[14px] font-medium text-blue focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
+        >
+          <span className="flex-1">See the dusty shelf</span>
+          <ArrowRightSmallIcon className="size-4" />
+        </Link>
+      ) : (
+        <div className="h-4.5" />
+      )}
     </section>
   );
 }

@@ -15,16 +15,16 @@ export function ArrowRightSmallIcon({ className = 'size-4 text-text3' }: { class
   );
 }
 
-/** A calendar with a plus on it: Log a play, in a game's pop-up. */
-export function CalendarPlusIcon({ className = 'size-4' }: { className?: string }) {
+/** An open book: History, in a game's pop-up. */
+export function HistoryIcon() {
   return (
-    <svg className={`flex-none ${className}`} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <rect x="2" y="3" width="12" height="11" rx="2" stroke="currentColor" strokeWidth="1.3" />
+    <svg className="size-4 flex-none" viewBox="0 0 16 16" fill="none" aria-hidden="true">
       <path
-        d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3M8 8.5v3.5M6.25 10.25h3.5"
+        d="M8 4C6.500 2.800 4.500 2.700 2 3v9.500c2.500-.3 4.500-.2 6 1 1.500-1.200 3.500-1.300 6-1V3c-2.500-.3-4.500-.2-6 1Zm0 0v9.500"
         stroke="currentColor"
         strokeWidth="1.3"
         strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </svg>
   );

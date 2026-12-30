@@ -204,15 +204,27 @@ test('a play logged from the log page goes to the log, and an edit and a delete 
   await expect(page.getByRole('button', { name: /^Azul/ })).toHaveCount(0);
 });
 
-test('the log page is the not-found page for a visitor, and asks for no plays', async ({ page }) => {
-  const asked: string[] = [];
-  page.on('request', (request) => {
-    const body = request.postData();
-    if (request.url().endsWith('/api/graphql') && body?.includes('"Plays"')) asked.push('Plays');
-  });
+test('a visitor reads the history, with nothing to log or change', async ({ page }) => {
+  await stubOperation(page, 'Plays', () => ({
+    plays: [
+      {
+        id: '0b7f4c1e-6a1d-4c3a-9a55-1f2e3d4c5b6a',
+        gameId: '7-wonders',
+        part: '',
+        playedOn: '2026-12-19',
+        createdAt: 1,
+        chapter: '',
+        houseRules: [],
+        players: [{ name: 'Jess', score: 50, won: true }],
+      },
+    ],
+  }));
   await page.goto('/plays');
-  await expect(page.getByRole('heading', { name: 'This box is empty' })).toBeVisible();
-  expect(asked).toEqual([]);
+  await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: '7 Wonders' })).toContainText('Jess 50');
+  await expect(page.getByRole('button', { name: 'Log a play' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Dusty shelf' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Play stats' })).toBeVisible();
 });
 
 test('a co-op game is logged as lost', async ({ page }) => {
