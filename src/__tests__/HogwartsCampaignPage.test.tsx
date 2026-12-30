@@ -167,6 +167,24 @@ const windows = () => [...map().querySelectorAll<SVGGElement>('[data-window]')];
 const rows = () => [...map().querySelectorAll<HTMLElement>('li[data-chapter]')];
 
 describe('the campaign page', () => {
+  const waiting = () => {
+    expect(only('status')).toHaveTextContent('Loading…');
+    expect(screen.queryByRole('button')).toBeNull();
+  };
+  // First in the file: a first draw runs far slower, and this test asks little of it.
+  it('shows its header in grey while the session, the games or the plays are asked', async () => {
+    let answer: (v: unknown) => void = () => {};
+    stubGraphql({ ...never, Plays: () => new Promise((r) => (answer = r)) });
+    const { rerender } = render(page({ admin: false, loaded: false }));
+    waiting();
+    rerender(page());
+    waiting();
+    await act(async () => answer({ plays: PLAYS }));
+    expect(map()).toBeInTheDocument();
+    rerender(page({ games: { collection: [], comingSoon: [], collectionStatus: 'loading' } }));
+    waiting();
+  });
+
   it('shows the record and how each game stands', async () => {
     const { container } = await show();
     // A box played, and still no section of its own.
@@ -564,23 +582,6 @@ describe('who sees the campaign, and what it waits for', () => {
     stubGraphql({ ...never, Plays: () => ({ plays: [] }) });
     render(page({ games: { collection: [], comingSoon: [] } }));
     expect(await screen.findByRole('heading', { name: 'This box is empty' })).toBeInTheDocument();
-  });
-
-  const waiting = () => {
-    expect(only('status')).toHaveTextContent('Loading…');
-    expect(screen.queryByRole('button')).toBeNull();
-  };
-  it('shows its header in grey while the session, the games or the plays are asked', async () => {
-    let answer: (v: unknown) => void = () => {};
-    stubGraphql({ ...never, Plays: () => new Promise((r) => (answer = r)) });
-    const { rerender } = render(page({ admin: false, loaded: false }));
-    waiting();
-    rerender(page());
-    waiting();
-    await act(async () => answer({ plays: PLAYS }));
-    expect(map()).toBeInTheDocument();
-    rerender(page({ games: { collection: [], comingSoon: [], collectionStatus: 'loading' } }));
-    waiting();
   });
 
   it('says when the plays don’t load, still logs an attempt at any game, and tries again', async () => {
