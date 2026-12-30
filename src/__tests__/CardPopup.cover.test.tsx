@@ -18,6 +18,13 @@ vi.mock('react', async (load) => ({
     return props.children;
   },
 }));
+/** What the browser's Back runs: jsdom's own history lands its steps late. */
+const back = vi.hoisted(() => ({ run: () => {} }));
+vi.mock('../hooks/useBackCloses', () => ({
+  useBackCloses: (_panel: unknown, onBack: () => void) => {
+    back.run = onBack;
+  },
+}));
 vi.mock('../components/growPopup', async (load) => ({ ...(await load()), growPopup: vi.fn() }));
 
 afterEach(() => {
@@ -27,8 +34,8 @@ afterEach(() => {
   Reflect.deleteProperty(document, 'startViewTransition');
 });
 
-const popup = (anchor = 'game-azul') => (
-  <CardPopup id="p" anchor={anchor} name="Azul" players="2–4" short="Tiles." kw={[]} onClose={() => {}} />
+const popup = (anchor = 'game-azul', onClose = () => {}) => (
+  <CardPopup id="p" anchor={anchor} name="Azul" players="2–4" short="Tiles." kw={[]} onClose={onClose} />
 );
 
 function draw() {
@@ -74,5 +81,21 @@ describe('how a pop-up moves', () => {
     liftRow('game-catan', true);
     view.rerender(popup('game-catan'));
     expect(row).not.toHaveAttribute('data-lifted');
+  });
+
+  it("leaves no row lifted when the browser's Back takes it away with its own close still to be drawn", () => {
+    document.startViewTransition = vi.fn();
+    vi.stubGlobal('CSS', { supports: () => true, escape: (s: string) => s });
+    stubResizeObserver();
+    stubMatchMedia(false);
+    const row = document.body.appendChild(document.createElement('li'));
+    row.id = 'game-azul';
+    // React holds this close while the opening runs, so the pop-up stays.
+    const view = render(popup('game-azul', () => withCover(vi.fn(), 'game-azul')));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    act(() => back.run());
+    view.unmount();
+    expect(row).not.toHaveAttribute('data-lifted');
+    expect(document.documentElement.dataset.cover).toBeUndefined();
   });
 });

@@ -14,7 +14,7 @@ import { useSheetDismiss } from '../hooks/useSheetDismiss';
 import { releaseScrollLock } from '../hooks/useScrollLock';
 import { useBackCloses } from '../hooks/useBackCloses';
 import Backdrop from './Backdrop';
-import { growPopup, isGrowing, isShutting, liftRow } from './growPopup';
+import { dropShut, growPopup, isGrowing, isShutting, liftRow } from './growPopup';
 import GameDetail from './GameDetail';
 import { AwardsSection } from './AwardsBadge';
 import { FactPills, KeywordsLine } from './HeaderFacts';
@@ -141,7 +141,8 @@ export default function CardPopup({
   } = useSheetDismiss(onClose, {
     grows: true,
   });
-  useBackCloses(panelRef, onClose);
+  // Back before its own close is drawn: React draws that at once, with no move.
+  useBackCloses(panelRef, () => (gone.current ? dropShut(anchor) : onClose()));
   const [grew] = useState(() => isGrowing(anchor));
   // The row is lifted out only for the picture that has no pop-up over it.
   useLayoutEffect(() => {
