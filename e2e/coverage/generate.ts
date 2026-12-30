@@ -16,6 +16,7 @@ import { shotName } from './keys.ts';
 import type { Owner } from './owner.ts';
 import type { Crawl, Offered, Page, Seams } from './crawl.ts';
 import { SIDE, SHOTS, isOwn, ownPngs, partsNow, pngsSince, writeLine } from './record.ts';
+import { must } from '../lib/must.ts';
 
 /** One GraphQL answer the visual run's stubs gave: the operation as sent and the `data` it returned (fixture.ts reads them). */
 export interface Answer {
@@ -79,7 +80,7 @@ function inOrder(): (i: number, run: () => void) => void {
 }
 
 /** How many pages an app with `another` crawls and shoots on: a runner's 4 cores hold them. */
-export const PAGES = 3;
+const PAGES = 3;
 
 /** What an app gives the generator: its own helpers, which know its stubs, themes and screenshot settings. */
 export interface Adapter<P extends Page> {
@@ -192,6 +193,47 @@ async function within<T>(ms: number, run: Promise<T>): Promise<T> {
 /** A replay that never ended. It still drives the page, so no other can follow it. */
 class Hung extends Error {}
 
+const said = (error: unknown) => String(error instanceof Error ? error.message : error).slice(0, 300);
+
+/** What a traced replay did: how it compares with the failure, or why there is none. */
+function compared(again: string, found: string): string {
+  if (!again) return 'the replay did not reproduce the failure, so its trace shows a screen that passed';
+  return again === found ? 'the replay failed the same way' : `the replay failed differently:\n${again}`;
+}
+
+/** Replays one failure with tracing on and attaches the trace. */
+async function replayTraced<T, R extends Recorded>(
+  {
+    page,
+    run,
+    info,
+    limit,
+  }: {
+    page: () => Promise<R>;
+    run: (failure: Failure<T>, on: R) => Promise<string>;
+    info: Traced;
+    limit: number;
+  },
+  { failure, file, found }: { failure: Failure<T>; file: string; found: string },
+): Promise<{ outcome: string; hung: boolean }> {
+  try {
+    // Asked each time: a crash in one replay leaves the next a new page, and its context.
+    const on = await page();
+    const { tracing } = on.context();
+    await tracing.start({ screenshots: true, snapshots: true });
+    try {
+      return { outcome: compared(await within(limit, run(failure, on)), found), hung: false };
+    } catch (error) {
+      return { outcome: `the replay did not finish: ${said(error)}`, hung: error instanceof Hung };
+    } finally {
+      await tracing.stop({ path: file });
+      info.attachments.push({ name: 'trace', contentType: 'application/zip', path: file });
+    }
+  } catch (error) {
+    return { outcome: `no trace: ${said(error)}`, hung: false };
+  }
+}
+
 /**
  * Replays each failed screen with tracing on, and attaches the trace as `trace`, which the HTML
  * report opens. It says what each replay found. It never throws: the failure is already the test's.
@@ -207,30 +249,7 @@ async function retraceAll<T, R extends Recorded>(
   for (const [i, failure] of chosen.entries()) {
     const { name, found } = failure;
     const file = info.outputPath('replay', `trace-${name}.zip`);
-    let outcome: string;
-    let hung = false;
-    try {
-      // Asked each time: a crash in one replay leaves the next a new page, and its context.
-      const on = await page();
-      const { tracing } = on.context();
-      await tracing.start({ screenshots: true, snapshots: true });
-      try {
-        const again = await within(limit, run(failure, on));
-        outcome = !again
-          ? 'the replay did not reproduce the failure, so its trace shows a screen that passed'
-          : again === found
-            ? 'the replay failed the same way'
-            : `the replay failed differently:\n${again}`;
-      } catch (error) {
-        hung = error instanceof Hung;
-        outcome = `the replay did not finish: ${String(error instanceof Error ? error.message : error).slice(0, 300)}`;
-      } finally {
-        await tracing.stop({ path: file });
-        info.attachments.push({ name: 'trace', contentType: 'application/zip', path: file });
-      }
-    } catch (error) {
-      outcome = `no trace: ${String(error instanceof Error ? error.message : error).slice(0, 300)}`;
-    }
+    const { outcome, hung } = await replayTraced({ page, run, info, limit }, { failure, file, found });
     console.log(`trace ${i + 1} of ${chosen.length}, ${name}: ${outcome}`);
     if (hung) {
       rest.unshift(...chosen.slice(i + 1));
@@ -335,12 +354,12 @@ export function registerOnce(page: Scripted): void {
   page.addInitScript = (script, arg) => {
     const key = JSON.stringify([typeof script === 'function' ? String(script) : script, arg]);
     if (!added.has(key)) added.set(key, add(script, arg));
-    return added.get(key)!;
+    return must(added.get(key));
   };
 }
 
 /** The event of a Playwright page whose browser process died. */
-export interface Crashing {
+interface Crashing {
   on(event: 'crash', cb: () => void): void;
 }
 
@@ -350,14 +369,14 @@ export interface Crashing {
  */
 export function reasonOf(error: unknown): string {
   const text = stripVTControlCharacters(String(error instanceof Error ? error.message : error));
-  const [head, ...log] = text.split(/^\s*Call log:\s*$/m);
+  const [head = '', ...log] = text.split(/^[ \t]*Call log:[ \t]*\r?$/m);
   const lines = (part: string) => part.split('\n').filter((line) => line.trim());
   const tail = lines(log.join('\n')).slice(-3);
-  return [...lines(head!).slice(0, 5), ...tail].map((line) => line.trim().slice(0, 300)).join('\n');
+  return [...lines(head).slice(0, 5), ...tail].map((line) => line.trim().slice(0, 300)).join('\n');
 }
 
 /** The one call of a Playwright page's mouse a shared run makes. */
-export interface Pointed {
+interface Pointed {
   mouse: { move(x: number, y: number): Promise<void> };
 }
 
@@ -424,12 +443,14 @@ export async function generate<P extends Page & { url(): string }>(
   page: P,
   origin: string,
   adapter: Adapter<P>,
-  worker: number,
-  suffix: string,
-  base = '.',
-  checks: readonly Check<P>[] = [],
-  slice?: Slice,
-  shared?: Shared,
+  {
+    worker,
+    suffix,
+    base = '.',
+    checks = [],
+    slice,
+    shared,
+  }: { worker: number; suffix: string; base?: string; checks?: readonly Check<P>[]; slice?: Slice; shared?: Shared },
 ): Promise<{
   offered: Offered[];
   failed: Record<string, string>;
@@ -463,7 +484,7 @@ export async function generate<P extends Page & { url(): string }>(
     deaths.set(p, death);
   };
   /** `work` on `p`, given up once `p` crashes: WebKit never ends a mouse or key call a crash cuts off. */
-  const alive = <T>(p: P, work: Promise<T>): Promise<T> => Promise.race([work, deaths.get(p)!]);
+  const alive = <T>(p: P, work: Promise<T>): Promise<T> => Promise.race([work, must(deaths.get(p))]);
   pages.forEach(listen);
   const prepare = (p: Page, theme: (typeof adapter.themes)[number]) => {
     hers.delete(p);
@@ -473,16 +494,16 @@ export async function generate<P extends Page & { url(): string }>(
   const owner: Owner | undefined = adapter.owner && {
     switch: (p) => {
       hers.add(p);
-      return adapter.owner!.switch(p as P);
+      return must(adapter.owner).switch(p as P);
     },
-    settled: (p) => adapter.owner!.settled(p as P),
+    settled: (p) => must(adapter.owner).settled(p as P),
     paths: adapter.owner.paths,
   };
   const found =
     searched ??
     (await crawl(page, origin, {
       owner,
-      prepare: (p) => prepare(p, adapter.themes[0]),
+      prepare: (p) => prepare(p, must(adapter.themes[0])),
       ready: (p) => adapter.ready(p as P),
       saved: adapter.saved,
       everyPage: adapter.everyPage,
@@ -495,7 +516,7 @@ export async function generate<P extends Page & { url(): string }>(
     mkdirSync(path.dirname(shared.search), { recursive: true });
     writeFileSync(shared.search, JSON.stringify(left));
     console.log(`search: ${found.offered.length} screen(s) found`);
-    return { offered: found.offered, failed: {}, broken: {}, retrace: async () => undefined };
+    return { offered: found.offered, failed: {}, broken: {}, retrace: () => Promise.resolve(undefined) };
   }
   // An excused screen is left to compare.ts, so it is not replayed for not opening.
   const skip = excused(base);
@@ -529,7 +550,7 @@ export async function generate<P extends Page & { url(): string }>(
       saved: adapter.saved,
       owner,
     };
-    await replay(on, origin, o.path, o.steps, seams, o.saved === true);
+    await replay(on, origin, o.path, { steps: o.steps, seams, saved: o.saved === true });
     await adapter.ready(on);
   };
   const checkShot = (on: P, name: string, theme: string) =>
@@ -590,11 +611,10 @@ export async function generate<P extends Page & { url(): string }>(
       fail([wrong, astray].filter(Boolean).join('\n'));
     };
   };
-  await onPages(pages, [...shots.entries()], async (slot, [i, shot]) => {
-    console.log(`shot ${++count} of ${total}${project && ` (${project})`}`);
-    const { theme, o } = shot;
+  /** Shoots one screen. Once more on a new page: a browser process that dies under a run is not its failure. */
+  const shootOne = async (slot: P, i: number, shot: (typeof shots)[number]) => {
+    const { o, theme } = shot;
     const name = shotName(o.key, theme);
-    // Once more on a new page: a browser process that dies under a run is not the screen's failure.
     for (let tries = 1; ; tries++) {
       let on: P | undefined;
       try {
@@ -609,6 +629,10 @@ export async function generate<P extends Page & { url(): string }>(
       console.log(`${name}: the page crashed${tries === 1 ? ', shooting it again on a new one' : ' again'}`);
       if (tries === 2) return write(i, () => void (failed[o.key] = 'the page crashed twice'));
     }
+  };
+  await onPages(pages, [...shots.entries()], async (slot, [i, shot]) => {
+    console.log(`shot ${++count} of ${total}${project && ` (${project})`}`);
+    await shootOne(slot, i, shot);
   });
   mkdirSync(path.join(base, SIDE), { recursive: true });
   writeFileSync(path.join(base, SIDE, `answers-${worker}.json`), JSON.stringify({ answers: await answersNow() }));
@@ -637,6 +661,6 @@ export async function generate<P extends Page & { url(): string }>(
   };
   const again = (failure: Failure<(typeof shots)[number]>, on: P) => alive(on, replayed(failure, on));
   const retrace = async (info: Traced, limit = REPLAY_LIMIT_MS) =>
-    retraceAll(async () => (await pageFor(pages[0])) as P & Recorded, failures, again, info, limit);
+    retraceAll(async () => (await pageFor(must(pages[0]))) as P & Recorded, failures, again, info, limit);
   return { offered: found.offered, failed, broken, retrace };
 }
