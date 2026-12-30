@@ -57,7 +57,7 @@ export function useSheetDismiss(onClose: SheetClose, { animated = true, drag: dr
   // `drag: false` turns swiping off. The scroller takes `scrollRef` and `data-sheet-scroll`, the handle
   // `data-sheet-grab`.
   const panelRef = useRef<HTMLDivElement | null>(null);
-  const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
+  const drag = useRef<{ x: number; y: number; t: number; dy: number } | null>(null);
   const leaving = useRef(false);
   const guard = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(guard.current), []);
@@ -132,7 +132,7 @@ export function useSheetDismiss(onClose: SheetClose, { animated = true, drag: dr
       if (!t || (e.target as HTMLElement).closest(NOT_A_GRAB)) return;
       const grab = !!(e.target as HTMLElement).closest('[data-sheet-grab]');
       if (!grab && scroller && scroller.scrollTop > 0) return;
-      drag.current = { y: t.clientY, t: performance.now(), dy: 0 };
+      drag.current = { x: t.clientX, y: t.clientY, t: performance.now(), dy: 0 };
       on = false;
     };
     const moveTouch = (e: TouchEvent) => {
@@ -140,7 +140,10 @@ export function useSheetDismiss(onClose: SheetClose, { animated = true, drag: dr
       const t = e.touches[0];
       if (!d || !t) return;
       d.dy = t.clientY - d.y;
-      if (d.dy > 6) {
+      const dx = Math.abs(t.clientX - d.x);
+      // A sideways swipe turns a pop-up's page: its downward drift must not move the sheet.
+      if (!on && dx > 6 && dx > Math.abs(d.dy)) drag.current = null;
+      else if (d.dy > 6) {
         on = true;
         e.preventDefault();
         move(d.dy);
