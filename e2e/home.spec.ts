@@ -130,7 +130,7 @@ test('the Own/Want toggle switches to the wishlist', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 2, name: 'Wishlist' })).toBeHidden();
 });
 
-test('the random picker picks a game from the filtered list', async ({ page }) => {
+test('Pick for us deals a fortune card from the filtered list, and turns over a game to play', async ({ page }) => {
   await page.goto('/');
   // Narrowed to one game, so the pick is known in advance.
   await page.getByPlaceholder('Search games...').fill('Azul');
@@ -141,9 +141,15 @@ test('the random picker picks a game from the filtered list', async ({ page }) =
   await page.getByRole('button', { name: 'Pick for us' }).click();
 
   const dialog = page.getByRole('dialog');
-  // Named "Spinning…" until the spin settles on the pick.
+  await expect(dialog.getByText('1 game to pick from')).toBeVisible();
+  // Hers alone; and asking for the play log would fail the test, as nothing stubs it.
+  await expect(dialog.getByRole('switch')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Fortune cards' }).click();
+  await expect(dialog).toHaveAccessibleName('Fortune cards');
+  await expect(dialog.getByText('1 dealt from 1 game')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Flip card 1 of 1' }).click();
   await expect(dialog).toHaveAccessibleName('Tonight, play — Azul');
-  await expect(dialog.getByRole('button', { name: 'Pick again' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Deal again' })).toBeVisible();
 
   await dialog.getByRole('button', { name: 'View rules' }).click();
   await expect(page).toHaveURL(/\/rules\/azul$/);
@@ -266,9 +272,29 @@ test('the picker lands a deck on one of its games', async ({ page }) => {
   // Euchre is one of the Card Deck's games, so the deck is the only match.
   await page.goto('/?q=Euchre');
   await page.getByRole('button', { name: 'Pick for us' }).click();
+  await page.getByRole('button', { name: 'Fortune cards' }).click();
+  await page.getByRole('button', { name: 'Flip card 1 of 1' }).click();
   // The search named one of the deck's games, so that's the one it lands on.
   const dialog = page.getByRole('dialog', { name: 'Tonight, play — Euchre' });
   await expect(dialog.getByText('Played with the Card Deck')).toBeVisible();
+});
+
+test('the owner’s draw favors games not played lately, and says when the one turned over was', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('gameroom:owner', '1'));
+  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+  await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
+  const day = new Date(Date.now() - 124 * 86_400_000).toISOString().slice(0, 10);
+  await stubOperation(page, 'LastPlays', () => ({ plays: [{ id: 'a', gameId: 'azul', part: '', playedOn: day }] }));
+  await page.goto('/?q=Azul');
+  await page.getByRole('button', { name: 'Pick for us' }).click();
+  const dialog = page.getByRole('dialog');
+  const favor = dialog.getByRole('switch', { name: "Favor games we haven't played lately" });
+  await expect(favor).toBeChecked();
+  await favor.click();
+  await expect(favor).not.toBeChecked();
+  await dialog.getByRole('button', { name: 'Fortune cards' }).click();
+  await dialog.getByRole('button', { name: 'Flip card 1 of 1' }).click();
+  await expect(dialog.getByText('Last played 4 months ago')).toBeVisible();
 });
 
 /** "Medium · 2.3", as utils/difficulty labels a BoardGameGeek weight: the word for the number shown. */

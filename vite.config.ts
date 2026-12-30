@@ -562,7 +562,8 @@ const config: UserConfig = {
       pdfjsAssets(),
       e2eFiles(),
       earlyGames(),
-      bundleBudget({ script: 200_000, style: 35_000 }),
+      // Style is 50 kB by the owner's call (#855), up from 35, until the size is trimmed later.
+      bundleBudget({ script: 200_000, style: 50_000 }),
       serviceWorker(),
       sentryVitePlugin({
         ...SENTRY_BUILD,

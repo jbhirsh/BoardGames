@@ -223,8 +223,8 @@ export default defineConfig([
     },
   },
   {
-    // refs written during render so sync/tick reads never see a stale frame
-    files: ['src/context/useFilterUrlSync.ts', 'src/components/RandomPicker.tsx'],
+    // refs written during render so sync reads never see a stale frame
+    files: ['src/context/useFilterUrlSync.ts'],
     rules: {
       'react-hooks/refs': 'off',
     },

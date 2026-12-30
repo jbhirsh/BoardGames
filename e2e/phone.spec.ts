@@ -163,7 +163,13 @@ test('the bar along the bottom stays on screen, its buttons centred in it, and s
   // Pick for us picks from where a thumb is.
   await nav.getByRole('button', { name: 'Pick for us' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('button', { name: 'Pick again' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Fortune cards' }).click();
+  // Its five cards and Deal again all fit the screen.
+  await expect(dialog.getByRole('button', { name: /^Flip card/ })).toHaveCount(5);
+  await expect(dialog.getByRole('button', { name: 'Deal again' })).toBeInViewport({ ratio: 1 });
+  await dialog.getByRole('button', { name: 'Flip card 2 of 5' }).click();
+  await expect(dialog).toHaveAccessibleName(/^Tonight, play — /);
+  await expect(dialog.getByRole('button', { name: 'Deal again' })).toBeInViewport({ ratio: 1 });
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(nav.getByRole('button', { name: 'Pick for us' })).toBeFocused();
 
@@ -1524,6 +1530,78 @@ test("Azul's wall leaves the sheet above it on a phone, and closes on a tap on e
   // A name tapped shows that player's walls.
   await sheet(page).getByRole('button', { name: /^Cy/ }).tap();
   await expect(page.getByRole('img', { name: 'Cy’s wall after round 4' })).toBeVisible();
+});
+
+/** Pick for us from the bar, the way tapped. The clock is the test's, so no spin is waited for. */
+async function pickBy(page: Page, way: 'Spotlight' | 'Slot machine') {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.install();
+  await page.goto('/');
+  await bar(page).getByRole('button', { name: 'Pick for us' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: way }).click();
+  return page.getByRole('dialog', { name: way });
+}
+
+test('the spotlight spins by itself, stops early and ends on the game to play', async ({ page }) => {
+  const dialog = await pickBy(page, 'Spotlight');
+  await expect(dialog.getByText(/^15 of \d+ games, picked at random$/)).toBeVisible();
+  const stop = dialog.getByRole('button', { name: 'Stop' });
+  await expect(stop).toBeInViewport({ ratio: 1 });
+  await page.clock.runFor(1000);
+  await stop.click();
+  // Stopped, it has five hops and its pause left: under three seconds.
+  await page.clock.runFor(3000);
+  const result = page.getByRole('dialog', { name: /^Tonight, play — / });
+  await expect(result.getByRole('button', { name: 'Spin again' })).toBeInViewport({ ratio: 1 });
+  await expect(
+    result.getByRole('button', { name: 'View rules' }).or(result.getByRole('link', { name: 'View rules' })),
+  ).toBeVisible();
+});
+
+test('the slot machine rests until flicked, then spins to the game to play', async ({ page }) => {
+  // A flick's speed is read off its events' times, which here would be how fast the machine sends
+  // them. Each pointer event is a frame after the last instead.
+  await page.addInitScript(() => {
+    const times = new WeakMap<Event, number>();
+    let last = 0;
+    Object.defineProperty(PointerEvent.prototype, 'timeStamp', {
+      get(this: PointerEvent) {
+        const at = times.get(this) ?? (last += 16);
+        times.set(this, at);
+        return at;
+      },
+    });
+  });
+  const dialog = await pickBy(page, 'Slot machine');
+  const spin = dialog.getByRole('button', { name: 'Spin' });
+  await expect(spin).toBeInViewport({ ratio: 1 });
+  await page.clock.runFor(30_000);
+  await expect(spin).toBeVisible();
+
+  const wheel = (await dialog.getByTestId('wheel').boundingBox())!;
+  const x = wheel.x + wheel.width / 2;
+  await page.mouse.move(x, wheel.y + wheel.height * 0.25);
+  await page.mouse.down();
+  await page.mouse.move(x, wheel.y + wheel.height * 0.75, { steps: 4 });
+  await page.mouse.up();
+  await expect(dialog.getByRole('button', { name: 'Stop' })).toBeVisible();
+
+  await page.clock.runFor(20_000);
+  const result = page.getByRole('dialog', { name: /^Tonight, play — / });
+  await expect(result.getByRole('button', { name: 'Spin again' })).toBeInViewport({ ratio: 1 });
+});
+
+test('the spotlight keeps three games across when a scrollbar takes some of the width', async ({ page }) => {
+  // The whole screen, as from the home screen: here the tiles are as wide as the row lets them be.
+  await page.setViewportSize({ width: 402, height: 874 });
+  const dialog = await pickBy(page, 'Spotlight');
+  // The room a scrollbar takes, where the browser draws one beside the page instead of over it.
+  await page.addStyleTag({ content: '[role="dialog"] { right: 8px !important }' });
+  const across = await dialog.getByTestId('spotlight').evaluate((grid) => {
+    const tops = [...grid.children].map((tile) => (tile as HTMLElement).offsetTop);
+    return tops.filter((top) => top === tops[0]).length;
+  });
+  expect(across).toBe(3);
 });
 
 test('a returning visitor sees the saved games while the fresh answer is still out', async ({ page, context }) => {

@@ -1,7 +1,6 @@
 /**
- * Timer and first-player sounds (#422) in Web Audio, no downloads. Phones
- * need a tap, so `unlockSound()` or `tapFanfare()` runs in it. Otherwise
- * sounds are skipped, and the screen says it.
+ * The sounds of the timer, Who goes first and Pick for us (#422, #855) in Web Audio, no downloads.
+ * Phones need a tap, so `unlockSound()` or `tapFanfare()` runs in it. Otherwise sounds are skipped.
  */
 
 type AudioContextCtor = typeof AudioContext;
@@ -37,8 +36,8 @@ export function unlockSound(): boolean {
 }
 
 /**
- * Call from a tap to play the fanfare. A context the tap has only just started
- * isn't running yet, so the fanfare waits for it.
+ * Play the fanfare in a tap, or right after the one that unlocked the sound. A context that tap has
+ * only just started isn't running yet, so the fanfare waits for it.
  */
 export function tapFanfare(): void {
   const ctx = make();
@@ -150,4 +149,33 @@ export function playPotatoEnd(): void {
   tone(110, 500, 650, 0.12, 'sawtooth');
   tone(1320, 900, 1300, 0.2, 'sine');
   tone(2640, 500, 1300, 0.06, 'sine');
+}
+
+/** A wheel's peg passing its pointer: a short wooden clack, `strength` 0 to 1. */
+export function playClack(strength = 1): void {
+  const ctx = context;
+  if (!ctx || ctx.state !== 'running') return;
+  const start = ctx.currentTime;
+  const length = Math.floor(ctx.sampleRate * 0.03);
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 4;
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = 1700 + Math.random() * 250;
+  filter.Q.value = 1.2;
+  const gain = ctx.createGain();
+  gain.gain.value = 0.5 * strength;
+  noise.connect(filter).connect(gain).connect(ctx.destination);
+  noise.start(start);
+  tone(190, 45, 0, 0.22 * strength, 'triangle');
+}
+
+/** The spotlight hopping to tile `n`: a soft marimba note, each tile its own. */
+export function playHop(n: number): void {
+  const hz = [392, 440, 523, 587, 659, 784, 880, 1047][n % 8]!;
+  tone(hz, 160, 0, 0.16, 'sine');
+  tone(hz * 4, 40, 0, 0.03, 'sine');
 }

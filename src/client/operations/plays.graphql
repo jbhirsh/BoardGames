@@ -45,3 +45,13 @@ query CampaignStart($gameId: String!) {
 mutation StartCampaign($gameId: String!) {
   startCampaign(gameId: $gameId)
 }
+
+# When each game was last played, for Pick for us (components/RandomPicker.tsx): no names.
+query LastPlays {
+  plays {
+    id
+    gameId
+    part
+    playedOn
+  }
+}

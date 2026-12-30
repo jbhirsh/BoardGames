@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadPlays } from '../client/playsApi';
-import { stubGraphql } from './helpers/graphqlFetch';
+import { loadLastPlays, loadPlays } from '../client/playsApi';
+import { gqlError, stubGraphql } from './helpers/graphqlFetch';
 
 // The log read back (#627): a campaign's plays keep their fields, others go without.
 
@@ -14,5 +14,19 @@ describe('loadPlays', () => {
     const tried = { ...row, id: 'a', chapter: 'game-4', houseRules: ['Split by cost'] };
     stubGraphql({ Plays: () => ({ plays: [tried, { ...row, id: 'b', chapter: '', houseRules: [] }] }) });
     expect(await loadPlays()).toStrictEqual({ ok: true, data: [tried, { ...row, id: 'b' }] });
+  });
+});
+
+describe('loadLastPlays', () => {
+  it('asks for each play’s game and day, never its players', async () => {
+    const play = { id: 'a', gameId: 'azul', part: '', playedOn: '2026-12-19' };
+    const spy = stubGraphql({ LastPlays: () => ({ plays: [play] }) });
+    expect(await loadLastPlays()).toStrictEqual({ ok: true, data: [{ ...play, createdAt: null, players: [] }] });
+    expect(JSON.stringify(spy.mock.calls)).not.toContain('players');
+  });
+
+  it('answers a refusal as one', async () => {
+    stubGraphql({ LastPlays: () => gqlError('Not yours', 'FORBIDDEN', 403) });
+    expect(await loadLastPlays()).toMatchObject({ ok: false, code: 'FORBIDDEN' });
   });
 });
