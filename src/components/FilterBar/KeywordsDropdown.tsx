@@ -39,7 +39,7 @@ export default function KeywordsDropdown({ isOpen, onToggle, fill, className, pa
       onToggle={onToggle}
       fill={fill}
       className={className}
-      panelClass={panelClass ?? 'right-0 w-190 max-w-[calc(100vw-2rem)]'}
+      panelClass={panelClass ?? 'right-0 w-156 max-w-[calc(100vw-2rem)]'}
     >
       <div className="p-4">
         <div className="mb-3 flex items-center justify-between">
