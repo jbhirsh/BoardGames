@@ -15,7 +15,7 @@ function show(count = 15, { sound = true } = {}) {
   const games = SHELF.slice(0, count);
   const ref = createRef<SpotlightHandle>();
   const onLand = vi.fn<(tile: HTMLElement) => void>();
-  const winner = games[count - 1]!;
+  const winner = games[count - 1];
   const view = render(<Spotlight ref={ref} games={games} winner={winner} sound={sound} onLand={onLand} />);
   const grid = view.getByTestId('spotlight');
   const lit = () => [...grid.children].findIndex((tile) => tile.hasAttribute('data-lit'));
@@ -72,7 +72,7 @@ describe('the spotlight', () => {
   });
 
   it('keeps a plain tile for a game with no cover, two across for a few', () => {
-    const bare = { ...SHELF[0]!, img: undefined };
+    const bare = { ...SHELF[0], img: undefined };
     const { container } = render(<Spotlight ref={createRef()} games={[bare]} winner={bare} sound onLand={() => {}} />);
     expect(container.querySelector('img')).toBeNull();
     expect(
@@ -152,8 +152,8 @@ describe('how the tiles look', () => {
     const games = SHELF.slice(0, 5);
     const ref = createRef<SpotlightHandle>();
     const onLand = vi.fn();
-    const view = render(<Spotlight ref={ref} games={games} winner={games[4]!} sound onLand={onLand} />);
-    view.rerender(<Spotlight ref={ref} games={games} winner={games[1]!} sound onLand={onLand} />);
+    const view = render(<Spotlight ref={ref} games={games} winner={games[4]} sound onLand={onLand} />);
+    view.rerender(<Spotlight ref={ref} games={games} winner={games[1]} sound onLand={onLand} />);
     run(8000);
     const grid = view.getByTestId('spotlight');
     expect(onLand).toHaveBeenCalledExactlyOnceWith(grid.children[1], false);

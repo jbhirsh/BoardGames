@@ -7,14 +7,14 @@ describe('the fortune draw’s scenery', () => {
     const { container } = render(<FortuneSparkles />);
     const sparkles = [...container.querySelectorAll('svg')];
     expect(sparkles).toHaveLength(10);
-    expect(sparkles[0]!.querySelector('path')).toHaveAttribute(
+    expect(sparkles[0].querySelector('path')).toHaveAttribute(
       'd',
       'M10 0Q11.6 8.4 20 10Q11.6 11.6 10 20Q8.4 11.6 0 10Q8.4 8.4 10 0Z',
     );
     const places = sparkles.map((s) => s.parentElement!.style);
-    expect(places[0]!.animationDelay).toBe('1s');
-    expect(places[2]!.animationDelay).toBe('1.1s');
-    expect([places[0]!.width, places[1]!.width, places[1]!.height]).toEqual(['18px', '10px', '10px']);
+    expect(places[0].animationDelay).toBe('1s');
+    expect(places[2].animationDelay).toBe('1.1s');
+    expect([places[0].width, places[1].width, places[1].height]).toEqual(['18px', '10px', '10px']);
     // Four down the left, five down the right, and one at the left's foot, all off the card's sides.
     expect(places.map(({ left, right, top }) => [left, right, top])).toEqual([
       ['-33px', '', '6%'],

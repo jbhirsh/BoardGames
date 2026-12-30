@@ -139,7 +139,7 @@ describe('LineEditor', () => {
 
   it('puts the pick link at the cursor of the line last typed in', () => {
     render(<Held kind="setup" start={rowsOf('setup', SETUP)} fresh={null} />);
-    const box = screen.getByRole('textbox', { name: 'Step 1' }) as HTMLTextAreaElement;
+    const box = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Step 1' });
     box.setSelectionRange(5, 5);
     fireEvent.focusOut(box);
     fireEvent.click(screen.getByRole('button', { name: 'Pick link' }));
@@ -153,7 +153,7 @@ describe('LineEditor', () => {
       { key: 'c', text: 'Third step.', counts: null, was: null },
     ];
     const heldSteps = () => render(<Held kind="setup" start={steps()} fresh={null} />);
-    const box = (n: number) => screen.getByRole('textbox', { name: `Step ${n}` }) as HTMLTextAreaElement;
+    const box = (n: number) => screen.getByRole<HTMLTextAreaElement>('textbox', { name: `Step ${n}` });
     const pick = () => fireEvent.click(screen.getByRole('button', { name: 'Pick link' }));
     const values = (n = 3) => Array.from({ length: n }, (_, i) => box(i + 1).value);
 

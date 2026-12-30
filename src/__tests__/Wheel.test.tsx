@@ -112,7 +112,7 @@ describe('a spin', () => {
     expect(playClack).toHaveBeenCalled();
     run(100);
     expect(onLand).toHaveBeenCalledTimes(1);
-    expect(onLand.mock.calls[0]![0]).toHaveAttribute('src', '/art/7.webp');
+    expect(onLand.mock.calls[0][0]).toHaveAttribute('src', '/art/7.webp');
     expect(inFront(box)).toBe('Game 7');
   });
 
@@ -120,7 +120,7 @@ describe('a spin', () => {
     const { ref, onLand } = show([{ key: 'a', name: 'Bare' }], { winner: 0 });
     ref.current!.spin();
     run(8000);
-    expect(onLand.mock.calls[0]![0].tagName).toBe('B');
+    expect(onLand.mock.calls[0][0].tagName).toBe('B');
   });
 
   it('is silent when the sound is off', () => {
@@ -266,8 +266,8 @@ describe('the drum as drawn', () => {
     const [left, right] = [...box.querySelectorAll('[data-flap]')];
     expect(left).toHaveClass('left-0.5', 'origin-left');
     expect(right).toHaveClass('right-0.5', 'origin-right');
-    expect(left!.querySelector('path')).toHaveAttribute('d', 'M2 3 L26 14 L2 25 Z');
-    expect(right!.querySelector('path')).toHaveAttribute('d', 'M26 3 L2 14 L26 25 Z');
+    expect(left.querySelector('path')).toHaveAttribute('d', 'M2 3 L26 14 L2 25 Z');
+    expect(right.querySelector('path')).toHaveAttribute('d', 'M26 3 L2 14 L26 25 Z');
     expect(box.querySelector('img')).toHaveAttribute('draggable', 'false');
   });
 
@@ -310,11 +310,11 @@ describe('the drum as drawn', () => {
     ]);
     expect(loaded).toEqual(['/art/b.webp']);
     const [bare, covered] = faces(box);
-    expect(bare!.querySelector('img')).not.toBeVisible();
-    expect(bare!.querySelector('img')).not.toHaveAttribute('src');
-    expect(bare!.querySelector('b')).not.toHaveAttribute('hidden');
-    expect(covered!.querySelector('img')).toBeVisible();
-    expect(covered!.querySelector('b')).toHaveAttribute('hidden');
+    expect(bare.querySelector('img')).not.toBeVisible();
+    expect(bare.querySelector('img')).not.toHaveAttribute('src');
+    expect(bare.querySelector('b')).not.toHaveAttribute('hidden');
+    expect(covered.querySelector('img')).toBeVisible();
+    expect(covered.querySelector('b')).toHaveAttribute('hidden');
   });
 
   it('takes new lines as they are given', () => {

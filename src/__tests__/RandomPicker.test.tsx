@@ -82,7 +82,7 @@ const open = (name = 'Fortune cards') => {
 };
 const cards = () => screen.queryAllByRole('button', { name: /^Flip card \d of \d$/ });
 /** Turns over a card, by default the last: the first game of the list. */
-const flip = (at = cards().length - 1) => fireEvent.click(cards()[at]!);
+const flip = (at = cards().length - 1) => fireEvent.click(cards()[at]);
 const close = () => press('Close');
 const dialog = () => screen.getByRole('dialog');
 const picked = () => dialog().getAttribute('aria-label')!.replace('Tonight, play — ', '');
@@ -221,7 +221,7 @@ describe('the fortune cards', () => {
     const first = cards();
     expect(first.map((c) => c.style.getPropertyValue('--turn'))).toEqual(['-5deg', '1deg', '5deg', '-3deg', '4deg']);
     expect(first.map((c) => c.style.animationDelay)).toEqual(['0s', '0.11s', '0.22s', '0.33s', '0.44s']);
-    expect((first[1]!.lastElementChild as HTMLElement).style.animationDelay).toBe('1.42s');
+    expect((first[1].lastElementChild as HTMLElement).style.animationDelay).toBe('1.42s');
     press('Deal again');
     expect(cards()).toHaveLength(5);
     expect(cards()[0]).not.toBe(first[0]);
@@ -234,14 +234,14 @@ describe('a card turned over', () => {
     open();
     flip();
     const [game] = plain;
-    expect(picked()).toBe(game!.name);
-    expect(within(dialog()).getByRole('heading', { name: game!.name })).toBeInTheDocument();
-    expect(screen.getByText(game!.short)).toBeInTheDocument();
-    expect(screen.getByText(`${game!.players} players`)).toBeInTheDocument();
-    expect(screen.getByText(game!.dur)).toBeInTheDocument();
+    expect(picked()).toBe(game.name);
+    expect(within(dialog()).getByRole('heading', { name: game.name })).toBeInTheDocument();
+    expect(screen.getByText(game.short)).toBeInTheDocument();
+    expect(screen.getByText(`${game.players} players`)).toBeInTheDocument();
+    expect(screen.getByText(game.dur)).toBeInTheDocument();
     expect(screen.getByText(`One of ${plain.length} games`)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'View rules' })).toBeInTheDocument();
-    expect(liveRegion()).toBe(`Tonight, play — ${game!.name}`);
+    expect(liveRegion()).toBe(`Tonight, play — ${game.name}`);
     expect(cards()).toHaveLength(0);
     close();
     expect(liveRegion()).toBe('');
@@ -251,7 +251,7 @@ describe('a card turned over', () => {
     renderPicker({ collection: plain });
     open();
     flip(0);
-    expect(picked()).toBe(plain[4]!.name);
+    expect(picked()).toBe(plain[4].name);
   });
 
   it('flies from where it lay, while the others fall from where they lay', () => {
@@ -259,8 +259,8 @@ describe('a card turned over', () => {
       this: HTMLElement,
     ) {
       const frame = this.parentElement?.getAttribute('aria-label') === 'Face-down cards';
-      const at = frame ? [...this.parentElement!.children].indexOf(this) : 0;
-      return (frame ? new DOMRect(20 + at * 100, 200, 80, 130) : new DOMRect(50, 40, 320, 520)) as DOMRect;
+      const at = frame ? [...this.parentElement.children].indexOf(this) : 0;
+      return frame ? new DOMRect(20 + at * 100, 200, 80, 130) : new DOMRect(50, 40, 320, 520);
     });
     renderPicker();
     open();
@@ -275,10 +275,10 @@ describe('a card turned over', () => {
       (el) => el.tagName === 'IMG',
     );
     expect(fallen.map((el) => el.style.left)).toEqual(['20px', '220px', '320px', '420px']);
-    expect(fallen[0]!.style).toMatchObject({ top: '200px', width: '80px', height: '130px', animationDelay: '0.04s' });
-    expect(fallen[2]!.style.animationDelay).toBe('0.14s');
-    expect(fallen[1]!.style.getPropertyValue('--turn')).toBe('5deg');
-    expect(fallen[1]!.style.getPropertyValue('--fall-x')).toBe('90px');
+    expect(fallen[0].style).toMatchObject({ top: '200px', width: '80px', height: '130px', animationDelay: '0.04s' });
+    expect(fallen[2].style.animationDelay).toBe('0.14s');
+    expect(fallen[1].style.getPropertyValue('--turn')).toBe('5deg');
+    expect(fallen[1].style.getPropertyValue('--fall-x')).toBe('90px');
     rect.mockRestore();
   });
 
@@ -289,8 +289,8 @@ describe('a card turned over', () => {
     expect(picked()).toBe('Klondike Solitaire');
     expect(screen.getByText('1 player')).toBeInTheDocument();
     close();
-    renderPicker({ collection: [{ ...plain[0]!, img: undefined }] });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Pick for us' })[1]!);
+    renderPicker({ collection: [{ ...plain[0], img: undefined }] });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Pick for us' })[1]);
     way('Fortune cards');
     flip();
     expect(document.querySelector('.pick-card img')).toBeNull();
@@ -326,7 +326,7 @@ describe('a card turned over', () => {
   });
 
   it('searches the web for the rules of a game with no rulebook', () => {
-    const bare = { ...SHELF[0]!, rules: undefined, moreRules: undefined, subgames: undefined };
+    const bare = { ...SHELF[0], rules: undefined, moreRules: undefined, subgames: undefined };
     renderPicker({ collection: [bare] });
     open();
     flip();
@@ -350,7 +350,7 @@ describe('no repeats', () => {
       names.push(picked());
       press('Deal again');
     }
-    expect(names).toEqual([pool[0]!.name, pool[1]!.name, pool[2]!.name, pool[0]!.name]);
+    expect(names).toEqual([pool[0].name, pool[1].name, pool[2].name, pool[0].name]);
     expect(dealt).toEqual([3, 2, 1, 2]);
     expect(status()).toBe('1 dealt from 3 games');
   });
@@ -371,7 +371,7 @@ describe('no repeats', () => {
     open();
     for (let i = 0; i < 3; i++) {
       flip();
-      expect(picked()).toBe(plain[0]!.name);
+      expect(picked()).toBe(plain[0].name);
       press('Deal again');
     }
   });
@@ -430,7 +430,7 @@ describe('the spins', () => {
     expect(spin).toHaveTextContent('Stop');
     expect(spin).toHaveFocus();
     run(8000);
-    expect(picked()).toBe(plain[0]!.name);
+    expect(picked()).toBe(plain[0].name);
     press('Spin again');
     expect(button('Spin')).toBeInTheDocument();
   });
@@ -459,7 +459,7 @@ describe('the spins', () => {
     run(1000);
     press('Stop');
     run(4100);
-    expect(picked()).toBe(plain[0]!.name);
+    expect(picked()).toBe(plain[0].name);
   });
 
   it('goes straight to the card with less motion asked for, with its fanfare', () => {
@@ -581,7 +581,7 @@ describe('the dialog', () => {
     expect(dialog()).toHaveFocus();
     dialog().scrollTop = 80;
     const focus = vi.spyOn(dialog(), 'focus');
-    cards()[2]!.focus();
+    cards()[2].focus();
     flip(2);
     expect(dialog()).toHaveFocus();
     expect(dialog().scrollTop).toBe(0);
@@ -703,7 +703,7 @@ describe('Favor games we haven’t played lately', () => {
     await arrive();
     await waitFor(() => expect(dialog()).toHaveAccessibleName('Fortune cards'));
     flip(0);
-    expect(picked()).toBe(pool[0]!.name);
+    expect(picked()).toBe(pool[0].name);
   });
 
   it('drops the wait when the sheet closes', () => {
@@ -734,7 +734,7 @@ describe('Favor games we haven’t played lately', () => {
     run(1);
     if (name === 'Slot machine') press('Spin');
     run(20_000);
-    expect(picked()).toBe(three[winner]!.name);
+    expect(picked()).toBe(three[winner].name);
   });
 
   it('keeps a spin’s winner when the plays come in late, and waits for none with the switch off', async () => {
@@ -747,7 +747,7 @@ describe('Favor games we haven’t played lately', () => {
     await arrive();
     run(13_000);
     // Even odds, as it started: the fourth, not the one never logged.
-    expect(picked()).toBe(pool[3]!.name);
+    expect(picked()).toBe(pool[3].name);
     close();
     tap();
     fireEvent.click(favor());
@@ -757,15 +757,15 @@ describe('Favor games we haven’t played lately', () => {
   });
 
   it('says when the card turned over was last played, plays not sent yet included', async () => {
-    settled({ LastPlays: () => ({ plays: [play(game!, '2026-08-27')] }) });
-    const first = renderPicker({ admin: true, collection: [game!] });
+    settled({ LastPlays: () => ({ plays: [play(game, '2026-08-27')] }) });
+    const first = renderPicker({ admin: true, collection: [game] });
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
     flip();
     expect(await screen.findByText('Last played 4 months ago')).toBeInTheDocument();
     first.unmount();
-    const unsent = { kind: 'log', play: { ...play(game!, '2026-12-26'), id: 'new', players: [] } };
-    renderPicker({ admin: true, collection: [game!], log: { pending: [unsent] } });
+    const unsent = { kind: 'log', play: { ...play(game, '2026-12-26'), id: 'new', players: [] } };
+    renderPicker({ admin: true, collection: [game], log: { pending: [unsent] } });
     open();
     await waitFor(() => expect(cards()).toHaveLength(1));
     flip();

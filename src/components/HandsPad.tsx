@@ -1,3 +1,4 @@
+import { useFocusEditedRound } from '../hooks/useFocusEditedRound';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { RuleLine } from '../data/scoreCalculators';
 import { useJustWon } from '../hooks/useWin';
@@ -24,7 +25,7 @@ import ScoringRules from './ScoringRules';
 import TickBox from './TickBox';
 import WinBanner from './WinBanner';
 import { checkClass, inputWrapClass, playerLabelClass, rowClass, sheetSubClass, winGrowClass } from './scorePadClasses';
-import { must, present } from '../../shared/must.ts';
+import { must } from '../../shared/must.ts';
 
 const SCORE_MAX = 9999;
 const round = 'Hand';
@@ -375,11 +376,7 @@ export default function HandsPad({
     storage.set(key, JSON.stringify({ names, rounds, started, draft: form }));
   }, [storage, key, names, rounds, started, kept]);
 
-  useEffect(() => {
-    if (editing === null) return;
-    (present(titleRef.current) as Partial<Element>).scrollIntoView?.({ block: 'start' });
-    present(titleRef.current).focus({ preventScroll: true });
-  }, [editing]);
+  useFocusEditedRound(editing, titleRef);
 
   const celebrate = useJustWon(over && editing === null);
   const finished = over && editing === null;

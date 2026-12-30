@@ -174,11 +174,11 @@ describe('the spotlight’s hops', () => {
 
   it('slow to rest on the winner, so the result shows on time', () => {
     const hops = planHops(12_000, 15, 4, Math.random);
-    expect(hops[0]!.at).toBe(FIRST_HOP_MS);
+    expect(hops[0].at).toBe(FIRST_HOP_MS);
     expect(hops.at(-1)).toEqual({ at: 12_000 - LIT_MS, tile: 4 });
-    const gaps = hops.slice(1).map((hop, i) => hop.at - hops[i]!.at);
+    const gaps = hops.slice(1).map((hop, i) => hop.at - hops[i].at);
     expect(gaps).toEqual([...gaps].sort((a, b) => a - b));
-    for (const [i, hop] of hops.slice(1).entries()) expect(hop.tile).not.toBe(hops[i]!.tile);
+    for (const [i, hop] of hops.slice(1).entries()) expect(hop.tile).not.toBe(hops[i].tile);
   });
 
   it('stay on a lone game', () => {
@@ -316,7 +316,7 @@ describe('the spotlight’s times', () => {
   const sequence = () => {
     const rolls = [0.99, 0.5, 0.01, 0.7, 0.3, 0.9, 0.2];
     let i = 0;
-    return () => rolls[i++ % rolls.length]!;
+    return () => rolls[i++ % rolls.length];
   };
   const rounded = (hops: readonly { at: number; tile: number }[]) => hops.map((hop) => [Math.round(hop.at), hop.tile]);
 
@@ -347,7 +347,7 @@ describe('the spotlight’s times', () => {
       [4400, 2],
     ]);
     // A hop due just as Stop is pressed counts as lit.
-    const due = hops[20]!.at;
+    const due = hops[20].at;
     expect(brakeHops(hops, due, 5, sequence()).slice(0, 21)).toEqual(hops.slice(0, 21));
     // Five more that would end exactly when it ends anyway change nothing.
     expect(brakeHops(hops, 7100 - 1400, 5, sequence())).toBe(hops);

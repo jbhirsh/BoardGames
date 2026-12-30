@@ -1,3 +1,4 @@
+import { useFocusEditedRound } from '../hooks/useFocusEditedRound';
 import { useEffect, useId, useRef, useState } from 'react';
 import { cardKeyOf } from '../data/sheetPads';
 import type { RuleLine } from '../data/scoreCalculators';
@@ -12,7 +13,6 @@ import Notice from './Notice';
 import { RoundActions, RoundForm, RoundsFooter, RoundsTable } from './RoundsParts';
 import ScoringRules from './ScoringRules';
 import { quietButtonClass } from './scorePadClasses';
-import { present } from '../../shared/must.ts';
 import BoardFields from './BoardFields';
 import BoardStandings from './BoardStandings';
 import {
@@ -134,11 +134,7 @@ export default function ScoreboardPad({
     storage.set(key, JSON.stringify({ names, rounds, started, draft: form, ...(ended && { ended }) }));
   }, [storage, key, names, rounds, started, kept, ended]);
 
-  useEffect(() => {
-    if (editing === null) return;
-    (present(titleRef.current) as Partial<Element>).scrollIntoView?.({ block: 'start' });
-    present(titleRef.current).focus({ preventScroll: true });
-  }, [editing]);
+  useFocusEditedRound(editing, titleRef);
 
   const celebrate = useJustWon(over && editing === null);
   const complete = boardComplete(rules, draft, picks);

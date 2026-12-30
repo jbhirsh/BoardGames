@@ -6,7 +6,7 @@ const TODAY = '2026-12-27';
 /** Random numbers in the order given. */
 const rolls = (...n: number[]) => {
   let i = 0;
-  return () => n[i++]!;
+  return () => n[i++];
 };
 
 describe('waitWeight', () => {

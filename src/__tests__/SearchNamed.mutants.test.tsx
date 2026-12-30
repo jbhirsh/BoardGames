@@ -61,7 +61,7 @@ describe('PlayersInput with a count named in the search', () => {
       </>,
       '/?q=4%20players',
     );
-    const input = screen.getByLabelText('Number of players') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Number of players');
     expect(input).toHaveAttribute('readonly');
     expect(input.value).toBe('4');
     fireEvent.focus(input);
@@ -81,7 +81,7 @@ describe('PlayersInput with no count in the search', () => {
       </>,
       '/?q=party',
     );
-    const input = screen.getByLabelText('Number of players') as HTMLInputElement;
+    const input = screen.getByLabelText<HTMLInputElement>('Number of players');
     expect(input).not.toHaveAttribute('readonly');
     fireEvent.change(input, { target: { value: '3' } });
     expect(screen.getByLabelText('stored players')).toHaveTextContent('3');

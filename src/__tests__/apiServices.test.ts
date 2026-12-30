@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { abortReason } from './helpers/abortReason';
+import { must } from '../../shared/must';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiDeps } from '../../api/_resolvers/context';
 
@@ -176,7 +178,7 @@ describe('Claude', () => {
     const deps = await freshDeps();
     const draft = await deps.writeUp.draft('the source' as never, 5000);
     expect(fake.claudeOptions).toEqual([{ apiKey: 'sk-test', maxRetries: 0 }]);
-    const client = fake.instrument.mock.results[0]?.value as unknown;
+    const { value: client } = must(fake.instrument.mock.results[0]) as { value: unknown };
     expect(fake.requestDraft).toHaveBeenCalledWith(client, 'the source', { timeoutMs: 5000 });
     expect(draft).toBe('a draft');
   });
@@ -187,7 +189,7 @@ describe('Claude', () => {
       expect(await deps.writeUp.draftCards('the source' as never, ['setup', 'scoring'], 7000)).toBe('some cards');
     });
     expect(names).toEqual(['claude.load', 'claude.cards']);
-    const client = fake.instrument.mock.results[0]?.value as unknown;
+    const { value: client } = must(fake.instrument.mock.results[0]) as { value: unknown };
     expect(fake.requestCards).toHaveBeenCalledWith(client, 'the source', ['setup', 'scoring'], { timeoutMs: 7000 });
   });
 
@@ -205,7 +207,7 @@ describe('Claude', () => {
       expect(await deps.chat.streamRulesAnswer(options)).toBe('a stream');
     });
     expect(names).toEqual(['claude.load', 'claude']);
-    const client = fake.instrument.mock.results[0]?.value as unknown;
+    const { value: client } = must(fake.instrument.mock.results[0]) as { value: unknown };
     expect(fake.streamRulesAnswer).toHaveBeenCalledWith(client, options);
   });
 
@@ -285,8 +287,7 @@ describe("a moved game's box art", () => {
     expect(signal.aborted).toBe(false);
     deadline.abort(new Error('time is up'));
     expect(signal.aborted).toBe(true);
-    const reason = signal.reason as unknown;
-    expect((reason as Error).message).toBe('time is up');
+    expect(abortReason(signal).message).toBe('time is up');
   });
 
   it("answers a failed write as the store's failure, with the client's own errors", async () => {

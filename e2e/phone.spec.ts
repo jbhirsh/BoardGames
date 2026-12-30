@@ -562,7 +562,7 @@ test('a sort and a filter from the sheet glide once it closes, from down the lis
   await page.goto('/');
   const az = await names(page);
   await page.evaluate(() => {
-    const animate = Reflect.get(Element.prototype, 'animate') as Element['animate'];
+    const animate = Reflect.get(Element.prototype, 'animate');
     Element.prototype.animate = function (...args) {
       if (this.id.startsWith('game-')) Object.assign(window, { slid: true });
       return animate.apply(this, args);
@@ -736,7 +736,7 @@ test.describe('with a passkey', () => {
 
     // After clearing site data the button returns; a second passkey is refused as news, not failure.
     await page.evaluate(() => localStorage.clear());
-    options = { ...REGISTER_OPTIONS, excludeCredentials: [{ id: credentials[0]!, type: 'public-key' }] };
+    options = { ...REGISTER_OPTIONS, excludeCredentials: [{ id: credentials[0], type: 'public-key' }] };
     await page.reload();
     await add.click();
     await expect(page.getByText('This device already has a passkey. Next time, sign in with Face ID.')).toBeVisible();

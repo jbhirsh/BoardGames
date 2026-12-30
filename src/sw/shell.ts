@@ -27,7 +27,7 @@ export interface Files {
 }
 
 /** Where the worker finds the files (savedFiles, or a fake): none until an answer that names them is saved. */
-export type FilesSource = () => Promise<Files | null>;
+type FilesSource = () => Promise<Files | null>;
 
 /** Every build's shell cache is named this, then its version. */
 export const SHELL_PREFIX = 'gameroom-shell-';

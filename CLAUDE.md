@@ -255,6 +255,9 @@ the module.
 
 ## Conventions
 
+- **Lint: the rules every repo holds are in `eslint.shared.config.js`**, synced from jbhirsh/ci, so
+  change them there. `eslint.config.js` adds this app's own. No `eslint-disable`. A file holds at most
+  600 code lines (1,000 for a test), and `!` is for tests only: use `shared/must.ts`.
 - **Phone first.** Design a change for a phone (402px, the newest iPhone Pro) before widening it.
   Show a UI change at phone size in the PR first.
   - Touch targets are 44px. Put an invisible tap area around a smaller control rather than a bigger
@@ -301,7 +304,8 @@ the module.
     rules chat as an event stream). It fails a test making an unstubbed one.
   - Wait with web-first assertions, never a timer. A spec may import `src/data`, nothing else from
     the app.
-  - A new user-facing flow gets a test here, and a phone flow gets one in `e2e/phone.spec.ts`. A new
+  - A new user-facing flow gets a test here, and a phone flow gets one in `e2e/phone.spec.ts` or
+    `e2e/phone.tools.spec.ts`. A new
     page or state gets a visual scenario (`e2e/visual/index.ts` says how).
 - **Pure utilities stay pure.** `src/utils/` and `src/context/filterReducer.ts` have no side effects
   (no network, storage or clock), so they test directly. Only what they import is checked, by

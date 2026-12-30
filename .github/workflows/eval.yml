@@ -32,6 +32,8 @@ on:
       - api/_lib/writingCheck.ts
       - eval/**
       - shared/cards.ts
+      - shared/markup.ts
+      - shared/trim.ts
       - test-fixtures/game-room.fixture.json
   # Changing this workflow doesn't grade: dispatch by hand. Grading every api/ PR push once hit
   # Gemini's monthly spend cap, blocking production. So evals use the plan first, then their own
@@ -135,7 +137,7 @@ jobs:
         run: >-
           node .github/scripts/eval-should-grade.mjs
           eval/write-up eval/judge.ts eval/plan.ts api/_lib/writeUp.ts api/_lib/writingCheck.ts api/_lib/proseRules.ts
-          api/_db/rulesText.ts test-fixtures/game-room.fixture.json
+          api/_db/rulesText.ts shared/trim.ts test-fixtures/game-room.fixture.json
           >> "$GITHUB_OUTPUT"
 
       # Tool suggestions: the asking module, writeUp.ts (its source base), prompt inputs, judge.
@@ -156,7 +158,7 @@ jobs:
         run: >-
           node .github/scripts/eval-should-grade.mjs
           eval/tools eval/judge.ts eval/plan.ts api/_lib/toolIdeas.ts api/_lib/writeUp.ts api/_db/rulesText.ts
-          test-fixtures/game-room.fixture.json
+          shared/markup.ts shared/trim.ts test-fixtures/game-room.fixture.json
           >> "$GITHUB_OUTPUT"
 
       # Generated cards (Scoring Rules, Calculator, Setup): asking module and its inputs,
@@ -180,7 +182,7 @@ jobs:
           shared/cards.ts api/_lib/cardBacks.ts api/_lib/cardBodies.ts api/_lib/cardNumbers.ts api/_lib/cardText.ts
           api/_lib/cardCalculator.ts api/_lib/cardLimits.ts api/_lib/cardParts.ts
           api/_lib/cardPrompt.ts api/_lib/cardQuotes.ts api/_lib/cardShapes.ts
-          api/_lib/writingCheck.ts api/_lib/proseRules.ts api/_lib/writeUp.ts eval/plan.ts
+          api/_lib/writingCheck.ts api/_lib/proseRules.ts api/_lib/writeUp.ts eval/plan.ts shared/trim.ts
           >> "$GITHUB_OUTPUT"
 
       # Claude runs on the owner's plan first (eval/plan.ts). Past that, the API uses the evals' own

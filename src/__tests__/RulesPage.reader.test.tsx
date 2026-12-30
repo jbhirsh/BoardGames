@@ -27,12 +27,14 @@ const entryState = (router: { state: { location: Location<unknown> } }): unknown
 // pdf.js needs a real browser; PdfReader.test.tsx covers the reader itself.
 // This one says it has failed when a test sets `reader.fails`, and throws
 // for a rulebook whose path holds `reader.broken`.
-const reader = vi.hoisted(() => ({
-  fails: false,
-  broken: 'vampire' as string | null,
-  // Each reader's way to say it failed, for a test that has one fail late.
-  failers: [] as Array<{ src: string; fail: () => void }>,
-}));
+const reader = vi.hoisted(
+  (): { fails: boolean; broken: string | null; failers: Array<{ src: string; fail: () => void }> } => ({
+    fails: false,
+    broken: 'vampire',
+    // Each reader's way to say it failed, for a test that has one fail late.
+    failers: [],
+  }),
+);
 vi.mock('../client/sentry', async (actual) => ({
   ...(await actual<typeof import('../client/sentry')>()),
   captureMessage: vi.fn(),
@@ -194,7 +196,7 @@ describe("RulesPage's reader", () => {
     openSetup();
     const links = screen.getAllByRole('link', { name: 'Pick a player' });
     expect(links).toHaveLength(1);
-    expect(links[0]!.closest('li')).toHaveTextContent('Pick a player to decide which team goes first.');
+    expect(links[0].closest('li')).toHaveTextContent('Pick a player to decide which team goes first.');
   });
 
   it('has no Pick a player where the rulebook fixes the first player', () => {

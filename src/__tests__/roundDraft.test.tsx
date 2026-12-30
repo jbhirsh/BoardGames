@@ -21,7 +21,7 @@ const show = () =>
       <ScoreboardPad slug="uno" rules={RULES} seats={{ min: 2, max: 4 }} ruleLines={() => []} />
     </MemoryRouter>,
   );
-const box = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
+const box = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
 const type = (name: string, value: string) => fireEvent.change(box(name), { target: { value } });
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const addRound = (a: string, b: string, n: number) => {

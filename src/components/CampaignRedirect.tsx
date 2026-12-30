@@ -1,4 +1,4 @@
-import { Navigate, useLocation } from 'react-router';
+import { Navigate, useLocation, type Location } from 'react-router';
 import NotFoundPage from './NotFoundPage';
 import { RulesFallback } from './RouteFallback';
 import { useAuth } from '../context/useAuth';
@@ -11,7 +11,7 @@ import { rulebookPath } from '../utils/rulebooks';
  */
 export default function CampaignRedirect() {
   const { admin, loaded } = useAuth();
-  const state: unknown = useLocation().state;
+  const { state } = useLocation() as Location<unknown>;
   if (!loaded) return <RulesFallback />;
   if (!admin) return <NotFoundPage />;
   return <Navigate replace to={rulebookPath(CAMPAIGN_GAME)} state={{ ...(state as object), helper: 'campaign' }} />;

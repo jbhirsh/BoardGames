@@ -25,12 +25,14 @@ const DOWNLOAD = /^Download PDF( \d+(\.\d)? [KM]B)?$/;
 // pdf.js needs a real browser; PdfReader.test.tsx covers the reader itself.
 // This one says it has failed when a test sets `reader.fails`, and throws
 // for a rulebook whose path holds `reader.broken`.
-const reader = vi.hoisted(() => ({
-  fails: false,
-  broken: 'vampire' as string | null,
-  // Each reader's way to say it failed, for a test that has one fail late.
-  failers: [] as Array<{ src: string; fail: () => void }>,
-}));
+const reader = vi.hoisted(
+  (): { fails: boolean; broken: string | null; failers: Array<{ src: string; fail: () => void }> } => ({
+    fails: false,
+    broken: 'vampire',
+    // Each reader's way to say it failed, for a test that has one fail late.
+    failers: [],
+  }),
+);
 vi.mock('../client/sentry', async (actual) => ({
   ...(await actual<typeof import('../client/sentry')>()),
   captureMessage: vi.fn(),
@@ -158,7 +160,7 @@ describe('RulesPage', () => {
   it('puts the Rule Helper last in the header, the odd count leaving the Rule Helper a row to itself', () => {
     renderAt('/rules/7-wonders');
     const box = screen.getByRole('button', { name: 'Rule Helper' }).parentElement!;
-    const names = Array.from(box.children).map((el) => el.textContent!.trim());
+    const names = Array.from(box.children).map((el) => el.textContent.trim());
     expect(names.at(-1)).toBe('Rule Helper');
     expect(box.classList.contains('*:last:col-span-2')).toBe(box.children.length > 2 && box.children.length % 2 === 1);
     expect(box).toHaveClass(box.children.length > 2 ? 'grid' : 'flex');
@@ -262,7 +264,7 @@ describe('RulesPage', () => {
       expect(games).toHaveLength(7);
       // The tabs give way to the question while the setup is open.
       expect(screen.queryByLabelText('Rulebooks', { selector: 'nav' })).not.toBeInTheDocument();
-      fireEvent.click(games[3]!);
+      fireEvent.click(games[3]);
       expect(await screen.findByLabelText(/ rules$/, { selector: 'section' })).toHaveAttribute(
         'data-src',
         '/rules/hogwarts-battle.game-4.pdf',
@@ -272,7 +274,7 @@ describe('RulesPage', () => {
     it('turns to the Monster Box with the header pager', async () => {
       renderAt('/rules/hogwarts-battle');
       openSetup();
-      fireEvent.click(buttonsIn(screen.getByLabelText('Versions', { selector: '[role="group"]' }), /./)[1]!);
+      fireEvent.click(buttonsIn(screen.getByLabelText('Versions', { selector: '[role="group"]' }), /./)[1]);
       expect(screen.getByLabelText('Which box are you playing?', { selector: '[role="group"]' })).toHaveAttribute(
         'role',
         'group',
@@ -412,7 +414,7 @@ describe('RulesPage', () => {
       renderAt('/rules/one-night-werewolf');
       const chips = [...tabs().querySelectorAll('.kind-chip')];
       expect(chips.map((c) => c.textContent)).toEqual(['expansion']);
-      expect(chips[0]!.closest('a')).toHaveTextContent(/^Daybreak/);
+      expect(chips[0].closest('a')).toHaveTextContent(/^Daybreak/);
     });
 
     it('draws a note of its own around the PDF links when the reader fails', async () => {
@@ -800,7 +802,7 @@ describe('a game whose extension seats more players (Catan’s 5 and 6)', () => 
   });
   const game = (kind: 'extension' | 'expansion') => ({
     ...werewolf,
-    subgames: [daybreak!, { ...vampire!, kind, rulesLabel: label }],
+    subgames: [daybreak, { ...vampire, kind, rulesLabel: label }],
   });
   const base = card('night', [3, 4], 'Deal the base cards');
   const more = card('night.vampire', [5, 6], 'Deal the extension cards');
@@ -844,12 +846,12 @@ describe('a game whose extension seats more players (Catan’s 5 and 6)', () => 
     label = own;
     counts('/rules/night', [base, more]);
     fireEvent.click(screen.getByRole('button', { name: '5' }));
-    expect(screen.getByText(`${own ?? vampire!.name} p.1`)).toBeInTheDocument();
+    expect(screen.getByText(`${own ?? vampire.name} p.1`)).toBeInTheDocument();
   });
 
   it('does not offer them on another add-on’s own tab', () => {
-    const own = card(`night.${daybreak!.slug}`, [1, 2], 'Deal the daybreak cards');
-    expect(counts(`/rules/night/${daybreak!.slug}`, [own, base, more])).toEqual(['1', '2']);
+    const own = card(`night.${daybreak.slug}`, [1, 2], 'Deal the daybreak cards');
+    expect(counts(`/rules/night/${daybreak.slug}`, [own, base, more])).toEqual(['1', '2']);
   });
 
   it('does not offer an expansion’s counts', () => {
@@ -975,6 +977,6 @@ it("opens a setup step's page in the game's own rulebook on a tab with no setup 
   render(<RouterProvider router={router} />);
   openSetup();
   fireEvent.click(screen.getByRole('button', { name: '3' }));
-  fireEvent.click(screen.getAllByRole('link', { name: /p\./ })[0]!);
+  fireEvent.click(screen.getAllByRole('link', { name: /p\./ })[0]);
   expect(router.state.location.pathname).toBe('/rules/catan');
 });

@@ -18,12 +18,14 @@ import { readCards } from '../data/gameCards';
 // pdf.js needs a real browser; PdfReader.test.tsx covers the reader itself.
 // This one says it has failed when a test sets `reader.fails`, and throws
 // for a rulebook whose path holds `reader.broken`.
-const reader = vi.hoisted(() => ({
-  fails: false,
-  broken: 'vampire' as string | null,
-  // Each reader's way to say it failed, for a test that has one fail late.
-  failers: [] as Array<{ src: string; fail: () => void }>,
-}));
+const reader = vi.hoisted(
+  (): { fails: boolean; broken: string | null; failers: Array<{ src: string; fail: () => void }> } => ({
+    fails: false,
+    broken: 'vampire',
+    // Each reader's way to say it failed, for a test that has one fail late.
+    failers: [],
+  }),
+);
 vi.mock('../client/sentry', async (actual) => ({
   ...(await actual<typeof import('../client/sentry')>()),
   captureMessage: vi.fn(),
@@ -117,7 +119,7 @@ describe("RulesPage's pieces", () => {
   const headWith = () =>
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, headers: new Headers() } as Response);
   const heads = (spy: ReturnType<typeof headWith>) =>
-    spy.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'HEAD').map(([url]) => url);
+    spy.mock.calls.filter(([, init]) => init?.method === 'HEAD').map(([url]) => url);
   const renderWith = (path: string, over: Partial<React.ComponentProps<typeof CollectionFixture>> = {}) =>
     render(
       <CollectionFixture collection={TABBED} {...over}>

@@ -435,8 +435,8 @@ test("Dominion's Kingdom: whole cards three across, the chosen ones held as a ha
   await expect(cards).toHaveCount(26);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(402);
   const [first, third, fourth] = await Promise.all([0, 2, 3].map(async (i) => (await cards.nth(i).boundingBox())!));
-  expect(third!.y).toBe(first!.y);
-  expect(fourth!.y).toBeGreaterThan(first!.y);
+  expect(third.y).toBe(first.y);
+  expect(fourth.y).toBeGreaterThan(first.y);
   await expect(hand).toHaveCount(0);
   for (const name of ['Bandit', 'Cellar', 'Chapel'])
     await cards.and(panel.getByRole('button', { name: new RegExp(`^${name}`) })).tap();
@@ -511,7 +511,7 @@ test('the owner edits who starts and the timer on a setup card, and Save keeps t
   await review.getByRole('button', { name: 'Save' }).tap();
   await expect(review.getByText('Saved Setup.')).toBeVisible();
   await expect(review.getByRole('region', { name: 'Start and timer' })).toContainText('65 s');
-  const body = JSON.parse(stored.cards[0]!.body) as { turnSeconds: number; starter?: unknown };
+  const body = JSON.parse(stored.cards[0].body) as { turnSeconds: number; starter?: unknown };
   expect(body.turnSeconds).toBe(65);
   expect(body.starter).toBeUndefined();
 });

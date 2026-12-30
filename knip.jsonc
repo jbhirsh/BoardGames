@@ -27,5 +27,9 @@
     "scripts/gif-setup.ts",
     // The README's screenshots, a Playwright project only when README_SHOTS is set.
     "e2e/readme.shots.ts",
+    // Synced from jbhirsh/ci, which holds each file whole: an app need not use every export.
+    "e2e/coverage/*.ts",
+    "e2e/*-check.ts",
+    "e2e/lib/must.ts",
   ],
 }

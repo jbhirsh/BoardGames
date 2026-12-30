@@ -80,28 +80,28 @@ describe('offeredIn', () => {
   const [a, b, c] = pool.map((g) => g.slug);
 
   it('keeps what was offered while the pool holds a game that was not', () => {
-    const offered = new Set([a!, b!]);
-    expect(offeredIn(pool, offered, b!)).toBe(offered);
+    const offered = new Set([a, b]);
+    expect(offeredIn(pool, offered, b)).toBe(offered);
   });
 
   it('starts over once every game has come up, without the last one', () => {
-    expect([...offeredIn(pool, new Set([a!, b!, c!]), b!)]).toEqual([b]);
-    expect([...offeredIn(pool, new Set([a!, b!, c!]), null)]).toEqual([]);
+    expect([...offeredIn(pool, new Set([a, b, c]), b)]).toEqual([b]);
+    expect([...offeredIn(pool, new Set([a, b, c]), null)]).toEqual([]);
   });
 
   it('keeps everything while nothing fits', () => {
-    const offered = new Set([a!, b!]);
-    expect(offeredIn([], offered, b!)).toBe(offered);
+    const offered = new Set([a, b]);
+    expect(offeredIn([], offered, b)).toBe(offered);
   });
 
   it('starts over for the pool alone, so games it leaves out stay offered', () => {
-    const offered = new Set([a!, b!, 'elsewhere']);
-    expect([...offeredIn(pool.slice(0, 2), offered, b!)]).toEqual(['elsewhere', b]);
+    const offered = new Set([a, b, 'elsewhere']);
+    expect([...offeredIn(pool.slice(0, 2), offered, b)]).toEqual(['elsewhere', b]);
     expect([...offeredIn(pool.slice(0, 2), offered, 'elsewhere')]).toEqual(['elsewhere']);
   });
 
   it('offers the only game again', () => {
-    expect([...offeredIn(pool.slice(0, 1), new Set([a!]), a!)]).toEqual([]);
+    expect([...offeredIn(pool.slice(0, 1), new Set([a]), a)]).toEqual([]);
   });
 });
 

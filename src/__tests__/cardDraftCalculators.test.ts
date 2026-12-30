@@ -399,9 +399,7 @@ describe('asking for all four parts', () => {
   });
   it('is refused when any request is', async () => {
     const ask = (_src: WriteUpSource, kinds: readonly DraftKind[]) =>
-      Promise.resolve(
-        kinds.includes('calculator') ? ({ text: '', stop: 'max_tokens', refusal: null } as DraftReply) : answer(kinds),
-      );
+      Promise.resolve(kinds.includes('calculator') ? { text: '', stop: 'max_tokens', refusal: null } : answer(kinds));
     await expect(cardsFrom(ask, SRC, [...DRAFT_KINDS])).rejects.toMatchObject({ code: 'DRAFT_UNUSABLE' });
   });
 });

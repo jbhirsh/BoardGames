@@ -5,9 +5,7 @@ import WishPageLink from '../components/WishPageLink';
 import { FROM_LIST } from '../utils/fromList';
 
 function Where() {
-  const location = useLocation();
-  const { pathname } = location;
-  const state = location.state as unknown;
+  const { pathname, state } = useLocation() as { pathname: string; state: unknown };
   return <output>{`${pathname}|${state === FROM_LIST}`}</output>;
 }
 

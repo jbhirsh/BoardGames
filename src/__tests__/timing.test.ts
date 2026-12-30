@@ -89,8 +89,9 @@ describe('timeRequest and phase', () => {
     const entry = readFileSync('api/graphql.ts', 'utf8');
     expect(entry.match(/^(?:import|export)\b.*$/m)?.[0]).toBe("import './_loadStart.mjs';");
     const before = performance.now();
-    // Plain JavaScript with no types, hence the cast.
-    await import('../../api/_loadStart.mjs' as string);
+    // Plain JavaScript with no types, hence a path typed only as a string.
+    const loadStart: string = '../../api/_loadStart.mjs';
+    await import(loadStart);
     const noted = (globalThis as { apiLoadStart?: number }).apiLoadStart;
     delete (globalThis as { apiLoadStart?: number }).apiLoadStart;
     expect(noted).toBeGreaterThanOrEqual(before);

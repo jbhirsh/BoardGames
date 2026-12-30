@@ -7,7 +7,7 @@ import scenario from './gif-scenarios/hogwarts-campaign.ts';
 // The hogwarts-campaign scenario on a fake page: the log it answers and keeps,
 // then each tap in order.
 
-const shots = vi.hoisted(() => ({ answers: {} as Record<string, (v: object) => unknown> }));
+const shots = vi.hoisted((): { answers: Record<string, (variables: object) => unknown> } => ({ answers: {} }));
 vi.mock('./gif-shots.ts', () => ({
   asOwner: (_page: unknown, answers: typeof shots.answers) => {
     shots.answers = answers;

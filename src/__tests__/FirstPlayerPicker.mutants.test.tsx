@@ -15,7 +15,7 @@ const save = (value: unknown) => localStorage.setItem('first-player', JSON.strin
 const saved = () => JSON.parse(localStorage.getItem('first-player')!) as { names: unknown[]; teamNames: unknown[] };
 const base = { way: 'wheel', team: false, players: 4, teams: 2 };
 const menu = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const input = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
+const input = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
 const type = (name: string, value: string) => fireEvent.change(input(name), { target: { value } });
 
 beforeEach(() => {

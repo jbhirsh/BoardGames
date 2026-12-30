@@ -21,7 +21,7 @@ const LEGACY_DURATIONS: Record<string, DurationFilter> = { quick: 15, medium: 60
  * in links.
  */
 function every<K extends string>(all: { [V in K]: V }): K[] {
-  return Object.values(all) as K[];
+  return Object.values<K>(all);
 }
 
 const KEYWORD_MODES = every<Exclude<KeywordMode, 'or'>>({ and: 'and' });

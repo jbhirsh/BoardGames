@@ -60,7 +60,7 @@ describe('mail helpers', () => {
     const hanging = vi.fn(
       (_url: string | URL | Request, init?: RequestInit) =>
         new Promise<Response>((_resolve, reject) => {
-          init?.signal?.addEventListener('abort', () => reject(abortReason(init.signal) as Error));
+          init?.signal?.addEventListener('abort', () => reject(abortReason(init.signal)));
         }),
     );
     await expect(resendMailer(hanging, 10)!.send({ subject: 'Hi', html: '' })).rejects.toThrow(/timed out|abort/i);

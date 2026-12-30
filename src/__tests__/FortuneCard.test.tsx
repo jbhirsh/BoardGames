@@ -9,7 +9,7 @@ import { SHELF } from './helpers/collection';
 const from = { left: 100, top: 200, width: 50, height: 80, turn: '3deg', fall: '0px' };
 const card = (props: Partial<Parameters<typeof FortuneCard>[0]> = {}) => (
   <FortuneCard
-    pick={{ game: SHELF[0]! }}
+    pick={{ game: SHELF[0] }}
     name="Catan"
     why="Because"
     from={from}
@@ -62,7 +62,7 @@ describe('the first stage', () => {
   it('paints a button that starts something in blue', () => {
     const [first] = rulesButtonClass.split(' ');
     const view = render(<FortuneHand title="t" line="l" action={{ ...action, primary: true }} />);
-    expect(screen.getByRole('button', { name: 'Spin' })).toHaveClass(first!);
+    expect(screen.getByRole('button', { name: 'Spin' })).toHaveClass(first);
     view.rerender(<FortuneHand title="t" line="l" action={action} />);
     expect(screen.getByRole('button', { name: 'Spin' })).not.toHaveClass('bg-blue-fill');
   });
@@ -77,7 +77,7 @@ describe('the slot machine at rest', () => {
         line="l"
         sound={false}
         onToggleSound={() => {}}
-        draw={() => SHELF[0]!}
+        draw={() => SHELF[0]}
         onLand={() => {}}
       />,
     );
