@@ -257,11 +257,11 @@ describe('closing', () => {
   it('closes on a press anywhere else, and not on one on the button or in the panel', () => {
     const { button, panel } = setup();
     fireEvent.click(button());
-    fireEvent.mouseDown(button());
-    fireEvent.mouseDown(screen.getByText('the body'));
-    fireEvent.mouseDown(panel()!);
+    fireEvent.pointerDown(button());
+    fireEvent.pointerDown(screen.getByText('the body'));
+    fireEvent.pointerDown(panel()!);
     expect(panel()).not.toBeNull();
-    fireEvent.mouseDown(screen.getByText('elsewhere'));
+    fireEvent.pointerDown(screen.getByText('elsewhere'));
     expect(panel()).toBeNull();
   });
 
@@ -288,16 +288,16 @@ describe('closing', () => {
     expect(added()).not.toContain('scroll');
     expect(added()).not.toContain('resize');
     expect(added()).not.toContain('keydown');
-    expect(added()).not.toContain('mousedown');
+    expect(added()).not.toContain('pointerdown');
     fireEvent.click(button());
     expect(onWindow.mock.calls.filter((c) => c[0] === 'scroll').map((c) => c[2])).toEqual([true]);
     expect(onWindow.mock.calls.map((c) => c[0])).toContain('resize');
-    expect(onDoc.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining(['keydown', 'mousedown']));
+    expect(onDoc.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining(['keydown', 'pointerdown']));
     expect(offWindow.mock.calls.map((c) => c[0])).not.toContain('scroll');
     fireEvent.click(button());
     expect(offWindow.mock.calls.filter((c) => c[0] === 'scroll').map((c) => c[2])).toEqual([true]);
     expect(offWindow.mock.calls.map((c) => c[0])).toContain('resize');
-    expect(offDoc.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining(['keydown', 'mousedown']));
+    expect(offDoc.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining(['keydown', 'pointerdown']));
   });
 
   it('lets go of the page when it is taken away while open', () => {
@@ -306,7 +306,7 @@ describe('closing', () => {
     fireEvent.click(button());
     expect(offDoc.mock.calls.map((c) => c[0])).not.toContain('keydown');
     unmount();
-    expect(offDoc.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining(['keydown', 'mousedown']));
+    expect(offDoc.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining(['keydown', 'pointerdown']));
   });
 });
 
@@ -381,7 +381,7 @@ describe('a popover on words in a sentence', () => {
     const over = panel()!.previousElementSibling!;
     expect(over).toHaveClass('fixed', 'inset-0', 'z-399');
     // The press alone closes nothing: its click would then land on the page.
-    fireEvent.mouseDown(over);
+    fireEvent.pointerDown(over);
     expect(panel()).not.toBeNull();
     fireEvent.click(over);
     expect(panel()).toBeNull();

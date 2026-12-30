@@ -111,13 +111,14 @@ export default function Popover({
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
     document.addEventListener('keydown', onKey);
-    // A tap-only panel's cover takes the presses outside it.
-    if (!inText) document.addEventListener('mousedown', onOutside);
+    // A tap-only panel's cover takes the presses outside it. A pointer event, as iOS sends no mouse events for a tap
+    // on blank space in a sheet.
+    if (!inText) document.addEventListener('pointerdown', onOutside);
     return () => {
       window.removeEventListener('scroll', close, true);
       window.removeEventListener('resize', close);
       document.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('pointerdown', onOutside);
     };
   }, [open, inText]);
 

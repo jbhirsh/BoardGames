@@ -12,7 +12,7 @@ describe('useClickOutside', () => {
     const ref = { current: div };
     renderHook(() => useClickOutside(ref, handler));
 
-    const outside = new MouseEvent('mousedown', { bubbles: true });
+    const outside = new PointerEvent('pointerdown', { bubbles: true });
     document.dispatchEvent(outside);
     expect(handler).toHaveBeenCalledTimes(1);
 
@@ -27,7 +27,7 @@ describe('useClickOutside', () => {
     const ref = { current: div };
     renderHook(() => useClickOutside(ref, handler));
 
-    const inside = new MouseEvent('mousedown', { bubbles: true });
+    const inside = new PointerEvent('pointerdown', { bubbles: true });
     div.dispatchEvent(inside);
     expect(handler).not.toHaveBeenCalled();
 
@@ -39,7 +39,7 @@ describe('useClickOutside', () => {
     const ref = { current: null };
     renderHook(() => useClickOutside(ref, handler));
 
-    const event = new MouseEvent('mousedown', { bubbles: true });
+    const event = new PointerEvent('pointerdown', { bubbles: true });
     document.dispatchEvent(event);
     expect(handler).not.toHaveBeenCalled();
   });

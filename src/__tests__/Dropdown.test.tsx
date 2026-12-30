@@ -18,15 +18,15 @@ function renderDropdown(props: { isOpen: boolean; fill?: boolean; valued?: boole
 describe('Dropdown', () => {
   it('asks to shut when a click lands outside it while open, and does nothing while shut', () => {
     const open = renderDropdown({ isOpen: true });
-    fireEvent.mouseDown(screen.getByRole('button', { name: 'Elsewhere' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Elsewhere' }));
     expect(open.onToggle).toHaveBeenCalledTimes(1);
-    fireEvent.mouseDown(screen.getByRole('button', { name: 'Inside' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Inside' }));
     expect(open.onToggle).toHaveBeenCalledTimes(1);
   });
 
   it('does not ask to open when a click lands outside it while shut', () => {
     const { onToggle } = renderDropdown({ isOpen: false });
-    fireEvent.mouseDown(screen.getByRole('button', { name: 'Elsewhere' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Elsewhere' }));
     expect(onToggle).not.toHaveBeenCalled();
   });
 

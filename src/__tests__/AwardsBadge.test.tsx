@@ -173,11 +173,11 @@ describe('AwardsBadge', () => {
     expect(screen.queryByRole('group')).not.toBeInTheDocument();
 
     fireEvent.click(btn);
-    fireEvent.mouseDown(screen.getByText('elsewhere'));
+    fireEvent.pointerDown(screen.getByText('elsewhere'));
     expect(screen.queryByRole('group')).not.toBeInTheDocument();
 
     fireEvent.click(btn);
-    fireEvent.mouseDown(btn);
+    fireEvent.pointerDown(btn);
     expect(screen.getByRole('group')).toBeInTheDocument();
     fireEvent.scroll(window);
     expect(screen.queryByRole('group')).not.toBeInTheDocument();

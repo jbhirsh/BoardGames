@@ -37,9 +37,10 @@ describe('FilterSheet, exactly', () => {
     const { unmount } = sheet();
     expect(taps(add)).toBe(0);
     fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
-    expect(taps(add)).toBe(1);
+    // The sheet's own, and one each for its Sort and Time menus.
+    expect(taps(add)).toBe(3);
     expect(taps(remove)).toBe(0);
     unmount();
-    expect(taps(remove)).toBe(1);
+    expect(taps(remove)).toBe(3);
   });
 });

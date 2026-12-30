@@ -556,6 +556,27 @@ test('filters live in a sheet behind one button and survive a reload', async ({ 
   await expect(page).toHaveURL(/\/$/);
 });
 
+test('a tap on blank space in the filter sheet closes an open menu, without the mouse events iOS leaves out', async ({
+  page,
+}) => {
+  // iOS Safari sends none for a tap on blank space in a sheet, and never focuses a tapped button. This WebKit does
+  // both, so the events are stopped and the focus is dropped here.
+  await page.addInitScript(() =>
+    window.addEventListener('mousedown', (e) => e.stopImmediatePropagation(), { capture: true }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Filters/ }).tap();
+  const sheet = page.getByRole('dialog', { name: 'Filters' });
+  for (const menu of ['Sort', 'Time']) {
+    const pill = sheet.getByRole('button', { name: new RegExp(`^${menu}`) });
+    await pill.tap();
+    await expect(pill).toHaveAttribute('aria-expanded', 'true');
+    await pill.evaluate((el: HTMLElement) => el.blur());
+    await sheet.getByRole('heading', { name: 'Filters' }).tap();
+    await expect(pill).toHaveAttribute('aria-expanded', 'false');
+  }
+});
+
 // The sorting glide (#859), with motion on. It waits for the sheet to close, and nothing slides in as on a computer.
 test('a sort and a filter from the sheet glide once it closes, from down the list', async ({ page }) => {
   await watchGlides(page);
