@@ -102,7 +102,7 @@ describe('the log page', () => {
     expect(screen.getByRole('button', { name: /^Catan/ }).querySelector('svg')).not.toBeNull();
   });
 
-  it('leads to the play stats and the dusty shelf, but not from one game’s plays', async () => {
+  it('leads to the play stats and the dusty shelf, from one game’s plays too', async () => {
     stubPlays();
     const { unmount } = render(page());
     await screen.findByText('3 plays');
@@ -115,7 +115,8 @@ describe('the log page', () => {
     unmount();
     render(page('/plays?game=azul'));
     await screen.findByText('1 play');
-    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Play stats' })).toHaveAttribute('href', '/stats');
+    expect(screen.getByRole('link', { name: 'Dusty shelf' })).toHaveAttribute('href', '/shelf');
   });
 
   it('marks a play nobody won as lost', async () => {

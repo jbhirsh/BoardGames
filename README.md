@@ -53,8 +53,8 @@ A sortable list view is also available:
   coverage at 100%), and the TypeScript 7 native compiler makes checks quick.
 - **Tailwind CSS 4:** every style is a class from one set of design tokens. The light and dark
   themes stay consistent and linted.
-- **A service worker:** the app installs, opens offline, and keeps the rulebooks for offline
-  reading.
+- **A service worker:** the app installs, opens offline, and keeps rulebooks under 3 MB for
+  offline reading, once opened.
 - **GraphQL (GraphQL Yoga) on one Vercel Function:** one typed API for the rules assistant, votes,
   suggestions and the owner's session. The browser's documents are generated from the schema, so
   the two sides can't drift apart.

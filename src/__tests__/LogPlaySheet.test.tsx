@@ -86,11 +86,11 @@ describe('a new play', () => {
     expect(sheet('Log a play of Azul')).toBeInTheDocument();
     const save = screen.getByRole('button', { name: 'Save' });
     expect(save).toBeDisabled();
-    expect(screen.getByRole('status')).toHaveTextContent('Add who played to save the play');
+    expect(screen.queryByRole('status')).toBeNull();
     expect(row('Who played')).toHaveTextContent('None yet');
     name(['Jess', 'Sam']);
     expect(save).toBeDisabled();
-    expect(screen.getByRole('status')).toHaveTextContent('Pick who won to save the play');
+    expect(screen.queryByRole('status')).toBeNull();
     crown('Sam');
     expect(save).toBeEnabled();
     expect(screen.queryByRole('status')).toBeNull();
@@ -383,7 +383,7 @@ describe('a co-op game', () => {
     name(['Jess', 'Sam']);
     const save = screen.getByRole('button', { name: 'Save' });
     expect(save).toBeDisabled();
-    expect(screen.getByRole('status')).toHaveTextContent('Say whether you won to save the play');
+    expect(screen.queryByRole('status')).toBeNull();
     fireEvent.click(row('Who played'));
     expect(within(sheet('Who played')).queryByRole('checkbox')).toBeNull();
     done();

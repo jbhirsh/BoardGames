@@ -12,7 +12,6 @@ import {
   gamesPlayed,
   listNames,
   missing,
-  monthAfter,
   peopleInOrder,
   placeWords,
   plateWords,
@@ -295,33 +294,15 @@ describe('the first plays', () => {
 
   it('opens each view once the log is long enough', () => {
     const log = (n: number, first: string) => Array.from({ length: n }, () => play(first, 'azul', 'J', 'J'));
-    expect(unlocked([], TODAY)).toEqual({ mostPlayed: false, podium: false, dusty: false, dustyOn: null });
-    expect(unlocked(log(4, '2027-03-18'), TODAY)).toEqual({
-      mostPlayed: false,
-      podium: false,
-      dusty: false,
-      dustyOn: '2027-04-18',
-    });
-    expect(unlocked([...log(4, TODAY), ...log(1, '2027-03-17')], TODAY)).toEqual({
-      mostPlayed: true,
-      podium: false,
-      dusty: true,
-      dustyOn: TODAY,
-    });
-    expect(unlocked(log(9, TODAY), TODAY).podium).toBe(false);
-    expect(unlocked(log(10, TODAY), TODAY).podium).toBe(true);
+    expect(unlocked([])).toEqual({ mostPlayed: false, podium: false });
+    expect(unlocked(log(4, TODAY))).toEqual({ mostPlayed: false, podium: false });
+    expect(unlocked(log(5, TODAY))).toEqual({ mostPlayed: true, podium: false });
+    expect(unlocked(log(9, TODAY)).podium).toBe(false);
+    expect(unlocked(log(10, TODAY)).podium).toBe(true);
   });
 });
 
 describe('days', () => {
-  it('adds a month, going to the first of the one after when it is too short', () => {
-    expect(monthAfter('2026-12-20')).toBe('2027-01-20');
-    expect(monthAfter('2027-01-28')).toBe('2027-02-28');
-    expect(monthAfter('2027-01-31')).toBe('2027-03-01');
-    expect(monthAfter('2028-01-30')).toBe('2028-03-01');
-    expect(monthAfter('2027-03-31')).toBe('2027-05-01');
-  });
-
   it('counts in weeks for a year off the table, then as any other', () => {
     expect(weeksAgo('2027-01-02', TODAY)).toBe('15 weeks ago');
     expect(weeksAgo('2026-04-18', TODAY)).toBe('52 weeks ago');

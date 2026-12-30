@@ -174,26 +174,11 @@ export const tierHeight = (tallest: number): number =>
 export const MOST_PLAYED_AT = 5;
 export const PODIUM_AT = 10;
 
-/**
- * The day monthsBetween first counts a month since `day`: the same day of the next month.
- * When that month is too short, the first of the one after.
- */
-export function monthAfter(day: string): string {
-  const [year, month, date] = day.split('-').map(Number);
-  const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const next = date > last ? Date.UTC(year, month + 1, 1) : Date.UTC(year, month, date);
-  return new Date(next).toISOString().slice(0, 10);
-}
-
-/** What the log has enough plays for, and the day the dusty shelf opens (null before the first play). */
-export function unlocked(plays: readonly ShownPlay[], today: string) {
-  const first = plays.at(-1)?.playedOn;
-  const dustyOn = first === undefined ? null : monthAfter(first);
+/** What the log has enough plays for. The dusty shelf is always open. */
+export function unlocked(plays: readonly ShownPlay[]) {
   return {
     mostPlayed: plays.length >= MOST_PLAYED_AT,
     podium: plays.length >= PODIUM_AT,
-    dusty: dustyOn !== null && dustyOn <= today,
-    dustyOn,
   };
 }
 

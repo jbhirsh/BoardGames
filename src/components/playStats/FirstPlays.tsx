@@ -1,9 +1,8 @@
 import type { Game } from '../../data/types';
 import { playDay, type ShownPlay } from '../../utils/playLog';
 import { playGameOf } from '../../utils/playGames';
-import { nameKey } from '../../utils/playerNames';
 import { firstPlaysWords, resultWords } from '../../utils/playStats';
-import { ArtGlow, BoxArt, Meeple, panelClass } from './statsParts';
+import { ArtGlow, BoxArt, panelClass } from './statsParts';
 import LogPlayButton from './LogPlayButton';
 
 // How the first boxes lean on each other, up to four.
@@ -13,13 +12,11 @@ const LEANS = ['-rotate-9', 'translate-y-0.75 rotate-4', 'translate-y-0.75 -rota
 export default function FirstPlays({
   plays,
   collection,
-  people,
   today,
   onLog,
 }: {
   plays: readonly ShownPlay[];
   collection: readonly Game[];
-  people: readonly string[];
   today: string;
   onLog: () => void;
 }) {
@@ -64,14 +61,6 @@ export default function FirstPlays({
                   <p className="text-[16px] leading-[1.3] font-semibold text-dark">{game.name}</p>
                   <p className="text-[14px] wrap-break-word text-text2">{resultWords(play, game.coop === true)}</p>
                 </div>
-                <span className="flex flex-none pl-2.75" aria-hidden="true">
-                  {play.players
-                    .filter((p) => p.won)
-                    .slice(0, 4)
-                    .map((p, i) => (
-                      <Meeple key={i} index={people.indexOf(nameKey(p.name))} className="-ml-2.75 size-6" />
-                    ))}
-                </span>
                 <span className="min-w-11 flex-none text-right text-[12px] text-text3">
                   {playDay(play.playedOn, today)}
                 </span>

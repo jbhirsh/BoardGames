@@ -52,7 +52,7 @@ export default function PlayStatsPage() {
   if (!admin) return <NotFoundPage />;
 
   const people = peopleInOrder(plays);
-  const open = unlocked(plays, today);
+  const open = unlocked(plays);
   const counted = open.mostPlayed ? playsIn(plays, range, today) : plays;
   const games = gamesPlayed(counted, known);
   const first = plays.at(-1)?.playedOn;
@@ -86,9 +86,7 @@ export default function PlayStatsPage() {
             </div>
           )}
           <div className="grid gap-4 *:min-w-0 sm:grid-cols-2 sm:items-start">
-            {!open.mostPlayed && (
-              <FirstPlays plays={plays} collection={known} people={people} today={today} onLog={log} />
-            )}
+            {!open.mostPlayed && <FirstPlays plays={plays} collection={known} today={today} onLog={log} />}
             {open.mostPlayed && counted.length === 0 && (
               <section aria-label="No plays" className={`${panelClass} p-4.5 text-center`}>
                 <p className="text-[16px] font-semibold text-dark">
@@ -103,8 +101,10 @@ export default function PlayStatsPage() {
             )}
             {open.podium && <Podium key={`podium-${range}`} games={games} people={people} />}
             {open.mostPlayed && counted.length > 0 && <WonTogether games={games} people={people} />}
-            {open.dusty && <MissingTable games={missing(shelfGames(collection, plays, today), today)} today={today} />}
-            <StillInTheBox plays={plays.length} people={people.length} open={open} today={today} />
+            {plays.length > 0 && (
+              <MissingTable games={missing(shelfGames(collection, plays, today), today)} today={today} />
+            )}
+            <StillInTheBox plays={plays.length} people={people.length} open={open} />
           </div>
         </>
       )}

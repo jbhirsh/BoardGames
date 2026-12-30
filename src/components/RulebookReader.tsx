@@ -2,12 +2,11 @@ import { Component, lazy, Suspense, type ReactNode } from 'react';
 import type { useRulebookFile } from '../hooks/useRulebookFile';
 import type { Rulebook } from '../utils/rulebooks';
 import { formatSize } from '../utils/fileSize';
-import { waitsForSave } from '../pdfjs/saved';
+import { SAVE_ON_OPEN_BELOW, waitsForSave } from '../pdfjs/saved';
 import { CANT_SHOW } from './cantShow';
 import Notice from './Notice';
-import SaveOffline from './SaveOffline';
 import { DownloadIcon, OpenIcon } from './RulebookIcons';
-import { fewerWordsClass, pdfNoteClass, tapTargetClass, toolButtonClass } from './sharedClasses';
+import { pdfNoteClass, tapTargetClass, toolButtonClass } from './sharedClasses';
 
 // The page draws the rulebook itself, searchable: phones can't show embedded PDFs (Android Chrome
 // nothing, iOS Safari page one). Desktop viewers can't reliably jump or mark cited pages. pdf.js is
@@ -19,21 +18,16 @@ const PdfReader = lazy(loadReader);
 loadReader().catch(() => {});
 
 // Shown for an unshowable rulebook (CANT_SHOW; links above still work), or an unsaved one offline
-// (links gone). Opening with signal saves it, except large ones or data saver, which need Save for
-// offline.
+// (links gone). Opening with signal saves it, except large ones or data saver (waitsForSave).
+const whyNotSaved = (bytes: number | null) => {
+  if ((bytes ?? 0) >= SAVE_ON_OPEN_BELOW) return 'This rulebook is too big to keep offline, so it needs signal.';
+  if (waitsForSave(bytes)) return 'Data saver stops this rulebook being saved, so it needs signal.';
+  return 'Not saved on this device yet. Open it once with signal.';
+};
+
 const notSaved = (bytes: number | null) => (
-  <div className={`pb-6 ${fewerWordsClass}`}>
-    <Notice tone="info">
-      {waitsForSave(bytes) ? (
-        // Named as its button reads: "Save offline" on a phone.
-        <>
-          Not saved on this device yet. Tap Save <span className="rules-wide">for </span>offline next time you have
-          signal.
-        </>
-      ) : (
-        'Not saved on this device yet. Open it once with signal.'
-      )}
-    </Notice>
+  <div className="pb-6">
+    <Notice tone="info">{whyNotSaved(bytes)}</Notice>
   </div>
 );
 
@@ -60,7 +54,7 @@ class ReaderBoundary extends Component<
 /** The open rulebook: its file controls, the reader, and what shows when it can't. */
 export default function RulebookReader({
   book,
-  file: { failure, attempt, offline, readerFails },
+  file: { failure, attempt, readerFails },
   place,
   citedAt,
   jumpKey,
@@ -87,26 +81,12 @@ export default function RulebookReader({
 
   // File controls: in the reader's toolbar once up, else their own row while loading or failed.
   const fileLinks = unreachable ? undefined : (
-    <span className={`flex items-center gap-3 ${fewerWordsClass}`}>
-      {offline.state !== null && (
-        <SaveOffline
-          pdf={book.pdf}
-          state={offline.state}
-          hidden={offline.hidden}
-          sized={size !== null}
-          onSave={offline.save}
-        />
-      )}
+    <span className="flex items-center gap-3">
       <a href={book.pdf} download className={`${toolButtonClass} ${tapTargetClass}`}>
         <DownloadIcon />
         <span className="sr-only">
           Download PDF
-          {size !== null && (
-            <>
-              {' '}
-              <span id="rules-download-size">{formatSize(size)}</span>
-            </>
-          )}
+          {size !== null && <> {formatSize(size)}</>}
         </span>
       </a>
       <a href={book.pdf} target="_blank" rel="noopener noreferrer" className={`${toolButtonClass} ${tapTargetClass}`}>
@@ -119,8 +99,8 @@ export default function RulebookReader({
 
   return (
     <>
-      {/* Toolbar file controls: download (with size, so no surprise big downloads), open, Save
-          for offline or its state. Omitted for an unreachable rulebook, where all would be dead. */}
+      {/* Toolbar file controls: download (with size, so no surprise big downloads) and open.
+          Omitted for an unreachable rulebook, where both would be dead. */}
       {!unreachable && (
         // Reader pages draw only near the screen, so printing would give empty boxes; this prints
         // instead.

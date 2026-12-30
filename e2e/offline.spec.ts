@@ -112,9 +112,6 @@ async function goOnline(context: BrowserContext) {
   await context.setOffline(false);
 }
 
-/** The rules page's status for a rulebook saved on this device (not the live region's "…device."). */
-const savedStatus = (page: Page) => page.getByText('Saved on this device', { exact: true });
-
 /** Whether the service worker has a rulebook saved. */
 const inCache = (page: Page, pdf: string) =>
   page.evaluate(async (path) => (await caches.match(path)) !== undefined, pdf);
@@ -124,12 +121,6 @@ async function saved(page: Page, pdf: string) {
   await expect.poll(() => inCache(page, pdf), { timeout: 15_000 }).toBe(true);
 }
 
-/** Saves the rulebook with Save for offline, needed for 3 MB or more. */
-async function saveForOffline(page: Page) {
-  await page.getByRole('button', { name: 'Save for offline' }).click();
-  await expect(savedStatus(page)).toBeVisible({ timeout: 15_000 });
-}
-
 /** Waits until the reader's files are saved (the JPEG 2000 decoder stands for them). */
 async function readerSaved(page: Page) {
   await expect
@@ -137,17 +128,6 @@ async function readerSaved(page: Page) {
       timeout: 15_000,
     })
     .toBe(true);
-}
-
-/** Runs in the service worker first: its cache refuses rulebooks with a full device's quota error. */
-function FULL_FOR_RULEBOOKS() {
-  const put = Cache.prototype.put;
-  Cache.prototype.put = function (request, response) {
-    const url = request instanceof Request ? request.url : String(request);
-    return /\/rules\/[^/]+\.pdf$/.test(new URL(url, location.href).pathname)
-      ? Promise.reject(new DOMException('No room', 'QuotaExceededError'))
-      : put.call(this, request, response);
-  };
 }
 
 /** A hash of a rulebook page's drawing, once it is drawn (its text is laid over it after). */
@@ -165,23 +145,15 @@ async function drawing(group: Locator): Promise<string> {
 }
 
 /**
- * Opens a rulebook online (saving if `tap`), scrolls to page `n` offline, then online. An
+ * Opens a rulebook online, scrolls to page `n` offline, then online. An
  * unfetched image decoder would leave images missing offline.
  */
-async function offlineAndOnline(
-  page: Page,
-  context: BrowserContext,
-  slug: string,
-  name: string,
-  n: number,
-  tap = false,
-) {
+async function offlineAndOnline(page: Page, context: BrowserContext, slug: string, name: string, n: number) {
   await page.goto('/');
   await controlled(page);
   await page.goto(`/rules/${slug}`);
   const reader = page.getByRole('region', { name: `${name} rules` });
   await expect(reader.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();
-  if (tap) await saveForOffline(page);
   await saved(page, `/rules/${slug}.pdf`);
   await readerSaved(page);
 
@@ -324,45 +296,29 @@ test("the wishlist's box art, seen once online, shows on its cards with no netwo
   }
 });
 
-test('a large rulebook saved with Save for offline draws offline, its JPEG 2000 pages included', async ({
-  page,
-  context,
-}) => {
-  // Catan's p. 5 is drawn over a JPEG 2000 image; at 3.7 MB, opening it
-  // doesn't save it.
-  const { offline, online } = await offlineAndOnline(page, context, 'catan', 'Catan', 5, true);
-  expect(offline).toBe(online);
-});
-
 test('a saved rulebook draws offline a page with images never opened online', async ({ page, context }) => {
   // Azul's only JPEG 2000 image is on p. 6, undrawn at p. 1: saving brings its decoder.
   const { offline, online } = await offlineAndOnline(page, context, 'azul', 'Azul', 6);
   expect(offline).toBe(online);
 });
 
-test('a small rulebook saves itself on its first open, says so, and reads offline', async ({ page, context }) => {
+test('a small rulebook saves itself on its first open, and reads offline', async ({ page, context }) => {
   await page.goto('/');
   await controlled(page);
   // Azul's rulebook is 1.5 MB, under the 3 MB a first open saves.
   await page.goto('/rules/azul');
   const reader = page.getByRole('region', { name: 'Azul rules' });
   await expect(reader.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();
-  const savedHere = savedStatus(page);
-  await expect(savedHere).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Save for offline' })).toHaveCount(0);
+  await saved(page, '/rules/azul.pdf');
   await readerSaved(page);
 
   await goOffline(context);
   await page.reload();
   await expect(reader.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();
-  await expect(savedHere).toBeVisible();
   await expect(page.getByText(/Not saved on this device/)).toHaveCount(0);
 });
 
-test("a large rulebook isn't saved by opening it, and offline says to tap Save for offline next time", async ({
-  page,
-  context,
-}) => {
+test("a large rulebook isn't saved, and offline says it needs signal", async ({ page, context }) => {
   await page.goto('/');
   await controlled(page);
   // Ticket to Ride's rulebook is 3.6 MB.
@@ -370,89 +326,14 @@ test("a large rulebook isn't saved by opening it, and offline says to tap Save f
   await expect(
     page.getByRole('region', { name: 'Ticket to Ride rules' }).getByRole('button', { name: 'Search the rulebook' }),
   ).toBeEnabled();
-  // Described by the Download link's size, the third item in its row.
-  const save = page.getByRole('button', { name: 'Save for offline' });
-  await expect(save).toHaveAccessibleDescription('3.6 MB');
+  await expect(page.getByRole('link', { name: 'Download PDF' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Save/ })).toHaveCount(0);
   expect(await inCache(page, '/rules/ticket-to-ride.pdf')).toBe(false);
-  const download = page.getByRole('link', { name: 'Download PDF' });
-  const open = page.getByRole('link', { name: 'Open PDF' });
-  // The save button sits left of Download and Open; on a phone its name is the shorter "Save offline".
-  const widths = [
-    [1280, 'Save for offline'],
-    [414, 'Save offline'],
-    [375, 'Save offline'],
-    [320, 'Save offline'],
-  ] as const;
-  for (const [width, name] of widths) {
-    await page.setViewportSize({ width, height: 812 });
-    const item = page.getByRole('button', { name, exact: true });
-    await expect(item).toBeVisible();
-    await expect(download).toBeVisible();
-    await expect(open).toBeVisible();
-    // The toolbar reflows after the resize, so read the boxes until they settle (once 18px apart at 375px).
-    await expect
-      .poll(
-        async () => {
-          const [d, o, s] = await Promise.all([download.boundingBox(), open.boundingBox(), item.boundingBox()]);
-          return {
-            sameRow: o!.y === d!.y,
-            openRightOfDownload: o!.x > d!.x,
-            saveLeftOfDownload: s!.x < d!.x,
-            openOnScreen: o!.x + o!.width <= width,
-          };
-        },
-        { message: `at ${width}px` },
-      )
-      .toEqual({ sameRow: true, openRightOfDownload: true, saveLeftOfDownload: true, openOnScreen: true });
-  }
 
   await goOffline(context);
   await page.reload();
-  // The notice names the button as it reads: "Save offline" on a phone.
-  const notice = page.getByText(/^Not saved on this device yet\. Tap Save/);
-  await expect(notice).toBeVisible();
-  await expect(notice).toHaveText('Not saved on this device yet. Tap Save offline next time you have signal.', {
-    useInnerText: true,
-  });
-  await page.setViewportSize({ width: 1280, height: 812 });
-  await expect(notice).toHaveText('Not saved on this device yet. Tap Save for offline next time you have signal.', {
-    useInnerText: true,
-  });
-  await expect(page.getByRole('button', { name: /^Save (for )?offline/ })).toHaveCount(0);
+  await expect(page.getByText('This rulebook is too big to keep offline, so it needs signal.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Download PDF' })).toHaveCount(0);
-});
-
-test('a large rulebook saved with Save for offline reads offline, and says it is saved', async ({ page, context }) => {
-  await page.goto('/');
-  await controlled(page);
-  await page.goto('/rules/ticket-to-ride');
-  const reader = page.getByRole('region', { name: 'Ticket to Ride rules' });
-  await expect(reader.getByRole('button', { name: 'Search the rulebook' })).toBeEnabled();
-  await saveForOffline(page);
-  await readerSaved(page);
-
-  await goOffline(context);
-  await page.reload();
-  await expect(savedStatus(page)).toBeVisible();
-  await reader.getByRole('button', { name: 'Search the rulebook' }).click();
-  await reader.getByRole('searchbox', { name: 'Search the rulebook' }).fill('destination tickets');
-  await reader.getByRole('button', { name: 'Search', exact: true }).click();
-  await expect(reader.getByRole('status')).toHaveText(/^1 of \d+ · page \d+$/);
-});
-
-test('a rulebook the device has no room for says so, with nothing to try again', async ({ page, context }) => {
-  // Make the worker's cache refuse a rulebook, as a full device does.
-  await workerWith(context, `(${FULL_FOR_RULEBOOKS})();`);
-  await page.goto('/');
-  await controlled(page);
-  await page.goto('/rules/ticket-to-ride');
-  await expect(
-    page.getByRole('region', { name: 'Ticket to Ride rules' }).getByRole('button', { name: 'Search the rulebook' }),
-  ).toBeEnabled();
-  await page.getByRole('button', { name: 'Save for offline' }).click();
-  await expect(page.getByText('Not enough space on this device', { exact: true })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole('button', { name: /Try again/ })).toHaveCount(0);
-  expect(await inCache(page, '/rules/ticket-to-ride.pdf')).toBe(false);
 });
 
 test("a reload that cuts off a cache read isn't an uncaught error", async ({ page }) => {
@@ -494,14 +375,13 @@ test('offline on a rules page, the chat says the assistant needs a connection an
 }) => {
   await page.goto('/');
   await controlled(page);
-  await saveTable(page, 'catan', 4);
-  await page.goto('/rules/catan');
+  await saveTable(page, 'azul', 4);
+  await page.goto('/rules/azul');
   // Saved first, so it works offline, as the chat says.
   await expect(
-    page.getByRole('region', { name: 'Catan rules' }).getByRole('button', { name: 'Search the rulebook' }),
+    page.getByRole('region', { name: 'Azul rules' }).getByRole('button', { name: 'Search the rulebook' }),
   ).toBeEnabled();
-  await saveForOffline(page);
-  await saved(page, '/rules/catan.pdf');
+  await saved(page, '/rules/azul.pdf');
   await page.getByRole('button', { name: 'Ask AI' }).click();
   const send = page.getByRole('button', { name: 'Send' });
   const starter = page.getByRole('group', { name: 'Try asking' }).getByRole('button').first();
