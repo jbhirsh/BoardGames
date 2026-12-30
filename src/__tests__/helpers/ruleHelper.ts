@@ -16,3 +16,8 @@ export function openSetup() {
 export function openGameEnd() {
   open('Game end');
 }
+
+/** Opens the Rule Helper if closed, then How to play. */
+export function openHowToPlay() {
+  open('How to play');
+}

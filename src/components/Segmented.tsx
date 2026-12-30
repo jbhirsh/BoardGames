@@ -25,6 +25,7 @@ export default function Segmented<K extends string>({
   onChange,
   label,
   fill = false,
+  tight = false,
   radio = false,
   lintOk,
 }: {
@@ -35,6 +36,8 @@ export default function Segmented<K extends string>({
   /** Names the group. */
   label: string;
   fill?: boolean;
+  /** Less room round each label, so four fit a phone, the track's edges where they were. */
+  tight?: boolean;
   /** A choice that is exactly one of several (radio roles) rather than a set of toggles. */
   radio?: boolean;
   /** The layout lint's approved exception, as its `data-lint-ok` mark. */
@@ -60,7 +63,7 @@ export default function Segmented<K extends string>({
       role={radio ? 'radiogroup' : 'group'}
       aria-label={label}
       data-lint-ok={lintOk}
-      className={`gap-1 rounded-control border border-border bg-bg2 p-0.5 ${fill ? 'grid' : 'flex w-max'}`}
+      className={`gap-1 rounded-control border border-border bg-bg2 ${tight ? 'px-px py-0.5' : 'p-0.5'} ${fill ? 'grid' : 'flex w-max'}`}
       style={fill ? { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` } : undefined}
     >
       {items.map((it) => {
@@ -79,7 +82,7 @@ export default function Segmented<K extends string>({
             tabIndex={radio ? (it === tabStop ? 0 : -1) : undefined}
             onKeyDown={radio ? (e) => onKeyDown(e, it.key) : undefined}
             onClick={() => onChange(it.key)}
-            className={`relative grid h-7 min-w-8 cursor-pointer place-items-center rounded-md px-2.5 text-[12px] font-semibold [transition:background_0.15s,color_0.15s] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-40 ${tapTargetClass} ${on ? 'active bg-surface text-dark shadow-(--shadow-sm)' : 'text-text3 can-hover:hover:text-text'}`}
+            className={`relative grid h-7 min-w-8 cursor-pointer place-items-center rounded-md ${tight ? 'px-1 whitespace-nowrap' : 'px-2.5'} text-[12px] font-semibold [transition:background_0.15s,color_0.15s] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:cursor-default disabled:opacity-40 ${tapTargetClass} ${on ? 'active bg-surface text-dark shadow-(--shadow-sm)' : 'text-text3 can-hover:hover:text-text'}`}
           >
             {it.label}
           </button>

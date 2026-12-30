@@ -38,8 +38,21 @@ function Candle({ x, y, size, flame }: { x: number; y: number; size: number; fla
   );
 }
 
-/** The night sky behind the castle: stars, the moon, the far hills and the floating candles. */
-export default function CastleSky() {
+/** Candles for the added sky: across, how far up it (0 to 1) and size. */
+const HIGH_CANDLES = [
+  [62, 0.3, 1],
+  [128, 0.55, 0.8],
+  [208, 0.22, 1.05],
+  [262, 0.42, 0.8],
+  [36, 0.72, 0.75],
+  [176, 0.8, 0.85],
+] as const;
+
+/**
+ * The night sky behind the castle: stars, the moon, the far hills and the floating candles. `more` is sky added above
+ * the drawing, with stars and candles of its own and the moon risen into it.
+ */
+export default function CastleSky({ more = 0 }: { more?: number }) {
   const STAR_TINTS = ['fill-castle-white', 'fill-castle-star-blue', 'fill-castle-star-warm'];
   // How long each pace of twinkle takes, and how far into it it starts.
   const TWINKLES = [
@@ -51,7 +64,22 @@ export default function CastleSky() {
   ];
   return (
     <g>
-      <rect width="370" height="384" fill="url(#castle-night)" />
+      <rect y={-more} width="370" height={384 + more} fill="url(#castle-night)" />
+      {/* The drawing's stars again, mirrored, spread over the added sky. */}
+      {more > 0 &&
+        STARS.map(([x, y, r, tint, opacity, twinkle]) => (
+          <circle
+            key={`more ${x} ${y}`}
+            className={`${STAR_TINTS[tint]} ${twinkle < 0 ? '' : 'animate-castle-twinkle'}`}
+            style={TWINKLES[twinkle]}
+            cx={370 - x}
+            cy={(-y / 270) * more}
+            r={r}
+            opacity={opacity}
+          />
+        ))}
+      {more > 40 &&
+        HIGH_CANDLES.map(([x, up, size], i) => <Candle key={`more ${x}`} x={x} y={-more * up} size={size} flame={i} />)}
       {STARS.map(([x, y, r, tint, opacity, twinkle]) => (
         <circle
           key={`${x} ${y}`}
@@ -69,10 +97,12 @@ export default function CastleSky() {
           <circle className="fill-castle-white" cx={x} cy={y} r="1.1" />
         </g>
       ))}
-      <circle cx="314" cy="52" r="56" fill="url(#castle-moonlight)" />
-      <circle className="fill-castle-moon" cx="314" cy="52" r="27" />
-      <circle className="fill-castle-crater" cx="305" cy="44" r="5" />
-      <circle className="fill-castle-crater" cx="322" cy="63" r="3.5" />
+      <g transform={`translate(0 ${-more * 0.75})`}>
+        <circle cx="314" cy="52" r="56" fill="url(#castle-moonlight)" />
+        <circle className="fill-castle-moon" cx="314" cy="52" r="27" />
+        <circle className="fill-castle-crater" cx="305" cy="44" r="5" />
+        <circle className="fill-castle-crater" cx="322" cy="63" r="3.5" />
+      </g>
       <path className="fill-castle-hill" d="M0 270l34-46 28 28 42-46 46 56 78-30 56-32 46 50 40-28v108H0Z" />
       {CANDLES.map(([x, y, size], i) => (
         <Candle key={`${x} ${y}`} x={x} y={y} size={size} flame={i} />

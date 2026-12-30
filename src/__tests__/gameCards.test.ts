@@ -12,6 +12,7 @@ import {
   ruleLinesOf,
   seatsOfGame,
   howtoLinesOf,
+  hasTopics,
   seatsOf,
   teamRulesOf,
   setupCardOf,
@@ -330,6 +331,21 @@ describe('the How to play card', () => {
     const read = (lines: unknown[]) => readCard('howto', JSON.stringify({ lines }));
     expect(read([line('a', { phase: 'Upkeep' })])).not.toBeNull();
     expect(read([line('a', { phase: 'P'.repeat(41) })])).toBeNull();
+  });
+
+  it('keeps a Don’t forget line’s topic', () => {
+    const lines = howtoLinesOf({ lines: [line('a', { section: 'forget', phase: 'Combat' })] }, null);
+    expect(lines.map((l) => l.phase)).toEqual(['Combat']);
+  });
+
+  it('shows Don’t forget by topic from six lines, each with one, whatever the count picked', () => {
+    const forget = (n: number, phase: string | null = 'Combat') =>
+      Array.from({ length: n }, (_, i) => line(`f${i}`, { section: 'forget', phase, counts: [i % 2 === 0 ? 2 : 4] }));
+    expect(hasTopics({ lines: forget(6) })).toBe(true);
+    expect(hasTopics({ lines: forget(5) })).toBe(false);
+    expect(hasTopics({ lines: [...forget(6), line('x', { section: 'forget' })] })).toBe(false);
+    expect(hasTopics({ lines: [...forget(6), line('x', { phase: null })] })).toBe(true);
+    expect(hasTopics({ lines: [] })).toBe(false);
   });
 
   it('at a count, keeps the lines for it and draws their numbers blue', () => {

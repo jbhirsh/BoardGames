@@ -1,10 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { axe } from 'vitest-axe';
 import * as matchers from 'vitest-axe/matchers';
-import { MemoryRouter, Route, Routes, useLocation, type Location } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import CampaignLink from '../components/CampaignLink';
-import HogwartsCampaignPage from '../components/HogwartsCampaignPage';
+import HogwartsCampaign from '../components/HogwartsCampaign';
 import { GAME_WINDOWS } from '../data/castleDrawing';
 import type { PlayLog } from '../context/playLogValue';
 import type { ShownPlay } from '../utils/playLog';
@@ -29,7 +28,8 @@ const RULES = shares(
   8,
 );
 
-// The owner's Hogwarts Battle campaign: its record and castle, and the sheet that logs an attempt.
+// The owner's Hogwarts Battle campaign, as the Campaign tab draws it. It has the record, the castle and the sheet that
+// logs an attempt.
 
 const attempt = (
   i: number,
@@ -80,8 +80,15 @@ afterEach(() => {
   delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
 });
 
-const page = (options: Omit<Parameters<typeof ownerPage>[1], 'log'> = {}) =>
-  ownerPage(<HogwartsCampaignPage />, { log, ...options });
+const GAME = SHELF.find((g) => g.slug === 'hogwarts-battle')!;
+/** The tab as the rules page holds it: the queued attempts outlive the campaign's own mounting. */
+function Tab({ shown }: { shown: boolean }) {
+  const [queued, setQueued] = useState<readonly string[]>([]);
+  return shown ? (
+    <HogwartsCampaign game={GAME} queued={queued} onQueued={(id) => setQueued((was) => [...was, id])} />
+  ) : null;
+}
+const page = (shown = true) => ownerPage(<Tab shown={shown} />, { log });
 
 /** The campaign has never been started over. */
 const never = { CampaignStart: () => ({ campaignStart: null }) };
@@ -166,35 +173,25 @@ const tapWindow = (n: number, dx = 0, dy = 0) => {
 const windows = () => [...map().querySelectorAll<SVGGElement>('[data-window]')];
 const rows = () => [...map().querySelectorAll<HTMLElement>('li[data-chapter]')];
 
-describe('the campaign page', () => {
-  const waiting = () => {
-    expect(only('status')).toHaveTextContent('Loading…');
-    expect(screen.queryByRole('button')).toBeNull();
-  };
+describe('the campaign', () => {
   // First in the file: a first draw runs far slower, and this test asks little of it.
-  it('shows its header in grey while the session, the games or the plays are asked', async () => {
+  it('holds its place while the plays are asked', async () => {
     let answer: (v: unknown) => void = () => {};
     stubGraphql({ ...never, Plays: () => new Promise((r) => (answer = r)) });
-    const { rerender } = render(page({ admin: false, loaded: false }));
-    waiting();
-    rerender(page());
-    waiting();
+    render(page());
+    expect(only('status')).toHaveTextContent('Loading…');
+    expect(screen.queryByRole('button')).toBeNull();
     await act(async () => answer({ plays: PLAYS }));
     expect(map()).toBeInTheDocument();
-    rerender(page({ games: { collection: [], comingSoon: [], collectionStatus: 'loading' } }));
-    waiting();
+    expect(screen.queryByText('Loading…')).toBeNull();
   });
 
   it('shows the record and how each game stands', async () => {
-    const { container } = await show();
+    await show();
     // A box played, and still no section of its own.
     expect(screen.queryByText('Monster Box of Monsters')).toBeNull();
-    expect(document.title).toBe('Our Hogwarts Battle Campaign · The Game Room');
-    expect(document.querySelector('h1')).toHaveTextContent(/^Our Hogwarts Battle Campaign$/);
-    expect(container.querySelector('header img')).toHaveAttribute(
-      'src',
-      SHELF.find((g) => g.slug === 'hogwarts-battle')!.img,
-    );
+    // A tab of the rules page: no title or header of its own.
+    expect(document.querySelector('h1')).toBeNull();
     expect(region('Campaign record')).toHaveTextContent('2 of 7 games won2 wins3 losses');
     expect(dialog()).toBeNull();
     expect(
@@ -570,20 +567,7 @@ describe('starting a new campaign', () => {
   });
 });
 
-describe('who sees the campaign, and what it waits for', () => {
-  it('is not found for anyone but the owner, who asks for nothing', () => {
-    const spy = stubGraphql({ ...never, Plays: () => ({ plays: PLAYS }) });
-    render(page({ admin: false }));
-    expect(screen.getByRole('heading', { name: 'This box is empty' })).toBeInTheDocument();
-    expect(operations(spy)).toEqual([]);
-  });
-
-  it('is not found once the game has left the collection', async () => {
-    stubGraphql({ ...never, Plays: () => ({ plays: [] }) });
-    render(page({ games: { collection: [], comingSoon: [] } }));
-    expect(await screen.findByRole('heading', { name: 'This box is empty' })).toBeInTheDocument();
-  });
-
+describe('what the campaign waits for', () => {
   it('says when the plays don’t load, still logs an attempt at any game, and tries again', async () => {
     let fail = true;
     stubGraphql({ ...never, Plays: () => (fail ? gqlError('The log is resting') : { plays: PLAYS }) });
@@ -598,30 +582,13 @@ describe('who sees the campaign, and what it waits for', () => {
     addTwo(sheet);
     fireEvent.click(saveButton());
     expect(screen.getByText('Game 5 won.')).toBeInTheDocument();
-    expect(scrolled).not.toHaveBeenCalled();
+    expect(scrolled.mock.calls).toEqual([[undefined, { block: 'start' }]]);
     fireEvent.click((openSheet(), buttonIn(dialog()!, 'Close Log an attempt')));
     expect(dialog()).toBeNull();
     fail = false;
     fireEvent.click(buttonIn(document, 'Try again'));
     expect(await findMap()).toBeInTheDocument();
     expect(document.querySelector('[role="alert"]')).toBeNull();
-  });
-
-  it('works without the collection, bar the house rules, and offers to load it again', async () => {
-    const reload = vi.fn();
-    stubGraphql({ ...never, Plays: () => ({ plays: PLAYS }) });
-    render(page({ games: { collection: [], comingSoon: [], collectionStatus: 'failed', reload } }));
-    expect(await findAlert()).toHaveTextContent("The collection didn't load");
-    fireEvent.click(buttonIn(document, 'Try again'));
-    expect(reload).toHaveBeenCalledOnce();
-    expect(map()).toBeInTheDocument();
-    const sheet = openSheet();
-    expect(sheet.queryByText('House rules')).toBeNull();
-    fireEvent.click(radio('Won'));
-    expect(saveButton()).toBeEnabled();
-    // Two to four still, as the box says.
-    for (const i of [1, 2]) rename(sheet, i, '');
-    expect(saveButton()).toHaveTextContent('Name at least 2 players');
   });
 });
 
@@ -672,7 +639,8 @@ describe('logging an attempt', () => {
     expect(stop(3)).toHaveAttribute('aria-expanded', 'true');
     expect(stop(3).querySelector('.animate-seal-stamp')).not.toBeNull();
     expect(map().querySelectorAll('.animate-seal-stamp')).toHaveLength(2);
-    expect(scrolled.mock.calls).toEqual([['game-3', { block: 'center' }]]);
+    // The result comes into view, the castle under it.
+    expect(scrolled.mock.calls).toEqual([[undefined, { block: 'start' }]]);
     expect(JSON.parse(localStorage.getItem('gameroom:player-names')!)).toEqual(['Ana', 'Ben', 'Cy']);
     // The next sheet clears what was said.
     openSheet();
@@ -695,12 +663,16 @@ describe('logging an attempt', () => {
   it('says when the log never took the attempt', async () => {
     // Every play reads as refused, but only one this visit saved is said so.
     log.status = () => 'refused';
-    await show();
+    const { rerender } = await show();
     expect(screen.queryByText(/wasn't saved/)).toBeNull();
     openSheet();
     fireEvent.click(radio('Lost'));
     fireEvent.click(saveButton());
     expect(only('alert')).toHaveTextContent("A play wasn't saved: the log can't take it");
+    // Still said after another tab and back.
+    await act(async () => rerender(page(false)));
+    await act(async () => rerender(page()));
+    expect(await findAlert()).toHaveTextContent("A play wasn't saved: the log can't take it");
   });
 
   it('saves a loss with a Monster Box added, and its own rule, on an earlier day', async () => {
@@ -728,7 +700,8 @@ describe('logging an attempt', () => {
     expect(screen.getByText('Game 3 lost. The path will wait for you.')).toHaveClass('bg-bg2');
     expect(map().querySelector('.animate-seal-stamp')).toBeNull();
     expect(stop(3)).toHaveAttribute('aria-expanded', 'true');
-    expect(scrolled.mock.calls).toEqual([['game-3', { block: 'center' }]]);
+    // The result comes into view, the castle under it.
+    expect(scrolled.mock.calls).toEqual([[undefined, { block: 'start' }]]);
   });
 
   it('keeps the Monster Box added last time', async () => {
@@ -794,37 +767,5 @@ describe('logging an attempt', () => {
     fireEvent.click(saveButton());
     expect(logged().players.map((p) => p.name)).toEqual(['Fay', 'Gus']);
     expect(JSON.parse(localStorage.getItem('gameroom:player-names')!)).toEqual(['Fay', 'Gus']);
-  });
-});
-
-describe('the way in from the rules page', () => {
-  function Arrived() {
-    const { state }: Location<unknown> = useLocation();
-    return <h1>{JSON.stringify(state)}</h1>;
-  }
-  const link = () =>
-    render(
-      <MemoryRouter initialEntries={['/rules/hogwarts-battle/game-4']}>
-        <Routes>
-          <Route path="/rules/*" element={<CampaignLink from="/rules/hogwarts-battle/game-4" />} />
-          <Route path="/campaign/hogwarts-battle" element={<Arrived />} />
-        </Routes>
-      </MemoryRouter>,
-    );
-
-  it('is a link for the owner, which remembers the page to go back to', async () => {
-    localStorage.setItem('gameroom:owner', '1');
-    stubGraphql({ Session: () => ({ session: { admin: true } }) });
-    link();
-    fireEvent.click(await screen.findByRole('link', { name: 'Our Hogwarts Battle Campaign' }));
-    expect(screen.getByRole('heading')).toHaveTextContent('{"backTo":"/rules/hogwarts-battle/game-4"}');
-  });
-
-  it('is nothing for a visitor, who asks for no session', async () => {
-    const spy = stubGraphql({ Session: () => ({ session: { admin: true } }) });
-    link();
-    await act(async () => {});
-    expect(screen.queryByRole('link')).toBeNull();
-    expect(operations(spy)).toEqual([]);
   });
 });

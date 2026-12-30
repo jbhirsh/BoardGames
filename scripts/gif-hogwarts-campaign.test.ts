@@ -46,14 +46,14 @@ const plays = () => (shots.answers.Plays({}) as { plays: Play[] }).plays;
 describe('the hogwarts-campaign scenario', () => {
   it('opens the campaign at phone size, with Game 1 won and Game 2 lost', async () => {
     const { page, log } = fakes();
-    expect([scenario.path, scenario.viewport]).toEqual(['/campaign/hogwarts-battle', { width: 402, height: 874 }]);
+    expect([scenario.path, scenario.viewport]).toEqual(['/rules/hogwarts-battle', { width: 402, height: 874 }]);
     await scenario.setup(page);
     expect(plays().map((p) => [p.chapter, p.players.some((x) => x.won)])).toEqual([
       ['game-2', false],
       ['game-1', true],
     ]);
     await scenario.ready(page);
-    expect(log).toEqual(['waitFor button Log Game 2']);
+    expect(log).toEqual(['waitFor button Rule Helper']);
   });
 
   it('keeps the attempt saved at the top of the log', async () => {
@@ -70,6 +70,9 @@ describe('the hogwarts-campaign scenario', () => {
     await scenario.play(page, gif);
     const sheet = 'dialog Log Game 2';
     expect(log).toEqual([
+      'click button Rule Helper',
+      'click group Rule Helper > button Campaign',
+      'waitFor button Log Game 2',
       'click button Log Game 2',
       `waitFor ${sheet}`,
       `click ${sheet} > text Won`,

@@ -4,9 +4,13 @@ exports[`the castle > draws all seven won, people in the hall, and holds still w
 <div
   class="relative overflow-hidden rounded-panel shadow-(--shadow-map)"
 >
+  <div
+    class="aspect-370/384"
+  />
   <svg
     aria-label="A castle at night, with a numbered window for each game"
-    class="block h-auto w-full"
+    class="absolute inset-0 size-full"
+    preserveAspectRatio="xMidYMax slice"
     role="img"
     viewBox="0 0 370 384"
   >
@@ -174,6 +178,7 @@ exports[`the castle > draws all seven won, people in the hall, and holds still w
         fill="url(#castle-night)"
         height="384"
         width="370"
+        y="0"
       />
       <circle
         class="fill-castle-white animate-castle-twinkle"
@@ -1166,30 +1171,34 @@ exports[`the castle > draws all seven won, people in the hall, and holds still w
           r="1.1"
         />
       </g>
-      <circle
-        cx="314"
-        cy="52"
-        fill="url(#castle-moonlight)"
-        r="56"
-      />
-      <circle
-        class="fill-castle-moon"
-        cx="314"
-        cy="52"
-        r="27"
-      />
-      <circle
-        class="fill-castle-crater"
-        cx="305"
-        cy="44"
-        r="5"
-      />
-      <circle
-        class="fill-castle-crater"
-        cx="322"
-        cy="63"
-        r="3.5"
-      />
+      <g
+        transform="translate(0 0)"
+      >
+        <circle
+          cx="314"
+          cy="52"
+          fill="url(#castle-moonlight)"
+          r="56"
+        />
+        <circle
+          class="fill-castle-moon"
+          cx="314"
+          cy="52"
+          r="27"
+        />
+        <circle
+          class="fill-castle-crater"
+          cx="305"
+          cy="44"
+          r="5"
+        />
+        <circle
+          class="fill-castle-crater"
+          cx="322"
+          cy="63"
+          r="3.5"
+        />
+      </g>
       <path
         class="fill-castle-hill"
         d="M0 270l34-46 28 28 42-46 46 56 78-30 56-32 46 50 40-28v108H0Z"
@@ -3761,9 +3770,13 @@ exports[`the castle > draws three games won, the third just now, with everything
 <div
   class="relative overflow-hidden rounded-panel shadow-(--shadow-map)"
 >
+  <div
+    class="aspect-370/384"
+  />
   <svg
     aria-label="A castle at night, with a numbered window for each game"
-    class="block h-auto w-full"
+    class="absolute inset-0 size-full"
+    preserveAspectRatio="xMidYMax slice"
     role="img"
     viewBox="0 0 370 384"
   >
@@ -3931,6 +3944,7 @@ exports[`the castle > draws three games won, the third just now, with everything
         fill="url(#castle-night)"
         height="384"
         width="370"
+        y="0"
       />
       <circle
         class="fill-castle-white animate-castle-twinkle"
@@ -4923,30 +4937,34 @@ exports[`the castle > draws three games won, the third just now, with everything
           r="1.1"
         />
       </g>
-      <circle
-        cx="314"
-        cy="52"
-        fill="url(#castle-moonlight)"
-        r="56"
-      />
-      <circle
-        class="fill-castle-moon"
-        cx="314"
-        cy="52"
-        r="27"
-      />
-      <circle
-        class="fill-castle-crater"
-        cx="305"
-        cy="44"
-        r="5"
-      />
-      <circle
-        class="fill-castle-crater"
-        cx="322"
-        cy="63"
-        r="3.5"
-      />
+      <g
+        transform="translate(0 0)"
+      >
+        <circle
+          cx="314"
+          cy="52"
+          fill="url(#castle-moonlight)"
+          r="56"
+        />
+        <circle
+          class="fill-castle-moon"
+          cx="314"
+          cy="52"
+          r="27"
+        />
+        <circle
+          class="fill-castle-crater"
+          cx="305"
+          cy="44"
+          r="5"
+        />
+        <circle
+          class="fill-castle-crater"
+          cx="322"
+          cy="63"
+          r="3.5"
+        />
+      </g>
       <path
         class="fill-castle-hill"
         d="M0 270l34-46 28 28 42-46 46 56 78-30 56-32 46 50 40-28v108H0Z"

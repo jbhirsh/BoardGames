@@ -214,3 +214,45 @@ describe('HowToPlay, phases and lists', () => {
     expect(screen.getByText('every Rumor').closest('ul')).toHaveClass('list-disc');
   });
 });
+
+describe('HowToPlay, Don’t forget by topic', () => {
+  const forget = (id: string, phase: string, text = id): HowtoLine => ({ id, section: 'forget', phase, text });
+  // Topics come in the order each first appears, though their lines aren't neighbors.
+  const lines = [forget('a', 'Combat'), forget('b', 'Cards'), forget('c', 'Combat')];
+  const topic = (name: RegExp) => screen.getByRole('button', { name });
+
+  it('lists each topic with its count, and opens one at a time', () => {
+    setup({ lines, topics: true });
+    const region = within(screen.getByRole('region', { name: 'Don’t forget' }));
+    expect(region.getAllByRole('button').map((b) => b.textContent)).toEqual(['Combat2 rules', 'Cards1 rule']);
+    expect(screen.queryByRole('listitem')).toBeNull();
+    fireEvent.click(topic(/^Combat/));
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['a', 'c']);
+    fireEvent.click(topic(/^Cards/));
+    expect(topic(/^Combat/)).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['b']);
+    fireEvent.click(topic(/^Cards/));
+    expect(screen.queryByRole('listitem')).toBeNull();
+  });
+
+  it('stays a plain list otherwise, with no topic for a heading', () => {
+    setup({ lines });
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.queryByRole('heading', { name: 'Combat' })).toBeNull();
+  });
+});
+
+describe('HowToPlay, house rules', () => {
+  const house = [{ name: 'Split by cost', text: 'Sort the market.' }];
+
+  it('start closed above the card’s sections', () => {
+    setup({ house });
+    const row = screen.getByRole('button', { name: /^House rules/ });
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    expect(row.compareDocumentPosition(screen.getByRole('heading', { name: 'Goal' }))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    fireEvent.click(row);
+    expect(screen.getByText('Split by cost:').parentElement).toHaveTextContent('Split by cost: Sort the market.');
+  });
+});

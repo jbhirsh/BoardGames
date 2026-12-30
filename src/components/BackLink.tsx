@@ -12,7 +12,7 @@ import { tapTargetClass } from './sharedClasses';
 
 /** A tool opened any other way still goes back to its game's page. */
 function toolGamePage(pathname: string): string | undefined {
-  const slug = /^\/(?:score|first|timer|campaign)\/([^/]+)/.exec(pathname)?.[1];
+  const slug = /^\/(?:score|first|timer)\/([^/]+)/.exec(pathname)?.[1];
   return slug === undefined ? undefined : `/rules/${slug}`;
 }
 

@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import CastleBuildings from './CastleBuildings';
 import CastleFlyers from './CastleFlyers';
 import CastleLake from './CastleLake';
@@ -92,11 +93,11 @@ function GameWindow({ game, won, now, stamped }: { game: Chapter; won: boolean; 
 /** How near a tap must be to a window's middle, in the drawing's units. No two windows' reaches overlap. */
 const REACH = 26;
 
-/** The game whose window is under a tap, if any, from where the drawing sits on the page. */
+/** The game whose window is under a tap, if any. The drawing's foot sits at the bottom of its box. */
 function windowAt(drawing: DOMRect, x: number, y: number): string | undefined {
   const scale = 370 / drawing.width;
   const across = (x - drawing.left) * scale;
-  const down = (y - drawing.top) * scale;
+  const down = (y - drawing.bottom) * scale + 384;
   return GAMES.find((game) => {
     const { cx, top } = GAME_WINDOWS[game.n - 1];
     return Math.hypot(across - cx, down - top - 14.5) <= REACH;
@@ -110,20 +111,37 @@ interface Props {
   onPick: (id: string) => void;
 }
 
-/** A tap on a window is a shortcut to its row. Screen readers and the keyboard have the rows alone. */
+/**
+ * A tap on a window is a shortcut to its row, which screen readers and keyboards use instead. A tall box gets more
+ * sky above the towers.
+ */
 export default function CampaignCastle({ attempts, stamped, onPick }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const [sky, setSky] = useState(0);
+  useEffect(() => {
+    const drawing = box.current!;
+    const watcher = new ResizeObserver(() => {
+      const { clientWidth, clientHeight } = drawing;
+      if (clientWidth > 0) setSky(Math.max(0, Math.round((clientHeight / clientWidth) * 370 - 384)));
+    });
+    watcher.observe(drawing);
+    return () => watcher.disconnect();
+  }, []);
   const still = useMediaQuery(REDUCED_MOTION);
   const next = nextGame(attempts)?.id;
   return (
-    <div className="relative overflow-hidden rounded-panel shadow-(--shadow-map)">
+    <div ref={box} className="relative overflow-hidden rounded-panel shadow-(--shadow-map)">
+      {/* The drawing's own shape, the least its box stands. */}
+      <div className="aspect-370/384" />
       <svg
-        className="block h-auto w-full"
-        viewBox="0 0 370 384"
+        className="absolute inset-0 size-full"
+        viewBox={`0 ${-sky} 370 ${384 + sky}`}
+        preserveAspectRatio="xMidYMax slice"
         role="img"
         aria-label="A castle at night, with a numbered window for each game"
       >
         <Fills />
-        <CastleSky />
+        <CastleSky more={sky} />
         <CastleBuildings busy={isWon(attempts, GAMES[3])} still={still} />
         {GAMES.map((game) => (
           <GameWindow

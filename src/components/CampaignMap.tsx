@@ -63,16 +63,25 @@ export default function CampaignMap(props: Props) {
     if (picked) rows.current!.querySelector(`[data-chapter="${picked.id}"]`)!.scrollIntoView({ block: 'nearest' });
   }, [picked]);
   return (
-    <section aria-label="Campaign map" className="mx-auto flex w-full max-w-115 flex-col gap-3">
-      <CampaignCastle
-        attempts={attempts}
-        stamped={stamped}
-        onPick={(id) => {
-          onSelect(id);
-          setPicked({ id });
-        }}
-      />
-      <ol ref={rows} className={`divide-y divide-border overflow-hidden ${cardClass}`}>
+    // In a wide card it takes the grid's tracks: the castle down the left, the rows beside it.
+    <section
+      aria-label="Campaign map"
+      className="mx-auto grid w-full max-w-115 grid-cols-1 gap-3 @min-[600px]:col-span-2 @min-[600px]:col-start-1 @min-[600px]:row-span-4 @min-[600px]:row-start-1 @min-[600px]:max-w-none @min-[600px]:grid-cols-subgrid @min-[600px]:grid-rows-subgrid @min-[600px]:self-stretch"
+    >
+      <div className="grid @min-[600px]:col-start-1 @min-[600px]:row-span-full">
+        <CampaignCastle
+          attempts={attempts}
+          stamped={stamped}
+          onPick={(id) => {
+            onSelect(id);
+            setPicked({ id });
+          }}
+        />
+      </div>
+      <ol
+        ref={rows}
+        className={`divide-y divide-border self-start overflow-hidden @min-[600px]:col-start-2 @min-[600px]:row-start-3 ${cardClass}`}
+      >
         {GAMES.map((game) => (
           <GameRow key={game.id} game={game} {...props} />
         ))}

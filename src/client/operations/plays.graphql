@@ -37,7 +37,7 @@ query Plays {
   }
 }
 
-# The campaign page (components/HogwartsCampaignPage.tsx): when it was last started over, and starting it over.
+# The Campaign tab (components/HogwartsCampaign.tsx): when the campaign was last started over, and starting it over.
 query CampaignStart($gameId: String!) {
   campaignStart(gameId: $gameId)
 }

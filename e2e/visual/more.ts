@@ -1,10 +1,21 @@
 // The rest of the app’s states.
 import type { Page } from '@playwright/test';
 import { expect, stubOperation, refusal, CHAT_ANSWER, openSetup } from '../fixtures';
-import { GAMES_WHO_WON } from '../cards';
-import { TIMER_START, gamesFail, collectionIn, firstPageDrawn, saveKingdom, type Scenario } from './kit';
+import { GAMES_WHO_WON, withHogwartsCard } from '../cards';
+import { TIMER_START, answer, gamesFail, collectionIn, firstPageDrawn, saveKingdom, type Scenario } from './kit';
 import { square, fill, totals, showResults, sheet } from '../scoreSheet';
 import { saveAzul } from '../azul';
+
+/** Hogwarts Battle's How to play, the card at the top of the screen. */
+async function openHowToPlayCard(page: Page): Promise<void> {
+  await page.goto('/rules/hogwarts-battle');
+  await page.getByRole('button', { name: 'Rule Helper', exact: true }).click();
+  const tabs = page.getByRole('group', { name: 'Rule Helper' });
+  await tabs.getByRole('button', { name: 'How to play', exact: true }).click();
+  await page
+    .getByRole('region', { name: 'Rule Helper' })
+    .evaluate((card) => card.scrollIntoView({ block: 'start', behavior: 'instant' }));
+}
 
 /** Bananagrams' rules page with its word checker open. */
 async function openWordChecker(page: Page): Promise<void> {
@@ -275,9 +286,20 @@ export const MORE: Scenario[] = [
   {
     name: 'house-rules',
     open: async (page) => {
-      await page.goto('/rules/hogwarts-battle');
-      await page.getByText('House rules').click();
-      await expect(page.getByRole('term').filter({ hasText: 'Altered villain setup' })).toBeVisible();
+      await answer(page, 'Games', withHogwartsCard());
+      await openHowToPlayCard(page);
+      await page.getByRole('button', { name: /^House rules/ }).click();
+      await expect(page.getByText('Altered villain setup:')).toBeVisible();
+      await firstPageDrawn(page);
+    },
+  },
+  {
+    name: 'howto-topics',
+    open: async (page) => {
+      await answer(page, 'Games', withHogwartsCard());
+      await openHowToPlayCard(page);
+      await page.getByRole('button', { name: /^Villains/ }).click();
+      await expect(page.getByText('Damage stays on a villain.')).toBeVisible();
       await firstPageDrawn(page);
     },
   },

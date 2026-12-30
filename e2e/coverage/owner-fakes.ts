@@ -44,7 +44,7 @@ export const HER_PAGES = [
   '/plays',
   '/stats',
   '/shelf',
-  '/campaign/hogwarts-battle',
+  '/rules/hogwarts-battle',
 ];
 
 /** Whether each page is the owner's now. The stubs stay on the page; a visitor's load turns this off. */

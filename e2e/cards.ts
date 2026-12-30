@@ -578,3 +578,34 @@ export const SCORING_SIX = {
   rules: [{ id: 'r1', text: 'Guard a village', counts: null, outcome: null, sources: SIX }],
 };
 export const HOWTO_SIX = { lines: [{ ...line, section: 'turn', text: 'Guard a village.' }] };
+
+const topicLine = (id: string, phase: string, text: string) => ({
+  id,
+  section: 'forget',
+  phase,
+  text,
+  counts: null,
+  level: null,
+  sources: [],
+});
+
+/** The Games answer with a How to play card on Hogwarts Battle, its Don’t forget in two topics. */
+export function withHogwartsCard() {
+  const body = {
+    lines: [
+      { id: 'g', section: 'goal', text: 'Defeat every villain.', counts: null, level: null, sources: [] },
+      topicLine('a', 'Cards', 'Discard your hand at the end of your turn.'),
+      topicLine('b', 'Cards', 'Reshuffle your discard pile when your deck runs out.'),
+      topicLine('c', 'Cards', 'Cards bought go to your discard pile.'),
+      topicLine('d', 'Villains', 'Refill the villains at the end of the turn.'),
+      topicLine('e', 'Villains', 'A stunned Hero loses half their cards.'),
+      topicLine('f', 'Villains', 'Damage stays on a villain.'),
+    ],
+  };
+  return {
+    games: {
+      ...GAMES_ANSWER.games,
+      cards: [{ gameId: 'hogwarts-battle', kind: 'howto', body: JSON.stringify(body) }],
+    },
+  };
+}

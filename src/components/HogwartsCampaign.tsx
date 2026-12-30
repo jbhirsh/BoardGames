@@ -1,16 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import CampaignLoading from './CampaignLoading';
 import CampaignMap from './CampaignMap';
 import { useConfirm } from './ConfirmSheet';
 import LogAttemptSheet from './LogAttemptSheet';
-import NotFoundPage from './NotFoundPage';
 import Notice from './Notice';
-import PageHeader from './PageHeader';
 import PlayQueueNotice from './PlayQueueNotice';
-import RouteFallback from './RouteFallback';
 import { quietButtonClass } from './scorePadClasses';
-import { useAuth } from '../context/useAuth';
-import { useGames } from '../context/useGames';
-import { CAMPAIGN_GAME, CAMPAIGN_TITLE } from '../data/hogwartsCampaign';
+import type { Game } from '../data/types';
 import { useCampaignStart } from '../hooks/useCampaignStart';
 import { usePlays } from '../hooks/usePlays';
 import {
@@ -24,7 +20,6 @@ import {
   type Chapter,
 } from '../utils/hogwartsCampaign';
 import { localDay } from '../utils/playQueue';
-import { findGame } from '../utils/subPages';
 
 /** What the last save or fresh start did. It holds the note to show and the game to stamp. */
 interface Saved {
@@ -51,20 +46,23 @@ const quill = (
   </svg>
 );
 
-/** Its phone bar: across the screen's foot and over the page's own padding, clear of the home bar. */
-const barClass =
-  'max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-[min(var(--spacing-gutter),24px)] max-sm:-mb-16 max-sm:border-t max-sm:border-border max-sm:bg-surface/86 max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(12px+env(safe-area-inset-bottom,0px))] max-sm:backdrop-blur-[16px]';
-
 /**
- * The owner's Hogwarts Battle campaign, /campaign/hogwarts-battle: the record and the castle. An attempt is a play in
- * her log (utils/hogwartsCampaign.ts). Others get not-found.
+ * The owner's Hogwarts Battle campaign, in the Rule Helper's Campaign tab: the record and the castle. An attempt is a
+ * play in her log (utils/hogwartsCampaign.ts). The layout follows the card's width, as Ask AI narrows it.
  */
-export default function HogwartsCampaignPage() {
-  const { admin, loaded } = useAuth();
-  const games = useGames();
-  const game = findGame(games, CAMPAIGN_GAME);
-  const { plays, answered: playsAnswered, error: playsError, retry: retryPlays } = usePlays(admin);
-  const start = useCampaignStart(admin);
+export default function HogwartsCampaign({
+  game,
+  queued,
+  onQueued,
+}: {
+  game: Game;
+  /** The plays saved since the page opened, to say so if one never reaches the log. Held above the tab. */
+  queued: readonly string[];
+  onQueued: (id: string) => void;
+}) {
+  // Only her own page draws this, so it always asks.
+  const { plays, answered: playsAnswered, error: playsError, retry: retryPlays } = usePlays(true);
+  const start = useCampaignStart(true);
   const { startedAt } = start;
   // Which attempts count takes both answers.
   const answered = playsAnswered && startedAt !== undefined;
@@ -77,21 +75,15 @@ export default function HogwartsCampaignPage() {
   const [selected, setSelected] = useState<string | null>();
   const [logging, setLogging] = useState(false);
   const [saved, setSaved] = useState<Saved | null>(null);
-  // The plays this visit saved, to say so if one never reaches the log.
-  const [queued, setQueued] = useState<readonly string[]>([]);
-  const page = useRef<HTMLDivElement>(null);
+  const result = useRef<HTMLDivElement>(null);
   const logButton = useRef<HTMLButtonElement>(null);
 
-  // Brings the game just logged into view, as the button is far below it.
+  // Brings the result into view, with the castle's newly lit window under it.
   useEffect(() => {
-    const id = saved?.chapter?.id;
-    if (id) page.current!.querySelector(`[data-chapter="${id}"]`)?.scrollIntoView({ block: 'center' });
+    if (saved?.chapter) result.current!.scrollIntoView({ block: 'start' });
   }, [saved]);
 
-  const fallback = <RouteFallback title={CAMPAIGN_TITLE} desc="" />;
-  if (!loaded) return fallback;
-  if (!admin || (!game && games.collectionStatus === 'loaded')) return <NotFoundPage />;
-  if (games.collectionStatus === 'loading' || (!answered && !error)) return fallback;
+  if (!answered && !error) return <CampaignLoading />;
 
   const won = GAMES.filter((g) => isWon(attempts, g)).length;
   const wins = attempts.filter((a) => a.won).length;
@@ -116,16 +108,9 @@ export default function HogwartsCampaignPage() {
       run: () => void startOver(),
     });
   return (
-    <div ref={page}>
-      <title>{`${CAMPAIGN_TITLE} · The Game Room`}</title>
-      <PageHeader title={CAMPAIGN_TITLE} desc="" art={game && { name: game.name, img: game.img }} tight />
+    <div className="@container p-4">
       {dialog}
       <PlayQueueNotice saved={queued} />
-      {!game && (
-        <Notice tone="error" className="mb-4" action={{ label: 'Try again', onClick: games.reload }}>
-          The collection didn't load, so neither did the game's house rules.
-        </Notice>
-      )}
       {error && (
         <Notice
           tone="error"
@@ -146,44 +131,29 @@ export default function HogwartsCampaignPage() {
           {start.startError}
         </Notice>
       )}
-      <div className="flex flex-col gap-4 sm:grid sm:grid-cols-[400px_minmax(0,1fr)] sm:grid-rows-[auto_1fr] sm:items-start sm:gap-6">
+      {/* One column, in reading order. A wide card puts the castle down the left, with the map spanning both columns. */}
+      <div className="grid grid-cols-1 gap-3 @min-[600px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] @min-[600px]:grid-rows-[auto_auto_auto_1fr] @min-[600px]:items-start @min-[600px]:gap-x-6">
         {answered && (
-          <>
-            <section
-              aria-label="Campaign record"
-              className="rounded-panel border border-border bg-surface px-4 py-3 shadow-(--shadow-sm) sm:col-start-2 sm:row-start-1"
-            >
-              <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-[14px] text-text2">
-                <strong className="text-[16px] font-semibold text-dark">
-                  {won === GAMES.length ? 'All 7 games won' : `${won} of ${GAMES.length} games won`}
-                </strong>
-                <span className="flex gap-4 whitespace-nowrap">
-                  <span>
-                    <b className="text-[16px] text-gold-text tabular-nums">{wins}</b> {wins === 1 ? 'win' : 'wins'}
-                  </span>
-                  <span>
-                    <b className="text-[16px] text-text tabular-nums">{losses}</b> {losses === 1 ? 'loss' : 'losses'}
-                  </span>
+          <section
+            aria-label="Campaign record"
+            className="relative z-10 py-1 @min-[600px]:col-start-2 @min-[600px]:row-start-1"
+          >
+            <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-[14px] text-text2">
+              <strong className="text-[16px] font-semibold text-dark">
+                {won === GAMES.length ? 'All 7 games won' : `${won} of ${GAMES.length} games won`}
+              </strong>
+              <span className="flex gap-4 whitespace-nowrap">
+                <span>
+                  <b className="text-[16px] text-gold-text tabular-nums">{wins}</b> {wins === 1 ? 'win' : 'wins'}
                 </span>
-              </p>
-            </section>
-            <div className="sm:col-start-1 sm:row-span-2 sm:row-start-1">
-              <CampaignMap
-                attempts={attempts}
-                today={today}
-                selected={open}
-                onSelect={setSelected}
-                stamped={saved?.stamped ?? null}
-              />
-              {attempts.length > 0 && (
-                <button type="button" className={`${quietButtonClass} mt-3 w-full`} onClick={newCampaign}>
-                  New campaign
-                </button>
-              )}
-            </div>
-          </>
+                <span>
+                  <b className="text-[16px] text-text tabular-nums">{losses}</b> {losses === 1 ? 'loss' : 'losses'}
+                </span>
+              </span>
+            </p>
+          </section>
         )}
-        <div className={`${barClass} sm:col-start-2 sm:row-start-2`}>
+        <div ref={result} className="relative z-10 scroll-mt-4 @min-[600px]:col-start-2 @min-[600px]:row-start-2">
           <p role="status">
             {saved && (
               <span
@@ -207,10 +177,30 @@ export default function HogwartsCampaignPage() {
             {picked ? `Log ${picked.name}` : 'Log an attempt'}
           </button>
         </div>
+        {answered && (
+          <>
+            <CampaignMap
+              attempts={attempts}
+              today={today}
+              selected={open}
+              onSelect={setSelected}
+              stamped={saved?.stamped ?? null}
+            />
+            {attempts.length > 0 && (
+              <button
+                type="button"
+                className={`${quietButtonClass} w-full @min-[600px]:col-start-2 @min-[600px]:row-start-4`}
+                onClick={newCampaign}
+              >
+                New campaign
+              </button>
+            )}
+          </>
+        )}
       </div>
       {logging && (
         <LogAttemptSheet
-          game={game ?? { min: 2, max: 4 }}
+          game={game}
           attempts={attempts}
           history={history}
           picked={picked}
@@ -219,7 +209,7 @@ export default function HogwartsCampaignPage() {
           onSaved={(id, chapter, result) => {
             const first = result && !isWon(attempts, chapter);
             setLogging(false);
-            setQueued((was) => [...was, id]);
+            onQueued(id);
             setSelected(chapter.id);
             setSaved({
               chapter,
