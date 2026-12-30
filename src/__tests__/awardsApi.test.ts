@@ -25,7 +25,7 @@ beforeEach(async () => {
 afterEach(() => db.close());
 
 const deps = (): SuggestionsDeps => ({
-  db: async () => db.db,
+  db: () => Promise.resolve(db.db),
   mailer: null,
   baseUrl: () => 'https://games.example',
   lookup: null,
@@ -142,11 +142,15 @@ describe('findAwards', () => {
       { name: 'Not https', year: 2000, result: 'Winner', url: 'http://example.com' },
     ],
   };
-  const make = (search: (wanted: unknown) => Promise<unknown>) => ({ db: async () => db.db, search, now: () => NOW });
+  const make = (search: (wanted: unknown) => Promise<unknown>) => ({
+    db: () => Promise.resolve(db.db),
+    search,
+    now: () => NOW,
+  });
 
   it('answers the candidates it can trust, writes nothing, and tells Claude what is known', async () => {
     await db.db.insert(ownerAwards).values({ bggId: 13, name: 'Keep', year: 2001 });
-    const search = vi.fn(async () => report);
+    const search = vi.fn(() => Promise.resolve(report));
     const found = await findAwards(make(search), 'catan');
     expect(found).toEqual({
       gameId: 'catan',
@@ -161,10 +165,10 @@ describe('findAwards', () => {
 
   it('gives a second try only what is left of the search’s budget', async () => {
     let clock = 0;
-    const search = vi.fn(async () => {
-      if (search.mock.calls.length > 1) return report;
+    const search = vi.fn(() => {
+      if (search.mock.calls.length > 1) return Promise.resolve(report);
       clock = 50_000;
-      throw Object.assign(new Error('overloaded'), { status: 529 });
+      return Promise.reject(Object.assign(new Error('overloaded'), { status: 529 }));
     });
     await findAwards({ ...make(search), now: () => clock }, 'catan');
     expect(search.mock.calls.map((c) => (c as unknown[])[1])).toEqual([120_000, 70_000]);
@@ -177,7 +181,7 @@ describe('findAwards', () => {
         curated({ id: 'gone', name: 'Gone', status: 'removed' }),
       ],
     });
-    const search = vi.fn(async () => report);
+    const search = vi.fn(() => Promise.resolve(report));
     expect((await refusal(findAwards(make(search), 'nope'))).status).toBe(404);
     expect((await refusal(findAwards(make(search), 'bare'))).extensions).toMatchObject({ code: 'NO_BGG' });
     expect((await refusal(findAwards(make(search), 'gone'))).extensions).toMatchObject({ code: 'NOT_LISTED' });
@@ -191,18 +195,18 @@ describe('findAwards', () => {
       (
         await refusal(
           findAwards(
-            make(async () => null),
+            make(() => Promise.resolve(null)),
             'catan',
           ),
         )
       ).extensions,
     ).toMatchObject({ code: 'AWARDS_UNUSABLE' });
-    const slow = async () => {
-      throw Object.assign(new Error('late'), { name: 'TimeoutError' });
+    const slow = () => {
+      return Promise.reject(Object.assign(new Error('late'), { name: 'TimeoutError' }));
     };
     expect((await refusal(findAwards(make(slow), 'catan'))).extensions).toMatchObject({ code: 'AWARDS_TIMEOUT' });
-    const odd = async () => {
-      throw new Error('boom');
+    const odd = () => {
+      return Promise.reject(new Error('boom'));
     };
     await expect(findAwards(make(odd), 'catan')).rejects.toThrow('boom');
   });

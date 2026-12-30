@@ -82,6 +82,7 @@ describe('createMemoryStorage', () => {
     localStorage.clear();
     const [a, b] = [createMemoryStorage(), createMemoryStorage()];
     a.set('k', 'a');
+    expect(a.get('k')).toBe('a');
     expect(b.get('k')).toBeNull();
     expect(localStorage.length).toBe(0);
   });

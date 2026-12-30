@@ -54,7 +54,7 @@ describe('the spans beside Server-Timing', () => {
   it('opens one span for each phase, under the request, by its name alone', async () => {
     await request(async () => {
       await phase('outer', async () => {
-        await phase('inner', async () => 'done');
+        await phase('inner', () => Promise.resolve('done'));
       });
       phaseSync('sync', () => 1);
     });
@@ -76,10 +76,10 @@ describe('the spans beside Server-Timing', () => {
     };
     await request(async () => {
       timeField('Query.games', 'games', took(0.25));
-      await timeField('Query.session', 'session', async () => took(0.25)());
+      await timeField('Query.session', 'session', () => Promise.resolve(took(0.25)()));
       for (const i of [0, 1, 2]) timeField('Game.votes', `games.wishlist.${i}.votes`, took(0.5));
       timeField('Game.bgg', 'games.wishlist.3.bgg', took(FIELD_SPAN_MS));
-      await timeField('Game.slow', 'games.wishlist.4.slow', async () => took(2.5)());
+      await timeField('Game.slow', 'games.wishlist.4.slow', () => Promise.resolve(took(2.5)()));
     });
     const { spans } = await capture.read();
     const fields = spans.filter((s) => op(s) === 'graphql.field');
@@ -120,10 +120,10 @@ describe('the spans beside Server-Timing', () => {
 
   it('opens no span outside a traced request, and none outside any request', async () => {
     await timeRequest(async () => {
-      await phase('alone', async () => 1);
+      await phase('alone', () => Promise.resolve(1));
       timeField('Query.games', 'games', () => 1);
     });
-    await phase('nowhere', async () => 1);
+    await phase('nowhere', () => Promise.resolve(1));
     expect((await capture.read()).spans).toEqual([]);
   });
 

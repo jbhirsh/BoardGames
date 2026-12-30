@@ -250,8 +250,8 @@ describe('places', () => {
       ['the longest path card', [10, 0]],
     ]);
     const [made, , card] = ties('europe');
-    expect(made!.show).toBeUndefined();
-    expect([card!.show!(10), card!.show!(0)]).toEqual(['has it', "doesn't"]);
+    expect(made.show).toBeUndefined();
+    expect([card.show!(10), card.show!(0)]).toEqual(['has it', "doesn't"]);
     expect(places([50, 50], ties('europe').slice(1))).toEqual([2, 1]);
   });
 

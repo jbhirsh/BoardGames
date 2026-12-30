@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type SubmitEvent } from 'react';
 import { NAME_RE } from '../utils/displayName';
 import SheetFrame from './SheetFrame';
 import { sheetFieldClass, sheetMainClass, sheetQuietClass } from './formClasses';
@@ -22,7 +22,7 @@ export default function VoterNameSheet({
   const id = useId();
   const [name, setName] = useState(initial);
   const [error, setError] = useState<string | null>(null);
-  const submit = (e: FormEvent) => {
+  const submit = (e: SubmitEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
     if (!NAME_RE.test(trimmed)) {

@@ -44,7 +44,7 @@ describe('VoteButton', () => {
   it('starts its accessible name with the word it shows', () => {
     const { rerender } = render(<VoteButton itemName="Splendor" voteCount={2} voted={false} onClick={() => {}} />);
     const btn = screen.getByRole('button');
-    const shown = () => btn.querySelector('.vote-label')!.textContent!.split(' ')[0];
+    const shown = () => btn.querySelector('.vote-label')!.textContent.split(' ')[0];
     expect(btn.getAttribute('aria-label')!.startsWith(`${shown()} `)).toBe(true);
     rerender(<VoteButton itemName="Splendor" voteCount={3} voted onClick={() => {}} />);
     expect(shown()).toBe('Voted');

@@ -15,7 +15,7 @@ interface ErrorShape {
   errorCode?: unknown;
 }
 
-const shape = (err: unknown): ErrorShape => (typeof err === 'object' && err !== null ? (err as ErrorShape) : {});
+const shape = (err: unknown): ErrorShape => (typeof err === 'object' && err !== null ? err : {});
 
 /**
  * A failure one more try may pass: 5xx but 501, stream overloaded or api errors, or failed

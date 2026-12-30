@@ -59,13 +59,13 @@ describe('sortCards', () => {
   it('lists by name, by bonuses (most first), by game, and by cost, ties by name', () => {
     expect(sortCards(KINGDOM_LIST, 'name').map((c) => c.name)[0]).toBe('Artisan');
     const bonus = sortCards(KINGDOM_LIST, 'bonus');
-    expect(bonus[0]!.name).toBe('Council Room');
-    for (let i = 1; i < bonus.length; i++) expect(bonus[i - 1]!.bonus).toBeGreaterThanOrEqual(bonus[i]!.bonus);
+    expect(bonus[0].name).toBe('Council Room');
+    for (let i = 1; i < bonus.length; i++) expect(bonus[i - 1].bonus).toBeGreaterThanOrEqual(bonus[i].bonus);
     const sets = sortCards(KINGDOM_LIST, 'set').map((c) => c.set);
     expect(sets.indexOf('intrigue')).toBe(26);
     expect(sets.lastIndexOf('base')).toBe(25);
     const cost = sortCards(KINGDOM_LIST, 'cost');
-    expect(cost[0]!.cost).toBe(2);
+    expect(cost[0].cost).toBe(2);
     expect(cost.at(-1)!.cost).toBe(6);
   });
 

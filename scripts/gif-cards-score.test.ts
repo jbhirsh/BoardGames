@@ -71,7 +71,7 @@ describe('the cards-score scenario', () => {
     const { page, handle } = fakes();
     await score.setup(page);
     const games = await route(handle, 'Games');
-    const sent = JSON.parse((games.fulfill.mock.calls[0]![0] as { body: string }).body) as {
+    const sent = JSON.parse((games.fulfill.mock.calls[0][0] as { body: string }).body) as {
       data: { games: { cards: Array<{ gameId: string; kind: string }>; collection: Array<{ id: string }> } };
     };
     expect(sent.data.games.cards.map((c) => [c.gameId, c.kind])).toEqual([

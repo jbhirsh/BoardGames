@@ -259,7 +259,7 @@ describe('accessibility', () => {
       });
       const { container } = render(<RouterProvider router={router} />);
       const [next] = await screen.findAllByLabelText(/^Next: /);
-      fireEvent.click(next!);
+      fireEvent.click(next);
       const results = await axe(container, only(rules));
       expect(results).toHaveNoViolations();
     },
@@ -282,7 +282,7 @@ describe('accessibility', () => {
       fireEvent.click(screen.getByLabelText('More about Catan'));
       const popup = screen.getByLabelText('About Catan', { selector: '[role="dialog"]' });
       fireEvent.click(
-        within(popup).getByLabelText('Versions', { selector: '[role="group"]' }).querySelectorAll('button')[1]!,
+        within(popup).getByLabelText('Versions', { selector: '[role="group"]' }).querySelectorAll('button')[1],
       );
       expect(within(popup).getByRole('heading', { level: 2, name: /^Catan: Cities & Knights/ })).toBeInTheDocument();
       // The pop-up is portalled onto the body, outside the render container.
@@ -329,7 +329,7 @@ describe('accessibility on a phone', () => {
     'the wishlist, with the bar and a line open, has no axe violations (rules, part %i)',
     async (_, rules) => {
       // One of the two has awards.
-      fewGames(['uno'], [WISHLIST[0]!.id, 'nemesis']);
+      fewGames(['uno'], [WISHLIST[0].id, 'nemesis']);
       const { container } = renderHome('/?c=want');
       fireEvent.click(await screen.findByLabelText(`More about ${WISHLIST[0].name}`));
       expect(await axe(container, only(rules))).toHaveNoViolations();

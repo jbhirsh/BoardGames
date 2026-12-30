@@ -49,7 +49,7 @@ const owner = (kind: CardKind, status: 'draft' | 'approved', body: object): Owne
   tooLong: [],
 });
 /** The card the first save sent. */
-const sent = () => JSON.parse(String(api.saveCard.mock.calls[0]![2])) as { lines: object[]; rules: { id: string }[] };
+const sent = () => JSON.parse(String(api.saveCard.mock.calls[0][2])) as { lines: object[]; rules: { id: string }[] };
 const onChange = vi.fn();
 const onClose = vi.fn();
 const onGenerate = vi.fn();

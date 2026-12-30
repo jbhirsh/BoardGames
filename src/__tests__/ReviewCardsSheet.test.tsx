@@ -254,14 +254,14 @@ describe('a sentence that is too long', () => {
   });
 
   it('is in sight when the part opens, when it is for some player counts or for experienced players only', () => {
-    const line = SETUP.lines[0]!;
+    const line = SETUP.lines[0];
     const setup = {
       ...SETUP,
       levels: true,
       lines: [line, { ...line, id: 'b', counts: [3], level: 'experienced' }],
     };
-    const scoring = { rules: [SCORING.rules[0]!, { ...SCORING.rules[0]!, id: 'r2', counts: [3] }] };
-    const howto = { lines: [HOWTO.lines[0]!, { ...HOWTO.lines[1]!, counts: [3] }] };
+    const scoring = { rules: [SCORING.rules[0], { ...SCORING.rules[0], id: 'r2', counts: [3] }] };
+    const howto = { lines: [HOWTO.lines[0], { ...HOWTO.lines[1], counts: [3] }] };
     const sheet = review([long('setup', setup, ['b']), long('scoring', scoring, ['r2']), long('howto', howto, ['h2'])]);
     for (const name of ['Setup', 'Scoring Rules', 'How to play']) {
       open(sheet, name);
@@ -294,7 +294,7 @@ describe('the Score Calculator part', () => {
     expect(within(preview).getAllByRole('spinbutton').length).toBe(2);
     expect(within(calc).getByRole('heading', { name: 'Inputs' })).toBeVisible();
     const item = within(calc).getByText('Ends at 15').closest('li')!;
-    expect(within(item).getByText(SRC.sources[0]!.quote).tagName).toBe('Q');
+    expect(within(item).getByText(SRC.sources[0].quote).tagName).toBe('Q');
     expect(within(item).queryByText('From the scoring rules')).not.toBeInTheDocument();
     expect(within(item).getByText('p.6')).toBeInTheDocument();
     const typed = within(calc).getByText('Players’ names').closest('li')!;
@@ -347,10 +347,12 @@ describe('the Score Calculator part', () => {
 
 describe('saying what happened', () => {
   it('counts the parts as they save, then says visitors see them', async () => {
-    api.saveCard.mockImplementation(async (_id: string, kind: CardKind, body: string) => ({
-      ok: true,
-      data: owner(kind, 'approved', body),
-    }));
+    api.saveCard.mockImplementation((_id: string, kind: CardKind, body: string) =>
+      Promise.resolve({
+        ok: true,
+        data: owner(kind, 'approved', body),
+      }),
+    );
     const sheet = review(all(BOARD));
     fireEvent.click(within(sheet).getByRole('button', { name: 'Approve all' }));
     expect(await within(sheet).findByText('Saving 1 of 4…')).toBeVisible();
@@ -409,7 +411,7 @@ describe('the rulebook quote under each line', () => {
     open(sheet, 'Setup');
     open(sheet, 'Scoring Rules');
     for (const name of ['Setup', 'Scoring Rules']) {
-      const quote = within(part(sheet, name)).getByText(SRC.sources[0]!.quote);
+      const quote = within(part(sheet, name)).getByText(SRC.sources[0].quote);
       expect(quote.tagName).toBe('Q');
       expect(quote).toHaveClass('italic');
     }
@@ -441,7 +443,7 @@ describe('a line that is the rulebook\u2019s own sentence', () => {
     const sheet = review([owner('scoring', 'draft', SCORING)]);
     open(sheet, 'Scoring Rules');
     expect(within(part(sheet, 'Scoring Rules')).queryByText('Direct quote')).toBeNull();
-    expect(within(part(sheet, 'Scoring Rules')).getByText(SRC.sources[0]!.quote)).toBeInTheDocument();
+    expect(within(part(sheet, 'Scoring Rules')).getByText(SRC.sources[0].quote)).toBeInTheDocument();
   });
 });
 
@@ -752,7 +754,7 @@ describe('the How to play part', () => {
     fireEvent.change(boxes.at(-1)!, { target: { value: 'Pass the first-player token.' } });
     fireEvent.click(within(sheet).getByRole('button', { name: /^Save/ }));
     await waitFor(() => expect(api.saveCard).toHaveBeenCalled());
-    const saved = JSON.parse(api.saveCard.mock.calls[0]![2] as string) as {
+    const saved = JSON.parse(api.saveCard.mock.calls[0][2] as string) as {
       lines: { id: string; section: string; text: string; sources: unknown[] }[];
     };
     expect(saved.lines.at(-1)).toMatchObject({
@@ -988,7 +990,7 @@ describe('the setup card’s pickers, one at a time', () => {
 
   it('follows the card when its counts change under it', () => {
     const at = (counts: number[]) =>
-      owner('setup', 'draft', { counts, levels: false, lines: [line('a', 'Low', { counts: [counts[0]!] })] });
+      owner('setup', 'draft', { counts, levels: false, lines: [line('a', 'Low', { counts: [counts[0]] })] });
     const { dialog, rerender } = reviewWith([at([2, 3])]);
     open(dialog, 'Setup');
     rerender([at([3, 4])]);
@@ -1048,8 +1050,8 @@ describe('the Scoring Rules’ picker edges', () => {
     const { dialog } = reviewWith([owner('scoring', 'draft', rules)]);
     open(dialog, 'Scoring Rules');
     const rows = within(part(dialog, 'Scoring Rules')).getAllByRole('listitem');
-    expect(within(rows[0]!).getByText('You win')).toBeVisible();
-    expect(within(rows[1]!).queryByText('You win')).not.toBeInTheDocument();
+    expect(within(rows[0]).getByText('You win')).toBeVisible();
+    expect(within(rows[1]).queryByText('You win')).not.toBeInTheDocument();
   });
 
   it('follows the rules when they change under it', () => {
@@ -1123,7 +1125,7 @@ describe('opening and closing a part', () => {
     const cards = all(BOARD);
     const { dialog, rerender } = reviewWith(cards);
     open(dialog, 'Setup');
-    rerender([cards[1]!, cards[2]!]);
+    rerender([cards[1], cards[2]]);
     const button = within(part(dialog, 'Setup')).getByRole('button', { name: /^Setup/ });
     expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(button).toBeDisabled();
@@ -1205,7 +1207,7 @@ describe('saving and discarding hand back the parts', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve rules' }));
     await waitFor(() => expect(onChange).toHaveBeenCalledWith([cards[0], approved, cards[2], cards[3]]));
     expect(within(dialog).getByText('Saved. Visitors now see Scoring Rules.')).toBeVisible();
-    expect(api.saveCard).toHaveBeenCalledWith('azul-test', 'scoring', cards[1]!.body, true, '');
+    expect(api.saveCard).toHaveBeenCalledWith('azul-test', 'scoring', cards[1].body, true, '');
   });
 
   it('keeps a part whose save returned nothing as it was', async () => {
@@ -1269,10 +1271,12 @@ describe('saving and discarding hand back the parts', () => {
     const { dialog } = reviewWith(all(BOARD));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve all' }));
     await within(dialog).findByText('Not saved: first.');
-    api.saveCard.mockImplementation(async (_id: string, kind: CardKind, body: string) => ({
-      ok: true,
-      data: owner(kind, 'approved', body),
-    }));
+    api.saveCard.mockImplementation((_id: string, kind: CardKind, body: string) =>
+      Promise.resolve({
+        ok: true,
+        data: owner(kind, 'approved', body),
+      }),
+    );
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve all' }));
     await waitFor(() => expect(within(dialog).queryByText('Not saved: first.')).toBeNull());
     await within(dialog).findByText(/Saved\. Visitors now see/);

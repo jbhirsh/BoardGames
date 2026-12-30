@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { urlOf } from './helpers/urlOf';
 import { describe, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
 import { ART_SIZE } from '../../api/_lib/coverArt';
@@ -74,7 +75,7 @@ const LASTING = true;
 
 describe('downloadArt', () => {
   it('answers the picture, following no redirect and within its time', async () => {
-    const request = fetchOf(async () => new Response(bytes(10)));
+    const request = fetchOf(() => Promise.resolve(new Response(bytes(10))));
     expect(await downloadArt(URL_, request, OPEN)).toEqual(bytes(10));
     const [url, init] = request.mock.calls[0];
     expect(url).toBe(URL_);
@@ -86,7 +87,7 @@ describe('downloadArt', () => {
     expect(
       await downloadArt(
         URL_,
-        fetchOf(async () => streamed(3, 4)),
+        fetchOf(() => Promise.resolve(streamed(3, 4))),
         OPEN,
       ),
     ).toEqual(bytes(12));
@@ -156,10 +157,26 @@ describe('downloadArt', () => {
         "BoardGameGeek's image server didn't answer",
         MOMENT,
       ],
-      [async () => new Response('busy', { status: 503 }), "BoardGameGeek's image server answered 503", MOMENT],
-      [async () => new Response('slow down', { status: 429 }), "BoardGameGeek's image server answered 429", MOMENT],
-      [async () => new Response('gone', { status: 404 }), 'BoardGameGeek has no such picture (404)', LASTING],
-      [async () => new Response('gone', { status: 410 }), 'BoardGameGeek has no such picture (410)', LASTING],
+      [
+        () => Promise.resolve(new Response('busy', { status: 503 })),
+        "BoardGameGeek's image server answered 503",
+        MOMENT,
+      ],
+      [
+        () => Promise.resolve(new Response('slow down', { status: 429 })),
+        "BoardGameGeek's image server answered 429",
+        MOMENT,
+      ],
+      [
+        () => Promise.resolve(new Response('gone', { status: 404 })),
+        'BoardGameGeek has no such picture (404)',
+        LASTING,
+      ],
+      [
+        () => Promise.resolve(new Response('gone', { status: 410 })),
+        'BoardGameGeek has no such picture (410)',
+        LASTING,
+      ],
     ];
     for (const [answer, message, lasting] of cases) {
       expect(await failure(downloadArt(URL_, fetchOf(answer), OPEN))).toEqual([message, lasting]);
@@ -172,7 +189,7 @@ describe('downloadArt', () => {
     await failure(
       downloadArt(
         URL_,
-        fetchOf(async () => new Response(body, { status: 503 })),
+        fetchOf(() => new Promise<Response>((resolve) => resolve(new Response(body, { status: 503 })))),
         OPEN,
       ),
     );
@@ -180,12 +197,14 @@ describe('downloadArt', () => {
   });
 
   it('refuses a picture over its limit, by its stated length or as it arrives, for good', async () => {
-    const stated = fetchOf(async () => new Response(bytes(10), { headers: { 'content-length': '2000000000' } }));
+    const stated = fetchOf(() =>
+      Promise.resolve(new Response(bytes(10), { headers: { 'content-length': '2000000000' } })),
+    );
     expect(await failure(downloadArt(URL_, stated, OPEN, { maxBytes: 1024 * 1024 }))).toEqual([
       "BoardGameGeek's picture is over 1 MB",
       LASTING,
     ]);
-    const growing = fetchOf(async () => streamed(5, 300 * 1024));
+    const growing = fetchOf(() => Promise.resolve(streamed(5, 300 * 1024)));
     expect(await failure(downloadArt(URL_, growing, OPEN, { maxBytes: 1024 * 1024 }))).toEqual([
       "BoardGameGeek's picture is over 1 MB",
       LASTING,
@@ -196,14 +215,16 @@ describe('downloadArt', () => {
   const limit = { maxBytes: MB };
 
   it('takes a picture of exactly the limit, as its length says', async () => {
-    const stated = fetchOf(async () => new Response(bytes(MB), { headers: { 'content-length': String(MB) } }));
+    const stated = fetchOf(() =>
+      Promise.resolve(new Response(bytes(MB), { headers: { 'content-length': String(MB) } })),
+    );
     expect(Buffer.compare(await downloadArt(URL_, stated, OPEN, limit), bytes(MB))).toBe(0);
   });
 
   it('takes a streamed picture of exactly the limit', async () => {
     const art = await downloadArt(
       URL_,
-      fetchOf(async () => streamed(2, MB / 2)),
+      fetchOf(() => Promise.resolve(streamed(2, MB / 2))),
       OPEN,
       limit,
     );
@@ -215,7 +236,7 @@ describe('downloadArt', () => {
       await failure(
         downloadArt(
           URL_,
-          fetchOf(async () => streamed(2, MB / 2 + 1)),
+          fetchOf(() => Promise.resolve(streamed(2, MB / 2 + 1))),
           OPEN,
           limit,
         ),
@@ -228,7 +249,7 @@ describe('downloadArt', () => {
       await failure(
         downloadArt(
           URL_,
-          fetchOf(async () => new Response(null)),
+          fetchOf(() => Promise.resolve(new Response(null))),
           OPEN,
         ),
       ),
@@ -237,7 +258,7 @@ describe('downloadArt', () => {
       await failure(
         downloadArt(
           URL_,
-          fetchOf(async () => new Response(null, { status: 503 })),
+          fetchOf(() => Promise.resolve(new Response(null, { status: 503 }))),
           OPEN,
         ),
       ),
@@ -255,8 +276,8 @@ describe('downloadArt', () => {
   });
 
   it('says so when the body stops partway', async () => {
-    const broken = fetchOf(
-      async () =>
+    const broken = fetchOf(() =>
+      Promise.resolve(
         new Response(
           new ReadableStream<Uint8Array>({
             start(controller) {
@@ -265,6 +286,7 @@ describe('downloadArt', () => {
             },
           }),
         ),
+      ),
     );
     expect(await failure(downloadArt(URL_, broken, OPEN))).toEqual([
       "BoardGameGeek's image server didn't answer",
@@ -281,9 +303,9 @@ describe('locateArt', () => {
   /** A fetch answering the entry's address, failing on any other. */
   const answering = (answer: () => Response) =>
     vi.fn<typeof fetch>((input) =>
-      String(input) === ITEM
+      urlOf(input) === ITEM
         ? Promise.resolve(answer())
-        : Promise.reject(new Error(`unexpected fetch of ${String(input)}`)),
+        : Promise.reject(new Error(`unexpected fetch of ${urlOf(input)}`)),
     );
 
   it("takes a picked cover's own address without asking BoardGameGeek", async () => {

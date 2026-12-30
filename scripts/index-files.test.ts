@@ -45,7 +45,7 @@ afterEach(() => db.close());
  */
 const textOf = (key: string) => {
   const text = prose(2, 120, KEYS.indexOf(key) + 1);
-  return key in NOISE_OK ? text.replace(/(\S+ \S+) /g, '$1 Settlem ') : text;
+  return key in NOISE_OK ? text.replace(/(?<!\S)(\S+ \S+) /g, '$1 Settlem ') : text;
 };
 const extract: IndexDeps['extract'] = (_, key) => Promise.resolve(textOf(key));
 const deps = (over: Partial<IndexDeps> = {}): IndexDeps => ({
@@ -249,7 +249,7 @@ describe('indexFiles for one game', () => {
   });
 
   it("holds its text to the quality check, and to sharing little with every other rulebook's stored text", async () => {
-    const copied = (await textOf('catan'))!;
+    const copied = await textOf('catan');
     expect(await problemsOf({ extract: () => Promise.resolve(copied) }, 'azul')).toEqual([
       expect.stringMatching(/^rulebooks azul and catan share \d+% of their text$/),
     ]);

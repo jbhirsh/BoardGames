@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { failingStream, streamOf } from './helpers/stream';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@sentry/node', () => ({
@@ -8,7 +9,7 @@ vi.mock('@sentry/node', () => ({
   captureException: vi.fn(),
   captureMessage: vi.fn(),
   logger: { info: vi.fn() },
-  flush: vi.fn(async () => true),
+  flush: vi.fn(() => Promise.resolve(true)),
 }));
 
 import * as Sentry from '@sentry/node';
@@ -24,9 +25,7 @@ import { refusing, sseEvents, testApi, type GqlError, type TestApi } from './hel
 const ASK =
   'subscription Ask($slug: String!, $message: String!, $history: [HistoryEntry!], $parts: [String!]) { askRules(slug: $slug, message: $message, history: $history, parts: $parts) }';
 
-async function* fakeStream(...texts: (string | undefined)[]) {
-  for (const text of texts) yield { text };
-}
+const fakeStream = (...texts: (string | undefined)[]) => streamOf(...texts.map((text) => ({ text })));
 
 interface Event {
   data?: { askRules?: string } | null;
@@ -34,8 +33,8 @@ interface Event {
 }
 
 function chatApi(chat: Partial<ChatDeps> = {}) {
-  const streamRulesAnswer = vi.fn<ChatDeps['streamRulesAnswer']>(async () => fakeStream('Hello'));
-  const assembleRulesText = vi.fn<ChatDeps['assembleRulesText']>(async () => 'the rules');
+  const streamRulesAnswer = vi.fn<ChatDeps['streamRulesAnswer']>(() => Promise.resolve(fakeStream('Hello')));
+  const assembleRulesText = vi.fn<ChatDeps['assembleRulesText']>(() => Promise.resolve('the rules'));
   const api = testApi((d) => ({ chat: { ...d.chat, streamRulesAnswer, assembleRulesText, ...chat } }));
   return { api, streamRulesAnswer, assembleRulesText };
 }
@@ -276,20 +275,14 @@ describe('askRules', () => {
     });
 
     it('retries a stream that fails overloaded before its first chunk', async () => {
-      async function* failing(): AsyncGenerator<{ text: string }> {
-        yield* [];
-        throw overloaded;
-      }
+      const failing = () => failingStream<{ text: string }>(overloaded);
       const { api, streamRulesAnswer } = chatApi();
       streamRulesAnswer.mockResolvedValueOnce(failing()).mockResolvedValueOnce(fakeStream('Hello'));
       expect((await ask(api, question)).chunks).toEqual(['Hello']);
     });
 
     it('does not retry once the answer has started', async () => {
-      async function* failing() {
-        yield { text: 'Each player ' };
-        throw overloaded;
-      }
+      const failing = () => failingStream(overloaded, { text: 'Each player ' });
       const { api, streamRulesAnswer } = chatApi();
       streamRulesAnswer.mockResolvedValue(failing());
       const res = await ask(api, question);
@@ -332,23 +325,13 @@ describe('askRules', () => {
 
     it('ends an answer that ran out of tokens with the cut-off note', async () => {
       const { api, streamRulesAnswer } = chatApi();
-      streamRulesAnswer.mockResolvedValue(
-        (async function* () {
-          yield { text: 'Each player ' };
-          yield { stop: 'max_tokens' };
-        })(),
-      );
+      streamRulesAnswer.mockResolvedValue(streamOf({ text: 'Each player ' }, { stop: 'max_tokens' }));
       expect((await ask(api, question)).chunks).toEqual(['Each player ', CUT_OFF]);
     });
 
     it('ends a declined answer with its note, reporting the category as a warning', async () => {
       const { api, streamRulesAnswer } = chatApi();
-      streamRulesAnswer.mockResolvedValue(
-        (async function* () {
-          yield { text: 'Well, ' };
-          yield { stop: 'refusal', refusal: 'cyber' };
-        })(),
-      );
+      streamRulesAnswer.mockResolvedValue(streamOf({ text: 'Well, ' }, { stop: 'refusal', refusal: 'cyber' }));
       expect((await ask(api, question)).chunks).toEqual(['Well, ', DECLINED]);
       expect(vi.mocked(Sentry.captureMessage)).toHaveBeenCalledWith('rules chat: the model declined to answer', {
         level: 'warning',
@@ -362,11 +345,7 @@ describe('askRules', () => {
         ['refusal', DECLINED],
       ] as const) {
         const { api, streamRulesAnswer } = chatApi();
-        streamRulesAnswer.mockResolvedValue(
-          (async function* () {
-            yield { stop };
-          })(),
-        );
+        streamRulesAnswer.mockResolvedValue(streamOf({ stop }));
         const res = await ask(api, question);
         expect(res.status).toBe(200);
         expect(res.chunks).toEqual([note.trimStart()]);
@@ -375,12 +354,7 @@ describe('askRules', () => {
 
     it('adds nothing after an answer that finished', async () => {
       const { api, streamRulesAnswer } = chatApi();
-      streamRulesAnswer.mockResolvedValue(
-        (async function* () {
-          yield { text: 'Done.' };
-          yield { stop: 'end_turn' };
-        })(),
-      );
+      streamRulesAnswer.mockResolvedValue(streamOf({ text: 'Done.' }, { stop: 'end_turn' }));
       expect((await ask(api, question)).chunks).toEqual(['Done.']);
     });
   });
@@ -389,10 +363,7 @@ describe('askRules', () => {
   // note so partial replies don't look finished.
   it('ends a reply already streaming with a cut-off note when the pipeline fails mid-stream', async () => {
     const boom = new Error('stream reset');
-    async function* failing() {
-      yield { text: 'Each player ' };
-      throw boom;
-    }
+    const failing = () => failingStream(boom, { text: 'Each player ' });
     const { api, streamRulesAnswer } = chatApi();
     streamRulesAnswer.mockResolvedValue(failing());
     const res = await ask(api, question);
@@ -405,10 +376,7 @@ describe('askRules', () => {
 
   it('still returns 500 when the stream fails before its first chunk', async () => {
     const boom = new Error('blocked');
-    async function* failing(): AsyncGenerator<{ text: string }> {
-      yield* [];
-      throw boom;
-    }
+    const failing = () => failingStream<{ text: string }>(boom);
     const { api, streamRulesAnswer } = chatApi();
     streamRulesAnswer.mockResolvedValue(failing());
     const res = await ask(api, question);
@@ -452,13 +420,13 @@ describe('the rules assistant daily cap', () => {
   const down = new Set<string>();
   const counts = new Map<string, number>();
   const limiter = (name: string, requests: number): RateLimiter => ({
-    async limit(key: string) {
-      if (down.has(name)) throw new Error('database down');
+    limit(key: string) {
+      if (down.has(name)) return Promise.reject(new Error('database down'));
       const bucket = `${name}:${key}`;
       const used = counts.get(bucket) ?? 0;
-      if (used >= requests) return { success: false };
+      if (used >= requests) return Promise.resolve({ success: false });
       counts.set(bucket, used + 1);
-      return { success: true };
+      return Promise.resolve({ success: true });
     },
   });
   const capped = (day = 500) => chatApi({ limiter: limiter('chat', 10), dailyLimiter: limiter('chat-global', day) });
@@ -548,13 +516,15 @@ describe('the rules assistant spend budget', () => {
     const added: number[] = [];
     const spend = {
       spent: 0,
-      allowed: vi.fn(async () => {
-        if (opts.down) throw new Error('database down');
-        return spend.spent < budget;
+      allowed: vi.fn(() => {
+        if (opts.down) return Promise.reject(new Error('database down'));
+        return Promise.resolve(spend.spent < budget);
       }),
-      add: vi.fn(async (micros: number) => {
+      add: vi.fn((micros: number) => {
         added.push(micros);
         spend.spent += micros;
+
+        return Promise.resolve();
       }),
     };
     return { spend, added };
@@ -570,11 +540,7 @@ describe('the rules assistant spend budget', () => {
     const { spend, added } = meter();
     const { api, streamRulesAnswer } = chatApi({ spend });
     streamRulesAnswer.mockResolvedValue(
-      (async function* () {
-        yield { usage: usage(10_000, 1) };
-        yield { text: 'Seven.' };
-        yield { usage: usage(10_000, 200), stop: 'end_turn' };
-      })(),
+      streamOf({ usage: usage(10_000, 1) }, { text: 'Seven.' }, { usage: usage(10_000, 200), stop: 'end_turn' }),
     );
     await ask(api, question);
     // 10,000 input at $2 and 200 output at $10 a million tokens, in micro-dollars.
@@ -629,18 +595,13 @@ describe('the rules assistant spend budget', () => {
   it('charges each attempt, the failed one at its output cap and the retry as it used', async () => {
     const { spend, added } = meter();
     const overloaded = Object.assign(new Error('Overloaded'), { status: 529 });
-    async function* failing() {
-      yield { usage: usage(1000, 0) };
-      throw overloaded;
-    }
+    const failing = () => failingStream(overloaded, { usage: usage(1000, 0) });
     const { api, streamRulesAnswer } = chatApi({ spend });
-    streamRulesAnswer.mockResolvedValueOnce(failing()).mockResolvedValueOnce(
-      (async function* () {
-        yield { usage: usage(1000, 0) };
-        yield { text: 'Hi' };
-        yield { usage: usage(1000, 10), stop: 'end_turn' };
-      })(),
-    );
+    streamRulesAnswer
+      .mockResolvedValueOnce(failing())
+      .mockResolvedValueOnce(
+        streamOf({ usage: usage(1000, 0) }, { text: 'Hi' }, { usage: usage(1000, 10), stop: 'end_turn' }),
+      );
     expect((await ask(api, question)).chunks).toEqual(['Hi']);
     await vi.waitFor(() => expect(added).toEqual([42_960, 2100]));
   });
@@ -650,12 +611,7 @@ describe('the rules assistant spend budget', () => {
     const failed = new Error('write failed');
     spend.add.mockRejectedValue(failed);
     const { api, streamRulesAnswer } = chatApi({ spend });
-    streamRulesAnswer.mockResolvedValue(
-      (async function* () {
-        yield { usage: usage(1000, 0) };
-        yield { text: 'Hello' };
-      })(),
-    );
+    streamRulesAnswer.mockResolvedValue(streamOf({ usage: usage(1000, 0) }, { text: 'Hello' }));
     expect((await ask(api, question)).chunks).toEqual(['Hello']);
     await vi.waitFor(() => expect(vi.mocked(Sentry.captureException)).toHaveBeenCalledWith(failed));
   });
@@ -681,18 +637,14 @@ describe('askRules called directly', () => {
     chunks: AnswerChunk[] | (() => AsyncIterable<AnswerChunk>) = [{ text: 'Hello' }],
     over: Partial<ChatDeps> = {},
   ) {
-    const streamRulesAnswer = vi.fn<ChatDeps['streamRulesAnswer']>(async () =>
-      typeof chunks === 'function'
-        ? chunks()
-        : (async function* () {
-            yield* chunks;
-          })(),
+    const streamRulesAnswer = vi.fn<ChatDeps['streamRulesAnswer']>(() =>
+      Promise.resolve(typeof chunks === 'function' ? chunks() : streamOf(...chunks)),
     );
     const deps: ChatDeps = {
       limiter: null,
       dailyLimiter: null,
       spend: null,
-      assembleRulesText: async () => 'the rules',
+      assembleRulesText: () => Promise.resolve('the rules'),
       streamRulesAnswer,
       ...over,
     };
@@ -769,7 +721,7 @@ describe('askRules called directly', () => {
   });
 
   it('hands the limiter the request’s defer, and tells Sentry the game and the question’s size', async () => {
-    const limiter = { limit: vi.fn(async () => ({ success: true })) };
+    const limiter = { limit: vi.fn(() => Promise.resolve({ success: true })) };
     const { deps } = direct([{ text: 'Hi' }], { limiter });
     const defer = vi.fn();
     const history = [
@@ -810,7 +762,10 @@ describe('askRules called directly', () => {
 
   it('charges with no defer to hand it to, and with no meter to charge at all, and ends a stream that cannot be returned', async () => {
     const added: number[] = [];
-    const spend = { allowed: async () => true, add: vi.fn(async (micros: number) => void added.push(micros)) };
+    const spend = {
+      allowed: () => Promise.resolve(true),
+      add: vi.fn((micros: number) => Promise.resolve(void added.push(micros))),
+    };
     const chunks = [{ usage: usage(10_000, 1) }, { text: 'Seven.' }, { usage: usage(10_000, 200), stop: 'end_turn' }];
     expect(await collect(askRules(direct(chunks, { spend }).deps, 'ip', { slug: 'catan', message: 'hi' }))).toEqual([
       'Seven.',
@@ -823,8 +778,12 @@ describe('askRules called directly', () => {
       const queue = [{ text: 'Plain' }];
       return {
         [Symbol.asyncIterator]: () => ({
-          next: async () =>
-            queue.length ? { done: false as const, value: queue.shift()! } : { done: true as const, value: undefined },
+          next: () =>
+            Promise.resolve(
+              queue.length
+                ? { done: false as const, value: queue.shift()! }
+                : { done: true as const, value: undefined },
+            ),
         }),
       };
     };
@@ -833,7 +792,10 @@ describe('askRules called directly', () => {
 
   it('charges an answer that ended with no text at all, as it used', async () => {
     const added: number[] = [];
-    const spend = { allowed: async () => true, add: vi.fn(async (micros: number) => void added.push(micros)) };
+    const spend = {
+      allowed: () => Promise.resolve(true),
+      add: vi.fn((micros: number) => Promise.resolve(void added.push(micros))),
+    };
     const { deps } = direct([{ usage: usage(10_000, 200), stop: 'end_turn' }], { spend });
     const defer = vi.fn();
     expect(await collect(askRules(deps, 'ip', { slug: 'catan', message: 'hi' }, defer))).toEqual([]);
@@ -843,24 +805,34 @@ describe('askRules called directly', () => {
 
   it('charges the output it used, when over the cap, for an answer that never said why it stopped', async () => {
     const added: number[] = [];
-    const spend = { allowed: async () => true, add: vi.fn(async (micros: number) => void added.push(micros)) };
+    const spend = {
+      allowed: () => Promise.resolve(true),
+      add: vi.fn((micros: number) => Promise.resolve(void added.push(micros))),
+    };
     const { deps } = direct([{ usage: usage(20_000, RULES_ASSISTANT_MAX_TOKENS + 10) }], { spend });
     await collect(askRules(deps, 'ip', { slug: 'catan', message: 'hi' }));
     expect(added).toEqual([answerCost(usage(20_000, RULES_ASSISTANT_MAX_TOKENS + 10))]);
   });
   it('closes the model stream and charges what it used when the reader ends the answer before reading any of it', async () => {
     const added: number[] = [];
-    const spend = { allowed: async () => true, add: vi.fn(async (micros: number) => void added.push(micros)) };
+    const spend = {
+      allowed: () => Promise.resolve(true),
+      add: vi.fn((micros: number) => Promise.resolve(void added.push(micros))),
+    };
     const closed = vi.fn();
     const stream = () => {
       const queue: AnswerChunk[] = [{ usage: usage(10_000, 1) }, { text: 'Seven.' }];
       return {
         [Symbol.asyncIterator]: () => ({
-          next: async () =>
-            queue.length ? { done: false as const, value: queue.shift()! } : { done: true as const, value: undefined },
-          return: async () => {
+          next: () =>
+            Promise.resolve(
+              queue.length
+                ? { done: false as const, value: queue.shift()! }
+                : { done: true as const, value: undefined },
+            ),
+          return: () => {
             closed();
-            return { done: true as const, value: undefined };
+            return Promise.resolve({ done: true as const, value: undefined });
           },
         }),
       };

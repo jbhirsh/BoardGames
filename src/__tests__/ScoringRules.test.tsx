@@ -58,13 +58,13 @@ describe('the Scoring Rules card', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
     const [many, one] = screen.getAllByRole('listitem');
-    const chips = within(many!).getAllByRole('link');
+    const chips = within(many).getAllByRole('link');
     expect(chips.map((c) => c.textContent)).toEqual(['Rulebook, p.3', 'Rulebook, p.3', 'Rulebook, p.5']);
     chips.forEach((c) => {
       expect(c).toHaveClass('h-11');
       expect(c).not.toHaveClass('max-sm:after:absolute');
     });
-    expect(within(one!).getByRole('link')).toHaveClass('h-11');
+    expect(within(one).getByRole('link')).toHaveClass('h-11');
   });
 
   it('draws no chip column for a rule with no page, or when the card has no slug', () => {
@@ -75,8 +75,8 @@ describe('the Scoring Rules card', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
     const [bare, cited] = screen.getAllByRole('listitem');
-    expect(bare!.querySelector('.flex-col')).toBeNull();
-    expect(within(cited!).getAllByRole('link')).toHaveLength(1);
+    expect(bare.querySelector('.flex-col')).toBeNull();
+    expect(within(cited).getAllByRole('link')).toHaveLength(1);
     cleanup();
     render(
       <MemoryRouter>
@@ -134,7 +134,7 @@ describe('the groups in the Scoring Rules card', () => {
       { text: 'The deck runs out', outcome: 'neither' },
       { text: 'A second way', outcome: 'win' },
     ]);
-    expect(screen.getAllByRole('heading').map((h) => h.textContent!.trim())).toEqual([
+    expect(screen.getAllByRole('heading').map((h) => h.textContent.trim())).toEqual([
       'The game ends when',
       'You win when',
       'Scoring',

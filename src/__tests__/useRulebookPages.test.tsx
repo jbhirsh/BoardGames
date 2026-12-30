@@ -12,10 +12,12 @@ import { waitForHook } from './helpers/waitForHook';
 
 /** A document of `pages` pages 100 wide, drawing onto whatever canvas it is given. */
 function fakeDoc(pages: number, drawing: () => Promise<void> = async () => {}) {
-  const getPage = vi.fn(async () => ({
-    getViewport: ({ scale }: { scale: number }) => ({ width: 100 * scale, height: 150 * scale }),
-    render: () => ({ promise: drawing() }),
-  }));
+  const getPage = vi.fn(() =>
+    Promise.resolve({
+      getViewport: ({ scale }: { scale: number }) => ({ width: 100 * scale, height: 150 * scale }),
+      render: () => ({ promise: drawing() }),
+    }),
+  );
   const destroy = vi.fn(async () => {});
   return { task: { promise: Promise.resolve({ numPages: pages, getPage }), destroy }, getPage, destroy };
 }

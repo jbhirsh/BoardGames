@@ -24,7 +24,7 @@ describe.each([
 ] as const)('%s', (_name, Options, label) => {
   const last = () => {
     const radios = screen.getAllByRole('radio');
-    return radios[radios.length - 1]!;
+    return radios[radios.length - 1];
   };
 
   it('tells its caller a choice was made, when it has one', () => {

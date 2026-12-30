@@ -172,15 +172,17 @@ describe('hasSources', () => {
 
 describe('requestDraft', () => {
   it('asks Sonnet at low effort for JSON held to the schema, within the time it is given', async () => {
-    const create = vi.fn(async () => ({
-      content: [
-        { type: 'thinking', thinking: '' },
-        { type: 'text', text: '{"sections":' },
-        { type: 'text', text: '[]}' },
-      ],
-      stop_reason: 'end_turn',
-      stop_details: null,
-    }));
+    const create = vi.fn(() =>
+      Promise.resolve({
+        content: [
+          { type: 'thinking', thinking: '' },
+          { type: 'text', text: '{"sections":' },
+          { type: 'text', text: '[]}' },
+        ],
+        stop_reason: 'end_turn',
+        stop_details: null,
+      }),
+    );
     const client = { messages: { create } } as unknown as Anthropic;
     expect(await requestDraft(client, source(), { timeoutMs: 1234 })).toEqual({
       text: '{"sections":[]}',
@@ -217,13 +219,13 @@ describe('requestDraft', () => {
       .mockResolvedValueOnce({ content: [{ type: 'text', text: '{}' }], stop_reason: 'end_turn', stop_details: null });
     const client = { messages: { create } } as unknown as Anthropic;
     expect((await requestDraft(client, source(), { timeoutMs: 1000 })).text).toBe('{}');
-    const sent = JSON.stringify((create.mock.calls[1]![0] as Anthropic.MessageCreateParams).messages);
+    const sent = JSON.stringify((create.mock.calls[1][0] as Anthropic.MessageCreateParams).messages);
     expect(sent).toContain('21 words, over 20');
     expect(sent).toContain('answer with the write-up');
   });
 
   it('sends whole milliseconds, rounding the time left down', async () => {
-    const create = vi.fn(async () => ({ content: [], stop_reason: 'end_turn', stop_details: null }));
+    const create = vi.fn(() => Promise.resolve({ content: [], stop_reason: 'end_turn', stop_details: null }));
     const client = { messages: { create } } as unknown as Anthropic;
     await requestDraft(client, source(), { timeoutMs: 1234.9 });
     expect(create).toHaveBeenCalledWith(expect.anything(), { timeout: 1234 });
@@ -242,7 +244,7 @@ describe('requestDraft', () => {
   it("passes on a refusal's category", async () => {
     const client = {
       messages: {
-        create: async () => ({ content: [], stop_reason: 'refusal', stop_details: { category: 'cyber' } }),
+        create: () => Promise.resolve({ content: [], stop_reason: 'refusal', stop_details: { category: 'cyber' } }),
       },
     } as unknown as Anthropic;
     expect(await requestDraft(client, source(), { timeoutMs: 1 })).toEqual({

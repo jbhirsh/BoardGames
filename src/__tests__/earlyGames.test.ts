@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { compileFunction } from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // The script in the page's head (index.html) asks for the games before the app's code arrives.
 
 const html = readFileSync(join(process.cwd(), 'index.html'), 'utf-8');
-const source = /<script data-url[^>]*>([\s\S]*?)<\/script>/.exec(html)![1]!;
+const source = /<script data-url[^>]*>([\s\S]*?)<\/script>/.exec(html)![1];
 
 /** Runs it as the page would, with these attributes. */
 function run(dataset: { url: string; key: string; env: string }) {
@@ -13,7 +14,8 @@ function run(dataset: { url: string; key: string; env: string }) {
   const fetch = vi.fn<(url: string, init: { headers: Record<string, string> }) => Promise<string>>(() =>
     Promise.resolve('answer'),
   );
-  new Function('document', 'window', 'fetch', source)({ currentScript: { dataset } }, window, fetch);
+  const script = compileFunction(source, ['document', 'window', 'fetch']) as (...args: unknown[]) => void;
+  script({ currentScript: { dataset } }, window, fetch);
   return { window, fetch };
 }
 
@@ -37,13 +39,13 @@ describe("the head's ask for the games", () => {
     const { window: page, fetch } = run({ url: '/u', key: 'browserkey', env: 'preview' });
     const trace = page.startupTrace!;
     expect(trace['sentry-trace']).toMatch(/^[0-9a-f]{32}-[0-9a-f]{16}$/);
-    const id = trace['sentry-trace']!.slice(0, 32);
+    const id = trace['sentry-trace'].slice(0, 32);
     expect(trace['baggage']).toMatch(
       new RegExp(
         `^sentry-trace_id=${id},sentry-public_key=browserkey,sentry-environment=preview,sentry-sample_rand=0\\.\\d+$`,
       ),
     );
-    expect(fetch.mock.calls[0]![1].headers).toEqual({ 'x-graphql-yoga-csrf': '1', ...trace });
+    expect(fetch.mock.calls[0][1].headers).toEqual({ 'x-graphql-yoga-csrf': '1', ...trace });
   });
 
   it('is the ask the app takes, rather than a second one', async () => {

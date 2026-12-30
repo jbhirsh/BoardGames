@@ -11,7 +11,7 @@ const thing = (id: number, name: string) =>
   `<item type="boardgame" id="${id}"><thumbnail>https://cf.geekdo-images.com/${id}.jpg</thumbnail><name type="primary" value="${name}" /><description>About ${name}.</description><yearpublished value="2019" /><minplayers value="1" /><maxplayers value="5" /><playingtime value="70" /></item>`;
 const THINGS = `<items>${thing(266192, 'Wingspan')}${thing(300000, 'Wingspan Asia')}</items>`;
 
-const answer = (body: string, status = 200) => ({ status, text: async () => body }) as Awaited<ReturnType<FetchLike>>;
+const answer = (body: string, status = 200) => ({ status, text: () => Promise.resolve(body) });
 
 describe('parseSearchItems', () => {
   it('reads each hit’s id, name and year, and drops one with a bad id', () => {
@@ -40,7 +40,9 @@ describe('searchGames', () => {
   });
 
   it('searches, then asks for every hit in one call', async () => {
-    const fetchLike = vi.fn<FetchLike>(async (url) => answer(String(url).includes('/search') ? SEARCH : THINGS));
+    const fetchLike = vi.fn<FetchLike>((url) =>
+      Promise.resolve(answer(String(url).includes('/search') ? SEARCH : THINGS)),
+    );
     const res = await searchGames('wing span', 'tok', fetchLike);
     expect(fetchLike).toHaveBeenCalledTimes(2);
     expect(String(fetchLike.mock.calls[0][0])).toContain('/search?type=boardgame&query=wing%20span');
@@ -63,20 +65,27 @@ describe('searchGames', () => {
   });
 
   it('says no-match for no hits, and why when BoardGameGeek refuses or does not answer', async () => {
-    expect(await searchGames('zz', 'tok', async () => answer('<items total="0"></items>'))).toEqual({
+    expect(await searchGames('zz', 'tok', () => Promise.resolve(answer('<items total="0"></items>')))).toEqual({
       outcome: 'no-match',
     });
-    expect(await searchGames('zz', 'tok', async () => answer('', 401))).toEqual({ outcome: 'refused', status: 401 });
-    expect(await searchGames('zz', 'tok', async () => answer('', 500))).toMatchObject({ outcome: 'unavailable' });
-    const second = vi.fn<FetchLike>(async (url) =>
-      String(url).includes('/search') ? answer(SEARCH) : answer('', 500),
+    expect(await searchGames('zz', 'tok', () => Promise.resolve(answer('', 401)))).toEqual({
+      outcome: 'refused',
+      status: 401,
+    });
+    expect(await searchGames('zz', 'tok', () => Promise.resolve(answer('', 500)))).toMatchObject({
+      outcome: 'unavailable',
+    });
+    const second = vi.fn<FetchLike>((url) =>
+      Promise.resolve(String(url).includes('/search') ? answer(SEARCH) : answer('', 500)),
     );
     expect(await searchGames('wing', 'tok', second)).toMatchObject({ outcome: 'unavailable' });
   });
 
   it('leaves out a game BoardGameGeek gives no name', async () => {
     const nameless = `<items>${thing(266192, 'Wingspan').replace(/<name [^>]*\/>/, '')}${thing(300000, 'Wingspan Asia')}</items>`;
-    const fetchLike = vi.fn<FetchLike>(async (url) => answer(String(url).includes('/search') ? SEARCH : nameless));
+    const fetchLike = vi.fn<FetchLike>((url) =>
+      Promise.resolve(answer(String(url).includes('/search') ? SEARCH : nameless)),
+    );
     const res = await searchGames('wing', 'tok', fetchLike);
     expect(res).toMatchObject({ outcome: 'found', hits: [{ id: 300000 }] });
   });

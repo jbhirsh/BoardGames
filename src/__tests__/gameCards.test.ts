@@ -60,7 +60,7 @@ describe('the setup card from data', () => {
       id: 'tokens',
       text: ['Take ', { n: '4' }, ' gem tokens of each colour.'],
       page: 2,
-      quote: SRC.sources[0]!.quote,
+      quote: SRC.sources[0].quote,
     });
   });
 
@@ -85,7 +85,7 @@ describe('the setup card’s blue, asks, tags and pick link', () => {
     counts,
     level: null,
     starts: false,
-    sources: [{ ...at.sources[0]!, book }],
+    sources: [{ ...at.sources[0], book }],
   });
 
   it('draws a number blue only in a line that is for some counts, never in one for every count', () => {
@@ -99,9 +99,9 @@ describe('the setup card’s blue, asks, tags and pick link', () => {
       ],
     });
     const [all, every, some] = card.lines(2);
-    expect(all!.text).toEqual(['Deal ', '5', ' cards.']);
-    expect(every!.text).toEqual(['Take ', '4', ' tokens.']);
-    expect(some!.text).toEqual(['Remove ', { n: '1' }, ' card.']);
+    expect(all.text).toEqual(['Deal ', '5', ' cards.']);
+    expect(every.text).toEqual(['Take ', '4', ' tokens.']);
+    expect(some.text).toEqual(['Remove ', { n: '1' }, ' card.']);
   });
 
   it('leaves the Rule Helper shut, whatever counts its lines are for', () => {
@@ -118,10 +118,10 @@ describe('the setup card’s blue, asks, tags and pick link', () => {
     const card = setupCardOf(json, { slug: 'five-six', label: '5–6' });
     expect(card.tags).toEqual({ 'five-six': '5–6' });
     const [t, b] = card.lines(5);
-    expect(t!.part).toBe('five-six');
-    expect(b!.part).toBeUndefined();
+    expect(t.part).toBe('five-six');
+    expect(b.part).toBeUndefined();
     expect(setupCardOf(json).tags).toEqual({});
-    expect(setupCardOf(json).lines(5)[0]!.part).toBeUndefined();
+    expect(setupCardOf(json).lines(5)[0].part).toBeUndefined();
   });
 
   it('keeps a line’s pick link, and adds no automatic Pick a player step beside it', () => {
@@ -136,7 +136,7 @@ describe('the setup card’s blue, asks, tags and pick link', () => {
         .lines(2)
         .map((l) => l.id),
     ).toEqual(['p']);
-    expect(setupCardOf(json).lines(2)[0]!.text).toEqual([{ pick: 'Pick a player' }, ' to deal.']);
+    expect(setupCardOf(json).lines(2)[0].text).toEqual([{ pick: 'Pick a player' }, ' to deal.']);
   });
 
   it('reads no line whose segment is neither words, a number nor a pick', () => {
@@ -185,7 +185,7 @@ describe('reading the stored cards', () => {
     expect([...cards.keys()]).toEqual(['azul']);
     expect(Object.keys(cards.get('azul')!)).toEqual(['setup', 'scoring', 'calculator']);
     expect(ruleLinesOf(cards.get('azul')!.scoring!, null)).toEqual([
-      { text: 'Most 15 wins', outcome: 'win', page: 2, quote: SRC.sources[0]!.quote },
+      { text: 'Most 15 wins', outcome: 'win', page: 2, quote: SRC.sources[0].quote },
     ]);
     expect(seatsOf(cards.get('azul')!.setup)).toEqual({ min: 2, max: 4 });
     expect(seatsOf(undefined)).toEqual({ min: 2, max: 6 });
@@ -209,8 +209,8 @@ describe('count-aware scoring rules', () => {
   const read = (rules: object[]) => readCard('scoring', JSON.stringify({ rules })) as ScoringJson | null;
 
   it('reads a stored rule with no counts as for every count, and keeps those it has', () => {
-    expect(read([rule({})])!.rules[0]!.counts).toBeNull();
-    expect(read([rule({ counts: [2, 3] })])!.rules[0]!.counts).toEqual([2, 3]);
+    expect(read([rule({})])!.rules[0].counts).toBeNull();
+    expect(read([rule({ counts: [2, 3] })])!.rules[0].counts).toEqual([2, 3]);
   });
   it('refuses counts that are not whole numbers from one, or too many', () => {
     expect(read([rule({ counts: [0] })])).toBeNull();
@@ -521,7 +521,7 @@ describe('a line with several sources, as the page reads it', () => {
     );
     const [line] = card.lines(5);
     expect(line).toMatchObject({ page: 3, part: 'five-six', more: [{ page: 5, part: 'five-six' }, { page: 5 }] });
-    expect(line!.more![1]).not.toHaveProperty('part');
+    expect(line.more![1]).not.toHaveProperty('part');
     const [rule] = ruleLinesOf(
       {
         rules: [{ id: 'r', text: 'x', counts: null, outcome: null, sources: sources.slice(0, 1) }],
@@ -550,7 +550,7 @@ describe('a source in a book the page has no tab for', () => {
 
   it('has no chip, rather than one opening the wrong PDF', () => {
     expect(ruleLinesOf(rules, null, [undefined])[0]).toMatchObject({ page: 4, quote: 'own' });
-    expect(ruleLinesOf(rules, null, [undefined])[0]!.more).toBeUndefined();
+    expect(ruleLinesOf(rules, null, [undefined])[0].more).toBeUndefined();
   });
 
   it('opens its own tab where the page has that book', () => {
@@ -614,7 +614,7 @@ describe('a line’s marks as the page is given them', () => {
   it('marks no number in a setup step for every count, however its stars are cut', () => {
     const text = ['Take **5** and ', { pick: 'the dealer' }, ' **', { n: '6' }, '**.'];
     const step = { id: 's', text, counts: null, level: null, starts: true, sources: [] };
-    expect(setupCardOf({ counts: [2, 3], levels: false, lines: [step] }).lines(2)[0]!.text).toEqual([
+    expect(setupCardOf({ counts: [2, 3], levels: false, lines: [step] }).lines(2)[0].text).toEqual([
       'Take 5 and ',
       { pick: 'the dealer' },
       ' 6.',
@@ -623,7 +623,7 @@ describe('a line’s marks as the page is given them', () => {
 
   it('puts the counts on a line above one that opens on its list, so its first item stays one', () => {
     const rule = (text: string) => ({ id: 'r', text, counts: [2], outcome: null, sources: [] });
-    const said = (text: string) => ruleLinesOf({ rules: [rule(text)] }, null)[0]!.text;
+    const said = (text: string) => ruleLinesOf({ rules: [rule(text)] }, null)[0].text;
     expect(said('- Row: 2\n- Set: 5')).toBe('For 2 players: \n- Row: 2\n- Set: 5');
     expect(said('1. Count.\n2. Add.')).toBe('For 2 players: \n1. Count.\n2. Add.');
     expect(said('| A | B |\n| 1 | 2 |')).toBe('For 2 players: \n| A | B |\n| 1 | 2 |');

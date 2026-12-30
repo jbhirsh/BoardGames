@@ -54,7 +54,7 @@ describe('the cards-hands scenario', () => {
       postDataJSON: () => ({ operationName: 'Games', variables: {} }),
     };
     await handle()({ request: () => request, fulfill, fallback: vi.fn() });
-    const sent = JSON.parse((fulfill.mock.calls[0]![0] as { body: string }).body) as {
+    const sent = JSON.parse((fulfill.mock.calls[0][0] as { body: string }).body) as {
       data: { games: { cards: Array<{ gameId: string; kind: string; body: string }> } };
     };
     expect(sent.data.games.cards.map((c) => [c.gameId, c.kind])).toEqual([
@@ -62,7 +62,7 @@ describe('the cards-hands scenario', () => {
       ['fixture-quest', 'scoring'],
       ['fixture-quest', 'calculator'],
     ]);
-    expect(JSON.parse(sent.data.games.cards[2]!.body)).toMatchObject({ type: 'hands', seats: null });
+    expect(JSON.parse(sent.data.games.cards[2].body)).toMatchObject({ type: 'hands', seats: null });
   });
 
   it('is ready once the two partnerships are asked for', async () => {

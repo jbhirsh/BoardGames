@@ -131,17 +131,15 @@ export default function StillInTheBox({
             people={crowd}
           />
         )}
-        {!open.podium && (
-          <Locked
-            picture={<PodiumPicture />}
-            title="The winners' podium"
-            line="Who takes the crown, and at which game"
-            when={toGo(PODIUM_AT, plays)}
-            plays={plays}
-            goal={PODIUM_AT}
-            people={crowd}
-          />
-        )}
+        <Locked
+          picture={<PodiumPicture />}
+          title="The winners' podium"
+          line="Who takes the crown, and at which game"
+          when={toGo(PODIUM_AT, plays)}
+          plays={plays}
+          goal={PODIUM_AT}
+          people={crowd}
+        />
       </div>
     </div>
   );

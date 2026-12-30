@@ -35,11 +35,12 @@ export type CoversResult =
 
 // Written out, never built from a name: a pattern made from an argument is a ReDoS risk Semgrep blocks.
 const ELEMENT = {
-  image: /<image>\s*([^<]*?)\s*<\/image>/,
-  thumbnail: /<thumbnail>\s*([^<]*?)\s*<\/thumbnail>/,
+  image: /<image>([^<]*)<\/image>/,
+  thumbnail: /<thumbnail>([^<]*)<\/thumbnail>/,
 };
 const ATTRIBUTE = { type: /\btype="([^"]*)"/, value: /\bvalue="([^"]*)"/ };
-const text = (xml: string, tag: keyof typeof ELEMENT): string => decodeEntities(ELEMENT[tag].exec(xml)?.[1] ?? '');
+const text = (xml: string, tag: keyof typeof ELEMENT): string =>
+  decodeEntities(ELEMENT[tag].exec(xml)?.[1]?.trim() ?? '');
 const attrOf = (tag: string, name: keyof typeof ATTRIBUTE): string | undefined => ATTRIBUTE[name].exec(tag)?.[1];
 
 /** The editions in a `thing?versions=1` answer, each as its own fields. */

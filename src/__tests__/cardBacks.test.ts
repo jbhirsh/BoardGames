@@ -68,11 +68,12 @@ const ANSWER = {
   },
 };
 
-const asks: AskCards = async (_src, kinds) => ({
-  text: JSON.stringify(Object.fromEntries(kinds.map((k) => [k, ANSWER[k]]))),
-  stop: 'end_turn',
-  refusal: null,
-});
+const asks: AskCards = (_src, kinds) =>
+  Promise.resolve({
+    text: JSON.stringify(Object.fromEntries(kinds.map((k) => [k, ANSWER[k]]))),
+    stop: 'end_turn',
+    refusal: null,
+  });
 const said = (...items: [string, string][]): DraftReply => ({
   text: JSON.stringify({ items: items.map(([id, backs]) => ({ id, backs })) }),
   stop: 'end_turn',
@@ -102,22 +103,23 @@ describe('claimsOf', () => {
   });
   it('lists a score sheet’s categories, a team game’s kinds and a hands calculator’s rules', async () => {
     const sheet = await cardsFrom(
-      async () => ({
-        text: JSON.stringify({
-          calculator: {
-            ...ANSWER.calculator,
-            type: 'sheet',
-            sources: [],
-            categories: [
-              { label: 'Gems', count: 3, points: 1, sources: [at(2, Q_COINS)] },
-              { label: 'Tokens', count: null, points: null, held: 2, sources: [at(2, Q_COINS)] },
-              { label: 'Notes', count: null, points: null, sources: [at(2, Q_COINS)] },
-            ],
-          },
+      () =>
+        Promise.resolve({
+          text: JSON.stringify({
+            calculator: {
+              ...ANSWER.calculator,
+              type: 'sheet',
+              sources: [],
+              categories: [
+                { label: 'Gems', count: 3, points: 1, sources: [at(2, Q_COINS)] },
+                { label: 'Tokens', count: null, points: null, held: 2, sources: [at(2, Q_COINS)] },
+                { label: 'Notes', count: null, points: null, sources: [at(2, Q_COINS)] },
+              ],
+            },
+          }),
+          stop: 'end_turn',
+          refusal: null,
         }),
-        stop: 'end_turn',
-        refusal: null,
-      }),
       SRC,
       ['calculator'],
     );
@@ -127,23 +129,26 @@ describe('claimsOf', () => {
       ['calc:c3#0', 'Notes: typed in'],
     ]);
     const teams = await cardsFrom(
-      async () => ({
-        text: JSON.stringify({
-          calculator: {
-            ...ANSWER.calculator,
-            type: 'teams',
-            turnSeconds: 60,
-            extraJson: JSON.stringify({
-              pointKinds: [{ label: 'Winning', note: 'extra bonus', points: 1, to: 'self', sources: [at(2, Q_TEAM)] }],
-              bands: [{ from: 60, name: 'Great' }],
-            }),
-            target: null,
-            sources: [at(2, Q_TEAM)],
-          },
+      () =>
+        Promise.resolve({
+          text: JSON.stringify({
+            calculator: {
+              ...ANSWER.calculator,
+              type: 'teams',
+              turnSeconds: 60,
+              extraJson: JSON.stringify({
+                pointKinds: [
+                  { label: 'Winning', note: 'extra bonus', points: 1, to: 'self', sources: [at(2, Q_TEAM)] },
+                ],
+                bands: [{ from: 60, name: 'Great' }],
+              }),
+              target: null,
+              sources: [at(2, Q_TEAM)],
+            },
+          }),
+          stop: 'end_turn',
+          refusal: null,
         }),
-        stop: 'end_turn',
-        refusal: null,
-      }),
       SRC,
       ['calculator'],
     );
@@ -155,11 +160,12 @@ describe('claimsOf', () => {
   });
   it('lists nothing for a none or needs-custom calculator, whose source is a bonus', async () => {
     const out = await cardsFrom(
-      async () => ({
-        text: JSON.stringify({ calculator: { ...ANSWER.calculator, type: 'none', why: 'A party game.' } }),
-        stop: 'end_turn',
-        refusal: null,
-      }),
+      () =>
+        Promise.resolve({
+          text: JSON.stringify({ calculator: { ...ANSWER.calculator, type: 'none', why: 'A party game.' } }),
+          stop: 'end_turn',
+          refusal: null,
+        }),
       SRC,
       ['calculator'],
     );
@@ -228,8 +234,8 @@ describe('unbackedIn', () => {
 
 describe('cardsFrom with the pass', () => {
   it('leaves out a line whose quote backs nothing, renumbers the rest and lists it', async () => {
-    const askBacks = vi.fn(async (): Promise<DraftReply> =>
-      said(['setup:s3#0', ''], ['setup:s1', 'a board and 5 tiles']),
+    const askBacks = vi.fn((): Promise<DraftReply> =>
+      Promise.resolve(said(['setup:s3#0', ''], ['setup:s1', 'a board and 5 tiles'])),
     );
     const out = await draft(askBacks);
     expect(askBacks).toHaveBeenCalledTimes(1);
@@ -241,28 +247,29 @@ describe('cardsFrom with the pass', () => {
     expect(out.missing).toEqual([]);
   });
   it('recomputes whether the setup card has levels when the only leveled line goes', async () => {
-    const out = await draft(async () => said(['setup:s1#0', '']));
+    const out = await draft(() => Promise.resolve(said(['setup:s1#0', ''])));
     expect(out.cards.setup?.levels).toBe(false);
-    expect(await draft(async () => said(['setup:s2#0', ''])).then((o) => o.cards.setup?.levels)).toBe(true);
+    expect(await draft(() => Promise.resolve(said(['setup:s2#0', '']))).then((o) => o.cards.setup?.levels)).toBe(true);
   });
   it('drops the setup card when every line goes, as missing', async () => {
-    const out = await draft(async () => said(['setup:s1#0', ''], ['setup:s2#0', ''], ['setup:s3#0', '']));
+    const out = await draft(() => Promise.resolve(said(['setup:s1#0', ''], ['setup:s2#0', ''], ['setup:s3#0', ''])));
     expect(out.cards.setup).toBeUndefined();
     expect(out.missing).toEqual(['setup']);
     expect(out.cards.scoring?.rules).toHaveLength(2);
     expect(out.cards.howto?.lines).toHaveLength(1);
   });
   it('keeps a none calculator whatever else is dropped', async () => {
-    const none = async (kinds: readonly DraftKind[]): Promise<DraftReply> => ({
-      text: JSON.stringify({
-        ...Object.fromEntries(kinds.filter((k) => k !== 'calculator').map((k) => [k, ANSWER[k]])),
-        calculator: { ...ANSWER.calculator, type: 'none', why: 'A party game.' },
-      }),
-      stop: 'end_turn',
-      refusal: null,
-    });
+    const none = (kinds: readonly DraftKind[]): Promise<DraftReply> =>
+      Promise.resolve({
+        text: JSON.stringify({
+          ...Object.fromEntries(kinds.filter((k) => k !== 'calculator').map((k) => [k, ANSWER[k]])),
+          calculator: { ...ANSWER.calculator, type: 'none', why: 'A party game.' },
+        }),
+        stop: 'end_turn',
+        refusal: null,
+      });
     const out = await draft(
-      async () => said(['setup:s1#0', '']),
+      () => Promise.resolve(said(['setup:s1#0', ''])),
       ['setup', 'calculator'],
       async (_s, kinds) => none(kinds),
     );
@@ -270,7 +277,9 @@ describe('cardsFrom with the pass', () => {
     expect(out.cards.setup?.lines).toHaveLength(2);
   });
   it('drops a part left with no line, as missing', async () => {
-    const out = await draft(async () => said(['scoring:r1#0', ''], ['scoring:r2#0', ''], ['howto:h1#0', '']));
+    const out = await draft(() =>
+      Promise.resolve(said(['scoring:r1#0', ''], ['scoring:r2#0', ''], ['howto:h1#0', ''])),
+    );
     expect(out.cards.scoring).toBeUndefined();
     expect(out.cards.howto).toBeUndefined();
     expect(out.cards.setup).toBeDefined();
@@ -278,25 +287,30 @@ describe('cardsFrom with the pass', () => {
     expect(out.unsourced.map((u) => u.kind)).toEqual(['scoring', 'scoring', 'howto']);
   });
   it('does not ask about a scoreboard’s one source, which is cited for its figures', async () => {
-    const out = await draft(async () => said(['calc', '']), ['calculator']);
+    const out = await draft(() => Promise.resolve(said(['calc', ''])), ['calculator']);
     expect(out.cards.calculator).toMatchObject({ type: 'scoreboard', target: 30 });
     expect(out.unsourced).toEqual([]);
   });
   it('keeps the draft untouched when every line is backed, an id is left out, or nothing can be read', async () => {
     const plain = await cardsFrom(asks, SRC, ['setup', 'scoring', 'howto', 'calculator']);
-    expect(await draft(async () => said())).toEqual(plain);
-    expect(await draft(async () => said(['setup:s1#0', 'a board']))).toEqual(plain);
-    expect(await draft(async () => ({ text: 'x', stop: 'end_turn', refusal: null }))).toEqual(plain);
+    expect(await draft(() => Promise.resolve(said()))).toEqual(plain);
+    expect(await draft(() => Promise.resolve(said(['setup:s1#0', 'a board'])))).toEqual(plain);
+    expect(await draft(() => Promise.resolve({ text: 'x', stop: 'end_turn', refusal: null }))).toEqual(plain);
     expect(
-      await draft(async () => {
-        throw new Error('overloaded');
+      await draft(() => {
+        return Promise.reject(new Error('overloaded'));
       }),
     ).toEqual(plain);
   });
   it('does not ask when no line is cited, and does not run without the seam', async () => {
-    const askBacks = vi.fn(async (): Promise<DraftReply> => said());
+    const askBacks = vi.fn((): Promise<DraftReply> => Promise.resolve(said()));
     const none = await cardsFrom(
-      async () => ({ text: JSON.stringify({ setup: { counts: [2], lines: [] } }), stop: 'end_turn', refusal: null }),
+      () =>
+        Promise.resolve({
+          text: JSON.stringify({ setup: { counts: [2], lines: [] } }),
+          stop: 'end_turn',
+          refusal: null,
+        }),
       SRC,
       ['setup'],
       { askBacks },
@@ -306,46 +320,48 @@ describe('cardsFrom with the pass', () => {
     await expect(cardsFrom(asks, SRC, ['setup'], {})).resolves.toHaveProperty('cards.setup');
   });
   it('keeps a score sheet’s other categories and drops the sheet when none is left', async () => {
-    const two = async (): Promise<DraftReply> => ({
-      text: JSON.stringify({
-        calculator: {
-          ...ANSWER.calculator,
-          type: 'sheet',
-          sources: [],
-          categories: [
-            { label: 'Gems', count: 3, points: 1, sources: [at(2, Q_COINS)] },
-            { label: 'Notes', count: null, points: null, sources: [at(2, Q_COINS)] },
-          ],
-        },
-      }),
-      stop: 'end_turn',
-      refusal: null,
-    });
-    const some = await draft(async () => said(['calc:c1#0', '']), ['calculator'], two);
+    const two = (): Promise<DraftReply> =>
+      Promise.resolve({
+        text: JSON.stringify({
+          calculator: {
+            ...ANSWER.calculator,
+            type: 'sheet',
+            sources: [],
+            categories: [
+              { label: 'Gems', count: 3, points: 1, sources: [at(2, Q_COINS)] },
+              { label: 'Notes', count: null, points: null, sources: [at(2, Q_COINS)] },
+            ],
+          },
+        }),
+        stop: 'end_turn',
+        refusal: null,
+      });
+    const some = await draft(() => Promise.resolve(said(['calc:c1#0', ''])), ['calculator'], two);
     expect(some.cards.calculator).toMatchObject({ categories: [{ id: 'c1', label: 'Notes' }] });
-    const none = await draft(async () => said(['calc:c1#0', ''], ['calc:c2#0', '']), ['calculator'], two);
+    const none = await draft(() => Promise.resolve(said(['calc:c1#0', ''], ['calc:c2#0', ''])), ['calculator'], two);
     expect(none.cards.calculator).toBeUndefined();
     expect(none.missing).toEqual(['calculator']);
   });
   it('leaves a team game its plain kind when every kind it cited is dropped, and keeps one it is not dropped from', async () => {
-    const team = (extra: object) => async (): Promise<DraftReply> => ({
-      text: JSON.stringify({
-        calculator: {
-          ...ANSWER.calculator,
-          type: 'teams',
-          turnSeconds: 60,
-          target: null,
-          extraJson: JSON.stringify(extra),
-          sources: [at(2, Q_TEAM)],
-        },
-      }),
-      stop: 'end_turn',
-      refusal: null,
-    });
+    const team = (extra: object) => (): Promise<DraftReply> =>
+      Promise.resolve({
+        text: JSON.stringify({
+          calculator: {
+            ...ANSWER.calculator,
+            type: 'teams',
+            turnSeconds: 60,
+            target: null,
+            extraJson: JSON.stringify(extra),
+            sources: [at(2, Q_TEAM)],
+          },
+        }),
+        stop: 'end_turn',
+        refusal: null,
+      });
     const kinds = {
       pointKinds: [{ label: 'Winning', note: 'extra bonus', points: 1, to: 'self', sources: [at(2, Q_TEAM)] }],
     };
-    const out = await draft(async () => said(['calc:k1#0', '']), ['calculator'], team(kinds));
+    const out = await draft(() => Promise.resolve(said(['calc:k1#0', ''])), ['calculator'], team(kinds));
     expect(out.cards.calculator).toMatchObject({ type: 'teams', kinds: [PLAIN_POINT_KIND] });
     const two = {
       pointKinds: [
@@ -353,29 +369,30 @@ describe('cardsFrom with the pass', () => {
         { label: 'Losing', note: 'a penalty', points: 1, to: 'minus', sources: [at(2, Q_TEAM)] },
       ],
     };
-    const some = await draft(async () => said(['calc:k1#0', '']), ['calculator'], team(two));
+    const some = await draft(() => Promise.resolve(said(['calc:k1#0', ''])), ['calculator'], team(two));
     expect(some.cards.calculator).toMatchObject({ kinds: [{ label: 'Losing' }] });
     expect((some.cards.calculator as { kinds: unknown[] }).kinds).toHaveLength(1);
-    const plainOnly = await draft(async () => said(), ['calculator'], team({}));
+    const plainOnly = await draft(() => Promise.resolve(said()), ['calculator'], team({}));
     expect(claimsOf(plainOnly.cards)).toEqual([]);
-    const kept = await draft(async () => said(['calc:k1#0', 'a card guessed']), ['calculator'], team(kinds));
+    const kept = await draft(() => Promise.resolve(said(['calc:k1#0', 'a card guessed'])), ['calculator'], team(kinds));
     expect(kept.cards.calculator).toMatchObject({ kinds: [{ label: 'Winning' }] });
   });
 });
 
 describe('a line citing several quotes', () => {
-  const two = async (): Promise<DraftReply> => ({
-    text: JSON.stringify({
-      scoring: {
-        rules: [
-          { text: 'Gather wooden pieces.', counts: null, outcome: null, sources: [at(2, Q_COINS), at(1, Q_HIDDEN)] },
-          { text: 'Stop playing.', counts: null, outcome: 'win', sources: [at(2, Q_END)] },
-        ],
-      },
-    }),
-    stop: 'end_turn',
-    refusal: null,
-  });
+  const two = (): Promise<DraftReply> =>
+    Promise.resolve({
+      text: JSON.stringify({
+        scoring: {
+          rules: [
+            { text: 'Gather wooden pieces.', counts: null, outcome: null, sources: [at(2, Q_COINS), at(1, Q_HIDDEN)] },
+            { text: 'Stop playing.', counts: null, outcome: 'win', sources: [at(2, Q_END)] },
+          ],
+        },
+      }),
+      stop: 'end_turn',
+      refusal: null,
+    });
   it('asks about each quote, with its own id and the line’s', async () => {
     const out = await cardsFrom(two, SRC, ['scoring']);
     expect(claimsOf(out.cards).map((c) => [c.id, c.line, c.quote])).toEqual([
@@ -385,12 +402,12 @@ describe('a line citing several quotes', () => {
     ]);
   });
   it('drops a quote that backs nothing alone, and the line stays on the others', async () => {
-    const out = await draft(async () => said(['scoring:r1#1', '']), ['scoring'], two);
+    const out = await draft(() => Promise.resolve(said(['scoring:r1#1', ''])), ['scoring'], two);
     expect(out.cards.scoring?.rules[0]?.sources).toEqual([at(2, Q_COINS)]);
     expect(out.unsourced).toEqual([]);
   });
   it('leaves the line out, listed once, when none of its quotes backs it', async () => {
-    const out = await draft(async () => said(['scoring:r1#0', ''], ['scoring:r1#1', '']), ['scoring'], two);
+    const out = await draft(() => Promise.resolve(said(['scoring:r1#0', ''], ['scoring:r1#1', ''])), ['scoring'], two);
     expect(out.cards.scoring?.rules.map((r) => [r.id, r.text])).toEqual([['r1', 'Stop playing.']]);
     expect(out.unsourced).toEqual([{ kind: 'scoring', text: 'Gather wooden pieces.', reason: UNBACKED }]);
   });
@@ -398,29 +415,30 @@ describe('a line citing several quotes', () => {
 
 describe('keepBacked', () => {
   it('leaves a hands calculator’s rules alone, and nothing to keep leaves nothing', async () => {
-    const hands = async (): Promise<DraftReply> => ({
-      text: JSON.stringify({
-        calculator: {
-          ...ANSWER.calculator,
-          type: 'hands',
-          extraJson: JSON.stringify({
-            handSides: ['North', 'South'],
-            handRules: ['a', 'b'].map((id) => ({
-              id,
-              for: 'hand',
-              whenJson: '[]',
-              giveJson: '[]',
-              countersJson: '[]',
-              sources: [at(2, Q_COINS)],
-            })),
-          }),
-          sources: [at(2, Q_END)],
-        },
-      }),
-      stop: 'end_turn',
-      refusal: null,
-    });
-    const out = await draft(async () => said(['calc:a#0', '']), ['calculator'], hands);
+    const hands = (): Promise<DraftReply> =>
+      Promise.resolve({
+        text: JSON.stringify({
+          calculator: {
+            ...ANSWER.calculator,
+            type: 'hands',
+            extraJson: JSON.stringify({
+              handSides: ['North', 'South'],
+              handRules: ['a', 'b'].map((id) => ({
+                id,
+                for: 'hand',
+                whenJson: '[]',
+                giveJson: '[]',
+                countersJson: '[]',
+                sources: [at(2, Q_COINS)],
+              })),
+            }),
+            sources: [at(2, Q_END)],
+          },
+        }),
+        stop: 'end_turn',
+        refusal: null,
+      });
+    const out = await draft(() => Promise.resolve(said(['calc:a#0', ''])), ['calculator'], hands);
     expect(out.cards.calculator).toMatchObject({ rules: [{ id: 'a' }, { id: 'b' }] });
     expect(claimsOf(out.cards)).toEqual([]);
     expect(keepBacked({}, new Set(), [])).toEqual({ cards: {}, dropped: [], missing: [] });
@@ -431,11 +449,13 @@ describe('requestBacks', () => {
   const claims: Claim[] = [{ kind: 'setup', id: 'setup:s1', line: 'setup:s1', text: 'Deal 5 tiles.', quote: Q_SETUP }];
   const clientOf = (create: ReturnType<typeof vi.fn>) => ({ messages: { create } }) as unknown as Anthropic;
   it('asks Sonnet at low effort, with only the id, line and quote of each claim', async () => {
-    const create = vi.fn(async () => ({
-      content: [{ type: 'text', text: '{"items":[]}' }],
-      stop_reason: 'end_turn',
-      stop_details: null,
-    }));
+    const create = vi.fn(() =>
+      Promise.resolve({
+        content: [{ type: 'text', text: '{"items":[]}' }],
+        stop_reason: 'end_turn',
+        stop_details: null,
+      }),
+    );
     const reply = await requestBacks(clientOf(create), claims, { timeoutMs: 12_345.9 });
     expect(reply).toEqual({ text: '{"items":[]}', stop: 'end_turn', refusal: null });
     const [body, options] = create.mock.calls[0] as unknown as [Record<string, unknown>, { timeout: number }];
@@ -451,7 +471,7 @@ describe('requestBacks', () => {
     expect(body.thinking).toBeUndefined();
   });
   it('sends with a whole millisecond left', async () => {
-    const create = vi.fn(async () => ({ content: [], stop_reason: 'end_turn', stop_details: null }));
+    const create = vi.fn(() => Promise.resolve({ content: [], stop_reason: 'end_turn', stop_details: null }));
     await requestBacks(clientOf(create), claims, { timeoutMs: 1 });
     expect(create).toHaveBeenCalledTimes(1);
   });
@@ -461,7 +481,7 @@ describe('the review pass, a second answer to the first draft', () => {
   const setupOf = async (ask: AskCards, review = true) =>
     (await cardsFrom(ask, SRC, ['setup'], { review })).cards.setup?.lines.map((l) => l.text.join(' '));
   const corrected = {
-    setup: { ...ANSWER.setup, lines: [{ ...ANSWER.setup.lines[0]!, text: 'Deal 5 tiles to each player.' }] },
+    setup: { ...ANSWER.setup, lines: [{ ...ANSWER.setup.lines[0], text: 'Deal 5 tiles to each player.' }] },
   };
   const reviewing =
     (second: (draft: string) => Promise<DraftReply>) =>
@@ -488,17 +508,19 @@ describe('the review pass, a second answer to the first draft', () => {
   });
 
   it('keeps the first draft when the second answer is cut off, though it reads as the cards', async () => {
-    const cut = reviewing(async () => ({ text: JSON.stringify(corrected), stop: 'max_tokens', refusal: null }));
+    const cut = reviewing(() =>
+      Promise.resolve({ text: JSON.stringify(corrected), stop: 'max_tokens', refusal: null }),
+    );
     expect(await setupOf(cut)).toHaveLength(3);
   });
 
   it('keeps the first draft when the second answer fails, is cut off, is refused or is not the cards', async () => {
-    const fail = reviewing(async () => {
-      throw new Error('boom');
+    const fail = reviewing(() => {
+      return Promise.reject(new Error('boom'));
     });
-    const cut = reviewing(async () => ({ text: '{', stop: 'max_tokens', refusal: null }));
-    const declined = reviewing(async () => ({ text: '', stop: 'refusal', refusal: null }));
-    const junk = reviewing(async () => ({ text: '{"setup":5}', stop: 'end_turn', refusal: null }));
+    const cut = reviewing(() => Promise.resolve({ text: '{', stop: 'max_tokens', refusal: null }));
+    const declined = reviewing(() => Promise.resolve({ text: '', stop: 'refusal', refusal: null }));
+    const junk = reviewing(() => Promise.resolve({ text: '{"setup":5}', stop: 'end_turn', refusal: null }));
     for (const ask of [fail, cut, declined, junk]) expect(await setupOf(ask)).toHaveLength(3);
   });
 });

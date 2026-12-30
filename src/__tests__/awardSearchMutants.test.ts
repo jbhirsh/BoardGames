@@ -48,9 +48,9 @@ const paused = { stop_reason: 'pause_turn', content: [{ type: 'text', text: 'sea
 /** A client whose answers are `replies` in turn, recording each request as it was sent. */
 function fake(replies: Record<string, unknown>[]) {
   const sent: Record<string, unknown>[] = [];
-  const create = vi.fn(async (body: Record<string, unknown>) => {
+  const create = vi.fn((body: Record<string, unknown>) => {
     sent.push(structuredClone(body));
-    return replies.shift() as unknown as Anthropic.Message;
+    return Promise.resolve(replies.shift() as unknown as Anthropic.Message);
   });
   return { client: { messages: { create } } as unknown as Anthropic, create, sent };
 }
@@ -65,7 +65,7 @@ describe('realAwardSearch, at its edges', () => {
         { name: 'Undated', year: null, result: 'Nominee' },
       ],
     });
-    const prompt = (sent[0]!.messages as { content: string }[])[0]!.content;
+    const prompt = (sent[0].messages as { content: string }[])[0].content;
     expect(prompt).toContain('"Catan" (BoardGameGeek id 13, published 1995)');
     expect(prompt).toContain('- Fan, 2000 (Winner)\n- Undated (Nominee)');
     expect(prompt).not.toContain('null');
@@ -74,8 +74,8 @@ describe('realAwardSearch, at its edges', () => {
   it('asks with a low effort and a strict report tool', async () => {
     const { client, sent } = fake([{ stop_reason: 'end_turn', content: [] }]);
     await realAwardSearch(client)(wanted);
-    expect(sent[0]!.output_config).toEqual({ effort: 'low' });
-    const tools = sent[0]!.tools as { name: string; strict?: boolean }[];
+    expect(sent[0].output_config).toEqual({ effort: 'low' });
+    const tools = sent[0].tools as { name: string; strict?: boolean }[];
     expect(tools.find((t) => t.name === 'report_awards')?.strict).toBe(true);
   });
 
@@ -103,7 +103,7 @@ describe('realAwardSearch, at its edges', () => {
     };
     const a = fake([paused, report]);
     expect(await realAwardSearch(a.client)(wanted)).toBe(1);
-    const second = a.sent[1]!.messages as { role: string; content: unknown }[];
+    const second = a.sent[1].messages as { role: string; content: unknown }[];
     expect(second).toHaveLength(2);
     expect(second[1]).toEqual({ role: 'assistant', content: paused.content });
     const endless = fake(Array.from({ length: 20 }, () => ({ ...paused })));

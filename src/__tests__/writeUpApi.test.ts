@@ -49,7 +49,7 @@ afterEach(async () => {
 
 /** The API with the collection imported, the wishlist's SETI, Azul's rulebook text, and `draft` as the model. */
 async function withCollection(
-  draft = vi.fn<(source: WriteUpSource, timeoutMs: number) => Promise<DraftReply>>(async () => answer()),
+  draft = vi.fn<(source: WriteUpSource, timeoutMs: number) => Promise<DraftReply>>(() => Promise.resolve(answer())),
 ) {
   api = testApi((base) => ({ writeUp: { ...base.writeUp, draft } }));
   const db = await api.db();
@@ -108,7 +108,7 @@ describe('draftWriteUp', () => {
   it('answers the one-line description Claude wrote with the draft', async () => {
     const line = 'Draft coloured tiles from factories to build a palace wall, row by row.';
     const draft = await withCollection(
-      vi.fn(async () => ({ ...answer(), text: JSON.stringify({ short: line, sections: SECTIONS }) })),
+      vi.fn(() => Promise.resolve({ ...answer(), text: JSON.stringify({ short: line, sections: SECTIONS }) })),
     );
     const res = await asOwner(MAKE, { id: 'azul' });
     expect(res.errors).toEqual([]);
@@ -140,8 +140,8 @@ describe('draftWriteUp', () => {
 
   it('is refused when the spend cap is reached', async () => {
     await withCollection(
-      vi.fn(async () => {
-        throw Object.assign(new Error('spent'), { status: 400, type: 'billing_error' });
+      vi.fn(() => {
+        return Promise.reject(Object.assign(new Error('spent'), { status: 400, type: 'billing_error' }));
       }),
     );
     const res = await asOwner(MAKE, { id: 'azul' });
@@ -150,8 +150,8 @@ describe('draftWriteUp', () => {
 
   it('is refused when the model takes too long', async () => {
     await withCollection(
-      vi.fn(async () => {
-        throw Object.assign(new Error('Request timed out.'), { name: 'APIConnectionTimeoutError' });
+      vi.fn(() => {
+        return Promise.reject(Object.assign(new Error('Request timed out.'), { name: 'APIConnectionTimeoutError' }));
       }),
     );
     const res = await asOwner(MAKE, { id: 'azul' });
@@ -159,14 +159,14 @@ describe('draftWriteUp', () => {
   });
 
   it('is refused when the model declines, and saves nothing', async () => {
-    await withCollection(vi.fn(async () => ({ text: '', stop: 'refusal', refusal: 'cyber' })));
+    await withCollection(vi.fn(() => Promise.resolve({ text: '', stop: 'refusal', refusal: 'cyber' })));
     const res = await asOwner(MAKE, { id: 'azul' });
     expect([res.status, codeOf(res)]).toEqual([502, 'MODEL_REFUSED']);
     expect(await (await api.db()).select().from(writeUpDrafts)).toEqual([]);
   });
 
   it('is refused when the answer is cut off or no write-up', async () => {
-    const draft = await withCollection(vi.fn(async () => ({ ...answer(), stop: 'max_tokens' })));
+    const draft = await withCollection(vi.fn(() => Promise.resolve({ ...answer(), stop: 'max_tokens' })));
     expect(codeOf(await asOwner(MAKE, { id: 'azul' }))).toBe('DRAFT_UNUSABLE');
     draft.mockResolvedValue(answer([]));
     const res = await asOwner(MAKE, { id: 'azul' });
@@ -187,11 +187,13 @@ describe('draftWriteUp', () => {
 
   it('gives the retry only what is left of the one budget', async () => {
     let clock = 1000;
-    const draft = vi.fn<(source: WriteUpSource, timeoutMs: number) => Promise<DraftReply>>(async () => answer());
+    const draft = vi.fn<(source: WriteUpSource, timeoutMs: number) => Promise<DraftReply>>(() =>
+      Promise.resolve(answer()),
+    );
     // The first try fails for a moment after 7 s of the 20 s budget.
-    draft.mockImplementationOnce(async () => {
+    draft.mockImplementationOnce(() => {
       clock += 7000;
-      throw Object.assign(new Error('overloaded'), { status: 529 });
+      return Promise.reject(Object.assign(new Error('overloaded'), { status: 529 }));
     });
     api = testApi((base) => ({ writeUp: { ...base.writeUp, draft, now: () => clock, budgetMs: 20_000 } }));
     const db = await api.db();
@@ -217,8 +219,8 @@ describe('draftWriteUp', () => {
   it('saves nothing, and breaks no foreign key, when Remove deletes the game just as the draft is written', async () => {
     await withCollection();
     const db = await api.db();
-    const removing = meanwhile(db, 'insert', () => removeGame({ db: async () => db }, 'azul'));
-    const res = await draftWriteUp({ ...api.deps.writeUp, db: async () => removing }, 'azul').catch(
+    const removing = meanwhile(db, 'insert', () => removeGame({ db: () => Promise.resolve(db) }, 'azul'));
+    const res = await draftWriteUp({ ...api.deps.writeUp, db: () => Promise.resolve(removing) }, 'azul').catch(
       (err: unknown) => err,
     );
     expect(res).toBeInstanceOf(ApiError);
@@ -229,7 +231,9 @@ describe('draftWriteUp', () => {
 
   it('refuses a draft holding a link, an address or an @name, and saves nothing', async () => {
     await withCollection(
-      vi.fn(async () => answer([{ heading: 'Buy', body: 'Order it at shop.example.com, or ask @publisher.' }])),
+      vi.fn(() =>
+        Promise.resolve(answer([{ heading: 'Buy', body: 'Order it at shop.example.com, or ask @publisher.' }])),
+      ),
     );
     const res = await asOwner(MAKE, { id: 'azul' });
     expect([res.status, codeOf(res)]).toEqual([502, 'DRAFT_UNUSABLE']);
@@ -349,7 +353,7 @@ describe('discardWriteUp', () => {
 
 describe('what is reported to Sentry when a draft is refused', () => {
   it("reports a declined draft as a warning, tagged with Claude's category", async () => {
-    await withCollection(vi.fn(async () => ({ text: '', stop: 'refusal', refusal: 'cyber' })));
+    await withCollection(vi.fn(() => Promise.resolve({ text: '', stop: 'refusal', refusal: 'cyber' })));
     await asOwner(MAKE, { id: 'azul' });
     expect(sentry.captureMessage).toHaveBeenCalledExactlyOnceWith('write-up: the model declined to draft', {
       level: 'warning',
@@ -359,8 +363,8 @@ describe('what is reported to Sentry when a draft is refused', () => {
 
   it('reports the spent cap as a plain warning, with no tags', async () => {
     await withCollection(
-      vi.fn(async () => {
-        throw Object.assign(new Error('spent'), { status: 400, type: 'billing_error' });
+      vi.fn(() => {
+        return Promise.reject(Object.assign(new Error('spent'), { status: 400, type: 'billing_error' }));
       }),
     );
     await asOwner(MAKE, { id: 'azul' });
@@ -371,7 +375,7 @@ describe('what is reported to Sentry when a draft is refused', () => {
   });
 
   it('reports nothing for a refusal that carries no notice', async () => {
-    await withCollection(vi.fn(async () => ({ ...answer(), stop: 'max_tokens' })));
+    await withCollection(vi.fn(() => Promise.resolve({ ...answer(), stop: 'max_tokens' })));
     await asOwner(MAKE, { id: 'azul' });
     expect(sentry.captureMessage).not.toHaveBeenCalled();
   });
@@ -389,7 +393,7 @@ describe('the write-up operations called on their own', () => {
     await withCollection();
     const db = await api.db();
     await db.insert(writeUpDrafts).values({ gameId: 'azul', sections: SECTIONS, unsourced: [['2018']], createdAt: 7 });
-    expect(await writeUpDraft({ db: async () => db }, 'azul')).toEqual({
+    expect(await writeUpDraft({ db: () => Promise.resolve(db) }, 'azul')).toEqual({
       gameId: 'azul',
       createdAt: 7,
       sections: [
@@ -404,8 +408,8 @@ describe('the write-up operations called on their own', () => {
     const db = await api.db();
     const long = [{ heading: 'Long', body: `${'Go '.repeat(20)}go.` }];
     await db.insert(writeUpDrafts).values({ gameId: 'azul', sections: long, unsourced: [[]], createdAt: 7 });
-    const draft = await writeUpDraft({ db: async () => db }, 'azul');
-    expect(draft!.sections[0]!.tooLong).toEqual(['21 words, over 20']);
+    const draft = await writeUpDraft({ db: () => Promise.resolve(db) }, 'azul');
+    expect(draft!.sections[0].tooLong).toEqual(['21 words, over 20']);
   });
 
   it('publish answers 409, changing nothing, when the game is moved after it was read', async () => {
@@ -422,7 +426,7 @@ describe('the write-up operations called on their own', () => {
         };
       },
     });
-    await expect(publishWriteUp({ db: async () => moving }, 'azul', SECTIONS)).rejects.toMatchObject({
+    await expect(publishWriteUp({ db: () => Promise.resolve(moving) }, 'azul', SECTIONS)).rejects.toMatchObject({
       message: 'Azul was moved just now: look again',
       status: 409,
     });

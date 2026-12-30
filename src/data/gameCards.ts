@@ -109,7 +109,7 @@ const isSource = (v: unknown): boolean =>
   obj(v) &&
   int(v.book, 1) &&
   int(v.page, 1) &&
-  (v.endPage === undefined || v.endPage === (v.page as number) + 1) &&
+  (v.endPage === undefined || v.endPage === v.page + 1) &&
   str(v.quote, CARD_TEXT.quote);
 /** A line's sources: none (a line the owner wrote), or up to ten, each whole. */
 const isCited = (v: unknown): boolean => obj(v) && list(v.sources, isSource, SOURCES_MAX);
@@ -138,7 +138,7 @@ const hasStartFacts = (v: Record<string, unknown>): boolean =>
   optional(v.starter, isFact) &&
   optional(v.teams, (b) => typeof b === 'boolean') &&
   optional(v.teamTimer, (b) => typeof b === 'boolean') &&
-  optional(v.turnSeconds, (n) => int(n, TURN_MIN) && (n as number) <= TURN_MAX) &&
+  optional(v.turnSeconds, (n) => int(n, TURN_MIN) && n <= TURN_MAX) &&
   optional(v.teamNames, (n) => list(n, (name) => str(name, CARD_TEXT.label), 2) && (n as unknown[]).length === 2) &&
   optional(v.startingTeam, isFact);
 
@@ -247,7 +247,7 @@ const isInput = (v: unknown): boolean =>
   (v.per === 'hand' || v.per === 'seat') &&
   int(v.min) &&
   int(v.max) &&
-  (v.max as number) >= (v.min as number) &&
+  v.max >= v.min &&
   optional(v.total, (n) => int(n, 1)) &&
   optional(v.buttons, (b) => typeof b === 'boolean');
 const isHandRule = (v: unknown): boolean =>
@@ -306,8 +306,8 @@ function readCalculator(v: unknown): CalculatorJson | null {
         (v.categories as unknown[]).length >= 2 &&
         int(v.minPlayers, 1) &&
         int(v.maxPlayers, 1) &&
-        (v.maxPlayers as number) >= (v.minPlayers as number) &&
-        (v.maxPlayers as number) <= MAX_COUNT &&
+        v.maxPlayers >= v.minPlayers &&
+        v.maxPlayers <= MAX_COUNT &&
         isCitedOnce(v)
         ? (v as unknown as CalculatorJson)
         : null;
@@ -317,7 +317,7 @@ function readCalculator(v: unknown): CalculatorJson | null {
         orNull(
           v.seats,
           (q) =>
-            list(q, (t) => list(t, (n) => int(n, 1) && (n as number) <= MAX_COUNT, MAX_COUNT), 2) &&
+            list(q, (t) => list(t, (n) => int(n, 1) && n <= MAX_COUNT, MAX_COUNT), 2) &&
             (q as unknown[]).length === 2 &&
             partnerships(q as [number[], number[]]),
         ) &&

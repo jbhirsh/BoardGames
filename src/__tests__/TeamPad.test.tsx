@@ -351,7 +351,9 @@ describe('the timer', () => {
     renderPad();
     press('Start');
     press(/^Start the timer/);
-    act(() => vi.advanceTimersByTime(60_000));
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
     expect(sounds.playEnd).toHaveBeenCalledTimes(1);
     const up = screen.getByRole('button', { name: /^Reset the timer/ });
     expect(up).toHaveTextContent('0:00');
@@ -409,7 +411,9 @@ describe('the timer pill', () => {
     expect(pill.querySelectorAll('button')).toHaveLength(1);
     press(/^Start the timer/);
     expect(pill.querySelectorAll('button')).toHaveLength(2);
-    act(() => vi.advanceTimersByTime(60_000));
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
     expect(pill.querySelectorAll('button')).toHaveLength(1);
   });
 
@@ -420,17 +424,23 @@ describe('the timer pill', () => {
     const pill = screen.getByRole('group', { name: 'Timer' });
     expect(pill).not.toHaveClass('animate-time-warn');
     press(/^Start the timer/);
-    act(() => vi.advanceTimersByTime(49_000));
+    act(() => {
+      vi.advanceTimersByTime(49_000);
+    });
     expect(screen.getByRole('button', { name: /^Pause/ })).toHaveTextContent('0:11');
     expect(pill).not.toHaveClass('animate-time-warn');
-    act(() => vi.advanceTimersByTime(1000));
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
     expect(screen.getByRole('button', { name: /^Pause/ })).toHaveTextContent('0:10');
     expect(pill).toHaveClass('animate-time-warn');
     press(/^Pause/);
     expect(pill).not.toHaveClass('animate-time-warn');
     press(/^Resume the timer/);
     expect(pill).toHaveClass('animate-time-warn');
-    act(() => vi.advanceTimersByTime(10_000));
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
     expect(pill).not.toHaveClass('animate-time-warn');
     expect(pill).toHaveClass('text-error-fg');
   });
@@ -486,7 +496,9 @@ describe('Undo last turn', () => {
     saveGame('taboo', { log: [[2, 0]] });
     renderPad();
     press(/^Start the timer/);
-    act(() => vi.advanceTimersByTime(5000));
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
     expect(screen.getByRole('button', { name: /^Pause/ })).toHaveTextContent('0:55');
     press('Undo last turn');
     expect(screen.getByRole('button', { name: /^Start the timer/ })).toHaveTextContent('1:00');

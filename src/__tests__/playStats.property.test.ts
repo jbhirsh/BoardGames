@@ -29,16 +29,16 @@ const shelf = fc.uniqueArray(
 const sort = fc.constantFrom<ShelfSort>('dusty', 'fresh', 'az');
 
 describe('the play stats, for any plays', () => {
-  it('counts no more wins for a player than plays', () => {
-    fc.assert(
+  it('counts no more wins for a player than plays', async () => {
+    await fc.assert(
       fc.property(fc.array(play, { maxLength: 12 }), (plays: ShownPlay[]) => {
         for (const p of standings(plays)) expect(p.wins).toBeLessThanOrEqual(p.played);
       }),
     );
   });
 
-  it('keeps every game on the shelf, however it is sorted', () => {
-    fc.assert(
+  it('keeps every game on the shelf, however it is sorted', async () => {
+    await fc.assert(
       fc.property(shelf, sort, (games, by) => {
         const sorted = sortShelf(games, by);
         expect(sorted.map((s) => s.game.slug).sort()).toEqual(games.map((s) => s.game.slug).sort());

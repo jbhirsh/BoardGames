@@ -80,8 +80,9 @@ export function problemsOf(card: Drafted | null, expect: Expect): string[] {
   if (card === null) return ['no calculator was drafted'];
   const problems: string[] = [];
   if (card.type !== expect.type) return [`it is a ${card.type ?? 'card with no type'}, not a ${expect.type}`];
+  const shown = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
   const same = (what: string, got: unknown, want: unknown) => {
-    if (want !== undefined && got !== want) problems.push(`${what} is ${String(got)}, not ${String(want)}`);
+    if (want !== undefined && got !== want) problems.push(`${what} is ${shown(got)}, not ${shown(want)}`);
   };
   same('the target', card.target, expect.target);
   same('the direction', card.direction, expect.direction);

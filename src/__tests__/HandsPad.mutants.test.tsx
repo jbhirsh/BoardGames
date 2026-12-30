@@ -144,8 +144,8 @@ describe('a card with no seats', () => {
   it('calls the sides by the names typed, and by the card’s where one is left blank', () => {
     open(MIX);
     const boxes = screen.getAllByRole('textbox');
-    fireEvent.change(boxes[0]!, { target: { value: 'Ana & Cy' } });
-    fireEvent.change(boxes[1]!, { target: { value: '  ' } });
+    fireEvent.change(boxes[0], { target: { value: 'Ana & Cy' } });
+    fireEvent.change(boxes[1], { target: { value: '  ' } });
     press('Start');
     expect(scores()).toEqual(['Ana & Cy: 0', 'Blue: 0']);
     expect(
@@ -272,9 +272,9 @@ describe('a card with no seats', () => {
     expect(t.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Hand', 'Red', 'Blue']);
     const rows = t.getAllByRole('row');
     expect(rows).toHaveLength(4);
-    expect(cellsOf(rows[1]!)).toEqual(['2', '0']);
-    expect(cellsOf(rows[2]!)).toEqual(['0', '4']);
-    expect(cellsOf(rows[3]!)).toEqual(['2', '4']);
+    expect(cellsOf(rows[1])).toEqual(['2', '0']);
+    expect(cellsOf(rows[2])).toEqual(['0', '4']);
+    expect(cellsOf(rows[3])).toEqual(['2', '4']);
     expect(t.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Fix hand 1', 'Fix hand 2']);
   });
 
@@ -288,7 +288,7 @@ describe('a card with no seats', () => {
     press('Red');
     press('Add hand 1');
     expect(cards()[0]).toContain('\u22123');
-    expect(cellsOf(within(table()).getAllByRole('row')[1]!)).toEqual(['\u22123', '0']);
+    expect(cellsOf(within(table()).getAllByRole('row')[1])).toEqual(['\u22123', '0']);
   });
 
   it('starts fresh from a save it can not read, or one for another number of seats', () => {
@@ -330,8 +330,8 @@ describe('when the game is over', () => {
     play('Blue', '5');
     expect(screen.getByRole('status')).toHaveTextContent('Blue wins.5 pts');
     expect(document.querySelectorAll('.sc-win')).toHaveLength(1);
-    expect(screen.getAllByRole('listitem')[0]!.querySelector('.sc-win')).toBeNull();
-    expect(screen.getAllByRole('listitem')[1]!.firstElementChild).toHaveClass('sc-win');
+    expect(screen.getAllByRole('listitem')[0].querySelector('.sc-win')).toBeNull();
+    expect(screen.getAllByRole('listitem')[1].firstElementChild).toHaveClass('sc-win');
     // The form and the rules are gone, and New game stands alone with the table.
     expect(screen.queryByRole('heading', { name: /Hand \d/ })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Scoring rules' })).toBeNull();
@@ -571,7 +571,7 @@ describe('New game', () => {
 
   it('with seats, goes back to the players with their names kept', () => {
     show(SPADES);
-    fireEvent.change(screen.getAllByRole('textbox')[0]!, { target: { value: 'Ann' } });
+    fireEvent.change(screen.getAllByRole('textbox')[0], { target: { value: 'Ann' } });
     press('Start');
     press('New game');
     // Start remembered Ann (#626), so each box now offers her: a combobox.
@@ -598,7 +598,7 @@ describe('a card with seats', () => {
 
   it('starts on Start, and saves it with the names typed', () => {
     show(SPADES);
-    fireEvent.change(screen.getAllByRole('textbox')[1]!, { target: { value: 'Bea' } });
+    fireEvent.change(screen.getAllByRole('textbox')[1], { target: { value: 'Bea' } });
     press('Start');
     expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
     expect(saved()).toEqual({ names: ['Player 1', 'Bea', 'Player 3', 'Player 4'], rounds: [], started: true });
@@ -607,9 +607,9 @@ describe('a card with seats', () => {
   it('puts each side’s players on it, by the card’s seats, trimming names and filling blanks', () => {
     show(SPADES);
     const boxes = screen.getAllByRole('textbox');
-    fireEvent.change(boxes[0]!, { target: { value: '  Ann ' } });
-    fireEvent.change(boxes[1]!, { target: { value: '   ' } });
-    fireEvent.change(boxes[2]!, { target: { value: 'Cy' } });
+    fireEvent.change(boxes[0], { target: { value: '  Ann ' } });
+    fireEvent.change(boxes[1], { target: { value: '   ' } });
+    fireEvent.change(boxes[2], { target: { value: 'Cy' } });
     press('Start');
     expect(scores()).toEqual(['Ann & Cy: 0', 'Player 2 & Player 4: 0']);
     expect(screen.getByRole('spinbutton', { name: 'Ann bid' })).toBeInTheDocument();
@@ -646,7 +646,7 @@ describe('a card with seats', () => {
     expect(screen.getByRole('spinbutton', { name: 'A bid' })).toHaveValue(1);
     type('B bid', '7');
     press(/^Add hand 1/);
-    expect(saved().rounds[0]!.seats).toEqual([
+    expect(saved().rounds[0].seats).toEqual([
       { bid: 1, tricks: 1 },
       { bid: 7, tricks: 1 },
       { bid: 1, tricks: 1 },
@@ -699,7 +699,7 @@ describe('a card with a pick, a number and a tick for each seat', () => {
     const groups = winners();
     expect(groups).toHaveLength(2);
     expect(
-      within(groups[0]!)
+      within(groups[0])
         .getAllByRole('button')
         .map((b) => b.textContent),
     ).toEqual(['Al', 'Bo']);
@@ -710,15 +710,15 @@ describe('a card with a pick, a number and a tick for each seat', () => {
   it('keeps each seat’s answer to itself, and saves them in the seat’s own record', () => {
     begin();
     const groups = winners();
-    fireEvent.click(within(groups[0]!).getByRole('button', { name: 'Bo' }));
-    fireEvent.click(within(groups[1]!).getByRole('button', { name: 'Al' }));
+    fireEvent.click(within(groups[0]).getByRole('button', { name: 'Bo' }));
+    fireEvent.click(within(groups[1]).getByRole('button', { name: 'Al' }));
     expect(
-      within(groups[0]!)
+      within(groups[0])
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-pressed')),
     ).toEqual(['false', 'true']);
     expect(
-      within(groups[1]!)
+      within(groups[1])
         .getAllByRole('button')
         .map((b) => b.getAttribute('aria-pressed')),
     ).toEqual(['true', 'false']);
@@ -745,17 +745,17 @@ describe('a card with a pick, a number and a tick for each seat', () => {
     const groups = winners();
     type('Al: bid', '1');
     type('Bo: bid', '1');
-    fireEvent.click(within(groups[0]!).getByRole('button', { name: 'Al' }));
+    fireEvent.click(within(groups[0]).getByRole('button', { name: 'Al' }));
     expect(screen.getByRole('button', { name: 'Add hand 1' })).toBeDisabled();
-    fireEvent.click(within(groups[1]!).getByRole('button', { name: 'Al' }));
+    fireEvent.click(within(groups[1]).getByRole('button', { name: 'Al' }));
     expect(screen.getByRole('button', { name: 'Add hand 1' })).toBeEnabled();
   });
 
   it('opens a hand with every seat’s own answers, and keeps a number to 9999', () => {
     begin();
     const groups = winners();
-    fireEvent.click(within(groups[0]!).getByRole('button', { name: 'Bo' }));
-    fireEvent.click(within(groups[1]!).getByRole('button', { name: 'Bo' }));
+    fireEvent.click(within(groups[0]).getByRole('button', { name: 'Bo' }));
+    fireEvent.click(within(groups[1]).getByRole('button', { name: 'Bo' }));
     type('Al: bid', '99999');
     expect(screen.getByRole('spinbutton', { name: 'Al: bid' })).toHaveValue(9999);
     type('Bo: bid', '0');

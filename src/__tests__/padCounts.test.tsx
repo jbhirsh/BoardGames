@@ -124,7 +124,7 @@ describe('a score sheet', () => {
   it('starts with the fewest the game seats, and keeps them over a reload', () => {
     show('/score/wingspan', ...sheet);
     expect(names()).toBe(3);
-    fireEvent.change(screen.getAllByRole('textbox')[0]!, { target: { value: 'Ann' } });
+    fireEvent.change(screen.getAllByRole('textbox')[0], { target: { value: 'Ann' } });
     cleanup();
     show('/score/wingspan', ...sheet);
     expect(screen.getByDisplayValue('Ann')).toBeInTheDocument();

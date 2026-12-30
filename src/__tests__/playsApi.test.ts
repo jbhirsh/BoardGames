@@ -71,7 +71,7 @@ async function racing(before: (db: LibSQLDatabase) => Promise<unknown>): Promise
   const db = await api.db();
   // The second batch is the write: the race lands after the checks have passed.
   const proxy = beforeBatch(db, 2, () => before(db));
-  return { db: async () => proxy, now: () => NOW };
+  return { db: () => Promise.resolve(proxy), now: () => NOW };
 }
 
 /** The refusal `run` ends in. */
@@ -246,7 +246,7 @@ describe('logPlay and editPlay, meanwhile', () => {
   it('answers NO_PLAY for an edit of a play deleted as it is sent', async () => {
     await shelf();
     await owner(LOG, { play: play() });
-    const deps = await racing((db) => deletePlay({ db: async () => db }, ID));
+    const deps = await racing((db) => deletePlay({ db: () => Promise.resolve(db) }, ID));
     const edit = { id: ID, playedOn: '2026-12-18', players };
     expect((await refusal(editPlay(deps, edit))).extensions.code).toBe('NO_PLAY');
     expect(await (await api.db()).select().from(playPlayers)).toEqual([]);
@@ -294,13 +294,13 @@ describe('the edges of a play', () => {
 
   it('passes on a save or an edit failing for another reason', async () => {
     await shelf();
-    const failing = await racing(async () => {
-      throw new Error('the database is away');
+    const failing = await racing(() => {
+      return Promise.reject(new Error('the database is away'));
     });
     await expect(logPlay(failing, play())).rejects.toThrow('the database is away');
     await owner(LOG, { play: play() });
-    const failingAgain = await racing(async () => {
-      throw new Error('the database is away');
+    const failingAgain = await racing(() => {
+      return Promise.reject(new Error('the database is away'));
     });
     await expect(editPlay(failingAgain, { id: ID, playedOn: '2026-12-18', players })).rejects.toThrow(
       'the database is away',

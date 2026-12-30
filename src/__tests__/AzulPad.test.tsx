@@ -311,7 +311,7 @@ describe('the end', () => {
     click('Done');
     expect(log.log).toHaveBeenCalledTimes(1);
     expect(log.edit).toHaveBeenCalledTimes(1);
-    const [[first], [fixed]] = [log.log.mock.calls[0]!, log.edit.mock.calls[0]!];
+    const [[first], [fixed]] = [log.log.mock.calls[0], log.edit.mock.calls[0]];
     expect(fixed.id).toBe(first.id);
     expect(fixed.players[1]).toEqual({ name: 'Ben', score: 1, won: false });
   });

@@ -76,7 +76,7 @@ export async function findRulebook(deps: FindDeps, id: string): Promise<Found> {
     players: game.players ?? `${game.minPlayers} to ${game.maxPlayers}`,
     description: game.description,
   });
-  const candidates = rank(reported, deps.sources ?? (sources as Sources));
+  const candidates = rank(reported, deps.sources ?? sources);
   const best = pick(candidates);
   if (best === null) {
     return {
@@ -115,7 +115,7 @@ export function cacheLastBlock(messages: Turn[]): Turn[] {
 const SEARCH_MS = 200_000;
 
 /** The real search: Claude with its web tools and the one report tool, as `client` is signed in. */
-export function realSearch(client: Anthropic, sourcesIn: Sources = sources as Sources) {
+export function realSearch(client: Anthropic, sourcesIn: Sources = sources) {
   return async (wanted: Wanted): Promise<unknown> => {
     const messages: Turn[] = [{ role: 'user', content: findPrompt(wanted) }];
     // One limit for every turn, leaving the PDF fetch and the store write after it room inside the function's own.

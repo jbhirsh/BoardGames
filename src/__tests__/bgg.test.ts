@@ -65,6 +65,15 @@ const SEARCH = `<items total="3" termsofuse="x">
   <item type="boardgame" id="300000"><name type="primary" value="Wingspan Asia"/><yearpublished value="2022"/></item>
 </items>`;
 
+/** A BoardGameGeek whose search answers `search`, each match a game of 2000. */
+const searching =
+  (search: string, respond: (status: number, body?: string) => ReturnType<FetchLike>): FetchLike =>
+  async (url) => {
+    if (url.includes('/geekitems?')) return respond(404);
+    if (url.includes('/search?')) return respond(200, search);
+    return respond(200, thingOf(Number(/id=(\d+)/.exec(url)?.[1]), 2000));
+  };
+
 describe('cleanDescription', () => {
   it('keeps the whole description, decoding entities and joining paragraphs', () => {
     expect(cleanDescription('First one.&#10;&#10;Second &amp;mdash; here! Third goes on and on and on.')).toBe(
@@ -281,7 +290,7 @@ describe('which search hit a name picks', () => {
 });
 
 describe('lookupGame', () => {
-  const respond = (status: number, body = '') => Promise.resolve({ status, text: async () => body });
+  const respond = (status: number, body = '') => Promise.resolve({ status, text: () => Promise.resolve(body) });
   // Deliberately low-entropy so secret scanners don't mistake it for a key.
   const TOKEN = 'bgg-test-token';
 
@@ -452,8 +461,8 @@ describe('lookupGame', () => {
     const r = await lookupGame(
       'Wingspan',
       TOKEN,
-      vi.fn(async () => {
-        throw down;
+      vi.fn(() => {
+        return Promise.reject(down);
       }),
     );
     expect(r).toEqual({ outcome: 'unavailable', cause: down });
@@ -547,7 +556,7 @@ describe('parseHonour', () => {
 });
 
 describe('fetchBggItem and fetchBggWeight', () => {
-  const respond = (status: number, body = '') => Promise.resolve({ status, text: async () => body });
+  const respond = (status: number, body = '') => Promise.resolve({ status, text: () => Promise.resolve(body) });
 
   it('reads the summary and honours, decoding and cleaning them', async () => {
     const item = await fetchBggItem(266192, async () => respond(200, ITEM));
@@ -567,8 +576,8 @@ describe('fetchBggItem and fetchBggWeight', () => {
     expect(await fetchBggItem(1, async () => respond(200, '<html>'))).toBeNull();
     expect(await fetchBggItem(1, async () => respond(200, '[]'))).toBeNull();
     expect(
-      await fetchBggItem(1, async () => {
-        throw new Error('timeout');
+      await fetchBggItem(1, () => {
+        return Promise.reject(new Error('timeout'));
       }),
     ).toBeNull();
     const fetchLike = vi.fn(async () => respond(200, ITEM));
@@ -621,7 +630,7 @@ describe('searchMatches', () => {
 });
 
 describe('lookupGame, for a name several games share', () => {
-  const respond = (status: number, body = '') => Promise.resolve({ status, text: async () => body });
+  const respond = (status: number, body = '') => Promise.resolve({ status, text: () => Promise.resolve(body) });
   const TOKEN = 'bgg-test-token';
 
   it('answers ambiguous with each game, rather than the first of them', async () => {
@@ -664,7 +673,7 @@ describe('lookupGame, for a name several games share', () => {
 });
 
 describe('lookupGame, for more games than a sheet offers', () => {
-  const respond = (status: number, body = '') => Promise.resolve({ status, text: async () => body });
+  const respond = (status: number, body = '') => Promise.resolve({ status, text: () => Promise.resolve(body) });
 
   it('offers the newest five, so the rest are reached by pasting their id', async () => {
     const years = [2001, 2002, 2003, 2004, 2005, 2006, 2007];
@@ -674,18 +683,14 @@ describe('lookupGame, for more games than a sheet offers', () => {
           `<item type="boardgame" id="${y}"><name type="primary" value="Container"/><yearpublished value="${y}"/></item>`,
       )
       .join('')}</items>`;
-    const fetchLike: FetchLike = async (url) => {
-      if (url.includes('/geekitems?')) return respond(404);
-      if (url.includes('/search?')) return respond(200, search);
-      return respond(200, thingOf(Number(/id=(\d+)/.exec(url)?.[1]), 2000));
-    };
+    const fetchLike = searching(search, respond);
     const r = await lookupGame('Container', 'bgg-test-token', fetchLike);
     expect(r.outcome === 'ambiguous' && r.matches.map((m) => m.bggId)).toEqual([2007, 2006, 2005, 2004, 2003]);
   });
 });
 
 describe('lookupById', () => {
-  const respond = (status: number, body = '') => Promise.resolve({ status, text: async () => body });
+  const respond = (status: number, body = '') => Promise.resolve({ status, text: () => Promise.resolve(body) });
 
   it('fetches that game, with the same outcomes as a lookup by name', async () => {
     const calls: string[] = [];
@@ -774,7 +779,7 @@ describe('parseSearchItems and searchMatches, for odd items', () => {
 });
 
 describe('lookup results, exactly', () => {
-  const respond = (status: number, body = '') => Promise.resolve({ status, text: async () => body });
+  const respond = (status: number, body = '') => Promise.resolve({ status, text: () => Promise.resolve(body) });
 
   it('has no cause when BGG answered with an error status', async () => {
     const r = await lookupGame('x', 't', async () => respond(500));
@@ -794,18 +799,14 @@ describe('lookup results, exactly', () => {
     const search = `<items>${entries
       .map(([id, y]) => `<item id="${id}"><name value="Container"/>${y ? `<yearpublished value="${y}"/>` : ''}</item>`)
       .join('')}</items>`;
-    const fetchLike: FetchLike = async (url) => {
-      if (url.includes('/geekitems?')) return respond(404);
-      if (url.includes('/search?')) return respond(200, search);
-      return respond(200, thingOf(Number(/id=(\d+)/.exec(url)?.[1]), 2000));
-    };
+    const fetchLike = searching(search, respond);
     const r = await lookupGame('Container', 't', fetchLike);
     expect(r.outcome === 'ambiguous' && r.matches.map((m) => m.bggId)).toEqual([7, 6, 5, 4, 3]);
   });
 });
 
 describe('searchGames, for the shape of its answers', () => {
-  const answer = (body: string, status = 200) => ({ status, text: async () => body }) as Awaited<ReturnType<FetchLike>>;
+  const answer = (body: string, status = 200) => ({ status, text: () => Promise.resolve(body) });
   const found = (id: number, year?: number) =>
     `<item id="${id}"><name type="primary" value="G${id}"/>${year ? `<yearpublished value="${year}"/>` : ''}</item>`;
   const detail = (id: number, year?: number) =>
@@ -813,11 +814,13 @@ describe('searchGames, for the shape of its answers', () => {
 
   it('asks for no more than ten hits', async () => {
     const ids = Array.from({ length: 12 }, (_, i) => i + 1);
-    const fetchLike = vi.fn<FetchLike>(async (url) =>
-      answer(
-        String(url).includes('/search')
-          ? `<items>${ids.map((i) => found(i)).join('')}</items>`
-          : `<items>${ids.map((i) => detail(i)).join('')}</items>`,
+    const fetchLike = vi.fn<FetchLike>((url) =>
+      Promise.resolve(
+        answer(
+          String(url).includes('/search')
+            ? `<items>${ids.map((i) => found(i)).join('')}</items>`
+            : `<items>${ids.map((i) => detail(i)).join('')}</items>`,
+        ),
       ),
     );
     const r = await searchGames('g', 't', fetchLike);
@@ -827,24 +830,25 @@ describe('searchGames, for the shape of its answers', () => {
   });
 
   it('does not ask for details when the search finds nothing', async () => {
-    const fetchLike = vi.fn<FetchLike>(async () => answer('<items></items>'));
+    const fetchLike = vi.fn<FetchLike>(() => Promise.resolve(answer('<items></items>')));
     expect(await searchGames('g', 't', fetchLike)).toEqual({ outcome: 'no-match' });
     expect(fetchLike).toHaveBeenCalledTimes(1);
   });
 
   it('skips a hit the details lack, and says no match when none has details', async () => {
     const search = `<items>${found(1)}${found(2)}</items>`;
-    const some = async (url: string) => answer(url.includes('/search') ? search : `<items>${detail(2)}</items>`);
+    const some = (url: string) =>
+      Promise.resolve(answer(url.includes('/search') ? search : `<items>${detail(2)}</items>`));
     const r = await searchGames('g', 't', some);
     expect(r.outcome === 'found' && r.hits.map((h) => h.id)).toEqual([2]);
-    const none = async (url: string) => answer(url.includes('/search') ? search : '<items></items>');
+    const none = (url: string) => Promise.resolve(answer(url.includes('/search') ? search : '<items></items>'));
     expect(await searchGames('g', 't', none)).toEqual({ outcome: 'no-match' });
   });
 
   it("takes the year from the search when the details have none, and the details' year first otherwise", async () => {
     const search = `<items>${found(1, 1999)}${found(2, 1999)}${found(3)}</items>`;
     const things = `<items>${detail(1)}${detail(2, 2010)}${detail(3)}</items>`;
-    const r = await searchGames('g', 't', async (url) => answer(url.includes('/search') ? search : things));
+    const r = await searchGames('g', 't', (url) => Promise.resolve(answer(url.includes('/search') ? search : things)));
     expect(r.outcome === 'found' && r.hits.map((h) => [h.id, h.year])).toEqual([
       [1, 1999],
       [2, 2010],
@@ -855,7 +859,7 @@ describe('searchGames, for the shape of its answers', () => {
 });
 
 describe('role-playing games (BGG rpgitem)', () => {
-  const respond = (status: number, body = '') => Promise.resolve({ status, text: async () => body });
+  const respond = (status: number, body = '') => Promise.resolve({ status, text: () => Promise.resolve(body) });
   const RPG_SEARCH =
     '<items total="1"><item type="rpgitem" id="118267"><name type="primary" value="Dungeon Crawler Carl Role Playing Game"/><yearpublished value="2024"/></item></items>';
   const RPG_THING =

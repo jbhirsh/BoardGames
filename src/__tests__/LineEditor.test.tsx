@@ -83,7 +83,7 @@ describe('LineEditor', () => {
 
   it('draws what is in braces in blue behind the text box, which edits plain text', () => {
     render(<Held kind="setup" start={rowsOf('setup', SETUP)} fresh={null} />);
-    const blue = lines()[0]!.querySelector('[aria-hidden="true"] span.text-blue');
+    const blue = lines()[0].querySelector('[aria-hidden="true"] span.text-blue');
     expect(blue).toHaveTextContent('{5}');
     expect(screen.getByRole('textbox', { name: 'Step 1' })).toHaveClass('text-transparent');
   });
@@ -128,13 +128,13 @@ describe('LineEditor', () => {
     render(
       <Held
         kind="scoring"
-        start={[{ ...rowsOf('scoring', SCORING)[0]! }, { key: 'r9', text: 'x', counts: null, was: null }]}
+        start={[{ ...rowsOf('scoring', SCORING)[0] }, { key: 'r9', text: 'x', counts: null, was: null }]}
         fresh={null}
       />,
     );
-    expect(within(lines()[0]!).getByText('p.4')).toBeInTheDocument();
-    expect(within(lines()[0]!).getByText('Deal five tiles')).toBeInTheDocument();
-    expect(within(lines()[1]!).getByText('No page or quote')).toBeInTheDocument();
+    expect(within(lines()[0]).getByText('p.4')).toBeInTheDocument();
+    expect(within(lines()[0]).getByText('Deal five tiles')).toBeInTheDocument();
+    expect(within(lines()[1]).getByText('No page or quote')).toBeInTheDocument();
   });
 
   it('puts the pick link at the cursor of the line last typed in', () => {
@@ -211,7 +211,7 @@ describe('LineEditor', () => {
         fresh={null}
       />,
     );
-    const layer = lines()[0]!.querySelector('div[aria-hidden="true"]')!;
+    const layer = lines()[0].querySelector('div[aria-hidden="true"]')!;
     const blue = [...layer.querySelectorAll('span.text-blue')];
     expect(blue.map((b) => b.textContent)).toEqual(['{12}', '{3}']);
     expect(layer).toHaveTextContent('Take {12} tokens, then {3} more.');
@@ -229,8 +229,8 @@ describe('LineEditor', () => {
         fresh={null}
       />,
     );
-    expect(lines()[0]!.querySelector('div[aria-hidden="true"]')!.textContent).toBe('ends\n\u200b');
-    expect(lines()[1]!.querySelector('div[aria-hidden="true"]')!.textContent).toBe('\nstarts');
+    expect(lines()[0].querySelector('div[aria-hidden="true"]')!.textContent).toBe('ends\n\u200b');
+    expect(lines()[1].querySelector('div[aria-hidden="true"]')!.textContent).toBe('\nstarts');
   });
 
   it('leaves the text box see-through over the blue layer', () => {
@@ -247,8 +247,8 @@ describe('LineEditor', () => {
       />,
     );
     const notes = (li: HTMLElement) => [...li.querySelectorAll('span.leading-4')].map((n) => n.textContent);
-    expect(notes(lines()[0]!)).toEqual(['No page or quote']);
-    expect(notes(lines()[1]!)).toEqual(['You win']);
+    expect(notes(lines()[0])).toEqual(['No page or quote']);
+    expect(notes(lines()[1])).toEqual(['You win']);
   });
 
   it('takes the braces out of a line before comparing it with its rulebook quote', () => {
@@ -260,8 +260,8 @@ describe('LineEditor', () => {
       sources: [{ book: 1, page: 4, quote: 'Take 5 tokens' }],
     };
     render(<Held kind="scoring" start={[{ key: 'r1', text: 'Take {5} tokens', counts: null, was }]} fresh={null} />);
-    expect(within(lines()[0]!).getByText('Direct quote')).toBeInTheDocument();
-    expect(within(lines()[0]!).queryByText('Take 5 tokens')).toBeNull();
+    expect(within(lines()[0]).getByText('Direct quote')).toBeInTheDocument();
+    expect(within(lines()[0]).queryByText('Take 5 tokens')).toBeNull();
   });
 
   it('says "Direct quote" for a second quote that is the line, braces taken out', () => {
@@ -276,8 +276,8 @@ describe('LineEditor', () => {
       ],
     };
     render(<Held kind="scoring" start={[{ key: 'r1', text: 'Take {5} tokens.', counts: null, was }]} fresh={null} />);
-    expect(within(lines()[0]!).getByText('Direct quote')).toBeInTheDocument();
-    expect(within(lines()[0]!).getByText('Something else entirely.')).toBeInTheDocument();
+    expect(within(lines()[0]).getByText('Direct quote')).toBeInTheDocument();
+    expect(within(lines()[0]).getByText('Something else entirely.')).toBeInTheDocument();
   });
 
   it('offers the pick link for setup steps only', () => {
@@ -374,7 +374,7 @@ describe('LineEditor', () => {
       render(scoring());
       layOut();
       const h = grab(1);
-      expect(h.setPointerCapture).toHaveBeenCalledWith(7);
+      expect(vi.spyOn(h, 'setPointerCapture')).toHaveBeenCalledWith(7);
       fireEvent.pointerMove(h, { pointerId: 7, clientY: 130 });
       const [one, two, three] = lines();
       expect(one).toHaveClass('bg-bg2', 'opacity-70');

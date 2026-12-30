@@ -31,9 +31,7 @@ export type RowState = 'none' | 'draft' | 'approved' | 'custom';
 /** The calculator, if the game needs a custom one (a draft or an approved card says so). */
 export function customOf(parts: readonly PartView[]): Extract<CalculatorJson, { type: 'needs-custom' }> | null {
   const card = parts.find((p) => p.kind === 'calculator')?.card;
-  return card && 'type' in card && card.type === 'needs-custom'
-    ? (card as Extract<CalculatorJson, { type: 'needs-custom' }>)
-    : null;
+  return card && 'type' in card && card.type === 'needs-custom' ? card : null;
 }
 
 /**

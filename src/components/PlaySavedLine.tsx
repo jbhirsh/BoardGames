@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type MutableRefObject } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { Link } from 'react-router';
 import { focusTarget } from '../client/focus';
 import { usePadGame } from '../context/usePlayLog';
@@ -34,7 +34,7 @@ type Phase = 'shown' | 'fading' | 'gone';
  * Starts the line's fade SAVED_LINE_MS from now, unless focus is in it. Returns what stops it.
  * Callers stop it before starting another: the effect in its cleanup, focus as it arrives.
  */
-function fadeLater(timer: MutableRefObject<number>, focused: MutableRefObject<boolean>, set: (p: Phase) => void) {
+function fadeLater(timer: RefObject<number>, focused: RefObject<boolean>, set: (p: Phase) => void) {
   const stop = () => window.clearTimeout(timer.current);
   if (focused.current) return stop;
   timer.current = window.setTimeout(() => {

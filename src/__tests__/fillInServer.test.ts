@@ -41,7 +41,7 @@ vi.mock('../../scripts/rules-text-quality.ts', () => ({ loadDictionary: mocks.lo
 
 const client = {
   list: vi.fn(),
-  put: vi.fn(async () => ({})),
+  put: vi.fn(() => Promise.resolve({})),
   del: vi.fn(async () => {}),
 };
 const phases: string[] = [];
@@ -49,9 +49,9 @@ const db = { marker: 'db' };
 const claude = { marker: 'claude' };
 const services = (): FillInServices =>
   ({
-    db: async () => db,
-    claude: async () => claude,
-    blob: async () => client,
+    db: () => Promise.resolve(db),
+    claude: () => Promise.resolve(claude),
+    blob: () => Promise.resolve(client),
     token: 'vercel_blob_rw_x',
     phase: async (name: string, work: () => Promise<unknown>) => {
       phases.push(name);
@@ -85,8 +85,8 @@ describe('blobStore', () => {
   });
 
   it('reads a file by its address, and says what the store refused', async () => {
-    const fetchSpy = vi.fn(async (url: string) =>
-      url.endsWith('ok') ? new Response(new Uint8Array([1, 2])) : new Response('no', { status: 404 }),
+    const fetchSpy = vi.fn((url: string) =>
+      Promise.resolve(url.endsWith('ok') ? new Response(new Uint8Array([1, 2])) : new Response('no', { status: 404 })),
     );
     vi.stubGlobal('fetch', fetchSpy);
     const store = blobStore(services());
@@ -138,12 +138,12 @@ describe('pdfStore', () => {
   const file = { path: 'fill-in/a.pdf', url: 'u', size: 1, uploadedAt: 1 };
   it('writes a PDF to replace, reads it back by its path, and removes it', async () => {
     const store = {
-      list: vi.fn(async () => [file]),
-      read: vi.fn(async () => new Uint8Array([7])),
+      list: vi.fn(() => Promise.resolve([file])),
+      read: vi.fn(() => Promise.resolve(new Uint8Array([7]))),
       write: vi.fn(),
       remove: vi.fn(),
     };
-    const pdfs = pdfStore(store as never);
+    const pdfs = pdfStore(store);
     await pdfs.write('fill-in/a.pdf', new Uint8Array([1]));
     expect(store.write).toHaveBeenCalledWith('fill-in/a.pdf', new Uint8Array([1]), {
       contentType: 'application/pdf',
@@ -156,7 +156,7 @@ describe('pdfStore', () => {
   });
 
   it('says a PDF is not in the store when the listing has no such path', async () => {
-    const store = { list: vi.fn(async () => [{ ...file, path: 'fill-in/a.pdf.bak' }]) };
+    const store = { list: vi.fn(() => Promise.resolve([{ ...file, path: 'fill-in/a.pdf.bak' }])) };
     await expect(pdfStore(store as never).read('fill-in/a.pdf')).rejects.toThrow('fill-in/a.pdf is not in the store');
   });
 });
@@ -171,7 +171,7 @@ describe('fillInWork', () => {
 
   it('runs Find with the search, the PDF fetch and the store, each a phase', async () => {
     mocks.findWork.mockResolvedValue({ jobs: [] });
-    mocks.realSearch.mockReturnValue(vi.fn(async () => 'found'));
+    mocks.realSearch.mockReturnValue(vi.fn(() => Promise.resolve('found')));
     mocks.fetchPdf.mockResolvedValue(new Uint8Array());
     const work = fillInWork(services(), 'production', 'key')!;
     expect(await work.find({ id: 'azul' } as never)).toEqual({ jobs: [] });
@@ -209,7 +209,7 @@ describe('fillInWork', () => {
     client.list.mockResolvedValue(page(['fill-in/azul/a.pdf']));
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response(new Uint8Array([1, 2, 3]))),
+      vi.fn(() => Promise.resolve(new Response(new Uint8Array([1, 2, 3])))),
     );
     const result = await work.publish({ id: 'azul' } as never, review, 'fill-in/azul/a.pdf');
     expect(result.jobs[0]).toMatchObject({ name: 'publish', state: 'succeeded' });

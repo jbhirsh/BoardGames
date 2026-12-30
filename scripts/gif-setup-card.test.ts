@@ -45,7 +45,7 @@ describe('the setup card scenario', () => {
   it('opens Catan’s rules page at five players, once the Rule Helper button is there', async () => {
     const { page, log } = fakes();
     expect(setupCard.path).toBe('/rules/catan?p=5');
-    await setupCard.ready!(page);
+    await setupCard.ready(page);
     expect(log).toEqual([['waitFor', 'button Rule Helper']]);
   });
 

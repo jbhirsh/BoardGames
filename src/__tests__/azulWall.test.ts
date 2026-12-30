@@ -113,7 +113,7 @@ describe('a saved round', () => {
 
   it('reads back as it was', () => {
     const rounds = [round([3, 0, _, 1, 4], 7), { ...EMPTY_ROUND, floor: 2 }];
-    expect(readRounds({ round1: roundText(rounds[0]!), round2: roundText(rounds[1]!) })).toEqual(rounds);
+    expect(readRounds({ round1: roundText(rounds[0]), round2: roundText(rounds[1]) })).toEqual(rounds);
   });
 
   it.each([

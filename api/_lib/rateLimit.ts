@@ -15,7 +15,7 @@ import { must } from '../../shared/must.ts';
 
 /** What rateLimitRefusal needs: counts one request under a key, answering whether it may go ahead. */
 export interface RateLimiter {
-  limit(key: string, defer?: (work: Promise<void>) => void): Promise<{ success: boolean }>;
+  limit: (key: string, defer?: (work: Promise<void>) => void) => Promise<{ success: boolean }>;
 }
 
 interface RateLimitOptions {
@@ -190,8 +190,8 @@ export function getLimiter(
  * `timeoutMs`: fail closed.
  */
 export interface SpendMeter {
-  allowed(): Promise<boolean>;
-  add(micros: number): Promise<void>;
+  allowed: () => Promise<boolean>;
+  add: (micros: number) => Promise<void>;
 }
 
 export function spendMeter(

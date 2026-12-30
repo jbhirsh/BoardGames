@@ -25,6 +25,11 @@ const reqWith = (headers: Record<string, string | string[] | undefined>, remote?
   socket: remote ? { remoteAddress: remote } : undefined,
 });
 
+const rowsOf = (db: TestDb) =>
+  db.db.all<{ key: string; window_start: number; count: number; expires_at: number }>(
+    sql`SELECT * FROM rate_limits ORDER BY key, window_start`,
+  );
+
 describe('clientIp', () => {
   it('prefers x-real-ip (the value Vercel sets and the client cannot spoof)', () => {
     expect(clientIp(reqWith({ 'x-real-ip': '9.9.9.9', 'x-forwarded-for': '1.1.1.1, 2.2.2.2' }))).toBe('9.9.9.9');
@@ -52,8 +57,8 @@ describe('clientIp', () => {
 describe('rateLimitRefusal', () => {
   beforeEach(() => vi.mocked(Sentry.captureException).mockClear());
   const throwing = (boom: Error): RateLimiter => ({
-    limit: vi.fn(async () => {
-      throw boom;
+    limit: vi.fn(() => {
+      return Promise.reject(boom);
     }),
   });
 
@@ -63,7 +68,7 @@ describe('rateLimitRefusal', () => {
   });
 
   it('counts against the key it is given and allows when the limiter reports success', async () => {
-    const limiter: RateLimiter = { limit: vi.fn(async () => ({ success: true })) };
+    const limiter: RateLimiter = { limit: vi.fn(() => Promise.resolve({ success: true })) };
     expect(await rateLimitRefusal(limiter, '1.1.1.1', { name: 'test' })).toBeNull();
     expect(await rateLimitRefusal(limiter, 'global', { name: 'test', failClosed: true })).toBeNull();
     expect(limiter.limit).toHaveBeenNthCalledWith(1, '1.1.1.1', undefined);
@@ -71,7 +76,7 @@ describe('rateLimitRefusal', () => {
   });
 
   it('refuses with a 429 when the limiter reports failure, in its own words when given some', async () => {
-    const limiter: RateLimiter = { limit: vi.fn(async () => ({ success: false })) };
+    const limiter: RateLimiter = { limit: vi.fn(() => Promise.resolve({ success: false })) };
     expect(await rateLimitRefusal(limiter, 'k', { name: 'test' })).toEqual({
       status: 429,
       error: 'Too many requests. Please slow down.',
@@ -82,8 +87,8 @@ describe('rateLimitRefusal', () => {
 
   it("logs each 429 under its limiter's name, and nothing for a request let through (#356)", async () => {
     vi.mocked(Sentry.logger.info).mockClear();
-    const open: RateLimiter = { limit: async () => ({ success: true }) };
-    const spent: RateLimiter = { limit: async () => ({ success: false }) };
+    const open: RateLimiter = { limit: () => Promise.resolve({ success: true }) };
+    const spent: RateLimiter = { limit: () => Promise.resolve({ success: false }) };
     await rateLimitRefusal(open, 'k', { name: 'votes' });
     expect(Sentry.logger.info).not.toHaveBeenCalled();
     await rateLimitRefusal(spent, 'k', { name: 'votes' });
@@ -106,7 +111,7 @@ describe('rateLimitRefusal', () => {
   });
 
   it("passes the request's defer on to the limiter, for its sweep", async () => {
-    const limiter: RateLimiter = { limit: vi.fn(async () => ({ success: true })) };
+    const limiter: RateLimiter = { limit: vi.fn(() => Promise.resolve({ success: true })) };
     const defer = vi.fn();
     await rateLimitRefusal(limiter, 'k', { name: 'test', defer });
     expect(limiter.limit).toHaveBeenCalledWith('k', defer);
@@ -121,13 +126,13 @@ describe('counterLimiter', () => {
   afterEach(() => db.close());
 
   const DAY = 86_400_000;
-  const rows = () =>
-    db.db.all<{ key: string; window_start: number; count: number; expires_at: number }>(
-      sql`SELECT * FROM rate_limits ORDER BY key, window_start`,
-    );
+  const rows = () => rowsOf(db);
 
   it('allows up to the limit in a window, then refuses, counting each key apart', async () => {
-    const limiter = counterLimiter(async () => db.db, 'votes', 2, 60, { now: () => 61_000, sweep: () => false });
+    const limiter = counterLimiter(() => Promise.resolve(db.db), 'votes', 2, 60, {
+      now: () => 61_000,
+      sweep: () => false,
+    });
     expect(await limiter.limit('1.1.1.1')).toEqual({ success: true });
     expect(await limiter.limit('1.1.1.1')).toEqual({ success: true });
     expect(await limiter.limit('1.1.1.1')).toEqual({ success: false });
@@ -140,7 +145,10 @@ describe('counterLimiter', () => {
 
   it('starts a fresh count when the fixed window turns over, a UTC day for a daily limit', async () => {
     let at = 2 * DAY - 1;
-    const limiter = counterLimiter(async () => db.db, 'chat-global', 1, 86_400, { now: () => at, sweep: () => false });
+    const limiter = counterLimiter(() => Promise.resolve(db.db), 'chat-global', 1, 86_400, {
+      now: () => at,
+      sweep: () => false,
+    });
     expect(await limiter.limit('global')).toEqual({ success: true });
     expect(await limiter.limit('global')).toEqual({ success: false });
     at = 2 * DAY;
@@ -151,7 +159,7 @@ describe('counterLimiter', () => {
   it('sweeps expired rows after the answer, only when the request can defer it and the dice say so', async () => {
     let at = 0;
     let sweep = false;
-    const limiter = counterLimiter(async () => db.db, 'votes', 5, 60, { now: () => at, sweep: () => sweep });
+    const limiter = counterLimiter(() => Promise.resolve(db.db), 'votes', 5, 60, { now: () => at, sweep: () => sweep });
     await limiter.limit('a');
     at = 120_001;
     const deferred: Promise<void>[] = [];
@@ -201,7 +209,7 @@ describe('counterLimiter', () => {
   it('leaves no timer running once the count has answered within its timeout', async () => {
     vi.useFakeTimers();
     try {
-      const limiter = counterLimiter(async () => db.db, 'votes', 5, 60, { timeoutMs: 2000 });
+      const limiter = counterLimiter(() => Promise.resolve(db.db), 'votes', 5, 60, { timeoutMs: 2000 });
       expect(await limiter.limit('k')).toEqual({ success: true });
       expect(vi.getTimerCount()).toBe(0);
     } finally {
@@ -212,7 +220,7 @@ describe('counterLimiter', () => {
   it('sweeps about one request in 50 by default', async () => {
     const random = vi.spyOn(Math, 'random');
     try {
-      const limiter = counterLimiter(async () => db.db, 'votes', 5, 60);
+      const limiter = counterLimiter(() => Promise.resolve(db.db), 'votes', 5, 60);
       const swept = async (roll: number) => {
         random.mockReturnValue(roll);
         const deferred: Promise<void>[] = [];
@@ -236,7 +244,7 @@ describe('counterLimiter', () => {
       insert: (...args: Parameters<TestDb['db']['insert']>) => db.db.insert(...args),
       delete: () => ({ where: () => Promise.reject(boom) }),
     } as unknown as TestDb['db'];
-    const limiter = counterLimiter(async () => d, 'votes', 5, 60, { sweep: () => true });
+    const limiter = counterLimiter(() => Promise.resolve(d), 'votes', 5, 60, { sweep: () => true });
     const deferred: Promise<void>[] = [];
     expect(await limiter.limit('k', (work) => void deferred.push(work))).toEqual({ success: true });
     await Promise.all(deferred);
@@ -286,16 +294,18 @@ describe('spendMeter', () => {
   });
   afterEach(() => db.close());
 
-  const rows = () =>
-    db.db.all<{ key: string; window_start: number; count: number; expires_at: number }>(
-      sql`SELECT * FROM rate_limits ORDER BY key, window_start`,
-    );
+  const rows = () => rowsOf(db);
   // 2026-11-30 12:00 UTC, and the next day, the first of a new month.
   const NOV_30 = Date.UTC(2026, 10, 30, 12);
   const DEC_1 = Date.UTC(2026, 11, 1, 12);
 
   it("adds each charge to the month's row and the day's, each expiring with its window", async () => {
-    const meter = spendMeter(async () => db.db, 'chat-spend', { month: 1000, day: 250 }, { now: () => NOV_30 });
+    const meter = spendMeter(
+      () => Promise.resolve(db.db),
+      'chat-spend',
+      { month: 1000, day: 250 },
+      { now: () => NOV_30 },
+    );
     await meter.add(100);
     await meter.add(40);
     expect(await rows()).toEqual([
@@ -306,7 +316,7 @@ describe('spendMeter', () => {
 
   it("refuses once the day's ceiling is reached, and again allows the next day", async () => {
     let at = NOV_30;
-    const meter = spendMeter(async () => db.db, 'chat-spend', { month: 1000, day: 250 }, { now: () => at });
+    const meter = spendMeter(() => Promise.resolve(db.db), 'chat-spend', { month: 1000, day: 250 }, { now: () => at });
     expect(await meter.allowed()).toBe(true);
     await meter.add(249);
     expect(await meter.allowed()).toBe(true);
@@ -318,7 +328,7 @@ describe('spendMeter', () => {
 
   it("refuses once the month's budget is reached, though each day stayed under its ceiling", async () => {
     let at = Date.UTC(2026, 10, 1, 12);
-    const meter = spendMeter(async () => db.db, 'chat-spend', { month: 500, day: 250 }, { now: () => at });
+    const meter = spendMeter(() => Promise.resolve(db.db), 'chat-spend', { month: 500, day: 250 }, { now: () => at });
     await meter.add(200);
     at += 86_400_000;
     await meter.add(200);
@@ -331,7 +341,7 @@ describe('spendMeter', () => {
   });
 
   it('charges nothing for a cost of nothing', async () => {
-    const meter = spendMeter(async () => db.db, 'chat-spend', { month: 1, day: 1 }, { now: () => NOV_30 });
+    const meter = spendMeter(() => Promise.resolve(db.db), 'chat-spend', { month: 1, day: 1 }, { now: () => NOV_30 });
     await meter.add(0);
     expect(await rows()).toEqual([]);
   });
@@ -339,7 +349,7 @@ describe('spendMeter', () => {
   it('leaves no timer running once a read has answered within its timeout', async () => {
     vi.useFakeTimers();
     try {
-      const meter = spendMeter(async () => db.db, 'chat-spend', { month: 1, day: 1 }, { timeoutMs: 2000 });
+      const meter = spendMeter(() => Promise.resolve(db.db), 'chat-spend', { month: 1, day: 1 }, { timeoutMs: 2000 });
       expect(await meter.allowed()).toBe(true);
       expect(vi.getTimerCount()).toBe(0);
     } finally {

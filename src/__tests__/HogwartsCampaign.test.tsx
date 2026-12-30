@@ -100,7 +100,7 @@ const findMap = () => screen.findByLabelText('Campaign map', { selector: 'sectio
 const only = (role: 'status' | 'alert') => {
   const found = document.querySelectorAll<HTMLElement>(`[role="${role}"]`);
   expect(found).toHaveLength(1);
-  return found[0]!;
+  return found[0];
 };
 const findAlert = () => waitFor(() => only('alert'));
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
@@ -136,7 +136,7 @@ const inputs = (role: 'radio' | 'checkbox') => [
 const input = (role: 'radio' | 'checkbox', name: string) => {
   const found = inputs(role).filter((box) => nameOf(box).startsWith(name));
   expect(found).toHaveLength(1);
-  return found[0]!;
+  return found[0];
 };
 const radio = (name: string) => input('radio', name);
 /** A house rule's box, named by the rule alone, not its description. */
@@ -181,7 +181,7 @@ describe('the campaign', () => {
     render(page());
     expect(only('status')).toHaveTextContent('Loading…');
     expect(screen.queryByRole('button')).toBeNull();
-    await act(async () => answer({ plays: PLAYS }));
+    await act(() => Promise.resolve(answer({ plays: PLAYS })));
     expect(map()).toBeInTheDocument();
     expect(screen.queryByText('Loading…')).toBeNull();
   });
@@ -462,7 +462,7 @@ describe('what the page and its sheet mark', () => {
     fireEvent.click(buttonIn(dialog()!, 'Save Game 3, won'));
     expect(screen.getByText(/^Game 3 won/)).toBeInTheDocument();
     fireEvent.click(buttonIn(document, 'New campaign'));
-    await act(async () => fireEvent.click(buttonIn(document, 'Start over')));
+    await act(() => Promise.resolve(fireEvent.click(buttonIn(document, 'Start over'))));
     expect(screen.queryByText(/^Game 3 won/)).toBeNull();
   });
 
@@ -472,7 +472,7 @@ describe('what the page and its sheet mark', () => {
     await findMap();
     fireEvent.click(stop(2));
     fireEvent.click(buttonIn(document, 'New campaign'));
-    await act(async () => fireEvent.click(buttonIn(document, 'Start over')));
+    await act(() => Promise.resolve(fireEvent.click(buttonIn(document, 'Start over'))));
     expect(stop(2)).toHaveAttribute('aria-expanded', 'false');
     expect(stop(1)).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('A new campaign has started.')).toHaveClass('bg-bg2');
@@ -508,7 +508,7 @@ describe('starting a new campaign', () => {
     render(page());
     await findMap();
     ask();
-    await act(async () => fireEvent.click(confirm().getByRole('button', { name: 'Start over' })));
+    await act(() => Promise.resolve(fireEvent.click(confirm().getByRole('button', { name: 'Start over' }))));
     expect(record()).toHaveTextContent('0 of 7 games won0 wins0 losses');
     expect(only('status')).toHaveTextContent('A new campaign has started.');
     expect(buttonsIn(document, 'New campaign')).toHaveLength(0);
@@ -526,10 +526,10 @@ describe('starting a new campaign', () => {
     const { unmount } = render(page());
     await findMap();
     ask();
-    await act(async () => fireEvent.click(confirm().getByRole('button', { name: 'Start over' })));
+    await act(() => Promise.resolve(fireEvent.click(confirm().getByRole('button', { name: 'Start over' }))));
     unmount();
     // A throw from the answer's handler would fail the run, as an unhandled rejection.
-    await act(async () => answer({ startCampaign: 100 }));
+    await act(() => Promise.resolve(answer({ startCampaign: 100 })));
     expect(document.body).toHaveTextContent(/^$/);
   });
 
@@ -543,11 +543,11 @@ describe('starting a new campaign', () => {
     render(page());
     await findMap();
     ask();
-    await act(async () => fireEvent.click(confirm().getByRole('button', { name: 'Start over' })));
+    await act(() => Promise.resolve(fireEvent.click(confirm().getByRole('button', { name: 'Start over' }))));
     expect(only('alert')).toHaveTextContent('The box is stuck');
     expect(record()).toHaveTextContent('2 of 7 games won');
     fail = false;
-    await act(async () => fireEvent.click(buttonIn(document, 'Try again')));
+    await act(() => Promise.resolve(fireEvent.click(buttonIn(document, 'Try again'))));
     expect(document.querySelector('[role="alert"]')).toBeNull();
     expect(record()).toHaveTextContent('0 of 7 games won');
   });
@@ -654,7 +654,7 @@ describe('logging an attempt', () => {
     fireEvent.click(radio('Won'));
     fireEvent.click(saveButton());
     log = { ...log, pending: [{ kind: 'log', play: logged() }], waiting: 1, status: () => 'queued' };
-    await act(async () => rerender(page()));
+    await act(() => Promise.resolve(rerender(page())));
     expect(screen.getByText('3 of 7 games won')).toBeInTheDocument();
     expect(stop(4)).toHaveTextContent('Up next');
     expect(tries()[0]).toMatch(/^Won, try 3Today/);
@@ -671,8 +671,8 @@ describe('logging an attempt', () => {
     fireEvent.click(saveButton());
     expect(only('alert')).toHaveTextContent("A play wasn't saved: the log can't take it");
     // Still said after another tab and back.
-    await act(async () => rerender(page(false)));
-    await act(async () => rerender(page()));
+    await act(() => Promise.resolve(rerender(page(false))));
+    await act(() => Promise.resolve(rerender(page())));
     expect(await findAlert()).toHaveTextContent("A play wasn't saved: the log can't take it");
   });
 

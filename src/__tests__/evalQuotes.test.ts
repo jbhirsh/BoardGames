@@ -20,8 +20,8 @@ const entry = (over: Partial<GoldenEntry> & Pick<GoldenEntry, 'id'>): GoldenEntr
 
 /** A reader over made-up rows. */
 const readerOf = (rows: Record<string, string>): RulesTextReader => ({
-  texts: async (keys) => new Map(keys.flatMap((key) => (key in rows ? [[key, rows[key]] as const] : []))),
-  partsOf: async () => [],
+  texts: (keys) => Promise.resolve(new Map(keys.flatMap((key) => (key in rows ? [[key, rows[key]] as const] : [])))),
+  partsOf: () => Promise.resolve([]),
 });
 
 const ROWS = { azul: '[Page 1]\nTake a tile.\n[Page 2]\nScore a row.', 'azul.extra': '[Page 1]\nBonus tiles.' };

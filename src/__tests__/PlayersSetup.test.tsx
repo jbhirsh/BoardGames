@@ -118,7 +118,7 @@ describe('PlayersSetup', () => {
     show({ onRename: undefined, setNames });
     fireEvent.change(screen.getByRole('textbox', { name: 'Player 2 name' }), { target: { value: 'Bob' } });
     expect(setNames).toHaveBeenCalledTimes(1);
-    expect(setNames.mock.calls[0]![0](['Ann', 'Bo'])).toEqual(['Ann', 'Bob']);
+    expect(setNames.mock.calls[0][0](['Ann', 'Bo'])).toEqual(['Ann', 'Bob']);
   });
 
   it('leaves setNames alone when onRename is given', () => {

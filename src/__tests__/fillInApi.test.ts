@@ -62,13 +62,17 @@ type Work = { [K in keyof FillInWork]: ReturnType<typeof vi.fn<FillInWork[K]>> }
 
 function fakeWork(): Work {
   return {
-    find: vi.fn<FillInWork['find']>(async () => found()),
-    publish: vi.fn<FillInWork['publish']>(async () => ({
-      jobs: [{ name: 'publish', state: 'succeeded', summary: 'Published: 4 bytes, indexed' }],
-    })),
-    tools: vi.fn<FillInWork['tools']>(async () => ({
-      jobs: [{ name: 'tools', state: 'succeeded', summary: 'Suggested: 2 tools' }],
-    })),
+    find: vi.fn<FillInWork['find']>(() => Promise.resolve(found())),
+    publish: vi.fn<FillInWork['publish']>(() =>
+      Promise.resolve({
+        jobs: [{ name: 'publish', state: 'succeeded', summary: 'Published: 4 bytes, indexed' }],
+      }),
+    ),
+    tools: vi.fn<FillInWork['tools']>(() =>
+      Promise.resolve({
+        jobs: [{ name: 'tools', state: 'succeeded', summary: 'Suggested: 2 tools' }],
+      }),
+    ),
     dropPdf: vi.fn<FillInWork['dropPdf']>(async () => {}),
   };
 }
@@ -96,7 +100,13 @@ const settle = () => Promise.all(api.deferred);
 /** Deps for calling the resolvers directly: the work, and a defer that collects what it keeps going. */
 const deps = (db: Awaited<ReturnType<TestApi['db']>>, work: FillInWork | null, now = 5000) => {
   const kept: Promise<void>[] = [];
-  const d: FillInDeps = { db: async () => db, work, blobBase: BASE, defer: (w) => void kept.push(w), now: () => now };
+  const d: FillInDeps = {
+    db: () => Promise.resolve(db),
+    work,
+    blobBase: BASE,
+    defer: (w) => void kept.push(w),
+    now: () => now,
+  };
   return Object.assign(d, { settle: () => Promise.all(kept) });
 };
 
@@ -110,8 +120,8 @@ describe('startFillIn', () => {
     expect(work.find.mock.calls).toEqual([[{ id: 'azul', name: 'Azul' }]]);
     const [row] = await rows();
     expect(row).toMatchObject({ gameId: 'azul', startedAt: 5000, status: 'succeeded', pdfPath: 'fill-in/azul/n1.pdf' });
-    expect(JSON.parse(row!.jobs!)).toEqual(found().jobs);
-    expect(JSON.parse(row!.review!)).toMatchObject({ game: 'azul', hash: 'abcdef012345' });
+    expect(JSON.parse(row.jobs!)).toEqual(found().jobs);
+    expect(JSON.parse(row.review!)).toMatchObject({ game: 'azul', hash: 'abcdef012345' });
   });
 
   it('runs only Suggest more when asked for it, leaving a search’s review alone', async () => {
@@ -124,7 +134,7 @@ describe('startFillIn', () => {
     expect(work.tools.mock.calls).toEqual([[{ id: 'azul', name: 'Azul' }]]);
     expect(work.find).not.toHaveBeenCalled();
     const [row] = await rows();
-    expect(JSON.parse(row!.jobs!)).toEqual([{ name: 'tools', state: 'succeeded', summary: 'Suggested: 2 tools' }]);
+    expect(JSON.parse(row.jobs!)).toEqual([{ name: 'tools', state: 'succeeded', summary: 'Suggested: 2 tools' }]);
     expect(row).toMatchObject({ status: 'succeeded', review: null, pdfPath: null });
   });
 
@@ -194,14 +204,14 @@ describe('startFillIn', () => {
     work.tools.mockRejectedValue(new Error('x'));
     await asOwner(`mutation($id: String!) { startFillIn(id: $id, toolsOnly: true) { state } }`, { id: 'azul' });
     await settle();
-    expect(JSON.parse((await rows())[0]!.jobs!)).toMatchObject([{ name: 'tools', state: 'failed' }]);
+    expect(JSON.parse((await rows())[0].jobs!)).toMatchObject([{ name: 'tools', state: 'failed' }]);
     work.publish.mockRejectedValue(new Error('x'));
     const d = deps(await api.db(), work);
     await startFillIn(d, 'azul'); // a search first, so there is a review
     await d.settle();
     await (await import('../../api/_resolvers/fillIn')).start(d, 'azul', { part: 'publish' });
     await d.settle();
-    expect(JSON.parse((await rows())[0]!.jobs!)).toMatchObject([{ name: 'publish', state: 'failed' }]);
+    expect(JSON.parse((await rows())[0].jobs!)).toMatchObject([{ name: 'publish', state: 'failed' }]);
   });
 
   it('writes the end only to its own claim: a game removed meanwhile loses its row, and the PDF is deleted', async () => {

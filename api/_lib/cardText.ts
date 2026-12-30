@@ -8,10 +8,11 @@ const MARKUP_RE = /<\/?[a-z][^>]*>|&[a-z]+;/i;
 
 // What a card never holds, since rulebook text could plant it.
 const LINK_RES = [
-  /[a-z][a-z0-9+.-]*:\/\//i,
+  // The letter nearest the `://`, so that a run is read once.
+  /[a-z][0-9+.-]*:\/\//i,
   /\bwww\./i,
   /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|uk|de|fr|info|biz|app|dev|gg|me|us|ca|au|ly|tv|xyz|games?|shop|site|online)\b/i,
-  /\[[^\]]*\]\([^)]*\)/,
+  /\[[^[\]]*\]\([^)]*\)/,
   // One character either side of each repeat is enough: a test finds a match anywhere in the line.
   /[\w.+-]@[\w-]+\.[\w-]/,
   /(?:^|[^\w@])@\w/,

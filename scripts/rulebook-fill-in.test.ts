@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { rejectWith } from '../src/__tests__/helpers/thrown';
 import * as fc from 'fast-check';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -252,25 +253,25 @@ afterEach(() => db.close());
 
 describe('findRulebook', () => {
   it('reports the pick, ranked, with the source in words', async () => {
-    const search = vi.fn<FindDeps['search']>(async () => ({ candidates: [candidate()] }));
+    const search = vi.fn<FindDeps['search']>(() => Promise.resolve({ candidates: [candidate()] }));
     const found = await findRulebook({ db: db.db, search, sources }, 'azul');
     expect(found.found).toBe(true);
     expect(found.line).toBe("Found: cmon.com, the publisher's own site");
-    expect(search.mock.calls[0]![0].name).toBe('Azul');
+    expect(search.mock.calls[0][0].name).toBe('Azul');
   });
 
   it('says so when nothing was reported, or nothing passed, and still succeeds', async () => {
-    expect((await findRulebook({ db: db.db, search: async () => null, sources }, 'azul')).line).toBe(
+    expect((await findRulebook({ db: db.db, search: () => Promise.resolve(null), sources }, 'azul')).line).toBe(
       'Nothing found: no rulebook turned up.',
     );
     const wrong = { candidates: [candidate({ edition: { ok: false, note: 'older' } })] };
-    expect((await findRulebook({ db: db.db, search: async () => wrong, sources }, 'azul')).line).toBe(
+    expect((await findRulebook({ db: db.db, search: () => Promise.resolve(wrong), sources }, 'azul')).line).toBe(
       'Nothing right found: no copy passed its checks.',
     );
   });
 
   it('does not search a game that has a rulebook, or is gone', async () => {
-    const search = vi.fn<FindDeps['search']>(async () => null);
+    const search = vi.fn<FindDeps['search']>(() => Promise.resolve(null));
     expect((await findRulebook({ db: db.db, search, sources }, 'catan')).line).toBe(
       'No search: the game already has a rulebook.',
     );
@@ -288,11 +289,11 @@ describe('findWork', () => {
     const deps: FindWorkDeps = {
       db: db.db,
       sources,
-      search: async () => picked(),
-      fetchPdf: async () => PDF,
+      search: () => Promise.resolve(picked()),
+      fetchPdf: () => Promise.resolve(PDF),
       pdfs: {
         write: (path, bytes) => store.write(path, bytes, { contentType: 'application/pdf', maxAge: 0, replace: true }),
-        read: async () => PDF,
+        read: () => Promise.resolve(PDF),
         remove: (path) => store.remove(path),
       },
       nonce: () => 'n0nce',
@@ -323,7 +324,7 @@ describe('findWork', () => {
   it('says what stopped the preview, and keeps no PDF, when the pick will not download or is not a PDF', async () => {
     const down = make({ fetchPdf: async () => Promise.reject(new Error('404')) });
     expect((await findWork(down.deps, 'azul')).jobs[1]?.summary).toBe("No preview: cmon.com wouldn't give the PDF.");
-    const html = make({ fetchPdf: async () => new TextEncoder().encode('<html>') });
+    const html = make({ fetchPdf: () => Promise.resolve(new TextEncoder().encode('<html>')) });
     const out = await findWork(html.deps, 'azul');
     expect(out.jobs[1]?.summary).toBe("No preview: what cmon.com gave isn't a PDF.");
     expect(out.review).toBeUndefined();
@@ -332,10 +333,10 @@ describe('findWork', () => {
   });
 
   it('has no preview when nothing right was found, and no search for a game that has its rulebook', async () => {
-    const nothing = make({ search: async () => null });
+    const nothing = make({ search: () => Promise.resolve(null) });
     const out = await findWork(nothing.deps, 'azul');
     expect(out.jobs).toEqual([{ name: 'find', state: 'succeeded', summary: 'Nothing found: no rulebook turned up.' }]);
-    const fetchPdf = vi.fn(async () => PDF);
+    const fetchPdf = vi.fn(() => Promise.resolve(PDF));
     const has = make({ fetchPdf });
     expect((await findWork(has.deps, 'catan')).jobs[0]?.summary).toBe('No search: the game already has a rulebook.');
     expect(fetchPdf).not.toHaveBeenCalled();
@@ -420,7 +421,7 @@ describe('publishRulebook', () => {
   });
 
   it('says it was refused without a reason when what was thrown is not an error', async () => {
-    const out = await publish(fakeStore(), async () => Promise.reject('plain'), 'azul', reviewed(), PDF);
+    const out = await publish(fakeStore(), () => rejectWith('plain'), 'azul', reviewed(), PDF);
     expect(out.line).toBe('Not published: the PDF was refused (it failed)');
   });
 

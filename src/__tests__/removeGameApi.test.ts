@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { rejectWith } from './helpers/thrown';
 import type { SuggestionsDeps } from '../../api/_resolvers/deps';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -59,16 +60,18 @@ afterEach(() => db.close());
 /** A store holding `held`, with every call it was asked for. */
 function fakeFiles(held: string[] = [ART, OLD_ART, ANOTHER_GAMES, AZUL_ART]) {
   const files = {
-    list: vi.fn(async (prefix: string) => held.filter((p) => p.startsWith(prefix))),
-    del: vi.fn(async (paths: string[]) => {
+    list: vi.fn((prefix: string) => Promise.resolve(held.filter((p) => p.startsWith(prefix)))),
+    del: vi.fn((paths: string[]) => {
       void paths;
+
+      return Promise.resolve();
     }),
   } satisfies FileStoreDeps;
   return files;
 }
 
 const deps = (over: Partial<SuggestionsDeps> = {}): SuggestionsDeps => ({
-  db: async () => db.db,
+  db: () => Promise.resolve(db.db),
   mailer: null,
   baseUrl: () => 'https://games.example',
   now: () => 9000,
@@ -401,11 +404,11 @@ describe('removeGame', () => {
     const taps = await Promise.all([
       removeGame(deps({ files }), 'seti').then(
         () => 'removed',
-        (err: unknown) => refusal(Promise.reject(err)),
+        (err: unknown) => refusal(rejectWith(err)),
       ),
       removeGame(deps({ files }), 'seti').then(
         () => 'removed',
-        (err: unknown) => refusal(Promise.reject(err)),
+        (err: unknown) => refusal(rejectWith(err)),
       ),
     ]);
     expect(taps.sort()).toEqual([
@@ -424,7 +427,7 @@ describe('removeGame', () => {
       db.db.update(games).set({ status: 'owned' }).where(eq(games.id, 'seti')),
     );
     const files = fakeFiles();
-    expect(await refusal(removeGame(deps({ db: async () => moving, files }), 'seti'))).toEqual([
+    expect(await refusal(removeGame(deps({ db: () => Promise.resolve(moving), files }), 'seti'))).toEqual([
       409,
       'SETI: Search for Extraterrestrial Intelligence is in our collection now',
     ]);
@@ -535,7 +538,7 @@ describe('removing a game with a fill-in run (#391, #503)', () => {
     const moving = beforeBatch(db.db, 2, () =>
       db.db.update(games).set({ status: 'arriving' }).where(eq(games.id, 'seti')),
     );
-    await refusal(removeGame(deps({ db: async () => moving, files }), 'seti'));
+    await refusal(removeGame(deps({ db: () => Promise.resolve(moving), files }), 'seti'));
     expect(files.del).not.toHaveBeenCalled();
     expect((await left()).runs).toEqual(['azul', 'seti']);
   });

@@ -54,7 +54,7 @@ const fakeOwnerSession = (headers: NodeHeaders) =>
   Promise.resolve({ owner: typeof headers.cookie === 'string' && headers.cookie.includes(OWNER_COOKIE) });
 
 /** A limiter that refuses every request. */
-export const refusing = (): RateLimiter => ({ limit: vi.fn(async () => ({ success: false })) });
+export const refusing = (): RateLimiter => ({ limit: vi.fn(() => Promise.resolve({ success: false })) });
 
 export function testApi(over: (deps: ApiDeps) => Partial<ApiDeps> = () => ({})): TestApi {
   let opened: Promise<TestDb> | undefined;
@@ -62,8 +62,10 @@ export function testApi(over: (deps: ApiDeps) => Partial<ApiDeps> = () => ({})):
   const sent: Mail[] = [];
   const deferred: Promise<unknown>[] = [];
   const mailer = {
-    send: vi.fn(async (m: Mail) => {
+    send: vi.fn((m: Mail) => {
       sent.push(m);
+
+      return Promise.resolve();
     }),
   };
   const base: ApiDeps = {
@@ -79,18 +81,18 @@ export function testApi(over: (deps: ApiDeps) => Partial<ApiDeps> = () => ({})):
     chat: {
       limiter: null,
       dailyLimiter: null,
-      assembleRulesText: async () => 'the rules',
+      assembleRulesText: () => Promise.resolve('the rules'),
       spend: null,
-      streamRulesAnswer: async () => (async function* () {})(),
+      streamRulesAnswer: () => Promise.resolve((async function* () {})()),
     },
     polls: { db, search: null, lookupById: null, now: () => 5000, randomId: () => '0123456789abcdef' },
     writeUp: {
       db,
-      draft: async () => ({ text: '', stop: 'end_turn', refusal: null }),
-      draftCards: async () => ({ text: '', stop: 'end_turn', refusal: null }),
+      draft: () => Promise.resolve({ text: '', stop: 'end_turn', refusal: null }),
+      draftCards: () => Promise.resolve({ text: '', stop: 'end_turn', refusal: null }),
       now: () => 5000,
     },
-    awards: { db, search: async () => null, now: () => Date.UTC(2026, 11, 10) },
+    awards: { db, search: () => Promise.resolve(null), now: () => Date.UTC(2026, 11, 10) },
     fillIn: { db, work: null, blobBase: null, now: () => 5000 },
     blobBase: null,
     limiters: { votes: null, suggest: null },

@@ -37,7 +37,7 @@ function GAMES_FROM_API(answer: string) {
 async function workerAnswering(context: BrowserContext, answer: unknown, ...preludes: string[]) {
   await context.route('**/sw.js', async (route) => {
     const response = await route.fetch();
-    const games = `(${GAMES_FROM_API})(${JSON.stringify(JSON.stringify({ data: answer }))});`;
+    const games = `(${GAMES_FROM_API.toString()})(${JSON.stringify(JSON.stringify({ data: answer }))});`;
     return route.fulfill({ response, body: [games, ...preludes, await response.text()].join('\n') });
   });
 }

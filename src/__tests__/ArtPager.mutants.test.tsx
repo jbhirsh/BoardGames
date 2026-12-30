@@ -73,9 +73,9 @@ describe('ArtPager', () => {
     const p = pager({ at: 1 });
     const behind = view(p);
     const [left, right] = [...document.querySelectorAll('path')].map((a) => a.closest('span')!);
-    fireEvent.click(left!);
+    fireEvent.click(left);
     expect(p.go).toHaveBeenLastCalledWith(0);
-    fireEvent.click(right!);
+    fireEvent.click(right);
     expect(p.go).toHaveBeenLastCalledWith(2);
     expect(behind).not.toHaveBeenCalled();
   });
@@ -92,7 +92,7 @@ describe('ArtPager', () => {
       true,
     ]);
     expect(dots[2]?.firstElementChild?.className).toContain('bg-on-fill');
-    fireEvent.click(dots[3]!);
+    fireEvent.click(dots[3]);
     expect(p.go).toHaveBeenLastCalledWith(3);
     expect(behind).not.toHaveBeenCalled();
     expect(screen.queryByText(/\d\/\d/)).toBeNull();

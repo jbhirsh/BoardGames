@@ -11,9 +11,13 @@ describe('the line saying what the chat reads', () => {
     const { container } = render(<ReadingLine scope="Reading Azul Rulebook…" />);
     expect(screen.getByText('Reading Azul Rulebook…')).toBeInTheDocument();
     expect(container.querySelector('svg')).toHaveClass('animate-spin');
-    act(() => vi.advanceTimersByTime(1399));
+    act(() => {
+      vi.advanceTimersByTime(1399);
+    });
     expect(screen.getByText('Reading Azul Rulebook…')).toBeInTheDocument();
-    act(() => vi.advanceTimersByTime(1));
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     expect(screen.getByText('Read Azul Rulebook')).toBeInTheDocument();
     expect(container.querySelector('svg')).not.toHaveClass('animate-spin');
   });
@@ -28,7 +32,9 @@ describe('the line saying what the chat reads', () => {
   it('keeps the other books it names, and drops its timer when it goes', () => {
     const clear = vi.spyOn(globalThis, 'clearTimeout');
     const { unmount } = render(<ReadingLine scope="Reading Game 2, plus Game 1…" />);
-    act(() => vi.advanceTimersByTime(1400));
+    act(() => {
+      vi.advanceTimersByTime(1400);
+    });
     expect(screen.getByText('Read Game 2, plus Game 1')).toBeInTheDocument();
     unmount();
     expect(clear).toHaveBeenCalled();

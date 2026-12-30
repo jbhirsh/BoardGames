@@ -42,7 +42,7 @@ describe('the house-rules scenario', () => {
       fulfill,
       fallback: vi.fn(),
     });
-    expect(fulfill.mock.calls[0]![0].body).toContain('Villains');
+    expect(fulfill.mock.calls[0][0].body).toContain('Villains');
   });
 
   it('opens House rules, closes it, then opens a topic and another', async () => {

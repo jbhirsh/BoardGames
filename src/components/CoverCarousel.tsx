@@ -85,15 +85,17 @@ export default function CoverCarousel({ want }: { want: boolean }) {
   // Two fingers sideways on a trackpad wind the row, as a drag does. It needs its own listener.
   // React's wheel handlers are passive, so they can't stop the page going back and forward.
   useEffect(() => {
-    const view = viewRef.current!;
+    const view = present(viewRef.current);
     if (still) return;
     const wheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
-      const anim = trackRef.current!.getAnimations?.()[0];
+      const track = present(trackRef.current);
+      // jsdom has no animations.
+      const anim = 'getAnimations' in track ? track.getAnimations()[0] : undefined;
       if (!anim) return;
       e.preventDefault();
-      const half = trackRef.current!.scrollWidth / 2;
-      const lap = Number(anim.effect!.getComputedTiming().duration);
+      const half = track.scrollWidth / 2;
+      const lap = Number(present(anim.effect).getComputedTiming().duration);
       const t = Number(anim.currentTime) - (e.deltaX / half) * lap;
       anim.currentTime = ((t % lap) + lap) % lap;
     };

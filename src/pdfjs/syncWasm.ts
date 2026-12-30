@@ -5,13 +5,19 @@
 // page's own WebAssembly is left alone.
 
 /** WebAssembly.instantiate with the compile done at once: the same answers, and rejections. */
-export async function instantiateNow(
+export function instantiateNow(
   source: BufferSource | WebAssembly.Module,
   imports?: WebAssembly.Imports,
 ): Promise<WebAssembly.Instance | WebAssembly.WebAssemblyInstantiatedSource> {
-  if (source instanceof WebAssembly.Module) return new WebAssembly.Instance(source, imports);
-  const module = new WebAssembly.Module(source);
-  return { module, instance: new WebAssembly.Instance(module, imports) };
+  // What the executor throws rejects the promise, so a compile that fails never throws at the caller.
+  return new Promise((resolve) => {
+    if (source instanceof WebAssembly.Module) {
+      resolve(new WebAssembly.Instance(source, imports));
+      return;
+    }
+    const module = new WebAssembly.Module(source);
+    resolve({ module, instance: new WebAssembly.Instance(module, imports) });
+  });
 }
 
 WebAssembly.instantiate = instantiateNow as typeof WebAssembly.instantiate;

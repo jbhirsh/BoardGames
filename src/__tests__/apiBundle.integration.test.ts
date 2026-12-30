@@ -227,7 +227,7 @@ describe('the API bundle', () => {
       },
     );
     let stderr = '';
-    loader.stderr!.on('data', (data: Buffer) => (stderr += data.toString()));
+    loader.stderr.on('data', (data: Buffer) => (stderr += data.toString()));
     const [code] = (await once(loader, 'exit')) as [number | null];
     expect(stderr).toBe('');
     expect(code).toBe(0);

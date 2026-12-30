@@ -24,10 +24,10 @@ vi.mock('@libsql/client', async (importOriginal) => {
       const note = (statement: unknown) =>
         opened.sent.push(typeof statement === 'string' ? statement : (statement as { sql: string }).sql);
       const execute = client.execute.bind(client) as (...a: unknown[]) => ReturnType<typeof client.execute>;
-      client.execute = ((...a: unknown[]) => (note(a[0]), execute(...a))) as typeof client.execute;
+      client.execute = (...a: unknown[]) => (note(a[0]), execute(...a));
       const batch = client.batch.bind(client);
       client.batch = (statements, mode) => (statements.forEach(note), batch(statements, mode));
-      opened.clients.push(client as never);
+      opened.clients.push(client);
       return client;
     },
   };
@@ -172,7 +172,7 @@ describe('the gated client, before its check has answered', () => {
     ['a list of SELECTs', 'batch', ['SELECT 1', { sql: 'select 2' }]],
   ])('sends %s at once', async (_, method, statement) => {
     const { client, sent, pass } = await gated();
-    const answered = client[method]!(statement);
+    const answered = client[method](statement);
     expect(sent).toEqual([method]);
     pass();
     await answered;
@@ -186,7 +186,7 @@ describe('the gated client, before its check has answered', () => {
     ['a sync', 'sync', 'SELECT 1'],
   ])('holds %s until it passes', async (_, method, statement) => {
     const { client, sent, pass } = await gated();
-    const answered = client[method]!(statement);
+    const answered = client[method](statement);
     expect(sent).toEqual([]);
     pass();
     await answered;
@@ -195,7 +195,7 @@ describe('the gated client, before its check has answered', () => {
 
   it('leaves what sends nothing as it is', async () => {
     const { client } = await gated();
-    expect(client.close!()).toBe('closed');
+    expect(client.close()).toBe('closed');
     expect(client.protocol).toBe('file');
   });
 });

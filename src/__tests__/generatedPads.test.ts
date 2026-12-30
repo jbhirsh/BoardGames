@@ -13,7 +13,7 @@ type SheetCard = Extract<CalculatorJson, { type: 'sheet' }>;
 const spec = (card: SheetCard) => specFromSheet(card, 'card');
 const categoryPoints = (category: SheetCard['categories'][number], typed: string | undefined) =>
   fieldPoints(
-    spec({ type: 'sheet', direction: 'high', categories: [category] }).fields[0]!,
+    spec({ type: 'sheet', direction: 'high', categories: [category] }).fields[0],
     typed === undefined ? {} : { [category.id]: typed },
   );
 const sheetTotals = (card: SheetCard, values: Record<string, string>, holds: readonly string[] = []) =>

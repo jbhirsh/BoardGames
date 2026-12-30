@@ -14,7 +14,8 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe('firstPushBase', () => {
   it("has no base when git can't fetch the pull request's", async () => {
-    const answer = (async () => ({ ok: true, json: async () => ({ base: { sha: 'a'.repeat(40) } }) })) as unknown;
+    const answer = (() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ base: { sha: 'a'.repeat(40) } }) })) as unknown;
     // git is pointed at a folder that isn't there, so it never reaches GitHub.
     vi.stubEnv('GIT_CONFIG_COUNT', '1');
     vi.stubEnv('GIT_CONFIG_KEY_0', 'url./nonexistent/.insteadOf');

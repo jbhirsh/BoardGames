@@ -110,7 +110,7 @@ describe('storedCard', () => {
       ['setup', { ...setup, lines: [{ ...setup.lines[0], text: [{ n: 'x'.repeat(21) }] }] }],
       ['scoring', VALID.setup[0]],
       ['calculator', { type: 'scoreboard' }],
-      ['calculator', { ...(VALID.calculator[0] as object), rounds: 0 }],
+      ['calculator', { ...VALID.calculator[0], rounds: 0 }],
       [
         'calculator',
         {
@@ -250,8 +250,8 @@ describe('storedCard', () => {
       problem: `the reason ${link}`,
     });
     // The parts with no words of their own have nothing to check.
-    expect(storedCard('calculator', VALID.calculator[0]!)).toEqual({ card: VALID.calculator[0] });
-    expect(storedCard('calculator', VALID.calculator[2]!)).toEqual({ card: VALID.calculator[2] });
+    expect(storedCard('calculator', VALID.calculator[0])).toEqual({ card: VALID.calculator[0] });
+    expect(storedCard('calculator', VALID.calculator[2])).toEqual({ card: VALID.calculator[2] });
   });
 
   it('says where a card went wrong: the field, or its body as a whole', () => {
@@ -280,7 +280,7 @@ describe('storedCard', () => {
             walk(child, [...path, Array.isArray(v) ? Number(k) : k]);
         };
         walk(card, []);
-        const path = paths[at % paths.length]!;
+        const path = paths[at % paths.length];
         const copy = structuredClone(card) as Record<string | number, unknown>;
         let node = copy;
         for (const key of path.slice(0, -1)) node = node[key] as Record<string | number, unknown>;

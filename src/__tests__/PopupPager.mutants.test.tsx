@@ -57,7 +57,7 @@ describe('PopupPager', () => {
     const p = pager(3, 1);
     render(<PopupPager pager={p} />);
     expect(dots().map((d) => d.getAttribute('aria-label'))).toEqual(['Deck', 'V1', 'V2']);
-    fireEvent.click(dots()[2]!);
+    fireEvent.click(dots()[2]);
     expect(p.go).toHaveBeenCalledWith(2);
   });
 

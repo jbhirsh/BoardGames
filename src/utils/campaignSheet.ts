@@ -89,7 +89,7 @@ export const playing = (c: Campaign): number[] => (c.two ? [0, 1] : [c.solo]);
 
 /** A crawler's starting health, mana and gold: the race card's, or the default before one is chosen. */
 export function startingStats(crawler: Crawler): { health: number; mana: number; gold: number } {
-  const race = RACES[crawler.race] as (typeof RACES)[number] | undefined;
+  const race = RACES[crawler.race];
   return race ? { health: race.health, mana: race.mana, gold: race.gold } : DEFAULT_STATS;
 }
 
@@ -177,11 +177,11 @@ export function loadCampaign(saved: unknown): Campaign {
     crawlers.every(isCrawler) &&
     Array.isArray(floors) &&
     floors.length === FLOORS &&
-    floors.every((f: unknown, i) => isFloor(f, i)) &&
+    floors.every((f: unknown, i): f is Campaign['floors'][number] => isFloor(f, i)) &&
     Array.isArray(once) &&
     once.length === 2 &&
     once.every(
-      (row: unknown) =>
+      (row: unknown): row is Campaign['once'][number] =>
         Array.isArray(row) && row.length === ONCE_BENEFITS.length && row.every((b: unknown) => typeof b === 'boolean'),
     ) &&
     Array.isArray(upgrades) &&

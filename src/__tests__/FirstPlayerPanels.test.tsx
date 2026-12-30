@@ -223,18 +223,24 @@ describe('hot potato', () => {
   });
 
   it('beats every 0.44 seconds at first, quickens over 8 seconds to 0.15 and holds it, then ends on a buzz and a ping', () => {
-    act(() => vi.advanceTimersByTime(1000));
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
     const times: number[] = [];
     sounds.playPotatoBeat.mockImplementation(() => void times.push(performance.now()));
     potato();
     start();
-    act(() => vi.advanceTimersByTime(9_900));
+    act(() => {
+      vi.advanceTimersByTime(9_900);
+    });
     expect(sounds.playPotatoEnd).not.toHaveBeenCalled();
-    expect(times[1]! - times[0]!).toBe(440);
+    expect(times[1] - times[0]).toBe(440);
     // Past the 8 seconds the beat holds one pace to the end, saying nothing of it.
     expect(times.at(-1)! - times.at(-2)!).toBe(150);
     expect(times.at(-2)! - times.at(-3)!).toBe(150);
-    act(() => vi.advanceTimersByTime(300));
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
     expect(sounds.playPotatoEnd).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('status')).toHaveTextContent('Time’s up');
     expect(screen.getByText('Boom!')).toBeInTheDocument();
@@ -242,7 +248,9 @@ describe('hot potato', () => {
     const again = screen.getByRole('button', { name: 'Play again' });
     expect(again).toBeEnabled();
     const beats = sounds.playPotatoBeat.mock.calls.length;
-    act(() => vi.advanceTimersByTime(2_000));
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
     expect(sounds.playPotatoBeat).toHaveBeenCalledTimes(beats);
   });
 
@@ -254,7 +262,9 @@ describe('hot potato', () => {
     start();
     expect(disc()).toHaveClass('bg-blue-fill', 'animate-potato-ring');
     expect(disc()).not.toHaveClass('shadow-blue-fill/25', 'shadow-danger-fill/25', 'bg-danger-fill');
-    act(() => vi.advanceTimersByTime(10_100));
+    act(() => {
+      vi.advanceTimersByTime(10_100);
+    });
     expect(disc()).toHaveClass('bg-danger-fill', 'shadow-danger-fill/25');
     expect(disc()).not.toHaveClass('animate-potato-ring', 'bg-blue-fill', 'shadow-blue-fill/25');
   });
@@ -262,7 +272,9 @@ describe('hot potato', () => {
   it('stays quiet with sound off, but still ends', () => {
     potato(false);
     start();
-    act(() => vi.advanceTimersByTime(11_000));
+    act(() => {
+      vi.advanceTimersByTime(11_000);
+    });
     expect(sounds.unlockSound).not.toHaveBeenCalled();
     expect(sounds.playPotatoBeat).not.toHaveBeenCalled();
     expect(sounds.playPotatoEnd).not.toHaveBeenCalled();
@@ -273,9 +285,13 @@ describe('hot potato', () => {
     const onPicked = vi.fn();
     render(<PotatoPanel players={4} teams={0} sound={false} random={() => 0} onPicked={onPicked} />);
     start();
-    act(() => vi.advanceTimersByTime(5_000));
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
     expect(onPicked).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(5_000));
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
     expect(onPicked).toHaveBeenCalledOnce();
   });
 
@@ -283,7 +299,9 @@ describe('hot potato', () => {
     const { unmount } = potato();
     start();
     unmount();
-    act(() => vi.advanceTimersByTime(11_000));
+    act(() => {
+      vi.advanceTimersByTime(11_000);
+    });
     expect(sounds.playPotatoBeat).toHaveBeenCalledTimes(1);
     expect(sounds.playPotatoEnd).not.toHaveBeenCalled();
   });
@@ -291,11 +309,15 @@ describe('hot potato', () => {
   it('ends the moment its time is up, not a beat later, on the last beat it was due', () => {
     potato();
     start();
-    act(() => vi.advanceTimersByTime(9_999));
+    act(() => {
+      vi.advanceTimersByTime(9_999);
+    });
     expect(screen.getByRole('status')).toHaveTextContent('Timer is running…');
     expect(sounds.playPotatoEnd).not.toHaveBeenCalled();
     const beats = sounds.playPotatoBeat.mock.calls.length;
-    act(() => vi.advanceTimersByTime(1));
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     expect(screen.getByRole('status')).toHaveTextContent('Time’s up');
     expect(sounds.playPotatoEnd).toHaveBeenCalledTimes(1);
     // The time's end itself is a buzz, not one more beat.
@@ -305,12 +327,14 @@ describe('hot potato', () => {
   it('counts its beats up from 0, each with the gap to the next', () => {
     potato();
     start();
-    act(() => vi.advanceTimersByTime(2_000));
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
     const calls = sounds.playPotatoBeat.mock.calls;
     expect(calls.length).toBeGreaterThan(4);
     calls.forEach(([n], i) => expect(n).toBe(i));
-    expect(calls[0]![1]).toBe(440);
-    expect(calls[1]![1]).toBeCloseTo(440 - (290 * 440) / 8000, 6);
+    expect(calls[0][1]).toBe(440);
+    expect(calls[1][1]).toBeCloseTo(440 - (290 * 440) / 8000, 6);
   });
 
   it('bursts confetti from the disc once it ends, and not before', () => {
@@ -319,7 +343,9 @@ describe('hot potato', () => {
     expect(burst()).toBeNull();
     start();
     expect(burst()).toBeNull();
-    act(() => vi.advanceTimersByTime(10_000));
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
     expect(burst()).not.toBeNull();
     expect(burst()!.style.top).toBe('calc(50% - 40.75px)');
     expect(burst()!.style.left).toBe('50%');
@@ -342,7 +368,9 @@ describe('hot potato', () => {
     expect(screen.queryByRole('link', { name: /Start the timer/ })).not.toBeInTheDocument();
     start();
     expect(isMain(button('The potato is baking…'))).toBe(true);
-    act(() => vi.advanceTimersByTime(10_000));
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
     expect(isQuiet(button('Play again'))).toBe(quiet);
     expect(isMain(button('Play again'))).toBe(!quiet);
     if (timerHref) expect(screen.getByRole('link', { name: /Start the timer/ })).toHaveAttribute('href', timerHref);
@@ -382,16 +410,16 @@ describe('fingers', () => {
     pointer(area(), 'pointerdown', 1, 5, 7);
     pointer(area(), 'pointerdown', 2, 700, 900);
     const [a, b] = fingersOf();
-    expect([a!.style.left, a!.style.top]).toEqual(['40px', '40px']);
-    expect([b!.style.left, b!.style.top]).toEqual(['360px', '460px']);
+    expect([a.style.left, a.style.top]).toEqual(['40px', '40px']);
+    expect([b.style.left, b.style.top]).toEqual(['360px', '460px']);
   });
 
   it('places each finger where it touched, relative to the area, coloured by its turn', () => {
     panel();
     twoDown();
     const [a, b] = fingersOf();
-    expect([a!.style.left, a!.style.top]).toEqual(['50px', '50px']);
-    expect([b!.style.left, b!.style.top]).toEqual(['100px', '200px']);
+    expect([a.style.left, a.style.top]).toEqual(['50px', '50px']);
+    expect([b.style.left, b.style.top]).toEqual(['100px', '200px']);
     expect(a).toHaveClass('bg-team-1');
     expect(b).toHaveClass('bg-team-2');
     expect(a).not.toHaveClass('opacity-30');
@@ -404,8 +432,8 @@ describe('fingers', () => {
     pointer(area(), 'pointermove', 1, 65, 77);
     pointer(area(), 'pointermove', 9, 300, 300);
     const [a, b] = fingersOf();
-    expect([a!.style.left, a!.style.top]).toEqual(['60px', '70px']);
-    expect([b!.style.left, b!.style.top]).toEqual(['100px', '200px']);
+    expect([a.style.left, a.style.top]).toEqual(['60px', '70px']);
+    expect([b.style.left, b.style.top]).toEqual(['100px', '200px']);
     expect(fingersOf()).toHaveLength(2);
   });
 
@@ -439,7 +467,9 @@ describe('fingers', () => {
     vi.clearAllMocks();
     panel(0, false);
     twoDown();
-    act(() => vi.advanceTimersByTime(3_100));
+    act(() => {
+      vi.advanceTimersByTime(3_100);
+    });
     expect(sounds.unlockSound).not.toHaveBeenCalled();
     expect(sounds.playPop).not.toHaveBeenCalled();
     expect(sounds.playFanfare).not.toHaveBeenCalled();
@@ -448,18 +478,26 @@ describe('fingers', () => {
   it('starts the hold over when a finger lifts and waits again for the missing one', () => {
     panel();
     twoDown();
-    act(() => vi.advanceTimersByTime(2_000));
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
     pointer(area(), 'pointerup', 2);
     expect(fingersOf()).toHaveLength(1);
     expect(status()).toHaveTextContent('Waiting for 1 more');
-    act(() => vi.advanceTimersByTime(5_000));
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
     expect(sounds.playFanfare).not.toHaveBeenCalled();
     pointer(area(), 'pointercancel', 3);
     pointer(area(), 'pointerdown', 3, 50, 50);
     expect(status()).toHaveTextContent('Hold still…');
-    act(() => vi.advanceTimersByTime(2_900));
+    act(() => {
+      vi.advanceTimersByTime(2_900);
+    });
     expect(sounds.playFanfare).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(200));
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
     expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
   });
 
@@ -467,12 +505,16 @@ describe('fingers', () => {
     panel(0, true, () => 0.7, 4);
     twoDown();
     expect(status()).toHaveTextContent('Waiting for 2 more');
-    act(() => vi.advanceTimersByTime(9_000));
+    act(() => {
+      vi.advanceTimersByTime(9_000);
+    });
     expect(sounds.playFanfare).not.toHaveBeenCalled();
     pointer(area(), 'pointerdown', 3, 150, 250);
     pointer(area(), 'pointerdown', 4, 200, 300);
     expect(status()).toHaveTextContent('Hold still…');
-    act(() => vi.advanceTimersByTime(3_100));
+    act(() => {
+      vi.advanceTimersByTime(3_100);
+    });
     expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
     pointer(area(), 'pointerdown', 5, 250, 350);
     expect(fingersOf()).toHaveLength(4);
@@ -483,7 +525,9 @@ describe('fingers', () => {
     const { container } = panel();
     twoDown();
     expect(container.querySelector('.animate-confetti')).toBeNull();
-    act(() => vi.advanceTimersByTime(3_050));
+    act(() => {
+      vi.advanceTimersByTime(3_050);
+    });
     expect(status()).toHaveTextContent('Picking…');
     expect(sounds.playTick).toHaveBeenCalledTimes(1);
     // The highlight ring is on one finger at a time.
@@ -493,10 +537,14 @@ describe('fingers', () => {
     pointer(area(), 'pointerdown', 7);
     pointer(area(), 'pointerup', 1);
     expect(fingersOf()).toHaveLength(2);
-    act(() => vi.advanceTimersByTime(300));
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
     expect(sounds.playTick.mock.calls.length).toBeGreaterThan(1);
     expect(sounds.playFanfare).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(5_000));
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
     expect(status()).toHaveTextContent('Finger 2 goes first');
     expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
     expect(ringed()).toHaveLength(1);
@@ -508,9 +556,13 @@ describe('fingers', () => {
   it('lets a finger that was never down lift without disturbing the hold', () => {
     panel();
     twoDown();
-    act(() => vi.advanceTimersByTime(2_000));
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
     pointer(area(), 'pointerup', 9);
-    act(() => vi.advanceTimersByTime(1_100));
+    act(() => {
+      vi.advanceTimersByTime(1_100);
+    });
     expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
     expect(fingersOf()).toHaveLength(2);
   });
@@ -525,15 +577,17 @@ describe('fingers', () => {
   it('marks the one picked and dims the rest, with 1st on the winner', () => {
     panel();
     twoDown();
-    act(() => vi.advanceTimersByTime(3_100));
+    act(() => {
+      vi.advanceTimersByTime(3_100);
+    });
     expect(status()).toHaveTextContent('Finger 2 goes first');
     const [a, b] = fingersOf();
     expect(a).toHaveClass('opacity-30');
     expect(a).toBeEmptyDOMElement();
     expect(b).not.toHaveClass('opacity-30');
     expect(b).toHaveTextContent('1st');
-    expect(b!.className).toContain('shadow-[0_0_0_6px');
-    expect(a!.className).not.toContain('shadow-[0_0_0_6px');
+    expect(b.className).toContain('shadow-[0_0_0_6px');
+    expect(a.className).not.toContain('shadow-[0_0_0_6px');
   });
 
   it('says the pick landed once a finger is picked', () => {
@@ -542,14 +596,18 @@ describe('fingers', () => {
     vi.spyOn(area(), 'getBoundingClientRect').mockReturnValue({ left: 5, top: 7, width: 400, height: 500 } as DOMRect);
     twoDown();
     expect(onPicked).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(3_100));
+    act(() => {
+      vi.advanceTimersByTime(3_100);
+    });
     expect(onPicked).toHaveBeenCalledOnce();
   });
 
   it('keeps each finger its turn’s colour after the pick', () => {
     panel();
     twoDown();
-    act(() => vi.advanceTimersByTime(3_100));
+    act(() => {
+      vi.advanceTimersByTime(3_100);
+    });
     const [a, b] = fingersOf();
     expect(a).toHaveClass('bg-team-1', 'text-team-1-ink');
     expect(b).toHaveClass('bg-team-2', 'text-black');
@@ -559,11 +617,15 @@ describe('fingers', () => {
   it('Pick again clears the fingers and the hold under way', () => {
     panel();
     twoDown();
-    act(() => vi.advanceTimersByTime(2_000));
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Pick again' }));
     expect(fingersOf()).toHaveLength(0);
     expect(status()).toHaveTextContent('Put a finger down');
-    act(() => vi.advanceTimersByTime(5_000));
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
     expect(sounds.playFanfare).not.toHaveBeenCalled();
     expect(status()).toHaveTextContent('Put a finger down');
   });
@@ -572,7 +634,9 @@ describe('fingers', () => {
     const { unmount } = panel();
     twoDown();
     unmount();
-    act(() => vi.advanceTimersByTime(5_000));
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
     expect(sounds.playFanfare).not.toHaveBeenCalled();
   });
 
@@ -599,7 +663,7 @@ describe('fingers', () => {
     panel();
     pointer(area(), 'pointerdown', 1, 55, 57);
     pointer(area(), 'pointermove', 1, 105, 107);
-    expect([fingersOf()[0]!.style.left, fingersOf()[0]!.style.top]).toEqual(['100px', '100px']);
+    expect([fingersOf()[0].style.left, fingersOf()[0].style.top]).toEqual(['100px', '100px']);
   });
 
   it('keeps the finger that stays when the other lifts', () => {
@@ -607,39 +671,51 @@ describe('fingers', () => {
     twoDown();
     pointer(area(), 'pointerup', 2);
     const [left] = fingersOf();
-    expect([left!.style.left, left!.style.top]).toEqual(['50px', '50px']);
+    expect([left.style.left, left.style.top]).toEqual(['50px', '50px']);
     expect(left).toHaveClass('bg-team-1');
   });
 
   it('restarts the hold the moment a finger lifts and returns, not at the first time it was due', () => {
     panel();
     twoDown();
-    act(() => vi.advanceTimersByTime(2_000));
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
     pointer(area(), 'pointerup', 2);
     pointer(area(), 'pointerdown', 2, 105, 207);
-    act(() => vi.advanceTimersByTime(1_100));
+    act(() => {
+      vi.advanceTimersByTime(1_100);
+    });
     expect(sounds.playFanfare).not.toHaveBeenCalled();
     expect(status()).toHaveTextContent('Hold still…');
-    act(() => vi.advanceTimersByTime(2_000));
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
     expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the result standing when a finger lifts after the pick', () => {
     panel();
     twoDown();
-    act(() => vi.advanceTimersByTime(3_100));
+    act(() => {
+      vi.advanceTimersByTime(3_100);
+    });
     pointer(area(), 'pointerup', 1);
     pointer(area(), 'pointercancel', 2);
     expect(fingersOf()).toHaveLength(2);
     expect(status()).toHaveTextContent('Finger 2 goes first');
-    act(() => vi.advanceTimersByTime(10_000));
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
     expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
   });
 
   it('takes new fingers again after Pick again, the old pick forgotten', () => {
     panel();
     twoDown();
-    act(() => vi.advanceTimersByTime(3_100));
+    act(() => {
+      vi.advanceTimersByTime(3_100);
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Pick again' }));
     pointer(area(), 'pointerdown', 5, 55, 57);
     expect(fingersOf()).toHaveLength(1);
@@ -654,9 +730,13 @@ describe('fingers', () => {
     it('ticks once a step: twice round the fingers and on to the pick, then lands', () => {
       panel();
       twoDown();
-      act(() => vi.advanceTimersByTime(3_000));
+      act(() => {
+        vi.advanceTimersByTime(3_000);
+      });
       // Finger 2 is picked (random 0.7): two rounds of two, then the second finger, 6 steps in all.
-      act(() => vi.advanceTimersByTime(2_000));
+      act(() => {
+        vi.advanceTimersByTime(2_000);
+      });
       expect(sounds.playTick).toHaveBeenCalledTimes(6);
       expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
       expect(status()).toHaveTextContent('Finger 2 goes first');
@@ -664,27 +744,33 @@ describe('fingers', () => {
 
     it('slows each step by the square of how far round it is, and waits a beat before landing', () => {
       const timeouts: number[] = [];
-      const real = window.setTimeout;
+      const real = window.setTimeout.bind(window);
       vi.spyOn(window, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => {
         timeouts.push(ms ?? 0);
         return real(fn, ms);
       }) as typeof window.setTimeout);
       panel();
       twoDown();
-      act(() => vi.advanceTimersByTime(3_000));
-      act(() => vi.advanceTimersByTime(2_000));
+      act(() => {
+        vi.advanceTimersByTime(3_000);
+      });
+      act(() => {
+        vi.advanceTimersByTime(2_000);
+      });
       const hold = timeouts.indexOf(3000);
       expect(hold).toBeGreaterThanOrEqual(0);
       const after = timeouts.slice(hold + 1, hold + 7);
       const expected = [90, 100.4, 131.6, 183.6, 256.4, 260];
       expect(after).toHaveLength(6);
-      after.forEach((ms, k) => expect(ms).toBeCloseTo(expected[k]!, 6));
+      after.forEach((ms, k) => expect(ms).toBeCloseTo(expected[k], 6));
     });
 
     it('ticks only with sound on', () => {
       panel(0, false);
       twoDown();
-      act(() => vi.advanceTimersByTime(6_000));
+      act(() => {
+        vi.advanceTimersByTime(6_000);
+      });
       expect(sounds.playTick).not.toHaveBeenCalled();
       expect(status()).toHaveTextContent('Finger 2 goes first');
     });
@@ -692,11 +778,15 @@ describe('fingers', () => {
     it('stops the run when Pick again is pressed part of the way round', () => {
       panel();
       twoDown();
-      act(() => vi.advanceTimersByTime(3_000));
+      act(() => {
+        vi.advanceTimersByTime(3_000);
+      });
       expect(status()).toHaveTextContent('Picking…');
       const ticks = sounds.playTick.mock.calls.length;
       fireEvent.click(screen.getByRole('button', { name: 'Pick again' }));
-      act(() => vi.advanceTimersByTime(5_000));
+      act(() => {
+        vi.advanceTimersByTime(5_000);
+      });
       expect(sounds.playTick).toHaveBeenCalledTimes(ticks);
       expect(sounds.playFanfare).not.toHaveBeenCalled();
       expect(status()).toHaveTextContent('Put a finger down');
@@ -710,7 +800,9 @@ describe('fingers', () => {
     const random = vi.fn(() => 0.7);
     panel(0, true, random);
     twoDown();
-    act(() => vi.advanceTimersByTime(3_100));
+    act(() => {
+      vi.advanceTimersByTime(3_100);
+    });
     expect(random).toHaveBeenCalledTimes(1);
   });
 
@@ -723,7 +815,9 @@ describe('fingers', () => {
     vi.spyOn(area(), 'getBoundingClientRect').mockReturnValue({ left: 5, top: 7, width: 400, height: 500 } as DOMRect);
     twoDown();
     expect(screen.queryByRole('link', { name: /Start the timer/ })).not.toBeInTheDocument();
-    act(() => vi.advanceTimersByTime(3_100));
+    act(() => {
+      vi.advanceTimersByTime(3_100);
+    });
     expect(screen.getByRole('link', { name: /Start the timer/ })).toHaveAttribute('href', '/timer/mysterium');
     expect(screen.getByRole('button', { name: 'Pick again' })).toBeInTheDocument();
   });

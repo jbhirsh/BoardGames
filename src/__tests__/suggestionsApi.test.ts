@@ -71,10 +71,12 @@ afterEach(() => db.close());
 
 /** The services' dependencies on the test's database, with `over` changed. */
 const deps = (over: Partial<SuggestionsDeps> = {}): SuggestionsDeps => ({
-  db: async () => db.db,
+  db: () => Promise.resolve(db.db),
   mailer: {
-    send: vi.fn(async (m: Mail) => {
+    send: vi.fn((m: Mail) => {
       sent.push(m);
+
+      return Promise.resolve();
     }),
   },
   baseUrl: () => 'https://games.example',
@@ -110,6 +112,21 @@ async function editedRow(d: SuggestionsDeps, input: EditInput) {
   return (await wishlist(d)).find((g) => g.id === answer.id)!;
 }
 
+/** BoardGameGeek's answer with one English edition's cover. */
+const oneCover = () =>
+  Promise.resolve({
+    outcome: 'found' as const,
+    covers: [
+      {
+        imageId: 77,
+        thumbnail: 'https://cf.geekdo-images.com/t/pic77.jpg',
+        image: 'https://cf.geekdo-images.com/o/pic77.jpg',
+        name: 'Skull',
+        main: true,
+      },
+    ],
+  });
+
 describe('suggestGame', () => {
   it('stores a pending suggestion and emails the owner links that carry only its id', async () => {
     const item = await suggestGame(deps(), { game: ' Cascadia ', name: 'Sam', note: '  Calm   one ' });
@@ -132,7 +149,7 @@ describe('suggestGame', () => {
   });
 
   it("takes BoardGameGeek's spelling only when it differs in case, spacing or punctuation", async () => {
-    const spelling = vi.fn(async (name: string) => (name === 'spirit island' ? 'Spirit Island' : 'Skull'));
+    const spelling = vi.fn((name: string) => Promise.resolve(name === 'spirit island' ? 'Spirit Island' : 'Skull'));
     expect((await suggestGame(deps({ spelling }), { game: 'spirit  island', name: 'Jess' })).game).toBe(
       'Spirit Island',
     );
@@ -143,7 +160,9 @@ describe('suggestGame', () => {
   });
 
   it('keeps the name as typed when the spelling lookup finds nothing (as it answers any failure)', async () => {
-    expect((await suggestGame(deps({ spelling: async () => null }), { game: 'azul', name: 'Sam' })).game).toBe('azul');
+    expect(
+      (await suggestGame(deps({ spelling: () => Promise.resolve(null) }), { game: 'azul', name: 'Sam' })).game,
+    ).toBe('azul');
   });
 
   it('refuses a game already on the wishlist or waiting, whatever its case and punctuation', async () => {
@@ -254,7 +273,7 @@ describe('suggestGame', () => {
       const hanging = vi.fn(
         (_url: string | URL | Request, init?: RequestInit) =>
           new Promise<Response>((_resolve, reject) => {
-            init?.signal?.addEventListener('abort', () => reject(abortReason(init.signal)));
+            init?.signal?.addEventListener('abort', () => reject(abortReason(init.signal) as Error));
           }),
       );
       await expect(
@@ -269,8 +288,8 @@ describe('suggestGame', () => {
 
   it('marks a suggestion whose email failed unsent, so the friend can try again, unless it was decided meanwhile', async () => {
     const mailer = {
-      send: vi.fn(async () => {
-        throw new Error('resend down');
+      send: vi.fn(() => {
+        return Promise.reject(new Error('resend down'));
       }),
     };
     await expect(suggestGame(deps({ mailer }), { game: 'Azul', name: 'Sam' })).rejects.toThrow('resend down');
@@ -298,7 +317,7 @@ describe('decideSuggestion', () => {
   beforeEach(() => seed(db.db, { suggestionRows: [pendingRow()] }));
 
   it("approves a suggestion onto the wishlist, filed by BGG's section, keeping what BGG says", async () => {
-    const lookup = vi.fn(async () => found({ ...WINGSPAN, section: 'coop' }));
+    const lookup = vi.fn(() => Promise.resolve(found({ ...WINGSPAN, section: 'coop' })));
     const decided = await decideSuggestion(deps({ lookup }), { id: 'sug-aaaaaa', decision: 'approve' });
     expect(decided).toMatchObject({ item: { status: 'approved', decidedAt: 5000 }, lookup: 'found' });
     const {
@@ -333,7 +352,7 @@ describe('decideSuggestion', () => {
   });
 
   it('approves with no details when BGG finds nothing, saying how the lookup went', async () => {
-    const decided = await decideSuggestion(deps({ lookup: async () => ({ outcome: 'no-match' }) }), {
+    const decided = await decideSuggestion(deps({ lookup: () => Promise.resolve({ outcome: 'no-match' }) }), {
       id: 'sug-aaaaaa',
       decision: 'approve',
     });
@@ -354,8 +373,8 @@ describe('decideSuggestion', () => {
   });
 
   it("uses the details the owner previewed instead of looking up, asking BGG's site for the summary", async () => {
-    const lookup = vi.fn(async () => found(WINGSPAN));
-    const item = vi.fn(async () => ({ summary: 'Attract birds.', honours: [] }));
+    const lookup = vi.fn(() => Promise.resolve(found(WINGSPAN)));
+    const item = vi.fn(() => Promise.resolve({ summary: 'Attract birds.', honours: [] }));
     const { bggId, year, min, max, mins, desc, kw, img } = WINGSPAN;
     await decideSuggestion(deps({ lookup, item }), {
       id: 'sug-aaaaaa',
@@ -376,7 +395,7 @@ describe('decideSuggestion', () => {
   it("keeps BGG's spelling of a stored id when an add's previewed details bring no answer from BGG", async () => {
     await db.db.insert(bggInfo).values({ bggId: 266192, name: 'Wingspan', honours: [], fetchedAt: 1 });
     const { bggId, min, max, mins, desc, kw } = WINGSPAN;
-    await addGame(deps({ item: async () => null }), {
+    await addGame(deps({ item: () => Promise.resolve(null) }), {
       game: 'wingspan!',
       name: 'Jess',
       details: { bggId, min, max, mins, desc, kw },
@@ -385,14 +404,16 @@ describe('decideSuggestion', () => {
   });
 
   it("keeps a previewed weight, and BGG's name and extras cut to the table's bounds rather than refusing the game", async () => {
-    const item = vi.fn(async () => ({
-      name: 'Wingspan (BGG)',
-      summary: 'x'.repeat(350),
-      honours: [
-        ...Array.from({ length: 205 }, (_, i) => ({ name: `Award ${i}`, year: 2000, result: 'Winner' })),
-        { name: '', year: 2001, result: 'Nominee' },
-      ],
-    }));
+    const item = vi.fn(() =>
+      Promise.resolve({
+        name: 'Wingspan (BGG)',
+        summary: 'x'.repeat(350),
+        honours: [
+          ...Array.from({ length: 205 }, (_, i) => ({ name: `Award ${i}`, year: 2000, result: 'Winner' })),
+          { name: '', year: 2001, result: 'Nominee' },
+        ],
+      }),
+    );
     const { bggId, min, max, mins, desc, kw } = WINGSPAN;
     await decideSuggestion(deps({ item }), {
       id: 'sug-aaaaaa',
@@ -408,7 +429,7 @@ describe('decideSuggestion', () => {
   });
 
   it('approves without details when the owner sends null, and denies with no lookup', async () => {
-    const lookup = vi.fn(async () => found(WINGSPAN));
+    const lookup = vi.fn(() => Promise.resolve(found(WINGSPAN)));
     await decideSuggestion(deps({ lookup }), { id: 'sug-aaaaaa', decision: 'approve', details: null });
     expect(lookup).not.toHaveBeenCalled();
     await seed(db.db, { suggestionRows: [pendingRow({ id: 'sug-dddddd', gameName: 'Azul' })] });
@@ -497,8 +518,8 @@ describe('the emailed pages', () => {
   });
 
   it('preview the friend’s name or a corrected one, and nothing once decided', async () => {
-    const lookup = vi.fn(async (name: string) =>
-      name === 'Wingspan' ? found(WINGSPAN) : { outcome: 'no-match' as const },
+    const lookup = vi.fn((name: string) =>
+      Promise.resolve(name === 'Wingspan' ? found(WINGSPAN) : { outcome: 'no-match' as const }),
     );
     const item = await openEmailed(deps(), 'sug-aaaaaa');
     expect(await previewEmailed(deps({ lookup }), item, undefined)).toEqual(found(WINGSPAN));
@@ -509,7 +530,7 @@ describe('the emailed pages', () => {
   });
 
   it('previews an emailed link with a null correction as the friend’s own name', async () => {
-    const lookup = vi.fn(async (): Promise<LookupResult> => ({ outcome: 'no-match' }));
+    const lookup = vi.fn((): Promise<LookupResult> => Promise.resolve({ outcome: 'no-match' }));
     const item = await openEmailed(deps(), 'sug-aaaaaa');
     expect(await previewEmailed(deps({ lookup }), item, null)).toEqual({ outcome: 'no-match' });
     expect(lookup).toHaveBeenCalledWith('Wingspan');
@@ -531,7 +552,7 @@ describe('pendingList', () => {
 
 describe('addGame', () => {
   it("puts the owner's game straight on the wishlist, looked up, and refuses one already there", async () => {
-    const lookup = vi.fn(async () => found({ ...WINGSPAN, section: 'strategy' }));
+    const lookup = vi.fn(() => Promise.resolve(found({ ...WINGSPAN, section: 'strategy' })));
     const added = await addGame(deps({ lookup }), { game: 'Wingspan', name: 'Jess', note: 'Ours' });
     expect(added).toMatchObject({ item: { id: 'sug-bbbbbb', status: 'approved', source: 'owner' }, lookup: 'found' });
     const {
@@ -553,7 +574,7 @@ describe('addGame', () => {
   });
 
   it('adds with the previewed details, or none, without a lookup', async () => {
-    const lookup = vi.fn(async () => found(WINGSPAN));
+    const lookup = vi.fn(() => Promise.resolve(found(WINGSPAN)));
     await addGame(deps({ lookup }), { game: 'Azul', name: 'Jess', details: null });
     expect(lookup).not.toHaveBeenCalled();
     expect((await rows()).games[0]).toMatchObject({ name: 'Azul', bggId: null, section: null });
@@ -563,11 +584,11 @@ describe('addGame', () => {
     const crowd = parseThing(
       '<items><item type="boardgame" id="7"><name type="primary" value="Crowd"/><description>Every&#173;one plays.</description><minplayers value="3"/><maxplayers value="999"/><playingtime value="720"/></item></items>',
     )!;
-    const previewed = await previewGame(deps({ lookup: async () => found(crowd) }), 'Crowd');
+    const previewed = await previewGame(deps({ lookup: () => Promise.resolve(found(crowd)) }), 'Crowd');
     // Sent back as the client sends it: through JSON, as the add's details.
     const { details } = JSON.parse(JSON.stringify(previewed)) as { details: Record<string, unknown> };
     delete details.name;
-    await addGame(deps({ item: async () => null }), { game: 'Crowd', name: 'Jess', details });
+    await addGame(deps({ item: () => Promise.resolve(null) }), { game: 'Crowd', name: 'Jess', details });
     expect((await rows()).games[0]).toMatchObject({
       bggId: 7,
       minPlayers: 3,
@@ -750,7 +771,7 @@ describe('editGame, moving a game to another BoardGameGeek entry', () => {
     honours: [{ name: 'Golden Geek Best Strategy Game', year: 2026, result: 'Nominee' }],
   };
   const lookupById = (result: LookupResult = found(CONTAINER)) =>
-    vi.fn<(bggId: number) => Promise<LookupResult>>(async () => result);
+    vi.fn<(bggId: number) => Promise<LookupResult>>(() => Promise.resolve(result));
   beforeEach(() => seed(db.db, { gameRows: [curated({ keywords: ['party'], section: 'party' })] }));
 
   const stored = async () => (await db.db.select().from(games).where(eq(games.id, 'seti')))[0];
@@ -890,8 +911,8 @@ describe('editGame, moving a game to another BoardGameGeek entry', () => {
   });
 
   it('answers 502 too when the lookup throws, or none is configured', async () => {
-    const throwing = vi.fn(async () => {
-      throw new Error('boom');
+    const throwing = vi.fn(() => {
+      return Promise.reject(new Error('boom'));
     });
     expect(
       (await refusal(editGame(deps({ lookupById: throwing }), { id: 'seti', details: { bgg: '453740' } }))).status,
@@ -904,7 +925,7 @@ describe('editGame, moving a game to another BoardGameGeek entry', () => {
 
 describe('previewBggId', () => {
   it('shows the game an id or link names, storing nothing', async () => {
-    const lookupById = vi.fn<(bggId: number) => Promise<LookupResult>>(async () => found(WINGSPAN));
+    const lookupById = vi.fn<(bggId: number) => Promise<LookupResult>>(() => Promise.resolve(found(WINGSPAN)));
     const r = await previewBggId(deps({ lookupById }), 'https://boardgamegeek.com/boardgame/266192/wingspan');
     expect(r.outcome === 'found' && r.details.name).toBe('Wingspan');
     expect(lookupById).toHaveBeenCalledWith(266192);
@@ -912,8 +933,8 @@ describe('previewBggId', () => {
   });
 
   it('looks a pasted /rpg/ or /rpgitem/ link up as a role-playing game', async () => {
-    const lookupById = vi.fn<(bggId: number, rpg?: boolean) => Promise<LookupResult>>(async () =>
-      found({ ...WINGSPAN, rpg: true }),
+    const lookupById = vi.fn<(bggId: number, rpg?: boolean) => Promise<LookupResult>>(() =>
+      Promise.resolve(found({ ...WINGSPAN, rpg: true })),
     );
     const r = await previewBggId(deps({ lookupById }), 'https://boardgamegeek.com/rpgitem/472442/starter-set');
     expect(r.outcome).toBe('found');
@@ -921,14 +942,18 @@ describe('previewBggId', () => {
   });
 
   it('offers the items of a pasted /rpg/ line, and the games a similar name finds', async () => {
-    const lookupFamily = vi.fn<(id: number) => Promise<LookupResult>>(async () => found({ ...WINGSPAN, rpg: true }));
+    const lookupFamily = vi.fn<(id: number) => Promise<LookupResult>>(() =>
+      Promise.resolve(found({ ...WINGSPAN, rpg: true })),
+    );
     const r = await previewBggId(deps({ lookupFamily }), 'https://boardgamegeek.com/rpg/118267/dungeon-crawler');
     expect(r.outcome).toBe('found');
     expect(lookupFamily).toHaveBeenCalledWith(118267);
     expect(await previewBggId(deps({ lookupFamily: null }), 'https://boardgamegeek.com/rpg/118267')).toEqual({
       outcome: 'unavailable',
     });
-    const lookup = vi.fn<(name: string, similar?: boolean) => Promise<LookupResult>>(async () => found(WINGSPAN));
+    const lookup = vi.fn<(name: string, similar?: boolean) => Promise<LookupResult>>(() =>
+      Promise.resolve(found(WINGSPAN)),
+    );
     await previewGame(deps({ lookup }), 'Dungeon Crawler Carl Role Playing Game');
     expect(lookup).toHaveBeenCalledWith('Dungeon Crawler Carl Role Playing Game', true);
   });
@@ -936,7 +961,7 @@ describe('previewBggId', () => {
   it('asks for an item of a pasted /rpg/ line when saving an edit', async () => {
     await seed(db.db, { gameRows: [curated({ bggId: 7 })] });
     const error = await refusal(
-      editGame(deps({ lookupById: async () => found(WINGSPAN) }), {
+      editGame(deps({ lookupById: () => Promise.resolve(found(WINGSPAN)) }), {
         id: 'seti',
         details: { bgg: 'https://boardgamegeek.com/rpg/118267/x' },
       }),
@@ -947,8 +972,8 @@ describe('previewBggId', () => {
 
   it('saves a role-playing game picked by link without its BGG id', async () => {
     await seed(db.db, { gameRows: [curated({ bggId: 7 })] });
-    const lookupById = vi.fn<(bggId: number, rpg?: boolean) => Promise<LookupResult>>(async () =>
-      found({ ...WINGSPAN, bggId: 118267, rpg: true }),
+    const lookupById = vi.fn<(bggId: number, rpg?: boolean) => Promise<LookupResult>>(() =>
+      Promise.resolve(found({ ...WINGSPAN, bggId: 118267, rpg: true })),
     );
     const edited = await editedRow(deps({ lookupById }), {
       id: 'seti',
@@ -962,15 +987,17 @@ describe('previewBggId', () => {
 
   it('forgets a role-playing item when a board game is picked afterward', async () => {
     await seed(db.db, { gameRows: [curated({ bggId: null, rpgId: 118267 })] });
-    const lookupById = vi.fn<(bggId: number, rpg?: boolean) => Promise<LookupResult>>(async () => found(WINGSPAN));
+    const lookupById = vi.fn<(bggId: number, rpg?: boolean) => Promise<LookupResult>>(() =>
+      Promise.resolve(found(WINGSPAN)),
+    );
     const edited = await editedRow(deps({ lookupById }), { id: 'seti', details: { bgg: '266192' } });
     expect([edited.bggId, edited.rpgId]).toEqual([WINGSPAN.bggId, null]);
   });
 
   it("never reads the old board game's id for awards saved with a move to a role-playing game", async () => {
     await seed(db.db, { gameRows: [curated({ bggId: 7 })] });
-    const lookupById = vi.fn<(bggId: number, rpg?: boolean) => Promise<LookupResult>>(async () =>
-      found({ ...WINGSPAN, bggId: 118267, rpg: true }),
+    const lookupById = vi.fn<(bggId: number, rpg?: boolean) => Promise<LookupResult>>(() =>
+      Promise.resolve(found({ ...WINGSPAN, bggId: 118267, rpg: true })),
     );
     const error = await refusal(
       editGame(deps({ lookupById }), {
@@ -1002,13 +1029,13 @@ describe('a name several BoardGameGeek games share', () => {
   };
 
   it('is shown as it is by a preview, for the owner to pick from', async () => {
-    expect(await previewGame(deps({ lookup: async () => ambiguous }), 'Wingspan')).toEqual(ambiguous);
+    expect(await previewGame(deps({ lookup: () => Promise.resolve(ambiguous) }), 'Wingspan')).toEqual(ambiguous);
   });
 
   it('is never approved on a guess: with no picked details, the approval is refused and the suggestion waits', async () => {
     await seed(db.db, { suggestionRows: [pendingRow()] });
     const err = await refusal(
-      decideSuggestion(deps({ lookup: async () => ambiguous }), { id: 'sug-aaaaaa', decision: 'approve' }),
+      decideSuggestion(deps({ lookup: () => Promise.resolve(ambiguous) }), { id: 'sug-aaaaaa', decision: 'approve' }),
     );
     expect([err.status, err.message]).toEqual([409, expect.stringContaining('several games called Wingspan')]);
     expect(err.extensions).toMatchObject({ code: 'AMBIGUOUS' });
@@ -1016,7 +1043,9 @@ describe('a name several BoardGameGeek games share', () => {
   });
 
   it('is never added on a guess either', async () => {
-    const err = await refusal(addGame(deps({ lookup: async () => ambiguous }), { game: 'Wingspan', name: 'Jess' }));
+    const err = await refusal(
+      addGame(deps({ lookup: () => Promise.resolve(ambiguous) }), { game: 'Wingspan', name: 'Jess' }),
+    );
     expect(err.status).toBe(409);
     expect(await rows()).toEqual({ games: [], suggestions: [], info: [] });
   });
@@ -1133,23 +1162,23 @@ describe('BoardGameGeek token problems', () => {
   beforeEach(() => vi.mocked(reportError).mockClear());
 
   it('reports a missing or refused token by name, never its value, and still answers', async () => {
-    expect(await previewGame(deps({ lookup: async () => ({ outcome: 'no-token' }) }), 'Azul')).toEqual({
+    expect(await previewGame(deps({ lookup: () => Promise.resolve({ outcome: 'no-token' }) }), 'Azul')).toEqual({
       outcome: 'no-token',
     });
     expect(String(vi.mocked(reportError).mock.calls[0][1])).toMatch(/BGG_API_TOKEN is not set/);
-    await previewGame(deps({ lookup: async () => ({ outcome: 'refused', status: 401 }) }), 'Azul');
+    await previewGame(deps({ lookup: () => Promise.resolve({ outcome: 'refused', status: 401 }) }), 'Azul');
     expect(String(vi.mocked(reportError).mock.calls[1][1])).toMatch(/refused BGG_API_TOKEN \(HTTP 401\)/);
   });
 
   it('turns a throwing lookup into BGG not answering, logged, and a plain miss into nothing reported', async () => {
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const throwing = async (): Promise<LookupResult> => {
-      throw new Error('boom');
+    const throwing = (): Promise<LookupResult> => {
+      return Promise.reject(new Error('boom'));
     };
     expect(await previewGame(deps({ lookup: throwing }), 'Azul')).toMatchObject({ outcome: 'unavailable' });
     expect(errSpy).toHaveBeenCalledWith('suggestions: BoardGameGeek lookup failed', expect.any(Error));
     errSpy.mockRestore();
-    expect(await previewGame(deps({ lookup: async () => ({ outcome: 'no-match' }) }), 'Azul')).toEqual({
+    expect(await previewGame(deps({ lookup: () => Promise.resolve({ outcome: 'no-match' }) }), 'Azul')).toEqual({
       outcome: 'no-match',
     });
     expect(await previewGame(deps(), 'Azul')).toEqual({ outcome: 'unavailable' });
@@ -1170,7 +1199,7 @@ const PREVIEWED = {
   img: WINGSPAN.img,
 };
 const add = (details: unknown, over: Partial<SuggestionsDeps> = {}) =>
-  addGame(deps({ item: async () => null, ...over }), { game: 'Wingspan', name: 'Jess', details });
+  addGame(deps({ item: () => Promise.resolve(null), ...over }), { game: 'Wingspan', name: 'Jess', details });
 const refused = async (details: unknown) => {
   const err = await refusal(add(details));
   expect(await rows()).toMatchObject({ games: [], suggestions: [] });
@@ -1248,21 +1277,23 @@ describe('the details an add or an approval is sent with', () => {
   });
 
   it('asks BGG for a summary only for details that name an entry', async () => {
-    const item = vi.fn(async () => null);
+    const item = vi.fn(() => Promise.resolve(null));
     await add({ min: 1, max: 4, mins: 30, desc: '', kw: [] }, { item });
     expect(item).not.toHaveBeenCalled();
     expect((await rows()).info).toEqual([]);
   });
 
   it('cuts what BGG sends to the table, and keeps only the awards that are filled in', async () => {
-    const item = vi.fn(async () => ({
-      name: 'N'.repeat(250),
-      honours: [
-        { name: '  ', year: 2000, result: 'Winner' },
-        { name: 'Blank result', year: 2001, result: '  ' },
-        { name: 'A'.repeat(250), year: 2002, result: 'R'.repeat(60) },
-      ],
-    }));
+    const item = vi.fn(() =>
+      Promise.resolve({
+        name: 'N'.repeat(250),
+        honours: [
+          { name: '  ', year: 2000, result: 'Winner' },
+          { name: 'Blank result', year: 2001, result: '  ' },
+          { name: 'A'.repeat(250), year: 2002, result: 'R'.repeat(60) },
+        ],
+      }),
+    );
     await add(PREVIEWED, { item });
     const [info] = (await rows()).info;
     expect(info.name).toBe('N'.repeat(200));
@@ -1274,7 +1305,7 @@ describe('the details an add or an approval is sent with', () => {
     await db.db
       .insert(bggInfo)
       .values({ bggId: 266192, name: 'Old name', summary: 'Old.', honours: [], weight: 3.3, fetchedAt: 1 });
-    const item = async () => ({ name: 'Wingspan', summary: 'New.', honours: [] });
+    const item = () => Promise.resolve({ name: 'Wingspan', summary: 'New.', honours: [] });
     await add(PREVIEWED, { item });
     expect((await rows()).info).toEqual([
       {
@@ -1340,7 +1371,7 @@ describe('what an approval or add does when nothing was looked up', () => {
   });
 
   it('keeps what BGG found for an added game, and for one an owner-made suggestion became', async () => {
-    await addGame(deps({ lookup: async () => found(WINGSPAN) }), { game: 'Wingspan', name: 'Jess' });
+    await addGame(deps({ lookup: () => Promise.resolve(found(WINGSPAN)) }), { game: 'Wingspan', name: 'Jess' });
     expect((await rows()).info.map((i) => [i.bggId, i.name, i.summary])).toEqual([
       [266192, 'Wingspan', 'Attract birds.'],
     ]);
@@ -1351,7 +1382,7 @@ describe('what an approval or add does when nothing was looked up', () => {
 
   it('refuses a decided suggestion before looking anything up', async () => {
     await seed(db.db, { suggestionRows: [pendingRow({ status: 'denied' })] });
-    const lookup = vi.fn(async () => found(WINGSPAN));
+    const lookup = vi.fn(() => Promise.resolve(found(WINGSPAN)));
     const err = await refusal(decideSuggestion(deps({ lookup }), { id: 'sug-aaaaaa', decision: 'approve', game: 'x' }));
     expect([err.status, err.message]).toEqual([409, 'Wingspan was already denied']);
     expect(lookup).not.toHaveBeenCalled();
@@ -1374,13 +1405,13 @@ describe('what an approval or add does when nothing was looked up', () => {
       db.db.update(suggestions).set({ status: 'approved' }).where(eq(suggestions.id, 'sug-aaaaaa')),
     );
     const first = await refusal(
-      decideSuggestion(deps({ db: async () => decidedMeanwhile }), { id: 'sug-aaaaaa', decision: 'deny' }),
+      decideSuggestion(deps({ db: () => Promise.resolve(decidedMeanwhile) }), { id: 'sug-aaaaaa', decision: 'deny' }),
     );
     expect(first.message).toBe('Wingspan was already approved');
     await db.db.update(suggestions).set({ status: 'pending' }).where(eq(suggestions.id, 'sug-aaaaaa'));
     const deletedMeanwhile = racing(() => db.db.delete(suggestions).where(eq(suggestions.id, 'sug-aaaaaa')));
     const second = await refusal(
-      decideSuggestion(deps({ db: async () => deletedMeanwhile }), { id: 'sug-aaaaaa', decision: 'deny' }),
+      decideSuggestion(deps({ db: () => Promise.resolve(deletedMeanwhile) }), { id: 'sug-aaaaaa', decision: 'deny' }),
     );
     expect(second.message).toBe('Wingspan was already decided');
   });
@@ -1423,7 +1454,7 @@ describe('input that is not text', () => {
   });
 
   it("keeps the typed spelling when BGG's differs only by something not allowed in a name", async () => {
-    const spelling = async () => 'Azul\u0007';
+    const spelling = () => Promise.resolve('Azul\u0007');
     expect((await suggestGame(deps({ spelling }), { game: 'azul', name: 'Sam' })).game).toBe('azul');
   });
 });
@@ -1460,7 +1491,7 @@ describe('the clock and the ids when none is given', () => {
     const decided = await decideSuggestion(own, { id: 'sug-aaaaaa', decision: 'deny' });
     expect(decided.item?.decidedAt).toBe(123_456);
     await seed(db.db, { gameRows: [curated()] });
-    const lookupById = async () => found({ ...WINGSPAN, bggId: 5 });
+    const lookupById = () => Promise.resolve(found({ ...WINGSPAN, bggId: 5 }));
     await editGame(deps({ now: undefined, lookupById }), { id: 'seti', details: { bgg: '5' } });
     expect((await rows()).info.find((i) => i.bggId === 5)?.fetchedAt).toBe(123_456);
   });
@@ -1473,8 +1504,8 @@ describe('BoardGameGeek failures that report', () => {
     const boom = new Error('boom');
     await previewGame(
       deps({
-        lookup: async () => {
-          throw boom;
+        lookup: () => {
+          return Promise.reject(boom);
         },
       }),
       'Azul',
@@ -1482,8 +1513,8 @@ describe('BoardGameGeek failures that report', () => {
     expect(sentry.captureException).toHaveBeenCalledExactlyOnceWith(boom);
     errSpy.mockClear();
     sentry.captureException.mockClear();
-    await previewGame(deps({ lookup: async () => ({ outcome: 'unavailable' }) }), 'Azul');
-    await previewGame(deps({ lookup: async () => ({ outcome: 'no-match' }) }), 'Azul');
+    await previewGame(deps({ lookup: () => Promise.resolve({ outcome: 'unavailable' }) }), 'Azul');
+    await previewGame(deps({ lookup: () => Promise.resolve({ outcome: 'no-match' }) }), 'Azul');
     expect(sentry.captureException).not.toHaveBeenCalled();
     expect(errSpy).not.toHaveBeenCalled();
     errSpy.mockRestore();
@@ -1516,7 +1547,7 @@ describe('editGame, details and names', () => {
   });
 
   it('takes a null bgg as no entry to move to', async () => {
-    const lookupById = vi.fn(async () => found(CONTAINER));
+    const lookupById = vi.fn(() => Promise.resolve(found(CONTAINER)));
     await editGame(deps({ lookupById }), { id: 'seti', details: { bgg: null, min: 2 } });
     expect(lookupById).not.toHaveBeenCalled();
     expect(await stored()).toMatchObject({ minPlayers: 2, bggId: 418059 });
@@ -1529,7 +1560,7 @@ describe('editGame, details and names', () => {
     ['time', { mins: 45 }, { minutes: 45 }],
     ['text', { desc: 'Mine.' }, { description: 'Mine.' }],
   ])('keeps only the %s the owner changed when moving to an entry', async (_what, change, kept) => {
-    const lookupById = async () => found(CONTAINER);
+    const lookupById = () => Promise.resolve(found(CONTAINER));
     await editGame(deps({ lookupById }), { id: 'seti', details: { bgg: '453740', ...change } });
     const bggs = { minPlayers: 3, maxPlayers: 5, minutes: 90, description: 'Ports.' };
     expect(await stored()).toMatchObject({ ...bggs, ...kept });
@@ -1549,10 +1580,13 @@ describe('editGame, details and names', () => {
 
   it("renames a stored BGG row to the entry's own name, and falls back to the game's when it has none", async () => {
     await db.db.insert(bggInfo).values({ bggId: 453740, name: 'Old name', honours: [], fetchedAt: 1 });
-    await editGame(deps({ lookupById: async () => found(CONTAINER) }), { id: 'seti', details: { bgg: '453740' } });
+    await editGame(deps({ lookupById: () => Promise.resolve(found(CONTAINER)) }), {
+      id: 'seti',
+      details: { bgg: '453740' },
+    });
     expect((await rows()).info.map((i) => [i.bggId, i.name])).toEqual([[453740, 'Container']]);
     await db.db.delete(bggInfo).where(ne(bggInfo.bggId, 0));
-    await editGame(deps({ lookupById: async () => found({ ...CONTAINER, bggId: 7, name: '' }) }), {
+    await editGame(deps({ lookupById: () => Promise.resolve(found({ ...CONTAINER, bggId: 7, name: '' })) }), {
       id: 'seti',
       details: { bgg: '7' },
     });
@@ -1742,20 +1776,20 @@ describe('box art covers and picks, what is reported and what is refused', () =>
   const PICK = { imageId: 77, zoom: 0.5, x: 0.5, y: 0.5 };
   const art = () => ({
     deadline: () => new AbortController().signal,
-    locate: vi.fn(async () => new URL('https://cf.geekdo-images.com/l/pic77.jpg')),
-    download: vi.fn(async () => new Uint8Array([9])),
-    convert: vi.fn(async () => new Uint8Array([1])),
+    locate: vi.fn(() => Promise.resolve(new URL('https://cf.geekdo-images.com/l/pic77.jpg'))),
+    download: vi.fn(() => Promise.resolve(new Uint8Array([9]))),
+    convert: vi.fn(() => Promise.resolve(new Uint8Array([1]))),
     put: vi.fn(async () => {}),
   });
 
   it('answers unavailable with no covers service, and reports only what the owner can fix', async () => {
     expect(await boxArtCovers(deps(), 5)).toEqual({ outcome: 'unavailable', covers: [] });
     expect(reportError).not.toHaveBeenCalled();
-    expect(await boxArtCovers(deps({ covers: async () => ({ outcome: 'unavailable' }) }), 5)).toEqual({
+    expect(await boxArtCovers(deps({ covers: () => Promise.resolve({ outcome: 'unavailable' }) }), 5)).toEqual({
       outcome: 'unavailable',
       covers: [],
     });
-    expect(await boxArtCovers(deps({ covers: async () => ({ outcome: 'none' }) }), 5)).toEqual({
+    expect(await boxArtCovers(deps({ covers: () => Promise.resolve({ outcome: 'none' }) }), 5)).toEqual({
       outcome: 'none',
       covers: [],
     });
@@ -1768,8 +1802,8 @@ describe('box art covers and picks, what is reported and what is refused', () =>
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const answer = await boxArtCovers(
       deps({
-        covers: async () => {
-          throw cause;
+        covers: () => {
+          return Promise.reject(cause);
         },
       }),
       5,
@@ -1778,15 +1812,15 @@ describe('box art covers and picks, what is reported and what is refused', () =>
     expect(sentry.captureException).toHaveBeenCalledWith(cause);
     expect(log).toHaveBeenCalledWith('suggestions: BoardGameGeek covers failed', cause);
     sentry.captureException.mockClear();
-    await boxArtCovers(deps({ covers: async () => ({ outcome: 'refused', status: 401 }) }), 5);
-    await boxArtCovers(deps({ covers: async () => ({ outcome: 'no-token' }) }), 5);
+    await boxArtCovers(deps({ covers: () => Promise.resolve({ outcome: 'refused', status: 401 }) }), 5);
+    await boxArtCovers(deps({ covers: () => Promise.resolve({ outcome: 'no-token' }) }), 5);
     expect(sentry.captureException).not.toHaveBeenCalled();
     log.mockRestore();
   });
 
   it('refuses a pick where either the store or the covers service is missing, with a 503', async () => {
     await seed(db.db, { gameRows: [curated()] });
-    const covers = async () => ({ outcome: 'found' as const, covers: [] });
+    const covers = () => Promise.resolve({ outcome: 'found' as const, covers: [] });
     for (const over of [{ art: art() }, { covers }]) {
       const err = await refusal(editGame(deps(over), { id: 'seti', details: { art: PICK } }));
       expect(err.status).toBe(503);
@@ -1795,30 +1829,19 @@ describe('box art covers and picks, what is reported and what is refused', () =>
 
   it('names a renamed game in what it refuses of its cover, and passes on an error that is not the store’s', async () => {
     await seed(db.db, { gameRows: [curated()] });
-    const covers = async () => ({ outcome: 'none' as const });
+    const covers = () => Promise.resolve({ outcome: 'none' as const });
     const err = await refusal(
       editGame(deps({ art: art(), covers }), { id: 'seti', game: 'Renamed', details: { art: PICK } }),
     );
     expect(err.message).toBe("that cover is not one of Renamed's English editions on BoardGameGeek");
-    const found = async () => ({
-      outcome: 'found' as const,
-      covers: [
-        {
-          imageId: 77,
-          thumbnail: 'https://cf.geekdo-images.com/t/pic77.jpg',
-          image: 'https://cf.geekdo-images.com/o/pic77.jpg',
-          name: 'Skull',
-          main: true,
-        },
-      ],
-    });
     const broken = art();
-    broken.locate = vi.fn(async () => {
-      throw new TypeError('not the store');
+    broken.locate = vi.fn(() => {
+      return Promise.reject(new TypeError('not the store'));
     });
-    const thrown = await editGame(deps({ art: broken, covers: found }), { id: 'seti', details: { art: PICK } }).catch(
-      (e: unknown) => e,
-    );
+    const thrown = await editGame(deps({ art: broken, covers: oneCover }), {
+      id: 'seti',
+      details: { art: PICK },
+    }).catch((e: unknown) => e);
     expect(thrown).toBeInstanceOf(TypeError);
     expect(thrown).not.toBeInstanceOf(ApiError);
   });
@@ -1828,32 +1851,20 @@ describe('editGame, replacing the art it had', () => {
   const PICK = { imageId: 77, zoom: 0.5, x: 0.5, y: 0.5 };
   const WEBP = new Uint8Array([1, 2, 3]);
   const HASH = contentHash(WEBP);
-  const covers = async () => ({
-    outcome: 'found' as const,
-    covers: [
-      {
-        imageId: 77,
-        thumbnail: 'https://cf.geekdo-images.com/t/pic77.jpg',
-        image: 'https://cf.geekdo-images.com/o/pic77.jpg',
-        name: 'Skull',
-        main: true,
-      },
-    ],
-  });
   const art = () => ({
     deadline: () => new AbortController().signal,
-    locate: async () => new URL('https://cf.geekdo-images.com/l/pic77.jpg'),
-    download: async () => new Uint8Array([9]),
-    convert: async () => WEBP,
+    locate: () => Promise.resolve(new URL('https://cf.geekdo-images.com/l/pic77.jpg')),
+    download: () => Promise.resolve(new Uint8Array([9])),
+    convert: () => Promise.resolve(WEBP),
     put: async () => {},
   });
   const edit = (over: Partial<SuggestionsDeps>) =>
-    editGame(deps({ art: art(), covers, ...over }), { id: 'seti', details: { art: PICK } });
+    editGame(deps({ art: art(), covers: oneCover, ...over }), { id: 'seti', details: { art: PICK } });
 
   it('drops the file it replaces, but never the one it has just written again', async () => {
     const OLD = artPath('seti', 'aaaaaaaaaaaa');
     await seed(db.db, { gameRows: [curated({ artPath: OLD, artHash: 'aaaaaaaaaaaa' })] });
-    const files = { list: vi.fn(async () => []), del: vi.fn(async () => {}) };
+    const files = { list: vi.fn(() => Promise.resolve([])), del: vi.fn(async () => {}) };
     await edit({ files });
     expect(files.del).toHaveBeenCalledWith([OLD]);
     files.del.mockClear();
@@ -1869,9 +1880,9 @@ describe('editGame, replacing the art it had', () => {
     await seed(db.db, { gameRows: [curated({ artPath: OLD, artHash: 'aaaaaaaaaaaa' })] });
     const failure = new Error('store down');
     const files = {
-      list: vi.fn(async () => []),
-      del: vi.fn(async () => {
-        throw failure;
+      list: vi.fn(() => Promise.resolve([])),
+      del: vi.fn(() => {
+        return Promise.reject(failure);
       }),
     };
     await edit({ files });
@@ -1887,8 +1898,10 @@ describe('editGame, replacing the art it had', () => {
 
   it('takes the time as the owner set it when only the shortest changed beside a new entry', async () => {
     await seed(db.db, { gameRows: [curated({ dur: '40–160 min', minutes: 160 })] });
-    const lookupById = async () =>
-      found({ ...WINGSPAN, bggId: 453740, name: 'Container', min: 3, max: 5, mins: 90, desc: 'Ports.' });
+    const lookupById = () =>
+      Promise.resolve(
+        found({ ...WINGSPAN, bggId: 453740, name: 'Container', min: 3, max: 5, mins: 90, desc: 'Ports.' }),
+      );
     await editGame(deps({ lookupById }), { id: 'seti', details: { bgg: '453740', from: 30 } });
     const row = (await db.db.select().from(games).where(eq(games.id, 'seti')))[0];
     expect([row.minutes, row.dur]).toEqual([160, '30–160 min']);

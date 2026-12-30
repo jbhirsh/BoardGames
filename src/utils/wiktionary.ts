@@ -11,6 +11,7 @@
  */
 
 /** One part of speech's definitions, as plain text, for the checker to show. */
+import { trimEndOf } from '../../shared/trim';
 import { must } from '../../shared/must.ts';
 
 export interface Meaning {
@@ -93,7 +94,8 @@ function stripTags(html: string): string {
 /** Whether a definition, as text, makes the word playable. */
 function isPlayableDefinition(text: string, word: string): boolean {
   if (!text || NOT_A_WORD.test(text) || LETTER_CASE.test(text)) return false;
-  const target = ALTERNATIVE.exec(text)?.[1]?.replace(/[.,;:]+$/, '');
+  const found = ALTERNATIVE.exec(text)?.[1];
+  const target = found === undefined ? undefined : trimEndOf(found, /[.,;:]/);
   return !(target && target !== word && target.toLowerCase() === word);
 }
 

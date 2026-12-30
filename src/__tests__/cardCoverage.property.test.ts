@@ -24,7 +24,7 @@ describe('uncitedSentences', () => {
         const entries = uncitedSentences(books, cited);
         expect(entries.length).toBeLessThanOrEqual(books.flatMap((pages) => [...pages.values()].flat()).length);
         for (const e of entries) {
-          expect(books[e.book - 1]!.get(e.page)![e.n - 1]).toBe(e.text);
+          expect(books[e.book - 1].get(e.page)![e.n - 1]).toBe(e.text);
           const quotes = cited.filter((c) => c.book === e.book && c.page === e.page);
           expect(quotes.some((c) => c.quote.includes(e.text))).toBe(false);
         }

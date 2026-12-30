@@ -9,6 +9,7 @@ import {
   waitsForSave,
   type Online,
   type SaveState,
+  type SavedFiles,
 } from '../pdfjs/saved';
 import { SAVE_ON_OPEN_BELOW as WORKER_SAVES_BELOW, savesOnOpen } from '../utils/offline';
 import { SAVE_MESSAGE } from '../sw/shell';
@@ -17,12 +18,14 @@ const nav = (onLine: boolean, controller: unknown = {}): Online => ({ onLine, se
 /** A service worker's cache store holding `saved`, in its rulebooks cache. */
 const store = (...saved: string[]) =>
   ({
-    match: vi.fn(async (src: string, options?: MultiCacheQueryOptions) =>
-      options?.cacheName === 'gameroom-rulebooks' && saved.includes(src) ? new Response('%PDF') : undefined,
+    match: vi.fn((src: string, options?: MultiCacheQueryOptions) =>
+      Promise.resolve(
+        options?.cacheName === 'gameroom-rulebooks' && saved.includes(src) ? new Response('%PDF') : undefined,
+      ),
     ),
-  }) as unknown as CacheStorage;
+  }) as unknown as SavedFiles;
 /** Whether the network answers, as `reached` says it. */
-const answers = (reached: boolean) => vi.fn(async () => reached);
+const answers = (reached: boolean) => vi.fn(() => Promise.resolve(reached));
 /** A request the network never answers, but which stops when told to. */
 const hangs = () =>
   vi.fn(
@@ -68,8 +71,8 @@ describe('savedCopy', () => {
     expect(await savedCopy('/a.pdf', { onLine: true }, store('/a.pdf'))).toBe(false);
     expect(await savedCopy('/a.pdf', nav(true), undefined)).toBe(false);
     const broken = {
-      match: async () => {
-        throw new Error('blocked');
+      match: () => {
+        return Promise.reject(new Error('blocked'));
       },
     } as unknown as CacheStorage;
     expect(await savedCopy('/a.pdf', nav(true), broken)).toBe(false);
@@ -84,14 +87,14 @@ describe('savedCopy', () => {
 describe('head', () => {
   it("gives the network's answer, whatever it says", async () => {
     const answer = new Response(null, { status: 404 });
-    const probe = vi.fn(async () => answer) as unknown as typeof fetch;
+    const probe = vi.fn(() => Promise.resolve(answer)) as unknown as typeof fetch;
     expect(await head('/a.pdf', undefined, probe)).toBe(answer);
     expect(probe).toHaveBeenCalledWith('/a.pdf', expect.objectContaining({ method: 'HEAD' }));
   });
 
   it('gives null when there is no network', async () => {
-    const probe = vi.fn(async () => {
-      throw new TypeError('Failed to fetch');
+    const probe = vi.fn(() => {
+      return Promise.reject(new TypeError('Failed to fetch'));
     }) as unknown as typeof fetch;
     expect(await head('/a.pdf', undefined, probe)).toBeNull();
   });

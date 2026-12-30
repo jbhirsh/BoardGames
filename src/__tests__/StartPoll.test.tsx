@@ -72,7 +72,7 @@ describe('Start a poll', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Poll' }));
     const sheet = screen.getByRole('dialog', { name: 'Start a poll' });
     const first = within(sheet).getAllByRole('checkbox')[0];
-    const dropped = SHELF.find((g) => first.closest('label')!.textContent!.startsWith(g.name))!;
+    const dropped = SHELF.find((g) => first.closest('label')!.textContent.startsWith(g.name))!;
     fireEvent.click(first);
     fireEvent.change(within(sheet).getByLabelText('Name'), { target: { value: 'Friday' } });
     expect(

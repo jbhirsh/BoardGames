@@ -102,7 +102,7 @@ export function step(game: LiveGame, player: number, piece: LivePiece, by: 1 | -
 /** The game with `award` given to the player, or dropped where they hold it. */
 export function toggle(game: LiveGame, player: number, award: LiveAward): LiveGame {
   const held = { ...game.held };
-  if (held[award.id] === player) delete held[award.id];
+  if (held[award.id] === player) Reflect.deleteProperty(held, award.id);
   else held[award.id] = player;
   return { ...game, held };
 }

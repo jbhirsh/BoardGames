@@ -18,9 +18,9 @@ vi.mock('../../api/_lib/awardSearch.js', async (importActual) => ({
   ...(await importActual<typeof import('../../api/_lib/awardSearch.js')>()),
   realAwardSearch: vi.fn((client: unknown) => {
     wired.clients.push(client);
-    return async (...args: unknown[]) => {
+    return (...args: unknown[]) => {
       wired.searches.push(args);
-      return { awards: ['found'] };
+      return Promise.resolve({ awards: ['found'] });
     };
   }),
 }));
@@ -38,9 +38,8 @@ vi.mock('../../api/_resolvers/index.js', async (importActual) => ({
 import '../../api/_api';
 import { phase } from '../../api/_lib/timing.js';
 import { createApi } from '../../api/_resolvers/index.js';
-import type { ApiDeps } from '../../api/_resolvers/context';
 
-const getDeps = vi.mocked(createApi).mock.calls[0]![0] as () => ApiDeps;
+const getDeps = vi.mocked(createApi).mock.calls[0][0];
 
 afterEach(() => vi.unstubAllEnvs());
 

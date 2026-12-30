@@ -20,7 +20,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const respond = (status: number, body = '') => Promise.resolve({ status, text: async () => body });
+const respond = (status: number, body = '') => Promise.resolve({ status, text: () => Promise.resolve(body) });
 
 // The named entities, as the descriptions use them, each with the character it stands for.
 const EXPECTED_NAMED: Record<string, string> = {
@@ -364,7 +364,9 @@ describe('fetchBggItem, field by field', () => {
     expect(got?.summary?.startsWith('Birds & eggs. Sentence number 0 is here.')).toBe(true);
     expect(got?.summary?.endsWith('.')).toBe(true);
     for (const short_description of ['', '   ', '<br>', 5, null, ['x'], {}])
-      expect(await fetchBggItem(1, item({ short_description })), String(short_description)).toEqual({ honours: [] });
+      expect(await fetchBggItem(1, item({ short_description })), JSON.stringify(short_description)).toEqual({
+        honours: [],
+      });
   });
 
   it('reads the honours that are named, decoded, and no others', async () => {
@@ -410,7 +412,7 @@ describe('fetchBggItem, field by field', () => {
   it("gives BGG's own name, trimmed and decoded, only when it has one", async () => {
     expect(await fetchBggItem(1, item({ name: '  Wing&amp;amp;span ' }))).toEqual({ name: 'Wing&span', honours: [] });
     for (const name of ['', '   ', 5, null, [], {}])
-      expect(await fetchBggItem(1, item({ name })), String(name)).toEqual({ honours: [] });
+      expect(await fetchBggItem(1, item({ name })), JSON.stringify(name)).toEqual({ honours: [] });
   });
 });
 
@@ -458,17 +460,19 @@ describe('fetchBggWeight, field by field', () => {
 
   it('answers undefined when the request throws or the body is not JSON', async () => {
     expect(
-      await fetchBggWeight(13, async () => {
-        throw new Error('down');
+      await fetchBggWeight(13, () => {
+        return Promise.reject(new Error('down'));
       }),
     ).toBeUndefined();
     expect(
-      await fetchBggWeight(13, async () => ({
-        status: 200,
-        text: async () => {
-          throw new Error('cut');
-        },
-      })),
+      await fetchBggWeight(13, () =>
+        Promise.resolve({
+          status: 200,
+          text: () => {
+            return Promise.reject(new Error('cut'));
+          },
+        }),
+      ),
     ).toBeUndefined();
     expect(await fetchBggWeight(13, async () => respond(200, '{'))).toBeUndefined();
   });
@@ -534,17 +538,19 @@ describe('bggSpelling', () => {
     for (const status of [202, 204, 401, 429, 500])
       expect(await bggSpelling('azul', 't', async () => respond(status, search('Azul')))).toBeNull();
     expect(
-      await bggSpelling('azul', 't', async () => {
-        throw new Error('down');
+      await bggSpelling('azul', 't', () => {
+        return Promise.reject(new Error('down'));
       }),
     ).toBeNull();
     expect(
-      await bggSpelling('azul', 't', async () => ({
-        status: 200,
-        text: async () => {
-          throw new Error('cut');
-        },
-      })),
+      await bggSpelling('azul', 't', () =>
+        Promise.resolve({
+          status: 200,
+          text: () => {
+            return Promise.reject(new Error('cut'));
+          },
+        }),
+      ),
     ).toBeNull();
   });
 });

@@ -9,9 +9,9 @@ const bodies = vi.hoisted(() => [] as string[]);
 vi.mock('@sentry/react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@sentry/react')>();
   const transport: BrowserOptions['transport'] = (options) =>
-    actual.createTransport(options, async ({ body }) => {
+    actual.createTransport(options, ({ body }) => {
       bodies.push(typeof body === 'string' ? body : new TextDecoder().decode(body));
-      return { statusCode: 200 };
+      return Promise.resolve({ statusCode: 200 });
     });
   return { ...actual, init: (options: BrowserOptions) => actual.init({ ...options, transport }) };
 });

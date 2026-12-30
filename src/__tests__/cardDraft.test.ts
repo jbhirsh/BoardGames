@@ -98,7 +98,7 @@ const calc = (over: Record<string, unknown>) => ({ ...CALC, ...over });
 const withSource = <T extends { sources: { book: number; page: number; quote: string }[] }>(
   line: T,
   over: Partial<{ book: number; page: number; quote: string }>,
-): T => ({ ...line, sources: [{ ...line.sources[0]!, ...over }] });
+): T => ({ ...line, sources: [{ ...line.sources[0], ...over }] });
 
 const reply = (body: unknown, over: Partial<DraftReply> = {}): DraftReply => ({
   text: JSON.stringify(body),
@@ -183,7 +183,7 @@ describe('checkSources, a line citing several quotes', () => {
 
 describe('a drafted line with several quotes', () => {
   it('keeps the line with the quotes that stand and drops the one that is not on its page', () => {
-    const line = { ...SETUP.lines[0]!, sources: [at(1, Q_SETUP), at(2, Q_SETUP), at(1, Q_FIRST)] };
+    const line = { ...SETUP.lines[0], sources: [at(1, Q_SETUP), at(2, Q_SETUP), at(1, Q_FIRST)] };
     const out = verify({ setup: { ...SETUP, lines: [line] } }, ['setup']);
     expect(out.cards.setup).toMatchObject({ lines: [{ sources: [at(1, Q_SETUP), at(1, Q_FIRST)] }] });
   });
@@ -318,11 +318,13 @@ describe('the prompt and the request', () => {
     expect(line.required).toContain('starts');
   });
   it('asks Sonnet 5.6 at its default effort and answers its text, why it stopped and a refusal', async () => {
-    const create = vi.fn(async () => ({
-      content: [{ type: 'text', text: '{"scoring":' }, { type: 'thinking' }, { type: 'text', text: '1}' }],
-      stop_reason: 'refusal',
-      stop_details: { category: 'cyber' },
-    }));
+    const create = vi.fn(() =>
+      Promise.resolve({
+        content: [{ type: 'text', text: '{"scoring":' }, { type: 'thinking' }, { type: 'text', text: '1}' }],
+        stop_reason: 'refusal',
+        stop_details: { category: 'cyber' },
+      }),
+    );
     const got = await requestCards({ messages: { create } } as unknown as Anthropic, SRC, ['scoring'], {
       timeoutMs: 1234.9,
     });
@@ -355,7 +357,7 @@ describe('the prompt and the request', () => {
     expect(got.stop).toBe('no_tool_call');
     await requestCards(client, SRC, ['scoring', 'setup'], { timeoutMs: 1000 });
     const bodies = (create.mock.calls as unknown[][]).map((c) => c[0] as { tool_choice: unknown });
-    expect(bodies[0]!.tool_choice).toEqual({ type: 'auto', disable_parallel_tool_use: true });
+    expect(bodies[0].tool_choice).toEqual({ type: 'auto', disable_parallel_tool_use: true });
     expect(bodies.at(-1)!.tool_choice).toEqual({ type: 'auto', disable_parallel_tool_use: false });
   });
   it('sends a reply that called its tool once, never again', async () => {
@@ -391,9 +393,9 @@ describe('the prompt and the request', () => {
     /** Claude answering with `replies` in turn, and what each request said to it. */
     const talk = async (...replies: object[]) => {
       const sent: Anthropic.MessageParam[][] = [];
-      const create = vi.fn(async (body: { messages: Anthropic.MessageParam[] }) => {
+      const create = vi.fn((body: { messages: Anthropic.MessageParam[] }) => {
         sent.push([...body.messages]);
-        return replies[sent.length - 1];
+        return Promise.resolve(replies[sent.length - 1]);
       });
       const got = await requestCards({ messages: { create } } as unknown as Anthropic, SRC, ['scoring'], {
         timeoutMs: 1000,
@@ -402,7 +404,7 @@ describe('the prompt and the request', () => {
       return { got, sent };
     };
     const resultOf = (messages: Anthropic.MessageParam[]) =>
-      (messages.at(-1)!.content as Anthropic.ToolResultBlockParam[])[0]!;
+      (messages.at(-1)!.content as Anthropic.ToolResultBlockParam[])[0];
 
     it('says what is wrong with each long line, then takes the saved part', async () => {
       const asked = check('c1', { lines: [LONG, 'Take a card.'] });
@@ -410,8 +412,8 @@ describe('the prompt and the request', () => {
       expect(got).toMatchObject({ text: '{"scoring":{"rules":[]}}', stop: 'end_turn' });
       expect(sent).toHaveLength(2);
       // Claude's own turn goes back as it came, its thinking too.
-      expect(sent[1]!.slice(0, 2)).toEqual([sent[0]![0], { role: 'assistant', content: asked.content }]);
-      expect(resultOf(sent[1]!)).toEqual({
+      expect(sent[1].slice(0, 2)).toEqual([sent[0][0], { role: 'assistant', content: asked.content }]);
+      expect(resultOf(sent[1])).toEqual({
         type: 'tool_result',
         tool_use_id: 'c1',
         content: `- "${LONG}": 22 words, over 20: cut words first, then split it or use a list\n\nYou can check once more, or save the part.`,
@@ -421,7 +423,7 @@ describe('the prompt and the request', () => {
       const short = check('c2', { lines: ['Take a card.'] });
       const { got, sent } = await talk(check('c1', { lines: [LONG] }), short, save);
       expect(got.stop).toBe('end_turn');
-      expect(resultOf(sent[2]!).content).toBe(
+      expect(resultOf(sent[2]).content).toBe(
         'Every sentence is inside the limits.\n\nThat was the last check: save the part now.',
       );
     });
@@ -439,8 +441,8 @@ describe('the prompt and the request', () => {
     });
     it('says how to call it when it was given no lines, and reads every line it was given', async () => {
       const { sent } = await talk(check('c1', {}), check('c2', { lines: Array(200).fill(LONG) }), save);
-      expect(resultOf(sent[1]!).content).toMatch(/^Give the lines as a list of texts\./);
-      expect((resultOf(sent[2]!).content as string).match(/over 20/g)).toHaveLength(200);
+      expect(resultOf(sent[1]).content).toMatch(/^Give the lines as a list of texts\./);
+      expect((resultOf(sent[2]).content as string).match(/over 20/g)).toHaveLength(200);
     });
     it('gives a request after a check only the time left', async () => {
       const now = vi.spyOn(Date, 'now');
@@ -548,7 +550,7 @@ describe('verifyCards: a part longer than its limit', () => {
     Array.from({ length: n }, (_, i) => ({ ...line, text: `${line.text.replace(/\.$/, '')} (${word(i)}).` }));
 
   it('keeps the first 80 setup lines and lists the rest as dropped, never losing the card', () => {
-    const lines = numbered({ ...SETUP.lines[0]!, text: 'Each player takes a board.' }, 82);
+    const lines = numbered({ ...SETUP.lines[0], text: 'Each player takes a board.' }, 82);
     const { cards, unsourced, missing } = verify({ setup: { counts: [2, 3, 4], lines } }, ['setup']);
     expect(missing).toEqual([]);
     expect(cards.setup?.lines).toHaveLength(80);
@@ -560,10 +562,7 @@ describe('verifyCards: a part longer than its limit', () => {
   });
 
   it('keeps the first 40 scoring rules, the end rule among them, and lists the rest as dropped', () => {
-    const rules = [
-      ...numbered(SCORING.rules[0]!, 41),
-      { ...SCORING.rules[1]!, text: 'The game ends at **30** points.' },
-    ];
+    const rules = [...numbered(SCORING.rules[0], 41), { ...SCORING.rules[1], text: 'The game ends at **30** points.' }];
     const { cards, unsourced } = verify({ scoring: { rules } }, ['scoring']);
     expect(cards.scoring?.rules).toHaveLength(40);
     expect(cards.scoring?.rules.at(-1)?.text).toBe('Score **1** point for every **3** coins (an).');
@@ -574,8 +573,8 @@ describe('verifyCards: a part longer than its limit', () => {
   });
 
   it('counts a dropped line against no limit: one that fails its check leaves room for the next', () => {
-    const bad = withSource(SCORING.rules[0]!, { quote: 'Not on the page at all, here.' });
-    const rules = [bad, ...numbered(SCORING.rules[0]!, 40)];
+    const bad = withSource(SCORING.rules[0], { quote: 'Not on the page at all, here.' });
+    const rules = [bad, ...numbered(SCORING.rules[0], 40)];
     const { cards, unsourced } = verify({ scoring: { rules } }, ['scoring']);
     expect(cards.scoring?.rules).toHaveLength(40);
     expect(unsourced).toHaveLength(1);
@@ -583,8 +582,8 @@ describe('verifyCards: a part longer than its limit', () => {
   });
 
   it('keeps the first 80 How to play lines in section order and lists the rest as dropped', () => {
-    const forget = numbered({ ...HOWTO.lines[0]!, section: 'forget', text: 'Play passes to the left.' }, 80);
-    const goal = { ...HOWTO.lines[1]!, counts: null };
+    const forget = numbered({ ...HOWTO.lines[0], section: 'forget', text: 'Play passes to the left.' }, 80);
+    const goal = { ...HOWTO.lines[1], counts: null };
     const { cards, unsourced, missing } = verify({ howto: { lines: [...forget, goal] } }, ['howto']);
     expect(missing).toEqual([]);
     expect(cards.howto?.lines).toHaveLength(80);
@@ -658,7 +657,7 @@ describe('verifyCards: the setup card', () => {
     expect((cards.setup as { lines: unknown[] }).lines).toHaveLength(1);
   });
   it('has no card when no line survives or no count is given', () => {
-    const none = { ...SETUP, lines: [withSource(SETUP.lines[0]!, { page: 2 })] };
+    const none = { ...SETUP, lines: [withSource(SETUP.lines[0], { page: 2 })] };
     expect(verify({ setup: none }, ['setup'])).toMatchObject({ cards: {}, missing: ['setup'] });
     const noPlayers = { ...SRC, players: null };
     const bad = verify({ setup: { ...SETUP, counts: [0, 99] } }, ['setup'], noPlayers);
@@ -734,7 +733,7 @@ describe('verifyCards: the scoring rules', () => {
   });
   it('drops a rule with a quote that fails or markup that is not closed', () => {
     const rules = [
-      withSource(SCORING.rules[0]!, { quote: 'You score 2 points for every 3 coins you keep' }),
+      withSource(SCORING.rules[0], { quote: 'You score 2 points for every 3 coins you keep' }),
       { ...SCORING.rules[0], text: 'Score **1 point.' },
       SCORING.rules[1],
     ];
@@ -904,10 +903,10 @@ describe('verifyCards: the kinds asked for', () => {
   });
   it('quotes the second rulebook by its own number', () => {
     const src = { ...SRC, rulebooks: ['[Page 1]\nFirst book words here ok.', BOOK] };
-    const rules = [withSource(SCORING.rules[0]!, { book: 2 }), withSource(SCORING.rules[1]!, { book: 1 })];
+    const rules = [withSource(SCORING.rules[0], { book: 2 }), withSource(SCORING.rules[1], { book: 1 })];
     const out = verify({ scoring: { rules } }, ['scoring'], src);
     expect(
-      (out.cards.scoring as { rules: { sources: { quote: string }[] }[] }).rules.map((r) => r.sources[0]!.quote),
+      (out.cards.scoring as { rules: { sources: { quote: string }[] }[] }).rules.map((r) => r.sources[0].quote),
     ).toEqual([Q_COINS]);
     expect(out.unsourced[0].reason).toBe('rulebook 1 has no page 2');
   });
@@ -917,7 +916,7 @@ describe('verifyCards: the How to play lines', () => {
   const run = (lines: Record<string, unknown>[], kinds: DraftKind[] = ['howto']) =>
     verify({ howto: { lines }, ...(kinds.includes('setup') ? { setup: SETUP } : {}) }, kinds);
   const line = (over: Record<string, unknown>) => ({ ...HOWTO.lines[0], ...over });
-  const quoted = (quote: string) => withSource(HOWTO.lines[0]!, { quote });
+  const quoted = (quote: string) => withSource(HOWTO.lines[0], { quote });
 
   it('stores the lines in the order of the sections, each numbered in that order', () => {
     const out = run(HOWTO.lines);
@@ -962,12 +961,12 @@ describe('verifyCards: the How to play lines', () => {
     ]);
     expect((out.cards.howto as { lines: unknown[] }).lines).toHaveLength(1);
     expect(out.unsourced.map((u) => u.kind)).toEqual(['howto', 'howto', 'howto']);
-    expect(out.unsourced[1]!.reason).toBe('its bold or blue markup is not closed');
+    expect(out.unsourced[1].reason).toBe('its bold or blue markup is not closed');
   });
   it('sorts a line’s counts, drops repeats, and keeps only 1 up to the most a card allows', () => {
     const max = CARD_BOUNDS.countsMax;
     const out = run([line({ counts: [max, 3, 0, 3, max + 1, 1, 2] })]);
-    expect((out.cards.howto as { lines: { counts: number[] }[] }).lines[0]!.counts).toEqual([1, 2, 3, max]);
+    expect((out.cards.howto as { lines: { counts: number[] }[] }).lines[0].counts).toEqual([1, 2, 3, max]);
   });
   it('keeps the level a line is for', () => {
     const out = run([line({ level: 'experienced' }), line({ level: 'new' })]);
@@ -1078,7 +1077,7 @@ describe('a source that crosses a page break, read both ways', () => {
   it('keeps the words it was given where the answer names no first or last sentence', () => {
     const quote = 'Each player takes a board and 5 tiles.';
     for (const range of [{ first: 1 }, { last: 1 }]) {
-      const line = { ...SETUP.lines[0]!, sources: [{ ...at(1, quote), ...range }] };
+      const line = { ...SETUP.lines[0], sources: [{ ...at(1, quote), ...range }] };
       const drafted = verify({ setup: { ...SETUP, lines: [line] } }, ['setup']);
       expect(drafted.cards.setup?.lines[0]?.sources).toStrictEqual([{ book: 1, page: 1, quote }]);
     }
@@ -1141,7 +1140,7 @@ describe('repeatedCitations', () => {
 });
 
 describe('cardsFrom', () => {
-  const ask = (answer: DraftReply) => vi.fn<AskCards>(async () => answer);
+  const ask = (answer: DraftReply) => vi.fn<AskCards>(() => Promise.resolve(answer));
 
   it('answers the checked cards for the kinds it asked for', async () => {
     const model = ask(reply(ALL));
@@ -1153,7 +1152,7 @@ describe('cardsFrom', () => {
   describe('with a review', () => {
     // Each part is asked once for its draft, then once more with that draft; the answer is the part's own.
     const BODIES: Record<string, unknown> = { setup: SETUP, scoring: SCORING, calculator: CALC, howto: HOWTO };
-    const reviewing = () => vi.fn<AskCards>(async (_src, kinds) => reply({ [kinds[0]!]: BODIES[kinds[0]!] }));
+    const reviewing = () => vi.fn<AskCards>((_src, kinds) => Promise.resolve(reply({ [kinds[0]]: BODIES[kinds[0]] })));
     const KINDS: DraftKind[] = ['setup', 'scoring', 'calculator', 'howto'];
 
     it('asks every first draft before any review, then each part with its own draft', async () => {
@@ -1195,8 +1194,8 @@ describe('cardsFrom', () => {
         lines: [{ ...SETUP.lines[0], text: long }, SETUP.lines[1]],
         starter: [{ ...SETUP.lines[0], text: fact }],
       };
-      const model = vi.fn<AskCards>(async (_src, kinds) =>
-        reply({ [kinds[0]!]: kinds[0] === 'setup' ? setup : BODIES[kinds[0]!] }),
+      const model = vi.fn<AskCards>((_src, kinds) =>
+        Promise.resolve(reply({ [kinds[0]]: kinds[0] === 'setup' ? setup : BODIES[kinds[0]] })),
       );
       await cardsFrom(model, SRC, KINDS, { now: () => 1000, review: true });
       const shown = Object.fromEntries(model.mock.calls.filter((c) => c[3]).map((c) => [c[1][0], c[4] ?? '']));
@@ -1215,7 +1214,7 @@ describe('cardsFrom', () => {
         rulebooks: ['[Page 1]\nThe youngest player goes first, then play passes left.'],
       };
       await cardsFrom(model, only, ['howto'], { now: () => 1000, review: true });
-      expect(model.mock.calls[1]![4]).toBeUndefined();
+      expect(model.mock.calls[1][4]).toBeUndefined();
     });
     const bigGame = (chars: number): WriteUpSource => ({
       ...SRC,
@@ -1238,9 +1237,9 @@ describe('cardsFrom', () => {
     };
     it('trims the list to fill the review prompt up to the cap, and gives a game of huge rulebooks none', async () => {
       const ask1 = async (src: WriteUpSource) => {
-        const model = vi.fn<AskCards>(async () => reply(howtoCited));
+        const model = vi.fn<AskCards>(() => Promise.resolve(reply(howtoCited)));
         await cardsFrom(model, src, ['howto'], { now: () => 1000, review: true });
-        return model.mock.calls[1]![4];
+        return model.mock.calls[1][4];
       };
       const src = bigGame(150_000);
       const trimmed = await ask1(src);
@@ -1252,7 +1251,7 @@ describe('cardsFrom', () => {
       expect(await ask1(bigGame(200_000))).toBeUndefined();
     });
     it('asks no review when a first draft is refused', async () => {
-      const model = vi.fn<AskCards>(async () => reply({}, { stop: 'refusal', refusal: 'cyber' }));
+      const model = vi.fn<AskCards>(() => Promise.resolve(reply({}, { stop: 'refusal', refusal: 'cyber' })));
       await expect(cardsFrom(model, SRC, KINDS, { now: () => 1000, review: true })).rejects.toBeInstanceOf(
         DraftRefused,
       );
@@ -1274,7 +1273,7 @@ describe('cardsFrom', () => {
             thrown = true;
             throw new Error('boom');
           }
-          return Reflect.get(target, key, receiver);
+          return Reflect.get(target, key, receiver) as unknown;
         },
       });
       const out = await cardsFrom(model, { ...SRC, rulebooks }, KINDS, { now: () => 1000, review: true });
@@ -1309,16 +1308,16 @@ describe('cardsFrom', () => {
     });
     it('shows how to play the other parts as their reviews left them, after those reviews finished', async () => {
       const done: string[] = [];
-      const model = vi.fn<AskCards>(async (_src, kinds, _ms, draft) => {
-        const kind = kinds[0]!;
-        if (draft === undefined) return reply({ [kind]: BODIES[kind] });
+      const model = vi.fn<AskCards>((_src, kinds, _ms, draft) => {
+        const kind = kinds[0];
+        if (draft === undefined) return Promise.resolve(reply({ [kind]: BODIES[kind] }));
         if (kind === 'howto') expect(done).toEqual(expect.arrayContaining(['setup', 'scoring', 'calculator']));
         done.push(kind);
         const body =
           kind === 'scoring'
-            ? { rules: [{ ...SCORING.rules[0]!, text: 'Score **2** points for every **3** coins.' }] }
+            ? { rules: [{ ...SCORING.rules[0], text: 'Score **2** points for every **3** coins.' }] }
             : BODIES[kind];
-        return reply({ [kind]: body });
+        return Promise.resolve(reply({ [kind]: body }));
       });
       await cardsFrom(model, SRC, KINDS, { now: () => 1000, review: true });
       const howto = model.mock.calls.find((c) => c[1][0] === 'howto' && c[3] !== undefined)![4]!;
@@ -1328,12 +1327,12 @@ describe('cardsFrom', () => {
     it('tells the review of a later part the lines that repeat an earlier part, found by the code', async () => {
       const src1 = (n: number) => [{ book: 1, page: 1, first: n, last: n }];
       const bodies: Record<string, unknown> = {
-        setup: { ...SETUP, lines: [{ ...SETUP.lines[0]!, sources: src1(1) }] },
-        scoring: { rules: [{ ...SCORING.rules[0]!, sources: src1(1) }] },
+        setup: { ...SETUP, lines: [{ ...SETUP.lines[0], sources: src1(1) }] },
+        scoring: { rules: [{ ...SCORING.rules[0], sources: src1(1) }] },
         calculator: CALC,
-        howto: { lines: [{ ...HOWTO.lines[0]!, sources: src1(1) }] },
+        howto: { lines: [{ ...HOWTO.lines[0], sources: src1(1) }] },
       };
-      const model = vi.fn<AskCards>(async (_src, kinds) => reply({ [kinds[0]!]: bodies[kinds[0]!] }));
+      const model = vi.fn<AskCards>((_src, kinds) => Promise.resolve(reply({ [kinds[0]]: bodies[kinds[0]] })));
       await cardsFrom(model, SRC, KINDS, { now: () => 1000, review: true });
       const asked = Object.fromEntries(model.mock.calls.filter((c) => c[3]).map((c) => [c[1][0], c[4] ?? '']));
       expect(asked.setup).not.toContain('<repeated-citations>');
@@ -1342,9 +1341,9 @@ describe('cardsFrom', () => {
       expect(asked.howto).toContain('this SCORING line cites too');
     });
     it('keeps the first draft when its review fails', async () => {
-      const model = vi.fn<AskCards>(async (_s, kinds, _ms, draft) => {
-        if (draft !== undefined) throw new Error('boom');
-        return reply({ [kinds[0]!]: BODIES[kinds[0]!] });
+      const model = vi.fn<AskCards>((_s, kinds, _ms, draft) => {
+        if (draft !== undefined) return Promise.reject(new Error('boom'));
+        return Promise.resolve(reply({ [kinds[0]]: BODIES[kinds[0]] }));
       });
       const out = await cardsFrom(model, SRC, ['setup'], { now: () => 1000, review: true });
       expect(Object.keys(out.cards)).toEqual(['setup']);
@@ -1361,8 +1360,8 @@ describe('cardsFrom', () => {
   it('is refused for a spent cap, naming what Sentry is told', async () => {
     const err = await refusal(
       cardsFrom(
-        async () => {
-          throw Object.assign(new Error('spent'), { status: 400, type: 'billing_error' });
+        () => {
+          return Promise.reject(Object.assign(new Error('spent'), { status: 400, type: 'billing_error' }));
         },
         SRC,
         ['setup'],
@@ -1374,8 +1373,8 @@ describe('cardsFrom', () => {
   it('is refused for a timeout', async () => {
     const err = await refusal(
       cardsFrom(
-        async () => {
-          throw Object.assign(new Error('slow'), { name: 'APIConnectionTimeoutError' });
+        () => {
+          return Promise.reject(Object.assign(new Error('slow'), { name: 'APIConnectionTimeoutError' }));
         },
         SRC,
         ['setup'],
@@ -1413,9 +1412,9 @@ describe('cardsFrom', () => {
   it('gives the retry only what is left of the one budget', async () => {
     let clock = 1000;
     const model = ask(reply(ALL));
-    model.mockImplementationOnce(async () => {
+    model.mockImplementationOnce(() => {
       clock += 7000;
-      throw Object.assign(new Error('overloaded'), { status: 529 });
+      return Promise.reject(Object.assign(new Error('overloaded'), { status: 529 }));
     });
     await cardsFrom(model, SRC, ['setup'], { now: () => clock, budgetMs: 20_000 });
     expect(model.mock.calls.map((c) => c[2])).toEqual([20_000, 13_000]);
@@ -1423,9 +1422,9 @@ describe('cardsFrom', () => {
   it('shares one budget across the requests, a slow one leaving the next what is left', async () => {
     let clock = 1000;
     const model = ask(reply(ALL));
-    model.mockImplementationOnce(async () => {
+    model.mockImplementationOnce(() => {
       clock += 15_000;
-      return reply(ALL);
+      return Promise.resolve(reply(ALL));
     });
     await cardsFrom(model, SRC, ['setup', 'scoring'], { now: () => clock, budgetMs: 20_000 });
     expect(model.mock.calls.map((c) => c[2])).toEqual([20_000, 5000]);
@@ -1433,13 +1432,13 @@ describe('cardsFrom', () => {
   it('keeps a first draft whose review finds no time left', async () => {
     let clock = 1000;
     const timeout = Object.assign(new Error('t'), { name: 'APIConnectionTimeoutError' });
-    const model = vi.fn<AskCards>(async (_s, _k, ms, draft) => {
+    const model = vi.fn<AskCards>((_s, _k, ms, draft) => {
       if (draft === undefined) {
         clock += 20_000;
-        return reply(ALL);
+        return Promise.resolve(reply(ALL));
       }
       expect(ms).toBe(0);
-      throw timeout;
+      return Promise.reject(timeout);
     });
     const out = await cardsFrom(model, SRC, ['setup'], { now: () => clock, budgetMs: 20_000, review: true });
     expect(model.mock.calls.map((c) => c[2])).toEqual([20_000, 0]);
@@ -1495,26 +1494,24 @@ describe('verifyCards: How to play phases and lists', () => {
     const listed = (text: string, n: number) => `${text}\n1. Take it.\n\n 2. ${'a'.repeat(n - text.length - 16)}`;
     const step = (n: number) => ({ setup: { ...SETUP, lines: [{ ...SETUP.lines[0], text: listed('Set up:', n) }] } });
     const rule = (n: number) => ({ scoring: { rules: [{ ...SCORING.rules[0], text: listed('Score:', n) }] } });
-    expect(verify(step(400), ['setup']).cards.setup!.lines[0]!.text).toEqual([
+    expect(verify(step(400), ['setup']).cards.setup!.lines[0].text).toEqual([
       `Set up:\n1. Take it.\n2. ${'a'.repeat(377)}`,
     ]);
-    expect(verify(rule(400), ['scoring']).cards.scoring!.rules[0]!.text).toMatch(/^Score:\n1\. Take it\.\n2\. a{378}$/);
+    expect(verify(rule(400), ['scoring']).cards.scoring!.rules[0].text).toMatch(/^Score:\n1\. Take it\.\n2\. a{378}$/);
     for (const [answer, kind] of [
       [step(401), 'setup'],
       [rule(401), 'scoring'],
     ] as const) {
-      expect(verify(answer, [kind]).unsourced[0]!.reason).toBe('the line is longer than 400 characters');
+      expect(verify(answer, [kind]).unsourced[0].reason).toBe('the line is longer than 400 characters');
     }
     // Only the number that opens a step is no figure of the rule.
-    const figure = { ...SCORING.rules[0], text: `${SCORING.rules[0]!.text}\n1. Take 4 more.` };
-    expect(verify({ scoring: { rules: [figure] } }, ['scoring']).unsourced[0]!.reason).toBe(
-      'its 4 is not in its quote',
-    );
+    const figure = { ...SCORING.rules[0], text: `${SCORING.rules[0].text}\n1. Take 4 more.` };
+    expect(verify({ scoring: { rules: [figure] } }, ['scoring']).unsourced[0].reason).toBe('its 4 is not in its quote');
   });
 
   it('drops a setup step whose bold is not closed', () => {
     const step = { ...SETUP.lines[0], text: '**Boards. Give each player a board.' };
-    expect(verify({ setup: { ...SETUP, lines: [step] } }, ['setup']).unsourced[0]!.reason).toBe(
+    expect(verify({ setup: { ...SETUP, lines: [step] } }, ['setup']).unsourced[0].reason).toBe(
       'its bold or blue markup is not closed',
     );
   });

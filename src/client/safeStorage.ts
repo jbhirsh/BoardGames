@@ -3,10 +3,10 @@
 
 export interface SafeStorage {
   /** The stored value, or null when there is none or storage can't be read. */
-  get(key: string): string | null;
+  get: (key: string) => string | null;
   /** Stores the value, and says whether it was stored. */
-  set(key: string, value: string): boolean;
-  remove(key: string): void;
+  set: (key: string, value: string) => boolean;
+  remove: (key: string) => void;
 }
 
 /** A SafeStorage over a store reached through `store`, which may itself throw. */

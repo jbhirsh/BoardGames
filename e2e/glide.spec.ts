@@ -18,7 +18,7 @@ for (const view of ['', '?v=grid']) {
     expect([...quick].sort()).toEqual([...az].sort());
     expect(quick).not.toEqual(az);
     await expectGlide(page, 'glide', () => sortBy(page, /Type/));
-    await expectGlide(page, 'glide', () => sortBy(page, /A.*Z/));
+    await expectGlide(page, 'glide', () => sortBy(page, /^[^A]*A[^Z]*Z/));
     expect(await names(page)).toEqual(az);
   });
 }
@@ -94,7 +94,8 @@ test('a computer slides arriving rows in', async ({ page }) => {
   await watchGlides(page);
   await page.goto('/');
   await page.evaluate(() => {
-    const animate = Element.prototype.animate;
+    // The browser's own, to call with each element as `this`.
+    const animate = Reflect.get(Element.prototype, 'animate') as Element['animate'];
     Element.prototype.animate = function (...args) {
       if (this.id.startsWith('game-')) Object.assign(window, { slid: true });
       return animate.apply(this, args);

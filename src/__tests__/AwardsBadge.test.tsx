@@ -78,7 +78,7 @@ describe('AwardsBadge', () => {
       x: 40,
       y: 100,
       toJSON: () => ({}),
-    } as DOMRect);
+    });
     fireEvent.click(btn);
     const pop = screen.getByRole('group');
     expect(btn).toHaveAttribute('aria-expanded', 'true');
@@ -107,7 +107,7 @@ describe('AwardsBadge', () => {
       x: 0,
       y: 10,
       toJSON: () => ({}),
-    } as DOMRect);
+    });
     // The panel is as wide as its text, which jsdom doesn't lay out: it is given 200px.
     const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
     Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 200 });
@@ -138,7 +138,7 @@ describe('AwardsBadge', () => {
         x: 40,
         y: near,
         toJSON: () => ({}),
-      } as DOMRect);
+      });
       fireEvent.click(btn);
       expect(screen.getByRole('group').style.top).toBe(`${near - 6 - 200}px`);
     } finally {
@@ -370,7 +370,7 @@ describe('ListBadge', () => {
   it('names a win and a nominee-only game, and is absent without honours', () => {
     const { rerender } = render(badge(win));
     expect(screen.getByRole('button', { name: 'Azul: 1 win' })).toBeInTheDocument();
-    rerender(badge([{ ...win[0]!, result: 'Nominee' }]));
+    rerender(badge([{ ...win[0], result: 'Nominee' }]));
     expect(screen.getByRole('button', { name: 'Azul: 1 honor' })).toBeInTheDocument();
     rerender(badge([]));
     expect(screen.queryByRole('button')).toBeNull();

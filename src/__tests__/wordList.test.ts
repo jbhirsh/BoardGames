@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { urlOf } from './helpers/urlOf';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'fs';
 import { normalizeWord, parseWordList } from '../utils/wordList';
@@ -42,10 +43,11 @@ describe('loadWordList', () => {
   afterEach(() => vi.restoreAllMocks());
 
   const FILES: Record<string, string> = { '/words/enable.txt': 'cat\ndog\n', '/words/additions.txt': 'qi\nza\n' };
-  const serve = (url: string | URL | Request) => ({ ok: true, text: async () => FILES[String(url)] }) as Response;
+  const serve = (url: string | URL | Request) =>
+    ({ ok: true, text: () => Promise.resolve(FILES[urlOf(url)]) }) as Response;
 
   it('fetches ENABLE and the additions once, as one shared set', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => serve(url));
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url) => Promise.resolve(serve(url)));
     const { loadWordList } = await import('../client/wordList');
     const [a, b] = await Promise.all([loadWordList(), loadWordList()]);
     expect(a).toBe(b);
@@ -63,8 +65,10 @@ describe('loadWordList', () => {
     let enableDown = true;
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
-      .mockImplementation(async (url) =>
-        String(url).endsWith('enable.txt') && enableDown ? ({ ok: false, status: 503 } as Response) : serve(url),
+      .mockImplementation((url) =>
+        Promise.resolve(
+          urlOf(url).endsWith('enable.txt') && enableDown ? ({ ok: false, status: 503 } as Response) : serve(url),
+        ),
       );
     const { loadWordList } = await import('../client/wordList');
     expect(await loadWordList()).toBeNull();
@@ -75,7 +79,7 @@ describe('loadWordList', () => {
 
   it('answers from ENABLE alone when the additions cannot load', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
-      String(url).endsWith('additions.txt') ? Promise.reject(new TypeError('Failed to fetch')) : serve(url),
+      urlOf(url).endsWith('additions.txt') ? Promise.reject(new TypeError('Failed to fetch')) : serve(url),
     );
     const { loadWordList } = await import('../client/wordList');
     const words = await loadWordList();

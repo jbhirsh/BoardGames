@@ -49,6 +49,13 @@ async function pick(name: string, size: [number, number] = [600, 900]) {
   loaded(previewImage(), ...size);
 }
 
+/** A drag's event on `box`, at a place. */
+function send(box: HTMLElement, type: 'pointerDown' | 'pointerMove' | 'pointerUp', clientX: number, clientY: number) {
+  const event = createEvent[type](box, { pointerId: 1 });
+  Object.defineProperties(event, { clientX: { value: clientX }, clientY: { value: clientY } });
+  fireEvent(box, event);
+}
+
 describe('BoxArtPicker', () => {
   it('reports no pick until the picture has loaded, so a save never sends a frame the owner could not see', async () => {
     const { onChange } = show({ BoxArtCovers: found() });
@@ -154,18 +161,13 @@ describe('BoxArtPicker', () => {
       y: 0,
       toJSON: () => ({}),
     });
-    const send = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', clientX: number, clientY: number) => {
-      const event = createEvent[type](box, { pointerId: 1 });
-      Object.defineProperties(event, { clientX: { value: clientX }, clientY: { value: clientY } });
-      fireEvent(box, event);
-    };
-    send('pointerDown', 50, 50);
-    send('pointerMove', 50, 20);
+    send(box, 'pointerDown', 50, 50);
+    send(box, 'pointerMove', 50, 20);
     // Dragged up 30% of the square: the cover moves up, showing more of its bottom.
     const up = lastPick(onChange) as { y: number };
     expect(up.y).toBeGreaterThan(0.2);
-    send('pointerUp', 50, 20);
-    send('pointerMove', 50, 90);
+    send(box, 'pointerUp', 50, 20);
+    send(box, 'pointerMove', 50, 90);
     expect(lastPick(onChange)).toEqual(up);
   });
 
@@ -226,16 +228,6 @@ describe('BoxArtPicker', () => {
       y: 0,
       toJSON: () => ({}),
     });
-  };
-  const send = (
-    box: HTMLElement,
-    type: 'pointerDown' | 'pointerMove' | 'pointerUp',
-    clientX: number,
-    clientY: number,
-  ) => {
-    const event = createEvent[type](box, { pointerId: 1 });
-    Object.defineProperties(event, { clientX: { value: clientX }, clientY: { value: clientY } });
-    fireEvent(box, event);
   };
 
   it('keeps the top of a cover more than 15% taller than wide, and centres any other', async () => {

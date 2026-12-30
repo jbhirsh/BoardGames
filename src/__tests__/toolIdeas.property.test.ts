@@ -43,7 +43,7 @@ const answers = fc.oneof(
 );
 
 /** What no saved field holds. */
-const CLEAN = [/[a-z][a-z0-9+.-]*:\/\//i, /\bwww\./i, /@/, /<\/?[a-z!]/i, /`/, /\]\(/];
+const CLEAN = [/[a-z][0-9+.-]*:\/\//i, /\bwww\./i, /@/, /<\/?[a-z!]/i, /`/, /\]\(/];
 
 describe('parseIdeas, for any answer', () => {
   it.each([1, 2])('never throws, keeps at most three ideas, each plain and within its caps (part %i)', async () => {

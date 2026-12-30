@@ -2,9 +2,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 
 // The page's sign-in for anyone but the owner: Better Auth's client, faked.
 vi.mock('../client/auth', () => ({
-  signedInEmail: vi.fn(async () => null),
-  signInWithGoogle: vi.fn(async () => ({ ok: true })),
-  signInWithPasskey: vi.fn(async () => ({ ok: true })),
+  signedInEmail: vi.fn(() => Promise.resolve(null)),
+  signInWithGoogle: vi.fn(() => Promise.resolve({ ok: true })),
+  signInWithPasskey: vi.fn(() => Promise.resolve({ ok: true })),
 }));
 import { act, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import EmailedDecisionPage from '../components/EmailedDecisionPage';
@@ -44,10 +44,10 @@ const MISSPELT = { game: 'Arkham Horry', name: 'Robin', note: 'Spooky', status: 
 
 /** The emailed link's suggestion, a preview for each name looked up, and what a decision answers. */
 function api({
-  suggestion = MISSPELT as Record<string, unknown>,
+  suggestion = MISSPELT,
   preview = (game: string): { outcome: string; details: unknown } =>
     game === 'Arkham Horror' ? { outcome: 'FOUND', details: ARKHAM_FOUND } : { outcome: 'NO_MATCH', details: null },
-  decided = { decideSuggestion: { item: { game: 'x' }, lookup: null } } as unknown,
+  decided = { decideSuggestion: { item: { game: 'x' }, lookup: null } },
   open,
 }: {
   suggestion?: Record<string, unknown>;
@@ -367,7 +367,7 @@ describe('EmailedDecisionPage: its loading, its refusals and its sign-in', () =>
     expect(screen.getByRole('status')).toHaveTextContent('Loading…');
     expect(screen.queryByRole('button', { name: /Google/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /passkey/ })).not.toBeInTheDocument();
-    await act(async () => held.resolve(null));
+    await act(() => Promise.resolve(held.resolve(null)));
     expect(google()).toBeEnabled();
     expect(passkey()).toBeEnabled();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -382,7 +382,7 @@ describe('EmailedDecisionPage: its loading, its refusals and its sign-in', () =>
     expect(screen.getByRole('button', { name: 'Opening Google…' })).toBeDisabled();
     expect(passkey()).toBeDisabled();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    await act(async () => held.resolve({ ok: true }));
+    await act(() => Promise.resolve(held.resolve({ ok: true })));
     expect(screen.getByRole('button', { name: 'Opening Google…' })).toBeDisabled();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -396,7 +396,7 @@ describe('EmailedDecisionPage: its loading, its refusals and its sign-in', () =>
     signedOut();
     await screen.findByRole('button', { name: 'Sign in with Google' });
     fireEvent.click(google());
-    await act(async () => first.resolve({ ok: false }));
+    await act(() => Promise.resolve(first.resolve({ ok: false })));
     expect(screen.getByRole('alert')).toHaveTextContent("That didn't sign you in. Try again.");
     expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeEnabled();
     expect(passkey()).toBeEnabled();
@@ -414,7 +414,7 @@ describe('EmailedDecisionPage: its loading, its refusals and its sign-in', () =>
     expect(screen.getByRole('button', { name: 'Signing in…' })).toBeDisabled();
     expect(google()).toBeDisabled();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    await act(async () => held.resolve({ ok: true }));
+    await act(() => Promise.resolve(held.resolve({ ok: true })));
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Sign in with a passkey' })).toBeEnabled();
     expect(google()).toBeEnabled();
@@ -475,13 +475,15 @@ describe('EmailedDecisionPage: its loading, its refusals and its sign-in', () =>
     await waitFor(() => expect(calls).toHaveLength(2));
     expect(calls[0].signal?.aborted).toBe(true);
     expect(calls[1].vars).toEqual({ id: 'sug-aaaaaa', game: 'Second' });
-    await act(async () => calls[1].answer({ emailedSuggestion: { suggestion: MISSPELT, preview: null } }));
+    await act(() => Promise.resolve(calls[1].answer({ emailedSuggestion: { suggestion: MISSPELT, preview: null } })));
     expect(await screen.findByRole('heading', { name: 'Approve Second?' })).toBeInTheDocument();
     // The first lookup's answer comes last, and means nothing now.
-    await act(async () =>
-      calls[0].answer({
-        emailedSuggestion: { suggestion: { ...MISSPELT, name: 'Stale' }, preview: null },
-      }),
+    await act(() =>
+      Promise.resolve(
+        calls[0].answer({
+          emailedSuggestion: { suggestion: { ...MISSPELT, name: 'Stale' }, preview: null },
+        }),
+      ),
     );
     expect(screen.getByRole('heading', { name: 'Approve Second?' })).toBeInTheDocument();
     expect(screen.queryByText('Stale')).not.toBeInTheDocument();

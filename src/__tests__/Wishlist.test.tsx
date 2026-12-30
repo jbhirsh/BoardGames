@@ -1,4 +1,5 @@
 import { buttonIn, press } from './helpers/buttons';
+import { standIn } from './helpers/standIn';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, within, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -87,7 +88,7 @@ describe('Wishlist', () => {
     vi.restoreAllMocks();
   });
 
-  it('shows no count and no entries while the games query is still out', async () => {
+  it('shows no count and no entries while the games query is still out', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}));
     renderWishlist(`/?c=want&q=${encodeURIComponent(FEW_WISHES[0].name)}`);
     expect(screen.queryByText(/^\d+ games?$/)).not.toBeInTheDocument();
@@ -129,14 +130,14 @@ describe('Wishlist', () => {
         WishlistVotes: () => ({ wishlistVotes: { counts: [], myVotes: [] } }),
       });
       renderWishlist();
-      await screen.findByText(entries[0]!.name);
+      await screen.findByText(entries[0].name);
       for (const item of entries) {
         // Scoped to the item's rows, so lookups don't grow with the list.
         const row = document.querySelector(`[data-item-id="${item.id}"]`) as HTMLElement;
         const texts = textCounts(row);
         expect(texts.get(item.name)).toBe(1);
         // The full description is in the row's pop-up, which a tap opens.
-        const short = item.short ?? item.desc.split('. ')[0]!;
+        const short = item.short ?? item.desc.split('. ')[0];
         expect([...texts.keys()].filter((text) => text.includes(short))).not.toEqual([]);
       }
     },
@@ -155,7 +156,7 @@ describe('Wishlist', () => {
       expect(row && buttonIn(row, name)).toHaveTextContent(String(n));
     };
     // The counts come in one answer: once one shows, the rest do.
-    await waitFor(() => expectCount(ENTRIES[0]!));
+    await waitFor(() => expectCount(ENTRIES[0]));
     ENTRIES.forEach(expectCount);
   });
 
@@ -206,7 +207,7 @@ describe('Wishlist', () => {
     const strategy = ENTRIES.filter((w) => w.type === 'strategy').sort((a, b) => a.name.localeCompare(b.name));
     expect(strategy.length).toBeGreaterThan(3);
     const [none, second, first, third] = strategy.map((w) => w.name);
-    const votes: Record<string, number> = { [first!]: 3, [second!]: 2, [third!]: 1 };
+    const votes: Record<string, number> = { [first]: 3, [second]: 2, [third]: 1 };
     mockVotes(Object.fromEntries(strategy.map((w) => [w.id, votes[w.name] ?? 0])));
     renderWishlist('/?c=want&s=group&v=grid');
 
@@ -421,12 +422,12 @@ describe('Wishlist', () => {
       renderWishlist();
       // Found by label and attribute: a role query over the whole page takes most of the time.
       const [more] = await screen.findAllByLabelText(/^More about /);
-      fireEvent.click(more!);
+      fireEvent.click(more);
       const vote = () => buttonIn(popup(), /^Vote(d)? (·.* )?for /);
       await waitFor(() => expect(vote()).toBeEnabled());
       fireEvent.click(vote());
       const notice = await within(popup()).findByRole('alert');
-      return { api, more: more!, notice };
+      return { api, more: more, notice };
     }
 
     it('says so inside it, where the keyboard can reach Try again', async () => {
@@ -612,8 +613,7 @@ describe('Wishlist engagement', () => {
     mockVotes({});
     // jsdom has no scrollIntoView; stand one in for this test only.
     const scrollIntoView = vi.fn();
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = scrollIntoView;
+    const restore = standIn(Element.prototype, 'scrollIntoView', scrollIntoView);
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');
     try {
       renderWishlist('/?c=want');
@@ -624,7 +624,7 @@ describe('Wishlist engagement', () => {
       // The form scroll lands it under the bar; focusing mustn't scroll again.
       expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
     } finally {
-      Element.prototype.scrollIntoView = original;
+      restore();
     }
   });
 

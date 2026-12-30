@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { urlOf } from './helpers/urlOf';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import * as Sentry from '../client/sentry';
 import WordChecker from '../components/WordChecker';
@@ -10,7 +11,7 @@ vi.mock('../client/sentry', () => ({
 
 // With no word list (null) the checker asks only the dictionary, as the
 // first block tests.
-vi.mock('../client/wordList', () => ({ loadWordList: vi.fn(async () => null) }));
+vi.mock('../client/wordList', () => ({ loadWordList: vi.fn(() => Promise.resolve(null)) }));
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -24,7 +25,7 @@ function renderChecker() {
 
 /** Wiktionary's answer for a page it doesn't have. */
 const notFound = () =>
-  ({ ok: false, status: 404, json: async () => ({ status: 404, type: 'Internal error' }) }) as Response;
+  ({ ok: false, status: 404, json: () => Promise.resolve({ status: 404, type: 'Internal error' }) }) as Response;
 
 /** A Wiktionary definition-API body with one English sense. */
 function wiktionary(partOfSpeech: string, ...definitions: string[]) {
@@ -62,7 +63,7 @@ describe('WordChecker', () => {
     expect(screen.getByText('Check')).not.toBeDisabled();
   });
 
-  it('does not submit when input is empty whitespace', async () => {
+  it('does not submit when input is empty whitespace', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     renderChecker();
     fireEvent.change(screen.getByPlaceholderText('Enter a word...'), { target: { value: '   ' } });
@@ -73,21 +74,22 @@ describe('WordChecker', () => {
   it('shows valid result with definitions for a valid word', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true,
-      json: async () => ({
-        en: [
-          {
-            partOfSpeech: 'Noun',
-            language: 'English',
-            definitions: [
-              {
-                definition: 'A <a rel="mw:WikiLink" href="/wiki/greeting">greeting</a>',
-                parsedExamples: [{ example: 'She said <b>hello</b>' }],
-              },
-              { definition: 'An exclamation' },
-            ],
-          },
-        ],
-      }),
+      json: () =>
+        Promise.resolve({
+          en: [
+            {
+              partOfSpeech: 'Noun',
+              language: 'English',
+              definitions: [
+                {
+                  definition: 'A <a rel="mw:WikiLink" href="/wiki/greeting">greeting</a>',
+                  parsedExamples: [{ example: 'She said <b>hello</b>' }],
+                },
+                { definition: 'An exclamation' },
+              ],
+            },
+          ],
+        }),
     } as Response);
 
     renderChecker();
@@ -137,7 +139,7 @@ describe('WordChecker', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true,
       status: 200,
-      json: async () => wiktionary('Article', 'Deliberate misspelling of <a href="/wiki/the">the</a>.'),
+      json: () => Promise.resolve(wiktionary('Article', 'Deliberate misspelling of <a href="/wiki/the">the</a>.')),
     } as Response);
 
     renderChecker();
@@ -153,7 +155,7 @@ describe('WordChecker', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: false,
       status: 404,
-      json: async () => ({ httpCode: 404, httpReason: 'Not Found' }),
+      json: () => Promise.resolve({ httpCode: 404, httpReason: 'Not Found' }),
     } as Response);
 
     renderChecker();
@@ -205,8 +207,10 @@ describe('WordChecker', () => {
     fireEvent.click(screen.getByText('Check'));
     expect(await screen.findByText('Checking...')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Enter a word...')).toBeDisabled();
-    await act(async () => {
+    await act(() => {
       answer(notFound());
+
+      return Promise.resolve();
     });
     expect(screen.getByText('Not a valid word')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Enter a word...')).toBeEnabled();
@@ -223,7 +227,7 @@ describe('WordChecker', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: false,
       status,
-      json: async () => ({ title: 'Something went wrong' }),
+      json: () => Promise.resolve({ title: 'Something went wrong' }),
     } as Response);
 
     renderChecker();
@@ -253,7 +257,7 @@ describe('WordChecker', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true,
       status: 200,
-      json: async () => body,
+      json: () => Promise.resolve(body),
     } as Response);
 
     renderChecker();
@@ -271,8 +275,8 @@ describe('WordChecker', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true,
       status: 200,
-      json: async () => {
-        throw new SyntaxError('Unexpected token <');
+      json: () => {
+        return Promise.reject(new SyntaxError('Unexpected token <'));
       },
     } as unknown as Response);
 
@@ -289,9 +293,12 @@ describe('WordChecker', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true,
       status: 200,
-      json: async () => ({
-        en: [{ partOfSpeech: 'Noun', language: 7, definitions: [{ definition: 'A greeting', parsedExamples: ['x'] }] }],
-      }),
+      json: () =>
+        Promise.resolve({
+          en: [
+            { partOfSpeech: 'Noun', language: 7, definitions: [{ definition: 'A greeting', parsedExamples: ['x'] }] },
+          ],
+        }),
     } as Response);
 
     renderChecker();
@@ -310,16 +317,17 @@ describe('WordChecker', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true,
       status: 200,
-      json: async () => ({
-        en: [
-          { partOfSpeech: 'Proper noun', language: 'English', definitions: [{ definition: 'A city.' }] },
-          {
-            partOfSpeech: 'Verb',
-            language: 'English',
-            definitions: [{ definition: 'To move.' }, { definition: 'To leave.' }, { definition: 'To work.' }],
-          },
-        ],
-      }),
+      json: () =>
+        Promise.resolve({
+          en: [
+            { partOfSpeech: 'Proper noun', language: 'English', definitions: [{ definition: 'A city.' }] },
+            {
+              partOfSpeech: 'Verb',
+              language: 'English',
+              definitions: [{ definition: 'To move.' }, { definition: 'To leave.' }, { definition: 'To work.' }],
+            },
+          ],
+        }),
     } as Response);
 
     renderChecker();
@@ -337,7 +345,7 @@ describe('WordChecker', () => {
 
 describe('WordChecker with the word-game list', () => {
   const ENTRY = wiktionary('Noun', 'A fruit.');
-  const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response;
+  const ok = (body: unknown) => ({ ok: true, status: 200, json: () => Promise.resolve(body) }) as Response;
 
   function check(word: string) {
     renderChecker();
@@ -380,7 +388,7 @@ describe('WordChecker with the word-game list', () => {
     check('qi');
     expect(await screen.findByText('Valid word')).toBeInTheDocument();
     expect(screen.getByText('Not in our word list, but the dictionary has it.')).toBeInTheDocument();
-    expect(String(fetchSpy.mock.calls[0][0])).toBe('https://en.wiktionary.org/api/rest_v1/page/definition/qi');
+    expect(urlOf(fetchSpy.mock.calls[0][0])).toBe('https://en.wiktionary.org/api/rest_v1/page/definition/qi');
   });
 
   it('calls a word neither has not valid', async () => {
@@ -410,8 +418,10 @@ describe('WordChecker with the word-game list', () => {
     expect(await screen.findByText('Not in our word list')).toBeInTheDocument();
     expect(screen.getByText('Checking the dictionary…')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Enter a word...')).toBeEnabled();
-    await act(async () => {
+    await act(() => {
       answer(notFound());
+
+      return Promise.resolve();
     });
     expect(screen.getByText('Not a valid word')).toBeInTheDocument();
     expect(screen.queryByText('Checking the dictionary…')).not.toBeInTheDocument();
@@ -445,8 +455,10 @@ describe('WordChecker with the word-game list', () => {
     fireEvent.change(screen.getByPlaceholderText('Enter a word...'), { target: { value: 'cat' } });
     fireEvent.click(screen.getByText('Check'));
     expect(await screen.findByText('cat')).toBeInTheDocument();
-    await act(async () => {
+    await act(() => {
       answers[0](notFound());
+
+      return Promise.resolve();
     });
     expect(screen.queryByText('Not a valid word')).not.toBeInTheDocument();
     expect(screen.getByText('Valid word')).toBeInTheDocument();
@@ -515,8 +527,10 @@ describe('WordChecker with the word-game list', () => {
     check('cat');
     expect(await screen.findByText('Checking...')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Enter a word...')).toBeEnabled();
-    await act(async () => {
+    await act(() => {
       listReady(new Set(['cat']));
+
+      return Promise.resolve();
     });
     expect(screen.getByText('Valid word')).toBeInTheDocument();
   });
@@ -544,12 +558,16 @@ describe('WordChecker with the word-game list', () => {
     fireEvent.click(screen.getByText('Check'));
     await waitFor(() => expect(answers).toHaveLength(2));
     // The first lookup fails after the second was asked; the second answers.
-    await act(async () => {
+    await act(() => {
       answers[0]({ ok: false, status: 522 } as Response);
+
+      return Promise.resolve();
     });
     expect(screen.queryByText(/couldn't be reached/)).not.toBeInTheDocument();
-    await act(async () => {
+    await act(() => {
       answers[1](ok(ENTRY));
+
+      return Promise.resolve();
     });
     expect(screen.getByText('Valid word')).toBeInTheDocument();
   });
@@ -588,8 +606,10 @@ describe('WordChecker with the word-game list', () => {
     expect(await screen.findByText('cat')).toBeInTheDocument();
 
     // banana's lookup answers after cat's check began; cat keeps waiting for its own.
-    await act(async () => {
+    await act(() => {
       answers[0](ok(ENTRY));
+
+      return Promise.resolve();
     });
     expect(screen.queryByText(/A fruit\./)).not.toBeInTheDocument();
     expect(screen.getByText('Looking up the meaning…')).toBeInTheDocument();
@@ -602,7 +622,7 @@ function heldDictionary() {
   vi.spyOn(globalThis, 'fetch').mockImplementation(
     (url) =>
       new Promise((resolve) => {
-        held.set(decodeURIComponent(String(url).split('/').pop()!), resolve);
+        held.set(decodeURIComponent(urlOf(url).split('/').pop()!), resolve);
       }),
   );
   return held;
@@ -611,7 +631,7 @@ const found = (word: string, ...definitions: string[]) =>
   ({
     ok: true,
     status: 200,
-    json: async () => wiktionary('Noun', ...definitions.map((d) => `${d} (${word})`)),
+    json: () => Promise.resolve(wiktionary('Noun', ...definitions.map((d) => `${d} (${word})`))),
   }) as Response;
 const enter = (word: string) => {
   fireEvent.change(screen.getByPlaceholderText('Enter a word...'), { target: { value: word } });
@@ -762,7 +782,7 @@ describe('WordChecker: what each verdict shows', () => {
     expect(await screen.findByText('Checking...')).toBeInTheDocument();
     expect(screen.queryByText('Valid word')).not.toBeInTheDocument();
     expect(screen.queryByText(/Type a word to check/)).not.toBeInTheDocument();
-    await act(async () => listed(new Set()));
+    await act(() => Promise.resolve(listed(new Set())));
     await screen.findByText('Not a valid word');
     expect(screen.queryByText('Checking...')).not.toBeInTheDocument();
   });
@@ -807,10 +827,10 @@ describe('WordChecker: only the latest check answers', () => {
     expect(await screen.findByText('Words need at least two letters.')).toBeInTheDocument();
     enter('world');
     await waitFor(() => expect(second).toBeDefined());
-    await act(async () => first(new Set(['hello'])));
+    await act(() => Promise.resolve(first(new Set(['hello']))));
     expect(screen.queryByText('hello')).not.toBeInTheDocument();
     expect(screen.getByText('Checking...')).toBeInTheDocument();
-    await act(async () => second(new Set(['world'])));
+    await act(() => Promise.resolve(second(new Set(['world']))));
     expect(await screen.findByText('world')).toBeInTheDocument();
     expect(screen.queryByText('hello')).not.toBeInTheDocument();
   });
@@ -823,10 +843,10 @@ describe('WordChecker: only the latest check answers', () => {
     await waitFor(() => expect(held.has('hello')).toBe(true));
     enter('world');
     await waitFor(() => expect(held.has('world')).toBe(true));
-    await act(async () => held.get('hello')!(found('hello', 'Greeting')));
+    await act(() => Promise.resolve(held.get('hello')!(found('hello', 'Greeting'))));
     expect(screen.queryByText(/Greeting/)).not.toBeInTheDocument();
     expect(screen.getByText('world')).toBeInTheDocument();
-    await act(async () => held.get('world')!(found('world', 'Planet')));
+    await act(() => Promise.resolve(held.get('world')!(found('world', 'Planet'))));
     expect(await screen.findByText(/Planet \(world\)/)).toBeInTheDocument();
   });
 
@@ -838,7 +858,7 @@ describe('WordChecker: only the latest check answers', () => {
     await waitFor(() => expect(held.has('hello')).toBe(true));
     enter('world');
     await waitFor(() => expect(held.has('world')).toBe(true));
-    await act(async () => held.get('hello')!(notFound()));
+    await act(() => Promise.resolve(held.get('hello')!(notFound())));
     expect(screen.queryByText('Not a valid word')).not.toBeInTheDocument();
     expect(screen.getByText('Checking the dictionary…')).toBeInTheDocument();
   });
@@ -850,10 +870,10 @@ describe('WordChecker: only the latest check answers', () => {
     await waitFor(() => expect(held.has('hello')).toBe(true));
     enter('world');
     await waitFor(() => expect(held.has('world')).toBe(true));
-    await act(async () => held.get('hello')!(found('hello', 'Greeting')));
+    await act(() => Promise.resolve(held.get('hello')!(found('hello', 'Greeting'))));
     expect(screen.queryByText('hello')).not.toBeInTheDocument();
     expect(screen.queryByText(/Greeting/)).not.toBeInTheDocument();
-    await act(async () => held.get('world')!(found('world', 'Planet')));
+    await act(() => Promise.resolve(held.get('world')!(found('world', 'Planet'))));
     expect(await screen.findByText(/Planet \(world\)/)).toBeInTheDocument();
     expect(screen.queryByText('hello')).not.toBeInTheDocument();
   });
@@ -884,7 +904,7 @@ describe('WordChecker: only the latest check answers', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(held.size).toBe(1));
     // The earlier check's list comes in last, and has its word: it is no longer wanted.
-    await act(async () => list(new Set(['hello'])));
+    await act(() => Promise.resolve(list(new Set(['hello']))));
     expect(screen.queryByText('hello')).not.toBeInTheDocument();
     expect(screen.getByText('world')).toBeInTheDocument();
     expect(screen.getByText('Checking the dictionary…')).toBeInTheDocument();

@@ -20,7 +20,7 @@ describe('the default answer’s cards', () => {
     for (const c of cards) byGame.set(c.gameId, [...(byGame.get(c.gameId) ?? []), c.kind]);
     expect([...byGame.values()].filter((own) => own.length === 4).length).toBeGreaterThanOrEqual(5);
     for (const [gameId, own] of byGame) {
-      expect(known.has(gameId.split('.')[0]!), gameId).toBe(true);
+      expect(known.has(gameId.split('.')[0]), gameId).toBe(true);
       // Former code pads' score cards are live, without How to play cards.
       if (!SCORE_PAD_CARDS.some((c) => c.gameId === gameId) && own.some((kind) => kind !== 'setup'))
         expect([...own].sort()).toEqual(['calculator', 'howto', 'scoring', 'setup']);

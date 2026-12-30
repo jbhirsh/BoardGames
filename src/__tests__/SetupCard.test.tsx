@@ -10,7 +10,6 @@ import { FIRST_GAME } from '../utils/kingdomCards';
 import { TABBED } from './helpers/tabbed';
 import type { Game } from '../data/types';
 import { CollectionFixture } from './helpers/GamesFixture';
-import type { GamesData } from '../context/gamesContextValue';
 import { stubGraphql } from './helpers/graphqlFetch';
 
 // A pdf.js stand-in (PdfReader.test.tsx covers the reader): records
@@ -75,6 +74,16 @@ const setupButton = () => {
 };
 const card = () => screen.getByLabelText(/^Setup for /, { selector: 'section' });
 const boxes = () => within(card()).getAllByRole('checkbox');
+
+/** The game's page over the tabbed collection, its data in the state `over` says. */
+const tabbedPage = (
+  router: Parameters<typeof RouterProvider>[0]['router'],
+  over: Partial<Parameters<typeof CollectionFixture>[0]>,
+) => (
+  <CollectionFixture collection={TABBED} {...over}>
+    <RouterProvider router={router} />
+  </CollectionFixture>
+);
 
 describe('the setup card on the rules page', () => {
   it('is on a game that has one and not on one that has none', () => {
@@ -321,11 +330,7 @@ describe('the setup card on the rules page', () => {
       ],
       { initialEntries: [path] },
     );
-    const page = (over: Partial<Parameters<typeof CollectionFixture>[0]>) => (
-      <CollectionFixture collection={TABBED} {...over}>
-        <RouterProvider router={router} />
-      </CollectionFixture>
-    );
+    const page = (over: Partial<Parameters<typeof CollectionFixture>[0]>) => tabbedPage(router, over);
     const { rerender } = render(page({ collection: [], cards: new Map(), loaded: false, collectionStatus: 'loading' }));
     expect(screen.queryByRole('button', { name: /Rule Helper/ })).toBeNull();
     for (const answer of first) rerender(page({ collection: [], cards: new Map(), loaded: false, ...answer }));
@@ -398,7 +403,7 @@ describe('the setup card on the rules page', () => {
     window.localStorage.setItem('gameroom:setup:catan:players', '4');
     const router = renderRules('/rules/catan');
     fireEvent.click(setupButton());
-    fireEvent.click(boxes()[0]!);
+    fireEvent.click(boxes()[0]);
     const main = stored('gameroom:setup:catan');
 
     await act(() => router.navigate('/rules/catan/5-6-player-extension'));
@@ -406,7 +411,7 @@ describe('the setup card on the rules page', () => {
     expect(stored(`${PART}:players`)).toBe(6);
     expect(stored(`${PART}:experienced`)).toBe(false);
     // A tick on the part saves under the part's key alone.
-    fireEvent.click(boxes()[0]!);
+    fireEvent.click(boxes()[0]);
     expect(stored(PART)).toHaveLength(1);
     expect(stored('gameroom:setup:catan')).toEqual(main);
 
@@ -433,11 +438,7 @@ describe('the setup card on the rules page', () => {
       ],
       { initialEntries: ['/rules/catan/5-6-player-extension'] },
     );
-    const page = (over: Pick<Partial<GamesData>, 'cards'>) => (
-      <CollectionFixture collection={TABBED} {...over}>
-        <RouterProvider router={router} />
-      </CollectionFixture>
-    );
+    const page = (over: Partial<Parameters<typeof CollectionFixture>[0]>) => tabbedPage(router, over);
     // Until the cards arrive, the page reads and writes the game's own keys.
     const { rerender } = render(page({ cards: new Map() }));
     rerender(page({}));
@@ -456,7 +457,7 @@ describe('the setup card on the rules page', () => {
   it('opens a line’s rulebook at its page with the rulebook’s words to mark, as a citation does', () => {
     const router = renderRules('/rules/catan?p=5');
     fireEvent.click(setupButton());
-    const chip = within(card()).getAllByRole('link', { name: '5–6 Player Extension, 5–6 p.2' })[0]!;
+    const chip = within(card()).getAllByRole('link', { name: '5–6 Player Extension, 5–6 p.2' })[0];
     expect(chip).toHaveTextContent('5–6 Player Extension, 5–6 p.2');
     expect(chip).toHaveAttribute('href', expect.stringMatching(/5-6-player-extension\.pdf#page=2$/));
     fireEvent.click(chip);
@@ -724,8 +725,8 @@ describe('a setup step that names a piece', () => {
     const step = piece.closest('li')!;
     const box = within(step).getByRole('checkbox');
     expect(box).not.toContainElement(piece);
-    expect(box).toHaveAccessibleName(expect.stringMatching(/robber/));
-    expect(box).not.toHaveAccessibleName(expect.stringMatching(/[{}]/));
+    expect(box).toHaveAccessibleName(expect.stringMatching(/robber/) as string);
+    expect(box).not.toHaveAccessibleName(expect.stringMatching(/[{}]/) as string);
     // A step that names none is one button, words and all.
     const plain = within(card()).getByText(/^Assemble the sea frame/);
     expect(plain.closest('[role="checkbox"]')).not.toBeNull();

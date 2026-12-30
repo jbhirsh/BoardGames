@@ -26,7 +26,7 @@ const NOT_HERS = [
 
 const operations = readdirSync(path.resolve('src/client/operations')).flatMap((file) =>
   [...readFileSync(path.resolve('src/client/operations', file), 'utf8').matchAll(/^(?:query|mutation) (\w+)/gm)].map(
-    (found) => found[1]!,
+    (found) => found[1],
   ),
 );
 
@@ -34,9 +34,9 @@ const operations = readdirSync(path.resolve('src/client/operations')).flatMap((f
 const routes: ((route: Route) => unknown)[] = [];
 const page = {
   on: vi.fn(),
-  route: async (_: unknown, handler: (route: Route) => unknown) => void routes.unshift(handler),
-  waitForResponse: async () => undefined,
-  evaluate: async () => false,
+  route: (_: unknown, handler: (route: Route) => unknown) => Promise.resolve(void routes.unshift(handler)),
+  waitForResponse: () => Promise.resolve(undefined),
+  evaluate: () => Promise.resolve(false),
 } as unknown as Page;
 
 /** What the page's stubs answer `name` with, or 'passed on' when none does. */
@@ -50,8 +50,8 @@ async function ask(name: string): Promise<string> {
         method: () => 'POST',
         postDataJSON: () => ({ operationName: name, variables: {} }),
       }),
-      fallback: async () => void (passed = true),
-      fulfill: async ({ body }: { body: string }) => void (answer = body),
+      fallback: () => Promise.resolve(void (passed = true)),
+      fulfill: ({ body }: { body: string }) => Promise.resolve(void (answer = body)),
     } as unknown as Route);
     if (!passed) break;
   }

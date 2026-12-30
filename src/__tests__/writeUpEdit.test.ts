@@ -28,8 +28,8 @@ describe('editing the sections', () => {
 
   it("keeps a section's long notes when its heading changes, and drops them when its text does", () => {
     const sections = [{ ...s('A'), tooLong: ['23 words, over 20'] }];
-    expect(withSection(sections, 0, { heading: 'B' })[0]!.tooLong).toEqual(['23 words, over 20']);
-    expect(withSection(sections, 0, { body: 'Short.' })[0]!.tooLong).toEqual([]);
+    expect(withSection(sections, 0, { heading: 'B' })[0].tooLong).toEqual(['23 words, over 20']);
+    expect(withSection(sections, 0, { body: 'Short.' })[0].tooLong).toEqual([]);
   });
 
   it('adds none past the most a write-up takes', () => {

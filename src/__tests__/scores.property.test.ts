@@ -106,7 +106,7 @@ describe('7 Wonders sheet (properties)', () => {
   it('never scores less for one more science symbol', async () => {
     await fc.assert(
       fc.property(column, fc.constantFrom(...SYMBOLS), (values, symbol) => {
-        const more = { ...values, [symbol]: String(num(values[symbol]!) + 1) };
+        const more = { ...values, [symbol]: String(num(values[symbol]) + 1) };
         expect(padTotals(fields, more).total).toBeGreaterThan(padTotals(fields, values).total);
       }),
     );
@@ -117,7 +117,7 @@ describe('7 Wonders sheet (properties)', () => {
       fc.property(fc.array(column, { minLength: 1, maxLength: 7 }), (columns) => {
         const scores = columns.map((values) => ({
           total: padTotals(fields, values).total,
-          coins: num(values.coins!),
+          coins: num(values.coins),
         }));
         const ties = padTies(
           SEVEN_WONDERS,

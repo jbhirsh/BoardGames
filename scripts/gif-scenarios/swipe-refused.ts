@@ -23,7 +23,7 @@ async function swipeDown(page: Page, gif: Gif, name: string) {
   await gif.glide(page, { x, y });
   const touch = (type: string, clientY: number) =>
     grab.evaluate(
-      (el, t) => {
+      (el: EventTarget, t) => {
         const event = new Event(t.type, { bubbles: true, cancelable: true });
         Object.defineProperty(event, 'touches', { value: [{ clientY: t.clientY }] });
         el.dispatchEvent(event);
@@ -55,7 +55,7 @@ export default {
     await gif.hold(1200);
     const sheet = await openEditSheet(page, gif, GAME, 0);
     await gif.hold(800);
-    await gif.click(page, sheet.getByRole('button', { name: 'Review', exact: true }));
+    await gif.click(page, sheet.getByRole('button', { name: /Review the cards for/ }));
     const name = `Review cards for ${GAME}`;
     const review = page.getByRole('dialog', { name });
     await gif.click(page, review.getByRole('button', { name: /^Scoring Rules/ }));

@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type SubmitEvent } from 'react';
 import { editGame, moveGame, removeGame, type BoxArtPick } from '../client/adminApi';
 import { focusSection } from '../client/focus';
 import { GAME_MAX, GAME_MIN, MINS_MAX, PLAYERS_MAX, SHORT_MAX } from '../data/suggestionLimits';
@@ -170,7 +170,7 @@ export default function EditGameSheet({ target, onClose }: Props) {
     setArt(null);
   };
 
-  const save = async (e: FormEvent) => {
+  const save = async (e: SubmitEvent) => {
     e.preventDefault();
     if (busy) return;
     if (!editing && place === target.place) return onClose();

@@ -145,7 +145,7 @@ describe('the log page', () => {
     const { unmount } = render(page());
     expect(await screen.findByText('No plays yet')).toBeInTheDocument();
     expect(screen.getByText('No plays yet').parentElement!.querySelector('svg')).not.toBeNull();
-    expect(screen.queryByText(/\d+ plays?$/)).toBeNull();
+    expect(screen.queryByText(/(?<!\d)\d+ plays?$/)).toBeNull();
     unmount();
     stubPlays();
     render(page('/plays?game=7-wonders'));
@@ -189,7 +189,7 @@ describe('the log page', () => {
       Plays: () => new Promise((r) => (answer = () => r({ plays: server }))),
     });
     const { rerender } = render(page());
-    await act(async () => answer());
+    await act(() => Promise.resolve(answer()));
     expect(rows()).toEqual([
       'AzulMaya 99, Jess 97, Sam 65Today',
       'AzulAnaNot sent yet,Dec 20',
@@ -200,7 +200,7 @@ describe('the log page', () => {
     log = { ...log, pending: [], waiting: 0 };
     rerender(page());
     expect(rows()).toEqual(['AzulMaya 99, Jess 97, Sam 65Today', 'AzulAnaDec 20', 'HeartsJess, AnaNov 30']);
-    await act(async () => answer());
+    await act(() => Promise.resolve(answer()));
     expect(rows()).toEqual(['AzulMaya 99, Jess 97, Sam 65Today', 'AzulAnaDec 20', 'HeartsJess, AnaNov 30']);
     expect(operations(spy).filter((o) => o.operationName === 'Plays')).toHaveLength(2);
   });
@@ -259,8 +259,8 @@ describe('the log page', () => {
     rerender(page());
     await act(async () => {});
     expect(answers).toHaveLength(2);
-    await act(async () => answers[1]([PLAYS[1]]));
-    await act(async () => answers[0](PLAYS));
+    await act(() => Promise.resolve(answers[1]([PLAYS[1]])));
+    await act(() => Promise.resolve(answers[0](PLAYS)));
     expect(rows()).toEqual(['CatanLeo, SamDec 14']);
   });
 
@@ -379,7 +379,7 @@ describe('the log page', () => {
     stubGraphql({ Plays: () => new Promise((r) => (answer = r)) });
     const { unmount } = render(page());
     unmount();
-    await act(async () => answer({ plays: PLAYS }));
+    await act(() => Promise.resolve(answer({ plays: PLAYS })));
     expect(screen.queryByRole('listitem')).toBeNull();
   });
 });

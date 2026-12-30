@@ -7,13 +7,13 @@ type FakeSentinel = EventTarget & { released: boolean; release: ReturnType<typeo
 /** A screen wake lock stand-in: each grant is a sentinel the test can see released. */
 function fakeWakeLock() {
   const sentinels: FakeSentinel[] = [];
-  const request = vi.fn(async () => {
+  const request = vi.fn(() => {
     const sentinel: FakeSentinel = Object.assign(new EventTarget(), {
       released: false,
-      release: vi.fn(async () => drop(sentinel)),
+      release: vi.fn(() => Promise.resolve(drop(sentinel))),
     });
     sentinels.push(sentinel);
-    return sentinel;
+    return Promise.resolve(sentinel);
   });
   Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } });
   return { request, sentinels };

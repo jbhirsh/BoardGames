@@ -105,7 +105,7 @@ describe("the home page's focus targets", () => {
     vi.stubGlobal('fetch', graphqlFetch({ Games: () => answerWith(games.map((g) => g.slug)) }));
     renderHome('/');
     // Waits on the row's own id: a role query over the whole page, asked again and again, was slow.
-    await waitFor(() => expect(document.getElementById(gameAnchor(games[0]!.slug))).not.toBeNull());
+    await waitFor(() => expect(document.getElementById(gameAnchor(games[0].slug))).not.toBeNull());
     // The section's own marks stay once its games are in.
     const targets = [...document.querySelectorAll('#collection [data-focus-target]')].map((el) =>
       el.getAttribute('data-focus-target'),
@@ -122,7 +122,7 @@ describe("the home page's focus targets", () => {
   it("marks every card's name in the grid", async () => {
     vi.stubGlobal('fetch', graphqlFetch({ Games: threeGamesAnswer }));
     renderHome('/?v=grid');
-    await waitFor(() => expect(document.getElementById(gameAnchor(THREE_GAMES[0]!.slug))).not.toBeNull());
+    await waitFor(() => expect(document.getElementById(gameAnchor(THREE_GAMES[0].slug))).not.toBeNull());
     for (const game of THREE_GAMES) {
       marked(within(document.getElementById(`game-${game.slug}`)!).getByText(game.name, { selector: 'h3' }), 'item');
     }

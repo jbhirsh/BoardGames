@@ -263,12 +263,12 @@ describe('useWishlistVotes', () => {
     expect(result.current.failedVote).toBe('a');
 
     up = true;
-    await act(async () => result.current.retryVote());
+    await act(() => Promise.resolve(result.current.retryVote()));
     await waitForHook(() => expect(result.current.counts.a).toBe(4));
     expect(result.current.failedVote).toBeNull();
     expect(result.current.myVotes.has('a')).toBe(true);
     // Nothing left to retry.
-    await act(async () => result.current.retryVote());
+    await act(() => Promise.resolve(result.current.retryVote()));
     expect(result.current.myVotes.has('a')).toBe(true);
   });
 

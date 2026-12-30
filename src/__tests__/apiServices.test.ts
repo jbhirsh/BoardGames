@@ -6,25 +6,25 @@ import type { ApiDeps } from '../../api/_resolvers/context';
 // GitHub token, owner report. Spies show what's passed and each call's
 // phase.
 const fake = vi.hoisted(() => ({
-  meter: { allowed: vi.fn(async () => true), add: vi.fn(async () => {}) },
+  meter: { allowed: vi.fn(() => Promise.resolve(true)), add: vi.fn(async () => {}) },
   getSpendMeter: vi.fn(),
   getLimiter: vi.fn(() => null),
   claudeLoads: vi.fn(),
   claudeFail: false,
   claudeOptions: [] as unknown[],
   instrument: vi.fn((client: unknown) => ({ instrumented: client })),
-  requestDraft: vi.fn(async () => 'a draft'),
-  requestCards: vi.fn(async () => 'some cards'),
-  streamRulesAnswer: vi.fn(async () => 'a stream'),
+  requestDraft: vi.fn(() => Promise.resolve('a draft')),
+  requestCards: vi.fn(() => Promise.resolve('some cards')),
+  streamRulesAnswer: vi.fn(() => Promise.resolve('a stream')),
   reportError: vi.fn(async () => {}),
-  locateArt: vi.fn(async () => new URL('https://cf.geekdo-images.com/p.jpg')),
-  downloadArt: vi.fn(async () => new Uint8Array([1])),
-  toBoxArt: vi.fn(async () => new Uint8Array([2])),
+  locateArt: vi.fn(() => Promise.resolve(new URL('https://cf.geekdo-images.com/p.jpg'))),
+  downloadArt: vi.fn(() => Promise.resolve(new Uint8Array([1]))),
+  toBoxArt: vi.fn(() => Promise.resolve(new Uint8Array([2]))),
   storeFailure: vi.fn((err: unknown) => new Error('store failure', { cause: err })),
-  put: vi.fn(async () => ({})),
+  put: vi.fn(() => Promise.resolve({})),
   putFail: undefined as Error | undefined,
   sharp: Symbol('sharp'),
-  reader: vi.fn(async () => ({ owner: true })),
+  reader: vi.fn(() => Promise.resolve({ owner: true })),
   readerFail: undefined as Error | undefined,
   createApi: vi.fn(() => vi.fn()),
   phases: [] as string[],
@@ -49,16 +49,18 @@ vi.mock('../../api/_lib/rateLimit.js', async (importActual) => ({
 
 vi.mock('../../api/_lib/rulesAssistant.js', async (importActual) => ({
   ...(await importActual<typeof import('../../api/_lib/rulesAssistant.js')>()),
-  loadClaude: async () => {
+  loadClaude: () => {
     fake.claudeLoads();
-    if (fake.claudeFail) throw new Error('chunk failed to load');
-    return {
+    if (fake.claudeFail) return Promise.reject(new Error('chunk failed to load'));
+    return Promise.resolve({
       default: class {
+        readonly options: unknown;
         constructor(options: unknown) {
+          this.options = options;
           fake.claudeOptions.push(options);
         }
       },
-    };
+    });
   },
   streamRulesAnswer: fake.streamRulesAnswer,
 }));
@@ -174,7 +176,7 @@ describe('Claude', () => {
     const deps = await freshDeps();
     const draft = await deps.writeUp.draft('the source' as never, 5000);
     expect(fake.claudeOptions).toEqual([{ apiKey: 'sk-test', maxRetries: 0 }]);
-    const { value: client }: { value: unknown } = fake.instrument.mock.results[0];
+    const client = fake.instrument.mock.results[0]?.value as unknown;
     expect(fake.requestDraft).toHaveBeenCalledWith(client, 'the source', { timeoutMs: 5000 });
     expect(draft).toBe('a draft');
   });
@@ -185,7 +187,7 @@ describe('Claude', () => {
       expect(await deps.writeUp.draftCards('the source' as never, ['setup', 'scoring'], 7000)).toBe('some cards');
     });
     expect(names).toEqual(['claude.load', 'claude.cards']);
-    const { value: client }: { value: unknown } = fake.instrument.mock.results[0];
+    const client = fake.instrument.mock.results[0]?.value as unknown;
     expect(fake.requestCards).toHaveBeenCalledWith(client, 'the source', ['setup', 'scoring'], { timeoutMs: 7000 });
   });
 
@@ -203,7 +205,7 @@ describe('Claude', () => {
       expect(await deps.chat.streamRulesAnswer(options)).toBe('a stream');
     });
     expect(names).toEqual(['claude.load', 'claude']);
-    const { value: client }: { value: unknown } = fake.instrument.mock.results[0];
+    const client = fake.instrument.mock.results[0]?.value as unknown;
     expect(fake.streamRulesAnswer).toHaveBeenCalledWith(client, options);
   });
 
@@ -283,7 +285,7 @@ describe("a moved game's box art", () => {
     expect(signal.aborted).toBe(false);
     deadline.abort(new Error('time is up'));
     expect(signal.aborted).toBe(true);
-    const { reason }: { reason: unknown } = signal;
+    const reason = signal.reason as unknown;
     expect((reason as Error).message).toBe('time is up');
   });
 

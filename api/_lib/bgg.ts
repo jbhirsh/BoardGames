@@ -112,7 +112,7 @@ export function parseThing(xml: string): GameDetails | null {
   const playing = Math.min(MINS_MAX, num('playingtime') || num('maxplaytime') || num('minplaytime') || 0);
   const year = num('yearpublished') || undefined;
   const descRaw = /<description>([\s\S]*?)<\/description>/.exec(xml)?.[1] ?? '';
-  const thumb = decodeEntities(/<thumbnail>\s*([^<]*?)\s*<\/thumbnail>/.exec(xml)?.[1] ?? '');
+  const thumb = decodeEntities(/<thumbnail>([^<]*)<\/thumbnail>/.exec(xml)?.[1]?.trim() ?? '');
   const img = BGG_IMG_RE.test(thumb) ? thumb : undefined;
 
   const kw = new Set<string>();

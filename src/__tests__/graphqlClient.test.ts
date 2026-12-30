@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { urlOf } from './helpers/urlOf';
 import { errorCode, openStream, query, readEvents, request } from '../client/graphql';
 import {
   AskRulesDocument,
@@ -17,14 +18,14 @@ describe('query', () => {
     const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ data: { games: { wishlist: [], bgg: [] } } }));
     expect(await query(GamesDocument, {})).toEqual({ ok: true, data: { games: { wishlist: [], bgg: [] } } });
     const [url, init] = spy.mock.calls[0];
-    const params = new URL(String(url), 'https://x.example').searchParams;
-    expect(String(url).startsWith('/api/graphql?')).toBe(true);
+    const params = new URL(urlOf(url), 'https://x.example').searchParams;
+    expect(urlOf(url).startsWith('/api/graphql?')).toBe(true);
     expect(params.get('operationName')).toBe('Games');
     expect(params.get('query')).toBe(GamesDocument.toString());
     expect(params.has('variables')).toBe(false);
     expect(init).toEqual({ headers: { 'x-graphql-yoga-csrf': '1' } });
     await query(EmailedSuggestionDocument, { id: 'sug-1' });
-    expect(new URL(String(spy.mock.calls[1][0]), 'https://x.example').searchParams.get('variables')).toBe(
+    expect(new URL(urlOf(spy.mock.calls[1][0]), 'https://x.example').searchParams.get('variables')).toBe(
       '{"id":"sug-1"}',
     );
   });
@@ -65,11 +66,11 @@ describe('query and request, in the details', () => {
     await request(doc('mutation\nLine { x }'), {});
     await request(doc('{ x }'), {});
     const names = spy.mock.calls.map(
-      ([, init]) => (JSON.parse(String(init?.body)) as { operationName?: string }).operationName,
+      ([, init]) => (JSON.parse(init?.body as string) as { operationName?: string }).operationName,
     );
     expect(names).toEqual(['Spaced', 'Line', undefined]);
     await query(doc('{ x }'), {});
-    expect(new URL(String(spy.mock.calls[3][0]), 'https://x.example').searchParams.get('operationName')).toBe('');
+    expect(new URL(urlOf(spy.mock.calls[3][0]), 'https://x.example').searchParams.get('operationName')).toBe('');
   });
 
   it('takes only strings for a message, a code and a status, and only objects for errors', async () => {
@@ -105,7 +106,7 @@ describe('request', () => {
     expect(url).toBe('/api/graphql');
     expect(init).toMatchObject({ method: 'POST', headers: { 'Content-Type': 'application/json' } });
     expect(init).not.toHaveProperty('signal');
-    const body: unknown = JSON.parse(String(init?.body));
+    const body: unknown = JSON.parse(init?.body as string);
     expect(body).toEqual({
       query: VoteDocument.toString(),
       operationName: 'Vote',
@@ -176,7 +177,7 @@ describe('subscriptions over server-sent events', () => {
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
       signal: controller.signal,
     });
-    expect(JSON.parse(String(init?.body))).toMatchObject({ operationName: 'AskRules', variables: { slug: 'catan' } });
+    expect(JSON.parse(init?.body as string)).toMatchObject({ operationName: 'AskRules', variables: { slug: 'catan' } });
   });
 
   it('reads each next event as an answer until complete, skipping comments and other events', async () => {
@@ -289,7 +290,7 @@ describe("the page's start-up trace", () => {
     const trace = metaTrace();
     // A trace id and a span id, and no sampling decision: each side samples by its own rate.
     expect(trace).toMatch(/^[0-9a-f]{32}-[0-9a-f]{16}$/);
-    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json({ data: null }));
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.resolve(json({ data: null })));
     await client.query(GamesDocument, {});
     const [traceId] = sentHeaders(spy.mock.calls[0][1])['sentry-trace'].split('-');
     expect(traceId).toBe(trace!.split('-')[0]);
@@ -341,7 +342,7 @@ describe("the page's start-up trace", () => {
     const client = await load(dsn);
     expect(metaTrace()).toBeUndefined();
     expect(document.head.querySelector('meta[name="baggage"]')).toBeNull();
-    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json({ data: null }));
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.resolve(json({ data: null })));
     await client.query(GamesDocument, {});
     expect(sentHeaders(spy.mock.calls[0][1])).toEqual({ 'x-graphql-yoga-csrf': '1' });
   });

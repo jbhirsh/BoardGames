@@ -53,7 +53,7 @@ function Sheet({
       seats={names.map((name, i) => ({
         id: i,
         name,
-        values: values[i]!,
+        values: values[i],
         holds: road === i ? ['road'] : [],
         total: i,
         ...seat,
@@ -452,7 +452,7 @@ describe('Next', () => {
   });
 
   it('starts the next player at the first row with something to enter', () => {
-    render(<Sheet fields={[FIELDS[4]!, PLAIN]} start={{ row: 1, seat: 0 }} />);
+    render(<Sheet fields={[FIELDS[4], PLAIN]} start={{ row: 1, seat: 0 }} />);
     press('Next');
     expect(openSquare()).toBe('Plain points, Ben');
   });
@@ -726,7 +726,7 @@ describe('a row’s name', () => {
   const sample = (pictures?: Record<string, ReactNode>) =>
     render(
       <ScoreTable
-        fields={[PLAIN, FIELDS[2]!]}
+        fields={[PLAIN, FIELDS[2]]}
         seats={[{ id: 0, name: 'Ana', values: {}, holds: [], total: 0 }]}
         unit="points"
         rules={{ lines: [], slug: 'azul' }}

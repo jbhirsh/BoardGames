@@ -86,7 +86,7 @@ describe('WishPage, exactly', () => {
   });
 
   it('offers no tabs for a single rulebook', async () => {
-    stubApi({}, [], [suggested({ id: 'sug-1', name: 'Azul', rulebooks: [books[0]!] })]);
+    stubApi({}, [], [suggested({ id: 'sug-1', name: 'Azul', rulebooks: [books[0]] })]);
     renderPage('sug-1');
     await screen.findByRole('heading', { level: 1, name: 'Azul' });
     expect(await screen.findByTestId('reader')).toHaveAttribute('data-src', '/rules/sug-1.pdf');

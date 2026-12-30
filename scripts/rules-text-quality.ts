@@ -7,6 +7,7 @@
 // Pure: the dictionary (public/words/enable.txt, additions.txt) is passed as
 // a lowercase Set.
 
+import { trimEndOf, trimStartOf } from '../shared/trim.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { must } from '../shared/must.ts';
@@ -85,7 +86,8 @@ export function loadDictionary(wordsDir: string): Set<string> {
 function strayLetters(text: string): number {
   const all = words(text);
   const stray = all.filter((w) => {
-    const core = w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+    const outside = /[^\p{L}\p{N}]/u;
+    const core = trimEndOf(trimStartOf(w, outside), outside);
     return /^\p{L}$/u.test(core) && !/^[aAI]$/.test(core);
   });
   return stray.length / all.length;

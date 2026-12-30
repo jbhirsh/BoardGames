@@ -61,7 +61,7 @@ describe('useStickyOffset', () => {
       constructor(cb: ResizeObserverCallback) {
         capturedCb = cb;
       }
-    } as unknown as typeof ResizeObserver;
+    };
 
     const div = document.createElement('div');
     const ref = { current: div };
@@ -102,7 +102,7 @@ describe('useStickyOffset', () => {
       constructor(cb: ResizeObserverCallback) {
         capturedCb = cb;
       }
-    } as unknown as typeof ResizeObserver;
+    };
 
     const div = document.createElement('div');
     div.getBoundingClientRect = () => ({ height: 91 }) as DOMRect;
@@ -125,8 +125,7 @@ describe('useStickyOffset', () => {
       observe = observeSpy;
       unobserve = vi.fn();
       disconnect = vi.fn();
-      constructor() {}
-    } as unknown as typeof ResizeObserver;
+    };
 
     const ref = { current: null };
     renderHook(() => useStickyOffset(ref));

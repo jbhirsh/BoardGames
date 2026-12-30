@@ -127,6 +127,15 @@ async function pickCover(container: HTMLElement, name: string) {
   fireEvent.load(preview);
 }
 
+function heldPreviews() {
+  const held: Array<{ game: string; signal?: AbortSignal; answer: (body: PreviewBody) => void }> = [];
+  const preview = (game: string, signal?: AbortSignal) =>
+    new Promise<PreviewBody>((resolve) => {
+      held.push({ game, signal, answer: resolve });
+    });
+  return { held, preview };
+}
+
 describe('AdminPanel', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => vi.restoreAllMocks());
@@ -476,14 +485,6 @@ describe('AdminPanel', () => {
       (answers[game] ?? { outcome: 'NO_MATCH' }) as PreviewBody;
 
     /** A preview that answers only when the test says, keeping the signal it was sent with. */
-    function heldPreviews() {
-      const held: Array<{ game: string; signal?: AbortSignal; answer: (body: PreviewBody) => void }> = [];
-      const preview = (game: string, signal?: AbortSignal) =>
-        new Promise<PreviewBody>((resolve) => {
-          held.push({ game, signal, answer: resolve });
-        });
-      return { held, preview };
-    }
 
     it('looks the pending games up one at a time in row order, showing each as it comes back, without announcing them', async () => {
       const { held, preview } = heldPreviews();
@@ -756,14 +757,6 @@ describe('AdminPanel: what each state of the queue and the form shows', () => {
   const edition = (bggId: number, year: number) => ({ ...FARAWAY, bggId, year, desc: `Edition of ${year}.` });
   const several: PreviewBody = { outcome: 'AMBIGUOUS', matches: [edition(1, 2007), edition(2, 2026)] };
   const rowOf = (suggester: string, game: string) => nameBox(suggester, game).closest('li')!;
-  const heldPreviews = () => {
-    const held: Array<{ game: string; signal?: AbortSignal; answer: (body: PreviewBody) => void }> = [];
-    const preview = (game: string, signal?: AbortSignal) =>
-      new Promise<PreviewBody>((resolve) => {
-        held.push({ game, signal, answer: resolve });
-      });
-    return { held, preview };
-  };
 
   beforeEach(() => localStorage.clear());
   afterEach(() => vi.restoreAllMocks());

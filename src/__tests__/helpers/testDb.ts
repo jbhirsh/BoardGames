@@ -36,16 +36,16 @@ const migrated = await (async () => {
  * not survive transactions. Such tests run in Node
  * (`@vitest-environment node`).
  */
-export async function testDb(): Promise<TestDb> {
+export function testDb(): Promise<TestDb> {
   const { dir, path } = place();
   writeFileSync(path, migrated);
   const opened = open({ url: `file:${path}` });
-  return {
+  return Promise.resolve({
     ...opened,
     path,
     close: () => {
       opened.client.close();
       rmSync(dir, { recursive: true, force: true });
     },
-  };
+  });
 }

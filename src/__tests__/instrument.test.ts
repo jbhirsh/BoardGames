@@ -132,7 +132,7 @@ describe('instrument', () => {
       },
     });
     // Spans stream: the SDK ignores beforeSendTransaction.
-    expect(options.beforeSendTransaction).toBeUndefined();
+    expect(options).not.toHaveProperty('beforeSendTransaction');
     const crumb = { category: 'navigation', data: { from: '/', to: '/deny?token=secret', url } };
     expect(options.beforeBreadcrumb!(crumb)).toEqual({
       category: 'navigation',

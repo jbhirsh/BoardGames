@@ -12,9 +12,9 @@ import { must } from '../../shared/must.ts';
 /** What a removal needs of the store (api/_resolvers/removal.ts), each call a phase where api/_api.ts builds it. */
 export interface FileStoreDeps {
   /** The path of every file whose path starts with `prefix`. */
-  list(prefix: string): Promise<string[]>;
+  list: (prefix: string) => Promise<string[]>;
   /** Deletes the files at `paths`; one already gone is no error. */
-  del(paths: string[]): Promise<void>;
+  del: (paths: string[]) => Promise<void>;
 }
 
 /** The public address of a store, no trailing slash: `https://<id>.public.blob.vercel-storage.com`. */

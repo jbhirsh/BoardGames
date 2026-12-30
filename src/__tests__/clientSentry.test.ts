@@ -77,7 +77,9 @@ describe('client/sentry', () => {
   it('loads the SDK once the browser is idle, not before', async () => {
     const { startSentry, captureMessage } = await fresh();
     startSentry(DSN);
-    expect(window.requestIdleCallback).toHaveBeenCalledExactlyOnceWith(expect.any(Function), { timeout: 3000 });
+    expect(vi.spyOn(window, 'requestIdleCallback')).toHaveBeenCalledExactlyOnceWith(expect.any(Function), {
+      timeout: 3000,
+    });
     await settle();
     expect(fetched.count).toBe(0);
     idle!();
@@ -201,7 +203,7 @@ describe('client/sentry', () => {
     const { startSentry } = await fresh();
     startSentry(DSN);
     startSentry(DSN);
-    expect(window.requestIdleCallback).toHaveBeenCalledOnce();
+    expect(vi.spyOn(window, 'requestIdleCallback')).toHaveBeenCalledOnce();
     uncaught(new Error('once'));
     await settle();
     expect(sdk.captureException).toHaveBeenCalledOnce();
@@ -211,8 +213,8 @@ describe('client/sentry', () => {
     const { startSentry, captureException, captureMessage } = await fresh();
     startSentry(undefined);
     startSentry('');
-    expect(window.requestIdleCallback).not.toHaveBeenCalled();
-    expect(window.addEventListener).not.toHaveBeenCalled();
+    expect(vi.spyOn(window, 'requestIdleCallback')).not.toHaveBeenCalled();
+    expect(vi.spyOn(window, 'addEventListener')).not.toHaveBeenCalled();
     captureException(new Error('dropped'));
     captureMessage('dropped');
     await settle();
@@ -224,7 +226,7 @@ describe('client/sentry', () => {
     vi.stubEnv('VITE_SENTRY_DSN', DSN);
     const { startSentry } = await fresh();
     startSentry();
-    expect(window.requestIdleCallback).toHaveBeenCalledOnce();
+    expect(vi.spyOn(window, 'requestIdleCallback')).toHaveBeenCalledOnce();
   });
 
   it('has the API client tell it of a call that failed (#358)', async () => {

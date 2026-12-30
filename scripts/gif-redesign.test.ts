@@ -66,8 +66,8 @@ async function play(scenario: Scenario, hasMatch = true) {
               a instanceof RegExp ? a.source : typeof a === 'object' ? (a as { name?: string }).name : String(a),
             )
             .join(' ');
-          return result && typeof result === 'object' && 'getByRole' in (result as object)
-            ? labelled(result as Record<string, unknown>, `${label} > ${key} ${text}`.trim())
+          return result && typeof result === 'object' && 'getByRole' in result
+            ? labelled(result, `${label} > ${key} ${text}`.trim())
             : result;
         };
       },

@@ -131,13 +131,13 @@ describe('the groups of a game’s Scoring Rules', () => {
     const rules = lines('**Optional rule:** a Spirit card scores.', 'Optional rule: a Spirit card may score twice.');
     const [spirit] = groupRules(rules, [row('Spirit card', { rule: /Spirit/ })]);
     expect(spirit).toMatchObject({ name: 'Spirit card', optional: true });
-    expect(spirit!.lines.map((l) => l.text)).toEqual(['A Spirit card scores.', 'A Spirit card may score twice.']);
+    expect(spirit.lines.map((l) => l.text)).toEqual(['A Spirit card scores.', 'A Spirit card may score twice.']);
     const [mixed] = groupRules(
       [...rules, ...lines('A Spirit card is 1 point.')],
       [row('Spirit card', { rule: /Spirit/ })],
     );
     expect(mixed).not.toHaveProperty('optional');
-    expect(mixed!.lines[0]!.text).toBe('**Optional rule:** a Spirit card scores.');
+    expect(mixed.lines[0].text).toBe('**Optional rule:** a Spirit card scores.');
   });
 
   it('give a rule on several rows to the one with rules of its own, or name them all', () => {

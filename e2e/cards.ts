@@ -72,7 +72,7 @@ export const SETUP_LAID_OUT = {
       starts: false,
       ...source(2, 'Each player takes 35 armies and 5 cards.'),
     },
-    SETUP.lines[2]!,
+    SETUP.lines[2],
   ],
 };
 

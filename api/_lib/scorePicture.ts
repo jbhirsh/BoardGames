@@ -54,7 +54,7 @@ const NAMESPACE = 'http://www.w3.org/2000/svg';
 
 /** One tag: closing, its name, its settings, and whether it holds nothing. */
 const TAG = /^<(\/?)([a-zA-Z]+)((?:\s+[a-zA-Z\d-]+="[^"<>&]*")*)\s*(\/?)>\s*/;
-const SETTING = /([a-zA-Z\d-]+)="([^"]*)"/g;
+const SETTING = /(?<![a-zA-Z\d-])([a-zA-Z\d-]+)="([^"]*)"/g;
 
 /** Whether a setting is one of ours, and its value points only inside the drawing. */
 function isSafeSetting(name: string, value: string): boolean {

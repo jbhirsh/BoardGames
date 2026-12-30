@@ -89,7 +89,7 @@ describe('the pictures the page reads', () => {
     expect([...pictures.keys()]).toEqual(['a', 'b']);
     const plain = pictures.get('a')!;
     expect(plain).toEqual({ src: expect.stringMatching(/^data:image\/svg\+xml,%3Csvg/) as string, framed: false });
-    expect(decodeURIComponent(plain.src.split(',')[1]!)).toBe(svg('<g fill="#fff"/>'));
+    expect(decodeURIComponent(plain.src.split(',')[1])).toBe(svg('<g fill="#fff"/>'));
     expect(pictures.get('b')).toEqual({
       src: painting,
       dark: `data:image/svg+xml,${encodeURIComponent(svg(''))}`,
@@ -115,7 +115,7 @@ describe("the Kingdom cards' pictures", () => {
     const db = await testDb();
     const row = (name: string, image: string) => ({ name, image, dark: null, framed: false });
     // Longer than a score sheet's picture may be, which a whole card may.
-    const whole = `${painting.replace(/=+$/, '')}${'A'.repeat(12_000)}`;
+    const whole = `${painting.replace(/(?<!=)=+$/, '')}${'A'.repeat(12_000)}`;
     try {
       await db.db
         .insert(scorePictures)
@@ -129,7 +129,7 @@ describe("the Kingdom cards' pictures", () => {
           row('kingdom-card/Village', whole),
           row('kingdom-card/Moat', `${whole}${'A'.repeat(68_000)}`),
         ]);
-      const deps = { db: async () => db.db };
+      const deps = { db: () => Promise.resolve(db.db) };
       expect(await listKingdomPictures(deps)).toEqual([
         { name: 'Harem (Farm)', image: painting },
         { name: 'Village', image: painting },
@@ -177,7 +177,7 @@ describe("the pictures of a game's pieces", () => {
           row('kingdom/Village', painting),
           row('gardens', painting),
         ]);
-      const deps = { db: async () => db.db };
+      const deps = { db: () => Promise.resolve(db.db) };
       const names = ['catan/road', 'catan/city', 'catan/port', 'catan/robber', 'catan/wood', 'catan/none', 'gardens'];
       expect(await listRulePictures(deps, names)).toEqual([
         { name: 'catan/city', image: painting, dark: painting },
@@ -205,7 +205,7 @@ describe("the pictures of a game's pieces", () => {
       const { data } = await api.run('query { rulePictures(names: ["catan/road"]) { name image dark } }');
       expect(data).toEqual({ rulePictures: [{ name: 'catan/road', image: painting, dark: null }] });
     } finally {
-      api.close();
+      await api.close();
     }
   });
 });
@@ -219,7 +219,7 @@ describe('the games answer', () => {
       await db.db
         .insert(scorePictures)
         .values([picture('b', good), picture('a', good, painting), picture('c', bad), picture('d', good, bad)]);
-      const { scorePictures: answered } = await listGames({ db: async () => db.db }, null);
+      const { scorePictures: answered } = await listGames({ db: () => Promise.resolve(db.db) }, null);
       expect(answered).toEqual([picture('a', good, painting), picture('b', good)]);
     } finally {
       db.close();

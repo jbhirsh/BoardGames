@@ -186,7 +186,7 @@ describe('SignInPage', () => {
     expect(auth.refresh).toHaveBeenCalledTimes(1);
   });
 
-  it('offers the owner the wishlist, a passkey and a sign-out', async () => {
+  it('offers the owner the wishlist, a passkey and a sign-out', () => {
     renderPage({ admin: true });
     expect(screen.getByRole('status')).toHaveTextContent("You're signed in as the owner on this browser.");
     expect(screen.getByRole('link', { name: 'Go to the wishlist' })).toHaveAttribute('href', '/?c=want');
@@ -215,7 +215,7 @@ describe('SignInPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add a passkey on this device' }));
     expect(screen.getByRole('button', { name: 'Adding a passkey…' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeDisabled();
-    await act(async () => resolve(OK));
+    await act(() => Promise.resolve(resolve(OK)));
     expect(await screen.findByText('Passkey added. Next time, sign in with Face ID.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Add a passkey/ })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Go to the wishlist' })).toBeInTheDocument();
@@ -348,10 +348,10 @@ describe('SignInPage', () => {
     act(() => session.setOwner(false));
     expect(client.signedInEmail).toHaveBeenCalledTimes(2);
     // The first lookup answers now: it is out of date, and nothing shows of it.
-    await act(async () => first.settle('stale@example.com'));
+    await act(() => Promise.resolve(first.settle('stale@example.com')));
     expect(screen.queryByText(/stale@example\.com/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    await act(async () => second.settle(null));
+    await act(() => Promise.resolve(second.settle(null)));
     expect(await googleButton()).toBeInTheDocument();
   });
 

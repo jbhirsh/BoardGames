@@ -28,11 +28,11 @@ async function picture(width: number, height: number, paint: (x: number, y: numb
 async function at(webp: Uint8Array, x: number, y: number): Promise<Rgb> {
   const { data } = await sharp(webp).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const i = (y * ART_SIZE + x) * 3;
-  return [data[i]!, data[i + 1]!, data[i + 2]!];
+  return [data[i], data[i + 1], data[i + 2]];
 }
 
 /** Whether two colours are near alike, as a lossy webp keeps them. */
-const near = (a: Rgb, b: Rgb) => a.every((v, i) => Math.abs(v - b[i]!) < 40);
+const near = (a: Rgb, b: Rgb) => a.every((v, i) => Math.abs(v - b[i]) < 40);
 
 /** The art's colours at its top, middle and bottom (or left, middle and right), down its centre line. */
 async function line(webp: Uint8Array, across = false): Promise<Rgb[]> {
@@ -41,7 +41,7 @@ async function line(webp: Uint8Array, across = false): Promise<Rgb[]> {
 }
 
 const expectColours = (got: Rgb[], want: Rgb[]) =>
-  expect(got.map((c, i) => near(c, want[i]!))).toEqual(want.map(() => true));
+  expect(got.map((c, i) => near(c, want[i]))).toEqual(want.map(() => true));
 
 describe('coverSquare', () => {
   it('centres the square on a wide cover, and on a nearly square tall one', () => {
@@ -237,7 +237,7 @@ describe('cutCover as framed by the owner', () => {
   });
 
   /** Whether each channel of `got` is within `by` of `want`: a flat colour, as a lossy webp keeps it. */
-  const within = (got: Rgb, want: Rgb, by = 14) => got.every((v, i) => Math.abs(v - want[i]!) <= by);
+  const within = (got: Rgb, want: Rgb, by = 14) => got.every((v, i) => Math.abs(v - want[i]) <= by);
 
   it('weights the ring colour by each edge strip: its own colour, by its area', async () => {
     const edges = await picture(60, 90, (x, y) =>

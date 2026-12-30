@@ -97,7 +97,7 @@ describe('RulebookReviewPanel', () => {
   });
 
   it('has no pager for a single page', () => {
-    drawn.state = { pictures: [PICTURES[0]!], pages: 1, failed: false };
+    drawn.state = { pictures: [PICTURES[0]], pages: 1, failed: false };
     renderPanel();
     expect(screen.queryByRole('button', { name: 'Previous page' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull();
@@ -170,9 +170,9 @@ describe('RulebookReviewPanel', () => {
           onTurnDown={() => {}}
         />,
       );
-      const text = screen.getByText('Full rules').closest('li')!.textContent!;
+      const text = screen.getByText('Full rules').closest('li')!.textContent;
       unmount();
-      return text.replace(/.*pages · /, '');
+      return text.slice(text.indexOf('pages · ') + 'pages · '.length);
     };
     expect(sized(1)).toBe('1 KB');
     expect(sized(1536)).toBe('2 KB');

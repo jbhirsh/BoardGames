@@ -369,7 +369,7 @@ describe('asking for all four parts', () => {
   const answer = (kinds: readonly DraftKind[]) => ok(Object.fromEntries(kinds.map((k) => [k, PARTS[k]])));
 
   it('asks for each part on its own, and keeps every answer', async () => {
-    const ask = vi.fn(async (_src: WriteUpSource, kinds: readonly DraftKind[]) => answer(kinds));
+    const ask = vi.fn((_src: WriteUpSource, kinds: readonly DraftKind[]) => Promise.resolve(answer(kinds)));
     const out = await cardsFrom(ask, SRC, [...DRAFT_KINDS]);
     expect(ask.mock.calls.map((c) => c[1])).toEqual(DRAFT_KINDS.map((k) => [k]));
     expect(Object.keys(out.cards).sort()).toEqual(['calculator', 'howto']);
@@ -388,18 +388,20 @@ describe('asking for all four parts', () => {
     expect(order.slice(2, 4)).toEqual(['start scoring', 'start howto']);
   });
   it('stops after the first part when it is refused', async () => {
-    const ask = vi.fn(async () => ({ text: '', stop: 'max_tokens', refusal: null }) as DraftReply);
+    const ask = vi.fn(() => Promise.resolve({ text: '', stop: 'max_tokens', refusal: null }));
     await expect(cardsFrom(ask, SRC, ['setup', 'scoring'])).rejects.toMatchObject({ code: 'DRAFT_UNUSABLE' });
     expect(ask).toHaveBeenCalledTimes(1);
   });
   it('asks for only the parts named, each on its own', async () => {
-    const ask = vi.fn(async (_src: WriteUpSource, kinds: readonly DraftKind[]) => answer(kinds));
+    const ask = vi.fn((_src: WriteUpSource, kinds: readonly DraftKind[]) => Promise.resolve(answer(kinds)));
     await cardsFrom(ask, SRC, ['scoring', 'calculator']);
     expect(ask.mock.calls.map((c) => c[1])).toEqual([['scoring'], ['calculator']]);
   });
   it('is refused when any request is', async () => {
-    const ask = async (_src: WriteUpSource, kinds: readonly DraftKind[]) =>
-      kinds.includes('calculator') ? ({ text: '', stop: 'max_tokens', refusal: null } as DraftReply) : answer(kinds);
+    const ask = (_src: WriteUpSource, kinds: readonly DraftKind[]) =>
+      Promise.resolve(
+        kinds.includes('calculator') ? ({ text: '', stop: 'max_tokens', refusal: null } as DraftReply) : answer(kinds),
+      );
     await expect(cardsFrom(ask, SRC, [...DRAFT_KINDS])).rejects.toMatchObject({ code: 'DRAFT_UNUSABLE' });
   });
 });

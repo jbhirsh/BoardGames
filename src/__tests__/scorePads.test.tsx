@@ -210,11 +210,17 @@ describe('the team pad', () => {
       fireEvent.click(screen.getByRole('button', { name: /^Start the timer/ }));
       const pill = screen.getByRole('group', { name: 'Timer' });
       expect(pill).toHaveClass('bg-blue-bg');
-      act(() => vi.advanceTimersByTime(49_000));
+      act(() => {
+        vi.advanceTimersByTime(49_000);
+      });
       expect(pill).toHaveClass('bg-blue-bg');
-      act(() => vi.advanceTimersByTime(1_000));
+      act(() => {
+        vi.advanceTimersByTime(1_000);
+      });
       expect(pill).toHaveClass('animate-time-warn', 'bg-warn-bg');
-      act(() => vi.advanceTimersByTime(10_000));
+      act(() => {
+        vi.advanceTimersByTime(10_000);
+      });
       expect(pill).toHaveClass('bg-bad-tint/12');
       expect(pill).not.toHaveClass('animate-time-warn');
     } finally {

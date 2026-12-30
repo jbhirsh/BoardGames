@@ -62,7 +62,7 @@ describe('the how-to-play scenario', () => {
     const { page, handle } = fakes();
     await howto.setup(page);
     const games = await route(handle, 'Games');
-    const sent = JSON.parse((games.fulfill.mock.calls[0]![0] as { body: string }).body) as {
+    const sent = JSON.parse((games.fulfill.mock.calls[0][0] as { body: string }).body) as {
       data: { games: { cards: Array<{ kind: string }> } };
     };
     expect(sent.data.games.cards.map((c) => c.kind)).toEqual(['setup', 'howto']);

@@ -181,7 +181,7 @@ describe('PlayLogProvider', () => {
     const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(
       (_url, init) =>
         new Promise<Response>((resolve) => {
-          const body = JSON.parse(String(init?.body)) as { operationName: string };
+          const body = JSON.parse(init?.body as string) as { operationName: string };
           if (body.operationName === 'LogPlay') answer = resolve;
           else resolve(Response.json({ data: { deletePlay: true } }));
         }),
@@ -190,7 +190,7 @@ describe('PlayLogProvider', () => {
     act(() => result.current.log(play('a')));
     act(() => result.current.remove('a'));
     expect(result.current.waiting).toBe(2);
-    await act(async () => answer(Response.json({ data: { logPlay: { id: 'a' } } })));
+    await act(() => Promise.resolve(answer(Response.json({ data: { logPlay: { id: 'a' } } }))));
     await waitForHook(() => expect(result.current.status('a')).toBe('undone'));
     expect(operations(spy).map((o) => o.operationName)).toEqual(['LogPlay', 'DeletePlay']);
   });
@@ -263,7 +263,7 @@ describe('PlayLogProvider', () => {
     const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(
       (_url, init) =>
         new Promise<Response>((resolve) => {
-          const body = JSON.parse(String(init?.body)) as { variables: { play: LoggedPlay } };
+          const body = JSON.parse(init?.body as string) as { variables: { play: LoggedPlay } };
           if (body.variables.play.id === 'a') answer = resolve;
           else resolve(Response.json({ data: { logPlay: { id: body.variables.play.id } } }));
         }),
@@ -277,7 +277,7 @@ describe('PlayLogProvider', () => {
       result.current.clear();
       result.current.log(play('c'));
     });
-    await act(async () => answer(Response.json({ data: { logPlay: { id: 'a' } } })));
+    await act(() => Promise.resolve(answer(Response.json({ data: { logPlay: { id: 'a' } } }))));
     await waitForHook(() => expect(result.current.status('c')).toBe('saved'));
     expect(operations(spy).map((o) => (o.variables.play as LoggedPlay).id)).toEqual(['a', 'c']);
     expect(result.current.waiting).toBe(0);
@@ -323,11 +323,7 @@ function Banner({
     </PadGameContext.Provider>
   );
 }
-const page = (children: ReactNode) => (
-  <MemoryRouter>
-    <PlayLogProvider>{children}</PlayLogProvider>
-  </MemoryRouter>
-);
+const page = (children: ReactNode) => provider({ children });
 const logged = (spy: ReturnType<typeof stubGraphql>) => operations(spy).map((o) => o.operationName);
 /** The line under the banner, if there is one. */
 const line = () => document.querySelector('[data-play-line]');
@@ -339,15 +335,21 @@ describe('the saved line', () => {
     const spy = stubGraphql(ok);
     render(page(<Banner />));
     await soon(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
-    act(() => vi.advanceTimersByTime(SAVED_LINE_MS - 500));
+    act(() => {
+      vi.advanceTimersByTime(SAVED_LINE_MS - 500);
+    });
     expect(document.querySelector('[data-play-line="saved"]')).not.toHaveClass('opacity-0');
     const sent = operations(spy)[0].variables.play as LoggedPlay;
     expect(sent).toMatchObject({ gameId: 'azul', part: '', players });
     expect(sent.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(sent.playedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    act(() => vi.advanceTimersByTime(500));
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
     expect(document.querySelector('[data-play-line="saved"]')).toHaveClass('opacity-0');
-    act(() => vi.advanceTimersByTime(300));
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
     expect(screen.queryByText('Saved to the log')).not.toBeInTheDocument();
   });
 
@@ -446,12 +448,16 @@ describe('the saved line', () => {
     const spy = stubGraphql(ok);
     const { rerender } = render(page(<Banner />));
     await soon(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
-    act(() => vi.advanceTimersByTime(1000));
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
     rerender(page(<Banner result={[players[0], { ...players[1], score: 50 }]} />));
     // Saved all the while the edit is out: the line doesn't blink.
     expect(screen.getByText('Saved to the log')).toBeInTheDocument();
     await soon(() => expect(logged(spy)).toEqual(['LogPlay', 'EditPlay']));
-    act(() => vi.advanceTimersByTime(SAVED_LINE_MS + 300));
+    act(() => {
+      vi.advanceTimersByTime(SAVED_LINE_MS + 300);
+    });
     expect(screen.queryByText('Saved to the log')).not.toBeInTheDocument();
   });
 
@@ -460,12 +466,16 @@ describe('the saved line', () => {
     stubGraphql(ok);
     const { rerender } = render(page(<Banner />));
     await soon(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
-    act(() => vi.advanceTimersByTime(SAVED_LINE_MS + 300));
+    act(() => {
+      vi.advanceTimersByTime(SAVED_LINE_MS + 300);
+    });
     expect(line()).toBeNull();
     stubGraphql({ EditPlay: () => gqlError('Server error', 'INTERNAL_SERVER_ERROR', 500) });
     rerender(page(<Banner result={[players[0], { ...players[1], score: 50 }]} />));
     await soon(() => expect(screen.getByText('Couldn’t save')).toBeInTheDocument());
-    act(() => vi.advanceTimersByTime(SAVED_LINE_MS + 300));
+    act(() => {
+      vi.advanceTimersByTime(SAVED_LINE_MS + 300);
+    });
     expect(screen.getByText('Couldn’t save')).toBeInTheDocument();
     stubGraphql(ok);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -479,7 +489,9 @@ describe('the saved line', () => {
     stubGraphql(ok);
     const { rerender } = render(page(<Banner />));
     await soon(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
-    act(() => vi.advanceTimersByTime(SAVED_LINE_MS + 300));
+    act(() => {
+      vi.advanceTimersByTime(SAVED_LINE_MS + 300);
+    });
     stubGraphql({ EditPlay: () => gqlError('Server error', 'INTERNAL_SERVER_ERROR', 500) });
     rerender(page(<Banner result={[players[0], { ...players[1], score: 50 }]} />));
     await soon(() => expect(screen.getByText('Couldn’t save')).toBeInTheDocument());
@@ -493,20 +505,28 @@ describe('the saved line', () => {
     stubGraphql(ok);
     render(page(<Banner />));
     await soon(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
-    act(() => vi.advanceTimersByTime(2000));
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Undo saving to the log' }));
     await soon(() => expect(screen.getByText('Taken off the log')).toBeInTheDocument());
     const held = document.activeElement;
     expect(held).toHaveAttribute('data-focus-target', 'play-line');
     // Focus is only handed to it: Tab never stops there.
     expect(held).toHaveAttribute('tabindex', '-1');
-    act(() => vi.advanceTimersByTime(SAVED_LINE_MS * 3));
+    act(() => {
+      vi.advanceTimersByTime(SAVED_LINE_MS * 3);
+    });
     expect(line()).not.toHaveClass('opacity-0');
     // Its own few seconds once focus moves on.
     act(() => (held as HTMLElement).blur());
-    act(() => vi.advanceTimersByTime(1500));
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
     expect(line()).not.toHaveClass('opacity-0');
-    act(() => vi.advanceTimersByTime(SAVED_LINE_MS));
+    act(() => {
+      vi.advanceTimersByTime(SAVED_LINE_MS);
+    });
     expect(line()).toBeNull();
     // The line stays in the page, empty, so focus handed to it has somewhere to be.
     expect(held).toBeInTheDocument();
@@ -519,14 +539,20 @@ describe('the saved line', () => {
     await soon(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
     const undo = screen.getByRole('button', { name: 'Undo saving to the log' });
     act(() => undo.focus());
-    act(() => vi.advanceTimersByTime(SAVED_LINE_MS * 2));
+    act(() => {
+      vi.advanceTimersByTime(SAVED_LINE_MS * 2);
+    });
     expect(line()).not.toHaveClass('opacity-0');
     // From the button to the line itself is still inside it.
     act(() => (document.querySelector('[data-focus-target="play-line"]') as HTMLElement).focus());
-    act(() => vi.advanceTimersByTime(SAVED_LINE_MS * 2));
+    act(() => {
+      vi.advanceTimersByTime(SAVED_LINE_MS * 2);
+    });
     expect(line()).not.toHaveClass('opacity-0');
     act(() => (document.activeElement as HTMLElement).blur());
-    act(() => vi.advanceTimersByTime(SAVED_LINE_MS + 300));
+    act(() => {
+      vi.advanceTimersByTime(SAVED_LINE_MS + 300);
+    });
     expect(line()).toBeNull();
     act(() => (document.querySelector('[data-focus-target="play-line"]') as HTMLElement).focus());
     expect(screen.getByText('Saved to the log')).toBeInTheDocument();
@@ -542,7 +568,7 @@ describe('the saved line', () => {
     );
     render(page(<Banner />));
     expect(line()).toBeNull();
-    await act(async () => answer(Response.json({ data: { logPlay: { id: 'a' } } })));
+    await act(() => Promise.resolve(answer(Response.json({ data: { logPlay: { id: 'a' } } }))));
     expect(await screen.findByText('Saved to the log')).toBeInTheDocument();
   });
 
@@ -556,10 +582,14 @@ describe('the saved line', () => {
         }),
     );
     render(page(<Banner />));
-    act(() => vi.advanceTimersByTime(2000));
-    await act(async () => answer(Response.json({ data: { logPlay: { id: 'a' } } })));
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    await act(() => Promise.resolve(answer(Response.json({ data: { logPlay: { id: 'a' } } }))));
     await soon(() => expect(screen.getByText('Saved to the log')).toBeInTheDocument());
-    act(() => vi.advanceTimersByTime(SAVED_LINE_MS - 500));
+    act(() => {
+      vi.advanceTimersByTime(SAVED_LINE_MS - 500);
+    });
     expect(line()).not.toHaveClass('opacity-0');
   });
 

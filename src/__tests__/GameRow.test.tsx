@@ -221,14 +221,14 @@ describe('GameRow', () => {
       deckGame.subgames!.length + 1,
     );
     expect(pop.queryByRole('button', { name: /^(Previous|Next):/ })).not.toBeInTheDocument();
-    fireEvent.click(within(pop.getByRole('group', { name: 'Versions' })).getAllByRole('button')[1]!);
+    fireEvent.click(within(pop.getByRole('group', { name: 'Versions' })).getAllByRole('button')[1]);
     expect(pop.getByRole('heading', { level: 2, name: deckGame.subgames![0].name })).toBeInTheDocument();
   });
 
   it('plays the rulebook of the page the pop-up is turned to', () => {
     renderRow(addonGame, true);
     const pop = within(screen.getByRole('dialog'));
-    fireEvent.click(within(pop.getByRole('group', { name: 'Versions' })).getAllByRole('button')[1]!);
+    fireEvent.click(within(pop.getByRole('group', { name: 'Versions' })).getAllByRole('button')[1]);
     const sub = addonGame.subgames![0];
     expect(pop.getByRole('link', { name: `Play ${addonGame.name}` })).toHaveAttribute(
       'href',
@@ -252,7 +252,7 @@ describe('GameRow', () => {
   it('tags an expansion’s page as one, and has no dots without any', () => {
     renderRow(addonGame, true);
     fireEvent.click(
-      within(within(screen.getByRole('dialog')).getByRole('group', { name: 'Versions' })).getAllByRole('button')[1]!,
+      within(within(screen.getByRole('dialog')).getByRole('group', { name: 'Versions' })).getAllByRole('button')[1],
     );
     expect(within(screen.getByRole('dialog')).getByText('expansion')).toBeInTheDocument();
     cleanup();

@@ -37,9 +37,9 @@ export interface Capture {
 export function sentryCapture(): Capture {
   const bodies: string[] = [];
   const transport: Capture['transport'] = (options) =>
-    Sentry.createTransport(options, async ({ body }) => {
+    Sentry.createTransport(options, ({ body }) => {
       bodies.push(typeof body === 'string' ? body : new TextDecoder().decode(body));
-      return { statusCode: 200 };
+      return Promise.resolve({ statusCode: 200 });
     });
   return {
     transport,

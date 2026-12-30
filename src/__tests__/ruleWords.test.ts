@@ -11,9 +11,9 @@ type LineText = string | Parameters<typeof setupToText>[0];
 
 /** What a game's rules mark in a line: the words, with the pieces they open. */
 function opened(game: string, line: string): [string, readonly string[]][] {
-  const list = RULE_WORDS[game]!;
+  const list = RULE_WORDS[game];
   return [...markPieces(line, phrasesOf(list), new Set()).matchAll(/\{piece (\d+): ([^}]+)\}/g)].map(
-    ([, entry, words]) => [words!, list[Number(entry)]!.pieces],
+    ([, entry, words]) => [words, list[Number(entry)].pieces],
   );
 }
 

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { streamOf } from './helpers/stream';
 import { describe, it, expect, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import {
@@ -53,9 +54,7 @@ function fakeClient(events: Event[], opts: { failOnResponse?: Error } = {}) {
     return {
       withResponse: () => (opts.failOnResponse ? Promise.reject(opts.failOnResponse) : Promise.resolve({})),
       abort,
-      async *[Symbol.asyncIterator]() {
-        yield* events;
-      },
+      [Symbol.asyncIterator]: () => streamOf(...events),
     };
   });
   return { client: { messages: { stream } } as unknown as Anthropic, stream, abort };

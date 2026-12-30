@@ -75,10 +75,11 @@ async function addPasskeyAnswered(page: Page, refuse = false): Promise<void> {
       getClientExtensionResults: () => ({}),
     };
     if (typeof window.PublicKeyCredential !== 'function') {
-      const StandIn = class {
-        static isUserVerifyingPlatformAuthenticatorAvailable = () => Promise.resolve(true);
-        static isConditionalMediationAvailable = () => Promise.resolve(false);
-      };
+      // A function, as the real one is, with the two questions the sign-in library asks of it.
+      const StandIn = Object.assign(function PublicKeyCredential() {}, {
+        isUserVerifyingPlatformAuthenticatorAvailable: () => Promise.resolve(true),
+        isConditionalMediationAvailable: () => Promise.resolve(false),
+      });
       Object.defineProperty(window, 'PublicKeyCredential', { value: StandIn, configurable: true, writable: true });
     }
     Object.defineProperty(navigator, 'credentials', {

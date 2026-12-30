@@ -99,15 +99,15 @@ export const gameRow = createInsertSchema(games, {
   position: (s) => s.int('A place in the order is a whole number').min(0, 'A place in the order is 0 or more'),
 })
   .refine((g) => g.minPlayers <= g.maxPlayers, {
-    message: "The fewest players can't be more than the most",
+    error: "The fewest players can't be more than the most",
     path: ['maxPlayers'],
   })
   .refine((g) => (g.artPath == null) === (g.artHash == null), {
-    message: 'Box art has both its path and its hash, or neither',
+    error: 'Box art has both its path and its hash, or neither',
     path: ['artHash'],
   })
   .refine((g) => g.artPath == null || g.artHash == null || g.artPath.endsWith(`-${g.artHash}.webp`), {
-    message: "Box art's path names its hash",
+    error: "Box art's path names its hash",
     path: ['artPath'],
   });
 
@@ -121,7 +121,7 @@ export const suggestionRow = createInsertSchema(suggestions, {
   createdAt: when,
   decidedAt: when,
 }).refine((s) => s.decidedAt == null || s.decidedAt >= s.createdAt, {
-  message: "A suggestion can't be decided before it was made",
+  error: "A suggestion can't be decided before it was made",
   path: ['decidedAt'],
 });
 

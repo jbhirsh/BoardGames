@@ -29,7 +29,7 @@ function scoreAnother(rounds: readonly AzulRound[]): number[] {
       if (down > 1) total += down;
       if (across === 1 && down === 1) total += 1;
     });
-    total = Math.max(0, total - [0, 1, 2, 4, 6, 8, 11, 14][floor]!);
+    total = Math.max(0, total - [0, 1, 2, 4, 6, 8, 11, 14][floor]);
     return total;
   });
 }

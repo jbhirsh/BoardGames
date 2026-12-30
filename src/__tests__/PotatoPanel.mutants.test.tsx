@@ -22,7 +22,9 @@ describe('PotatoPanel disc', () => {
     expect(disc()).toHaveClass('text-[22px]');
     expect(disc()).not.toHaveClass('text-[30px]', 'cursor-pointer');
     expect(disc()).toBeDisabled();
-    act(() => vi.advanceTimersByTime(11_000));
+    act(() => {
+      vi.advanceTimersByTime(11_000);
+    });
     expect(disc()).toHaveClass('text-[22px]');
     expect(disc()).not.toHaveClass('text-[30px]', 'cursor-pointer');
     expect(disc()).toBeDisabled();

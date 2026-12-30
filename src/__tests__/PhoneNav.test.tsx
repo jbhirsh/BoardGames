@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach, onTestFinished } from 'vitest';
+import { standIn } from './helpers/standIn';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import PhoneNav from '../components/PhoneNav';
@@ -80,10 +81,9 @@ describe('PhoneNav', () => {
 
   it('holds Suggest a game back until the wishlist is in, then takes the reader to the form', () => {
     const scrollIntoView = vi.fn();
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = scrollIntoView;
+    const restore = standIn(Element.prototype, 'scrollIntoView', scrollIntoView);
     onTestFinished(() => {
-      Element.prototype.scrollIntoView = original;
+      restore();
     });
     const view = renderNav(false);
     fireEvent.click(want());

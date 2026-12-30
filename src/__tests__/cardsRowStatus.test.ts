@@ -215,16 +215,16 @@ describe('calculatorInputs', () => {
           label: 'Eggs',
           rate: { count: 1, points: 1 },
           held: null,
-          sources: [{ ...SRC.sources[0]!, page: 8 }],
+          sources: [{ ...SRC.sources[0], page: 8 }],
         },
         {
           id: 'b',
           label: 'Unused food',
           rate: { count: 2, points: 1 },
           held: null,
-          sources: [{ ...SRC.sources[0]!, page: 9 }],
+          sources: [{ ...SRC.sources[0], page: 9 }],
         },
-        { id: 'c', label: 'Bonus cards', rate: null, held: null, sources: [{ ...SRC.sources[0]!, page: 10 }] },
+        { id: 'c', label: 'Bonus cards', rate: null, held: null, sources: [{ ...SRC.sources[0], page: 10 }] },
       ],
     };
     expect(calculatorInputs(sheet)).toEqual([

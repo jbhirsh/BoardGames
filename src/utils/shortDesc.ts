@@ -7,6 +7,6 @@ import { must } from '../../shared/must.ts';
 
 export function shortDesc(desc: string): string {
   // A closing quote or bracket after the stop stays with the sentence.
-  const m = /(.*?[.!?][\u201d"')\]]*)(?=\s)/s.exec(desc.trim());
+  const m = /^(.*?[.!?][\u201d"')\]]*)(?=\s)/s.exec(desc.trim());
   return m ? must(m[1]) : desc.trim();
 }

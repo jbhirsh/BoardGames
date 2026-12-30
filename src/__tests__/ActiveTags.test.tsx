@@ -114,7 +114,7 @@ describe('ActiveTags', () => {
       if (originalClipboard) {
         Object.defineProperty(navigator, 'clipboard', originalClipboard);
       } else {
-        Reflect.deleteProperty(navigator as object, 'clipboard');
+        Reflect.deleteProperty(navigator, 'clipboard');
       }
     });
 
@@ -128,8 +128,10 @@ describe('ActiveTags', () => {
       fireEvent.change(screen.getByRole('textbox', { name: 'Number of players' }), { target: { value: '5' } });
 
       const share = screen.getByRole('button', { name: /Share link/ });
-      await act(async () => {
+      await act(() => {
         fireEvent.click(share);
+
+        return Promise.resolve();
       });
 
       expect(writeText).toHaveBeenCalledTimes(1);
@@ -147,8 +149,10 @@ describe('ActiveTags', () => {
       renderActiveTags();
       fireEvent.change(screen.getByRole('textbox', { name: 'Number of players' }), { target: { value: '4' } });
 
-      await act(async () => {
+      await act(() => {
         fireEvent.click(screen.getByRole('button', { name: /Share link/ }));
+
+        return Promise.resolve();
       });
 
       // Label stays as "Share link" and the live region remains empty.

@@ -120,10 +120,10 @@ describe('a line with no source', () => {
     unfold(dialog, 'Setup');
     const [bare, sourced] = within(part(dialog, 'Setup')).getAllByRole('listitem');
     expect(bare).toHaveTextContent(/^Unsourced step\.$/);
-    expect(within(bare!).queryByText(/^p\./)).toBeNull();
-    expect(bare!.querySelector('q')).toBeNull();
-    expect(within(sourced!).getByText('p.3')).toBeInTheDocument();
-    expect(within(sourced!).getByText(SRC.sources[0]!.quote)).toBeInTheDocument();
+    expect(within(bare).queryByText(/^p\./)).toBeNull();
+    expect(bare.querySelector('q')).toBeNull();
+    expect(within(sourced).getByText('p.3')).toBeInTheDocument();
+    expect(within(sourced).getByText(SRC.sources[0].quote)).toBeInTheDocument();
   });
 
   it('shows a rule with no page and no quote as its words alone, beside one that has both', () => {
@@ -144,10 +144,10 @@ describe('a line with no source', () => {
     unfold(dialog, 'Scoring Rules');
     const [bare, sourced] = within(part(dialog, 'Scoring Rules')).getAllByRole('listitem');
     expect(bare).toHaveTextContent(/^Unsourced rule\.$/);
-    expect(within(bare!).queryByText(/^p\./)).toBeNull();
-    expect(bare!.querySelector('q')).toBeNull();
-    expect(within(sourced!).getByText('p.4')).toBeInTheDocument();
-    expect(within(sourced!).getByText(SRC.sources[0]!.quote)).toBeInTheDocument();
+    expect(within(bare).queryByText(/^p\./)).toBeNull();
+    expect(bare.querySelector('q')).toBeNull();
+    expect(within(sourced).getByText('p.4')).toBeInTheDocument();
+    expect(within(sourced).getByText(SRC.sources[0].quote)).toBeInTheDocument();
   });
 
   it('puts a note under a calculator input only where it has one', () => {
@@ -349,7 +349,7 @@ describe('saving edits', () => {
   const cards = drafts();
   const saved = owner('setup', 'draft', {
     ...SETUP,
-    lines: [{ ...SETUP.lines[0]!, text: ['Deal ', { n: '6' }, ' tiles.'] }, SETUP.lines[1]],
+    lines: [{ ...SETUP.lines[0], text: ['Deal ', { n: '6' }, ' tiles.'] }, SETUP.lines[1]],
   });
 
   it('hands back every part, with only the one saved replaced', async () => {

@@ -74,8 +74,8 @@ describe('the cards-quotes scenario', () => {
       gameCards: Array<{ kind: string; status: string; body: string }>;
     };
     expect(stored.gameCards.map((c) => [c.kind, c.status])).toEqual([['scoring', 'draft']]);
-    const rules = (JSON.parse(stored.gameCards[0]!.body) as { rules: Array<{ sources: unknown[] }> }).rules;
-    expect(rules[0]!.sources).toHaveLength(4);
+    const rules = (JSON.parse(stored.gameCards[0].body) as { rules: Array<{ sources: unknown[] }> }).rules;
+    expect(rules[0].sources).toHaveLength(4);
   });
 
   it('is ready once the game has its pencil', async () => {

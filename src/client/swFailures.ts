@@ -20,7 +20,7 @@ function cleanPath(path: unknown): string | undefined {
 }
 
 function onMessage(event: MessageEvent): void {
-  const { data }: { data: unknown } = event;
+  const data: unknown = event.data;
   if (typeof data !== 'object' || data === null) return;
   const { type, kind, path } = data as { type?: unknown; kind?: unknown; path?: unknown };
   if (type !== FAILURE_MESSAGE) return;

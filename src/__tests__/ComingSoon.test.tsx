@@ -99,7 +99,7 @@ describe('ComingSoon', () => {
 
   it('opens a row on a click, as the collection does', () => {
     renderComingSoon();
-    const first = COMING_SOON[0]!.name;
+    const first = COMING_SOON[0].name;
     const toggle = screen.getByRole('button', { name: `More about ${first}` });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(toggle);

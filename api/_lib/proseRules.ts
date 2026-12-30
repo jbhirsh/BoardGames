@@ -43,6 +43,28 @@ function masked(text: string): string {
   return `C${moved.join('')}`;
 }
 
+const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
+const OPENS_A_WORD = /^[^\s\p{L}\p{N}]*[\p{L}\p{N}]/u;
+
+/** The words of a quote: parted at a space only once a word is behind it and one is ahead. */
+function quotedWords(text: string): string[] {
+  // The runs between spaces, with each space at the odd places.
+  const pieces = text.split(/(\s+)/);
+  const words: string[] = [];
+  let word = pieces[0] ?? '';
+  let begun = LETTER_OR_DIGIT.test(word);
+  for (let i = 1; i < pieces.length; i += 2) {
+    const next = pieces[i + 1] ?? '';
+    if (begun && OPENS_A_WORD.test(next)) {
+      words.push(word);
+      word = next;
+    } else word += `${pieces[i]}${next}`;
+    begun ||= LETTER_OR_DIGIT.test(next);
+  }
+  words.push(word);
+  return words;
+}
+
 /**
  * Quoted words are someone else's: up to three count as themselves, more as one. The closing mark
  * stays, as a stop before it ends the sentence.
@@ -51,7 +73,7 @@ function quoted(text: string): string {
   return text.replace(/“[^“”]*”|(?<![\p{L}\p{N}])"[^"]*"(?![\p{L}\p{N}])/gu, (q) => {
     const [end] = /[.!?]?["”]$/.exec(q) as RegExpExecArray;
     const inside = q.slice(0, q.length - end.length);
-    const words = inside.split(/(?<=[\p{L}\p{N}].*)\s+(?=[^\s\p{L}\p{N}]*[\p{L}\p{N}])/u);
+    const words = quotedWords(inside);
     return (words.length > 3 ? masked(inside) : words.map(masked).join(' ')) + end;
   });
 }

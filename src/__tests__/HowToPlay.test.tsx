@@ -37,7 +37,7 @@ describe('HowToPlay, a line with several sources', () => {
     expect(first).toHaveClass('h-11');
     expect(second).toHaveClass('h-11');
     expect(screen.getByRole('link', { name: 'Rulebook, p.8' })).toHaveClass('h-11');
-    fireEvent.click(second!);
+    fireEvent.click(second);
     expect(onOpen).toHaveBeenCalledWith({ page: 5, quote: 'Second.' });
   });
 });

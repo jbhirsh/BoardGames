@@ -163,8 +163,8 @@ describe('main', () => {
   it('signs in to the API before drafting, and stops when that fails', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', 'k');
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const retrieve = vi.fn(async () => {
-      throw new Error('token expired');
+    const retrieve = vi.fn(() => {
+      return Promise.reject(new Error('token expired'));
     });
     const api = { models: { retrieve } } as unknown as Anthropic;
     expect(await main([], undefined, () => api)).toBe(1);
@@ -202,19 +202,22 @@ describe('main', () => {
     };
     it('passes when every game comes out as its rulebook has it', async () => {
       const log = quiet();
-      draftedBy.fn.mockImplementation(async (name) => right(name));
+      draftedBy.fn.mockImplementation((name) => Promise.resolve(right(name)));
       expect(await main([])).toBe(0);
       expect(log.mock.calls.map((c) => String(c[0])).join('\n')).toContain('6 of 6 games came out');
       expect(log.mock.calls.map((c) => String(c[0])).join('\n')).not.toContain('left out');
     });
     it('fails for a game with no rule that ends the game, one that errors, and one that is wrong', async () => {
       const log = quiet();
-      draftedBy.fn.mockImplementation(async (name) => {
+      draftedBy.fn.mockImplementation((name) => {
         if (name === 'Mud Stomp')
-          return { ...right(name), cards: { ...right(name).cards, scoring: { rules: [{ outcome: null }] } } };
-        if (name === 'Four Jars') throw new Error('boom');
-        if (name === 'Lantern Walk') return { cards: {}, unsourced: [] };
-        return right(name);
+          return Promise.resolve({
+            ...right(name),
+            cards: { ...right(name).cards, scoring: { rules: [{ outcome: null }] } },
+          });
+        if (name === 'Four Jars') return Promise.reject(new Error('boom'));
+        if (name === 'Lantern Walk') return Promise.resolve({ cards: {}, unsourced: [] });
+        return Promise.resolve(right(name));
       });
       expect(await main([])).toBe(1);
       const out = log.mock.calls.map((c) => String(c[0])).join('\n');

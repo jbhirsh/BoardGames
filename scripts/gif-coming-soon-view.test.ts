@@ -58,7 +58,7 @@ describe('the Coming Soon view scenario', () => {
   it('opens at the page, with Coming Soon in view', async () => {
     const { page, log } = fakes();
     expect(comingSoonView.path).toBe('/');
-    await comingSoonView.ready!(page);
+    await comingSoonView.ready(page);
     expect(log).toEqual([
       ['waitFor', 'region Coming Soon'],
       ['scrollIntoView', 'region Coming Soon'],

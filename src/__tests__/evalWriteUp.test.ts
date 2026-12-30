@@ -92,7 +92,10 @@ describe('summarize', () => {
     const flagged = result({
       verdict: { ...GOOD, unsupported: [{ claim: 'won an award', evidence: 'not in the sources', real: true }] },
     });
-    const ten = (ungrounded: number) => [...Array(10 - ungrounded).fill(result()), ...Array(ungrounded).fill(flagged)];
+    const ten = (ungrounded: number) => [
+      ...Array.from({ length: 10 - ungrounded }, () => result()),
+      ...Array(ungrounded).fill(flagged),
+    ];
     expect(summarize(ten(2))).toMatchObject({ ok: true, ungrounded: 2 });
     expect(summarize(ten(3))).toMatchObject({ ok: false, ungrounded: 3 });
     expect(summarize([result(), flagged]).ok).toBe(false);
@@ -120,8 +123,8 @@ describe('the one-line description and content rules', () => {
 
   it('fails the run when fewer than 8 of 10 drafts keep their one-line description or the content rules', () => {
     const ten = (bad: number, over: Partial<GameResult>) => [
-      ...Array(10 - bad).fill(result()),
-      ...Array(bad).fill(result(over)),
+      ...Array.from({ length: 10 - bad }, () => result()),
+      ...Array.from({ length: bad }, () => result(over)),
     ];
     expect(summarize(ten(2, { short: null }))).toMatchObject({ ok: true, noShort: 2 });
     expect(summarize(ten(3, { short: null }))).toMatchObject({ ok: false, noShort: 3 });
@@ -158,8 +161,8 @@ describe('formatScorecard', () => {
 
 describe('main', () => {
   const reader: RulesTextReader = {
-    texts: async (keys) => new Map(keys.map((k) => [k, `rules of ${k}`])),
-    partsOf: async () => [],
+    texts: (keys) => Promise.resolve(new Map(keys.map((k) => [k, `rules of ${k}`]))),
+    partsOf: () => Promise.resolve([]),
   };
   const close = vi.fn();
   const draftText = JSON.stringify({
@@ -174,7 +177,7 @@ describe('main', () => {
   const run = (argv: string[] = [], plan?: Plan) =>
     main(argv, {
       plan,
-      openRulesText: async () => ({ reader, close }),
+      openRulesText: () => Promise.resolve({ reader, close }),
       claude: () =>
         ({
           models: { retrieve },
@@ -189,13 +192,17 @@ describe('main', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
-    drafts = vi.fn(async () => ({
-      content: [{ type: 'text', text: draftText }],
-      stop_reason: 'end_turn',
-      stop_details: null,
-    }));
-    judged = vi.fn(async () => ({ content: [{ type: 'text', text: JSON.stringify(GOOD) }], stop_reason: 'end_turn' }));
-    retrieve = vi.fn(async () => ({}));
+    drafts = vi.fn(() =>
+      Promise.resolve({
+        content: [{ type: 'text', text: draftText }],
+        stop_reason: 'end_turn',
+        stop_details: null,
+      }),
+    );
+    judged = vi.fn(() =>
+      Promise.resolve({ content: [{ type: 'text', text: JSON.stringify(GOOD) }], stop_reason: 'end_turn' }),
+    );
+    retrieve = vi.fn(() => Promise.resolve({}));
     written = [];
   });
   afterEach(() => {
@@ -270,7 +277,7 @@ describe('main', () => {
   });
 
   it('says what it spent when run on the plan', async () => {
-    const plan = { run: async () => JSON.stringify({ structured_output: {} }), tally: newTally() };
+    const plan = { run: () => Promise.resolve(JSON.stringify({ structured_output: {} })), tally: newTally() };
     await run([], plan);
     expect(console.log).toHaveBeenCalledWith(`\n${formatTally(plan.tally)}`);
     expect(drafts).not.toHaveBeenCalled();

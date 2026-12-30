@@ -147,7 +147,7 @@ describe('collectionGame, for any answered game', () => {
     await fc.assert(
       fc.property(game, (g) => {
         (collectionGame(g).subgames ?? []).forEach((out, i) => {
-          const known = g.subgames[i]!.keywords.filter((k) => KNOWN.includes(k));
+          const known = g.subgames[i].keywords.filter((k) => KNOWN.includes(k));
           expect(out.kw).toEqual(known.length > 0 ? known : undefined);
         });
       }),

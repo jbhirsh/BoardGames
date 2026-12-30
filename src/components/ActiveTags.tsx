@@ -46,7 +46,7 @@ export default function ActiveTags() {
           <button
             type="button"
             className="ml-auto cursor-pointer px-2 py-1 text-[12px] font-medium text-blue [transition:color_0.15s] hover:text-dark"
-            onClick={() => copy(buildShareUrl(state, window.location.origin))}
+            onClick={() => void copy(buildShareUrl(state, window.location.origin))}
           >
             {copied ? 'Copied!' : 'Share link'}
           </button>

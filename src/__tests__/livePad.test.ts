@@ -178,9 +178,9 @@ describe("Catan's rules at their edges", () => {
     // One of each in turn, so no number comes twice running.
     while (rolls.length < 36) {
       for (const n of [7, 2, 3, 4, 5, 6, 8, 9, 10]) {
-        if (left[n]! > 0) {
+        if (left[n] > 0) {
           rolls.push(n);
-          left[n]!--;
+          left[n]--;
         }
       }
     }

@@ -23,7 +23,9 @@ describe('PollVote, reaching the voters without a mouse', () => {
       render(<PollVote name="Catan" voters={['Ann', 'Bo']} ticked={false} onTick={onTick} />);
       const button = screen.getByRole('button');
       fireEvent.pointerDown(button, { pointerType: 'touch' });
-      act(() => vi.advanceTimersByTime(500));
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
       expect(screen.getByRole('tooltip')).toHaveTextContent('Ann, Bo');
       fireEvent.pointerUp(button, { pointerType: 'touch' });
       fireEvent.click(button);
@@ -45,7 +47,9 @@ describe('PollVote, reaching the voters without a mouse', () => {
       const button = screen.getByRole('button');
       fireEvent.pointerDown(button, { pointerType: 'touch' });
       fireEvent.pointerCancel(button, { pointerType: 'touch' });
-      act(() => vi.advanceTimersByTime(1000));
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
       expect(screen.queryByRole('tooltip')).toBeNull();
     } finally {
       vi.useRealTimers();
@@ -84,7 +88,9 @@ describe('PollVote, what a press and hold leaves alone', () => {
   };
   const hold = (button: HTMLElement) => {
     fireEvent.pointerDown(button, { pointerType: 'touch' });
-    act(() => vi.advanceTimersByTime(500));
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
   };
 
   it('times no hold for a mouse, or where nobody voted', () => {
@@ -104,9 +110,13 @@ describe('PollVote, what a press and hold leaves alone', () => {
   it('starts the wait afresh for a second press, after one lifted early', () => {
     const { button } = show();
     fireEvent.pointerDown(button, { pointerType: 'touch' });
-    act(() => vi.advanceTimersByTime(300));
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
     fireEvent.pointerUp(button, { pointerType: 'touch' });
-    act(() => vi.advanceTimersByTime(300));
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
     expect(screen.queryByRole('tooltip')).toBeNull();
     hold(button);
     expect(screen.getByRole('tooltip')).toBeInTheDocument();

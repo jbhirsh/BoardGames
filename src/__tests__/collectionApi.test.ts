@@ -45,7 +45,7 @@ describe("the games query's collection", () => {
     db = await testDb();
   });
   afterEach(() => db.close());
-  const deps = () => ({ db: async () => db.db });
+  const deps = () => ({ db: () => Promise.resolve(db.db) });
   const answer = () => listGames(deps(), BASE);
 
   it('is empty before the import', async () => {
@@ -153,7 +153,8 @@ describe("a rulebook's differences from the owner's box", () => {
   });
   afterEach(() => db.close());
   const catan = async () =>
-    (await listGames({ db: async () => db.db }, BASE)).collection.find((g) => g.id === 'catan')!.rulebooks[0];
+    (await listGames({ db: () => Promise.resolve(db.db) }, BASE)).collection.find((g) => g.id === 'catan')!
+      .rulebooks[0];
   const store = (changes: unknown) =>
     db.db
       .update(rulebooks)

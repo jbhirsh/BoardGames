@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useState, type SubmitEvent, type ReactNode } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { signInWithGoogle, signInWithPasskey, signedInEmail } from '../client/auth';
 import { useAuth } from '../context/useAuth';
@@ -269,7 +269,7 @@ function Decide({ decision }: { decision: Decision }) {
 /** Corrects a misspelt name: only looks it up again, through the page's address. */
 function RenameForm({ uid, game, onLookUp }: { uid: string; game: string; onLookUp: (name: string) => void }) {
   const [name, setName] = useState(game);
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = (e: SubmitEvent) => {
     e.preventDefault();
     onLookUp(name.trim().replace(/\s+/g, ' '));
   };

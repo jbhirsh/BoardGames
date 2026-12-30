@@ -18,20 +18,20 @@ export interface BlobFile {
 /** What a script may do with the store. */
 export interface BlobStore {
   /** Every file whose path starts with `prefix`. */
-  list(prefix: string): Promise<BlobFile[]>;
+  list: (prefix: string) => Promise<BlobFile[]>;
   /** A file's bytes. */
-  read(file: BlobFile): Promise<Uint8Array>;
+  read: (file: BlobFile) => Promise<Uint8Array>;
   /**
    * Writes a file. An existing path is refused unless `replace`. `maxAge`:
    * browser and edge cache seconds.
    */
-  write(
+  write: (
     path: string,
     bytes: Uint8Array,
     options: { contentType: string; maxAge: number; replace: boolean },
-  ): Promise<void>;
+  ) => Promise<void>;
   /** Deletes the file at `path`; one already gone is no error. */
-  remove(path: string): Promise<void>;
+  remove: (path: string) => Promise<void>;
 }
 
 /** The store `token` (BLOB_READ_WRITE_TOKEN) belongs to. */

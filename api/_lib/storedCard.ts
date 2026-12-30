@@ -26,7 +26,7 @@ const text = (max: number) => z.string().min(1).max(max);
 const source = z
   .object({ book: int(1), page: int(1), endPage: int(2).optional(), quote: text(CARD_TEXT.quote) })
   .refine((s) => s.endPage === undefined || s.endPage === s.page + 1, {
-    message: 'a quote crosses one page break',
+    error: 'a quote crosses one page break',
     path: ['endPage'],
   });
 // A line or calculator cites up to ten sources, each a place in a rulebook with its words. A line the owner wrote
@@ -77,7 +77,7 @@ const handInput = z
     total: int(1).optional(),
     buttons: z.boolean().optional(),
   })
-  .refine((i) => i.max >= i.min, { message: 'its largest is below its smallest', path: ['max'] });
+  .refine((i) => i.max >= i.min, { error: 'its largest is below its smallest', path: ['max'] });
 // A hand's value and condition are a small tree, bounded in depth like the page's reader (src/data/gameCards.ts).
 const value = (depth: number): z.ZodType<HandValue> =>
   z.lazy(() =>
@@ -133,11 +133,11 @@ const SHAPES = {
       startingTeam: setupFact.optional(),
     })
     .refine((c) => c.teamTimer || (!c.teamNames && !c.startingTeam), {
-      message: 'team names go with the two-team timer',
+      error: 'team names go with the two-team timer',
       path: ['teamTimer'],
     })
     .refine((c) => !c.startingTeam || c.teamNames, {
-      message: 'a starting team needs the team names',
+      error: 'a starting team needs the team names',
       path: ['startingTeam'],
     }),
   scoring: z.object({
@@ -197,7 +197,7 @@ const SHAPES = {
             rate: z.object({ count: int(CARD_BOUNDS.rateCountMin), points: int(CARD_BOUNDS.ratePointsMin) }).nullable(),
             held: int(1).nullable(),
           }).refine((c) => c.rate === null || c.held === null, {
-            message: 'a box is a rate or held, not both',
+            error: 'a box is a rate or held, not both',
             path: ['held'],
           }),
         )

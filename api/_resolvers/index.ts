@@ -433,8 +433,9 @@ interface NodeServerContext {
  * into objects Yoga labels JSON.
  */
 const jsonOnly: Plugin = {
-  onRequest({ request, endResponse }) {
-    if (request.method === 'POST' && !isJsonRequest(headerRecord(request.headers))) endResponse(notJson());
+  onRequest(event) {
+    const { request } = event;
+    if (request.method === 'POST' && !isJsonRequest(headerRecord(request.headers))) event.endResponse(notJson());
   },
 };
 

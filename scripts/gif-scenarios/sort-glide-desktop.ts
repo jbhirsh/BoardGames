@@ -15,7 +15,7 @@ export default {
   },
   play: async (page, gif) => {
     await gif.hold(1200);
-    for (const name of [/Quickest/, /A.*Z/]) {
+    for (const name of [/Quickest/, /^[^A]*A[^Z]*Z/]) {
       await gif.click(page, page.getByRole('button', { name: /^Sort/ }));
       await gif.click(page, page.getByRole('radio', { name }));
       await gif.hold(1500);

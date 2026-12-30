@@ -62,23 +62,23 @@ describe('the confetti burst', () => {
     const { container } = render(<Confetti />);
     const [p0, p1, p2] = pieces(container);
     // Piece 0: -170 degrees, speed 110.
-    expect(prop(p0!, '--dx')).toBe('-152px');
-    expect(prop(p0!, '--up')).toBe('-19px');
-    expect(prop(p0!, '--fall')).toBe('281px');
-    expect(prop(p0!, '--turn')).toBe('180deg');
-    expect(p0!.style.animationDelay).toBe('0ms');
+    expect(prop(p0, '--dx')).toBe('-152px');
+    expect(prop(p0, '--up')).toBe('-19px');
+    expect(prop(p0, '--fall')).toBe('281px');
+    expect(prop(p0, '--turn')).toBe('180deg');
+    expect(p0.style.animationDelay).toBe('0ms');
     // Piece 1: 47 - 170 + 7 = -116 degrees, speed 171.
-    expect(prop(p1!, '--dx')).toBe('-105px');
-    expect(prop(p1!, '--up')).toBe('-154px');
-    expect(prop(p1!, '--fall')).toBe('183px');
-    expect(prop(p1!, '--turn')).toBe('251deg');
-    expect(p1!.style.animationDelay).toBe('13ms');
+    expect(prop(p1, '--dx')).toBe('-105px');
+    expect(prop(p1, '--up')).toBe('-154px');
+    expect(prop(p1, '--fall')).toBe('183px');
+    expect(prop(p1, '--turn')).toBe('251deg');
+    expect(p1.style.animationDelay).toBe('13ms');
     // Piece 2: 94 - 170 + 14 = -62 degrees, speed 232.
-    expect(prop(p2!, '--dx')).toBe('152px');
-    expect(prop(p2!, '--up')).toBe('-205px');
-    expect(prop(p2!, '--fall')).toBe('169px');
-    expect(prop(p2!, '--turn')).toBe('322deg');
-    expect(p2!.style.animationDelay).toBe('26ms');
+    expect(prop(p2, '--dx')).toBe('152px');
+    expect(prop(p2, '--up')).toBe('-205px');
+    expect(prop(p2, '--fall')).toBe('169px');
+    expect(prop(p2, '--turn')).toBe('322deg');
+    expect(p2.style.animationDelay).toBe('26ms');
   });
 
   it('works every piece out from its number alone', () => {

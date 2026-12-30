@@ -1,4 +1,5 @@
 import type { Game, RulebookChange, SubGameKind } from '../data/types';
+import { trimEndOf } from '../../shared/trim';
 import { fitsTable, isDeck, tableFiltered, type TableFilter } from './filterGames';
 import { must } from '../../shared/must.ts';
 
@@ -135,13 +136,15 @@ function numberRuns(labels: string[]): string[] {
     run = null;
   };
   for (const label of labels) {
-    const m = /^(.*?)(\d+)$/.exec(label);
-    if (m && run && run.prefix === m[1] && Number(m[2]) === run.last + 1) {
+    const prefix = trimEndOf(label, /\d/);
+    // The label's number, or '' when it ends in none.
+    const digits = label.slice(prefix.length);
+    if (digits !== '' && run && run.prefix === prefix && Number(digits) === run.last + 1) {
       run.last += 1;
       continue;
     }
     flush();
-    if (m) run = { prefix: must(m[1]), first: Number(m[2]), last: Number(m[2]) };
+    if (digits !== '') run = { prefix, first: Number(digits), last: Number(digits) };
     else out.push(label);
   }
   flush();

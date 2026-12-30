@@ -10,7 +10,7 @@ const B = 'b'.repeat(40);
 const PREVIEW = { VERCEL_ENV: 'preview', VERCEL_GIT_PREVIOUS_SHA: A, VERCEL_GIT_COMMIT_SHA: B };
 const diffing = (files: string[] | null, base: string | null = A): Deps => ({
   diff: () => files,
-  base: async () => base,
+  base: () => Promise.resolve(base),
 });
 
 describe('isIgnorable', () => {
@@ -69,7 +69,7 @@ describe('isIgnorable', () => {
 // What a preview is built from: the app, the API, Vite's config and the build command's scripts.
 describe('the build', () => {
   const ROOT = fileURLToPath(new URL('..', import.meta.url));
-  const IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*['"](\.{1,2}\/[^'"?]+)/g;
+  const IMPORT = /(?:\bfrom|\bimport)\s*(?:\(\s*)?['"](\.{1,2}\/[^'"?]+)/g;
   const resolved = (from: string, to: string) => {
     const path = join(dirname(from), to);
     const asTs = path.replace(/\.js$/, '.ts');
@@ -83,7 +83,7 @@ describe('the build', () => {
     const { scripts } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
       scripts: Record<string, string>;
     };
-    const run = vercel.buildCommand.replace(/npm run ([\w:-]+)/g, (_, name: string) => scripts[name]!);
+    const run = vercel.buildCommand.replace(/npm run ([\w:-]+)/g, (_, name: string) => scripts[name]);
     const commands = [...run.matchAll(/scripts\/[\w-]+\.ts/g)].map(([file]) => file);
     const sources = ['src', 'api'].flatMap((dir) =>
       readdirSync(join(ROOT, dir), { recursive: true, encoding: 'utf8' })
@@ -100,7 +100,7 @@ describe('the build', () => {
     for (const file of seen) {
       if (!/\.(tsx?|mjs)$/.test(file)) continue;
       for (const [, to] of readFileSync(join(ROOT, file), 'utf8').matchAll(IMPORT)) {
-        const next = resolved(file, to!);
+        const next = resolved(file, to);
         if (next) seen.add(next);
       }
     }
@@ -151,9 +151,9 @@ describe('firstPushBase', () => {
   const OWNER = { VERCEL_GIT_REPO_OWNER: 'jbhirsh', VERCEL_GIT_REPO_SLUG: 'BoardGames' };
   const answering = (body: unknown, ok = true) => {
     const urls: string[] = [];
-    const fake = (async (url: string) => {
+    const fake = ((url: string) => {
       urls.push(url);
-      return { ok, json: async () => body };
+      return Promise.resolve({ ok, json: () => Promise.resolve(body) });
     }) as unknown as typeof fetch;
     return { fake, urls };
   };
@@ -185,8 +185,8 @@ describe('firstPushBase', () => {
   });
 
   it('has no base when GitHub is unreachable or the names are not safe', async () => {
-    const down = (async () => {
-      throw new Error('offline');
+    const down = (() => {
+      return Promise.reject(new Error('offline'));
     }) as unknown as typeof fetch;
     const base = (env: Record<string, string>) => firstPushBase(env, down, () => B);
     expect(await base({ ...OWNER, VERCEL_GIT_PULL_REQUEST_ID: '1' })).toBeNull();

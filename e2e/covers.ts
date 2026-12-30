@@ -29,7 +29,7 @@ const svg = (shape: CoverShape, n: number): string => {
 /** Serves the drawn covers (coverUrl) on the preview's origin. */
 export async function serveCovers(page: Page): Promise<void> {
   await page.route(`**${PATH}*.svg`, (route) => {
-    const [, shape, n] = /([a-z]+)-(\d+)\.svg$/.exec(new URL(route.request().url()).pathname) ?? [];
+    const [, shape, n] = /(?<![a-z])([a-z]+)-(\d+)\.svg$/.exec(new URL(route.request().url()).pathname) ?? [];
     return route.fulfill({
       contentType: 'image/svg+xml',
       body: svg((shape as CoverShape | undefined) ?? 'square', Number(n ?? 0)),

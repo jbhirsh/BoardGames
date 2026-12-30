@@ -1,6 +1,8 @@
+import { trimEndOf, trimStartOf } from '../../shared/trim';
+
 // Punctuation a phone adds around a word: a smart full stop after a double
 // space, quotes, a comma. Inside a word it stays, and the word isn't one.
-const WRAPPING = /^[.,!?;:'"“”‘’()]+|[.,!?;:'"“”‘’()]+$/g;
+const WRAPPING = /[.,!?;:'"“”‘’()]/;
 
 /**
  * The form a word is looked up in: trimmed, lowercased and unwrapped from
@@ -8,7 +10,7 @@ const WRAPPING = /^[.,!?;:'"“”‘’()]+|[.,!?;:'"“”‘’()]+$/g;
  * no word list or dictionary would hold.
  */
 export function normalizeWord(input: string): string | null {
-  const word = input.trim().toLowerCase().replace(WRAPPING, '');
+  const word = trimEndOf(trimStartOf(input.trim().toLowerCase(), WRAPPING), WRAPPING);
   return /^[a-z]+$/.test(word) ? word : null;
 }
 

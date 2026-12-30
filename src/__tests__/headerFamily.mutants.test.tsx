@@ -68,7 +68,7 @@ describe('RulesFallback, room for the buttons', () => {
   const at = (path: string) => {
     renderRouted(<RulesFallback />, [path], '/rules/:slug/:part?');
     const buttons = [...(document.querySelector('header') as HTMLElement).querySelectorAll('.rules-chat-toggle')];
-    return buttons[0]!.parentElement!.className;
+    return buttons[0].parentElement!.className;
   };
 
   it('counts a tutorial and the rule helper as two, laid in a row', () => {
@@ -129,7 +129,7 @@ describe('Popover, as it is first painted', () => {
     cleanup();
     spyOnMeasure(200);
     open(false);
-    expect(measured[0]!.width).toBe('184px');
+    expect(measured[0].width).toBe('184px');
   });
 
   it('is measured as wide as its text when quiet, held to the window', () => {
@@ -145,7 +145,7 @@ describe('Popover, as it is first painted', () => {
     cleanup();
     spyOnMeasure(200);
     open(true);
-    expect(measured[0]!.maxWidth).toBe('184px');
+    expect(measured[0].maxWidth).toBe('184px');
     expect(screen.getByRole('group').style.width).toBe('max-content');
     expect(screen.getByRole('group').style.maxWidth).toBe('184px');
   });

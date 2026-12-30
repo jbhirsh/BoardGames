@@ -65,7 +65,7 @@ export default function PlayerNames({
   // between).
   const close = (e: FocusEvent<HTMLDivElement>, i: number) => {
     const wrap = e.currentTarget;
-    if (wrap.contains(e.relatedTarget as Node | null)) return;
+    if (wrap.contains(e.relatedTarget)) return;
     window.setTimeout(() => {
       // Another box may have opened its own list meanwhile: only this box's closes.
       if (!wrap.contains(document.activeElement)) setOpen((at) => (at === i ? null : at));

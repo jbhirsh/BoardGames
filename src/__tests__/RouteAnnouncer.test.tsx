@@ -63,7 +63,7 @@ describe('RouteAnnouncer', () => {
     expect(region()).toBeEmptyDOMElement();
     const title = document.createElement('title');
     title.textContent = 'Slow page · The Game Room';
-    await act(async () => void document.head.prepend(title));
+    await act(() => Promise.resolve(void document.head.prepend(title)));
     expect(region()).toHaveTextContent('Slow page · The Game Room');
     title.remove();
   });
@@ -82,12 +82,12 @@ describe('RouteAnnouncer', () => {
     const title = document.createElement('title');
     const text = document.createTextNode('');
     title.append(text);
-    await act(async () => void document.head.prepend(title));
+    await act(() => Promise.resolve(void document.head.prepend(title)));
     expect(region()).toBeEmptyDOMElement();
     // The site's bare name stands for a page still loading, anywhere but home.
-    await act(async () => void (text.data = 'The Game Room'));
+    await act(() => Promise.resolve(void (text.data = 'The Game Room')));
     expect(region()).toBeEmptyDOMElement();
-    await act(async () => void (text.data = 'Filled in · The Game Room'));
+    await act(() => Promise.resolve(void (text.data = 'Filled in · The Game Room')));
     expect(region()).toHaveTextContent('Filled in · The Game Room');
     disconnect.mockClear();
     await act(() => router.navigate('/plays'));
@@ -98,7 +98,7 @@ describe('RouteAnnouncer', () => {
 
   it('says nothing when only the query changes', async () => {
     setup();
-    await act(async () => screen.getByRole('button', { name: 'want' }).click());
+    await act(() => Promise.resolve(screen.getByRole('button', { name: 'want' }).click()));
     expect(region()).toBeEmptyDOMElement();
   });
 });

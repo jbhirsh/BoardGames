@@ -272,7 +272,7 @@ describe('linkCitations', () => {
 
   it('names every link by its own text first, so a voice command finds it (WCAG 2.5.3)', () => {
     const answer = '(Catan p. 5, 11; Cities And Knights pp. 2–3), (Catan pp. 1–9)';
-    const links = [...linkCitations(answer, game('catan'), ck).matchAll(/\[([^\]]+)\]\([^ )]+(?: "([^"]+)")?\)/g)];
+    const links = [...linkCitations(answer, game('catan'), ck).matchAll(/\[([^[\]]+)\]\([^ )]+(?: "([^"]+)")?\)/g)];
     expect(links).toHaveLength(6);
     for (const [, text, title] of links) {
       // A title only where the text doesn't say which rulebook.

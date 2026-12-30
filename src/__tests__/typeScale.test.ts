@@ -44,11 +44,11 @@ function sourceFiles(dir: string): string[] {
 /** Every font size (in px) a source text sets, with the text that set it. */
 function fontSizesIn(source: string): { size: number; text: string }[] {
   const found: { size: number; text: string }[] = [];
-  const px = /(\d+(?:\.\d+)?)px/g;
+  const px = /(?<!\d)(\d+(?:\.\d+)?)px/g;
   // text-[...] whose content starts with a digit or a function is a size, not a colour.
   for (const m of source.matchAll(/text-\[((?:\d|clamp\(|calc\(|min\(|max\()[^\]]*)\]/g)) {
     // A parenthesised term (the 146px of `(100vw-146px)/8`) is a width, not a font size.
-    const inner = m[1]!.replace(/(?<![a-z])\([^()]*\)/g, '');
+    const inner = m[1].replace(/(?<![a-z])\([^()]*\)/g, '');
     const sizes = [...inner.matchAll(px)].map((p) => Number(p[1]));
     // A size in any other unit (rem, em, vw alone) has no px to check: report it as unknown.
     if (sizes.length === 0) found.push({ size: Number.NaN, text: m[0] });
@@ -103,7 +103,7 @@ describe('the type scale', () => {
   });
 
   it('keeps a clamp() title to the scale: 22 at the least and 30 at the most', () => {
-    const clamps = files.flatMap((f) => [...f.source.matchAll(/text-\[clamp\(([^\]]*)\)\]/g)].map((m) => m[1]!));
+    const clamps = files.flatMap((f) => [...f.source.matchAll(/text-\[clamp\(([^\]]*)\)\]/g)].map((m) => m[1]));
     expect(clamps.length).toBeGreaterThan(0);
     for (const c of clamps) {
       const [min, , max] = c.split(',');

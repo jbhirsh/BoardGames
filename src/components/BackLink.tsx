@@ -39,20 +39,20 @@ export default function BackLink({ to = '/', label = 'The Game Room' }: { to?: s
           // A deck game from the overview goes back in history, so the overview's Back reaches the list.
           if (cameFromDeck(location.state) && location.key !== 'default') {
             e.preventDefault();
-            navigate(-1);
+            void navigate(-1);
           }
           return;
         }
         if (backTo !== undefined) {
           // Only a click from the rules page leaves it as the previous entry.
           e.preventDefault();
-          if (location.key === 'default') navigate(backTo);
-          else navigate(-1);
+          if (location.key === 'default') void navigate(backTo);
+          else void navigate(-1);
           return;
         }
         if (!fromList) return;
         e.preventDefault();
-        navigate(-1);
+        void navigate(-1);
       }}
     >
       &larr; {backTo === undefined ? label : (toolGame?.name ?? 'Back')}

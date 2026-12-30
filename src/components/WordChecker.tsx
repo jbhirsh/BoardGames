@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { normalizeWord } from '../utils/wordList';
 import { wiktionaryPage } from '../utils/wiktionary';
 import type { Meaning } from '../utils/wiktionary';
@@ -118,7 +118,7 @@ export default function WordChecker() {
     void run();
   }
 
-  function handleCheck(e: FormEvent) {
+  function handleCheck(e: SubmitEvent) {
     e.preventDefault();
     if (!input.trim()) return;
     const word = normalizeWord(input);

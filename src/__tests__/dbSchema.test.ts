@@ -316,7 +316,7 @@ describe('the committed migrations', () => {
       const config = getTableConfig(table);
       return {
         indexes: config.indexes.map(
-          (i) => `${i.config.name}(${i.config.columns.map((c) => (c as { name: string }).name)})`,
+          (i) => `${i.config.name}(${i.config.columns.map((c) => (c as { name: string }).name).join(',')})`,
         ),
         keys: config.primaryKeys.map((k) => k.columns.map((c) => c.name)),
         checks: config.checks.map((c) => `${c.name}: ${dialect.sqlToQuery(c.value).sql}`),
