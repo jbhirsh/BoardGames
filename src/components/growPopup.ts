@@ -83,6 +83,12 @@ export const isGrowing = (anchor: string) => opening === anchor;
 /** Whether the pop-up leaving `anchor` goes back into it. */
 export const isShutting = (anchor: string) => shutting.has(anchor);
 
+/** Forgets a close that will be drawn with no transition, so nothing lifts its row or waits to end it. */
+export function dropShut(anchor: string): void {
+  shutting.delete(anchor);
+  delete document.documentElement.dataset.cover;
+}
+
 /**
  * Opens or closes a pop-up as a `cover` transition. `anchor` names the row or card tapped.
  * An older browser, reduced motion and Back change it at once.
