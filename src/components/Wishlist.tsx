@@ -1,13 +1,4 @@
-import {
-  createElement,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentType,
-  type ReactNode,
-  useCallback,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import type { WishlistItem } from '../data/types';
 import { WISHLIST_TYPES, WISHLIST_TYPE_ORDER } from '../data/keywords';
 import WishlistCard from './WishlistCard';
@@ -17,6 +8,7 @@ import SuggestForm from './SuggestForm';
 import CollectionToggle from './CollectionToggle';
 import ViewToggle from './ViewToggle';
 import ViewFlip from './ViewFlip';
+import OwnerTools, { type OwnerPanelProps } from './OwnerTools';
 import NoResults from './NoResults';
 import Notice from './Notice';
 import VoteNotices from './VoteNotices';
@@ -62,6 +54,8 @@ export default function Wishlist({ hidden = false }: { hidden?: boolean }) {
   // The index holds across filters and sorts, so unchanged cards aren't redrawn.
   const index = useMemo(() => indexFamilies(items), [items]);
   const filtered = useMemo(() => collapseWith(filteredGames, index).items, [filteredGames, index]);
+  const auth = useAuth();
+  const ownerPanel = useOwnerPanel(auth.admin);
   const sectionRef = useRef<HTMLElement>(null);
   useKeepSectionInView(sectionRef, !hidden);
   return (
@@ -71,7 +65,8 @@ export default function Wishlist({ hidden = false }: { hidden?: boolean }) {
       ref={sectionRef}
       hidden={hidden}
     >
-      <div className={sectionHeadClass}>
+      {/* A phone's owner tools hang from the whole line. */}
+      <div className={`relative ${sectionHeadClass}`}>
         <div className={sectionNameClass}>
           <h2 className={sectionTitleClass} tabIndex={-1} data-focus-target="title">
             Wishlist
@@ -94,6 +89,7 @@ export default function Wishlist({ hidden = false }: { hidden?: boolean }) {
         )}
         <div className={sectionSwitchClass}>
           {!isPhone && <CollectionToggle />}
+          {loaded && ownerPanel && <OwnerTools panel={ownerPanel} />}
           {isPhone ? <ViewFlip /> : <ViewToggle />}
         </div>
       </div>
@@ -103,7 +99,14 @@ export default function Wishlist({ hidden = false }: { hidden?: boolean }) {
           The wishlist didn't load. Check the connection, then try again.
         </Notice>
       ) : loaded ? (
-        <WishlistBody items={items} filtered={filtered} pagesOf={index.pagesOf} isPhone={isPhone} />
+        <WishlistBody
+          items={items}
+          filtered={filtered}
+          pagesOf={index.pagesOf}
+          isPhone={isPhone}
+          // The pencils wait for the owner's code with the tools button, so both come at once.
+          auth={auth.admin && !ownerPanel ? { ...auth, admin: false } : auth}
+        />
       ) : (
         // A first visit's, while the games query is out: grey cards.
         <LoadingCards label="Loading the wishlist" />
@@ -119,15 +122,15 @@ function WishlistBody({
   filtered,
   pagesOf,
   isPhone,
+  auth,
 }: {
   items: WishlistItem[];
   filtered: WishlistItem[];
   pagesOf: FamilyIndex['pagesOf'];
   isPhone: boolean;
+  auth: ReturnType<typeof useAuth>;
 }) {
   const { state } = useFilterResults();
-  const auth = useAuth();
-  const ownerPanel = useOwnerPanel(auth.admin);
   // The votes hook asks again for each new id set, so the set is memoized.
   const ids = useMemo(() => items.map((w) => w.id), [items]);
   // Votes wait for the fresh list, so a game a saved copy lacks isn't ordered as unvoted.
@@ -193,9 +196,7 @@ function WishlistBody({
     ));
 
   return (
-    // The pencils wait for the panel's code, so it can't push them down after they show.
-    <AuthContext.Provider value={auth.admin && !ownerPanel ? { ...auth, admin: false } : auth}>
-      {ownerPanel}
+    <AuthContext.Provider value={auth}>
       <VoteNotices
         floating
         loadFailed={loadFailed}
@@ -235,8 +236,8 @@ function WishlistBody({
 }
 
 /** The owner's panel, once its code is in: no visitor loads it. Null until then. */
-function useOwnerPanel(admin: boolean): ReactNode {
-  const [loaded, setLoaded] = useState<{ Panel: ComponentType } | null>(null);
+function useOwnerPanel(admin: boolean): ComponentType<OwnerPanelProps> | null {
+  const [loaded, setLoaded] = useState<{ Panel: ComponentType<OwnerPanelProps> } | null>(null);
   useEffect(() => {
     if (!admin) return;
     void import('./AdminPanel').then(
@@ -244,7 +245,7 @@ function useOwnerPanel(admin: boolean): ReactNode {
       () => setLoaded({ Panel: AdminPanelUnloaded }),
     );
   }, [admin]);
-  return admin && loaded ? createElement(loaded.Panel) : null;
+  return admin && loaded ? loaded.Panel : null;
 }
 
 const AdminPanelUnloaded = () => <Notice tone="error">Couldn’t load your tools. Reload the page to try again.</Notice>;

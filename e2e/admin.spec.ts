@@ -42,6 +42,7 @@ async function signInWithPreview(page: Page, preview: PreviewStub, pending: unkn
 test('the owner sees what BoardGameGeek found before adding a game', async ({ page }) => {
   await signInWithPreview(page, { outcome: 'FOUND', details: FOUND });
   await page.goto('/?c=want');
+  await page.getByRole('button', { name: /^Open owner tools/ }).click();
   const form = page.getByRole('form', { name: 'Add a game' });
   await form.getByLabel('Game').fill('Faraway');
 
@@ -63,6 +64,7 @@ test('the owner sees what BoardGameGeek found before adding a game', async ({ pa
 test('the owner is told on the form when BoardGameGeek has no match, and can add it anyway', async ({ page }) => {
   await signInWithPreview(page, { outcome: 'NO_MATCH' });
   await page.goto('/?c=want');
+  await page.getByRole('button', { name: /^Open owner tools/ }).click();
   const form = page.getByRole('form', { name: 'Add a game' });
   await form.getByLabel('Game').fill('Magical Athlete');
   await form.getByRole('button', { name: 'Look up' }).click();
@@ -96,6 +98,7 @@ test('the owner corrects a misspelt suggestion, sees what BoardGameGeek has for 
     { id: 'sug-0e2earkh0001', game: 'Arkham Horry', name: 'Robin', note: 'Spooky' },
   ]);
   await page.goto('/?c=want');
+  await page.getByRole('button', { name: /^Open owner tools/ }).click();
   const queue = page.getByRole('region', { name: 'Owner tools' });
 
   // Each suggestion is looked up as the queue loads, in turn: one found, one a miss.
@@ -164,6 +167,7 @@ test('the owner picks a cover for a new game, frames it, and adds the game with 
   await stubOperation(page, 'BoxArtCovers', () => ({ boxArtCovers: { outcome: 'found', covers: EDITIONS } }));
   await serveCovers(page);
   await page.goto('/?c=want');
+  await page.getByRole('button', { name: /^Open owner tools/ }).click();
   const form = page.getByRole('form', { name: 'Add a game' });
   await form.getByLabel('Game').fill('Faraway');
   await form.getByRole('button', { name: 'Look up' }).click();
@@ -201,6 +205,7 @@ test('a game is added with no art at all when no cover was picked, and says when
 }) => {
   await signInWithPreview(page, { outcome: 'FOUND', details: FOUND });
   await page.goto('/?c=want');
+  await page.getByRole('button', { name: /^Open owner tools/ }).click();
   const form = page.getByRole('form', { name: 'Add a game' });
   await form.getByLabel('Game').fill('Faraway');
   await form.getByRole('button', { name: 'Look up' }).click();
@@ -228,6 +233,7 @@ test('the owner picks a cover for a suggestion before approving it, and tries th
   });
   await serveCovers(page);
   await page.goto('/?c=want');
+  await page.getByRole('button', { name: /^Open owner tools/ }).click();
   const queue = page.getByRole('region', { name: 'Owner tools' });
   await queue.getByRole('button', { name: 'Change box art for Faraway' }).click();
   const art = page.getByRole('dialog', { name: 'Box art' });

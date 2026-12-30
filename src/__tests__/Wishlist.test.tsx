@@ -516,6 +516,20 @@ describe('Wishlist', () => {
     expect(screen.getByLabelText('Edit Splendor')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove Root' })).not.toBeInTheDocument();
   });
+
+  it('keeps the owner tools put away behind a wrench that counts what waits', async () => {
+    mockVotes({}, [], [{ id: 'sug-abc123', game: 'Root', name: 'Alex', note: '' }], {
+      pending: [{ id: 'sug-p', game: 'Ark Nova', name: 'Sam', note: '' }],
+    });
+    renderWishlist('/?c=want&q=root', false, true);
+    const wrench = await screen.findByRole('button', { name: 'Open owner tools, 1 waiting' });
+    expect(wrench).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByLabelText('Owner tools')).not.toBeVisible();
+    fireEvent.click(wrench);
+    expect(screen.getByLabelText('Owner tools')).toBeVisible();
+    fireEvent.keyDown(wrench, { key: 'Escape' });
+    expect(screen.getByLabelText('Owner tools')).not.toBeVisible();
+  });
 });
 
 describe('Wishlist engagement', () => {

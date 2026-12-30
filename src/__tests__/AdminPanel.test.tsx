@@ -85,7 +85,7 @@ function renderPanel(items: WishlistItem[] = WISHLIST) {
   render(
     <AuthContext.Provider value={auth}>
       <WishlistContext.Provider value={{ items, loaded: true, failed: false, reload }}>
-        <AdminPanel />
+        <AdminPanel onWaiting={() => {}} />
       </WishlistContext.Provider>
     </AuthContext.Provider>,
   );
