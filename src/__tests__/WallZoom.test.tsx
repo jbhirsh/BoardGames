@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import WallZoom from '../components/WallZoom';
 import type { AzulWall } from '../utils/azulWall';
 import { CollectionFixture } from './helpers/GamesFixture';
@@ -77,17 +77,18 @@ describe('a round’s wall, large', () => {
     const moves = stubAnimate();
     const { onClose } = show();
     expect(moves.map((m) => m.options.duration)).toEqual([380]);
-    moves[0].end();
+    // Not waitFor, which looks only every 50 ms.
+    await act(() => Promise.resolve(moves[0].end()));
     // Left filled, it would clip the pop-up's shadow.
-    await waitFor(() => expect(moves[0].cancel).toHaveBeenCalled());
+    expect(moves[0].cancel).toHaveBeenCalled();
 
     close();
     close();
     expect(moves.map((m) => m.options.duration)).toEqual([380, 340]);
     expect(moves[1].frames).toEqual([...moves[0].frames].reverse());
     expect(onClose).not.toHaveBeenCalled();
-    moves[1].end();
-    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    await act(() => Promise.resolve(moves[1].end()));
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('lays its wall over the small one, and the dimmed page fades with it', () => {
