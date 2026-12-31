@@ -1,3 +1,6 @@
+import { must } from '../../shared/must.ts';
+import type { SetupCard } from '../data/setupTypes';
+import { CAMPAIGN_GAME } from '../data/hogwartsCampaign';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadSheet } from '../client/campaignStore';
@@ -225,6 +228,21 @@ describe('a finished campaign', () => {
     const cards = {};
     expect(other.shape(cards)).toBe(cards);
     expect(other.shape(undefined)).toBeUndefined();
+  });
+
+  it('names the heroes unless the table is another size, on a card the same at every count', () => {
+    const lines = [{ id: 'a', text: ['Choose a Hero to go first.'] }];
+    const card: SetupCard = { counts: [2, 3, 4], tags: {}, lines: () => lines };
+    const named = (filter: number, pick?: number) => {
+      const picker = renderHook(() => useCampaignPicker(CAMPAIGN_GAME));
+      const setup = renderHook(() => useSetupCard('crew', filter, card));
+      if (pick) act(() => must(setup.result.current ?? undefined).choose(pick));
+      if (pick === 3) act(() => picker.result.current.setHeroes(['harry', 'ron', 'neville']));
+      return must(picker.result.current.crew(setup.result.current) ?? undefined).lines[0]?.text[0];
+    };
+    expect(named(0)).toBe('Choose who goes first: Harry or Hermione.');
+    expect(named(4)).toBe(must(lines[0]).text[0]);
+    expect(named(4, 3)).toBe('Choose who goes first: Harry, Ron, or Neville.');
   });
 });
 

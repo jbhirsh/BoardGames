@@ -4,8 +4,9 @@ import { useCallback, useState } from 'react';
 import { loadSheet, saveSheet } from '../client/campaignStore';
 import { CAMPAIGN_GAME } from '../data/hogwartsCampaign';
 import type { GameCards } from '../data/gameCards';
+import type { SetupCardState } from './useSetupCard';
 import { nextFloor, recordFloor, type Campaign } from '../utils/campaignSheet';
-import { DCC, FLOOR_COUNT, crewCards, floorCards, type Hero, type Mode, type Who } from '../utils/campaignPicker';
+import { DCC, FLOOR_COUNT, crewLines, floorCards, type Hero, type Mode, type Who } from '../utils/campaignPicker';
 import { must } from '../../shared/must.ts';
 
 function sheetView(sheet: Campaign) {
@@ -36,14 +37,20 @@ export function useCampaignPicker(slug: string | undefined) {
   const shape = useCallback(
     (cards: GameCards | undefined) => {
       if (!cards) return cards;
-      if (slug === DCC) return floorCards(cards, { mode, floor, fresh });
-      return slug === CAMPAIGN_GAME ? crewCards(cards, heroes) : cards;
+      return slug === DCC ? floorCards(cards, { mode, floor, fresh }) : cards;
     },
-    [slug, mode, floor, fresh, heroes],
+    [slug, mode, floor, fresh],
   );
+
+  /** Names the picked heroes, unless the reader's table is known to be another size. */
+  const crew = (setup: SetupCardState | null) =>
+    setup && slug === CAMPAIGN_GAME && (setup.seated ?? heroes.length) === heroes.length
+      ? { ...setup, lines: crewLines(setup.lines, heroes) }
+      : setup;
 
   return {
     shape,
+    crew,
     mode,
     floor,
     who,

@@ -9,6 +9,8 @@ export interface SetupCardState {
   card: SetupCard;
   /** The lines' count: filter's, else card tap; null until known. */
   players: number | null;
+  /** The reader's own count, if known. `players` differs on a card the same at every count. */
+  seated: number | null;
   /** The card is asking for the count: none is known (Catan's asks, and opens the Rule Helper on it). */
   picking: boolean;
   /** The card has a New players / Experienced choice (Catan, Pandemic). */
@@ -71,11 +73,11 @@ export function useSetupCard(
   if (!card) return null;
 
   // A card whose steps are the same at every count has none to ask for.
-  const players = countMatters(card)
-    ? (supportedCount(card, chosen ?? 0) ??
-      supportedCount(card, filterPlayers) ??
-      (lastUsed !== null && card.counts.includes(lastUsed) ? lastUsed : null))
-    : must(card.counts[0]);
+  const seated =
+    supportedCount(card, chosen ?? 0) ??
+    supportedCount(card, filterPlayers) ??
+    (lastUsed !== null && card.counts.includes(lastUsed) ? lastUsed : null);
+  const players = countMatters(card) ? seated : must(card.counts[0]);
   const hasLevels = card.levels === true;
   const experienced = hasLevels && level;
   const lines = players === null ? [] : card.lines(players, experienced);
@@ -84,6 +86,7 @@ export function useSetupCard(
   return {
     card,
     players,
+    seated,
     picking: card.asks === true && players === null,
     hasLevels,
     experienced,
@@ -98,7 +101,7 @@ export function useSetupCard(
     tick: (id) => {
       const next = ticked.has(id) ? [...ticked].filter((t) => t !== id) : [...ticked, id];
       setSaved(next);
-      setLastUsed(players);
+      if (seated !== null) setLastUsed(seated);
     },
     restart: () => setSaved([]),
   };
