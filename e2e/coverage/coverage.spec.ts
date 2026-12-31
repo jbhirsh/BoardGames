@@ -27,6 +27,7 @@ const part = slice ? `, part ${slice.index} of ${slice.of}` : searching;
 // Only this file's test: the handwritten specs keep the config's trace.
 adapter.test.use({ trace: 'off' });
 
+let planted = 0;
 let retrace: Awaited<ReturnType<typeof generate>>['retrace'] | undefined;
 // After the test, so the failure is reported whatever a replay does. The hook has its own time.
 adapter.test.afterEach(async () => {
@@ -48,6 +49,16 @@ adapter.test(
         worker: info.parallelIndex,
         suffix: suffixOf(info.project),
         checks: [
+          // PROOF ONLY: a finding in every generated job, then one crash in one phone job.
+          {
+            find: (_, name) => {
+              planted += 1;
+              if (planted === 2) return Promise.resolve(`a planted finding on ${name}`);
+              if (planted === 40 && info.project.name === 'visual-phone-webkit' && slice?.index === 1)
+                return Promise.reject(new Error('a planted crash'));
+              return Promise.resolve('');
+            },
+          },
           // Motion first, on the page as shot: the keyboard walk closes a dialog with Escape.
           { find: (p) => keepingMotion(p, async () => describeMotion(await motionProblems(p))) },
           { everyTheme: true, find: async (p) => describeViolations(await axeViolations(p, { restick: true })) },
