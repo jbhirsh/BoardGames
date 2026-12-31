@@ -30,6 +30,21 @@ describe('ChipColumn', () => {
     expect(screen.getAllByText(/^p\./)).toHaveLength(2);
   });
 
+  it('lays chips in a row on a wide screen, until opened', () => {
+    const { container } = render(<ChipColumn>{chips(5)}</ChipColumn>);
+    const box = container.firstElementChild;
+    expect(box).toHaveClass('flex-col', 'sm:flex-row');
+    expect(screen.getByRole('button')).toHaveClass('sm:h-11');
+    fireEvent.click(screen.getByRole('button'));
+    expect(box).not.toHaveClass('sm:flex-row');
+    expect(screen.getByRole('button')).toHaveClass('sm:h-11');
+  });
+
+  it('keeps a row under the line short', () => {
+    render(<ChipColumn row>{chips(5)}</ChipColumn>);
+    expect(screen.getByRole('button')).not.toHaveClass('sm:h-11');
+  });
+
   it('ignores a chip that rendered nothing', () => {
     render(
       <ChipColumn>
