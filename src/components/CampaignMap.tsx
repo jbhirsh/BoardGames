@@ -84,8 +84,8 @@ export default function CampaignMap(props: Props) {
       className="mx-auto grid w-full max-w-115 grid-cols-1 gap-3 @min-[600px]:col-span-2 @min-[600px]:col-start-1 @min-[600px]:row-span-4 @min-[600px]:row-start-1 @min-[600px]:max-w-none @min-[600px]:grid-cols-subgrid @min-[600px]:grid-rows-subgrid @min-[600px]:self-stretch"
     >
       <div className="grid @min-[600px]:col-start-1 @min-[600px]:row-span-full">
-        {/* No taller than the window, it stays beside a long list, keeping the picked window on screen. */}
-        <div ref={frame} className="grid @min-[600px]:sticky @min-[600px]:top-4 @min-[600px]:max-h-[calc(100dvh-32px)]">
+        {/* No taller than the helper’s scroll box, it stays beside a long list, keeping the picked window on screen. */}
+        <div ref={frame} className="grid @min-[600px]:sticky @min-[600px]:top-4 @min-[600px]:max-h-[calc(100cqh-32px)]">
           <CampaignCastle
             attempts={attempts}
             selected={selected}

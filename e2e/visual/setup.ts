@@ -35,6 +35,8 @@ export const SETUP: Scenario[] = [
       await page.getByRole('button', { name: 'Use these cards' }).click();
       const panel = page.getByRole('dialog', { name: 'Recommended Kingdom cards' });
       await expect(panel.getByText(/^Costs \d$/)).toHaveCount(0);
+      // As openKingdom does: off where the tap was, so no card of the hand stands up.
+      await page.mouse.move(0, 0);
     },
   },
   // Nothing chosen yet, so no hand.

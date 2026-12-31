@@ -158,6 +158,10 @@ test.describe('in a dock wide enough', () => {
     await asOwner(page, [GAME_ONE]);
     await openCampaign(page);
     await expect(page.getByText('1 of 7 games won')).toBeVisible();
+    // At half height it is no taller than the dock shows, so the sky is what gets cropped.
+    const half = (await page.getByRole('img', { name: /^A castle at night/ }).boundingBox())!;
+    expect(half.y + half.height).toBeLessThanOrEqual(956);
+    await page.getByRole('button', { name: 'Make the Rule Helper taller' }).click();
     // Taller than its drawing, the castle gets more sky rather than cropped sides.
     await expect(page.getByRole('img', { name: /^A castle at night/ })).toHaveAttribute('viewBox', /^0 -\d+ 370 /);
     const castle = (await page.getByRole('img', { name: /^A castle at night/ }).boundingBox())!;
@@ -180,10 +184,11 @@ test.describe('in a dock wide enough', () => {
     await page.getByRole('button', { name: /^Game 1/ }).click();
     await expect(page.getByTestId('castle-ring')).toBeInViewport();
     // The castle stays put beside the tries as the page scrolls on.
-    await page.mouse.move(1100, 600);
-    await page.mouse.wheel(0, 700);
     const castle = page.getByRole('img', { name: /^A castle at night/ });
-    await expect.poll(async () => (await castle.boundingBox())!.y).toBeCloseTo(16, 0);
+    const top = (await castle.boundingBox())!.y;
+    await page.mouse.move(900, 850);
+    await page.mouse.wheel(0, 700);
+    await expect.poll(async () => (await castle.boundingBox())!.y).toBeCloseTo(top, 0);
     await expect(page.getByTestId('castle-ring')).toBeInViewport();
   });
 });

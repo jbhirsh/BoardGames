@@ -156,7 +156,7 @@ export default function RuleHelper({
                   else panels.current.delete(k);
                 }}
                 onScroll={(e) => places.current.set(k, e.currentTarget.scrollTop)}
-                className={`min-h-0 flex-1 overscroll-contain ${k === 'ask' ? 'flex flex-col [[hidden]]:hidden' : 'overflow-y-auto'}`}
+                className={`min-h-0 flex-1 overscroll-contain ${k === 'ask' ? 'flex flex-col [[hidden]]:hidden' : 'overflow-y-auto'} ${k === 'campaign' ? '@container-size' : ''}`}
               >
                 {tabs[k]}
               </div>
