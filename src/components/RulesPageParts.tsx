@@ -116,11 +116,13 @@ export function KingdomStep({
   expansion,
   step,
   setup,
+  title,
   picked,
   onChange,
   onClose,
 }: {
   expansion: boolean;
+  title: string;
   step: string;
   setup: ReturnType<typeof usePageSetup>['setup'];
   picked: string[];
@@ -130,6 +132,7 @@ export function KingdomStep({
   return (
     <KingdomSheet
       expansion={expansion}
+      title={title}
       picked={picked}
       onChange={onChange}
       onClose={() => {

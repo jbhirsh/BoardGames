@@ -37,6 +37,7 @@ function open(start: string[] = [], { base = true } = {}) {
     const [picked, setPicked] = useState(start);
     return (
       <KingdomSheet
+        title="Kingdom cards"
         picked={picked}
         expansion={!base}
         onChange={(names) => {
@@ -456,7 +457,9 @@ describe('Done and the pictures', () => {
     vi.resetModules();
     stubGraphql({ KingdomPictures: asked });
     const { default: Fresh } = await import('../components/KingdomSheet');
-    render(<Fresh picked={['Smithy']} expansion={false} onChange={() => {}} onClose={() => {}} />);
+    render(
+      <Fresh title="Kingdom cards" picked={['Smithy']} expansion={false} onChange={() => {}} onClose={() => {}} />,
+    );
     expect(kingdomCard('Smithy')).toHaveTextContent('SmithyCosts 4');
     await waitFor(() => expect(kingdomCard('Smithy').querySelector('img')).toHaveAttribute('src', ART));
     expect(kingdomCard('Smithy')).not.toHaveTextContent('Costs 4');

@@ -17,7 +17,7 @@ import { usePageSetup } from '../hooks/usePageSetup';
 import { useHelperPicks } from '../hooks/useHelperPicks';
 import { useRulebookFile } from '../hooks/useRulebookFile';
 import WordChecker from './WordChecker';
-import { useKingdomPicks } from '../hooks/useKingdomPicks';
+import { useKingdomTable } from '../hooks/useKingdomTable';
 import Notice from './Notice';
 import { HeaderActions, KingdomStep, RulesHeader, HelperCard, RulesChatSide, BookTabs } from './RulesPageParts';
 import { addOnPager, rulesView, showCitation } from './rulesView';
@@ -62,9 +62,10 @@ function RulesPageFor() {
   const [queuedAttempts, setQueuedAttempts] = useState<readonly string[]>([]);
   // The setup step the Kingdom pop-up was opened from, while it is open.
   const [kingdomStep, setKingdomStep] = useState<string | null>(null);
-  const [kingdomPicked, setKingdomPicked] = useKingdomPicks();
   const cards = usePageSetup(game, slug, part, deckGame ? (gameCount ?? 0) : filterPlayers);
-  const { partCards, stored, setup, firstSetupOpen } = cards;
+  const { partCards, stored, firstSetupOpen } = cards;
+  const kingdom = useKingdomTable(`${slug}${part === undefined ? '' : `.${part}`}`, cards.setup);
+  const { setup } = kingdom;
   const picks = useHelperPicks(setup?.players ?? null, part, asked ? 'campaign' : null);
   // The players pop-up opens with the page, so closing it focuses the Rule Helper button.
   const popupOpen = Boolean(deckGame && gameCount === null && !dismissed && setup && countMatters(setup.card));
@@ -138,7 +139,7 @@ function RulesPageFor() {
             part={part}
             group={group}
             arrival={arrival}
-            cards={cards}
+            cards={{ ...cards, setup }}
             view={view}
             admin={admin}
             deck={{ deckGame, gameCount, setDeckCount: deckChoice.setDeckCount }}
@@ -147,7 +148,7 @@ function RulesPageFor() {
             onQueued={(id) => setQueuedAttempts((was) => [...was, id])}
             failed={failed}
             onKingdom={(step, preset) => {
-              if (preset) setKingdomPicked([...preset]);
+              kingdom.open(preset);
               setKingdomStep(step);
             }}
           />
@@ -191,8 +192,9 @@ function RulesPageFor() {
           expansion={part === 'intrigue'}
           step={kingdomStep}
           setup={setup}
-          picked={kingdomPicked}
-          onChange={setKingdomPicked}
+          title={kingdom.title}
+          picked={kingdom.picked}
+          onChange={kingdom.set}
           onClose={() => setKingdomStep(null)}
         />
       )}

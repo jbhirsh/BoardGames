@@ -485,6 +485,25 @@ test("Dominion's Kingdom: whole cards three across, the chosen ones held as a ha
   await expect(count).toContainText('0 of 10');
 });
 
+test("Dominion's first game: New players get the Recommended Kingdom cards picked, and keep a swap", async ({
+  page,
+}) => {
+  await page.goto('/rules/dominion?p=3');
+  await openSetup(page, true);
+  await page.getByRole('button', { name: 'Use these cards' }).tap();
+  const panel = page.getByRole('dialog', { name: 'Recommended Kingdom cards' });
+  const count = panel.getByRole('button', { name: 'Show only chosen cards' });
+  await expect(count).toContainText('10 of 10');
+  await panel.getByRole('group', { name: 'Cards' }).getByRole('button', { name: /^Moat/ }).tap();
+  await panel.getByRole('button', { name: 'Done' }).tap();
+  await page.reload();
+  await openSetup(page, true);
+  // Experienced keeps a list of its own, so nothing is picked there yet.
+  await page.getByRole('button', { name: 'Experienced' }).tap();
+  await page.getByRole('button', { name: /^Choose Kingdom cards/ }).tap();
+  await expect(page.getByRole('dialog', { name: 'Kingdom cards', exact: true })).toContainText('0 of 10');
+});
+
 test('the owner edits who starts and the timer on a setup card, and Save keeps them', async ({ page }) => {
   const stored = { cards: [owned('setup', SETUP_FACTS, 'draft')] };
   await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
