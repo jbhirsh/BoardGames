@@ -48,9 +48,9 @@ function idsOf(card: SetupCard | undefined): ReadonlySet<string> {
 }
 
 /**
- * A game's setup card state, or null. Count: a tap this visit, else the filter's, else last saved,
- * else asked. Each applies only if this card covers it. Taps don't change the filter. Hooks run
- * unconditionally. `every` names lines `card` was cut from, whose ticks stay.
+ * A game's setup card state, or null. Its count is this visit's tap, the filter's or the last
+ * saved, if the card covers it. Taps leave the filter alone. `every` names lines `card` was cut
+ * from, whose ticks stay.
  */
 export function useSetupCard(
   slug: string,
