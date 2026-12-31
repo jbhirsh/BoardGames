@@ -1,6 +1,7 @@
 // Where the Rule Helper sits (#886): a column beside the rulebook on wide windows, else a dock of tabs at the bottom.
 // Neither is a dialog, as the rules stay usable beside it.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { REDUCED_MOTION } from '../hooks/useMediaQuery';
 import { useColumnTop } from '../hooks/useColumnTop';
 import { useDockDrag } from '../hooks/useDockDrag';
 import { useDockHeight } from '../hooks/useDockHeight';
@@ -67,6 +68,14 @@ function useHandFocus(panel: { current: HTMLElement | null }, open: boolean) {
       (pressed ?? document.querySelector<HTMLElement>(again))?.focus({ preventScroll: true });
     }
   }, [open, panel]);
+}
+
+/** The rulebook's page scroll, up to its top, when a tab opens the dock from further down the header. */
+function scrollReaderUp() {
+  const top = document.querySelector('.pdf-reader')?.getBoundingClientRect().top ?? 0;
+  if (top <= 8) return;
+  const behavior = window.matchMedia(REDUCED_MOTION).matches ? 'instant' : 'smooth';
+  window.scrollBy({ top, behavior });
 }
 
 /**
@@ -141,7 +150,12 @@ export default function HelperFrame({
             <span aria-hidden="true" className="h-1 w-9 rounded-full bg-border" />
           </button>
         </div>
-        <div className="@container px-4 pb-2.5">{header}</div>
+        <div
+          className="@container px-4 pb-2.5"
+          onClickCapture={(e) => !open && (e.target as Element).closest('button') && scrollReaderUp()}
+        >
+          {header}
+        </div>
       </div>
       <div
         inert={!open}

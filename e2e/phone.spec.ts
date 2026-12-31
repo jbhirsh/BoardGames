@@ -1079,3 +1079,32 @@ test('a sideways swipe in a pop-up leaves the room under Play as it is', async (
   });
   expect(during).toEqual([17, 17, 17]);
 });
+
+test("the Rule Helper's dock opens from a tab, drags taller, drops on a scroll and on a page number", async ({
+  page,
+}) => {
+  await saveTable(page, 'catan', 4);
+  await page.goto('/rules/catan?p=4');
+  const dock = page.getByRole('region', { name: 'Rule Helper' });
+  const top = async () => (await dock.boundingBox())!.y;
+  const height = page.viewportSize()!.height;
+  const tabs = page.getByRole('group', { name: 'Rule Helper' });
+  await expect(tabs).toBeVisible();
+  // Down, only its handle and tabs show.
+  await expect.poll(async () => height - (await top())).toBeLessThan(90);
+
+  await tabs.getByRole('button', { name: 'Setup' }).tap();
+  await expect.poll(async () => height - (await top())).toBeGreaterThan(height * 0.5);
+  await page.getByRole('button', { name: 'Make the Rule Helper taller' }).tap();
+  await expect.poll(top).toBeLessThan(80);
+  await page.getByRole('button', { name: 'Make the Rule Helper shorter' }).tap();
+
+  // A visitor's own scroll of the page drops it, and a page number in it does too.
+  // Mobile WebKit takes no wheel or drag, so a touch on the page and then its scroll stand in for a swipe.
+  await page.getByRole('heading', { level: 1 }).dispatchEvent('touchstart');
+  await page.evaluate(() => window.scrollBy(0, 200));
+  await expect(page.getByRole('button', { name: 'Open the Rule Helper' })).toBeVisible();
+  await tabs.getByRole('button', { name: 'Setup' }).tap();
+  await dock.getByRole('link', { name: 'Base game, p.4' }).first().tap();
+  await expect(page.getByRole('button', { name: 'Open the Rule Helper' })).toBeVisible();
+});

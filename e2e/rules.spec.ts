@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { GAMES } from './games';
 import type { Locator } from '@playwright/test';
 import {
@@ -515,34 +516,41 @@ test('a rulebook that differs from our box says so, and lists what we use instea
   await expect(list).toBeHidden();
 });
 
-// Where the dock shows, the search results sit above it. Beside the rulebook, the arrows leave Ask AI its corner.
+/** Azul's rulebook searched for "factory": returns the results' next arrow. */
+async function searchAzul(page: Page) {
+  await page.goto('/rules/azul');
+  const reader = page.getByRole('region', { name: 'Azul rules' });
+  await expect(reader.getByText('Factory').first()).toBeAttached({ timeout: 15_000 });
+  await reader.getByRole('button', { name: 'Search the rulebook' }).click();
+  await reader.getByRole('searchbox', { name: 'Search the rulebook' }).fill('factory');
+  await reader.getByRole('button', { name: 'Search', exact: true }).click();
+  const next = reader.getByRole('button', { name: 'Next match' });
+  await expect(next).toBeVisible();
+  return next;
+}
+
+// Where the dock shows, the search results sit above it.
 for (const [width, height] of [
   [402, 874],
   [769, 900],
-  [1470, 956],
 ] as const) {
-  test(`the search arrows stay free at ${width}px`, async ({ page }) => {
+  test(`the search arrows sit above the dock at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto('/rules/azul');
-    const reader = page.getByRole('region', { name: 'Azul rules' });
-    await expect(reader.getByText('Factory').first()).toBeAttached({ timeout: 15_000 });
-    await reader.getByRole('button', { name: 'Search the rulebook' }).click();
-    await reader.getByRole('searchbox', { name: 'Search the rulebook' }).fill('factory');
-    await reader.getByRole('button', { name: 'Search', exact: true }).click();
-    const next = reader.getByRole('button', { name: 'Next match' });
-    await expect(next).toBeVisible();
-    if (width < 1400) {
-      const dock = page.getByRole('region', { name: 'Rule Helper' });
-      await expect
-        .poll(
-          async () =>
-            (await dock.boundingBox())!.y - (await next.boundingBox())!.y - (await next.boundingBox())!.height,
-        )
-        .toBeGreaterThanOrEqual(0);
-      return;
-    }
-    const ask = page.getByRole('button', { name: 'Ask AI' });
-    // The arrows' 44px tap areas reach 6px past what is drawn.
-    await expect.poll(async () => (await ask.boundingBox())!.x - (await next.boundingBox())!.x).toBeGreaterThan(32 + 6);
+    const next = await searchAzul(page);
+    const dock = page.getByRole('region', { name: 'Rule Helper' });
+    await expect
+      .poll(
+        async () => (await dock.boundingBox())!.y - (await next.boundingBox())!.y - (await next.boundingBox())!.height,
+      )
+      .toBeGreaterThanOrEqual(0);
   });
 }
+
+// Beside the rulebook, the arrows leave Ask AI its corner.
+test('Ask AI leaves the search arrows free at 1470px', async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 956 });
+  const next = await searchAzul(page);
+  const ask = page.getByRole('button', { name: 'Ask AI' });
+  // The arrows' 44px tap areas reach 6px past what is drawn.
+  await expect.poll(async () => (await ask.boundingBox())!.x - (await next.boundingBox())!.x).toBeGreaterThan(32 + 6);
+});

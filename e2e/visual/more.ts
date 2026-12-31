@@ -1,6 +1,6 @@
 // The rest of the app’s states.
 import type { Page } from '@playwright/test';
-import { expect, stubOperation, refusal, CHAT_ANSWER, openSetup } from '../fixtures';
+import { expect, stubOperation, refusal, CHAT_ANSWER, openRuleHelper, openSetup } from '../fixtures';
 import { GAMES_WHO_WON, withHogwartsCard } from '../cards';
 import {
   TIMER_START,
@@ -18,12 +18,9 @@ import { saveAzul } from '../azul';
 /** Hogwarts Battle's How to play, the card at the top of the screen. */
 async function openHowToPlayCard(page: Page): Promise<void> {
   await page.goto('/rules/hogwarts-battle');
-  await page.getByRole('button', { name: 'Rule Helper', exact: true }).click();
+  await openRuleHelper(page);
   const tabs = page.getByRole('group', { name: 'Rule Helper' });
   await tabs.getByRole('button', { name: 'How to play', exact: true }).click();
-  await page
-    .getByRole('region', { name: 'Rule Helper' })
-    .evaluate((card) => card.scrollIntoView({ block: 'start', behavior: 'instant' }));
 }
 
 /** Bananagrams' rules page with its word checker open. */

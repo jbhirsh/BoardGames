@@ -3,9 +3,8 @@ import { useParams } from 'react-router';
 import { useGames } from '../context/useGames';
 import { WORD_CHECKER_GAME } from '../data/wordChecker';
 import { rulebooks } from '../utils/rulebooks';
-import { findGame, scoreLink } from '../utils/subPages';
+import { findGame } from '../utils/subPages';
 import PageHeader from './PageHeader';
-import { AiRulesIcon, CalculatorIcon, YouTubeIcon } from './Icons';
 import { headerActionsClass, headerButtonClass } from './sharedClasses';
 
 interface Props {
@@ -43,8 +42,7 @@ export default function RouteFallback({
 const buttonClass = `${headerButtonClass} cursor-default border-transparent bg-bg3 text-transparent [&_svg]:invisible`;
 
 /**
- * The rules page's, sized by name, rulebook line and RulesPage's buttons, which may wrap or stack
- * on phones. Plain grey until the games query brings the collection, which RulesPage also awaits.
+ * The rules page's, sized by name, rulebook line and RulesPage's button. Plain grey until the games query brings the collection, which RulesPage also awaits.
  */
 export function RulesFallback() {
   const { slug, part } = useParams<{ slug: string; part?: string }>();
@@ -52,31 +50,16 @@ export function RulesFallback() {
   const game = findGame(games, slug);
   const book = game && rulebooks(game).find((b) => b.part === part);
   if (!game || !book) return <RouteFallback />;
-  const scorePath = scoreLink(games.cards, game.slug, book.part);
-  const count = [game.yt, scorePath, game.slug === WORD_CHECKER_GAME].filter(Boolean).length + 1;
+  // Only what the page's header draws: the Rule Helper's button is in the rulebook's bar.
   return (
     <RouteFallback title={game.name} desc={book.short}>
-      <div className={headerActionsClass(count)}>
-        {game.yt && (
-          <span className={`${buttonClass} [&_svg]:size-4`}>
-            <YouTubeIcon /> Tutorial
-          </span>
-        )}
-        {scorePath && (
-          <span className={buttonClass}>
-            <CalculatorIcon /> Score
-          </span>
-        )}
-        {game.slug === WORD_CHECKER_GAME && (
+      {game.slug === WORD_CHECKER_GAME && (
+        <div className={headerActionsClass(1)}>
           <button type="button" className={buttonClass} disabled>
             Word Checker
           </button>
-        )}
-        <button type="button" className={buttonClass} disabled>
-          <AiRulesIcon size={16} />
-          Rule Helper
-        </button>
-      </div>
+        </div>
+      )}
     </RouteFallback>
   );
 }

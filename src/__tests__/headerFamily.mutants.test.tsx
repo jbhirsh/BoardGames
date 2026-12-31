@@ -65,20 +65,17 @@ describe('PageHeader, its band and its art', () => {
 });
 
 describe('RulesFallback, room for the buttons', () => {
-  const at = (path: string) => {
+  const buttons = (path: string) => {
     renderRouted(<RulesFallback />, [path], '/rules/:slug/:part?');
-    const buttons = [...(document.querySelector('header') as HTMLElement).querySelectorAll('.rules-chat-toggle')];
-    return buttons[0].parentElement!.className;
+    return [...(document.querySelector('header') as HTMLElement).querySelectorAll('.rules-chat-toggle')];
   };
 
-  it('counts a tutorial and the rule helper as two, laid in a row', () => {
-    expect(at('/rules/risk')).toBe(headerActionsClass(2));
+  it("holds no row for a page whose header has no button, the Rule Helper's being in the rulebook's bar", () => {
+    expect(buttons('/rules/risk')).toEqual([]);
   });
 
-  it('counts a score calculator as a third button, and the word checker likewise', () => {
-    expect(at('/rules/7-wonders')).toBe(headerActionsClass(3));
-    cleanup();
-    expect(at('/rules/bananagrams')).toBe(headerActionsClass(3));
+  it('holds one for the word checker', () => {
+    expect(buttons('/rules/bananagrams')[0].parentElement!.className).toBe(headerActionsClass(1));
   });
 });
 
