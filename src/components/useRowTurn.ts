@@ -54,6 +54,8 @@ export function useRowTurn(
     /** How far from the resting row (0) to the turned one (1). */
     let share = 0;
     let anchor: string | null = null;
+    // The way the row was gliding (-1 after a leftward pull), for it to roll on afterward.
+    let way = 1;
 
     const halt = () => {
       stops.forEach((stop) => stop());
@@ -113,15 +115,16 @@ export function useRowTurn(
       halt();
       started();
       reel.dataset.turned = '';
-      row.anim.playbackRate = 1;
+      // Only a row at its own speed says its way: an interrupted roll-on has a part of one.
+      if (Math.abs(row.anim.playbackRate) === 1) way = row.anim.playbackRate;
       const from = row.at();
-      const way = shortWay(index - from, row.count);
-      const ms = Math.min(MOST_MS, WIND_MS + Math.abs(way) * PER_COVER_MS);
+      const turns = shortWay(index - from, row.count);
+      const ms = Math.min(MOST_MS, WIND_MS + Math.abs(turns) * PER_COVER_MS);
       const start = share;
       draw();
       stops = [
         tween(START_MS, ms, easeWind, (v) => {
-          row.wind(from + way * v);
+          row.wind(from + turns * v);
           draw();
         }),
         tween(START_MS + ms / 2, GROW_MS, easeGrow, (v) => {
@@ -149,12 +152,18 @@ export function useRowTurn(
             clear();
             const { anim } = row;
             anim.playbackRate = 0;
+            let set = 0;
             stops = [
               tween(
                 0,
                 ROLL_MS,
                 (t) => t,
-                (v) => (anim.playbackRate = v),
+                (v) => {
+                  // A pull during the roll-on set its own speed: it keeps it.
+                  if (anim.playbackRate !== set) return halt();
+                  set = v * way;
+                  anim.playbackRate = set;
+                },
               ),
             ];
           },

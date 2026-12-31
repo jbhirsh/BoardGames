@@ -149,6 +149,34 @@ describe('the row turning', () => {
     expect(anim.playbackRate).toBe(1);
   });
 
+  it('rolls on the way it was pulled, and leaves a pull made during the roll-on alone', () => {
+    const { container } = renderReel();
+    const { anim } = lay(container);
+    const openAndClose = () => {
+      act(() => turnTo('game-azul'));
+      act(() => void vi.advanceTimersByTime(2000));
+      act(() => turnTo(null));
+    };
+    anim.playbackRate = -1;
+    openAndClose();
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(anim.playbackRate).toBe(-1);
+
+    // Opened again part-way through a roll-on, it keeps the way.
+    openAndClose();
+    act(() => void vi.advanceTimersByTime(700));
+    expect(anim.playbackRate).toBeGreaterThan(-1);
+    openAndClose();
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(anim.playbackRate).toBe(-1);
+
+    openAndClose();
+    act(() => void vi.advanceTimersByTime(700));
+    anim.playbackRate = 1;
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(anim.playbackRate).toBe(1);
+  });
+
   it('centres the game again on a new width, and ignores a width with nothing turned', () => {
     const { container } = renderReel();
     const { anim, items, count } = lay(container);
