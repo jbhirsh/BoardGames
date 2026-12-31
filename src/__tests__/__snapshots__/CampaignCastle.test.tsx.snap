@@ -6080,8 +6080,11 @@ exports[`the castle > draws three games won, the third just now, with everything
       data-won="false"
     >
       <path
-        class="animate-castle-glow fill-none stroke-castle-ring"
+        class="animate-castle-glow scroll-mb-4 fill-none stroke-castle-ring"
         d="M188 291V269A15 15 0 0 1 218 269V291Z"
+        data-ring="true"
+        data-testid="castle-ring"
+        data-window="game-4"
         stroke-width="2.5"
       />
       <g

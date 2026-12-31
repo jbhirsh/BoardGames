@@ -54,40 +54,54 @@ function GameRow({ game, attempts, today, selected, onSelect, stamped }: Props &
   );
 }
 
-/** The campaign as a castle at night, with a row for each game. */
+/** The campaign as a castle at night, with a row for each game. One game is picked, by its window or its row. */
 export default function CampaignMap(props: Props) {
-  const { attempts, stamped, onSelect } = props;
-  const rows = useRef<HTMLOListElement>(null);
-  // The window last tapped, whose row is brought into view. A new object each tap, so a second tap does it again.
-  const [picked, setPicked] = useState<{ id: string } | null>(null);
+  const { attempts, selected, stamped, onSelect } = props;
+  const map = useRef<HTMLElement>(null);
+  // The castle's frame, which sticks only where the castle stands beside the rows.
+  const frame = useRef<HTMLDivElement>(null);
+  // The last tap, whose other end is brought into view. A new object each tap, so a second tap does it again.
+  const [tapped, setTapped] = useState<{ find: string } | null>(null);
   useEffect(() => {
-    if (picked)
-      present(present(rows.current).querySelector(`[data-chapter="${picked.id}"]`)).scrollIntoView({
-        block: 'nearest',
-      });
-  }, [picked]);
+    if (!tapped) return;
+    const show = () => present(present(map.current).querySelector(tapped.find)).scrollIntoView({ block: 'nearest' });
+    // Two frames: a row that opens makes the castle taller, and its drawing takes one to settle.
+    let pending = requestAnimationFrame(() => (pending = requestAnimationFrame(show)));
+    return () => cancelAnimationFrame(pending);
+  }, [tapped]);
+  const pickRow = (id: string | null) => {
+    onSelect(id);
+    // With the castle above the rows, a scroll to it would take the tapped row away.
+    // A row closing drops the scroll still waiting: its ring is gone.
+    const beside = id && getComputedStyle(present(frame.current)).position === 'sticky';
+    setTapped(beside ? { find: '[data-ring]' } : null);
+  };
   return (
     // In a wide card it takes the grid's tracks: the castle down the left, the rows beside it.
     <section
+      ref={map}
       aria-label="Campaign map"
       className="mx-auto grid w-full max-w-115 grid-cols-1 gap-3 @min-[600px]:col-span-2 @min-[600px]:col-start-1 @min-[600px]:row-span-4 @min-[600px]:row-start-1 @min-[600px]:max-w-none @min-[600px]:grid-cols-subgrid @min-[600px]:grid-rows-subgrid @min-[600px]:self-stretch"
     >
       <div className="grid @min-[600px]:col-start-1 @min-[600px]:row-span-full">
-        <CampaignCastle
-          attempts={attempts}
-          stamped={stamped}
-          onPick={(id) => {
-            onSelect(id);
-            setPicked({ id });
-          }}
-        />
+        {/* No taller than the window, it stays beside a long list, keeping the picked window on screen. */}
+        <div ref={frame} className="grid @min-[600px]:sticky @min-[600px]:top-4 @min-[600px]:max-h-[calc(100dvh-32px)]">
+          <CampaignCastle
+            attempts={attempts}
+            selected={selected}
+            stamped={stamped}
+            onPick={(id) => {
+              onSelect(id);
+              setTapped({ find: `[data-chapter="${id}"]` });
+            }}
+          />
+        </div>
       </div>
       <ol
-        ref={rows}
         className={`divide-y divide-border self-start overflow-hidden @min-[600px]:col-start-2 @min-[600px]:row-start-3 ${cardClass}`}
       >
         {GAMES.map((game) => (
-          <GameRow key={game.id} game={game} {...props} />
+          <GameRow key={game.id} game={game} {...props} onSelect={pickRow} />
         ))}
       </ol>
     </section>

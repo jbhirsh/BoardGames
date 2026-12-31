@@ -78,7 +78,8 @@ beforeEach(() => {
   localStorage.clear();
   log = fakeLog();
   Element.prototype.scrollIntoView = function (options) {
-    scrolled((this as HTMLElement).dataset.chapter, options);
+    const { chapter, window: ringed } = (this as HTMLElement).dataset;
+    scrolled(chapter ?? ringed, options);
   };
 });
 afterEach(() => {
@@ -92,10 +93,10 @@ afterEach(() => {
 
 const GAME = SHELF.find((g) => g.slug === 'hogwarts-battle')!;
 /** The tab as the rules page holds it: the queued attempts outlive the campaign's own mounting. */
-function Tab({ shown }: { shown: boolean }) {
+function Tab({ shown, game = GAME }: { shown: boolean; game?: typeof GAME }) {
   const [queued, setQueued] = useState<readonly string[]>([]);
   return shown ? (
-    <HogwartsCampaign game={GAME} queued={queued} onQueued={(id) => setQueued((was) => [...was, id])} />
+    <HogwartsCampaign game={game} queued={queued} onQueued={(id) => setQueued((was) => [...was, id])} />
   ) : null;
 }
 const page = (shown = true) => ownerPage(<Tab shown={shown} />, { log });
@@ -161,7 +162,12 @@ const checked = (role: 'radio' | 'checkbox') =>
     .filter((box) => box.checked)
     .map(nameOf);
 const whoPlayed = (sheet: Sheet) => within(sheet.getByRole('group', { name: 'Who played' }));
-const addBox = (n: number) => fireEvent.click(radio(n ? `Monster Box ${n}` : 'No Monster Box'));
+/** Adds Monster Box `n`, or takes it off if it's the one added. */
+const toggleBox = (n: number) => fireEvent.click(checkbox(`Monster Box ${n}`));
+/** The Monster Box added, by its name, or none. */
+const boxAdded = () => checked('checkbox').filter((name) => name.startsWith('Monster Box'));
+/** A house rule's box, or nothing when it isn't offered. */
+const offered = (name: string) => inputs('checkbox').find((box) => nameOf(box)?.startsWith(name));
 /** The name boxes under Who played, one for each seat. */
 const boxes = (sheet: Sheet) => [
   ...sheet.getByRole('group', { name: 'Who played' }).querySelectorAll<HTMLInputElement>('input'),
@@ -180,8 +186,25 @@ const tapWindow = (n: number, dx = 0, dy = 0) => {
   const { cx, top } = GAME_WINDOWS[n - 1];
   fireEvent.click(tap, { clientX: 10 + 2 * (cx + dx), clientY: 20 + 2 * (top + 14.5 + dy) });
 };
-const windows = () => [...map().querySelectorAll<SVGGElement>('[data-window]')];
+const windows = () => [...map().querySelectorAll<SVGGElement>('g[data-window]')];
 const rows = () => [...map().querySelectorAll<HTMLElement>('li[data-chapter]')];
+/** Holds back animation frames, to run by hand: waiting on jsdom's own makes a test slow. */
+function holdFrames(): () => void {
+  const held = new Map<number, FrameRequestCallback>();
+  let last = 0;
+  vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => {
+    held.set(++last, frame);
+    return last;
+  });
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => held.delete(id));
+  return () => {
+    // A Map's walk reaches the frames asked for during it.
+    for (const [id, frame] of held) {
+      held.delete(id);
+      frame(0);
+    }
+  };
+}
 
 describe('the campaign', () => {
   // First in the file: a first draw runs far slower, and this test asks little of it.
@@ -251,6 +274,48 @@ describe('the campaign', () => {
     expect(rows()[3].querySelectorAll('button svg')).toHaveLength(0);
   });
 
+  it('rings the window of the game open in the rows, and none once it’s closed', async () => {
+    await show();
+    const ringed = () =>
+      windows()
+        .filter((w) => w.querySelector('.stroke-castle-ring'))
+        .map((w) => w.dataset.window);
+    expect(ringed()).toEqual(['game-3']);
+    fireEvent.click(stop(6));
+    expect(ringed()).toEqual(['game-6']);
+    // A won game's window too.
+    fireEvent.click(stop(1));
+    expect(ringed()).toEqual(['game-1']);
+    fireEvent.click(stop(1));
+    expect(ringed()).toEqual([]);
+    tapWindow(5);
+    expect(ringed()).toEqual(['game-5']);
+  });
+
+  it('brings a picked row’s window into view beside the rows, and nothing for a row closing', async () => {
+    await show();
+    const runFrames = holdFrames();
+    // jsdom lays nothing out, so the wide layout's sticky frame is set by hand.
+    const frame = map().querySelector('svg[role="img"]')!.parentElement!.parentElement!;
+    // Above the rows, the page stays where the tap was.
+    fireEvent.click(stop(5));
+    runFrames();
+    expect(scrolled).not.toHaveBeenCalled();
+    frame.style.position = 'sticky';
+    fireEvent.click(stop(6));
+    runFrames();
+    expect(scrolled.mock.calls).toEqual([['game-6', { block: 'nearest' }]]);
+    scrolled.mockClear();
+    fireEvent.click(stop(6));
+    runFrames();
+    expect(scrolled).not.toHaveBeenCalled();
+    // Opened and closed again before a frame runs.
+    fireEvent.click(stop(4));
+    fireEvent.click(stop(4));
+    runFrames();
+    expect(scrolled).not.toHaveBeenCalled();
+  });
+
   it('flies the owl and the broom rider, unless less motion is asked for', async () => {
     const media = stubMatchMedia(false);
     await show();
@@ -264,12 +329,16 @@ describe('the campaign', () => {
 
   it('opens a game’s row at a tap on its window, and brings it into view each time', async () => {
     await show();
+    const runFrames = holdFrames();
     tapWindow(2);
     expect(stop(2)).toHaveAttribute('aria-expanded', 'true');
+    runFrames();
+    expect(scrolled).toHaveBeenCalledTimes(1);
     tapWindow(2, 18, 18);
     expect(stop(2)).toHaveAttribute('aria-expanded', 'true');
     // A tap on no window does nothing.
     tapWindow(2, 27);
+    runFrames();
     expect(scrolled.mock.calls).toEqual([
       ['game-2', { block: 'nearest' }],
       ['game-2', { block: 'nearest' }],
@@ -281,25 +350,41 @@ describe('the campaign', () => {
     fireEvent.click(stop(1));
     const sheet = openSheet();
     const group = within(sheet.getByRole('group', { name: 'Add a Monster Box' }));
-    expect(group.getAllByRole('radio')).toHaveLength(5);
-    expect(checkbox('Detention amnesty')).toBeDisabled();
-    addBox(4);
-    // Kept from last time, and usable now that a box is on the table.
+    expect(group.getAllByRole('checkbox')).toHaveLength(4);
+    expect(boxAdded()).toEqual([]);
+    expect(offered('Detention amnesty')).toBeUndefined();
+    toggleBox(1);
+    toggleBox(4);
+    expect(boxAdded()).toEqual(['Monster Box 4']);
+    // Kept from last time, and offered now that a box is on the table.
     expect(checkbox('Detention amnesty')).toBeChecked();
-    addBox(0);
-    expect(checkbox('Detention amnesty')).toBeDisabled();
+    toggleBox(4);
+    expect(boxAdded()).toEqual([]);
+    expect(offered('Detention amnesty')).toBeUndefined();
   });
 
   it('drops a Monster Box’s rule from what’s saved once the box is taken off', async () => {
     await show(ONE);
     fireEvent.click(stop(1));
     openSheet();
-    addBox(4);
-    addBox(0);
-    expect(checkbox('Detention amnesty')).toBeDisabled();
+    toggleBox(4);
+    toggleBox(4);
+    expect(offered('Detention amnesty')).toBeUndefined();
     fireEvent.click(radio('Won'));
     fireEvent.click(saveButton());
     expect(logged()).toMatchObject({ chapter: 'game-1', houseRules: ['Stack duplicates'] });
+  });
+
+  it('has no House rules until a box is added, in a game whose only rule is a box’s', async () => {
+    stubGraphql({ ...never, Plays: () => ({ plays: ONE }) });
+    const boxOnly = GAME.houseRules!.filter((rule) => rule.text.startsWith('Monster Box:'));
+    expect(boxOnly).toHaveLength(1);
+    render(ownerPage(<Tab shown game={{ ...GAME, houseRules: boxOnly }} />, { log }));
+    await findMap();
+    const sheet = openSheet();
+    expect(sheet.queryByText('House rules')).toBeNull();
+    toggleBox(1);
+    expect(sheet.getByText('House rules')).toBeInTheDocument();
   });
 
   it('opens the next game’s tries, and any other’s at a tap, one at a time', async () => {
@@ -454,11 +539,11 @@ describe('what the page and its sheet mark', () => {
     );
   });
 
-  it('numbers the Monster Boxes on their buttons, None first', async () => {
+  it('numbers the Monster Boxes on their buttons', async () => {
     await show();
     const sheet = openSheet();
-    const faces = sheet.getAllByRole('radio', { name: /Monster Box/ }).map((radio) => radio.nextElementSibling);
-    expect(faces.map((face) => face!.textContent)).toEqual(['None', '1', '2', '3', '4']);
+    const faces = sheet.getAllByRole('checkbox', { name: /Monster Box/ }).map((box) => box.nextElementSibling);
+    expect(faces.map((face) => face!.textContent)).toEqual(['1', '2', '3', '4']);
   });
 
   it('keeps the picked game checked while the plays don’t load', async () => {
@@ -616,7 +701,7 @@ describe('logging an attempt', () => {
     await show();
     const sheet = openSheet();
     expect(dialog()).toHaveAccessibleName('Log Game 3');
-    expect(checked('radio')).toEqual(['No Monster Box']);
+    expect(boxAdded()).toEqual([]);
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(checked('checkbox')).toEqual([expect.stringMatching(/^Stack duplicates/)]);
     expect(players(sheet)).toEqual(['Ana', 'Ben', 'Cy']);
@@ -626,7 +711,7 @@ describe('logging an attempt', () => {
     expect(offer.queryByRole('button', { name: 'ben' })).toBeNull();
     fireEvent.click(offer.getByRole('button', { name: 'Eve' }));
     expect(players(sheet)).toEqual(['Eve', 'Ben', 'Cy']);
-    expect(checkbox('Detention amnesty')).toBeDisabled();
+    expect(offered('Detention amnesty')).toBeUndefined();
     expect(checkbox('Epic mode')).toBeEnabled();
     expect(checkbox('Stack duplicates')).toHaveAccessibleDescription(/^When a card/);
     expect(sheet.getByText('Kept from last time')).toBeInTheDocument();
@@ -697,8 +782,9 @@ describe('logging an attempt', () => {
     await show();
     const sheet = openSheet();
     fireEvent.click(radio('Lost'));
-    addBox(2);
-    expect(checked('radio')).toEqual(['Lost', 'Monster Box 2']);
+    toggleBox(2);
+    expect(checked('radio')).toEqual(['Lost']);
+    expect(boxAdded()).toEqual(['Monster Box 2']);
     expect(checkbox('Detention amnesty')).toBeChecked();
     fireEvent.click(checkbox('Stack duplicates'));
     expect(sheet.getByText('Today')).toBeInTheDocument();
@@ -727,13 +813,13 @@ describe('logging an attempt', () => {
       attempt(1, 'game-1', false, { day: '18', names: ['Ana', 'Ben'], houseRules: ['Detention amnesty'] }),
     ]);
     openSheet();
-    expect(checked('radio')).toEqual(['No Monster Box']);
+    expect(boxAdded()).toEqual([]);
     unmount();
     await show([
       attempt(2, 'game-1-monster-3', false, { day: '18', names: ['Ana', 'Ben'], houseRules: ['Detention amnesty'] }),
     ]);
     openSheet();
-    expect(checked('radio')).toEqual(['Monster Box 3']);
+    expect(boxAdded()).toEqual(['Monster Box 3']);
     expect(checkbox('Detention amnesty')).toBeChecked();
   });
 
