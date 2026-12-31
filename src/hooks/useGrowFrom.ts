@@ -3,7 +3,7 @@ import { REDUCED_MOTION } from './useMediaQuery';
 
 const GLIDE = 'cubic-bezier(.22,1,.36,1)';
 
-/** The button a column grows out of: the one in the rulebook's bar, or the floating Ask AI one for that tab. */
+/** The button a column grows out of: the rulebook bar's, or the floating Ask AI pill. */
 const openerOf = () => document.querySelector<HTMLElement>('[data-helper-opener]');
 
 /** `el` as it would look sitting on `to`, so it can grow out of it or shrink back. */

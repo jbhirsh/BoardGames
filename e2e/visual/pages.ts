@@ -33,7 +33,8 @@ export const CORE: Scenario[] = [
     },
   },
   {
-    // A search with matches: the results bar, with its arrows, stuck to the foot of the screen, above the dock or beside Ask AI.
+    // A search with matches: the results bar and arrows, stuck to the foot.
+    // It sits above the dock, or beside Ask AI.
     name: 'rules-search',
     open: async (page) => {
       await page.goto('/rules/azul');

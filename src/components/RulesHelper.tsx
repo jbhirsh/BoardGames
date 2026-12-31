@@ -18,7 +18,10 @@ import { useReturnToRef } from '../hooks/useReturnToRef';
 import { endView, helperTabOf, howtoView } from './rulesHelperState';
 import { EndTab, HowtoTab, SetupTab } from './RulesHelperTabs';
 
-/** The Rule Helper: How to play, Setup and Game end for the open rulebook (#624), the owner's Campaign and Ask AI. */
+/**
+ * The Rule Helper for the open rulebook (#624): How to play, Setup and Game end.
+ * Also the owner's Campaign, and Ask AI.
+ */
 export default function RulesHelper({
   game,
   book,

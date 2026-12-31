@@ -68,8 +68,8 @@ function useVisited(open: boolean, tab: HelperTab) {
 }
 
 /**
- * The Rule Helper (#624, #886): Setup, How to play, Game end, the owner's Campaign and Ask AI tabs, those the game has,
- * in the column or the dock (HelperFrame).
+ * The Rule Helper (#624, #886), in the column or the dock (HelperFrame).
+ * Its tabs are those the game has: Setup, How to play, Game end, Campaign and Ask AI.
  */
 export default function RuleHelper({
   tabs,

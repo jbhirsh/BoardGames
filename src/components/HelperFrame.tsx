@@ -1,5 +1,5 @@
-// Where the Rule Helper sits (#886): a column beside the rulebook on wide windows, else a dock of tabs at the bottom.
-// Neither is a dialog, as the rules stay usable beside it.
+// Where the Rule Helper sits (#886): a column beside the rulebook on wide windows.
+// Else it is a dock of tabs at the bottom. Neither is a dialog, as the rules stay usable.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { REDUCED_MOTION } from '../hooks/useMediaQuery';
 import { useColumnTop } from '../hooks/useColumnTop';
@@ -34,8 +34,8 @@ function useEscape(on: boolean, onClose: () => void) {
 }
 
 /**
- * Keeps a keyboard's place: on the open tab when the button that opened it goes, and back to it on closing. A helper
- * that opens by itself takes no focus.
+ * Keeps a keyboard's place. Opening moves it to the open tab, and closing hands it back.
+ * A helper that opens by itself takes no focus.
  */
 function useHandFocus(panel: { current: HTMLElement | null }, open: boolean) {
   const opener = useRef<Element | null>(null);

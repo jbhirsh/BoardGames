@@ -15,8 +15,8 @@ function goBack({ y, href, nth }: TappedAt) {
 }
 
 /**
- * The way back after a page ref that opened another rulebook, whose tabs change with it: where it was tapped, kept
- * until the return arrow is used. Elsewhere the helper is still there, or one tap away.
+ * The way back after a page ref opened another rulebook, whose tabs change with it.
+ * It keeps where the ref was tapped until the return arrow is used.
  */
 export function useReturnToRef(part: string | undefined, openPart: (part: string | undefined) => void) {
   const [from, setFrom] = useState<TappedAt | null>(null);
