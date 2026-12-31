@@ -131,8 +131,7 @@ describe('the campaign in the Rule Helper', () => {
     await act(() => Promise.resolve(fireEvent.click(screen.getByText('Save won'))));
     expect(router.state.location.pathname).toBe('/rules/hogwarts-battle/game-2');
     expect(router.state.historyAction).toBe('REPLACE');
-    const arrived: unknown = router.state.location.state;
-    expect(arrived).toEqual(FROM_LIST);
+    expect(router.state.location).toHaveProperty('state', FROM_LIST);
     expect(router.state.preventScrollReset).toBe(true);
   });
 
