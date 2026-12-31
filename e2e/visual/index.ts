@@ -15,6 +15,7 @@ import { PLAY_LOG } from './playLog';
 import { PLAY_STATS } from './playStats';
 import { CAMPAIGN } from './campaign';
 import { HERO_TURN } from './heroTurn';
+import { HELPER } from './helper';
 import type { Scenario } from './kit';
 
 export { prepare, settle, shoot, whyOf, type Scenario } from './kit';
@@ -54,6 +55,7 @@ group('PLAY_LOG', PLAY_LOG);
 group('PLAY_STATS', PLAY_STATS);
 group('CAMPAIGN', CAMPAIGN);
 group('HERO_TURN', HERO_TURN);
+group('HELPER', HELPER);
 group('PAGES', PAGES);
 
 /** Every state to shoot, from every group above, in the order they are listed. */

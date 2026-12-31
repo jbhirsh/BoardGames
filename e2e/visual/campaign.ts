@@ -35,9 +35,6 @@ async function ownerCampaign(page: Page, plays: unknown[] = campaignPlays()): Pr
   // Its own address, which opens the tab.
   await page.goto('/campaign/hogwarts-battle');
   await expect(page.getByRole('region', { name: 'Campaign map' })).toBeVisible();
-  await page
-    .getByRole('region', { name: 'Rule Helper' })
-    .evaluate((card) => card.scrollIntoView({ block: 'start', behavior: 'instant' }));
 }
 
 /** The owner's Hogwarts Battle campaign: the tab part way and unstarted, its foot, and its sheet. */

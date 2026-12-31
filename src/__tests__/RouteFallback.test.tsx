@@ -38,11 +38,11 @@ describe('RulesFallback', () => {
       (b) => b.textContent,
     );
 
-  it("sizes the header by the game's name and its rulebook's line, beside the assistant's button", () => {
+  it("sizes the header by the game's name and its rulebook's line, with no button for the Rule Helper", () => {
     const risk = SHELF.find((g) => g.slug === 'risk')!;
     render('/rules/risk');
     expect(bars(document.querySelector('header') as HTMLElement)).toEqual(['Risk', risk.short]);
-    expect(buttons()).toEqual([' Tutorial', 'Rule Helper']);
+    expect(buttons()).toEqual([]);
   });
 
   it('takes the line of the rulebook the tab shows', () => {
@@ -51,19 +51,9 @@ describe('RulesFallback', () => {
     expect(bars(document.querySelector('header') as HTMLElement)).toEqual(['Catan', extension.short]);
   });
 
-  it("holds room for the score calculator's link and the word checker's button where the page has them", () => {
-    render('/rules/7-wonders');
-    expect(buttons()).toEqual([' Tutorial', ' Score', 'Rule Helper']);
-  });
-
-  it("holds room for the score calculator's link on a deck's game with a pad of its own", () => {
-    render('/rules/card-deck/hearts');
-    expect(buttons()).toEqual([' Tutorial', ' Score', 'Rule Helper']);
-  });
-
   it("holds room for the word checker's button on Bananagrams", () => {
     render('/rules/bananagrams');
-    expect(buttons()).toEqual([' Tutorial', 'Word Checker', 'Rule Helper']);
+    expect(buttons()).toEqual(['Word Checker']);
   });
 
   it.each(['/rules/no-such-game', '/rules/catan/no-such-rulebook'])(

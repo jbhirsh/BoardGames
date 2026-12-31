@@ -18,6 +18,8 @@ async function openKingdom(page: Page, { intrigue = false, picked = true } = {})
   const panel = page.getByRole('dialog', { name: 'Kingdom cards' });
   // A card says its cost until its picture is in.
   await expect(panel.getByText(/^Costs \d$/)).toHaveCount(0);
+  // Off where the tap was, so no card of the hand stands up under a resting pointer.
+  await page.mouse.move(0, 0);
   return panel;
 }
 

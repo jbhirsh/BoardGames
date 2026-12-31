@@ -105,7 +105,10 @@ async function helperOpen(page: Page, ...parts: Parameters<typeof withCards>) {
   await openRuleHelper(page);
   // Off the button that was just clicked, so the shot has no hover tint.
   await page.mouse.move(0, 0);
-  await expect(page.getByRole('button', { name: 'Close Rule Helper' })).toBeVisible();
+  // Open: the column has its close button, the dock its handle.
+  await expect(
+    page.getByRole('button', { name: /^(Close Rule Helper|Make the Rule Helper (taller|shorter))$/ }),
+  ).toBeVisible();
   // Wait for the rulebook's first page and font, or shots differ from main's.
   await firstPageDrawn(page);
 }

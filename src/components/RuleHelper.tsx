@@ -4,7 +4,7 @@ import TutorialButton from './TutorialButton';
 import Segmented from './Segmented';
 import HelperFrame, { type FrameProps } from './HelperFrame';
 import { SheetClose } from './SheetFrame';
-import { headerButtonClass, headerButtonLiveClass } from './sharedClasses';
+import { headerButtonLiveClass } from './sharedClasses';
 
 export type HelperTab = 'howto' | 'setup' | 'end' | 'campaign' | 'ask';
 
@@ -21,7 +21,7 @@ export function RuleHelperToggle({ open, onClick }: { open: boolean; onClick: ()
   return (
     <button
       type="button"
-      className={`${headerButtonClass} ${headerButtonLiveClass} ${open ? 'invisible' : ''}`}
+      className={`rules-chat-toggle relative inline-flex h-8.5 shrink-0 items-center gap-2 rounded-control border px-3.5 text-[14px] leading-4 font-semibold whitespace-nowrap [transition:background_0.15s,border-color_0.15s] after:absolute after:-inset-1.25 after:content-[''] ${headerButtonLiveClass} ${open ? 'invisible' : ''}`}
       inert={open}
       aria-expanded={open}
       data-focus-target="setup"
