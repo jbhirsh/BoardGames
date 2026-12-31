@@ -393,10 +393,15 @@ export async function openGameEnd(page: Page): Promise<void> {
   await tab.click();
 }
 
-/** Opens the Rule Helper card if it is closed (a card that asks for a count opens by itself). */
+/**
+ * Opens the Rule Helper if it is closed (a card that asks for a count opens by itself). Beside the rulebook that is
+ * its button; in the dock, whose tabs are always there, its handle.
+ */
 export async function openRuleHelper(page: Page): Promise<void> {
   const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
   const group = page.getByRole('group', { name: 'Rule Helper' });
-  await toggle.or(group).waitFor();
+  await toggle.or(group).first().waitFor();
   if (await toggle.isVisible()) await toggle.click();
+  const handle = page.getByRole('button', { name: 'Open the Rule Helper', exact: true });
+  if (await handle.isVisible()) await handle.click();
 }
