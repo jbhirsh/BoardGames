@@ -68,9 +68,11 @@ function Open({
   attempts,
   onGame,
   onTries,
+  onPlayers,
 }: {
   picker: CampaignPickerState;
   game: number;
+  onPlayers: (n: number) => void;
   attempts: readonly Attempt[];
   onGame: (n: number) => void;
   onTries: (() => void) | undefined;
@@ -80,7 +82,9 @@ function Open({
     const on = picker.heroes.includes(hero);
     // The game takes at least two.
     if (on && picker.heroes.length < 3) return;
-    picker.setHeroes(on ? picker.heroes.filter((h) => h !== hero) : [...picker.heroes, hero]);
+    const heroes = on ? picker.heroes.filter((h) => h !== hero) : [...picker.heroes, hero];
+    picker.setHeroes(heroes);
+    onPlayers(heroes.length);
   };
   const wins = GAMES.filter((g) => isWon(attempts, g)).length;
   return (
@@ -133,11 +137,6 @@ export default function HogwartsPicker({
   onTries: () => void;
 }) {
   const { admin, ready, attempts } = useCampaignRecord();
-  const count = picker.heroes.length;
-  const tell = useEffectEvent(() => onPlayers(count));
-  useEffect(() => {
-    tell();
-  }, [count, game]);
   const next = ready ? nextGame(attempts)?.n : undefined;
   const status = () => {
     if (!ready) return 'Campaign';
@@ -147,7 +146,14 @@ export default function HogwartsPicker({
   return (
     <>
       <Capsule title={`Game ${game}`} note={status()}>
-        <Open picker={picker} game={game} attempts={attempts} onGame={onGame} onTries={admin ? onTries : undefined} />
+        <Open
+          picker={picker}
+          game={game}
+          attempts={attempts}
+          onGame={onGame}
+          onTries={admin ? onTries : undefined}
+          onPlayers={onPlayers}
+        />
       </Capsule>
       {next !== undefined && game !== next && (
         <Peek

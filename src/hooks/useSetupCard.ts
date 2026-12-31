@@ -50,11 +50,16 @@ function idsOf(card: SetupCard | undefined): ReadonlySet<string> {
 /**
  * A game's setup card state, or null. Count: a tap this visit, else the filter's, else last saved,
  * else asked. Each applies only if this card covers it. Taps don't change the filter. Hooks run
- * unconditionally.
+ * unconditionally. `every` names lines `card` was cut from, whose ticks stay.
  */
-export function useSetupCard(slug: string, filterPlayers: number, card?: SetupCard): SetupCardState | null {
+export function useSetupCard(
+  slug: string,
+  filterPlayers: number,
+  card?: SetupCard,
+  every?: readonly { id: string }[],
+): SetupCardState | null {
   const [saved, setSaved] = useTicks(slug);
-  const known = useMemo(() => idsOf(card), [card]);
+  const known = useMemo(() => new Set([...idsOf(card), ...(every ?? []).map((l) => l.id)]), [card, every]);
   const [chosen, setChosen] = useState<number | null>(null);
   const [level, setLevel] = useSavedState<boolean>(`gameroom:setup:${slug}:experienced`, false, (stored) =>
     typeof stored === 'boolean' ? stored : null,

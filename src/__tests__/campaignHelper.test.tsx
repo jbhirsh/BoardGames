@@ -11,6 +11,8 @@ import { SETUP_CARDS } from '../../test-fixtures/setupCards';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF } from './helpers/collection';
 import { stubGraphql } from './helpers/graphqlFetch';
+import { hiddenLines } from '../utils/campaignPicker';
+import { must, present } from '../../shared/must.ts';
 import { openGameEnd, openSetup } from './helpers/ruleHelper';
 
 vi.mock('../components/PdfReader', () => ({
@@ -141,6 +143,18 @@ describe('the campaign in the Rule Helper', () => {
     await act(async () => {});
     expect(gameQuestion()).toBeNull();
     expect(floorQuestion()).not.toBeNull();
+  });
+
+  it('keeps the ticks of another floor’s steps when one is ticked', async () => {
+    const key = `gameroom:setup:${DCC}`;
+    const out = hiddenLines({ mode: 'campaign', floor: 1, fresh: true }, 'setup');
+    const hidden = must(must(CARDS.get(DCC)?.setup).lines.find((l) => out.has(l.id))).id;
+    localStorage.setItem(key, JSON.stringify([hidden]));
+    localStorage.setItem(`${key}:players`, '2');
+    await open(DCC);
+    openSetup();
+    fireEvent.click(present(document.querySelector<HTMLElement>('[role="checkbox"]')));
+    expect(JSON.parse(localStorage.getItem(key) ?? '[]')).toContain(hidden);
   });
 
   it('keeps the picker off the Campaign tab, whose tries link leads there', async () => {
