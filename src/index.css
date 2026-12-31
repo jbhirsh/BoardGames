@@ -1445,6 +1445,22 @@
     transform-origin: 0 0;
   }
 }
+/* The row turns while the pop-up moves (#888), so it gets its own live picture.
+   It sits over the page's and under the pop-up's. The page's pictures would fade between two places. */
+:root[data-cover][data-row] {
+  .hero-reel {
+    view-transition-name: reel;
+  }
+  &::view-transition-group(reel) {
+    animation: none;
+  }
+  &::view-transition-old(reel) {
+    display: none;
+  }
+  &::view-transition-new(reel) {
+    animation: none;
+  }
+}
 :root[data-cover="shut"]::view-transition-group(.sheet) {
   background: var(--color-surface);
 }

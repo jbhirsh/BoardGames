@@ -143,7 +143,7 @@ describe('stubApi', () => {
     expect((await stub(`${ORIGIN}/api/graphql`, op('Vote'))).fulfill).toHaveBeenCalledWith({ status: 501 });
     const book = await stub(`${ORIGIN}/rules/catan.pdf`);
     expect(book.fulfill).toHaveBeenCalledWith(expect.objectContaining({ status: 200, contentType: 'application/pdf' }));
-    const picture = await stub(`${ORIGIN}/art/catan.svg`);
+    const picture = await stub(`${ORIGIN}/art/catan.webp`);
     expect(picture.fulfill).toHaveBeenCalledWith(
       expect.objectContaining({ status: 200, contentType: 'image/svg+xml' }),
     );

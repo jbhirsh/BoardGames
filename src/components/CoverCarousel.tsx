@@ -16,6 +16,7 @@ import { useFilteredWishlist } from '../context/useFilteredWishlist';
 import { REDUCED_MOTION, useMediaQuery } from '../hooks/useMediaQuery';
 import { focusTarget } from '../client/focus';
 import { atOnce } from './glide';
+import { useRowTurn } from './useRowTurn';
 import { ownCovers, wantCovers, SECONDS_PER_COVER, STILL_COUNT, type HeroCover } from '../utils/heroCovers';
 import { PauseIcon, PlayIcon } from './Icons';
 import { must, present } from '../../shared/must.ts';
@@ -62,7 +63,7 @@ function reelClass({
   dragging,
 }: Record<'still' | 'paused' | 'idle' | 'held' | 'dragging', boolean>) {
   return [
-    'hero-reel relative mt-3 flow-root [--cover-gap:8px] [--cover-r:11px] [--cover:48px] [--reel-fade:clamp(40px,12vw,200px)] col-span-full sm:mt-0 sm:[--cover-gap:14px] sm:[--cover-r:16px] sm:[--cover:80px]',
+    'hero-reel group/reel relative mt-3 flow-root data-turned:pointer-events-none data-turned:z-999 [--cover-gap:8px] [--cover-r:11px] [--cover:48px] [--reel-fade:clamp(40px,12vw,200px)] col-span-full sm:mt-0 sm:[--cover-gap:14px] sm:[--cover-r:16px] sm:[--cover:80px]',
     still ? 'hero-reel--still' : '-mx-gutter',
     paused && 'is-paused',
     idle && 'is-idle',
@@ -74,9 +75,9 @@ function reelClass({
 }
 
 /**
- * The hero's covers (wishlist in Want), drawn twice to loop without jumps;
- * screen readers and Tab skip the copy. One Tab stop. Holds on hover over
- * the row, gaps too, press, focus, off screen, or paused (WCAG 2.2.2).
+ * The hero's covers, drawn twice to loop; screen readers and Tab skip the copy.
+ * - One Tab stop. Holds on hover, press, focus, off screen, or paused (WCAG 2.2.2).
+ * - Turns to an open game (useRowTurn).
  */
 export default function CoverCarousel({ want }: { want: boolean }) {
   const { dispatch, filteredGames } = useFilter();
@@ -101,6 +102,9 @@ export default function CoverCarousel({ want }: { want: boolean }) {
   const press = useRef<Press | null>(null);
   // Set as a drag is let go, so the click that follows doesn't open a game.
   const dragged = useRef(false);
+
+  // Every cover is asked for before the row turns, or a far one flashes blank.
+  useRowTurn(reelRef, trackRef, still, () => setWarm(true));
 
   // Two fingers sideways on a trackpad wind the row, as a drag does. It needs its own listener.
   // React's wheel handlers are passive, so they can't stop the page going back and forward.
@@ -277,7 +281,8 @@ export default function CoverCarousel({ want }: { want: boolean }) {
       {shown.map((c, i) => (
         <li
           key={c.id}
-          className={`group/cover w-(--cover) ${still ? 'min-w-0 flex-[0_1_var(--cover)] max-sm:nth-[n+7]:hidden' : 'flex-none'}`}
+          data-anchor={c.anchor}
+          className={`group/cover relative w-(--cover) origin-bottom after:pointer-events-none after:absolute after:inset-0 after:rounded-(--cover-r) after:bg-black after:opacity-(--dark,0) after:content-[''] ${still ? 'min-w-0 flex-[0_1_var(--cover)] max-sm:nth-[n+7]:hidden' : 'flex-none'}`}
         >
           <button
             type="button"
@@ -321,7 +326,7 @@ export default function CoverCarousel({ want }: { want: boolean }) {
       {!still && shown.length > 0 && (
         <button
           type="button"
-          className="absolute top-1/2 right-gutter z-1 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[50%] border border-on-fill/30 bg-black/35 text-on-fill shadow-(--shadow-md) backdrop-blur-[12px] backdrop-saturate-150 [transition:background-color_0.15s] before:absolute before:-inset-1.5 before:rounded-[50%] before:content-[''] hover:bg-black/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+          className="absolute top-1/2 right-gutter z-1 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[50%] border border-on-fill/30 bg-black/35 text-on-fill shadow-(--shadow-md) backdrop-blur-[12px] backdrop-saturate-150 [transition:background-color_0.15s] group-data-turned/reel:opacity-0 before:absolute before:-inset-1.5 before:rounded-[50%] before:content-[''] hover:bg-black/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
           aria-label={paused ? 'Play cover carousel' : 'Pause cover carousel'}
           title={paused ? 'Play' : 'Pause'}
           onClick={() => setPaused((p) => !p)}
@@ -334,7 +339,7 @@ export default function CoverCarousel({ want }: { want: boolean }) {
         className={`hero-reel-view group/view select-none ${
           still
             ? 'overflow-visible'
-            : `-mt-1.5 -mb-3.5 touch-pan-y touch-pinch-zoom overflow-clip mask-[linear-gradient(90deg,transparent,var(--color-black)_var(--reel-fade),var(--color-black)_calc(100%-var(--reel-fade)),transparent)] pt-1.5 pb-3.5 sm:-mt-3 sm:-mb-8 sm:pt-3 sm:pb-8 ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`
+            : `-mt-1.5 -mb-3.5 touch-pan-y touch-pinch-zoom overflow-clip mask-[linear-gradient(90deg,transparent,var(--color-black)_var(--reel-fade),var(--color-black)_calc(100%-var(--reel-fade)),transparent)] pt-1.5 pb-3.5 group-data-turned/reel:-mt-5 group-data-turned/reel:-mb-10 group-data-turned/reel:pt-5 group-data-turned/reel:pb-10 sm:-mt-3 sm:-mb-8 sm:pt-3 sm:pb-8 ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`
         }`}
         {...(!still && {
           onPointerDown: grab,

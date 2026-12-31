@@ -55,8 +55,11 @@ function tone(id: string, saturation: number, lightness: number): string {
   return `#${channel(0)}${channel(8)}${channel(4)}`;
 }
 
-/** A game's box art in the stub's answer: a stand-in picture (served by `stubApi`) and the colour at its edge. */
-const standIn = (id: string) => ({ url: `/art/${id}.svg`, hash: id, edge: tone(id, 0.45, 0.28) });
+/**
+ * A game's box art in the stub's answer: a stand-in picture `stubApi` serves, and its edge colour.
+ * Named `.webp` as the store's art is, or the hero's row leaves it out.
+ */
+const standIn = (id: string) => ({ url: `/art/${id}.webp`, hash: id, edge: tone(id, 0.45, 0.28) });
 
 /** The stand-in picture: a square in the game's colour, a lighter disc on it. */
 const standInPicture = (id: string): string =>
@@ -166,7 +169,7 @@ export async function stubApi(page: Routes, origin: string, fixtures: boolean, l
       r.fulfill({
         status: 200,
         contentType: 'image/svg+xml',
-        body: standInPicture(new URL(r.request().url()).pathname.slice('/art/'.length).replace(/\.svg$/, '')),
+        body: standInPicture(new URL(r.request().url()).pathname.slice('/art/'.length).replace(/\.webp$/, '')),
       }),
   );
   // The e2e stand-in PDF, so page chips and rules pages have pages.
