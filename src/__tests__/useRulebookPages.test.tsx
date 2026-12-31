@@ -37,7 +37,7 @@ describe('useRulebookPages', () => {
     expect(toDataURL).toHaveBeenCalledWith('image/webp', 0.7);
   });
 
-  it('draws each page 480 pixels wide', async () => {
+  it('draws each page 640 pixels wide', async () => {
     pdf.open.mockReturnValue(fakeDoc(1).task);
     const sizes: number[][] = [];
     vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(function (this: HTMLCanvasElement) {
@@ -46,7 +46,7 @@ describe('useRulebookPages', () => {
     });
     const { result } = renderHook(() => useRulebookPages('https://store/x.pdf'));
     await waitForHook(() => expect(result.current.pictures).toHaveLength(1));
-    expect(sizes).toEqual([[480, 720]]);
+    expect(sizes).toEqual([[640, 960]]);
   });
 
   it('draws no more than PAGES_SHOWN pages of a long rulebook, and still says how long it is', async () => {

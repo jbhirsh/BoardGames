@@ -358,7 +358,7 @@ export function RulebookRow({ target, onPublished }: { target: EditTarget; onPub
         </PickerSheet>
       )}
       {reviewing && review && (
-        <PickerSheet title="Rulebook found" done={false} onClose={() => setReviewing(false)}>
+        <PickerSheet title="Rulebook found" done={false} size="lg" onClose={() => setReviewing(false)}>
           <RulebookReviewPanel
             review={review}
             name={target.name}

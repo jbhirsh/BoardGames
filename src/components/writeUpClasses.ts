@@ -59,7 +59,7 @@ export const addSectionClass = `${buttonBaseClass} h-11 w-full border-dashed bor
 export const reviewPanelClass = 'flex flex-col gap-3';
 /** Picture over arrows; 8px below keeps arrow taps clear of Approve and Turn down. */
 export const reviewPageColumnClass =
-  'flex w-40 shrink-0 flex-col items-center rounded-xl border border-border px-2.5 pt-2.5 @max-[400px]:w-36';
+  'flex w-40 shrink-0 flex-col items-center rounded-xl border border-border px-2.5 pt-2.5 sm:w-85 @max-[400px]:w-36';
 /** The page being looked at, on the matte box art sits on, at its own proportions. */
 export const reviewPageFrameClass =
   'relative w-full overflow-hidden rounded-lg border border-border bg-art-matte filter-(--art-dim)';
@@ -78,7 +78,7 @@ export const reviewArrowClass =
 export const reviewRowClass = 'flex items-stretch gap-3';
 /** What Claude checked, one line each. */
 export const reviewChecksClass =
-  'm-0 flex min-w-0 flex-1 list-none flex-col justify-between gap-2 rounded-xl border border-border p-3 text-[14px] leading-normal';
+  'm-0 flex min-w-0 flex-1 list-none flex-col justify-between gap-2 rounded-xl border border-border p-3 text-[14px] leading-normal sm:justify-start sm:gap-6';
 /** A check that held. */
 export const reviewOkClass = 'flex items-start gap-3 text-text';
 /** A check that didn't, or that the owner should read. */
