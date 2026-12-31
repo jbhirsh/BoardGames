@@ -1,9 +1,8 @@
-// RulesChat on a phone (split from RulesChat.test.tsx).
+// RulesChat where it covers the rulebook, in the dock (split from RulesChat.test.tsx).
 import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
 import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import RulesChatProvider, { AskAiPill as RulesChatToggle, RulesChatPanel } from '../components/RulesChat';
 import { press } from './helpers/buttons';
-import { stubMatchMedia } from './helpers/stubMatchMedia';
 
 /** One chunk of the answer as the API streams it: a server-sent `next` event. */
 const sse = (text: string) => `event: next\ndata: ${JSON.stringify({ data: { askRules: text } })}\n\n`;
@@ -48,9 +47,8 @@ afterEach(() => {
 });
 
 describe('RulesChat', () => {
-  describe('on a phone', () => {
-    async function openCited(onCite: (href: string, quote: string) => boolean) {
-      stubMatchMedia(true);
+  describe('covering the rulebook', () => {
+    async function openCited(onCite: (href: string, quote: string) => boolean, onAway = () => {}) {
       vi.stubGlobal(
         'fetch',
         vi.fn(() => Promise.resolve(streamResponse(['Roll (p. 4).']))),
@@ -64,6 +62,7 @@ describe('RulesChat', () => {
             citeLinks={(a) => a.replace('(p. 4)', '([p. 4](/x.pdf#page=4))')}
             isCitation={(h) => h.includes('#page=')}
             onCite={onCite}
+            onAway={onAway}
           />
         </RulesChatProvider>,
       );
@@ -79,18 +78,18 @@ describe('RulesChat', () => {
       vi.unstubAllGlobals();
     });
 
-    it('opens as a sheet that closes when a citation takes the reader to its page', async () => {
-      const link = await openCited(() => true);
-      expect(screen.getByRole('dialog', { name: 'Ask AI' })).toBeInTheDocument();
+    it('steps aside when a citation takes the reader to its page', async () => {
+      const onAway = vi.fn();
+      const link = await openCited(() => true, onAway);
       fireEvent.click(link);
-      expect(screen.queryByRole('dialog')).toBeNull();
-      expect(screen.getByRole('button', { name: 'Ask AI' })).toBeInTheDocument();
+      expect(onAway).toHaveBeenCalledOnce();
     });
 
-    it('stays open for a citation the page does not take', async () => {
-      const link = await openCited(() => false);
+    it('stays for a citation the page does not take', async () => {
+      const onAway = vi.fn();
+      const link = await openCited(() => false, onAway);
       fireEvent.click(link);
-      expect(screen.getByRole('dialog', { name: 'Ask AI' })).toBeInTheDocument();
+      expect(onAway).not.toHaveBeenCalled();
     });
   });
 });

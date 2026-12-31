@@ -567,7 +567,7 @@ describe('RulesChat: what each condition guards', () => {
       'fetch',
       vi.fn(() => Promise.resolve({ ok: false, status: 500 } as Response)),
     );
-    render(
+    const view = render(
       <>
         <RulesChatProvider>
           <RulesChatToggle />
@@ -580,10 +580,9 @@ describe('RulesChat: what each condition guards', () => {
     send('How many?');
     await waitFor(() => expect(asked).toHaveLength(1));
     screen.getByRole('button', { name: 'Elsewhere' }).focus();
-    // The panel is closed before the frame comes.
-    fireEvent.click(screen.getByRole('button', { name: 'Close Ask AI' }));
+    // The panel is gone before the frame comes.
+    view.unmount();
     expect(() => act(() => asked[0](0))).not.toThrow();
-    expect(screen.getByRole('button', { name: 'Elsewhere' })).toHaveFocus();
   });
 
   it('leaves a finished request alone when the page goes away, and keeps Send off for spaces', async () => {
@@ -611,17 +610,11 @@ describe('RulesChat: what each condition guards', () => {
     expect(signal!.aborted).toBe(false);
   });
 
-  it('is shut, with a toggle that does nothing, when there is no provider to open it', () => {
-    const { container } = render(
-      <>
-        <RulesChatToggle />
-        <RulesChatPanel slug="uno" gameName="UNO" />
-      </>,
-    );
+  it('keeps its pill, with a toggle that does nothing, when there is no provider to open it', () => {
+    render(<RulesChatToggle />);
     expect(screen.getByRole('button', { name: 'Ask AI' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
     expect(screen.getByRole('button', { name: 'Ask AI' })).toBeInTheDocument();
-    expect(container.querySelector('.rules-chat-panel')).toBeNull();
   });
 
   it('scrolls the messages to the newest as they come', async () => {

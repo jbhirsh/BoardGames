@@ -14,7 +14,10 @@ function goBack({ y, href, nth }: TappedAt) {
   linksTo(href)[nth]?.focus({ preventScroll: true });
 }
 
-/** The way back after a page ref: where it was tapped, kept until the return arrow is used. */
+/**
+ * The way back after a page ref that opened another rulebook, whose tabs change with it: where it was tapped, kept
+ * until the return arrow is used. Elsewhere the helper is still there, or one tap away.
+ */
 export function useReturnToRef(part: string | undefined, openPart: (part: string | undefined) => void) {
   const [from, setFrom] = useState<TappedAt | null>(null);
   const tapped = useRef<HTMLAnchorElement | null>(null);
@@ -40,10 +43,9 @@ export function useReturnToRef(part: string | undefined, openPart: (part: string
     },
     /** The arrow's action, while there is somewhere to go back to. */
     onReturn:
-      from && from.to === part
+      from && from.to === part && from.part !== part
         ? () => {
             setFrom(null);
-            if (from.part === part) return goBack(from);
             returning.current = from;
             openPart(from.part);
           }

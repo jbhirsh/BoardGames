@@ -14,7 +14,11 @@ import { SETUP_CARDS } from '../../test-fixtures/setupCards';
 
 // pdf.js needs a real browser; PdfReader.test.tsx covers the reader itself.
 vi.mock('../components/PdfReader', () => ({
-  default: ({ src, title }: { src: string; title: string }) => <section aria-label={title} data-src={src} />,
+  default: ({ src, title, middle }: { src: string; title: string; middle?: import('react').ReactNode }) => (
+    <section aria-label={title} data-src={src}>
+      {middle}
+    </section>
+  ),
 }));
 
 /** A How to play card for a game, so the Rule Helper is there. */
@@ -316,12 +320,15 @@ describe('RulesPage, pages with no rulebook', () => {
 
 describe('RulesPage, the header’s buttons', () => {
   it.each(['bananagrams', 'catan', 'dominion', 'analyze-me', '7-wonders'])(
-    'lays out one button more than the controls it draws, for %s',
+    'lays out the controls it draws, for %s',
     (slug) => {
       renderRules(`/rules/${slug}`);
-      const toggle = screen.getByRole('button', { name: /Rule Helper/ });
-      const actions = toggle.parentElement as HTMLElement;
-      expect(actions.className).toBe(headerActionsClass(actions.children.length));
+      const actions = screen.getByRole('banner').querySelector('[class*="*:justify-center"]');
+      if (actions) expect(actions.className).toBe(headerActionsClass(actions.children.length));
+      else
+        expect(
+          within(screen.getByRole('banner')).queryByRole('button', { name: /Pick a player|timer|Word Checker/ }),
+        ).toBeNull();
     },
   );
 
@@ -338,9 +345,9 @@ describe('RulesPage, the header’s buttons', () => {
       const g: Game = SHELF.find((x) => x.slug === slug) ?? { ...azul, slug };
       const cards = slug === 'bananagrams' ? lent : howtoCard(slug);
       renderRules(`/rules/${slug}`, [g], undefined, cards);
-      const row = document.querySelector<HTMLElement>('[class*="*:justify-center"]')!;
-      counts[slug] = row.children.length;
-      expect(row.className, slug).toBe(headerActionsClass(row.children.length));
+      const row = document.querySelector<HTMLElement>('[class*="*:justify-center"]');
+      counts[slug] = row?.children.length ?? 0;
+      if (row) expect(row.className, slug).toBe(headerActionsClass(row.children.length));
       cleanup();
     }
     // Picker, checker and helper make three too, with only a How to play card.
@@ -354,11 +361,11 @@ describe('RulesPage, the header’s buttons', () => {
       },
     ]);
     renderRules('/rules/bananagrams', [SHELF.find((g) => g.slug === 'bananagrams')!], undefined, howtoOnly);
-    const row = document.querySelector<HTMLElement>('[class*="*:justify-center"]')!;
-    expect(row.children).toHaveLength(3);
-    expect(row.className).toBe(headerActionsClass(3));
-    // Cases: picker, helper; checker, timer, helper; helper; timer, helper.
-    expect(counts).toEqual({ 'azul-pick': 2, bananagrams: 3, catan: 1, taboo: 2 });
+    const row = document.querySelector<HTMLElement>('[class*="*:justify-center"]');
+    expect(row?.children).toHaveLength(2);
+    expect(row?.className).toBe(headerActionsClass(2));
+    // Cases: picker; checker, timer; none; timer.
+    expect(counts).toEqual({ 'azul-pick': 1, bananagrams: 2, catan: 0, taboo: 1 });
   });
 
   it('offers Pick a player in the header only to a game with neither a setup card nor a fixed first player', () => {
@@ -393,7 +400,7 @@ describe('RulesPage, the header’s buttons', () => {
     renderRules('/rules/azul');
     expect(screen.queryByRole('group', { name: 'Rule Helper' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
-    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Rule Helper' })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('group', { name: 'Rule Helper' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close Rule Helper' }));
     expect(screen.getByRole('button', { name: 'Rule Helper' })).toHaveAttribute('aria-expanded', 'false');

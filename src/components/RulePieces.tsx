@@ -9,14 +9,17 @@ import { phrasesOf } from '../utils/markPieces';
 export default function RulePieces({
   slug,
   part,
+  wanted = true,
   children,
 }: {
   slug: string;
   part: string | undefined;
+  /** False until anything that shows them is opened, so no picture is asked for before. */
+  wanted?: boolean;
   children: ReactNode;
 }) {
   const words = RULE_WORDS[`${slug}/${part}`] ?? RULE_WORDS[slug];
-  const names = useMemo(() => [...new Set(words?.flatMap((entry) => entry.pieces))], [words]);
+  const names = useMemo(() => (wanted ? [...new Set(words?.flatMap((entry) => entry.pieces))] : []), [words, wanted]);
   const loaded = useRulePictures(names);
   const value = useMemo(() => {
     if (!words) return null;

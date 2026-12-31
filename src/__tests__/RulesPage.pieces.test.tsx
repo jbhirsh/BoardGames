@@ -41,6 +41,7 @@ vi.mock('../components/PdfReader', async () => {
       onFail,
       actions,
       failNote,
+      middle,
     }: {
       src: string;
       title: string;
@@ -49,6 +50,7 @@ vi.mock('../components/PdfReader', async () => {
       onFail?: (src: string) => void;
       actions?: import('react').ReactNode;
       failNote?: import('react').ReactNode;
+      middle?: import('react').ReactNode;
     }) {
       if (reader.broken !== null && src.includes(reader.broken)) throw new Error('reader broke');
       useEffect(() => {
@@ -69,6 +71,7 @@ vi.mock('../components/PdfReader', async () => {
           data-end={jump?.endPage}
           data-warm={warm?.map((w) => `${w.src}:${w.page}`).join(' ')}
         >
+          {middle}
           {actions}
           {failNote}
         </section>

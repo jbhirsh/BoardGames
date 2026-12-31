@@ -1,6 +1,6 @@
 import { openGameEnd, openHowToPlay, openSetup } from './helpers/ruleHelper';
 import { describe, it, expect, vi, afterEach, beforeEach, beforeAll } from 'vitest';
-import { render, screen, fireEvent, within, act } from '@testing-library/react';
+import { render, screen, fireEvent, within, act, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import RulesPage from '../components/RulesPage';
 import { FilterProvider } from '../context/FilterContext';
@@ -48,6 +48,7 @@ vi.mock('../components/PdfReader', async () => {
       onFail,
       actions,
       failNote,
+      middle,
     }: {
       src: string;
       title: string;
@@ -56,6 +57,7 @@ vi.mock('../components/PdfReader', async () => {
       onFail?: (src: string) => void;
       actions?: import('react').ReactNode;
       failNote?: import('react').ReactNode;
+      middle?: import('react').ReactNode;
     }) {
       if (reader.broken !== null && src.includes(reader.broken)) throw new Error('reader broke');
       useEffect(() => {
@@ -76,6 +78,7 @@ vi.mock('../components/PdfReader', async () => {
           data-end={jump?.endPage}
           data-warm={warm?.map((w) => `${w.src}:${w.page}`).join(' ')}
         >
+          {middle}
           {actions}
           {failNote}
         </section>
@@ -157,18 +160,16 @@ describe('RulesPage', () => {
     expect(screen.queryByRole('link', { name: 'Score' })).toBeNull();
   });
 
-  it('puts the Rule Helper last in the header, the odd count leaving the Rule Helper a row to itself', () => {
+  it('puts no Rule Helper button in the header, but in the rulebook’s bar', () => {
     renderAt('/rules/7-wonders');
-    const box = screen.getByRole('button', { name: 'Rule Helper' }).parentElement!;
-    const names = Array.from(box.children).map((el) => el.textContent.trim());
-    expect(names.at(-1)).toBe('Rule Helper');
-    expect(box.classList.contains('*:last:col-span-2')).toBe(box.children.length > 2 && box.children.length % 2 === 1);
-    expect(box).toHaveClass(box.children.length > 2 ? 'grid' : 'flex');
+    const header = screen.getByRole('banner');
+    expect(within(header).queryByRole('button', { name: 'Rule Helper' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Rule Helper' })).toBeInTheDocument();
   });
 
   it('puts the tutorial under the Rule Helper tabs for a game with no How to play card, and not in the header', () => {
     renderAt('/rules/7-wonders');
-    const header = screen.getByRole('button', { name: 'Rule Helper' }).parentElement!;
+    const header = screen.getByRole('banner');
     expect(within(header).queryByRole('link', { name: 'Tutorial' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
     expect(
@@ -417,11 +418,14 @@ describe('RulesPage', () => {
       expect(chips[0].closest('a')).toHaveTextContent(/^Daybreak/);
     });
 
-    it('draws a note of its own around the PDF links when the reader fails', async () => {
+    it('keeps the rulebook’s bar and its Rule Helper button when the reader fails', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
+      reader.broken = 'vampire';
       renderAt('/rules/one-night-werewolf/vampire');
-      const download = await screen.findByRole('link', { name: /Download PDF/ });
-      expect(download.closest('div')).toHaveClass('mb-2', 'flex', 'justify-end', 'gap-1');
+      // Without the reader, which would show the links in a section of its own.
+      await waitFor(() => expect(screen.queryByRole('region', { name: /rules$/ })).toBeNull());
+      expect(screen.getByRole('button', { name: 'Rule Helper' }).closest('.pdf-search')).not.toBeNull();
+      reader.broken = null;
     });
 
     it('shows no tabs for a game with one rulebook', () => {
@@ -898,7 +902,7 @@ describe("the owner's campaign tab", () => {
     renderAt('/rules/hogwarts-battle', false);
     await act(async () => {});
     openHelper();
-    expect(tabs()).toEqual(['Setup', 'How to play', 'Campaign']);
+    expect(tabs()).toEqual(['Setup', 'How to play', 'Campaign', 'Ask AI']);
   });
 
   it('draws the campaign in that tab', async () => {

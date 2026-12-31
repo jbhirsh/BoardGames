@@ -100,12 +100,11 @@ function frameAtOnce() {
 }
 
 describe('RulesChat', () => {
-  it('hides the panel until toggled open, then shows the welcome message', () => {
+  it('greets with the game’s name', () => {
     setup();
-    expect(screen.queryByPlaceholderText('Ask a question')).toBeNull();
     openPanel();
     expect(screen.getByText('Hi! Ask me anything about the rules for Cranium.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Close Ask AI' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Ask AI' })).toBeInTheDocument();
   });
 
   it('loads no picture an answer names, keeping its words', async () => {
@@ -548,34 +547,21 @@ describe('RulesChat', () => {
     ]);
   });
 
-  it('takes the Ask AI pill away while the chat is open', () => {
-    render(
-      <RulesChatProvider>
+  it('takes the Ask AI pill away while the chat is open, and focuses it again once it is back', () => {
+    const chat = (open: boolean) => (
+      <RulesChatProvider isOpen={open} toggle={() => {}}>
         <RulesChatToggle />
-        <RulesChatPanel slug="catan" gameName="Catan" />
-      </RulesChatProvider>,
+      </RulesChatProvider>
     );
+    const { rerender } = render(chat(false));
     expect(screen.getByRole('button', { name: 'Ask AI' })).toBeInTheDocument();
-    openPanel();
+    rerender(chat(true));
     expect(screen.queryByRole('button', { name: 'Ask AI' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Close Ask AI' }));
+    rerender(chat(false));
     expect(screen.getByRole('button', { name: 'Ask AI' })).toHaveFocus();
   });
 
-  it('hands focus back to the pill when the phone sheet closes', () => {
-    stubMatchMedia(true);
-    render(
-      <RulesChatProvider>
-        <RulesChatToggle />
-        <RulesChatPanel slug="catan" gameName="Catan" />
-      </RulesChatProvider>,
-    );
-    openPanel();
-    fireEvent.click(screen.getByRole('button', { name: 'Close Ask AI' }));
-    expect(screen.getByRole('button', { name: 'Ask AI' })).toHaveFocus();
-  });
-
-  it('is a card, not a sheet, wider than a phone, and stays open when a citation is taken', async () => {
+  it('is no sheet of its own, and stays when a citation is taken', async () => {
     stubMatchMedia(false);
     vi.stubGlobal(
       'fetch',
@@ -872,7 +858,7 @@ describe('RulesChat', () => {
     send('How many players?');
 
     await waitFor(() =>
-      expect(statusRegion()).toHaveTextContent('The assistant is resting for today. The rulebook below still works.'),
+      expect(statusRegion()).toHaveTextContent('The assistant is resting for today. The rulebook still works.'),
     );
     expect(statusRegion().firstElementChild).toHaveClass('notice-info');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

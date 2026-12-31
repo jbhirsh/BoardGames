@@ -12,6 +12,8 @@ import { CAMPAIGN_GAME } from '../data/hogwartsCampaign';
 import { findGame } from '../utils/subPages';
 import { rulebooks, citedPageParam } from '../utils/rulebooks';
 import RulesChatProvider, { AskAiPill } from './RulesChat';
+import { RuleHelperToggle } from './RuleHelper';
+import { useHelperColumn } from '../hooks/useHelperColumn';
 import RulebookReader from './RulebookReader';
 import { usePageSetup } from '../hooks/usePageSetup';
 import { useHelperPicks } from '../hooks/useHelperPicks';
@@ -19,7 +21,7 @@ import { useRulebookFile } from '../hooks/useRulebookFile';
 import WordChecker from './WordChecker';
 import { useKingdomTable } from '../hooks/useKingdomTable';
 import Notice from './Notice';
-import { HeaderActions, KingdomStep, RulesHeader, HelperCard, RulesChatSide, BookTabs } from './RulesPageParts';
+import { HeaderActions, KingdomStep, RulesHeader, HelperCard, PageChat, BookTabs } from './RulesPageParts';
 import { addOnPager, rulesView, showCitation } from './rulesView';
 import { headerPager, standIn } from './rulesStandIn';
 import { useDeckChoice, useFocusSetupOnClose, useRulesLocation, useWarmCited } from './rulesPageState';
@@ -56,8 +58,9 @@ function RulesPageFor() {
   const filterPlayers = useItemFilter().players;
   const deckChoice = useDeckChoice(game, slug, part);
   const { deck, deckGame, gameCount, dismissed, closePopup } = deckChoice;
-  const [chatOpen, setChatOpen] = useState(false);
-  // The Rule Helper card (#624): open when asked, or initially when the setup card needs a count first (Catan).
+  // The Rule Helper (#624, #886) sits beside the rulebook, or docks at the bottom. Open when asked, or, in the column,
+  // at first when the setup card needs a count (Catan).
+  const column = useHelperColumn();
   const [helperChoice, setHelperChoice] = useState<boolean | null>(null);
   const [queuedAttempts, setQueuedAttempts] = useState<readonly string[]>([]);
   // The setup step the Kingdom pop-up was opened from, while it is open.
@@ -91,14 +94,24 @@ function RulesPageFor() {
     setup,
     versioned,
     owner: { admin, loaded },
-    helper: { choice: helperChoice, asked, firstSetupOpen },
+    helper: { choice: helperChoice, asked, column, firstSetupOpen },
   });
   const { hasHelper, helperOpen } = view;
 
   const showCited = (href: string, quote: string) => showCitation({ game, arrival, navigate }, href, quote);
+  const frame = {
+    column,
+    open: helperOpen,
+    onOpen: () => setHelperChoice(true),
+    onClose: () => setHelperChoice(false),
+  };
+  const askAi = () => {
+    picks.setTab('ask');
+    setHelperChoice(true);
+  };
 
   return (
-    <RulesChatProvider isOpen={chatOpen} toggle={() => setChatOpen(!chatOpen)}>
+    <RulesChatProvider isOpen={helperOpen} toggle={askAi}>
       <title>{`${book.name} rules · The Game Room`}</title>
       {!versioned && !deck && !group && <BookTabs game={game} books={books} current={book.pdf} arrival={arrival} />}
       <RulesHeader
@@ -122,7 +135,6 @@ function RulesPageFor() {
             pathname={pathname}
             wordCheckerOpen={wordCheckerOpen}
             onWordChecker={() => setWordCheckerOpen((o) => !o)}
-            onHelper={() => setHelperChoice(!helperOpen)}
           />
         }
       />
@@ -131,40 +143,44 @@ function RulesPageFor() {
           Setup and score cards didn't load.
         </Notice>
       )}
-      <div className="mb-4 flex flex-wrap items-start gap-4">
-        {hasHelper && helperOpen && (
-          <HelperCard
+      {/* Where the helper sits, for the page's frame (pageClass): beside it, or over its foot. */}
+      {column && helperOpen && <span hidden data-beside />}
+      {!column && hasHelper && <span hidden data-dock />}
+      <HelperCard
+        game={game}
+        book={book}
+        part={part}
+        group={group}
+        arrival={arrival}
+        cards={{ ...cards, setup }}
+        view={view}
+        admin={admin}
+        deck={{ deckGame, gameCount, setDeckCount: deckChoice.setDeckCount }}
+        picks={picks}
+        queued={queuedAttempts}
+        onQueued={(id) => setQueuedAttempts((was) => [...was, id])}
+        failed={failed}
+        onKingdom={(step, preset) => {
+          kingdom.open(preset);
+          setKingdomStep(step);
+        }}
+        frame={frame}
+        ask={
+          <PageChat
             game={game}
             book={book}
-            part={part}
-            group={group}
+            books={books}
             arrival={arrival}
-            cards={{ ...cards, setup }}
-            view={view}
-            admin={admin}
-            deck={{ deckGame, gameCount, setDeckCount: deckChoice.setDeckCount }}
-            picks={picks}
-            queued={queuedAttempts}
-            onQueued={(id) => setQueuedAttempts((was) => [...was, id])}
             failed={failed}
-            onKingdom={(step, preset) => {
-              kingdom.open(preset);
-              setKingdomStep(step);
-            }}
+            saved={saved}
+            onCite={showCited}
+            onAnswer={warmCited}
+            onAway={column ? undefined : frame.onClose}
           />
-        )}
-        <RulesChatSide
-          game={game}
-          book={book}
-          books={books}
-          arrival={arrival}
-          failed={failed}
-          saved={saved}
-          onCite={showCited}
-          onAnswer={warmCited}
-        />
-      </div>
-      <AskAiPill />
+        }
+      />
+      {/* The floating button, beside the column, and where there is no dock of tabs to hold Ask AI. */}
+      {(column || !hasHelper) && <AskAiPill />}
       {wordCheckerOpen && <WordChecker />}
       {popupOpen && deckGame && setup && (
         <PlayersPopup
@@ -186,6 +202,11 @@ function RulesPageFor() {
         quote={quote}
         endPage={endPage}
         warm={warm}
+        toggle={
+          column && hasHelper ? (
+            <RuleHelperToggle open={helperOpen} onClick={() => setHelperChoice(!helperOpen)} />
+          ) : undefined
+        }
       />
       {kingdomStep !== null && (
         <KingdomStep
