@@ -24,21 +24,15 @@ describe('FactPills', () => {
 });
 
 describe('KeywordsLine', () => {
-  it('draws nothing with neither a lead nor keywords', () => {
-    expect(render(<KeywordsLine />).container).toBeEmptyDOMElement();
-    expect(render(<KeywordsLine kw={[]} />).container).toBeEmptyDOMElement();
+  it('draws nothing with neither keywords nor the expansion tile', () => {
+    expect(render(inApp(<KeywordsLine />)).container).toBeEmptyDOMElement();
+    expect(render(inApp(<KeywordsLine kw={[]} />)).container).toBeEmptyDOMElement();
   });
 
-  it('draws a lead alone, with no keyword row', () => {
-    const { container } = render(<KeywordsLine lead={<b>Lead</b>} />);
-    expect(container).toHaveTextContent('Lead');
-    expect(container.firstElementChild?.children).toHaveLength(1);
-  });
-
-  it('draws keywords alone, and a lead before them', () => {
-    const { container } = render(inApp(<KeywordsLine lead={<b>Lead</b>} kw={['strategy']} />));
-    expect(container.firstElementChild?.children).toHaveLength(2);
-    expect(container.firstElementChild?.firstElementChild).toHaveTextContent('Lead');
-    expect(render(inApp(<KeywordsLine kw={['strategy']} />)).container.firstElementChild?.children).toHaveLength(1);
+  it('draws the expansion tile alone, or ahead of the keywords', () => {
+    const alone = render(inApp(<KeywordsLine expansion />)).container;
+    expect(alone.querySelectorAll('li')).toHaveLength(1);
+    const both = render(inApp(<KeywordsLine expansion kw={['strategy']} />)).container;
+    expect(Array.from(both.querySelectorAll('li'), (li) => li.textContent)).toEqual(['Expansion', 'Strategy']);
   });
 });

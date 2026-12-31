@@ -731,6 +731,11 @@
       transform: scale(1.7) rotate(-18deg);
     }
   }
+  @keyframes ink {
+    from {
+      stroke-dashoffset: 1.02;
+    }
+  }
   @keyframes hero-reel {
     from {
       transform: translateX(-50%);

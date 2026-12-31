@@ -35,7 +35,7 @@ interface Props {
   titleTag?: ReactNode;
   /**
    * FactPills and KeywordsLine. On phones pills sit beside square art,
-   * keywords full width below; from sm up, both under the line.
+   * from sm up under the line. Keywords always take a line of their own.
    */
   pills?: ReactNode;
   keywords?: ReactNode;
@@ -157,15 +157,14 @@ function HeaderArt({
   );
 }
 
-/** The title, its line, and a game's facts and keywords under them. */
+/** The title, its line, and a game's facts under them. */
 function HeaderText({
   title,
   titleTag,
   desc,
   gameHeader,
   pills,
-  keywords,
-}: Pick<Props, 'title' | 'titleTag' | 'desc' | 'pills' | 'keywords'> & { gameHeader: boolean }) {
+}: Pick<Props, 'title' | 'titleTag' | 'desc' | 'pills'> & { gameHeader: boolean }) {
   return (
     <>
       <div className={gameHeader ? 'max-sm:col-start-2 max-sm:row-start-1' : undefined}>
@@ -183,7 +182,6 @@ function HeaderText({
         {desc}
       </p>
       {pills && <div className="mt-2 max-sm:col-start-2 max-sm:row-start-3 max-sm:mt-0 max-sm:self-end">{pills}</div>}
-      {keywords && <div className="mt-1 max-sm:col-span-2 max-sm:row-start-4 max-sm:mt-0">{keywords}</div>}
     </>
   );
 }
@@ -266,21 +264,20 @@ export default function PageHeader({
               </div>
             </>
           ) : (
-            <HeaderText
-              title={title}
-              titleTag={titleTag}
-              desc={desc}
-              gameHeader={gameHeader}
-              pills={pills}
-              keywords={keywords}
-            />
+            <HeaderText title={title} titleTag={titleTag} desc={desc} gameHeader={gameHeader} pills={pills} />
           )}
         </div>
+        {keywords && !loading && (
+          // A line of their own: under the art and the text, and from sm: under the buttons beside them too.
+          <div className="empty:hidden max-sm:col-span-2 max-sm:row-start-4 max-sm:-mx-4 sm:order-1 sm:w-full">
+            {keywords}
+          </div>
+        )}
         {between}
         {gameHeader ? <div className="max-sm:col-span-2 max-sm:row-start-6 sm:contents">{children}</div> : children}
         {controls && (
           // The pager's strip: above phone buttons, under wide keywords, covering no chips.
-          <div className="relative col-span-full h-9 max-sm:row-start-5 sm:-mt-2 sm:w-full">{controls}</div>
+          <div className="relative col-span-full h-9 max-sm:row-start-5 sm:order-2 sm:-mt-2 sm:w-full">{controls}</div>
         )}
       </TintedHeader>
     </header>

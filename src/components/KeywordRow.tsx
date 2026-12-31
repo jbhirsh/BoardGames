@@ -22,17 +22,14 @@ export default function KeywordRow({
   className,
   spread = false,
   tiny = false,
-  plain = false,
   grid = false,
 }: {
   keywords: readonly KeywordId[];
   className?: string;
-  /** From sm: up (any width with `plain`), pills grow to fill the row: equal widths, unless a label needs more. */
+  /** From sm: up, pills grow to fill the row: equal widths, unless a label needs more. */
   spread?: boolean;
   /** A list row's pills (KeywordPill's `tiny`): not buttons, since the row opens on a tap. */
   tiny?: boolean;
-  /** Full-size pills that do nothing when tapped (a tinted header's: the filter isn't theirs to change). */
-  plain?: boolean;
   /** A row's `tiny` keywords: two columns, two rows (gridLayout); wide pills take a row. */
   grid?: boolean;
 }) {
@@ -175,13 +172,13 @@ export default function KeywordRow({
         <span
           key={kw}
           data-kw={kw}
-          className={`inline-flex whitespace-nowrap ${grid ? `w-full *:w-full *:max-w-none group-data-natural/kw:w-auto group-data-natural/kw:justify-self-start group-data-natural/kw:*:w-auto ${full.has(kw) ? 'col-span-2 group-data-natural/kw:col-span-1' : ''}` : ''} ${spread ? (plain ? 'flex-1 shrink-0 transition-none *:w-full *:max-w-none *:transition-none group-data-natural/kw:flex-none group-data-natural/kw:*:w-auto group-data-natural/kw:*:max-w-32' : 'shrink-0 transition-none sm:flex-1 sm:*:w-full sm:*:max-w-none sm:group-data-natural/kw:flex-none sm:group-data-natural/kw:*:w-auto sm:group-data-natural/kw:*:max-w-32') : 'shrink-0'}`}
+          className={`inline-flex whitespace-nowrap ${grid ? `w-full *:w-full *:max-w-none group-data-natural/kw:w-auto group-data-natural/kw:justify-self-start group-data-natural/kw:*:w-auto ${full.has(kw) ? 'col-span-2 group-data-natural/kw:col-span-1' : ''}` : ''} ${spread ? 'shrink-0 transition-none sm:flex-1 sm:*:w-full sm:*:max-w-none sm:group-data-natural/kw:flex-none sm:group-data-natural/kw:*:w-auto sm:group-data-natural/kw:*:max-w-32' : 'shrink-0'}`}
         >
           <KeywordPill
             keyword={kw}
-            active={!plain && filter.lit.has(kw)}
+            active={filter.lit.has(kw)}
             tiny={tiny}
-            onClick={plain ? undefined : () => dispatch({ type: 'TOGGLE_KEYWORD', payload: kw })}
+            onClick={() => dispatch({ type: 'TOGGLE_KEYWORD', payload: kw })}
           />
         </span>
       ))}
@@ -218,8 +215,8 @@ export default function KeywordRow({
                 <KeywordPill
                   keyword={k}
                   tiny={tiny}
-                  active={!plain && filter.lit.has(k)}
-                  onClick={plain ? undefined : () => dispatch({ type: 'TOGGLE_KEYWORD', payload: k })}
+                  active={filter.lit.has(k)}
+                  onClick={() => dispatch({ type: 'TOGGLE_KEYWORD', payload: k })}
                 />
               </span>
             ))}

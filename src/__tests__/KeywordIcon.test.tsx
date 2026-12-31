@@ -10,12 +10,15 @@ const parsed = (markup: string) => {
   return ref.innerHTML;
 };
 
+/** A keyword's shapes, each as long as 1, which the drawing counts on. */
+const unit = (markup: string) => parsed(markup.replace(/<(path|circle|rect) /g, '<$1 pathLength="1" '));
+
 const svgOf = (ui: React.ReactElement) => render(ui).container.querySelector('svg') as SVGElement;
 
 describe('KeywordIcon', () => {
   it("draws the keyword's own paths as a decorative stroked icon", () => {
     const svg = svgOf(<KeywordIcon keyword="party" />);
-    expect(svg.innerHTML).toBe(parsed(KEYWORD_ICON_PATHS.party));
+    expect(svg.innerHTML).toBe(unit(KEYWORD_ICON_PATHS.party));
     expect(svg.innerHTML).not.toBe('');
     expect(svg).toHaveAttribute('viewBox', '0 0 24 24');
     expect(svg).toHaveAttribute('fill', 'none');
@@ -35,7 +38,7 @@ describe('KeywordIcon', () => {
     const drawn = (Object.keys(KEYWORD_ICON_PATHS) as (keyof typeof KEYWORD_ICON_PATHS)[]).map(
       (k) => svgOf(<KeywordIcon keyword={k} />).innerHTML,
     );
-    expect(drawn).toEqual(Object.values(KEYWORD_ICON_PATHS).map(parsed));
+    expect(drawn).toEqual(Object.values(KEYWORD_ICON_PATHS).map(unit));
   });
 });
 

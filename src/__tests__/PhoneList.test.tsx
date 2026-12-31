@@ -163,12 +163,12 @@ describe('WishLine', () => {
         />
       </ul>,
     );
-    const tags = screen.getByRole('dialog').querySelector('.card-kw') as HTMLElement;
-    expect(Array.from(tags.querySelectorAll('[data-kw]')).map((b) => b.textContent)).toEqual([
-      'Word',
-      'Party',
-      'Abstract',
-    ]);
+    const tags = within(screen.getByRole('dialog')).getByRole('list', { name: 'Keywords' });
+    expect(
+      within(tags)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Word', 'Party', 'Abstract']);
   });
 
   it('draws no tag list for an entry without tags', () => {

@@ -97,13 +97,13 @@ describe('WishPage', () => {
     reader.fails = false;
   });
 
-  it('shows its keywords as plain pills, as the pop-up does, not as filter buttons', async () => {
+  it('shows its keywords as tiles, as the pop-up does, not as filter buttons', async () => {
     stubApi();
     renderPage('splendor');
     await screen.findByRole('heading', { level: 1, name: item.name });
-    const pills = document.querySelectorAll('.kw-pill');
-    expect(pills).toHaveLength(item.kw.length);
-    for (const pill of pills) expect(pill).not.toHaveAttribute('aria-pressed');
+    const tiles = within(screen.getByRole('list', { name: 'Keywords' })).getAllByRole('listitem');
+    expect(tiles).toHaveLength(item.kw.length);
+    expect(within(screen.getByRole('list', { name: 'Keywords' })).queryByRole('button')).toBeNull();
   });
 
   it("shows the game's art, name, facts and keywords, then Vote, Buy and Tutorial, with no long description", async () => {
@@ -113,7 +113,9 @@ describe('WishPage', () => {
     expect(screen.getByRole('img', { name: `${item.name} box art` })).toBeInTheDocument();
     expect(screen.getByText(item.players)).toBeInTheDocument();
     expect(screen.getByText(item.dur)).toBeInTheDocument();
-    expect(document.querySelectorAll('.kw-pill')).toHaveLength(item.kw.length);
+    expect(within(screen.getByRole('list', { name: 'Keywords' })).getAllByRole('listitem')).toHaveLength(
+      item.kw.length,
+    );
     expect(await screen.findByRole('button', { name: `Vote · 3 votes for ${item.name}` })).toHaveTextContent(
       'Vote · 3',
     );

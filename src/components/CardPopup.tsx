@@ -43,8 +43,8 @@ interface Props {
   difficulty?: ReactNode;
   /** Lines under the meta: an expansion's base game, who suggested it. */
   extra?: ReactNode;
-  /** A pill that leads the keywords. */
-  lead?: ReactNode;
+  /** "Expansion" leads the keywords. */
+  expansion?: boolean;
   /** Beside the name, on its line: the kind of a game inside another ("Expansion"). */
   tag?: ReactNode;
   kw: KeywordId[];
@@ -102,7 +102,7 @@ export default function CardPopup({
   dur,
   difficulty,
   extra,
-  lead,
+  expansion = false,
   tag,
   kw,
   short,
@@ -136,6 +136,10 @@ export default function CardPopup({
   // Back before its own close is drawn: React draws that at once, with no move.
   useBackCloses(panelRef, () => (gone.current ? dropShut(anchor) : onClose()));
   const [grew] = useState(() => isGrowing(anchor));
+  // The icons draw as the pop-up opens, not on each page turned to. The name changes with the page.
+  const [openedAs] = useState(name);
+  const [turned, setTurned] = useState(false);
+  if (!turned && name !== openedAs) setTurned(true);
   // The row is lifted out only for the picture that has no pop-up over it.
   useLayoutEffect(() => {
     liftRow(anchor, false);
@@ -178,6 +182,8 @@ export default function CardPopup({
       ro.disconnect();
     };
   }, [scrollRef]);
+
+  const tiles = expansion || kw.length > 0;
 
   return createPortal(
     <>
@@ -226,37 +232,44 @@ export default function CardPopup({
               data-swipe-box
               className="flex min-h-0 flex-1 scrollbar-none flex-col overflow-y-auto overscroll-contain [&::-webkit-scrollbar]:hidden"
             >
-              <TintedHeader grab edge={imgEdge} className="relative flex shrink-0 flex-col gap-3 p-5 pt-6 sm:gap-4">
+              <TintedHeader
+                grab
+                edge={imgEdge}
+                className={`relative flex shrink-0 flex-col gap-3 p-5 pt-6 sm:gap-4 ${tiles ? 'pb-2' : ''}`}
+              >
                 <div
                   className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-black/25 sm:hidden"
                   aria-hidden="true"
                 />
-                <div
-                  key={name}
-                  className={`flex items-stretch gap-4 [--corner-art:88px] sm:[--corner-art:112px] ${slideClass(turn)}`}
-                >
-                  {img && (
-                    <div className="relative w-(--corner-art) flex-none">
-                      <img
-                        src={img}
-                        alt={`${name} box art`}
-                        data-pop-cover
-                        decoding="sync"
-                        data-lint-ok="buried: Jess 2026-12-22 approved the page dots sitting over the box art, as the awards sticker does"
-                        className={`${cornerArtClass} size-full! min-h-(--corner-art) border-0! shadow-none!`}
-                      />
-                      {artEdit}
+                <div key={name} className={`flex flex-col gap-3 sm:gap-4 ${slideClass(turn)}`}>
+                  <div className="flex items-stretch gap-4 [--corner-art:88px] sm:[--corner-art:112px]">
+                    {img && (
+                      <div className="relative size-(--corner-art) flex-none self-center">
+                        <img
+                          src={img}
+                          alt={`${name} box art`}
+                          data-pop-cover
+                          decoding="sync"
+                          data-lint-ok="buried: Jess 2026-12-22 approved the page dots sitting over the box art, as the awards sticker does"
+                          className={`${cornerArtClass} size-full! min-h-(--corner-art) border-0! shadow-none!`}
+                        />
+                        {artEdit}
+                      </div>
+                    )}
+                    <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
+                      <TitleRow name={name} tag={tag} reserve="w-9" />
+                      <FactPills players={players} dur={dur} difficulty={difficulty} />
+                    </div>
+                  </div>
+                  {tiles && (
+                    <div className="-mx-4 sm:mx-0">
+                      <KeywordsLine expansion={expansion} kw={kw} draw={!turned} />
                     </div>
                   )}
-                  <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
-                    <TitleRow name={name} tag={tag} reserve="w-9" />
-                    <FactPills players={players} dur={dur} difficulty={difficulty} />
-                    <KeywordsLine lead={lead} kw={kw} />
-                  </div>
                 </div>
                 {heroControls}
               </TintedHeader>
-              <div key={name} className={`flex flex-col gap-3 p-5 ${slideClass(turn)}`}>
+              <div key={name} className={`flex flex-col gap-3 p-5 ${tiles ? 'pt-3' : ''} ${slideClass(turn)}`}>
                 <div className="empty:hidden">{extra}</div>
                 <p className="text-[14px] leading-[1.56] text-text2 sm:pr-28">{short}</p>
                 <div className="[&>.detail-section]:mb-3 [&>.detail-section:last-child]:mb-0 sm:[&>.detail-section>:is(p,div)]:pr-28">

@@ -130,6 +130,29 @@ export const GRID: Scenario[] = [
       await expect(soon.getByRole('heading', { level: 3, name: /Dunwich Horror/ })).toBeVisible();
     },
   },
+  {
+    // Six keywords, the most a game has: equal tiles under the cover.
+    name: 'card-six-keywords',
+    open: async (page) => {
+      await page.goto('/?v=grid');
+      const card = page.getByRole('heading', { level: 3, name: /^One Night Werewolf/ });
+      await card.scrollIntoViewIfNeeded();
+      await card.click();
+      await expect(page.getByRole('dialog').getByRole('list', { name: 'Keywords' })).toBeVisible();
+    },
+  },
+  {
+    // A wishlist expansion with no tag on its title: "Expansion" is its first tile.
+    name: 'wish-expansion-open',
+    open: async (page) => {
+      await page.goto('/?c=want&v=grid');
+      const card = page.getByRole('heading', { level: 3, name: /^Catan: Seafarers/ });
+      await card.scrollIntoViewIfNeeded();
+      await card.click();
+      const keywords = page.getByRole('dialog').getByRole('list', { name: 'Keywords' });
+      await expect(keywords.getByRole('listitem').first()).toHaveText('Expansion');
+    },
+  },
 ];
 
 /** The foot of each long page, and Filters. Tops are in CORE and GRID; whole pages run 3800px (ci#247). */
