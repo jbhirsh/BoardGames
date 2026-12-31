@@ -244,7 +244,7 @@ export async function ownerLog(
   page: Page,
   plays: unknown[] = loggedPlays(),
   path = '/plays',
-  heading = 'Plays',
+  heading = 'History',
 ): Promise<void> {
   await asOwner(page);
   await stubOperation(page, 'Plays', () => ({ plays }));

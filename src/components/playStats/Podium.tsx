@@ -93,7 +93,7 @@ function Place({ person, on, onPick }: { person: Standing; on: boolean; onPick: 
       </span>{' '}
       <span className="block border-t-2 border-text pt-2 pb-1.5">
         <span
-          className={`inline-block max-w-full rounded-xl px-1.5 py-px text-[14px] font-bold wrap-anywhere ${on ? 'bg-text text-bg' : ''}`}
+          className={`inline-block max-w-full rounded-xl px-1.5 pb-0.5 text-[14px] font-bold wrap-anywhere ${on ? 'bg-text text-bg' : ''}`}
         >
           {name}
         </span>{' '}
