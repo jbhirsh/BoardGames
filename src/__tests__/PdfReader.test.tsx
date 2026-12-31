@@ -8,6 +8,7 @@ import { waitForHook } from './helpers/waitForHook';
 vi.mock('pdfjs-dist', async () => (await import('./helpers/pdfjsFake')).pdfjsFake);
 
 import PdfReader from '../components/PdfReader';
+import { present } from '../../shared/must.ts';
 import { WARM_TURN_MS } from '../pdfjs/documents';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 
@@ -42,6 +43,15 @@ describe('PdfReader', () => {
     expect(screen.getByText('Set up the board')).toBeInTheDocument();
     expect(screen.getByText('Take turns')).toBeInTheDocument();
     expect(document.querySelectorAll('.pdf-page')).toHaveLength(2);
+  });
+
+  it('draws a page again when the browser hands its canvas back blank', async () => {
+    await open([['Set up the board']]);
+    await flush();
+    expect(pdf.rendered).toEqual([1]);
+    fireEvent(present(document.querySelector('.pdf-page canvas')), new Event('contextrestored'));
+    await flush();
+    expect(pdf.rendered).toEqual([1, 1]);
   });
 
   it('says so while the PDF loads', () => {

@@ -135,6 +135,15 @@ export function PdfPage({
     return () => io.disconnect();
   }, []);
 
+  // A browser may drop a canvas's image and hand it back blank. Draw it again.
+  const [restored, setRestored] = useState(0);
+  useEffect(() => {
+    const canvas = present(canvasRef.current);
+    const redraw = () => setRestored((times) => times + 1);
+    canvas.addEventListener('contextrestored', redraw);
+    return () => canvas.removeEventListener('contextrestored', redraw);
+  }, []);
+
   // The page image, drawn when near, matched, cited or jumped to; freed
   // when far. Queued: asked, on-screen, nearest; text read in turn.
   // `drawing` settles when done or cancelled.
@@ -212,7 +221,7 @@ export function PdfPage({
       task?.cancel();
       over();
     };
-  }, [doc, n, width, pixels, drawn, queue, textOf]);
+  }, [doc, n, width, pixels, drawn, restored, queue, textOf]);
 
   // A page already waiting its turn when it is asked for goes ahead now.
   useEffect(() => {
