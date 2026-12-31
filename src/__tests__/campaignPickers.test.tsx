@@ -30,15 +30,24 @@ vi.mock('../components/CampaignCastle', () => ({
 }));
 vi.mock('../components/LogAttemptSheet', () => ({
   default: ({
+    picked,
     onSaved,
     onClose,
   }: {
+    picked: { n: number };
     onSaved: (id: string, c: { n: number }, won: boolean) => void;
     onClose: () => void;
   }) => (
     <div>
+      <span>Logging {picked.n}</span>
       <button type="button" onClick={() => onSaved('p1', { n: 2 }, true)}>
         Save won
+      </button>
+      <button type="button" onClick={() => onSaved('p2', { n: 2 }, false)}>
+        Save lost
+      </button>
+      <button type="button" onClick={() => onSaved('p3', { n: 7 }, true)}>
+        Save last
       </button>
       <button type="button" onClick={onClose}>
         Close log
@@ -214,5 +223,213 @@ describe('a finished campaign', () => {
     const cards = {};
     expect(other.shape(cards)).toBe(cards);
     expect(other.shape(undefined)).toBeUndefined();
+  });
+});
+
+const pressed = (name: RegExp) => screen.getByRole('button', { name }).getAttribute('aria-pressed');
+const shaftFake = () => ({
+  open: vi.fn(),
+  stop: vi.fn(),
+  draw: vi.fn(),
+  onpick: vi.fn<(pick: (n: number) => void) => void>(),
+});
+const dungeonFake = () => {
+  const shaft = shaftFake();
+  const hosts: HTMLElement[] = [];
+  const make = vi.fn((host: HTMLElement) => {
+    hosts.push(host);
+    const rail = document.createElement('div');
+    rail.dataset.f = '2';
+    rail.innerHTML = '<span>inside two</span>';
+    host.append(rail, document.createTextNode(''), Object.assign(document.createElement('i'), { textContent: 'gap' }));
+    return shaft;
+  });
+  return { shaft, hosts, make, scene: { make, carl: 'data:c', donut: undefined } };
+};
+
+describe('the dungeon picker, piece by piece', () => {
+  it('asks nothing about a floor looked ahead to, but keeps what was just recorded', () => {
+    render(<Dungeon onPlayers={vi.fn()} />);
+    click(/Floor 1 Next/);
+    click('Floor 2');
+    click(/^Close/);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+    click('Back to Floor 1');
+    expect(screen.queryByText('Looking ahead.')).toBeNull();
+    click('Cleared it');
+    click(/Floor 2 Next/);
+    click('Floor 3');
+    expect(screen.getByRole('status')).toHaveTextContent('Floor 1 cleared.');
+  });
+
+  it('names Arcade on the capsule, with nothing to go back to', () => {
+    render(<Dungeon onPlayers={vi.fn()} />);
+    click(/Floor 1 Next/);
+    click('Arcade');
+    click('Floor 3');
+    click(/^Close/);
+    expect(screen.getByRole('button', { name: 'Floor 3 Arcade' })).toBeInTheDocument();
+    expect(screen.queryByText('Looking ahead.')).toBeNull();
+  });
+
+  it('shows who is playing, by name and picture', () => {
+    scenes.dcc = dungeonFake().scene;
+    render(<Dungeon onPlayers={vi.fn()} />);
+    click(/Floor 1 Next/);
+    expect(screen.getByRole('button', { name: 'Carl' }).querySelector('img')).toHaveAttribute('src', 'data:c');
+    expect(screen.getByRole('button', { name: /Donut/ }).textContent).toBe('DDonut');
+    expect([pressed(/Carl/), pressed(/Donut/)]).toEqual(['true', 'true']);
+    click(/Carl/);
+    expect([pressed(/Carl/), pressed(/Donut/)]).toEqual(['false', 'true']);
+    click(/Carl/);
+    click(/Donut/);
+    expect([pressed(/Carl/), pressed(/Donut/)]).toEqual(['true', 'false']);
+  });
+
+  it('draws the shaft in the mode and floor picked, and stops it for good', () => {
+    const { shaft, hosts, scene } = dungeonFake();
+    scenes.dcc = scene;
+    render(<Dungeon onPlayers={vi.fn()} />);
+    click(/Floor 1 Next/);
+    expect(shaft.draw).toHaveBeenCalledTimes(2);
+    expect(shaft.draw).toHaveBeenLastCalledWith({ floor: 1, camp: true, nx: 1, status: ['Next', 'Later', 'Later'] });
+    fireEvent.click(screen.getByText('gap'));
+    expect(screen.getByRole('button', { name: 'Floor 1' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByText('inside two'));
+    expect(shaft.draw).toHaveBeenLastCalledWith(expect.objectContaining({ floor: 2 }));
+    click('Arcade');
+    expect(shaft.draw).toHaveBeenLastCalledWith(expect.objectContaining({ camp: false }));
+    const host = hosts[0];
+    click(/^Close/);
+    expect(shaft.stop).toHaveBeenCalledOnce();
+    expect(host).toBeEmptyDOMElement();
+  });
+
+  it('builds the shaft once the scene arrives', () => {
+    const fake = dungeonFake();
+    render(<Dungeon onPlayers={vi.fn()} />);
+    click(/Floor 1 Next/);
+    scenes.dcc = fake.scene;
+    click('Arcade');
+    expect(fake.make).toHaveBeenCalledOnce();
+  });
+});
+
+const duelFake = () => {
+  const duel = { open: vi.fn(), at: vi.fn(), front: vi.fn(), tick: vi.fn() };
+  const clock = { start: vi.fn(), stop: vi.fn() };
+  const enchant = vi.fn();
+  const svgs: SVGSVGElement[] = [];
+  const scene = {
+    duel: (svg: SVGSVGElement) => {
+      svgs.push(svg);
+      const mark = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      mark.dataset.duel = '';
+      svg.append(mark);
+      return duel;
+    },
+    clock: () => clock,
+    enchant,
+    harry: 'data:h',
+  };
+  return { duel, clock, enchant, svgs, scene };
+};
+const owner = (won: number[]) => {
+  scenes.record = { admin: true, ready: true, attempts: won.map((n) => attempt(n, true)), history: [] };
+};
+const view = (game: number, onPlayers: (n: number) => void = vi.fn()) => <Picker game={game} onPlayers={onPlayers} />;
+function Picker({ game, onPlayers }: { game: number; onPlayers: (n: number) => void }) {
+  const picker = useCampaignPicker('hogwarts-battle');
+  return <HogwartsPicker picker={picker} game={game} onGame={vi.fn()} onPlayers={onPlayers} onTries={vi.fn()} />;
+}
+
+describe('the castle picker, piece by piece', () => {
+  it('says how each game stands, with a way back to the next', () => {
+    owner([1]);
+    const { rerender } = render(view(2));
+    expect(screen.getByRole('button', { name: 'Game 2 Next' })).toBeInTheDocument();
+    expect(screen.queryByText(/Looking ahead|You won/)).toBeNull();
+    rerender(view(3));
+    expect(screen.getByRole('button', { name: 'Game 3 Later' })).toBeInTheDocument();
+    expect(screen.getByText('Looking ahead.')).toBeInTheDocument();
+    rerender(view(1));
+    expect(screen.getByRole('button', { name: 'Game 1 Won' })).toBeInTheDocument();
+    expect(screen.getByText('You won this one.')).toBeInTheDocument();
+  });
+
+  it('has no way back for a visitor, or once every game is won', () => {
+    const { unmount } = render(view(3));
+    expect(screen.queryByText('Looking ahead.')).toBeNull();
+    unmount();
+    owner([1, 2, 3, 4, 5, 6, 7]);
+    render(view(3));
+    expect(screen.queryByText(/Back to Game/)).toBeNull();
+  });
+
+  it('tells how many play as the heroes and the game change', () => {
+    const onPlayers = vi.fn();
+    const { rerender } = render(view(1, onPlayers));
+    expect(onPlayers.mock.calls).toEqual([[2]]);
+    rerender(view(2, onPlayers));
+    expect(onPlayers.mock.calls).toEqual([[2], [2]]);
+    click('Game 2 Campaign');
+    click(/Ron/);
+    expect(onPlayers).toHaveBeenLastCalledWith(3);
+    click(/Harry/);
+    expect([/Harry/, /Ron/, /Hermione/, /Neville/].map(pressed)).toEqual(['false', 'true', 'true', 'false']);
+  });
+
+  it('offers the seven games, and Harry’s picture', () => {
+    scenes.hogwarts = duelFake().scene;
+    render(view(1));
+    click('Game 1 Campaign');
+    expect(screen.getByRole('button', { name: 'Game 7' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Harry' }).querySelector('img')).toHaveAttribute('src', 'data:h');
+    expect(screen.getByRole('button', { name: /Ron/ }).querySelector('img')).toBeNull();
+  });
+
+  it('brings the visitor to the game’s window, and takes it away', () => {
+    const fake = duelFake();
+    scenes.hogwarts = fake.scene;
+    const { rerender } = render(view(1));
+    click('Game 1 Campaign');
+    expect(fake.enchant).toHaveBeenCalledWith(fake.svgs[0]);
+    expect(fake.duel.open).toHaveBeenCalledOnce();
+    expect(fake.clock.start).toHaveBeenCalledOnce();
+    expect(fake.duel.at).toHaveBeenCalledTimes(2);
+    rerender(view(4));
+    expect(fake.duel.at).toHaveBeenLastCalledWith(4, expect.anything(), false);
+    const svg = fake.svgs[0];
+    click(/^Close/);
+    expect(svg.querySelector('[data-duel]')).toBeNull();
+  });
+
+  it('brings the visitor once the scene arrives', () => {
+    const fake = duelFake();
+    render(view(1));
+    click('Game 1 Campaign');
+    scenes.hogwarts = fake.scene;
+    click(/Ron/);
+    expect(fake.duel.open).toHaveBeenCalledOnce();
+  });
+});
+
+describe('what Game end asks', () => {
+  const game = { min: 2, max: 4 } as Game;
+  const log = (chapter: number, onGame: (n: number) => void) => {
+    owner([]);
+    render(<GameResult game={game} chapter={chapter} onQueued={vi.fn()} onGame={onGame} />);
+    expect(screen.queryByText(/Logging/)).toBeNull();
+    click('Log the result');
+    expect(screen.getByText(`Logging ${chapter}`)).toBeInTheDocument();
+  };
+
+  it.each(['Close log', 'Save lost', 'Save last'])('stays on the game, its sheet shut, after %s', (button) => {
+    const onGame = vi.fn();
+    log(3, onGame);
+    click(button);
+    expect(screen.queryByText(/Logging/)).toBeNull();
+    expect(onGame).not.toHaveBeenCalled();
   });
 });
