@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { cloneElement } from 'react';
+import { cloneElement, type ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import CardPopup from '../components/CardPopup';
 import CoverCarousel from '../components/CoverCarousel';
@@ -16,13 +16,14 @@ import { stubResizeObserver } from './helpers/stubResizeObserver';
 const WIDTH = 48;
 const STEP = 56;
 
-async function renderReel() {
+async function renderReel(more?: ReactNode) {
   const reel = render(
     <MemoryRouter>
       <CollectionFixture>
         <FilterProvider>
           <WishlistFixture>
             <CoverCarousel want={false} />
+            {more}
           </WishlistFixture>
         </FilterProvider>
       </CollectionFixture>
@@ -269,6 +270,15 @@ describe('a pop-up over the row', () => {
     open.unmount();
     expect(removed).toHaveBeenCalledWith('resize', expect.any(Function));
     removed.mockRestore();
+  });
+
+  it('leaves with the row, as when a link in it leaves the page', async () => {
+    const page = await renderReel(popup);
+    lay(page.container);
+    act(() => void window.dispatchEvent(new Event('resize')));
+    expect(turnedTo()).toBe('game-azul');
+    expect(() => page.unmount()).not.toThrow();
+    expect(turnedTo()).toBeNull();
   });
 
   it('opens as before where there is no row', () => {
