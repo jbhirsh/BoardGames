@@ -16,8 +16,8 @@ import { stubResizeObserver } from './helpers/stubResizeObserver';
 const WIDTH = 48;
 const STEP = 56;
 
-function renderReel() {
-  return render(
+async function renderReel() {
+  const reel = render(
     <MemoryRouter>
       <CollectionFixture>
         <FilterProvider>
@@ -28,6 +28,9 @@ function renderReel() {
       </CollectionFixture>
     </MemoryRouter>,
   );
+  // The turning loads after the row.
+  await act(() => vi.dynamicImportSettled());
+  return reel;
 }
 
 /** Gives jsdom's row the layout and the animation a browser would, with each cover at `rowTop`. */
@@ -78,16 +81,16 @@ afterEach(() => {
 });
 
 describe('where a pop-up sits under the row', () => {
-  it('is below the grown cover, with the rest of the window', () => {
-    const { container } = renderReel();
+  it('is below the grown cover, with the rest of the window', async () => {
+    const { container } = await renderReel();
     lay(container);
     expect(rowSpot('game-azul')).toEqual({ wide: false, top: 140, maxHeight: 734 });
     vi.stubGlobal('innerWidth', 1470);
     expect(rowSpot('game-azul')).toEqual({ wide: true, top: 138, maxHeight: 712 });
   });
 
-  it('is nowhere without a cover, room, the row on screen, or a liking for motion', () => {
-    const { container } = renderReel();
+  it('is nowhere without a cover, room, the row on screen, or a liking for motion', async () => {
+    const { container } = await renderReel();
     lay(container);
     expect(rowSpot('game-nothing')).toBeNull();
     vi.stubGlobal('innerHeight', 560);
@@ -97,12 +100,12 @@ describe('where a pop-up sits under the row', () => {
     expect(rowSpot('game-azul')).toBeNull();
   });
 
-  it('is nowhere once the row is scrolled off, or under a bar that has stuck', () => {
-    const { container } = renderReel();
+  it('is nowhere once the row is scrolled off, or under a bar that has stuck', async () => {
+    const { container } = await renderReel();
     lay(container, -30);
     expect(rowSpot('game-azul')).toBeNull();
     cleanup();
-    lay(renderReel().container, 70);
+    lay((await renderReel()).container, 70);
     const bar = document.createElement('div');
     bar.dataset.stickyHeader = '';
     bar.getBoundingClientRect = () => ({ top: 0, bottom: 80, height: 80 }) as DOMRect;
@@ -126,8 +129,8 @@ describe('the row turning', () => {
     expect(heard).toHaveBeenCalledTimes(1);
   });
 
-  it('winds the shorter way to the game and sizes the covers, then goes back and rolls on', () => {
-    const { container } = renderReel();
+  it('winds the shorter way to the game and sizes the covers', async () => {
+    const { container } = await renderReel();
     const { anim, items, count } = lay(container);
     const reel = container.querySelector<HTMLElement>('.hero-reel')!;
     const from = middle(anim, count);
@@ -145,7 +148,14 @@ describe('the row turning', () => {
     expect(items[index].style.getPropertyValue('--dark')).toBe(
       items[index].style.transform.endsWith('scale(1.36)') ? '0' : '0.45',
     );
+  });
 
+  it('goes back and rolls on', async () => {
+    const { container } = await renderReel();
+    const { anim, items } = lay(container);
+    const reel = container.querySelector<HTMLElement>('.hero-reel')!;
+    act(() => turnTo('game-azul'));
+    act(() => void vi.advanceTimersByTime(2000));
     act(() => turnTo(null));
     act(() => void vi.advanceTimersByTime(400));
     expect(reel.dataset.turned).toBeUndefined();
@@ -155,8 +165,8 @@ describe('the row turning', () => {
     expect(anim.playbackRate).toBe(1);
   });
 
-  it('rolls on the way it was pulled, and leaves a pull made during the roll-on alone', () => {
-    const { container } = renderReel();
+  it('rolls on the way it was pulled, and leaves a pull made during the roll-on alone', async () => {
+    const { container } = await renderReel();
     const { anim } = lay(container);
     const openAndClose = () => {
       act(() => turnTo('game-azul'));
@@ -183,8 +193,8 @@ describe('the row turning', () => {
     expect(anim.playbackRate).toBe(1);
   });
 
-  it('centres the game again on a new width, and ignores a width with nothing turned', () => {
-    const { container } = renderReel();
+  it('centres the game again on a new width, and ignores a width with nothing turned', async () => {
+    const { container } = await renderReel();
     const { anim, items, count } = lay(container);
     const index = items.findIndex((li) => li.dataset.anchor === 'game-azul');
     act(() => void window.dispatchEvent(new Event('resize')));
@@ -194,8 +204,24 @@ describe('the row turning', () => {
     expect(((middle(anim, count) - index) % count) + 0).toBeCloseTo(0);
   });
 
-  it('does nothing for a game with no cover, or a row with no animation', () => {
-    const { container } = renderReel();
+  it('turns to a game opened while the turning was loading, and not once the row has gone', async () => {
+    turnTo('game-azul');
+    const row = await renderReel();
+    const reel = row.container.querySelector<HTMLElement>('.hero-reel')!;
+    lay(row.container);
+    act(() => turnTo(null));
+    act(() => turnTo('game-azul'));
+    expect(reel.dataset.turned).toBe('');
+    cleanup();
+    const gone = await renderReel();
+    gone.unmount();
+    act(() => turnTo(null));
+    act(() => turnTo('game-azul'));
+    expect(gone.container.querySelector('[data-turned]')).toBeNull();
+  });
+
+  it('does nothing for a game with no cover, or a row with no animation', async () => {
+    const { container } = await renderReel();
     const reel = container.querySelector<HTMLElement>('.hero-reel')!;
     act(() => turnTo('game-azul'));
     expect(reel.dataset.turned).toBeUndefined();
@@ -211,8 +237,8 @@ const popup = (
 );
 
 describe('a pop-up over the row', () => {
-  it('turns the row, sits below it over a sharp shade, and lets the row go as it goes', () => {
-    lay(renderReel().container);
+  it('turns the row, sits below it over a sharp shade, and lets the row go as it goes', async () => {
+    lay((await renderReel()).container);
     const open = render(popup);
     expect(turnedTo()).toBe('game-azul');
     const dialog = screen.getByRole('dialog');
@@ -230,8 +256,8 @@ describe('a pop-up over the row', () => {
     expect(turnedTo()).toBeNull();
   });
 
-  it('follows the game it is for, and stops listening as it goes', () => {
-    lay(renderReel().container);
+  it('follows the game it is for, and stops listening as it goes', async () => {
+    lay((await renderReel()).container);
     const removed = vi.spyOn(window, 'removeEventListener');
     const open = render(popup);
     open.rerender(cloneElement(popup, { anchor: 'game-pandemic' }));
@@ -254,11 +280,11 @@ describe('a pop-up over the row', () => {
     expect(shade.parentElement).toHaveClass('z-1000');
   });
 
-  it('marks a move that turns the row, so the row gets a picture of its own', () => {
+  it('marks a move that turns the row, so the row gets a picture of its own', async () => {
     document.startViewTransition = vi.fn();
     act(() => withCover(vi.fn(), 'game-azul'));
     expect(document.documentElement.dataset.row).toBeUndefined();
-    lay(renderReel().container);
+    lay((await renderReel()).container);
     act(() => withCover(vi.fn(), 'game-azul'));
     expect(document.documentElement.dataset.row).toBe('');
     const panel = document.createElement('div');
