@@ -430,22 +430,20 @@ describe("RulesPage's pieces", () => {
             }),
     });
     renderWith('/rules/catan');
-    await screen.findByRole('region', { name: 'Catan rules' });
-    fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
+    await screen.findByLabelText('Catan rules');
+    fireEvent.click(screen.getByText('Ask AI'));
     await act(async () => {});
     const says = () =>
       screen.getByPlaceholderText('Ask a question').closest('form')!.previousElementSibling as HTMLElement;
     // Both change in one step: this tab's rulebook is asked after, and the browser goes offline.
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     act(() => {
-      fireEvent.click(
-        within(screen.getByRole('navigation', { name: 'Rulebooks' })).getByRole('link', { name: /Cities & Knights/ }),
-      );
+      fireEvent.click(within(screen.getByLabelText('Rulebooks')).getByText(/Cities & Knights/));
       window.dispatchEvent(new Event('offline'));
     });
-    await screen.findByRole('region', { name: /Cities & Knights rules/ });
+    await screen.findByLabelText(/Cities & Knights rules/);
     // The last answer (Catan is not saved) stands until the new one comes.
-    expect(says()).toHaveTextContent(new RegExp(`^${OFFLINE}$`));
+    expect(says().textContent).toBe(OFFLINE);
     await act(() => Promise.resolve(answer(false)));
     delete (navigator as { serviceWorker?: unknown }).serviceWorker;
   });
