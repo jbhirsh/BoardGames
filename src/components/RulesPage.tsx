@@ -70,7 +70,7 @@ function RulesPageFor() {
   const cards = usePageSetup(game, slug, part, deckGame ? (gameCount ?? 0) : filterPlayers, picker.shape);
   const { partCards, stored, firstSetupOpen } = cards;
   const kingdom = useKingdomTable(`${slug}${part === undefined ? '' : `.${part}`}`, cards.setup);
-  const { setup } = kingdom;
+  const setup = picker.crew(kingdom.setup);
   const picks = useHelperPicks(setup?.players ?? null, part, asked ? 'campaign' : null);
   // The players pop-up opens with the page, so closing it focuses the Setup tab or the Rule Helper button.
   const popupOpen = Boolean(deckGame && gameCount === null && !dismissed && setup && countMatters(setup.card));

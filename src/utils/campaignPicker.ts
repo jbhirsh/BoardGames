@@ -3,6 +3,7 @@
  * floor picked, by their ids. Hogwarts Battle's setup lines name the heroes picked. Pure.
  */
 import type { GameCards } from '../data/gameCards';
+import type { SetupLine } from '../data/setupTypes';
 import { present } from '../../shared/must.ts';
 
 export const DCC = 'dungeon-crawler-carl-unstoppable';
@@ -153,18 +154,10 @@ export function crewLine(text: string, heroes: readonly Hero[]): string {
   return swaps.reduce((t, [from, to]) => t.replace(from, to), text);
 }
 
-/** Hogwarts Battle's cards, their setup lines naming the heroes. */
-export function crewCards(cards: GameCards, heroes: readonly Hero[]): GameCards {
-  const { setup } = cards;
-  if (!setup) return cards;
-  return {
-    ...cards,
-    setup: {
-      ...setup,
-      lines: setup.lines.map((l) => ({
-        ...l,
-        text: l.text.map((t, i) => (i === 0 && typeof t === 'string' ? crewLine(t, heroes) : t)),
-      })),
-    },
-  };
+/** Hogwarts Battle's setup lines, naming the heroes. */
+export function crewLines(lines: readonly SetupLine[], heroes: readonly Hero[]): SetupLine[] {
+  return lines.map((l) => ({
+    ...l,
+    text: l.text.map((t, i) => (i === 0 && typeof t === 'string' ? crewLine(t, heroes) : t)),
+  }));
 }

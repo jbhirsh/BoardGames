@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameCards } from '../data/gameCards';
 import { gameOfPart, partOfGame } from '../utils/campaignGames';
-import { crewCards, crewLine, floorCards, floorStatus, hiddenLines } from '../utils/campaignPicker';
+import { crewLines, crewLine, floorCards, floorStatus, hiddenLines } from '../utils/campaignPicker';
 
 const line = (id: string) => ({ id, text: [id], counts: null, level: null, starts: false, sources: [] });
 const cards: GameCards = {
@@ -55,13 +55,9 @@ describe('the heroes picked', () => {
     );
   });
 
-  it('changes only the setup card', () => {
-    const crewed = crewCards(
-      { setup: { counts: [2], levels: false, lines: [{ ...line('a'), text: ['Choose a Hero to go first.'] }] } },
-      ['harry', 'ron'],
-    );
-    expect(crewed.setup?.lines[0]?.text).toEqual(['Choose who goes first: Harry or Ron.']);
-    expect(crewCards({}, ['harry'])).toEqual({});
+  it('names the heroes in each line', () => {
+    const crewed = crewLines([{ ...line('a'), text: ['Choose a Hero to go first.'] }], ['harry', 'ron']);
+    expect(crewed[0]?.text).toEqual(['Choose who goes first: Harry or Ron.']);
   });
 
   it('matches each game to its rulebook', () => {
@@ -150,11 +146,8 @@ describe('each setup line about choosing Heroes', () => {
 
   it('rewrites only the first piece of a line', () => {
     const text = ['Choose a Hero to go first.', 'Choose a Hero to go first.'];
-    const crewed = crewCards({ setup: { counts: [2], levels: false, lines: [{ ...line('a'), text }] } }, [
-      'harry',
-      'ron',
-    ]);
-    expect(crewed.setup?.lines[0]?.text).toEqual(['Choose who goes first: Harry or Ron.', text[1]]);
+    const crewed = crewLines([{ ...line('a'), text }], ['harry', 'ron']);
+    expect(crewed[0]?.text).toEqual(['Choose who goes first: Harry or Ron.', text[1]]);
   });
 
   it('reads a campaign game from the whole of a part’s name', () => {
