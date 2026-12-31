@@ -175,7 +175,7 @@ export const kindClasses: Readonly<Record<string, string>> = {
  * width.
  */
 export const pageClass =
-  'rules-page relative right-0 mx-auto max-w-240 px-[min(var(--spacing-gutter),24px)] pt-8 pb-16 [transition:right_0.5s_var(--ease-glide)] has-data-beside:right-59 has-data-dock:pb-[calc(84px+env(safe-area-inset-bottom,0px))] motion-reduce:transition-none max-sm:has-data-fill:pb-3 max-sm:has-data-win:flex max-sm:has-data-win:min-h-[calc(100svh-env(safe-area-inset-top,0px))] max-sm:has-data-win:flex-col max-sm:has-data-win:pb-4';
+  'rules-page relative right-0 mx-auto max-w-240 px-[min(var(--spacing-gutter),24px)] pt-8 pb-16 [transition:right_0.5s_var(--ease-glide)] has-data-beside:right-59 has-data-dock:pb-[calc(var(--dock-peek)+16px)] motion-reduce:transition-none max-sm:has-data-fill:pb-3 max-sm:has-data-win:flex max-sm:has-data-win:min-h-[calc(100svh-env(safe-area-inset-top,0px))] max-sm:has-data-win:flex-col max-sm:has-data-win:pb-4';
 /** A page's header, under the Back link its frame draws (PageFrame): the title and what sits beside it. */
 export const pageHeaderClass = 'rules-header mb-8';
 /** The same header with less room under it, where a card follows that belongs to it (the setup card). */

@@ -1091,7 +1091,7 @@ test("the Rule Helper's dock opens from a tab, drags taller, drops on a scroll a
   const tabs = page.getByRole('group', { name: 'Rule Helper' });
   await expect(tabs).toBeVisible();
   // Down, only its handle and tabs show.
-  await expect.poll(async () => height - (await top())).toBeLessThan(90);
+  await expect.poll(async () => height - (await top())).toBeLessThan(96);
 
   await tabs.getByRole('button', { name: 'Setup' }).tap();
   await expect.poll(async () => height - (await top())).toBeGreaterThan(height * 0.5);

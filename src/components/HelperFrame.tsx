@@ -9,9 +9,6 @@ import { useGrowFrom } from '../hooks/useGrowFrom';
 import { useScrollAway } from '../hooks/useScrollAway';
 import { SheetClose } from './SheetFrame';
 
-/** What the dock shows when down: its handle and tabs, above the iPhone's home bar. */
-const DOCK_PEEK = 'calc(68px + env(safe-area-inset-bottom, 0px))';
-
 export interface FrameProps {
   /** The column beside the rulebook, or else the dock. */
   column: boolean;
@@ -132,7 +129,7 @@ export default function HelperFrame({
       style={{
         height: size.height,
         bottom: size.bottom,
-        translate: open ? '0 0' : peek ? `0 calc(${size.height}px - ${DOCK_PEEK})` : '0 100%',
+        translate: open ? '0 0' : peek ? `0 calc(${size.height}px - var(--dock-peek))` : '0 100%',
       }}
       className={`fixed inset-x-0 z-20 mx-auto flex max-w-228 flex-col rounded-t-panel border border-b-0 border-border bg-surface shadow-(--shadow-lg) [transition:translate_0.42s_var(--ease-glide),height_0.2s] motion-reduce:transition-none print:hidden ${open || peek ? '' : 'invisible'}`}
     >
