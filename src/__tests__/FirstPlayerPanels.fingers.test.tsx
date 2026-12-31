@@ -484,4 +484,12 @@ describe('waking the sound for fingers', () => {
     fireEvent.pointerUp(document.body);
     expect(sounds.unlockSound).toHaveBeenCalledTimes(woken);
   });
+
+  it('stops listening once the sound is switched off', () => {
+    const panel = (sound: boolean) => <FingersPanel players={3} teams={0} sound={sound} random={() => 0} />;
+    const view = render(panel(true));
+    view.rerender(panel(false));
+    fireEvent.pointerUp(document.body);
+    expect(sounds.unlockSound).not.toHaveBeenCalled();
+  });
 });
