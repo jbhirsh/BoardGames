@@ -83,6 +83,22 @@ export async function settle(page: Page): Promise<void> {
         .map((a) => a.finished.catch(() => undefined)),
     );
   });
+  await repaintPickArt(page);
+}
+
+/**
+ * WebKit draws the rounded corners of Pick for us's faded covers two ways, about 1 shot in 20
+ * apart. Hiding and showing their boxes paints them one way, without moving the page.
+ */
+async function repaintPickArt(page: Page): Promise<void> {
+  await page.getByRole('dialog', { name: 'Pick for us' }).evaluateAll((sheets) => {
+    const covers = sheets.flatMap((sheet) => [...sheet.querySelectorAll('img')]);
+    const boxes = [...new Set(covers.map((img) => img.parentElement))].filter((box) => box !== null);
+    for (const box of boxes) box.style.display = 'none';
+    // Laid out without them, so they are painted anew. No frame is waited for: some screens stop the clock.
+    void document.body.offsetHeight;
+    for (const box of boxes) box.style.removeProperty('display');
+  });
 }
 
 /** Waits until the rulebook's first page is drawn and its search is ready. */
