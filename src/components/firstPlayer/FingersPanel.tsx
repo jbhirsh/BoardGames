@@ -37,6 +37,13 @@ export default function FingersPanel({ players, sound, random, timerHref, onPick
   const fingersRef = useRef<Finger[]>([]);
 
   useEffect(() => () => window.clearTimeout(hold.current), []);
+  // iOS starts sound on a finger lifting, never on one touching down, so any lift on the page does it.
+  useEffect(() => {
+    if (!sound) return;
+    const lift = () => void unlockSound();
+    document.addEventListener('pointerup', lift);
+    return () => document.removeEventListener('pointerup', lift);
+  }, [sound]);
 
   function set(next: Finger[]) {
     fingersRef.current = next;

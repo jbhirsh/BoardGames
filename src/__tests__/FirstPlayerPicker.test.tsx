@@ -10,6 +10,7 @@ import { stubMatchMedia } from './helpers/stubMatchMedia';
 const sounds = vi.hoisted(() => ({
   playFanfare: vi.fn(),
   playTick: vi.fn(),
+  playClack: vi.fn(),
   playPotatoBeat: vi.fn(),
   playPotatoEnd: vi.fn(),
   playPop: vi.fn(),
@@ -18,7 +19,16 @@ const sounds = vi.hoisted(() => ({
 }));
 vi.mock('../client/tableSound', () => sounds);
 
+/** A phone, with less motion asked for. */
+const onPhone = (q: string) => q.includes('reduced-motion') || q === '(pointer: coarse)';
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+/** Presses Spin and lets the wheel land: with less motion it does so at once, on a timer. */
+const spinWheel = () => {
+  vi.useFakeTimers();
+  press('Spin');
+  act(() => void vi.advanceTimersByTime(0));
+  vi.useRealTimers();
+};
 /** A random that returns these in turn, then the last one for ever. */
 const rolls = (...values: number[]) => {
   let i = 0;
@@ -31,7 +41,7 @@ const choose = (menu: string | RegExp, row: string) => {
 
 beforeEach(() => {
   localStorage.clear();
-  stubMatchMedia((q) => q.includes('reduced-motion'));
+  stubMatchMedia(onPhone);
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -106,11 +116,11 @@ describe('the three dropdown buttons', () => {
     expect(screen.queryByLabelText('Player 1 name')).not.toBeInTheDocument();
   });
 
-  it('draws one slice for each team, even with more teams than players', () => {
+  it('puts a line on the wheel for each team, even with more teams than players', () => {
     localStorage.setItem('first-player', JSON.stringify({ way: 'wheel', team: true, players: 2, teams: 3 }));
     const { container } = render(<FirstPlayerPicker />);
-    expect(container.querySelectorAll('svg path[stroke-width="2"]')).toHaveLength(3);
-    expect(screen.getByText('Team C', { selector: 'li' })).toBeInTheDocument();
+    const names = [...container.querySelectorAll('[data-testid="wheel"] span')].map((n) => n.textContent);
+    expect(new Set(names.filter(Boolean))).toEqual(new Set(['Team A', 'Team B', 'Team C']));
   });
 
   it('does not offer Fingers in a team game, and a saved Fingers choice shows the wheel', () => {
@@ -130,6 +140,19 @@ describe('the three dropdown buttons', () => {
     first.unmount();
     render(<FirstPlayerPicker />);
     expect(screen.getByRole('button', { name: 'Shuffle' })).toBeInTheDocument();
+  });
+
+  it('offers no Fingers without a touch screen, and shows the wheel for a saved choice it keeps', () => {
+    const saved = JSON.stringify({ way: 'fingers', team: false, players: 3, teams: 2 });
+    localStorage.setItem('first-player', saved);
+    const media = stubMatchMedia((q) => q.includes('reduced-motion'));
+    render(<FirstPlayerPicker />);
+    expect(screen.getByRole('button', { name: 'Way to pick: Wheel' })).toBeInTheDocument();
+    press(/Way to pick/);
+    expect(screen.queryByRole('button', { name: 'Fingers' })).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('first-player')!)).toMatchObject({ way: 'fingers' });
+    act(() => media.set(onPhone));
+    expect(screen.getByRole('button', { name: 'Way to pick: Fingers' })).toBeInTheDocument();
   });
 
   it('ignores a saved choice that is not one', () => {
@@ -182,7 +205,7 @@ describe('the wheel', () => {
   it('stops on a player, says so in words, and chimes', () => {
     // 0.6 of 4 players: player 3.
     render(<FirstPlayerPicker random={rolls(0.6, 0)} />);
-    press('Spin');
+    spinWheel();
     expect(screen.getByRole('status')).toHaveTextContent('Player 3 goes first');
     expect(sounds.playFanfare).toHaveBeenCalledTimes(1);
     expect(sounds.unlockSound).toHaveBeenCalled();
@@ -191,7 +214,7 @@ describe('the wheel', () => {
   it('names the winner’s team in a team game', () => {
     render(<FirstPlayerPicker random={rolls(0, 0)} />);
     choose(/Who: Individual/, 'Team');
-    press('Spin');
+    spinWheel();
     expect(screen.getByRole('status')).toHaveTextContent(/Team A goes first/);
   });
 
@@ -199,7 +222,7 @@ describe('the wheel', () => {
     const { unmount } = render(<FirstPlayerPicker random={rolls(0.6, 0)} />);
     press(/players\. Change/);
     fireEvent.change(screen.getByLabelText('Player 3 name'), { target: { value: 'Maya' } });
-    press('Spin');
+    spinWheel();
     expect(screen.getByText(/goes first/, { selector: '[role=status]' })).toHaveTextContent('Maya goes first');
     unmount();
     render(<FirstPlayerPicker random={rolls(0.6, 0)} />);
@@ -212,7 +235,7 @@ describe('the wheel', () => {
     press(/players\. Change/);
     fireEvent.change(screen.getByLabelText('Player 3 name'), { target: { value: 'Maya' } });
     expect(localStorage.getItem('gameroom:player-names')).toBeNull();
-    press('Spin');
+    spinWheel();
     expect(JSON.parse(localStorage.getItem('gameroom:player-names')!)).toEqual(['Maya']);
     fireEvent.change(screen.getByLabelText('Player 3 name'), { target: { value: '' } });
     fireEvent.focus(screen.getByLabelText('Player 1 name'));
@@ -248,7 +271,7 @@ describe('the wheel', () => {
     choose(/Who: Individual/, 'Team');
     press(/2 teams\. Change/);
     fireEvent.change(screen.getByLabelText('Team A name'), { target: { value: 'Owls' } });
-    press('Spin');
+    spinWheel();
     expect(localStorage.getItem('gameroom:player-names')).toBeNull();
   });
 
@@ -258,15 +281,14 @@ describe('the wheel', () => {
     press(/2 teams\. Change/);
     fireEvent.change(screen.getByLabelText('Team A name'), { target: { value: 'Owls' } });
     fireEvent.change(screen.getByLabelText('Team B name'), { target: { value: 'Foxes' } });
-    press('Spin');
+    spinWheel();
     expect(screen.getByText(/goes first/, { selector: '[role=status]' })).toHaveTextContent(/Owls goes first/);
-    expect(screen.getByText('Owls')).toBeInTheDocument();
   });
 
   it('has no sound control, and chimes when it picks', () => {
     render(<FirstPlayerPicker random={rolls(0.1, 0)} />);
     expect(screen.queryByRole('button', { name: 'Sound' })).not.toBeInTheDocument();
-    press('Spin');
+    spinWheel();
     expect(sounds.unlockSound).toHaveBeenCalled();
   });
 });

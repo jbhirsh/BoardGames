@@ -8,19 +8,11 @@ import {
   pickIndex,
   potatoBeatMs,
   potatoMs,
-  spin,
-  spinEase,
-  spinMs,
   waysFor,
 } from '../utils/firstPlayer';
 import { clampTeam, clampTeams, nextTeam, turnOrder } from '../utils/turns';
 
 // The picker's choices (utils/firstPlayer.ts) and the timer's turn order (utils/turns.ts), with a random of our own.
-
-const seq = (...values: number[]) => {
-  let i = 0;
-  return () => values[i++ % values.length];
-};
 
 describe('picking who goes first', () => {
   it('maps a random number onto a player, the last one included', () => {
@@ -41,9 +33,18 @@ describe('picking who goes first', () => {
     expect(dealCards(6, () => 0.99)).toBe(5);
   });
 
-  it('keeps a potato between its shortest and longest time', () => {
-    expect(potatoMs(() => 0)).toBe(10000);
-    expect(potatoMs(() => 0.9999)).toBeLessThan(40000);
+  it.each([
+    [2, 8000, 16000],
+    [3, 9000, 20000],
+    [4, 10000, 24000],
+    [5, 10000, 28000],
+    [7, 10000, 36000],
+    [8, 10000, 40000],
+    [20, 10000, 40000],
+  ])('times a potato for %i players from %i to %i ms', (players, min, max) => {
+    expect(potatoMs(() => 0, players)).toBe(min);
+    expect(potatoMs(() => 0.5, players)).toBe((min + max) / 2);
+    expect(potatoMs(() => 0.99999999, players)).toBe(max - 1);
   });
 
   it('quickens the potato’s beat over its first 8 seconds, then holds it', () => {
@@ -71,31 +72,6 @@ describe('the ways to pick', () => {
   });
 });
 
-describe('the wheel', () => {
-  it('stops with the middle of the winning slice under the pointer at the top', () => {
-    const { index, degrees } = spin(4, seq(0.3, 0));
-    expect(index).toBe(1);
-    // Four 90-degree slices: slice 1's middle is 135 clockwise, so turn the rest.
-    expect(degrees % 360).toBe(360 - 135);
-    expect(degrees).toBeGreaterThanOrEqual(4 * 360);
-  });
-});
-
-describe('more exact picks', () => {
-  it('times a potato between its limits by the random number', () => {
-    expect(potatoMs(() => 0.5)).toBe(25000);
-    expect(potatoMs(() => 0.5, 1000, 3000)).toBe(2000);
-    expect(potatoMs(() => 0.9999, 1000, 3000)).toBe(2999);
-  });
-
-  it('turns the wheel 4 to 7 whole turns more than the slice it stops on', () => {
-    // Four slices: slice 1's middle needs 225 degrees past a whole number of turns.
-    expect(spin(4, seq(0.3, 0)).degrees).toBe(4 * 360 + 225);
-    expect(spin(4, seq(0.3, 0.3)).degrees).toBe(5 * 360 + 225);
-    expect(spin(4, seq(0.3, 0.99)).degrees).toBe(7 * 360 + 225);
-  });
-});
-
 describe('teams', () => {
   it('reads its team count and the turn order from the turns module', () => {
     expect(nextTeam(1, 3)).toBe(2);
@@ -105,21 +81,5 @@ describe('teams', () => {
     expect(clampTeams(9)).toBe(6);
     expect(clampTeam(5, 3)).toBe(3);
     expect(clampTeam(0, 3)).toBe(1);
-  });
-});
-
-describe('spinMs and spinEase', () => {
-  it('lasts 3.5 to 7 seconds, from the random', () => {
-    expect(spinMs(() => 0)).toBe(3500);
-    expect(spinMs(() => 0.5)).toBe(5250);
-    expect(spinMs(() => 0.9999)).toBe(6999);
-  });
-  it('runs from 0 to 1 and slows to a stop', () => {
-    expect(spinEase(0)).toBe(0);
-    expect(spinEase(1)).toBe(1);
-    expect(spinEase(0.5)).toBeCloseTo(31 / 32);
-    // The last tenth of the time covers far less of the turn than the first tenth.
-    expect(spinEase(1) - spinEase(0.9)).toBeLessThan(0.0001 + 1e-5);
-    expect(spinEase(0.1)).toBeGreaterThan(0.4);
   });
 });

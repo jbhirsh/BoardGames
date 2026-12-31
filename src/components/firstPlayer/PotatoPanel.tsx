@@ -7,17 +7,17 @@ import Confetti from './Confetti';
 import type { PanelProps } from './panelTypes';
 
 /**
- * Hot potato: a hidden 10–40 second time, the phone passed to a bass line. It quickens for 8
+ * Hot potato: a hidden time, longer for more players, the phone passed to a bass line. It quickens for 8
  * seconds then holds, hinting nothing. Buzz and ping end it; the holder goes first.
  */
-export default function PotatoPanel({ sound, random, timerHref, onPicked }: PanelProps) {
+export default function PotatoPanel({ players, sound, random, timerHref, onPicked }: PanelProps) {
   const [state, setState] = useState<'idle' | 'running' | 'ended'>('idle');
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   function go() {
     if (sound) unlockSound();
-    const total = potatoMs(random);
+    const total = potatoMs(random, players);
     const began = performance.now();
     setState('running');
     let n = 0;

@@ -22,36 +22,30 @@ export const clampPlayers = (n: number): number => Math.min(MAX_PLAYERS, Math.ma
 export const waysFor = (players: number, team = false): readonly Way[] =>
   players <= MAX_FINGERS && !team ? WAYS : WAYS.filter((w) => w !== 'fingers');
 
+/**
+ * The ways this screen offers, and the one it shows. Fingers needs a touch screen. A saved way that
+ * isn't offered is kept, and the wheel stands in.
+ */
+export function offeredWays(saved: Way, players: number, team: boolean, touch: boolean) {
+  const ways = waysFor(players, team).filter((w) => touch || w !== 'fingers');
+  return { ways, shownWay: ways.includes(saved) ? saved : ('wheel' satisfies Way) };
+}
+
 /** A whole number from 0 up to, not including, `n`. */
 const below = (n: number, random: Random): number => Math.min(n - 1, Math.floor(random() * n));
 
 /** Who goes first, as an index 0 to count - 1. */
 export const pickIndex = (count: number, random: Random): number => below(count, random);
 
-/** What the wheel does: the slice it stops on, and how far it turns to get there. */
-export interface Spin {
-  /** The winning slice, 0 to players - 1. */
-  index: number;
-  /** Degrees the wheel turns clockwise from rest, so that slice ends under the pointer at the top. */
-  degrees: number;
+/**
+ * How long a hot potato runs, in milliseconds, not announced. It is shorter for fewer players:
+ * 8 to 16 seconds for 2 and 9 to 20 for 3. From 4 it starts at 10. The longest grows to 40.
+ */
+export function potatoMs(random: Random, players: number): number {
+  const min = Math.min(10000, 6000 + 1000 * players);
+  const max = Math.min(40000, 8000 + 4000 * players);
+  return min + Math.floor(random() * (max - min));
 }
-
-/** A wheel spin: slice 0 at top, clockwise; 4–7 turns, ending mid-winning-slice at the pointer. */
-export function spin(players: number, random: Random): Spin {
-  const index = below(players, random);
-  const slice = 360 / players;
-  const turns = 4 + below(4, random);
-  return { index, degrees: turns * 360 + (360 - (index + 0.5) * slice) };
-}
-
-/** How long a wheel spin takes, in milliseconds: 3.5 to 7 seconds, so no two spins feel alike. */
-export const spinMs = (random: Random): number => 3500 + Math.floor(random() * 3500);
-
-/** The wheel's ease, from 0 to 1: quick off the line, then slowing for the last stretch (a quintic ease-out). */
-export const spinEase = (t: number): number => 1 - (1 - t) ** 5;
-
-/** How long a hot potato runs, in milliseconds: between `min` and `max`, not announced. */
-export const potatoMs = (random: Random, min = 10000, max = 40000): number => min + Math.floor(random() * (max - min));
 
 /** Hot potato's beat gap: 440ms quickening to 150 over 8 seconds, then steady, hinting nothing. */
 export const potatoBeatMs = (elapsed: number): number => 440 - 290 * Math.min(1, Math.max(0, elapsed) / 8000);

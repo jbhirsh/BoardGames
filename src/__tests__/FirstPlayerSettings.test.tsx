@@ -24,7 +24,7 @@ const GOOD = { way: 'cards', team: true, players: 7, teams: 3 };
 
 beforeEach(() => {
   localStorage.clear();
-  stubMatchMedia((q) => q.includes('reduced-motion'));
+  stubMatchMedia((q) => q.includes('reduced-motion') || q === '(pointer: coarse)');
 });
 afterEach(() => vi.unstubAllGlobals());
 

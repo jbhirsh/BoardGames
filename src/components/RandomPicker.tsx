@@ -1,7 +1,7 @@
 import { must, present } from '../../shared/must';
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { playFanfare, tapFanfare, unlockSound } from '../client/tableSound';
+import { playChosen, playFanfare, tapFanfare, unlockSound } from '../client/tableSound';
 import { useAuth } from '../context/useAuth';
 import { useFilterResults } from '../context/useFilter';
 import { useGames } from '../context/useGames';
@@ -9,6 +9,7 @@ import type { FilterState, Game } from '../data/types';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useLastPlays } from '../hooks/useLastPlays';
 import { useSavedState } from '../hooks/useSavedState';
+import { REDUCED_MOTION, useMediaQuery } from '../hooks/useMediaQuery';
 import { useScrollLock } from '../hooks/useScrollLock';
 import { dealtLine, spinLine, spinningLine, WAYS, whyLine, type Way } from '../utils/drawLines';
 import { filterGames } from '../utils/filterGames';
@@ -103,6 +104,7 @@ export default function RandomPicker({
 }) {
   const { state, filteredGames } = useFilterResults();
   const { collection, collectionStatus } = useGames();
+  const still = useMediaQuery(REDUCED_MOTION);
   const { admin } = useAuth();
   const [asking, setAsking] = useState(false);
   // A way tapped while the play log is still on its way.
@@ -182,11 +184,22 @@ export default function RandomPicker({
   }, [chosen, logIn]);
 
   const choose = (way: Way) => {
-    // In the tap, so a spin that starts by itself is heard. The cards make no sound.
-    if (sound && way !== 'cards') unlockSound();
+    // In the tap, so a spin or a deal that starts by itself is heard.
+    if (sound) unlockSound();
     if (chosen) return;
     if (logIn) begin(way);
     else setChosen(way);
+  };
+
+  const toggleSound = () => {
+    unlockSound();
+    setSound(!sound);
+  };
+
+  // Deal again and Spin again are taps too, so they wake the sound.
+  const dealAgain = (way: Way, filters: typeof state) => {
+    if (sound) unlockSound();
+    deal(way, filters);
   };
 
   const reveal = (dealt: Round, game: Game, from: CardPlace, fallen: CardPlace[]) => {
@@ -285,7 +298,7 @@ export default function RandomPicker({
                   flat={round.play.way !== 'cards'}
                   onDeal={() => {
                     toTop();
-                    deal(round.play.way, round.state);
+                    dealAgain(round.play.way, round.state);
                   }}
                 />
               ) : round.play.way === 'cards' ? (
@@ -295,15 +308,21 @@ export default function RandomPicker({
                   cards={{
                     round: round.id,
                     dealt: hand.length,
-                    onFlip: (at, places) =>
+                    onFlip: (at, places) => {
+                      if (sound) {
+                        unlockSound();
+                        playChosen(still);
+                      }
                       reveal(
                         round,
                         must(hand[at], 'card'),
                         must(places[at], 'card place'),
                         places.filter((_, i) => i !== at),
-                      ),
+                      );
+                    },
                   }}
-                  action={{ label: 'Deal again', onPress: () => deal('cards', round.state) }}
+                  sound={{ on: sound, onToggle: toggleSound }}
+                  action={{ label: 'Deal again', onPress: () => dealAgain('cards', round.state) }}
                 />
               ) : (
                 <Suspense key={round.id}>
@@ -312,10 +331,7 @@ export default function RandomPicker({
                     title={WAYS[round.play.way]}
                     line={spinningLine(round.play.way, round.state, round.from.length, round.games)}
                     sound={sound}
-                    onToggleSound={() => {
-                      unlockSound();
-                      setSound(!sound);
-                    }}
+                    onToggleSound={toggleSound}
                     draw={() => spinWinner(round, odds)}
                     onLand={(game, cover, instant) => landed(round, game, cover, instant)}
                   />

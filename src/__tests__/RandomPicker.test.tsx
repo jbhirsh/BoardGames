@@ -105,6 +105,8 @@ beforeEach(() => {
   vi.spyOn(tableSound, 'unlockSound').mockReturnValue(true);
   vi.spyOn(tableSound, 'tapFanfare').mockImplementation(() => undefined);
   vi.spyOn(tableSound, 'playFanfare').mockImplementation(() => undefined);
+  vi.spyOn(tableSound, 'playDeal').mockImplementation(() => undefined);
+  vi.spyOn(tableSound, 'playChosen').mockImplementation(() => undefined);
   vi.spyOn(Math, 'random').mockReturnValue(0);
 });
 afterEach(() => {
@@ -165,10 +167,31 @@ describe('the sheet', () => {
     tap();
     expect(tableSound.unlockSound).not.toHaveBeenCalled();
     way('Fortune cards');
-    expect(tableSound.unlockSound).not.toHaveBeenCalled();
+    expect(tableSound.unlockSound).toHaveBeenCalledTimes(1);
     close();
     open('Spotlight');
-    expect(tableSound.unlockSound).toHaveBeenCalledTimes(1);
+    expect(tableSound.unlockSound).toHaveBeenCalledTimes(2);
+  });
+
+  it('sounds each deal, and the card chosen', () => {
+    renderPicker();
+    open();
+    expect(tableSound.playDeal).toHaveBeenCalledExactlyOnceWith(5, false);
+    press('Deal again');
+    expect(tableSound.playDeal).toHaveBeenCalledTimes(2);
+    fireEvent.click(cards()[0]);
+    expect(tableSound.playChosen).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('keeps the cards quiet with the sound off, and switching it on deals nothing again', () => {
+    localStorage.setItem('gameroom:spin-sound', 'false');
+    renderPicker();
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Sound' }));
+    expect(tableSound.playDeal).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Sound' }));
+    fireEvent.click(cards()[0]);
+    expect(tableSound.playChosen).not.toHaveBeenCalled();
   });
 
   it('asks for no audio with the sound off', () => {
@@ -198,7 +221,7 @@ describe('the fortune cards', () => {
     expect(cards().map((c) => c.getAttribute('aria-label'))).toEqual([1, 2, 3, 4, 5].map((n) => `Flip card ${n} of 5`));
     expect(status()).toBe(`5 dealt from ${SHELF.length} games`);
     expect(within(dialog()).queryByRole('group', { name: 'Players' })).toBeNull();
-    expect(within(dialog()).queryByRole('button', { name: 'Sound' })).toBeNull();
+    expect(within(dialog()).getByRole('button', { name: 'Sound' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('button', { name: 'View rules' })).toBeNull();
     expect(liveRegion()).toBe('');
   });

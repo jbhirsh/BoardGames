@@ -252,6 +252,19 @@ describe('hot potato', () => {
     expect(sounds.playPotatoBeat).toHaveBeenCalledTimes(beats);
   });
 
+  it('ends sooner for two players than for four', () => {
+    render(<PotatoPanel players={2} teams={0} sound random={() => 0} />);
+    start();
+    act(() => {
+      vi.advanceTimersByTime(7_900);
+    });
+    expect(sounds.playPotatoEnd).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(sounds.playPotatoEnd).toHaveBeenCalledTimes(1);
+  });
+
   it('shows its disc as ready, beating, then ended: only the beating one pulses, only the others carry a halo', () => {
     potato();
     const disc = () => screen.getByText(/^(Start|The potato is baking…|Boom!)$/);
@@ -534,8 +547,8 @@ describe('the Who goes first page', () => {
     expect(screen.getByText('Pick who starts, for any game')).toBeInTheDocument();
     expect(wakeRequest).toHaveBeenCalledWith('screen');
     expect(container.querySelector('.rules-box-art')).toBeNull();
-    // 900px window less 46px bottom, from a page jsdom puts at 0.
-    expect(container.querySelector<HTMLElement>('.flex-col')!.style.minHeight).toBe('854px');
+    // 900px window less the page's 64px bottom padding, from a page jsdom puts at 0.
+    expect(container.querySelector<HTMLElement>('.flex-col')!.style.minHeight).toBe('836px');
   });
 
   it("fills the screen the same on a game's own page", () => {
@@ -546,7 +559,7 @@ describe('the Who goes first page', () => {
         </Routes>
       </MemoryRouter>,
     );
-    expect(container.querySelector<HTMLElement>('.flex-col.gap-4[style]')!.style.minHeight).toBe('854px');
+    expect(container.querySelector<HTMLElement>('.flex-col.gap-4[style]')!.style.minHeight).toBe('836px');
   });
 
   it("offers Team on a Card Deck game's page only for the games played in partnerships", () => {

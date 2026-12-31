@@ -184,6 +184,52 @@ describe('tableSound', () => {
     expect(refused.oscillators).toHaveLength(0);
   });
 
+  // Safari's audio session: taken only while a game's sound plays, then handed back.
+  it('asks to be heard over silent mode only for as long as a game sound lasts', async () => {
+    vi.useFakeTimers();
+    const session = { type: 'auto' };
+    vi.stubGlobal('navigator', { audioSession: session });
+    stubAudio();
+    const sound = await import('../client/tableSound');
+    sound.playClack();
+    sound.unlockSound();
+    sound.playEnd();
+    expect(session.type).toBe('auto');
+    sound.playClack();
+    expect(session.type).toBe('playback');
+    vi.advanceTimersByTime(3000);
+    sound.playFanfare();
+    vi.advanceTimersByTime(5000);
+    expect(session.type).toBe('playback');
+    vi.advanceTimersByTime(400);
+    expect(session.type).toBe('auto');
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ['dealt', false, 5, 5],
+    ['dealt with less motion', true, 5, 0],
+  ] as const)('sounds the fortune cards as they are %s', async (_how, still, cards, swishes) => {
+    const { noises, oscillators } = stubAudio();
+    const sound = await import('../client/tableSound');
+    sound.unlockSound();
+    sound.playDeal(cards, still);
+    expect(noises).toHaveLength(swishes);
+    expect(oscillators).toHaveLength(still ? 1 : cards);
+  });
+
+  it('sweeps, rings and plays the fanfare for a chosen card, with no sweep for less motion', async () => {
+    const { noises, oscillators } = stubAudio();
+    const sound = await import('../client/tableSound');
+    sound.unlockSound();
+    sound.playChosen(false);
+    expect(noises).toHaveLength(1);
+    expect(oscillators).toHaveLength(21);
+    expect(oscillators.slice(0, 3).map((o) => o.frequency.value)).toEqual([1047, 1319, 1568]);
+    sound.playChosen(true);
+    expect(noises).toHaveLength(1);
+  });
+
   it('is quiet and never throws where Web Audio is missing', async () => {
     vi.stubGlobal('AudioContext', undefined);
     const sound = await import('../client/tableSound');
