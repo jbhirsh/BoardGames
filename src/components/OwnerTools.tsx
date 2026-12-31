@@ -21,7 +21,7 @@ export default function OwnerTools({ panel: Panel }: { panel: ComponentType<Owne
       <button
         ref={button}
         type="button"
-        className={`relative inline-flex size-9 cursor-pointer items-center justify-center rounded-xl border text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${open ? 'border-blue/40 bg-blue/12' : 'border-border bg-bg2'} ${tapTargetClass}`}
+        className={`relative inline-flex size-8 cursor-pointer items-center justify-center rounded-xl border text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${open ? 'border-blue/40 bg-blue/12' : 'border-border bg-bg2'} ${tapTargetClass}`}
         aria-label={waiting > 0 ? `Open owner tools, ${waiting} waiting` : 'Open owner tools'}
         title="Owner tools"
         aria-expanded={open}

@@ -97,13 +97,13 @@ export function SearchResults({
     // Kept while empty (late live regions go unread), taking no room. It sticks level with the Ask AI pill, so its
     // arrows stop short of the pill's corner.
     <div
-      className={`pdf-search-results flex items-center justify-between gap-2 ${status ? 'sticky bottom-[env(safe-area-inset-bottom,0px)] z-2 min-h-10 border-t border-border bg-surface px-3 py-1 [body:has([data-ask-pill])_&]:pr-32 sm:[body:has([data-ask-pill])_&]:pr-36' : 'pdf-search-results--idle'}`}
+      className={`pdf-search-results flex items-center justify-between gap-2 ${status ? 'sticky bottom-[env(safe-area-inset-bottom,0px)] z-2 min-h-11 border-t border-border bg-surface px-3 py-1 [body:has([data-ask-pill])_&]:pr-32 sm:[body:has([data-ask-pill])_&]:pr-38' : 'pdf-search-results--idle'}`}
     >
       <p className="text-[14px] text-text2" role="status">
         {status}
       </p>
       {!searching && matches > 1 && (
-        <span className="flex flex-none gap-1">
+        <span className="flex flex-none gap-3">
           <button
             type="button"
             className={`${toolButtonClass} ${tapTargetClass} text-[22px]`}

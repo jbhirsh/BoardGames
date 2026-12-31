@@ -151,7 +151,7 @@ export function ChatMessages({
         // Four across where the panel is wide, then two rows of two, then one to a row.
         <div className="@container">
           <div
-            className="grid grid-cols-1 gap-3 @min-[35rem]:grid-cols-2 @min-[54rem]:flex"
+            className="grid grid-cols-1 gap-3 @min-[35rem]:grid-cols-2 @min-[54rem]:grid-cols-4"
             role="group"
             aria-label="Try asking"
           >

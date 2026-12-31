@@ -8,7 +8,7 @@ export default function ReturnButton({ onReturn }: { onReturn: () => void }) {
       type="button"
       aria-label="Back to where you were in the Rule Helper"
       onClick={onReturn}
-      className="fixed top-1/2 right-3 z-40 grid size-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-blue-tint/40 bg-surface text-blue shadow-(--shadow-md) hover:bg-bg3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+      className="fixed top-3/5 right-3 z-40 grid size-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-blue-tint/40 bg-surface text-blue shadow-(--shadow-md) hover:bg-bg3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
     >
       <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-5">
         <path
