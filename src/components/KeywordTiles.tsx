@@ -8,6 +8,11 @@ import { present } from '../../shared/must.ts';
 /** A tile's padding on both sides and the line at its left, which its longest word has to leave. */
 const PAD = 5;
 
+/** From this many tiles on a line, one may sit near the edge in small type. Approved for One Night Werewolf. */
+const TIGHT = 6;
+const TIGHT_OK =
+  'body-size: Jess 2026-12-31 kept the six tiles on one line, as mocked; gutter: Jess 2026-12-31 kept the six tiles on one line, as mocked';
+
 /** Each shape draws itself once (their pathLength is 1), one tile after another. */
 const drawClass =
   'motion-safe:[&_:is(path,circle,rect)]:animate-[ink_0.75s_ease-out_calc(0.24s+var(--i)*0.13s)_backwards] motion-safe:[&_:is(path,circle,rect)]:[stroke-dasharray:1.02]';
@@ -96,7 +101,9 @@ export default function KeywordTiles({
           style={{ width: `${100 / perLine}%`, '--i': i } as CSSProperties}
         >
           <KeywordIcon keyword={tile.icon} className={`size-5 shrink-0 stroke-[1.7] ${draw ? drawClass : ''}`} />
-          <span data-word="">{tile.name}</span>
+          <span data-word="" data-lint-ok={perLine >= TIGHT ? TIGHT_OK : undefined}>
+            {tile.name}
+          </span>
         </li>
       ))}
     </ul>
