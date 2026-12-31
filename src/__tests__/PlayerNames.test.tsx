@@ -1,3 +1,4 @@
+import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import PlayerNames from '../components/PlayerNames';
@@ -90,9 +91,20 @@ describe('PlayerNames, laid out', () => {
     expect(container.firstElementChild).toHaveClass('grid-cols-[repeat(auto-fill,minmax(max(7em,40%),1fr))]');
   });
 
-  it('sets them one to a row, stacked, for the play log’s sheet', () => {
-    const { container } = render(<PlayerNames stacked names={['', '']} placeholder={seat} onRename={vi.fn()} />);
-    expect(container.firstElementChild).toHaveClass('grid-cols-1');
-    expect(container.firstElementChild).not.toHaveClass('grid-cols-[repeat(auto-fill,minmax(max(7em,40%),1fr))]');
+  it('gives a name too long for half a row the whole row, and takes it back', () => {
+    // jsdom lays nothing out: a row of 362px, and 10px a letter.
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(362);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.textContent.length * 10;
+    });
+    stubMatchMedia(false);
+    const long = 'Bartholomew Featherstonehaugh';
+    const { rerender } = render(<PlayerNames names={['Sam', long]} placeholder={seat} onRename={vi.fn()} />);
+    const cell = (i: number) => screen.getAllByRole('textbox')[i].parentElement;
+    expect(cell(1)).toHaveClass('col-span-full');
+    expect(cell(0)).not.toHaveClass('col-span-full');
+    rerender(<PlayerNames names={['Sam', 'Bo']} placeholder={seat} onRename={vi.fn()} />);
+    expect(cell(1)).not.toHaveClass('col-span-full');
+    vi.restoreAllMocks();
   });
 });

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 import { nameInputClass } from './scorePadClasses';
 import RecentNames from './RecentNames';
+import { useLongNames } from '../hooks/useLongNames';
 import { useConfirm } from './ConfirmSheet';
 import { focusTarget } from '../client/focus';
 import { isTyped, namesToOffer } from '../utils/playerNames';
@@ -21,8 +22,6 @@ interface Props {
   onAdd?: () => void;
   /** The names this phone remembers (#626), offered under a box when it's tapped; absent where the seats aren't people. */
   remembered?: RememberedNames;
-  /** One box to a row, the sheet's whole width (the play log's Players sheet), not two. */
-  stacked?: boolean;
 }
 
 /**
@@ -37,8 +36,8 @@ export default function PlayerNames({
   onRemove,
   onAdd,
   remembered,
-  stacked = false,
 }: Props) {
+  const { grid, isLong } = useLongNames(names);
   const listId = useId();
   const [open, setOpen] = useState<number | null>(null);
   const { ask, dialog } = useConfirm();
@@ -87,8 +86,9 @@ export default function PlayerNames({
 
   return (
     <div
-      // Two a row, one if boxes would be under 7ch (large text).
-      className={`grid gap-3 ${stacked ? 'grid-cols-1' : 'grid-cols-[repeat(auto-fill,minmax(max(7em,40%),1fr))]'}`}
+      ref={grid}
+      // Two a row, one if boxes would be under 7ch (large text). A long name takes a row, and the next box fills the gap.
+      className="grid grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(max(7em,40%),1fr))] gap-3"
     >
       {names.map((name, i) => {
         const offer = open === i ? offered(i) : [];
@@ -98,7 +98,8 @@ export default function PlayerNames({
           <div
             key={i}
             ref={shown ? openWrap : undefined}
-            className={`group/seat relative ${shown ? 'z-20' : ''}`}
+            data-seat
+            className={`group/seat relative ${shown ? 'z-20' : ''} ${isLong(i) ? 'col-span-full' : ''}`}
             onBlur={(e) => close(e, i)}
           >
             <input
@@ -122,6 +123,14 @@ export default function PlayerNames({
                 setOpen(i);
               }}
             />
+            {/* The name's own width, to tell whether half a row holds it. */}
+            <span
+              data-name-width
+              aria-hidden="true"
+              className="invisible absolute top-0 left-0 text-[16px] whitespace-pre"
+            >
+              {name}
+            </span>
             {onRemove && (
               <button
                 type="button"

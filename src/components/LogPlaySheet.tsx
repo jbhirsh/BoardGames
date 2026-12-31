@@ -246,7 +246,6 @@ export default function LogPlaySheet({ game, play, onQueued, onClose }: Props) {
       {open === 'players' && (
         <PickerSheet title="Who played" onClose={() => setOpen(null)}>
           <PlayerNames
-            stacked
             names={seats.map((s) => s.name)}
             placeholder={seatName}
             remembered={remembered}
