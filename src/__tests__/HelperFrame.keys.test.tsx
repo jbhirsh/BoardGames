@@ -13,7 +13,7 @@ interface Props {
   pill?: boolean;
 }
 
-/** The frame with two openers, the bar's button and the Ask AI pill, and tabs of which one may be pressed. */
+/** The frame with two openers, the bar's button and the Ask AI pill. One tab may be pressed. */
 function Frame({ start = false, column = false, peek = true, onClose, pressed = true, pill = false }: Props) {
   const [open, setOpen] = useState(start);
   const close = () => {
