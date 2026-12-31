@@ -301,6 +301,23 @@ describe('the end', () => {
     expect(['Full rows', 'Full columns', 'Full colors'].map((row) => cells(row)[0])).toEqual(['2', '7', '10']);
   });
 
+  it('frames each round’s little wall, so its button shows where the spaces are faint', () => {
+    save(FULL, IDLE);
+    show();
+    const wall = sheet().querySelector('svg[aria-label="Ana’s wall after round 1"]');
+    expect(wall?.getAttribute('viewBox')).toBe('-2 -2 28 28');
+    const frame = wall?.firstElementChild;
+    expect(['x', 'y', 'width', 'height', 'rx', 'fill', 'class'].map((a) => frame?.getAttribute(a))).toEqual([
+      '-1.5',
+      '-1.5',
+      '27',
+      '27',
+      '3',
+      'none',
+      'stroke-text3',
+    ]);
+  });
+
   it('edits the same play when a round is fixed after it', () => {
     save(FULL, IDLE);
     const log = show();
