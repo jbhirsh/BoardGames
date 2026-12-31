@@ -53,6 +53,8 @@ test('rules assistant', async ({ page }) => {
       ].join('\n'),
     ),
   );
+  // Wide enough for the Rule Helper's column beside the rulebook.
+  await page.setViewportSize({ width: 1470, height: 956 });
   await saveTable(page, 'catan', 4);
   await page.goto('/rules/catan');
   await page.getByRole('button', { name: 'Ask AI' }).click();
