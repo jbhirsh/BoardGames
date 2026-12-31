@@ -9,6 +9,9 @@ const P = (name: string, score: number, won = false) => ({ name, score, won });
 const PLAYS = [
   { id: '00000000-0000-4000-8000-000000000001', gameId: '7-wonders', part: '', playedOn: DAY, createdAt: 2, houseRules: [], players: [P('Maya', 99, true), P('Jess', 97)] },
   { id: '00000000-0000-4000-8000-000000000002', gameId: 'azul', part: '', playedOn: DAY, createdAt: 1, houseRules: [], players: [P('Jess', 78, true), P('Sam', 64)] },
+  // An expansion's play and a campaign attempt, so no field the app asks for is empty in every answer.
+  { id: '00000000-0000-4000-8000-000000000003', gameId: 'one-night-werewolf', part: 'daybreak', playedOn: DAY, createdAt: 0, houseRules: [], players: [P('Jess', 3, true), P('Sam', 1)] },
+  { id: '00000000-0000-4000-8000-000000000004', gameId: 'hogwarts-battle', part: '', chapter: 'game-1', playedOn: DAY, createdAt: -1, houseRules: ['Stack duplicates'], players: [P('Jess', 0, true), P('Sam', 0, true)] },
 ];
 
 /** A fill-in whose search found a rulebook, waiting for her approval. */
