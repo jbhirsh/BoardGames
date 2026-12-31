@@ -560,7 +560,7 @@ describe('asking before an approved part is discarded', () => {
 });
 
 describe("the pictures of a game's pieces", () => {
-  it('stand beside their words in each part, to check with nothing to tap', async () => {
+  it('open from their underlined words in each part, as on the rules page', async () => {
     const image = 'data:image/webp;base64,UklGRAAAAABXRUJQ';
     stubGraphql({
       RulePictures: ({ names }) => ({
@@ -570,7 +570,9 @@ describe("the pictures of a game's pieces", () => {
     const line = { ...SETUP.lines[0], text: ['Place the robber.'] };
     const sheet = review([owner('setup', 'draft', { ...SETUP, lines: [line] })], [], 'catan');
     const setup = part(sheet, 'Setup');
-    await waitFor(() => expect(setup.querySelector('li img')).toHaveAttribute('src', image));
-    expect(within(setup).queryByRole('button', { name: /show its picture/ })).not.toBeInTheDocument();
+    const word = await within(setup).findByLabelText('robber, show its picture');
+    expect(setup.querySelector('li img')).toBeNull();
+    fireEvent.click(word);
+    expect(document.querySelector('img')).toHaveAttribute('src', image);
   });
 });

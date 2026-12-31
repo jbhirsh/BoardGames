@@ -128,7 +128,7 @@ describe('the popover panel', () => {
     expect(title.id).toBe(`${group.id}-title`);
     expect(title).toHaveClass('mb-2', 'text-[12px]', 'font-semibold', 'uppercase', 'text-text3');
     expect(within(group).getByText('the body')).toBeInTheDocument();
-    expect(group).toHaveClass('z-400', 'animate-pop-in', 'rounded-control', 'border', 'bg-surface', 'text-left');
+    expect(group).toHaveClass('z-1100', 'animate-pop-in', 'rounded-control', 'border', 'bg-surface', 'text-left');
     expect(button()).not.toHaveAttribute('aria-describedby');
   });
 
@@ -375,11 +375,22 @@ describe('a popover on words in a sentence', () => {
     expect(panel()).toBeNull();
   });
 
+  it('takes Escape for itself, so a sheet under it stays open', () => {
+    const { button, panel } = setup(undefined, true);
+    fireEvent.click(button());
+    const sheet = vi.fn();
+    window.addEventListener('keydown', sheet);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(panel()).toBeNull();
+    expect(sheet).not.toHaveBeenCalled();
+    window.removeEventListener('keydown', sheet);
+  });
+
   it('closes on a tap anywhere else, which reaches nothing under it', () => {
     const { button, panel, outer } = setup(undefined, true);
     fireEvent.click(button());
     const over = panel()!.previousElementSibling!;
-    expect(over).toHaveClass('fixed', 'inset-0', 'z-399');
+    expect(over).toHaveClass('fixed', 'inset-0', 'z-1099');
     // The press alone closes nothing: its click would then land on the page.
     fireEvent.pointerDown(over);
     expect(panel()).not.toBeNull();

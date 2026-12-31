@@ -97,7 +97,11 @@ export default function Popover({
       setHover(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
+      // The pop-up alone: a sheet under it listens on the window, and would close too.
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        close();
+      }
       // The dialog is last on the page, with nothing to move to. So a Tab goes on from the words.
       if (e.key === 'Tab' && inText) {
         present(btnRef.current).focus({ preventScroll: true });
@@ -191,14 +195,14 @@ export default function Popover({
               {inText && (
                 <div
                   role="presentation"
-                  className="fixed inset-0 z-399 cursor-default"
+                  className="fixed inset-0 z-1099 cursor-default"
                   onClick={() => setPinned(false)}
                 />
               )}
               <div
                 id={id}
                 ref={popRef}
-                className="z-400 animate-pop-in rounded-control border border-border bg-surface px-3 py-2.5 text-left font-normal whitespace-normal shadow-(--shadow-lg) outline-none"
+                className="z-1100 animate-pop-in rounded-control border border-border bg-surface px-3 py-2.5 text-left font-normal whitespace-normal shadow-(--shadow-lg) outline-none"
                 role={activate ? 'tooltip' : inText ? 'dialog' : 'group'}
                 aria-modal={inText || undefined}
                 tabIndex={inText ? -1 : undefined}

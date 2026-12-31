@@ -11,9 +11,9 @@ const answer = (missing?: string) => ({
     rulePictures: (names as string[]).filter((n) => n !== missing).map((name) => ({ name, image: ART, dark: DARK })),
   }),
 });
-const show = (slug: string, text: string, props: { part?: string; shown?: boolean } = {}) =>
+const show = (slug: string, text: string, props: { part?: string } = {}) =>
   render(
-    <RulePieces slug={slug} part={props.part} shown={props.shown}>
+    <RulePieces slug={slug} part={props.part}>
       <p>
         <LineText text={text} />
       </p>
@@ -101,17 +101,6 @@ describe("a game's pieces in its rules", () => {
     const pictures = [...panel.querySelectorAll('img')];
     expect(pictures).toHaveLength(5);
     expect(pictures.every((p) => Number(p.getAttribute('height')) < 45)).toBe(true);
-  });
-
-  it('stand in the words for the owner checking a card, with nothing to tap', async () => {
-    stubGraphql(answer());
-    const { container } = show('catan', 'Move the robber.', { shown: true });
-    await waitFor(() => expect(container.querySelector('img')).not.toBeNull());
-    expect(words()).toEqual([]);
-    expect(container).toHaveTextContent('Move the robber.');
-    const picture = container.querySelector('img')!;
-    expect(picture.closest('picture')!.nextSibling).toHaveTextContent('robber');
-    expect(Number(picture.getAttribute('height'))).toBeLessThan(25);
   });
 
   it("use a part's own words, or its game's where it has none", async () => {

@@ -291,7 +291,7 @@ export default function ReviewCardsSheet({
       >
         {error && <Notice tone="error">{error}</Notice>}
         {status && <Notice tone="info">{status}</Notice>}
-        <RulePieces slug={gameId} part={partSlug} shown>
+        <RulePieces slug={gameId} part={partSlug}>
           <div className="shrink-0 divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface">
             {PARTS.map((kind) => {
               const part = byKind.get(kind);
