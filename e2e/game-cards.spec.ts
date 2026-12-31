@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { present } from '../shared/must.ts';
 import {
   test,
   expect,
@@ -805,6 +806,12 @@ test('a line citing six places shows two chips and folds the other four, on Setu
   const how = page.getByLabel('How to play', { exact: true }).getByRole('listitem').first();
   await expect(how.getByRole('link')).toHaveCount(2);
   await expect(how.getByRole('button', { name: '+4' })).toBeVisible();
+  // Opened, the chips stack rather than run beside the line, which would squeeze it to a word a row.
+  const words = how.getByText('Guard a village.');
+  const { width } = present(await words.boundingBox());
+  await how.getByRole('button', { name: '+4' }).click();
+  await expect(how.getByRole('link')).toHaveCount(6);
+  expect(present(await words.boundingBox()).width).toBeGreaterThanOrEqual(width);
   await openGameEnd(page);
   const rule = page.getByRole('region', { name: 'Scoring rules' }).getByRole('listitem').first();
   await expect(rule.getByRole('link')).toHaveCount(2);

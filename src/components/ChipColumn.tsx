@@ -5,8 +5,9 @@ import { tapTargetClass } from './sharedClasses';
 const SHOWN = 2;
 
 /**
- * A line's page chips: two, then "+N" and "Fewer", keeping height bounded on
- * all cards. A `row` of them sits under a line with columns.
+ * A line's page chips: two, then "+N" and "Fewer". Beside a line, wide screens
+ * use a row. Opened, they stack, so the line keeps its width. A `row` sits under
+ * a line with columns.
  */
 export default function ChipColumn({ children, row }: { children: ReactNode; row?: boolean }) {
   const chips = Children.toArray(children);
@@ -16,7 +17,9 @@ export default function ChipColumn({ children, row }: { children: ReactNode; row
   return (
     <div
       className={
-        row ? 'flex w-full flex-wrap items-center justify-end' : 'flex shrink-0 flex-col sm:flex-row sm:items-center'
+        row
+          ? 'flex w-full flex-wrap items-center justify-end'
+          : `flex shrink-0 flex-col ${open ? '' : 'sm:flex-row sm:items-center'}`
       }
     >
       {shown}
