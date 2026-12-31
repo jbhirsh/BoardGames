@@ -538,6 +538,22 @@ test("Azul's wall leaves the sheet above it on a phone, and closes on a tap on e
   await expect(page.getByRole('img', { name: 'Cy’s wall after round 4' })).toBeVisible();
 });
 
+test("Azul's small wall grows large when tapped on a phone, and goes back", async ({ page }) => {
+  await saveAzul(page, 4);
+  await page.goto('/score/azul');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const small = page.getByRole('button', { name: 'Enlarge Ana’s wall after round 4' });
+  await takesTaps44([small]);
+  await small.tap();
+  const zoom = page.getByRole('dialog', { name: 'Ana, round 4' });
+  await expect(zoom.getByRole('img', { name: 'Ana, round 4: the wall' })).toBeVisible();
+  await zoom.getByRole('button', { name: 'Close' }).tap();
+  await expect(zoom).toHaveCount(0);
+  // The round's name still opens how it scores.
+  await page.getByRole('button', { name: 'Round 4, how it scores' }).tap();
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
+
 /** Pick for us from the bar, the way tapped. The clock is the test's, so no spin is waited for. */
 async function pickBy(page: Page, way: 'Spotlight' | 'Slot machine') {
   await page.emulateMedia({ reducedMotion: 'no-preference' });

@@ -23,6 +23,7 @@ import ScoreTable, { type Seat, type Square } from './ScoreTable';
 import ScoringRules from './ScoringRules';
 import SmallWall from './SmallWall';
 import WallKeys from './WallKeys';
+import WallZoom from './WallZoom';
 import WinBanner from './WinBanner';
 import { tieNoteClass, wideNextClass } from './scorePadClasses';
 import { must } from '../../shared/must.ts';
@@ -69,6 +70,9 @@ export default function AzulPad({ ruleLines }: { ruleLines: (players: number) =>
   const [open, setOpen] = useState<Square | null>(null);
   // The highlighted player, whose walls are the rounds' pictures. It stays once their wall closes.
   const [picked, setPicked] = useState<number | null>(null);
+
+  // The round's wall being looked at closely, and the small picture it grew from.
+  const [zoomed, setZoomed] = useState<{ round: number; from: Element } | null>(null);
 
   const rounds = game.players.map((p) => readRounds(p.values));
   const scores = rounds.map(scoreRounds);
@@ -152,6 +156,22 @@ export default function AzulPad({ ruleLines }: { ruleLines: (players: number) =>
       ];
     }),
   );
+  const zooms = Object.fromEntries(
+    fields.flatMap(({ id, label }, r) =>
+      must(scores[lit])[r]
+        ? [
+            [
+              id,
+              {
+                label: `Enlarge ${names[lit]}’s wall after ${label.toLowerCase()}`,
+                open: (from: Element) => setZoomed({ round: r, from }),
+              },
+            ],
+          ]
+        : [],
+    ),
+  );
+  const closer = zoomed && must(scores[lit])[zoomed.round];
   const notes = ended
     ? tieNotes(
         names,
@@ -216,6 +236,7 @@ export default function AzulPad({ ruleLines }: { ruleLines: (players: number) =>
         }
         panel={{ keys: open && wall(open), ref: wallKeys }}
         pictures={pictures}
+        zooms={zooms}
         picked={lit}
         onPick={(seat) => {
           setPicked(seat);
@@ -237,6 +258,14 @@ export default function AzulPad({ ruleLines }: { ruleLines: (players: number) =>
         </button>
       )}
       <ScoringRules {...rules} />
+      {closer && (
+        <WallZoom
+          wall={closer.after}
+          title={`${names[lit]}, round ${zoomed.round + 1}`}
+          from={zoomed.from}
+          onClose={() => setZoomed(null)}
+        />
+      )}
     </>
   );
 }

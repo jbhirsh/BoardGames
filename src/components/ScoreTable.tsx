@@ -15,7 +15,7 @@ import { num, showScore } from '../utils/scoreInput';
 import RowRulesSheet from './RowRulesSheet';
 import ScoreKeys from './ScoreKeys';
 import { must, present } from '../../shared/must.ts';
-import { SheetBody, SheetHead, SheetPlaces, type Seat, type Square } from './ScoreSheetParts';
+import { SheetBody, SheetHead, SheetPlaces, type Seat, type Square, type Zooms } from './ScoreSheetParts';
 
 export type { Seat, Square };
 
@@ -87,6 +87,7 @@ export default function ScoreTable({
   inline = false,
   panel,
   pictures,
+  zooms,
   picked,
   onPick,
 }: {
@@ -111,6 +112,8 @@ export default function ScoreTable({
   panel?: { keys: ReactNode; ref: RefObject<HTMLDivElement | null> };
   /** Pictures that change with the game, by row id, in place of a row's icon. */
   pictures?: Readonly<Record<string, ReactNode>>;
+  /** The rows whose picture opens a closer look. */
+  zooms?: Zooms;
   /** The column highlighted while no square is open. The winners' when absent. */
   picked?: number;
   /** Makes each player's name a button that highlights their column. */
@@ -278,6 +281,7 @@ export default function ScoreTable({
             worth={worth}
             onAbout={setAbout}
             pictures={pictures}
+            zooms={zooms}
             at={at}
             isLit={isLit}
             cell={cell}

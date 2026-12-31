@@ -9,9 +9,9 @@
 import { startTransition, type ViewTransitionInstance } from 'react';
 import { canGlide } from './glide';
 
-const OPEN_MS = 380;
-const SHUT_MS = 340;
-const EASE = 'cubic-bezier(0.3, 0.7, 0.35, 1)';
+export const OPEN_MS = 380;
+export const SHUT_MS = 340;
+export const EASE = 'cubic-bezier(0.3, 0.7, 0.35, 1)';
 /** The share of the way back in which the pop-up is cut to its row's size, and has faded. */
 const CUT = 0.42;
 /** From here up the pop-up is a dialog, not a bottom sheet. */

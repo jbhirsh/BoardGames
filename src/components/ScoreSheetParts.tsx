@@ -7,7 +7,7 @@ import { num, showScore } from '../utils/scoreInput';
 import PadIcon, { TrainCars } from './PadIcon';
 import { ScoreIcon } from './ScoreIcons';
 import { TEAM_TEXT } from './timerClasses';
-import { must } from '../../shared/must.ts';
+import { must, present } from '../../shared/must.ts';
 
 /** A column of the sheet: a player, or the whole table. */
 export interface Seat {
@@ -38,11 +38,14 @@ function RowName({
   opens,
   picture,
   wide,
+  bare = false,
 }: {
   field: PadField;
   opens: boolean;
   picture?: ReactNode;
   wide: boolean;
+  /** Its picture is a button of its own, drawn beside it. */
+  bare?: boolean;
 }) {
   const name = (
     <span
@@ -60,12 +63,42 @@ function RowName({
     );
   return (
     <span className={`flex min-w-0 items-center ${wide ? 'gap-1.5' : 'gap-1'}`}>
-      {(picture || field.icon) && (
-        <span className="grid size-7 flex-none place-items-center">
+      {!bare && (picture || field.icon) && (
+        <span className={`grid size-7 flex-none place-items-center ${wide ? 'mr-2.5' : ''}`}>
           {picture ?? (field.icon && <PadIcon icon={field.icon} />)}
         </span>
       )}
       {name}
+    </span>
+  );
+}
+
+/** The rows whose picture is a button, by row id: what it is called, and opening it from the picture. */
+export type Zooms = Readonly<Record<string, { label: string; open: (picture: Element) => void }>>;
+
+/** A row's name, after its picture where that's a button of its own (44px, the picture at its left). */
+function RowHead({
+  zoom,
+  picture,
+  children,
+}: {
+  zoom: Zooms[string] | undefined;
+  picture: ReactNode;
+  children: ReactNode;
+}) {
+  if (!zoom) return children;
+  return (
+    <span className="flex items-center">
+      <button
+        type="button"
+        aria-label={zoom.label}
+        aria-haspopup="dialog"
+        onClick={(e) => zoom.open(present(e.currentTarget.firstElementChild))}
+        className={`flex size-11 flex-none cursor-pointer items-center rounded-control ${ringClass}`}
+      >
+        <span className="grid size-7 place-items-center">{picture}</span>
+      </button>
+      {children}
     </span>
   );
 }
@@ -145,6 +178,7 @@ export function SheetBody({
   worth,
   onAbout,
   pictures,
+  zooms,
   at,
   isLit,
   cell,
@@ -158,6 +192,7 @@ export function SheetBody({
   worth: (f: PadField) => string;
   onAbout: (f: PadField) => void;
   pictures: Readonly<Record<string, ReactNode>> | undefined;
+  zooms: Zooms | undefined;
   at: Square | null;
   isLit: (s: Seat, i: number) => boolean;
   cell: RefObject<HTMLButtonElement | null>;
@@ -170,19 +205,33 @@ export function SheetBody({
       {fields.map((f, r) => (
         <tr key={f.id}>
           <th scope="row" className={`${pinnedClass} z-1 h-11 p-0 text-left font-normal`} aria-label={f.label}>
-            {must(own.get(f.id)).length > 0 || worth(f) ? (
-              <button
-                type="button"
-                aria-label={`${f.short ?? f.label}, how it scores`}
-                aria-haspopup="dialog"
-                onClick={() => onAbout(f)}
-                className={`flex min-h-11 w-full cursor-pointer items-center rounded-control py-1 text-left ${ringClass}`}
-              >
-                <RowName field={f} picture={pictures?.[f.id]} wide={pictures !== undefined} opens />
-              </button>
-            ) : (
-              <RowName field={f} picture={pictures?.[f.id]} wide={pictures !== undefined} opens={false} />
-            )}
+            <RowHead zoom={zooms?.[f.id]} picture={pictures?.[f.id]}>
+              {must(own.get(f.id)).length > 0 || worth(f) ? (
+                <button
+                  type="button"
+                  aria-label={`${f.short ?? f.label}, how it scores`}
+                  aria-haspopup="dialog"
+                  onClick={() => onAbout(f)}
+                  className={`flex min-h-11 w-full min-w-0 cursor-pointer items-center rounded-control py-1 text-left ${ringClass}`}
+                >
+                  <RowName
+                    field={f}
+                    picture={pictures?.[f.id]}
+                    wide={pictures !== undefined}
+                    bare={zooms?.[f.id] !== undefined}
+                    opens
+                  />
+                </button>
+              ) : (
+                <RowName
+                  field={f}
+                  picture={pictures?.[f.id]}
+                  wide={pictures !== undefined}
+                  bare={zooms?.[f.id] !== undefined}
+                  opens={false}
+                />
+              )}
+            </RowHead>
           </th>
           {seats.map((s, i) => (
             <SheetCell
