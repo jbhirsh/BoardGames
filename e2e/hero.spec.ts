@@ -391,6 +391,16 @@ test.describe('with a game open', () => {
     await expect.poll(() => widest(page, 'game-pandemic')).toBe(48);
   });
 
+  test('a link in the pop-up leaves the turned row for its page', async ({ page }) => {
+    await page.goto('/');
+    await open(page, 'Pandemic');
+    await arrives(page, 'game-pandemic');
+    await page.getByRole('dialog').getByRole('link', { name: 'Play' }).click();
+    await expect(page).toHaveURL(/pandemic/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Pandemic' })).toBeVisible();
+    await expect(page.getByText('Something went wrong')).toHaveCount(0);
+  });
+
   test('a sheet opened over the pop-up is drawn above the turned row', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('gameroom:owner', '1'));
     await stubOperation(page, 'Session', () => ({ session: { admin: true } }));

@@ -54,7 +54,9 @@ export function rowTurner(reel: HTMLDivElement, trackRef: RefObject<HTMLDivEleme
 
   // The row as it is now. jsdom has no animations, and a still row none to wind.
   const read = () => {
-    const track = present(trackRef.current);
+    const track = trackRef.current;
+    // Gone when the page is left with a pop-up open: the row goes before the turning stops.
+    if (!track) return null;
     const anim = (track as Partial<Element>).getAnimations?.()[0];
     const items = [...track.querySelectorAll('li')];
     const first = items[0];
