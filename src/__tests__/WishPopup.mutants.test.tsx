@@ -72,6 +72,22 @@ describe('WishPopup, exactly', () => {
   });
 });
 
+describe('WishPopup, an expansion', () => {
+  const tiles = () => screen.queryAllByRole('listitem').map((li) => li.textContent);
+  const exp = { ...base, expands: 'Catan' };
+
+  it('says so as its first tile', () => {
+    renderPopup({ item: exp });
+    expect(tiles()[0]).toBe('Expansion');
+  });
+
+  it('leaves it to the title’s tag in a family', () => {
+    renderPopup({ item: exp, family: { pages: [exp, riverfolk], counts: {}, myVotes: new Set<string>() } });
+    expect(screen.getByText('expansion')).toBeInTheDocument();
+    expect(tiles()).not.toContain('Expansion');
+  });
+});
+
 describe('WishPopup, the owner’s pencil', () => {
   it('opens the edit sheet for the very game the pop-up shows', async () => {
     render(

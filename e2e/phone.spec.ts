@@ -240,20 +240,28 @@ test('the heading keeps one line from 360px, and the bar its one-line labels at 
   }
 });
 
-test('a game’s keywords all show where they fit, each on one line, and the rest fold into +N', async ({ page }) => {
+test('a game’s keywords all show in equal tiles, on two even lines where a word would not fit', async ({ page }) => {
+  const tiles = page.getByRole('list', { name: 'Keywords' }).getByRole('listitem');
+  // Each tile's box, and whether any of its words is wider than it.
+  const boxes = () =>
+    tiles.evaluateAll((all) =>
+      all.map((li) => {
+        const box = li.getBoundingClientRect();
+        return { y: Math.round(box.y), width: Math.round(box.width), spills: li.scrollWidth > li.clientWidth };
+      }),
+    );
+  const lines = async () => new Set((await boxes()).map((b) => b.y)).size;
   await page.goto('/rules/codenames');
-  const more = page.getByRole('button', { name: /^\d+ more: / });
-  await expect(page.getByText('Deduction', { exact: true })).toBeInViewport();
-  await expect(more).toHaveCount(0);
+  await expect(tiles.filter({ hasText: 'Deduction' })).toBeInViewport();
+  await expect.poll(lines).toBe(1);
   await page.goto('/rules/one-night-werewolf');
-  await expect(more).toHaveAccessibleName('2 more: Deduction, Hidden Roles');
-  // Hidden Roles takes more than an equal third here, rather than wrapping.
+  await expect(tiles).toHaveCount(6);
+  await expect.poll(lines).toBeLessThanOrEqual(2);
   await page.setViewportSize({ width: 360, height: 780 });
-  await page.goto('/rules/suspicion');
-  const height = async (keyword: string) => (await page.getByText(keyword, { exact: true }).boundingBox())!.height;
-  await expect(page.getByText('Hidden Roles', { exact: true })).toBeInViewport();
-  await expect(more).toHaveCount(0);
-  expect(await height('Hidden Roles')).toBe(await height('Family'));
+  await expect.poll(lines).toBe(2);
+  const all = await boxes();
+  expect(new Set(all.map((b) => b.width)).size).toBe(1);
+  expect(all.filter((b) => b.spills)).toEqual([]);
 });
 
 test('the bar steps aside while the keyboard is up for the search', async ({ page }) => {

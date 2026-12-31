@@ -287,9 +287,7 @@ describe('KeywordRow fitting', () => {
     row({ spread: true });
     expect(document.querySelector('[data-kw]')?.className).toContain('sm:flex-1');
     cleanup();
-    row({ spread: true, plain: true, tiny: true });
-    expect(document.querySelector('[data-kw]')?.className).not.toContain('sm:flex-1');
-    expect(document.querySelector('[data-kw]')?.className).toContain('flex-1');
+    row({ tiny: true });
     expect(document.querySelector('.h-6')).not.toBeNull();
   });
 });
@@ -306,14 +304,6 @@ describe('KeywordRow pills', () => {
     expect(folded).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(folded);
     expect(document.querySelector('[data-bubble] [aria-pressed="true"]')).not.toBeNull();
-  });
-
-  it('are plain labels where the filter is not theirs to change', () => {
-    stub({ client: 112 });
-    row({ plain: true }, '/?k=cooperative');
-    expect(document.querySelectorAll('[data-kw] [role="button"]')).toHaveLength(0);
-    expect(document.querySelectorAll('[data-bubble] [role="button"]')).toHaveLength(0);
-    expect(document.querySelector('.lit')).toBeNull();
   });
 
   it('stagger as the bubble opens', () => {

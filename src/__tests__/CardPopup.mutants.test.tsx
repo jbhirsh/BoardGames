@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, afterEach, type Mock } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import CardPopup from '../components/CardPopup';
+import { FilterProvider } from '../context/FilterContext';
 import { releaseScrollLock } from '../hooks/useScrollLock';
 
 vi.mock('../hooks/useScrollLock', async (orig) => ({
@@ -54,6 +56,12 @@ afterEach(() => {
   vi.mocked(releaseScrollLock).mockClear();
 });
 
+const inApp = ({ children }: { children: React.ReactNode }) => (
+  <MemoryRouter>
+    <FilterProvider>{children}</FilterProvider>
+  </MemoryRouter>
+);
+
 const popup = (props: Partial<React.ComponentProps<typeof CardPopup>> = {}) =>
   render(
     <CardPopup
@@ -66,6 +74,7 @@ const popup = (props: Partial<React.ComponentProps<typeof CardPopup>> = {}) =>
       onClose={() => {}}
       {...props}
     />,
+    { wrapper: inApp },
   );
 const bar = () => document.querySelector<HTMLElement>('.pointer-events-none.absolute.top-5')!;
 const thumb = () => bar().firstElementChild as HTMLElement;
@@ -173,7 +182,7 @@ describe('CardPopup content', () => {
 
 describe('CardPopup, turning its page', () => {
   const body = () => document.querySelector<HTMLElement>('p.text-text2')!.parentElement!;
-  const hero = () => document.querySelector<HTMLElement>('.rules-title-row, [class*="[--corner-art:88px]"]')!;
+  const hero = () => document.querySelector<HTMLElement>('[class*="[--corner-art:88px]"]')!.parentElement!;
 
   it('slides the text in from the side the page turned from, and not at all on opening', () => {
     popup({ turn: 1 });
@@ -216,5 +225,39 @@ describe('CardPopup, its title', () => {
   it('keeps room for the corner button on its first line only', () => {
     popup({});
     expect(title().querySelector<HTMLElement>('span[aria-hidden]')!).toHaveClass('float-right', 'w-9');
+  });
+});
+
+describe('CardPopup, its keyword tiles', () => {
+  const svgClass = () => document.querySelector('[aria-label="Keywords"] svg')?.getAttribute('class');
+
+  it('draws the icons as it opens, and not on a page turned to, back again included', () => {
+    const at = (name: string) => (
+      <CardPopup
+        id="p"
+        anchor="game-azul"
+        name={name}
+        players="2–4"
+        short="Tiles."
+        kw={['cooperative']}
+        onClose={() => {}}
+      />
+    );
+    const { rerender } = render(at('Azul'), { wrapper: inApp });
+    expect(svgClass()).toContain('animate-[ink');
+    rerender(at('Azul: Summer Pavilion'));
+    expect(svgClass()).not.toContain('animate-[ink');
+    rerender(at('Azul'));
+    expect(svgClass()).not.toContain('animate-[ink');
+  });
+
+  it('keeps its usual padding where there are none', () => {
+    popup({ kw: [] });
+    expect(screen.queryByRole('list', { name: 'Keywords' })).toBeNull();
+    expect(document.querySelector('.pb-2')).toBeNull();
+    cleanup();
+    popup({ kw: [], expansion: true });
+    expect(screen.getByRole('list', { name: 'Keywords' })).toHaveTextContent('Expansion');
+    expect(document.querySelector('.pb-2')).not.toBeNull();
   });
 });

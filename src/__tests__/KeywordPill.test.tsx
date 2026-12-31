@@ -4,16 +4,8 @@ import KeywordPill from '../components/KeywordPill';
 
 describe('KeywordPill', () => {
   it('renders the keyword label', () => {
-    render(<KeywordPill keyword="strategy" />);
+    render(<KeywordPill keyword="strategy" onClick={() => undefined} />);
     expect(screen.getByText('Strategy')).toBeInTheDocument();
-  });
-
-  it('renders as non-interactive when no onClick provided', () => {
-    render(<KeywordPill keyword="strategy" />);
-    const pill = screen.getByText('Strategy');
-    expect(pill).not.toHaveAttribute('role');
-    expect(pill).not.toHaveAttribute('tabindex');
-    expect(pill).not.toHaveAttribute('aria-pressed');
   });
 
   it('renders as interactive with aria-pressed=false when inactive', () => {
@@ -84,26 +76,12 @@ describe('KeywordPill', () => {
     expect(fireEvent.keyDown(pill, { key: 'Tab' })).toBe(true);
   });
 
-  it('ignores a click and keys when it has no onClick, leaving them to the row around it', () => {
-    const outerClick = vi.fn();
-    const outerKey = vi.fn();
-    render(
-      <div role="presentation" onClick={outerClick} onKeyDown={outerKey}>
-        <KeywordPill keyword="party" />
-      </div>,
-    );
-    fireEvent.click(screen.getByText('Party'));
-    expect(fireEvent.keyDown(screen.getByText('Party'), { key: 'Enter' })).toBe(true);
-    expect(outerClick).toHaveBeenCalledTimes(1);
-    expect(outerKey).toHaveBeenCalledTimes(1);
-  });
-
   it('carries its keyword icon, 12px, and 14px in a stacked tile', () => {
-    const { rerender } = render(<KeywordPill keyword="party" />);
+    const { rerender } = render(<KeywordPill keyword="party" onClick={() => undefined} />);
     const icon = () => screen.getByText('Party').querySelector('svg')!;
     expect(icon()).toHaveClass('size-3', 'shrink-0');
     expect(icon()).not.toHaveClass('size-3.5');
-    rerender(<KeywordPill keyword="party" stacked />);
+    rerender(<KeywordPill keyword="party" stacked onClick={() => undefined} />);
     expect(icon()).toHaveClass('size-3.5', 'shrink-0');
     expect(icon()).not.toHaveClass('size-3');
   });
@@ -132,16 +110,9 @@ describe('KeywordPill', () => {
   });
 });
 
-it('leaves a pill with no click looking like a label: no pointer, no hover, no tap area', () => {
-  render(<KeywordPill keyword="party" />);
-  const pill = screen.getByText('Party');
-  expect(pill).not.toHaveClass('cursor-pointer', 'can-hover:hover:bg-blue-bg', 'after:absolute');
-  expect(pill).not.toHaveAttribute('role');
-});
-
 it('is the regular pill unless tiny is asked for', () => {
-  const { rerender } = render(<KeywordPill keyword="strategy" />);
+  const { rerender } = render(<KeywordPill keyword="strategy" onClick={() => undefined} />);
   expect(screen.getByText('Strategy')).not.toHaveClass('h-6');
-  rerender(<KeywordPill keyword="strategy" tiny />);
+  rerender(<KeywordPill keyword="strategy" tiny onClick={() => undefined} />);
   expect(screen.getByText('Strategy')).toHaveClass('h-6');
 });

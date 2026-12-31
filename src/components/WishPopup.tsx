@@ -7,7 +7,6 @@ import CardEditButton from './CardEditButton';
 import { fromWishlist } from '../utils/editTarget';
 import DifficultyMeta from './DifficultyMeta';
 import { wishAnchor } from '../utils/heroCovers';
-import { ExpansionPill } from './KeywordPill';
 import { useOwnedGames } from '../context/useGames';
 import KindTag from './KindTag';
 import { needsBase, withNeeds } from '../utils/wishNeeds';
@@ -63,7 +62,8 @@ export default function WishPopup({
       difficulty={<DifficultyMeta item={item} bars labelled />}
       extra={<>{item.suggestedBy && <p className={creditClass}>Suggested by {item.suggestedBy}</p>}</>}
       kw={item.kw}
-      lead={needsBase(item) ? <ExpansionPill /> : undefined}
+      // Not said twice: a family's title has the Expansion tag already.
+      expansion={!family && Boolean(needsBase(item))}
       short={withNeeds(item.desc, needsBase(item), owned)}
       detail={item.detail}
       awards={item.awards}

@@ -24,7 +24,9 @@ function Svg({ markup, className }: Props & { markup: string }) {
 
 /** A keyword's own icon. */
 export function KeywordIcon({ keyword, className }: Props & { keyword: KeywordId }) {
-  return <Svg markup={KEYWORD_ICON_PATHS[keyword]} className={className} />;
+  // Each shape counts as 1 long, so a header's tiles can draw it stroke by stroke (KeywordTiles).
+  const markup = KEYWORD_ICON_PATHS[keyword].replace(/<(path|circle|rect) /g, '<$1 pathLength="1" ');
+  return <Svg markup={markup} className={className} />;
 }
 
 /** The icon of a time option: an infinity for any length, a pie for a budget. */
