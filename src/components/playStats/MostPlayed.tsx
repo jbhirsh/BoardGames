@@ -64,7 +64,7 @@ function Tower({
           {plays.length} <span className="sr-only">{plays.length === 1 ? 'play' : 'plays'} of</span>
         </span>{' '}
         <span
-          className={`mt-0.5 block text-[14px] leading-tight wrap-anywhere max-xs:tracking-[-0.3px] ${on ? 'font-bold' : ''}`}
+          className={`mt-0.5 block text-[14px] leading-tight tracking-[-0.5px] wrap-anywhere sm:tracking-[0px] ${on ? 'font-bold' : ''}`}
         >
           {game.name}
         </span>
@@ -107,7 +107,7 @@ export default function MostPlayed({ games, today }: { games: readonly PlayedGam
               </span>
             </p>
           </div>
-          <div className="mt-4.5 grid auto-cols-fr grid-flow-col grid-rows-[1fr_auto] max-xs:-mx-2">
+          <div className="-mx-3 mt-4.5 grid auto-cols-fr grid-flow-col grid-rows-[1fr_auto] sm:mx-0">
             {games.slice(0, TILTS.length).map((g, i) => (
               <Tower
                 key={g.key}
