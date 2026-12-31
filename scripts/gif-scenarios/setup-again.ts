@@ -2,7 +2,7 @@
 //
 //   npm run pr-gif -- scripts/gif-scenarios/setup-again.ts
 //
-// The steps are ticked before recording. main lacks the button, so "before" is left out.
+// The steps are ticked before recording.
 import type { Scenario } from '../gif-types.ts';
 
 export default {
@@ -13,9 +13,15 @@ export default {
   ready: async (page) => {
     const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
     // A phone's dock has no button: its tabs open it.
+    await page
+      .getByRole('button', { name: /Rule Helper/ })
+      .first()
+      .waitFor();
     if (await toggle.isVisible()) await toggle.click();
     await page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'Setup', exact: true }).click();
     const card = page.getByRole('region', { name: 'Setup for Catan' });
+    // `all` doesn't wait, so the steps have to be drawn first.
+    await card.getByRole('checkbox').first().waitFor();
     for (const box of await card.getByRole('checkbox').all()) await box.click();
     await card.getByRole('button', { name: 'Set up again' }).scrollIntoViewIfNeeded();
   },

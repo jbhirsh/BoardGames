@@ -1,10 +1,25 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { REDUCED_MOTION } from './useMediaQuery';
 
 const GLIDE = 'cubic-bezier(.22,1,.36,1)';
 
-/** The button a column grows out of: the rulebook bar's, or the floating Ask AI pill. */
-const openerOf = () => document.querySelector<HTMLElement>('[data-helper-opener]');
+/** The buttons a column grows out of: the rulebook bar's, and the floating Ask AI pill. */
+const OPENER = '[data-helper-opener]';
+
+/** The opener that was pressed, and where it sat. */
+interface Pressed {
+  el: Element;
+  rect: DOMRect;
+}
+
+/** Where the column grows from, or shrinks to: the button that was pressed to open it. */
+function openerRect(pressed: Pressed | null, open: boolean): DOMRect | undefined {
+  if (!pressed) return document.querySelector(OPENER)?.getBoundingClientRect();
+  // The pill goes as the column opens, so it is measured as pressed, and found again on the way back.
+  if (open) return pressed.rect;
+  const again = pressed.el.hasAttribute('data-ask-pill') ? '[data-ask-pill]' : OPENER;
+  return (pressed.el.isConnected ? pressed.el : document.querySelector(again))?.getBoundingClientRect();
+}
 
 /** `el` as it would look sitting on `to`, so it can grow out of it or shrink back. */
 function at(el: HTMLElement, to: DOMRect) {
@@ -30,12 +45,21 @@ export function useGrowFrom(panel: RefObject<HTMLElement | null>, open: boolean,
     setLeaving(!open && on);
   }
   const moved = useRef(open);
+  const pressed = useRef<Pressed | null>(null);
+  useEffect(() => {
+    const note = (e: Event) => {
+      const el = (e.target as Element).closest(OPENER);
+      if (el) pressed.current = { el, rect: el.getBoundingClientRect() };
+    };
+    document.addEventListener('click', note, { capture: true });
+    return () => document.removeEventListener('click', note, { capture: true });
+  }, []);
   useLayoutEffect(() => {
     const changed = moved.current !== open;
     moved.current = open;
     const el = panel.current;
     if (!changed || !on || !el) return;
-    const opener = openerOf()?.getBoundingClientRect();
+    const opener = openerRect(pressed.current, open);
     if (!opener || !canLeave()) return;
     const small = { transform: at(el, opener), opacity: 0 };
     const full = { transform: 'none', opacity: 1 };

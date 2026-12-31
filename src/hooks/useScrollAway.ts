@@ -16,7 +16,10 @@ export function useScrollAway(on: boolean, within: RefObject<HTMLElement | null>
     if (!on) return;
     let until = 0;
     const starts = new Map<EventTarget, number>();
-    const inside = (target: EventTarget | null) => target instanceof Node && within.current?.contains(target) === true;
+    // The panel itself, or anything open over the page, such as a sheet.
+    const inside = (target: EventTarget | null) =>
+      (target instanceof Node && within.current?.contains(target) === true) ||
+      document.querySelector('[aria-modal="true"]') !== null;
     const at = (target: EventTarget) => (target instanceof Element ? target.scrollTop : window.scrollY);
     const gesture = (e: Event) => {
       if (inside(e.target) || (e instanceof KeyboardEvent && !SCROLL_KEYS.has(e.key))) return;

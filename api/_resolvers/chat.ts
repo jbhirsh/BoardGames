@@ -35,7 +35,7 @@ const CUT_OFF_NOTE = '\n\n_(Answer cut off — please try again.)_';
 
 // Ends (or is) a reply the model declined to give, rendered as the cut-off
 // note is.
-const REFUSAL_NOTE = "\n\n_(The assistant can't answer that one — the rulebook below still can.)_";
+const REFUSAL_NOTE = "\n\n_(The assistant can't answer that one — the rulebook still can.)_";
 
 // The model's time, shared by both attempts, so a hang ends in our error path, well inside
 // vercel.json's 300 s.

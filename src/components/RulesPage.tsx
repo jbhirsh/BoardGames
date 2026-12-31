@@ -70,7 +70,7 @@ function RulesPageFor() {
   const kingdom = useKingdomTable(`${slug}${part === undefined ? '' : `.${part}`}`, cards.setup);
   const { setup } = kingdom;
   const picks = useHelperPicks(setup?.players ?? null, part, asked ? 'campaign' : null);
-  // The players pop-up opens with the page, so closing it focuses the Rule Helper button.
+  // The players pop-up opens with the page, so closing it focuses the Setup tab or the Rule Helper button.
   const popupOpen = Boolean(deckGame && gameCount === null && !dismissed && setup && countMatters(setup.card));
   useFocusSetupOnClose(popupOpen);
   const books = game ? rulebooks(game) : [];

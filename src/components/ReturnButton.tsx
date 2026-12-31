@@ -1,6 +1,6 @@
 /**
- * An arrow at the screen's right edge, after a page ref in the Rule Helper was tapped. It goes back to where that
- * was, and then goes away.
+ * An arrow at the screen's right edge, after a page ref in the Rule Helper opened another rulebook. It goes back to
+ * where the ref was tapped, and then goes away.
  */
 export default function ReturnButton({ onReturn }: { onReturn: () => void }) {
   return (

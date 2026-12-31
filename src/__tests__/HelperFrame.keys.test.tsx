@@ -11,10 +11,20 @@ interface Props {
   onClose?: () => void;
   pressed?: boolean;
   pill?: boolean;
+  /** No button that opens it outside the panel, as on a phone's dock. */
+  bare?: boolean;
 }
 
 /** The frame with two openers, the bar's button and the Ask AI pill. One tab may be pressed. */
-function Frame({ start = false, column = false, peek = true, onClose, pressed = true, pill = false }: Props) {
+function Frame({
+  start = false,
+  column = false,
+  peek = true,
+  onClose,
+  pressed = true,
+  pill = false,
+  bare = false,
+}: Props) {
   const [open, setOpen] = useState(start);
   const close = () => {
     setOpen(false);
@@ -22,7 +32,7 @@ function Frame({ start = false, column = false, peek = true, onClose, pressed = 
   };
   return (
     <>
-      {pill ? (
+      {bare ? null : pill ? (
         !open && (
           <button type="button" data-ask-pill data-helper-opener="" onClick={() => setOpen(true)}>
             Pill
@@ -135,10 +145,17 @@ describe('focus', () => {
     expect(document.activeElement).toBe(button('Plain'));
   });
 
-  it('opens with no pressed tab without failing', () => {
-    render(<Frame pressed={false} />);
+  it('takes focus on its first button where no tab is pressed', () => {
+    render(<Frame pressed={false} column />);
     tap('Opener');
-    expect(document.activeElement).toBe(button('Opener'));
+    expect(panel()).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it('keeps focus on its tab as it closes with no opener', () => {
+    render(<Frame start bare />);
+    button('Inside').focus();
+    escape();
+    expect(document.activeElement).toBe(button('Tab'));
   });
 
   it('leaves focus alone as it closes while it is elsewhere', () => {
