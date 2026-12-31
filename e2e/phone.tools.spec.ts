@@ -231,12 +231,15 @@ test('who goes first: the rulebook’s rule, the wheel, the cards and the finger
   await page.addInitScript(() => {
     Math.random = () => 0;
   });
+  await page.clock.install({ time: CLOCK_START });
   await page.goto('/first/poetry-for-neanderthals');
   await expect(page.getByRole('link', { name: 'Rulebook, p.1' })).toBeVisible();
 
-  // The wheel: the first slice with Math.random pinned to 0.
+  // The wheel: the first player with Math.random pinned to 0, after its shortest spin, 8 seconds.
   await page.getByRole('button', { name: 'Spin' }).click();
-  await expect(page.getByRole('status')).toHaveText('Player 1 goes first', { timeout: 10_000 });
+  await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+  await page.clock.runFor(8_000);
+  await expect(page.getByRole('status')).toHaveText('Player 1 goes first');
 
   // The cards: the first card is the 1st.
   await page.getByRole('button', { name: /Way to pick/ }).click();
@@ -245,7 +248,6 @@ test('who goes first: the rulebook’s rule, the wheel, the cards and the finger
   await expect(page.getByRole('status')).toHaveText('Player 1 goes first');
 
   // Fingers: all four players' touches held still pick one.
-  await page.clock.install({ time: CLOCK_START });
   await page.clock.pauseAt(new Date(CLOCK_START.getTime() + 60_000));
   await page.getByRole('button', { name: /Way to pick/ }).click();
   await page.getByRole('button', { name: 'Fingers' }).click();
@@ -642,4 +644,18 @@ test("a poll's row grows out and goes back", async ({ page }) => {
   );
   await expectCover(page, 'shut', () => page.getByRole('dialog').getByRole('button', { name: 'Close' }).click());
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('who goes first fits the screen, so dragging it moves nothing', async ({ page }) => {
+  for (const [path, height] of [
+    ['/first', 659],
+    ['/first', 874],
+    ['/first/poetry-for-neanderthals', 874],
+    ['/first/poetry-for-neanderthals', 695],
+  ] as const) {
+    await page.setViewportSize({ width: 402, height });
+    await page.goto(path);
+    await expect(page.getByRole('button', { name: 'Spin' })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBe(0);
+  }
 });

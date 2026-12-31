@@ -2,6 +2,7 @@ import { useParams, useSearchParams } from 'react-router';
 import { useGames } from '../context/useGames';
 import { tableFactsOf, timerPathOf, type TableFacts } from '../data/gameCards';
 import { useFillHeight } from '../hooks/useFillHeight';
+import { useIsPhone } from '../hooks/useIsPhone';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { cardBooks, rulebookPath } from '../utils/rulebooks';
 import { findGame } from '../utils/subPages';
@@ -20,9 +21,17 @@ export default function FirstPlayerPage() {
   return slug === undefined ? <AnyGame /> : <GamesFirstPlayer slug={slug} />;
 }
 
+/**
+ * The picker's column, ending where the page's padding starts, so the page itself has nothing to
+ * scroll. `data-fill` (on the column) trims that padding on a phone.
+ */
+function useFitHeight() {
+  return useFillHeight(useIsPhone() ? 12 : 64);
+}
+
 function AnyGame() {
   useWakeLock(true);
-  const { ref, height } = useFillHeight();
+  const { ref, height } = useFitHeight();
   return (
     <>
       <title>Who goes first · The Game Room</title>
@@ -33,6 +42,7 @@ function AnyGame() {
         style={{ minHeight: height }}
         role="group"
         aria-label="Who goes first"
+        data-fill
       >
         <FirstPlayerPicker />
       </div>
@@ -51,7 +61,7 @@ function GamesFirstPlayer({ slug }: { slug: string }) {
   const [search] = useSearchParams();
   const part = search.get('game') ?? undefined;
   const games = useGames();
-  const { ref, height } = useFillHeight();
+  const { ref, height } = useFitHeight();
   const game = findGame(games, slug);
   const facts = tableFactsOf(games.cards, slug, part);
   const rule = startingRule(facts);
@@ -73,10 +83,12 @@ function GamesFirstPlayer({ slug }: { slug: string }) {
     >
       <div
         ref={ref}
-        className="-mt-2 flex flex-col gap-4"
+        // A rule box takes 82px the wheel would have had, so its rows may be smaller.
+        className="-mt-2 flex flex-col gap-4 has-data-rule:[--above:82px] has-data-rule:[--row-min:38px]"
         style={{ minHeight: height }}
         role="group"
         aria-label="Who goes first"
+        data-fill
       >
         {games.cardsStatus === 'failed' && (
           <Notice tone="error" action={{ label: 'Try again', onClick: games.reload }}>

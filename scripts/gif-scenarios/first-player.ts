@@ -1,9 +1,7 @@
-// Who goes first (#422) for Poetry for Neanderthals: spin the wheel, then
-// "Start the timer".
+// Who goes first (#422) for Poetry for Neanderthals: spin the drum (#855), then
+// "Start the timer". A spin takes 8 to 20 seconds.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/first-player.ts
-//
-// main lacks this page, so "before" is left out.
 import type { Scenario } from '../gif-types.ts';
 
 export default {

@@ -1,6 +1,8 @@
 import { must, present } from '../../shared/must';
-import { useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, type CSSProperties, type ReactNode } from 'react';
 import cardBack from '../assets/fortune/card-back.svg';
+import { playDeal } from '../client/tableSound';
+import { REDUCED_MOTION, useMediaQuery } from '../hooks/useMediaQuery';
 import { DiceIcon } from './Icons';
 import { dealButtonClass, fortuneColumnClass, rulesButtonClass } from './fortuneClasses';
 
@@ -40,8 +42,14 @@ interface Cards {
   onFlip: (at: number, places: CardPlace[]) => void;
 }
 
-function Hand({ round, dealt, onFlip }: Cards) {
+function Hand({ round, dealt, onFlip, sound }: Cards & { sound: boolean }) {
   const handRef = useRef<HTMLDivElement>(null);
+  const still = useMediaQuery(REDUCED_MOTION);
+  // Once a deal, as its cards start to fly: switching the sound never deals it again.
+  const dealIn = useEffectEvent(() => {
+    if (sound) playDeal(dealt, still);
+  });
+  useEffect(() => dealIn(), [round]);
   const flip = (at: number) => {
     // The frames, which stay level: each card is turned inside its own.
     const places = [...present(handRef.current).children].map((frame, i) => {
@@ -83,7 +91,7 @@ function Hand({ round, dealt, onFlip }: Cards) {
 const soundButtonClass =
   'absolute top-[max(8px,env(safe-area-inset-top))] right-14 flex size-11 cursor-pointer items-center justify-center text-text2 outline-none sm:fixed';
 
-/** The speaker: a spin's sound on or off. */
+/** The speaker: the pick's sound on or off. */
 function SoundToggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return (
     <button
@@ -150,7 +158,7 @@ export default function FortuneHand({
         )}
       </div>
       {stage && <div className="flex flex-1 flex-col justify-center py-4 [--rest:176px] sm:py-6">{stage}</div>}
-      {cards && <Hand {...cards} />}
+      {cards && <Hand {...cards} sound={sound?.on ?? false} />}
       <p role="status" className="text-center text-[14px] leading-[1.45] text-stage-text max-sm:mb-auto">
         {line}
       </p>

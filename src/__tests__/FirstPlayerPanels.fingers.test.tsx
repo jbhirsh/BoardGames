@@ -470,3 +470,18 @@ describe('fingers', () => {
     expect(screen.getByRole('button', { name: 'Pick again' })).toBeInTheDocument();
   });
 });
+
+describe('waking the sound for fingers', () => {
+  // iOS counts a finger lifting as a tap, never one touching down.
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])('with the sound %s, a lift anywhere wakes it %i times, until the panel goes', (sound, woken) => {
+    const view = render(<FingersPanel players={3} teams={0} sound={sound} random={() => 0} />);
+    fireEvent.pointerUp(document.body);
+    expect(sounds.unlockSound).toHaveBeenCalledTimes(woken);
+    view.unmount();
+    fireEvent.pointerUp(document.body);
+    expect(sounds.unlockSound).toHaveBeenCalledTimes(woken);
+  });
+});

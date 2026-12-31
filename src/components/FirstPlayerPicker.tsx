@@ -1,7 +1,17 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { TOUCH_FIRST, useMediaQuery } from '../hooks/useMediaQuery';
 import { useSavedState } from '../hooks/useSavedState';
-import { MAX_PLAYERS, MIN_PLAYERS, WAYS, clampPlayers, waysFor, type Random, type Way } from '../utils/firstPlayer';
+import {
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  WAYS,
+  clampPlayers,
+  offeredWays,
+  waysFor,
+  type Random,
+  type Way,
+} from '../utils/firstPlayer';
 import { teamName, playerName, teamClass, teamInkClass } from './firstPlayer/panelTypes';
 import { MAX_TEAMS, MIN_TEAMS, clampTeams } from '../utils/turns';
 import Dropdown from './Dropdown';
@@ -79,7 +89,7 @@ function Choice({ chosen, onClick, children }: { chosen: boolean; onClick: () =>
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-8 items-center justify-between text-[14px]">
+    <div className="flex min-h-8 items-center justify-between gap-10 text-[14px]">
       <span>{label}</span>
       {children}
     </div>
@@ -115,9 +125,7 @@ export default function FirstPlayerPicker({
   const individualOnly = Boolean(within) || !teamPlay;
   const team = individualOnly ? false : settings.team;
   // A team game picks a team, so nobody is counted or named: the choices are the teams alone.
-  const ways = waysFor(players, team);
-  // A saved Fingers choice from before a team game is no longer offered: the wheel stands in.
-  const shownWay = ways.includes(settings.way) ? settings.way : 'wheel';
+  const { ways, shownWay } = offeredWays(settings.way, players, team, useMediaQuery(TOUCH_FIRST));
   const set = (change: Partial<Settings>) => {
     const next = { ...settings, ...change };
     // Fingers only suits up to 5 players; more falls back to the wheel.
@@ -217,7 +225,8 @@ export default function FirstPlayerPicker({
             </span>
           }
           align="right"
-          width="w-72 gap-2 p-3 sm:w-full"
+          // A team menu is as wide as its Teams row; the names' boxes take that width.
+          width={team ? 'w-max gap-2 p-3' : 'w-72 gap-2 p-3 sm:w-full'}
           fill
         >
           {() => (
@@ -232,19 +241,26 @@ export default function FirstPlayerPicker({
                   />
                 </Row>
               )}
-              <ul className="flex max-h-60 flex-col gap-2 overflow-y-auto" aria-label="Names">
+              <ul
+                className={`flex flex-col overflow-y-auto ${team ? '-mx-1 max-h-66 px-1' : 'max-h-60 gap-2'}`}
+                aria-label="Names"
+              >
                 {team &&
                   Array.from({ length: teams }, (_, t) => (
                     <li key={`t${t}`} className="flex">
-                      <input
-                        className={`h-8 w-full min-w-0 rounded-full px-3.5 text-[16px] font-semibold shadow-(--shadow-sm) outline-none placeholder:text-current placeholder:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${teamClass(t)} ${teamInkClass(t, 'text')}`}
-                        type="text"
-                        aria-label={`Team ${'ABCDEF'[t]} name`}
-                        placeholder={teamName([], t)}
-                        value={teamNames[t] ?? ''}
-                        maxLength={NAME_MAX}
-                        onChange={(e) => rename('teamNames', t, e.target.value)}
-                      />
+                      {/* A 32px pill in a 44px tap. */}
+                      <label className="flex w-full py-1.5">
+                        <input
+                          size={1}
+                          className={`h-8 w-full min-w-0 rounded-full px-3.5 text-center text-[16px] font-semibold shadow-(--shadow-sm) outline-none placeholder:text-current placeholder:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue focus-visible:outline-solid ${teamClass(t)} ${teamInkClass(t, 'text')}`}
+                          type="text"
+                          aria-label={`Team ${'ABCDEF'[t]} name`}
+                          placeholder={teamName([], t)}
+                          value={teamNames[t] ?? ''}
+                          maxLength={NAME_MAX}
+                          onChange={(e) => rename('teamNames', t, e.target.value)}
+                        />
+                      </label>
                     </li>
                   ))}
               </ul>
@@ -278,7 +294,7 @@ export default function FirstPlayerPicker({
         </Dropdown>
       </div>
       {rule && (
-        <div className="flex items-center rounded-xl border border-blue bg-surface pl-4">
+        <div className="flex items-center rounded-xl border border-blue bg-surface pl-4" data-rule>
           <b className="min-w-0 flex-1 py-3 text-[16px]">{rule.rule}</b>
           {/* The page chip of a setup line: blue, at the right, and it opens the rulebook there. */}
           {rule.page !== undefined &&

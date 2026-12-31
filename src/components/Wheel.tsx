@@ -102,15 +102,18 @@ export default function Wheel({
   const started = useEffectEvent(() => onStart());
   const landed = useEffectEvent((picture: HTMLElement, instant: boolean) => onLand(picture, instant));
 
-  useEffect(() => {
-    for (const { img } of lines) if (img) new Image().src = img;
-  }, [lines]);
+  // Read as the drum is drawn, so a line renamed mid-spin keeps the drum where it is.
+  const lineAt = useEffectEvent((i: number) => present(lines[i]));
+  const redrawRef = useRef<() => void>(null);
+  // Only other lines, not other names for them, start the drum over.
+  const keys = lines.map(({ key }) => key).join('\n');
 
   useEffect(() => {
     const box = present(boxRef.current);
     const faces = [...present(drumRef.current).children] as HTMLElement[];
     const flaps = box.querySelectorAll<SVGElement>('[data-flap]');
-    const drum = drumLines(lines);
+    const count = keys.split('\n').length;
+    const drum = drumLines(Array.from({ length: count }, (_, i) => i));
     const written: string[] = [];
     let motion: Motion = { kind: 'rest' };
     // Where the drum is, the peg last passed, and the pointers' kick, which dies away.
@@ -129,8 +132,8 @@ export default function Wheel({
       for (let place = mid - 5; place <= mid + 5; place++) {
         const k = wrap(place, FACES);
         const face = present(faces[k]);
-        const line = drum.at(place);
-        const holds = `${place}:${line.key}`;
+        const line = lineAt(drum.at(place));
+        const holds = `${place}:${line.key}:${line.name}`;
         if (written[k] !== holds) {
           written[k] = holds;
           write(face, line);
@@ -189,7 +192,7 @@ export default function Wheel({
       peg = p;
       kick = 0;
       draw();
-      const art = present(lines[winner]).img ? 'img' : 'b';
+      const art = lineAt(winner).img ? 'img' : 'b';
       landed(present(present(faces[wrap(spin.target, FACES)]).querySelector<HTMLElement>(art)), instant);
     };
     const landIn = (ms: number) => {
@@ -202,7 +205,7 @@ export default function Wheel({
       const still = isStill();
       const spin = still
         ? { at: 0, ms: 1, from: p, target: Math.round(p), dir: 1 as const, pull: false }
-        : planSpin(p, spinMs(Math.random), { winner, count: lines.length }, velocity);
+        : planSpin(p, spinMs(Math.random), { winner, count }, velocity);
       started();
       drum.aim(p, spin.target, winner);
       motion = { kind: 'spin', spin, began: performance.now(), winner, instant: still };
@@ -223,7 +226,7 @@ export default function Wheel({
         const { spin, winner } = motion;
         const t = performance.now() - motion.began;
         const from = spinAt(spin, t).p;
-        const braked = brake(spin, t, { winner, count: lines.length }, (target) => drum.allows(from, target, winner));
+        const braked = brake(spin, t, { winner, count }, (target) => drum.allows(from, target, winner));
         if (!braked) return;
         drum.aim(from, braked.target, winner);
         motion = { ...motion, spin: braked };
@@ -261,6 +264,7 @@ export default function Wheel({
     box.addEventListener('pointerup', up);
     box.addEventListener('pointercancel', up);
     box.addEventListener('lostpointercapture', up);
+    redrawRef.current = draw;
     draw();
     const nudge = setTimeout(() => {
       if (isStill()) return;
@@ -278,6 +282,11 @@ export default function Wheel({
       box.removeEventListener('pointercancel', up);
       box.removeEventListener('lostpointercapture', up);
     };
+  }, [keys]);
+
+  useEffect(() => {
+    for (const { img } of lines) if (img) new Image().src = img;
+    present(redrawRef.current)();
   }, [lines]);
 
   return (

@@ -66,6 +66,16 @@ export const TOOLS: Scenario[] = [
     },
   },
   {
+    name: 'picker-teams-menu',
+    open: async (page) => {
+      await pickerWay(page, undefined, '/first');
+      await page.getByRole('button', { name: /Who: Individual/ }).click();
+      await page.getByRole('button', { name: 'Team', exact: true }).click();
+      await page.getByRole('button', { name: /2 teams/ }).click();
+      await page.getByRole('textbox', { name: 'Team A name' }).fill('The Trivia Champions');
+    },
+  },
+  {
     name: 'picker-way-menu',
     open: async (page) => {
       await pickerWay(page);
@@ -107,6 +117,8 @@ export const TOOLS: Scenario[] = [
   },
   {
     name: 'picker-fingers',
+    // A desktop has no touch screen, so it isn't offered there.
+    only: 'phone',
     open: async (page) => {
       // Clock stopped, so the 3-second hold can't pick a winner mid keyboard walk.
       await page.clock.install({ time: TIMER_START });
