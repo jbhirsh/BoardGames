@@ -3,7 +3,7 @@ import { openDocument } from '../pdfjs/documents';
 
 /** How many pages are drawn for the owner to turn through, and how wide each is, in pixels. */
 export const PAGES_SHOWN = 20;
-const PAGE_WIDTH = 480;
+const PAGE_WIDTH = 640;
 
 /**
  * A reviewed rulebook's first pages, drawn small in the owner's browser (#503): the server never opens the stranger's
