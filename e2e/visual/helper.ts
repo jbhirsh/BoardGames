@@ -1,4 +1,5 @@
-// The Rule Helper's states that no other area shows: the dock dragged up, a middle width and a rulebook that failed (#886).
+// Rule Helper states no other area shows (#886).
+// The dock dragged up, a middle width and a failed rulebook.
 import type { Page } from '@playwright/test';
 import { openRuleHelper } from '../fixtures';
 import { firstPageDrawn, type Scenario } from './kit';

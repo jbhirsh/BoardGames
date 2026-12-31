@@ -1,4 +1,5 @@
-// The Rule Helper beside the rulebook on a desktop (#886): it grows out of its button, shows Ask AI and closes back.
+// The Rule Helper beside the rulebook on a desktop (#886).
+// It grows out of its button, shows Ask AI and closes back.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/helper-column.ts
 //

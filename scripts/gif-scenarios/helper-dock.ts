@@ -1,4 +1,5 @@
-// The Rule Helper's dock on a phone (#886): a tab opens it, another shows Ask AI, a page number drops it.
+// The Rule Helper's dock on a phone (#886).
+// A tab opens it, another shows Ask AI, and a page number drops it.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/helper-dock.ts
 //

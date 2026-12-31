@@ -1099,8 +1099,7 @@ test("the Rule Helper's dock opens from a tab, drags taller, drops on a scroll a
   await expect.poll(top).toBeLessThan(80);
   await page.getByRole('button', { name: 'Make the Rule Helper shorter' }).tap();
 
-  // A visitor's own scroll of the page drops it, and a page number in it does too.
-  // Mobile WebKit takes no wheel or drag, so a touch on the page and then its scroll stand in for a swipe.
+  // Mobile WebKit takes no wheel or drag. A touch and then a scroll stand in for a swipe.
   await page.getByRole('heading', { level: 1 }).dispatchEvent('touchstart');
   await page.evaluate(() => window.scrollBy(0, 200));
   await expect(page.getByRole('button', { name: 'Open the Rule Helper' })).toBeVisible();

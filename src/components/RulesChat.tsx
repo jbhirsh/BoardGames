@@ -55,9 +55,9 @@ export function AskAiPill() {
 }
 
 /**
- * The chat, in the Rule Helper's Ask AI tab: `parts` extra books, `scope` what's read, `linksFor` tab links, `citeLinks`,
- * `isCitation` and `onCite` citations. Answers keep their `tab`; `onAnswer` hears each.
- * `rulebookFailed` and `rulebookSaved` keep notices off unavailable books.
+ * The chat, in the Rule Helper's Ask AI tab.
+ * `parts` adds books, `scope` says what's read, and `linksFor` makes tab links.
+ * `citeLinks`, `isCitation` and `onCite` handle citations.
  */
 export function RulesChatPanel({
   slug,
