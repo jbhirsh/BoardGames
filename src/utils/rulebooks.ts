@@ -179,8 +179,10 @@ function seats(t: { min: number; max: number }): string {
   return `${n} ${n === 1 ? 'player' : 'players'}`;
 }
 
+const END = 'When does the game end?';
+
 /**
- * Three starter questions per tab. Deck overview asks across games; a deck game, by name. Add-ons
+ * Four starter questions per tab. Deck overview asks across games; a deck game, by name. Add-ons
  * ask what changes, further books what's new. Else setup, turns, winning.
  */
 export function starterQuestions(game: Game, book: Rulebook): string[] {
@@ -191,15 +193,16 @@ export function starterQuestions(game: Game, book: Rulebook): string[] {
         `Which of these games work for ${seats(game)}?`,
         `How do you play ${must(subs[0]).name}?`,
         `How do you win at ${must(subs[1] ?? subs[0]).name}?`,
+        `When does ${must(subs[0]).name} end?`,
       ];
-    return [`How do we set up for ${seats(game)}?`, 'How does a turn go?', 'How do you win?'];
+    return [`How do we set up for ${seats(game)}?`, 'How does a turn go?', 'How do you win?', END];
   }
   const sub = subs.find((s) => s.slug === book.part || s.moreRules?.some((r) => r.slug === book.part));
-  if (!sub) return [`What's new in ${book.label}?`, 'How does a turn go?', 'How do you win?'];
+  if (!sub) return [`What's new in ${book.label}?`, 'How does a turn go?', 'How do you win?', END];
   // A deck's games are all read on every tab, so a question names its game.
   if (isDeck(subs)) {
     const deal = sub.max === 1 ? `How do we deal ${sub.name}?` : `How do we deal ${sub.name} for ${seats(sub)}?`;
-    return [deal, `How does a turn go in ${sub.name}?`, `How do you win at ${sub.name}?`];
+    return [deal, `How does a turn go in ${sub.name}?`, `How do you win at ${sub.name}?`, `When does ${sub.name} end?`];
   }
-  return [`What does ${book.label} change?`, `How do we set up for ${seats(sub)}?`, 'How do you win?'];
+  return [`What does ${book.label} change?`, `How do we set up for ${seats(sub)}?`, 'How do you win?', END];
 }
