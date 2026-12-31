@@ -83,7 +83,8 @@
       "api/graphql.ts: the function's one re-export, of the API's bundle; the tests import the API itself (api/_api.ts), and apiBundle.integration.test.ts loads the bundle in a process of its own",
       "src/setupTests.ts: Vitest's setup file, which Vitest never measures",
       "e2e/**: Playwright support for the e2e, visual and README screenshot runs, which unit coverage doesn't measure",
-      "test-fixtures/**: the tests' fixtures in the games answer's shape, which unit coverage doesn't measure"
+      "test-fixtures/**: the tests' fixtures in the games answer's shape, which unit coverage doesn't measure",
+      "public/campaign/**: the campaign scenes copied as-is from their design mock, unmeasured until they are refined"
     ]
   },
   "probe": {
