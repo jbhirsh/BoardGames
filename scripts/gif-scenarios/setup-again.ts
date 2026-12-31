@@ -11,7 +11,9 @@ export default {
   viewport: { width: 402, height: 874 },
   colorScheme: 'dark',
   ready: async (page) => {
-    await page.getByRole('button', { name: 'Rule Helper', exact: true }).click();
+    const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
+    // A phone's dock has no button: its tabs open it.
+    if (await toggle.isVisible()) await toggle.click();
     await page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'Setup', exact: true }).click();
     const card = page.getByRole('region', { name: 'Setup for Catan' });
     for (const box of await card.getByRole('checkbox').all()) await box.click();

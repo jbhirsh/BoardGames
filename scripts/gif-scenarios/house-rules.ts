@@ -16,11 +16,14 @@ export default {
     await answerGames(page, withHogwartsCard());
   },
   ready: async (page) => {
-    await page.getByRole('button', { name: 'Rule Helper', exact: true }).waitFor();
+    // The button on a wide screen or on main, the dock's handle on a phone.
+    await page.getByRole('button', { name: /Rule Helper/ }).waitFor();
   },
   play: async (page, gif) => {
     await gif.hold(1200);
-    await gif.click(page, page.getByRole('button', { name: 'Rule Helper', exact: true }));
+    const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
+    // A phone's dock has no button: its tabs open it.
+    if (await toggle.isVisible()) await gif.click(page, toggle);
     const tabs = page.getByRole('group', { name: 'Rule Helper' });
     await gif.click(page, tabs.getByRole('button', { name: 'How to play', exact: true }));
     const houseRules = page.getByRole('button', { name: /^House rules/ });

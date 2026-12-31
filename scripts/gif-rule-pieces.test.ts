@@ -8,6 +8,7 @@ import pieces from './gif-scenarios/rule-pieces.ts';
 function locator(log: string[], name: string): Record<string, unknown> {
   return {
     name,
+    isVisible: () => Promise.resolve(true),
     waitFor: () => Promise.resolve(void log.push(`wait for ${name}`)),
     scrollIntoViewIfNeeded: () => Promise.resolve(void log.push(`scroll to ${name}`)),
     filter: ({ hasText }: { hasText: string }) => locator(log, hasText),
@@ -33,7 +34,7 @@ describe('the rule-pieces scenario', () => {
     expect(pieces).toMatchObject({ path: '/rules/catan?p=4', colorScheme: 'dark' });
     expect(pieces.viewport).toEqual({ width: 402, height: 874 });
     await pieces.ready(page);
-    expect(log).toEqual(['wait for Rule Helper']);
+    expect(log).toEqual(['wait for /Rule Helper/']);
   });
 
   it('opens a picture, closes it on the page, and ticks the step', async () => {

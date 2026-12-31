@@ -47,6 +47,9 @@ export async function openRuleHelper(page: Page): Promise<Locator> {
   const group = page.getByRole('group', { name: 'Rule Helper' });
   await toggle.or(group).waitFor();
   if (await toggle.isVisible()) await toggle.click();
+  // A phone's dock shows its tabs while down: its handle opens it.
+  const handle = page.getByRole('button', { name: 'Open the Rule Helper', exact: true });
+  if (await handle.isVisible()) await handle.click();
   await group.waitFor();
   return group;
 }
