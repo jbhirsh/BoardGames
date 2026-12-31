@@ -352,3 +352,17 @@ describe('rulebook names with punctuation', () => {
     );
   });
 });
+
+describe('citations that are not', () => {
+  const catan = COLLECTION.find((g) => g.slug === 'catan')!;
+
+  it('opens only a link that is the whole of one line', () => {
+    const pdf = rulebooks(catan)[0].pdf;
+    expect(citedPage(`${pdf}#page=2`, catan)?.page).toBe(2);
+    expect(citedPage(`junk\n${pdf}#page=2`, catan)).toBeNull();
+  });
+
+  it('leaves a parenthesis of spaces alone', () => {
+    expect(linkCitations('Then ( ) stop.', catan, rulebooks(catan)[0])).toBe('Then ( ) stop.');
+  });
+});

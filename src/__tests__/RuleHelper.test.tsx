@@ -72,3 +72,90 @@ describe('RuleHelper', () => {
     expect(within(group).getByRole('button', { name: 'Game end' })).not.toHaveAttribute('data-focus-target');
   });
 });
+
+describe('RuleHelper with Ask AI', () => {
+  const ask = { ...tabs, campaign: <p>Chapters</p>, ask: <p>Chat</p> };
+  const group = () => screen.getByRole('group', { name: 'Rule Helper' });
+  const names = () =>
+    within(group())
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+
+  it('cuts the last name short only with five tabs, and keeps its spoken name', () => {
+    const { rerender } = render(<Helper tabs={ask} tab="setup" />);
+    expect(names()).toEqual(['Setup', 'How to play', 'Game end', 'Campaign', 'Ask AIAI']);
+    expect(within(group()).getByRole('button', { name: 'Ask AI' })).toBeInTheDocument();
+    rerender(<Helper tabs={{ ...tabs, ask: <p>Chat</p> }} tab="setup" />);
+    expect(names()).toEqual(['Setup', 'How to play', 'Game end', 'Ask AI']);
+  });
+
+  it('is a heading, not tabs, when Ask AI is all there is, with a close button only on the dock', () => {
+    const only = { ask: <p>Chat</p> };
+    const { rerender } = render(<Helper tabs={only} tab="ask" />);
+    expect(screen.getByRole('heading', { name: 'Ask AI' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Rule Helper' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Close Ask AI' })).toBeNull();
+    const onClose = vi.fn();
+    rerender(<Helper tabs={only} tab="ask" column={false} onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Close Ask AI' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('keeps tabs for a lone card that is not Ask AI', () => {
+    render(<Helper tabs={{ howto: <p>Play it</p> }} tab="howto" />);
+    expect(group()).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Ask AI' })).toBeNull();
+  });
+
+  it('presses a tab open when closed, and only switches when open', () => {
+    const onOpen = vi.fn();
+    const onTab = vi.fn();
+    const { rerender } = render(<Helper open={false} column={false} onOpen={onOpen} onTab={onTab} />);
+    fireEvent.click(within(group()).getByRole('button', { name: 'How to play' }));
+    expect(onTab).toHaveBeenLastCalledWith('howto');
+    expect(onOpen).toHaveBeenCalledOnce();
+    rerender(<Helper open column={false} onOpen={onOpen} onTab={onTab} />);
+    fireEvent.click(within(group()).getByRole('button', { name: 'Game end' }));
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it('draws nothing under the tabs until it is opened, then keeps what was shown', () => {
+    const extra = { note: <p>About the book</p>, tutorial: 'https://youtu.be/x' };
+    const { rerender } = render(<Helper open={false} column={false} {...extra} />);
+    expect(screen.queryByText('Lay it out')).toBeNull();
+    expect(screen.queryByText('About the book')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Tutorial', hidden: true })).toBeNull();
+    rerender(<Helper column={false} {...extra} />);
+    expect(screen.getByText('Lay it out')).toBeInTheDocument();
+    expect(screen.getByText('About the book')).toBeInTheDocument();
+    expect(screen.queryByText('It ends')).toBeNull();
+    rerender(<Helper column={false} tab="end" {...extra} />);
+    expect(screen.getByText('It ends')).toBeVisible();
+    expect(screen.getByText('Lay it out')).not.toBeVisible();
+  });
+
+  it('leaves the note and the tutorial off Ask AI, and lays its panel out to fill', () => {
+    render(<Helper tabs={ask} tab="ask" note={<p>About the book</p>} tutorial="https://youtu.be/x" />);
+    expect(screen.queryByText('About the book')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Tutorial' })).toBeNull();
+    expect(screen.getByText('Chat').parentElement).toHaveClass('flex-col');
+    expect(screen.getByText('Chat').parentElement).not.toHaveClass('overflow-y-auto');
+  });
+
+  it('puts each tab back where it was scrolled to, once open', () => {
+    const { rerender } = render(<Helper tab="setup" />);
+    const box = () => screen.getByText('Lay it out').parentElement!;
+    box().scrollTop = 40;
+    fireEvent.scroll(box());
+    rerender(<Helper tab="end" />);
+    expect(screen.getByText('It ends').parentElement!.scrollTop).toBe(0);
+    box().scrollTop = 0;
+    rerender(<Helper tab="setup" />);
+    expect(box().scrollTop).toBe(40);
+    box().scrollTop = 0;
+    rerender(<Helper tab="setup" open={false} />);
+    expect(box().scrollTop).toBe(0);
+    rerender(<Helper tab="setup" />);
+    expect(box().scrollTop).toBe(40);
+  });
+});

@@ -256,3 +256,24 @@ describe('HowToPlay, house rules', () => {
     expect(screen.getByText('Split by cost:').parentElement).toHaveTextContent('Split by cost: Sort the market.');
   });
 });
+
+describe('HowToPlay, with house rules', () => {
+  const house = [{ name: 'Draw', text: 'Draw two.' }];
+
+  it('leaves room under them only when no lines follow', () => {
+    setup({ lines: [], house });
+    expect(screen.getByRole('region', { name: 'House rules' })).toHaveClass('pb-4');
+    cleanup();
+    setup({ house });
+    expect(screen.getByRole('region', { name: 'House rules' })).not.toHaveClass('pb-4');
+  });
+
+  it('keeps topic folding to the lines not to forget', () => {
+    const lines: HowtoLine[] = [
+      { id: 't', section: 'turn', text: 'Roll.', phase: 'Dice' },
+      { id: 'f', section: 'forget', text: 'Pay.', phase: 'Coins' },
+    ];
+    setup({ lines, topics: true });
+    expect(screen.getByRole('region', { name: 'A turn' }).querySelector('[aria-expanded]')).toBeNull();
+  });
+});

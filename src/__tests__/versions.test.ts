@@ -51,3 +51,19 @@ describe('blankVersions and versionPages', () => {
     expect(blankVersions({ ...arkham, subgames: undefined })).toEqual([]);
   });
 });
+
+describe('bookGroups with add-ons of their own books', () => {
+  const book = (slug: string) => ({ slug, label: slug, pdf: `${slug}.pdf` });
+  const hogwarts = SHELF.find((g) => g.slug === 'hogwarts-battle')!;
+  const extra = (slug: string) => ({ ...hogwarts.subgames![0], slug, name: slug, rules: `${slug}.pdf`, moreRules: [] });
+  const game: Game = {
+    ...hogwarts,
+    moreRules: [book('core-2')],
+    subgames: [extra('one'), extra('two')] as SubGame[],
+  };
+
+  it('gives each add-on only its own book', () => {
+    const groups = bookGroups(game)!;
+    expect(groups.map((g) => g.books.map((b) => b.part))).toEqual([[undefined, 'core-2'], ['one'], ['two']]);
+  });
+});
