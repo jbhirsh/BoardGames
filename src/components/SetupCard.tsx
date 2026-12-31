@@ -82,8 +82,8 @@ export default function SetupCard({
     current: string | undefined;
     onPick: (part: string | undefined) => void;
   };
-  /** A step that hands the choice to a pop-up (Dominion's Kingdom cards): the step's id and the button's tap. */
-  chooseCards?: { lineId: string | undefined; onOpen: () => void };
+  /** A step that hands the choice to a pop-up (Dominion's Kingdom cards): the step's id, the button's words and tap. */
+  chooseCards?: { lineId: string | undefined; label: string; onOpen: () => void };
   /** A step naming a ready-made choice (Dominion's first game): step id and the button's action. */
   firstGame?: { lineId: string | undefined; onUse: () => void };
   /** The Setup done button's destination (How to play), if any. */
@@ -233,7 +233,7 @@ export default function SetupCard({
                             onClick={chooseCards.onOpen}
                             className={`relative cursor-pointer font-semibold underline underline-offset-2 before:absolute before:-inset-x-1 before:-inset-y-3 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${on ? 'line-through' : 'text-blue'}`}
                           >
-                            Choose Kingdom cards
+                            {chooseCards.label}
                           </button>
                         </span>
                       ) : (

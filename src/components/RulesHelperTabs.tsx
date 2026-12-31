@@ -3,6 +3,7 @@ import type { useSetupCard } from '../hooks/useSetupCard';
 import { hasTopics, howtoLinesOf, type cardsOf } from '../data/gameCards';
 import { countMatters } from '../data/setupLines';
 import { FIRST_GAME } from '../utils/kingdomCards';
+import { isFirstKingdom } from '../hooks/useKingdomTable';
 import { cameFromPage } from '../utils/fromList';
 import { cardBooks, type Rulebook } from '../utils/rulebooks';
 import type { bookGroups } from '../utils/versions';
@@ -128,7 +129,11 @@ export function SetupTab({
         group && group.ask ? { ask: group.ask, items: group.books, current: book.part, onPick: onBook } : undefined
       }
       onNext={hasHowto ? onHowto : undefined}
-      chooseCards={{ lineId: KINGDOM_STEPS[cardKey], onOpen: () => onKingdom(must(KINGDOM_STEPS[cardKey])) }}
+      chooseCards={{
+        lineId: KINGDOM_STEPS[cardKey],
+        label: isFirstKingdom(cardKey, setup) ? 'Recommended Kingdom cards' : 'Choose Kingdom cards',
+        onOpen: () => onKingdom(must(KINGDOM_STEPS[cardKey])),
+      }}
       firstGame={{
         lineId: FIRST_GAME_STEPS[cardKey],
         onUse: () => onKingdom(must(FIRST_GAME_STEPS[cardKey]), FIRST_GAME),

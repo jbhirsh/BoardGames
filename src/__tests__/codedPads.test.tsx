@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import ScoreCalculatorPage from '../components/ScoreCalculatorPage';
 import { ARKHAM, DOMINION, SEVEN_WONDERS, TICKET_TO_RIDE, TACO_VS_BURRITO } from '../data/pads';
 import { specFromSheet } from '../data/sheetPads';
+import { FIRST_GAME } from '../utils/kingdomCards';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { COLLECTION } from './helpers/collection';
 import { cells, fill, heads, keys, rowNames, sheet, showResults, square, totals, winners } from './helpers/scoreSheet';
@@ -305,6 +306,21 @@ describe('Dominion', () => {
     click('New game');
     startPad();
     expect(rowNames()).toEqual(BASE);
+  });
+
+  it("reads New players' list when the table is playing it, and starts that one over on New game", () => {
+    const FIRST = 'gameroom:score:dominion:first-game';
+    pickKingdom('Mill');
+    localStorage.setItem(FIRST, JSON.stringify(['Gardens']));
+    localStorage.setItem('gameroom:score:dominion:table', '"first"');
+    show('/score/dominion');
+    expect(rowNames()).toContain('Gardens');
+    expect(rowNames()).not.toContain('Mill');
+    click('New game');
+    startPad();
+    expect(rowNames()).toEqual(BASE);
+    expect(JSON.parse(localStorage.getItem(FIRST)!)).toEqual(FIRST_GAME);
+    expect(localStorage.getItem(DEAL)).toBe('["Mill"]');
   });
 });
 

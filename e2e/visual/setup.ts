@@ -24,6 +24,17 @@ async function openKingdom(page: Page, { intrigue = false, picked = true } = {})
 /** A game's setup card (#424): Catan at five (the longest), and every line ticked. */
 export const SETUP: Scenario[] = [
   { name: 'rules-setup-dominion-kingdom', open: async (page) => void (await openKingdom(page)) },
+  {
+    // New players' pop-up, filled with the first game's ten.
+    name: 'rules-setup-dominion-kingdom-recommended',
+    open: async (page) => {
+      await page.goto('/rules/dominion?p=3');
+      await openSetup(page);
+      await page.getByRole('button', { name: 'Use these cards' }).click();
+      const panel = page.getByRole('dialog', { name: 'Recommended Kingdom cards' });
+      await expect(panel.getByText(/^Costs \d$/)).toHaveCount(0);
+    },
+  },
   // Nothing chosen yet, so no hand.
   {
     name: 'rules-setup-dominion-kingdom-empty',

@@ -14,17 +14,20 @@ import { present } from '../../shared/must.ts';
 const FULL_FOR = 4000;
 
 /**
- * Dominion's Choose Kingdom cards pop-up on the setup card. Every card is in rows, and the chosen
- * ones are a hand at its foot, in the list's order. The pad scores the scoring picks.
+ * Dominion's Kingdom cards pop-up on the setup card, "Recommended" for New players. Every card is in
+ * rows, and the chosen ones are a hand at its foot, in the list's order. The pad scores the scoring
+ * picks.
  */
 export default function KingdomSheet({
   picked,
   onChange,
   expansion,
+  title,
   onClose,
 }: {
   picked: string[];
   expansion: boolean;
+  title: string;
   onChange: (picked: string[]) => void;
   onClose: () => void;
 }) {
@@ -61,7 +64,7 @@ export default function KingdomSheet({
   return (
     <>
       <SheetFrame
-        title="Kingdom cards"
+        title={title}
         size="xl"
         onClose={onClose}
         className={hand.length ? 'scroll-pb-58 pb-58! sm:scroll-pb-64 sm:pb-64!' : 'scroll-pb-22 pb-22!'}

@@ -5,11 +5,14 @@ import RulesPage from '../components/RulesPage';
 import { FilterProvider } from '../context/FilterContext';
 import { buttonIn, press } from './helpers/buttons';
 import { SHELF } from './helpers/collection';
-import { kingdomCard, kingdomCards, onlyChosen } from './helpers/kingdom';
+import { choice, kingdomCard, kingdomCards, onlyChosen } from './helpers/kingdom';
 import { FIRST_GAME } from '../utils/kingdomCards';
 import { TABBED } from './helpers/tabbed';
 import type { Game } from '../data/types';
 import { CollectionFixture } from './helpers/GamesFixture';
+import { readCards } from '../data/gameCards';
+import { SETUP_CARDS } from '../../test-fixtures/setupCards';
+import type { GamesData } from '../context/gamesContextValue';
 import { stubGraphql } from './helpers/graphqlFetch';
 
 // A pdf.js stand-in (PdfReader.test.tsx covers the reader): records
@@ -41,7 +44,7 @@ afterEach(() => {
 });
 
 /** The rules page at `path` in a memory router, as the app routes it with the filter's store around. */
-function renderRules(path: string, collection: Game[] = TABBED) {
+function renderRules(path: string, collection: Game[] = TABBED, over: Partial<GamesData> = {}) {
   // FilterProvider needs the router's context, so it sits inside the route.
   const router = createMemoryRouter(
     [
@@ -58,7 +61,7 @@ function renderRules(path: string, collection: Game[] = TABBED) {
     { initialEntries: [path] },
   );
   render(
-    <CollectionFixture collection={collection}>
+    <CollectionFixture collection={collection} {...over}>
       <RouterProvider router={router} />
     </CollectionFixture>,
   );
@@ -552,7 +555,7 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
   const choose = () => buttonIn(card(), /^Choose Kingdom cards/);
 
   const finish = () => {
-    const sheet = screen.getByLabelText('Kingdom cards', { selector: '[role="dialog"]' });
+    const sheet = screen.getByLabelText(/Kingdom cards$/, { selector: '[role="dialog"]' });
     fireEvent.click(within(sheet).getByText('Done', { selector: 'button' }));
   };
   const ticked = () => within(card()).queryAllByRole('checkbox', { checked: true });
@@ -674,15 +677,19 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
     expect(kingdomCards()).toHaveLength(26);
   });
 
+  const FIRST = 'gameroom:score:dominion:first-game';
+  const OWN = 'gameroom:score:dominion:deal';
+  const saved = (key: string) => JSON.parse(window.localStorage.getItem(key)!) as string[];
+
   it("offers new players the rulebook's first-game cards, and fills them in, with no Kingdom to choose", () => {
     renderRules('/rules/dominion?p=3', DOMINION);
     fireEvent.click(setupButton());
-    expect(within(card()).queryByRole('button', { name: /^Choose Kingdom cards/ })).toBeNull();
+    expect(within(card()).queryByRole('button', { name: /Kingdom cards$/ })).toBeNull();
     expect(within(card()).getByRole('checkbox', { name: /^For a first game use Cellar/ })).toBeInTheDocument();
     fireEvent.click(within(card()).getByRole('button', { name: 'Use these cards' }));
-    expect(window.localStorage.getItem('gameroom:score:dominion:deal')).toBe(JSON.stringify(FIRST_GAME));
+    expect(saved(FIRST)).toEqual(FIRST_GAME);
     // The pop-up opens on them, so the table sees what was filled in.
-    const sheet = screen.getByRole('dialog', { name: 'Kingdom cards' });
+    const sheet = screen.getByRole('dialog', { name: 'Recommended Kingdom cards' });
     expect(onlyChosen(sheet)).toHaveTextContent('10 of 10');
     finish();
     experienced();
@@ -698,6 +705,85 @@ describe('the Kingdom cards step on the Dominion setup card', () => {
     expect(within(card()).getByRole('checkbox', { name: /^For a first game/ })).toBeChecked();
     experienced();
     expect(ticked()).toHaveLength(0);
+  });
+
+  describe("when the Kingdom step is New players' too, as the live card has it", () => {
+    const LIVE = readCards(
+      [...SETUP_CARDS].map((c) =>
+        c.gameId === 'dominion'
+          ? {
+              ...c,
+              body: c.body.replace(/("id":"kingdom","text":\[[^\]]*\],"counts":null,"level":)"experienced"/, '$1null'),
+            }
+          : c,
+      ),
+    );
+    const open = (path = '/rules/dominion?p=3') => {
+      renderRules(path, DOMINION, { cards: LIVE });
+      fireEvent.click(setupButton());
+    };
+    const recommended = () => buttonIn(card(), /^Recommended Kingdom cards/);
+    const sheet = () => screen.getByRole('dialog', { name: /Kingdom cards$/ });
+    const count = () => onlyChosen(sheet());
+
+    it('calls the step Recommended for new players and opens on the first ten, ready to Done', () => {
+      open();
+      fireEvent.click(recommended());
+      expect(sheet()).toHaveAccessibleName('Recommended Kingdom cards');
+      expect(count()).toHaveTextContent('10 of 10');
+      for (const name of FIRST_GAME) expect(kingdomCard(name)).toHaveAttribute('aria-pressed', 'true');
+      finish();
+      expect(ticked()).toHaveLength(1);
+    });
+
+    it('keeps a swap for new players, and leaves the other list alone', () => {
+      window.localStorage.setItem(OWN, '["Village"]');
+      open();
+      fireEvent.click(recommended());
+      fireEvent.click(kingdomCard('Moat'));
+      fireEvent.click(kingdomCard('Gardens'));
+      finish();
+      experienced();
+      fireEvent.click(choose());
+      expect(sheet()).toHaveAccessibleName('Kingdom cards');
+      expect(count()).toHaveTextContent('1 of 10');
+      finish();
+      press(card(), 'New players');
+      fireEvent.click(recommended());
+      expect(kingdomCard('Gardens')).toHaveAttribute('aria-pressed', 'true');
+      expect(kingdomCard('Moat')).toHaveAttribute('aria-pressed', 'false');
+      expect(saved(OWN)).toEqual(['Village']);
+    });
+
+    it('starts over with the first ten when the list was emptied', () => {
+      open();
+      fireEvent.click(recommended());
+      fireEvent.click(choice('Clear choices'));
+      expect(count()).toHaveTextContent('0 of 10');
+      finish();
+      fireEvent.click(recommended());
+      expect(count()).toHaveTextContent('10 of 10');
+    });
+
+    it('tells the score pad which list the table is playing', () => {
+      const table = () => window.localStorage.getItem('gameroom:score:dominion:table');
+      open();
+      expect(table()).toBe('"own"');
+      fireEvent.click(recommended());
+      expect(table()).toBe('"first"');
+      finish();
+      experienced();
+      expect(table()).toBe('"own"');
+      press(card(), 'New players');
+      expect(table()).toBe('"first"');
+    });
+
+    it("leaves Intrigue's step and list as they were", () => {
+      open('/rules/dominion/intrigue?p=3');
+      fireEvent.click(choose());
+      expect(sheet()).toHaveAccessibleName('Kingdom cards');
+      expect(count()).toHaveTextContent('0 of 10');
+    });
   });
 
   it('has no first-game button on Intrigue or another game', () => {

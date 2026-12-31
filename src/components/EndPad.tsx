@@ -7,7 +7,7 @@ import { useKingdomPicks } from '../hooks/useKingdomPicks';
 import { useNewPlay } from '../hooks/useSaveToLog';
 import { useScoringLines } from '../hooks/useScoringLines';
 import { useCelebrateOnMount } from '../hooks/useWin';
-import { KINGDOM_LIST } from '../utils/kingdomCards';
+import { FIRST_GAME, KINGDOM_LIST } from '../utils/kingdomCards';
 import { amount, fieldsFor, padPlaces, padTies, padTotals, unitIn } from '../utils/pad';
 import { ordinal, tieNotes } from '../utils/standings';
 import { useConfirm } from './ConfirmSheet';
@@ -22,11 +22,13 @@ import { must, present } from '../../shared/must.ts';
 function useOptions(from: CodedPadSpec['options']): { options: PadOptions; clear: () => void } {
   const [search] = useSearchParams();
   const [map] = useState(() => (search.get('map') === 'europe' ? 'europe' : 'usa'));
-  const [picked, setPicked] = useKingdomPicks();
+  const { lists, table } = useKingdomPicks();
+  const { picked, set } = lists[table];
   if (from === 'map') return { options: new Set([map]), clear: () => {} };
   if (from !== 'kingdom') return { options: new Set(), clear: () => {} };
   const scoring = KINGDOM_LIST.flatMap((c) => (c.scores && picked.includes(c.name) ? [c.scores] : []));
-  return { options: new Set(scoring), clear: () => setPicked([]) };
+  // New players' list starts over at the first game's cards.
+  return { options: new Set(scoring), clear: () => set(table === 'first' ? [...FIRST_GAME] : []) };
 }
 
 /**
@@ -51,8 +53,7 @@ function Won({ seats, unit }: { seats: readonly Seat[]; unit: string }) {
 
 /**
  * The pad for a game scored once, at the end (data/pads.ts): names, then one sheet (ScoreTable).
- * Ticket to Ride's map is the address's (`?map=europe`). Dominion's Kingdom is setup's, and New
- * game clears it.
+ * Ticket to Ride's map is `?map=europe`. Dominion's Kingdom is setup's, reset by New game.
  */
 export default function EndPad({
   spec,
