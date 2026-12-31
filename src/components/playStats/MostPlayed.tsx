@@ -64,7 +64,7 @@ function Tower({
           {plays.length} <span className="sr-only">{plays.length === 1 ? 'play' : 'plays'} of</span>
         </span>{' '}
         <span
-          className={`mt-0.5 block text-[12px] leading-tight wrap-anywhere max-xs:tracking-[-0.3px] ${on ? 'font-bold' : ''}`}
+          className={`mt-0.5 block text-[14px] leading-tight wrap-anywhere max-xs:tracking-[-0.3px] ${on ? 'font-bold' : ''}`}
         >
           {game.name}
         </span>
