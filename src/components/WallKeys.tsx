@@ -83,10 +83,10 @@ export default function WallKeys({
                 );
               })}
               {/* How a tile's points add up shows only where there's room, which larger text takes. */}
-              <span className="@container min-w-0 text-right text-[16px] leading-5 tabular-nums">
+              <span className="@container min-w-0 text-right text-[16px] leading-tight tabular-nums">
                 {got && got.across > 0 && got.down > 0 && (
                   // Over its points, and only where the text is small enough to fit beside the wall.
-                  <span className="hidden justify-end text-[12px] leading-4 whitespace-nowrap text-text2 max-[1344px]:@[1.6em]:flex">
+                  <span className="hidden justify-end text-[12px] leading-[1.333] whitespace-nowrap text-text2 max-[1344px]:@[1.6em]:flex">
                     {got.across} + {got.down}
                   </span>
                 )}
