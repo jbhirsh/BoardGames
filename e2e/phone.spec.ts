@@ -376,7 +376,7 @@ test("the rules page's setup card takes taps 44px each way", async ({ page }) =>
   await saveTable(page, 'catan', 5);
   await page.goto('/rules/catan?p=5');
   await expect(page.getByRole('button', { name: 'Search the rulebook' })).toBeVisible();
-  await takesTaps44([page.getByRole('button', { name: 'Rule Helper', exact: true })]);
+  await takesTaps44([page.getByRole('button', { name: 'Open the Rule Helper', exact: true })]);
   await openSetup(page);
   await takesTaps44([page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'Setup' })]);
   const card = page.getByRole('region', { name: 'Setup for Catan' });

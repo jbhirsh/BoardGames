@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { GAME_WINDOWS } from '../src/data/castleDrawing';
 import { must } from '../shared/must.ts';
-import { test, expect, stubOperation } from './fixtures';
+import { test, expect, openRuleHelper, stubOperation } from './fixtures';
 
 // The owner's Hogwarts Battle campaign. On a phone: its Rule Helper tab, a saved attempt and the old address. A visitor
 // gets nothing. A wide screen shows two columns.
@@ -12,7 +12,7 @@ const tabs = (page: Page) => page.getByRole('group', { name: 'Rule Helper' });
 /** Hogwarts Battle's rules page with its Campaign tab open. */
 async function openCampaign(page: Page): Promise<void> {
   await page.goto('/rules/hogwarts-battle');
-  await page.getByRole('button', { name: 'Rule Helper', exact: true }).click();
+  await openRuleHelper(page);
   await tabs(page).getByRole('button', { name: 'Campaign' }).click();
 }
 
@@ -138,6 +138,36 @@ test.describe('on a wide screen', () => {
     return { castle, rows };
   }
 
+  test('the castle stands above the rows in the column beside the rulebook', async ({ page }) => {
+    await asOwner(page, [GAME_ONE]);
+    await openCampaign(page);
+    await expect(page.getByText('1 of 7 games won')).toBeVisible();
+    await expect
+      .poll(async () => {
+        const { castle, rows } = await places(page);
+        return rows.y - (castle.y + castle.height);
+      })
+      .toBeGreaterThanOrEqual(0);
+  });
+});
+
+test.describe('in a dock wide enough', () => {
+  test.use({ viewport: { width: 1280, height: 956 } });
+
+  test('the castle stands beside the rows', async ({ page }) => {
+    await asOwner(page, [GAME_ONE]);
+    await openCampaign(page);
+    await expect(page.getByText('1 of 7 games won')).toBeVisible();
+    // Taller than its drawing, the castle gets more sky rather than cropped sides.
+    await expect(page.getByRole('img', { name: /^A castle at night/ })).toHaveAttribute('viewBox', /^0 -\d+ 370 /);
+    const castle = (await page.getByRole('img', { name: /^A castle at night/ }).boundingBox())!;
+    const rows = (await page.getByRole('button', { name: /^Game 1/ }).boundingBox())!;
+    expect(castle.x + castle.width).toBeLessThan(rows.x);
+    // The castle fills the card's height, down past the last row.
+    const last = (await page.getByRole('button', { name: 'New campaign' }).boundingBox())!;
+    expect(castle.y + castle.height).toBeGreaterThanOrEqual(last.y + last.height - 1);
+  });
+
   test('a picked row’s window is on screen, however long its tries are', async ({ page }) => {
     const lost = Array.from({ length: 20 }, (_, i) => ({ ...GAME_ONE, id: `${GAME_ONE.id.slice(0, -2)}${i + 10}` }));
     await asOwner(
@@ -155,27 +185,6 @@ test.describe('on a wide screen', () => {
     const castle = page.getByRole('img', { name: /^A castle at night/ });
     await expect.poll(async () => (await castle.boundingBox())!.y).toBeCloseTo(16, 0);
     await expect(page.getByTestId('castle-ring')).toBeInViewport();
-  });
-
-  test('the castle stands beside the rows, and above them once Ask AI narrows the card', async ({ page }) => {
-    await asOwner(page, [GAME_ONE]);
-    await openCampaign(page);
-    await expect(page.getByText('1 of 7 games won')).toBeVisible();
-    // Taller than its drawing, the castle gets more sky rather than cropped sides.
-    await expect(page.getByRole('img', { name: /^A castle at night/ })).toHaveAttribute('viewBox', /^0 -\d+ 370 /);
-    const wide = await places(page);
-    expect(wide.castle.x + wide.castle.width).toBeLessThan(wide.rows.x);
-    // The castle fills the card's height, down past the last row.
-    const last = (await page.getByRole('button', { name: 'New campaign' }).boundingBox())!;
-    expect(wide.castle.y + wide.castle.height).toBeGreaterThanOrEqual(last.y + last.height - 1);
-
-    await page.getByRole('button', { name: 'Ask AI', exact: true }).click();
-    await expect
-      .poll(async () => {
-        const { castle, rows } = await places(page);
-        return rows.y - (castle.y + castle.height);
-      })
-      .toBeGreaterThanOrEqual(0);
   });
 });
 
@@ -202,7 +211,7 @@ test('a visitor gets the not-found page, no Campaign tab, and asks for no plays'
   await page.goto('/campaign/hogwarts-battle');
   await expect(page.getByRole('heading', { name: 'This box is empty' })).toBeVisible();
   await page.goto('/rules/hogwarts-battle');
-  await page.getByRole('button', { name: 'Rule Helper', exact: true }).click();
+  await openRuleHelper(page);
   await expect(tabs(page).getByRole('button', { name: 'How to play' })).toBeVisible();
   await expect(tabs(page).getByRole('button', { name: 'Campaign' })).toHaveCount(0);
   expect(asked).toEqual([]);

@@ -79,6 +79,8 @@ test('a rules page opened before the games query answers waits behind its grey h
 });
 
 test('the Rule Helper opens on its count picker when the games arrive after the page does', async ({ page }) => {
+  // Beside the rulebook it opens by itself; a dock stays down.
+  await page.setViewportSize({ width: 1470, height: 956 });
   const release = await holdGames(page);
   let load!: () => void;
   const held = new Promise<void>((resolve) => (load = resolve));
@@ -100,7 +102,7 @@ test('the Rule Helper opens on its count picker when the games arrive after the 
 test("a game's house rules head How to play, on every one of its rulebooks", async ({ page }) => {
   const rules = GAMES.find((g) => g.slug === 'hogwarts-battle')!.houseRules!;
   await page.goto('/rules/hogwarts-battle');
-  await page.getByRole('button', { name: 'Rule Helper', exact: true }).click();
+  await openRuleHelper(page);
   await page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'How to play' }).click();
 
   // No card here, so the rules are the whole tab and start open.
@@ -152,7 +154,7 @@ test('the daily cap says the assistant is resting for today, by the box, not to 
 
   // Said by the chat's live region by the box, its notice no live region of its own.
   await expect(
-    page.getByText('The assistant is resting for today. The rulebook below still works.', { exact: true }),
+    page.getByText('The assistant is resting for today. The rulebook still works.', { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0);
@@ -473,6 +475,9 @@ test("a game's setup card follows the player filter, ticks off, and a chip opens
   const cited = page.getByRole('region', { name: 'Catan rules' }).getByRole('group', { name: /^Page 11 of \d+$/ });
   await expect(cited).toBeFocused();
 
+  // Following the chip dropped the dock.
+  await openRuleHelper(page);
+  await expect(card.getByRole('checkbox')).toHaveCount(10);
   // Every line ticked: the steps fold into Setup done, and Show steps brings them back, all read as done.
   for (const box of await card.getByRole('checkbox').all()) await box.click();
   await expect(card.getByRole('group', { name: 'Setup done' })).toBeVisible();
@@ -510,14 +515,13 @@ test('a rulebook that differs from our box says so, and lists what we use instea
   await expect(list).toBeHidden();
 });
 
-// On a phone the arrows' bar sticks above the home indicator, level with Ask AI. A test browser has no such inset.
-// So what is held is that the two never share a column.
+// Where the dock shows, the search results sit above it. Beside the rulebook, the arrows leave Ask AI its corner.
 for (const [width, height] of [
   [402, 874],
   [769, 900],
   [1470, 956],
 ] as const) {
-  test(`Ask AI leaves the search arrows free at ${width}px`, async ({ page }) => {
+  test(`the search arrows stay free at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('/rules/azul');
     const reader = page.getByRole('region', { name: 'Azul rules' });
@@ -526,6 +530,17 @@ for (const [width, height] of [
     await reader.getByRole('searchbox', { name: 'Search the rulebook' }).fill('factory');
     await reader.getByRole('button', { name: 'Search', exact: true }).click();
     const next = reader.getByRole('button', { name: 'Next match' });
+    await expect(next).toBeVisible();
+    if (width < 1400) {
+      const dock = page.getByRole('region', { name: 'Rule Helper' });
+      await expect
+        .poll(
+          async () =>
+            (await dock.boundingBox())!.y - (await next.boundingBox())!.y - (await next.boundingBox())!.height,
+        )
+        .toBeGreaterThanOrEqual(0);
+      return;
+    }
     const ask = page.getByRole('button', { name: 'Ask AI' });
     // The arrows' 44px tap areas reach 6px past what is drawn.
     await expect.poll(async () => (await ask.boundingBox())!.x - (await next.boundingBox())!.x).toBeGreaterThan(32 + 6);

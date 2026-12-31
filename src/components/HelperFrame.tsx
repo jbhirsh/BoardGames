@@ -7,7 +7,6 @@ import { useDockHeight } from '../hooks/useDockHeight';
 import { useGrowFrom } from '../hooks/useGrowFrom';
 import { useScrollAway } from '../hooks/useScrollAway';
 import { SheetClose } from './SheetFrame';
-import { tapTargetClass } from './sharedClasses';
 
 /** What the dock shows when down: its handle and tabs, above the iPhone's home bar. */
 export const DOCK_PEEK = 'calc(68px + env(safe-area-inset-bottom, 0px))';
@@ -126,7 +125,7 @@ export default function HelperFrame({
         bottom: size.bottom,
         translate: open ? '0 0' : peek ? `0 calc(${size.height}px - ${DOCK_PEEK})` : '0 100%',
       }}
-      className={`fixed inset-x-0 z-20 mx-auto flex max-w-228 flex-col overflow-clip rounded-t-panel border border-b-0 border-border bg-surface shadow-(--shadow-lg) [transition:translate_0.42s_var(--ease-glide),height_0.2s] motion-reduce:transition-none print:hidden ${open || peek ? '' : 'invisible'}`}
+      className={`fixed inset-x-0 z-20 mx-auto flex max-w-228 flex-col rounded-t-panel border border-b-0 border-border bg-surface shadow-(--shadow-lg) [transition:translate_0.42s_var(--ease-glide),height_0.2s] motion-reduce:transition-none print:hidden ${open || peek ? '' : 'invisible'}`}
     >
       <div {...drag} className="flex-none touch-none select-none">
         <div className="flex h-4.5 justify-center">
@@ -136,7 +135,8 @@ export default function HelperFrame({
               open ? (tall ? 'Make the Rule Helper shorter' : 'Make the Rule Helper taller') : 'Open the Rule Helper'
             }
             onClick={() => (open ? setTall(!tall) : onOpen())}
-            className={`grid h-full w-16 cursor-grab place-items-center focus-visible:outline-2 focus-visible:outline-blue ${tapTargetClass}`}
+            // Its 44px reach goes up, over the rulebook: the tabs below have their own.
+            className="relative grid h-full w-16 cursor-grab place-items-center after:absolute after:inset-x-0 after:-top-7.75 after:h-11 after:content-[''] focus-visible:outline-2 focus-visible:outline-blue"
           >
             <span aria-hidden="true" className="h-1 w-9 rounded-full bg-border" />
           </button>
@@ -145,7 +145,7 @@ export default function HelperFrame({
       </div>
       <div
         inert={!open}
-        className={`flex min-h-0 flex-1 flex-col border-t border-border [transition:opacity_0.2s,visibility_0s_0.4s] motion-reduce:transition-none ${open ? 'visible opacity-100 delay-[0s]' : 'invisible opacity-0'}`}
+        className={`flex min-h-0 flex-1 flex-col overflow-hidden border-t border-border [transition:opacity_0.2s,visibility_0s_0.4s] motion-reduce:transition-none ${open ? 'visible opacity-100 delay-[0s]' : 'invisible opacity-0'}`}
       >
         {children}
       </div>
