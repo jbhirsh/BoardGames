@@ -6,8 +6,8 @@ import { must } from '../../shared/must.ts';
 const STEP = 5;
 
 /**
- * A player's wall as it stood at the end of a round: a row's picture on Azul's score sheet, and the button that
- * enlarges it. The tiles span 24px. The frame keeps that button visible where its empty spaces are faint.
+ * A player's wall after a round: a row's picture on Azul's score sheet. Tapping it enlarges it.
+ * The tiles span 24px. The frame keeps the button visible where empty spaces are faint.
  */
 export default function SmallWall({ wall, name }: { wall: AzulWall; name: string }) {
   return (
