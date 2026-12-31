@@ -330,12 +330,13 @@ describe('rulesPathFor', () => {
 describe('starterQuestions', () => {
   const game = (slug: string) => COLLECTION.find((g) => g.slug === slug)!;
 
-  it("asks setup, turn and win for a game's own rulebook, at a table it seats", () => {
+  it("asks setup, turn, win and end for a game's own rulebook, at a table it seats", () => {
     const wonders = game('7-wonders');
     expect(starterQuestions(wonders, rulebooks(wonders)[0])).toEqual([
       'How do we set up for 4 players?',
       'How does a turn go?',
       'How do you win?',
+      'When does the game end?',
     ]);
     const two: Game = { ...quickGame, min: 2, max: 2 };
     expect(starterQuestions(two, rulebooks(two)[0])[0]).toBe('How do we set up for 2 players?');
@@ -353,11 +354,13 @@ describe('starterQuestions', () => {
       'Which of these games work for 4 players?',
       `How do you play ${a.name}?`,
       `How do you win at ${b.name}?`,
+      `When does ${a.name} end?`,
     ]);
     expect(starterQuestions(deck, first)).toEqual([
       `How do we deal ${a.name} for ${Math.min(Math.max(4, a.min), a.max)} players?`,
       `How does a turn go in ${a.name}?`,
       `How do you win at ${a.name}?`,
+      `When does ${a.name} end?`,
     ]);
     const solitaire = rulebooks(deck).find((r) => deck.subgames!.find((s) => s.slug === r.part)?.max === 1)!;
     expect(starterQuestions(deck, solitaire)[0]).toBe(`How do we deal ${solitaire.name}?`);
@@ -372,6 +375,7 @@ describe('starterQuestions', () => {
       'What does 5–6 Player Extension change?',
       'How do we set up for 5 players?',
       'How do you win?',
+      'When does the game end?',
     ]);
   });
 

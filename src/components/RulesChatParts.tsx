@@ -148,20 +148,26 @@ export function ChatMessages({
         </div>
       ))}
       {starters.length > 0 && (
-        // Each starter is as wide as its words from sm: up, and fills the line on a phone.
-        <div className="flex flex-col gap-3 sm:items-start" role="group" aria-label="Try asking">
-          {starters.map((q) => (
-            <button
-              key={q}
-              type="button"
-              className={`cursor-pointer rounded-[999px] border border-blue-tint/30 bg-surface px-3 py-1.75 text-center text-[14px] font-medium text-blue hover:not-disabled:bg-blue-bg disabled:cursor-not-allowed disabled:opacity-50 ${tapTargetClass}`}
-              onClick={() => onStarter(q)}
-              disabled={!online}
-              aria-describedby={online ? undefined : statusId}
-            >
-              {q}
-            </button>
-          ))}
+        // Four across where the panel is wide, then two rows of two, then one to a row.
+        <div className="@container">
+          <div
+            className="grid grid-cols-1 gap-3 @min-[35rem]:grid-cols-2 @min-[54rem]:flex"
+            role="group"
+            aria-label="Try asking"
+          >
+            {starters.map((q) => (
+              <button
+                key={q}
+                type="button"
+                className={`cursor-pointer rounded-[999px] border border-blue-tint/30 bg-surface px-3 py-1.75 text-center text-[14px] font-medium text-blue hover:not-disabled:bg-blue-bg disabled:cursor-not-allowed disabled:opacity-50 ${tapTargetClass}`}
+                onClick={() => onStarter(q)}
+                disabled={!online}
+                aria-describedby={online ? undefined : statusId}
+              >
+                {q}
+              </button>
+            ))}
+          </div>
         </div>
       )}
       {isLoading && last?.role !== 'assistant' && (
