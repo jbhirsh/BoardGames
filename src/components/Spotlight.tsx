@@ -99,7 +99,7 @@ export default function Spotlight({
           <div
             key={g.slug}
             data-lit={i === at || undefined}
-            className={`size-(--tile) flex-none rounded-[14px] [transition:opacity_0.15s,transform_0.15s,box-shadow_0.15s] ${i === at ? 'z-1 scale-105 opacity-100 shadow-[0_0_32px_var(--color-gold)] outline-3 outline-offset-2 outline-gold' : done ? 'opacity-15' : 'opacity-45'}`}
+            className={`size-(--tile) flex-none rounded-[14px] [transition:opacity_0.15s,transform_0.15s,box-shadow_0.15s] motion-reduce:transition-none ${i === at ? 'z-1 scale-105 opacity-100 shadow-[0_0_32px_var(--color-gold)] outline-3 outline-offset-2 outline-gold' : done ? 'opacity-15' : 'opacity-45'}`}
           >
             {g.img ? (
               <img src={g.img} alt="" className={artClass} />
