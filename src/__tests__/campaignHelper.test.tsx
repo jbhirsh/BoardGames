@@ -135,6 +135,14 @@ describe('the campaign in the Rule Helper', () => {
     expect(router.state.preventScrollReset).toBe(true);
   });
 
+  it('has no game to ask the owner about in another game', async () => {
+    await open(DCC, true);
+    openGameEnd();
+    await act(async () => {});
+    expect(gameQuestion()).toBeNull();
+    expect(floorQuestion()).not.toBeNull();
+  });
+
   it('keeps the picker off the Campaign tab, whose tries link leads there', async () => {
     await open('hogwarts-battle', true);
     openSetup();
