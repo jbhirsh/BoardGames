@@ -249,3 +249,31 @@ test('a co-op game is logged as lost', async ({ page }) => {
     .poll(() => sent)
     .toEqual(expect.objectContaining({ players: [{ name: 'Ana', score: null, won: false }] }));
 });
+
+test('names sit two to a row in Log a play, and a long one takes a row of its own', async ({ page }) => {
+  await asOwner(page);
+  await stubOperation(page, 'Plays', () => ({ plays: plays() }));
+  await page.goto('/plays');
+  await page.getByRole('button', { name: 'Log a play' }).click();
+  await page.getByRole('searchbox', { name: 'Search games' }).fill('7 Won');
+  await page.getByRole('button', { name: '7 Wonders' }).click();
+  await page
+    .getByRole('dialog', { name: 'Log a play of 7 Wonders' })
+    .getByRole('button', { name: /^Who played/ })
+    .click();
+  const players = page.getByRole('dialog', { name: 'Who played' });
+  const add = players.getByRole('button', { name: 'Add player' });
+  await add.click();
+  await add.click();
+  const boxes = players.getByRole('textbox');
+  const place = async (i: number) => (await boxes.nth(i).boundingBox())!;
+  const half = (await place(0)).width;
+  expect((await place(1)).y).toBe((await place(0)).y);
+  // The second of a row: it drops to its own, and the third comes up beside the first.
+  await boxes.nth(1).fill('Bartholomew Featherston');
+  await expect.poll(async () => (await place(1)).width).toBeGreaterThan(half * 1.8);
+  await expect.poll(async () => (await place(2)).y).toBe((await place(0)).y);
+  await expect.poll(async () => (await place(1)).y).toBeGreaterThan((await place(0)).y);
+  await boxes.nth(1).fill('Bo');
+  await expect.poll(async () => (await place(1)).width).toBe(half);
+});
