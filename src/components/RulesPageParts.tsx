@@ -208,7 +208,18 @@ export function HelperCard({
   part: string | undefined;
 } & Pick<
   ComponentProps<typeof RulesHelper>,
-  'game' | 'book' | 'group' | 'arrival' | 'cards' | 'deck' | 'picks' | 'failed' | 'onKingdom' | 'frame' | 'ask'
+  | 'game'
+  | 'book'
+  | 'group'
+  | 'arrival'
+  | 'cards'
+  | 'deck'
+  | 'picks'
+  | 'picker'
+  | 'failed'
+  | 'onKingdom'
+  | 'frame'
+  | 'ask'
 >) {
   const { noPoints, calculatorNote, scorePath, gameEnd, campaign, setupHere, tutorial, firstPath } = view;
   const [used, setUsed] = useState(props.frame.open);

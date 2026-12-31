@@ -10,7 +10,7 @@ import { bggInfo, gameCards, games, ownerAwards, rulebooks, scorePictures, subGa
 import type { CollectionGame } from '../_db/collectionRules.js';
 import type { Honour } from '../_lib/bgg.js';
 import { blobUrl, storedRulebookPath, type BlobBase } from '../_lib/blobFiles.js';
-import { isSafeCard, isSafePicture } from '../_lib/scorePicture.js';
+import { isSafeCard, isSafePicture, isWebp } from '../_lib/scorePicture.js';
 import { wishlistOf, wishlistReads, type WishlistGame } from './suggestions.js';
 
 interface BggView {
@@ -164,6 +164,24 @@ const isPainting = (image: string, safe = isSafePicture) => !image.startsWith('<
 /** Where Dominion's pictures are in `score_pictures`: "kingdom/Village", and "kingdom-card/Village" for the whole card. */
 const KINGDOM = ['kingdom/', 'kingdom-card/'] as const;
 
+/** The campaign pickers' pictures (public/campaign), by scene: "campaign/dcc/s1". */
+const CAMPAIGN = 'campaign/';
+
+export async function listCampaignPictures(
+  deps: Pick<SuggestionsDeps, 'db'>,
+  scene: string,
+): Promise<Array<{ name: string; image: string }>> {
+  if (!/^[a-z]+$/.test(scene)) return [];
+  const folder = `${CAMPAIGN}${scene}/`;
+  const db = await deps.db();
+  const rows = await db
+    .select()
+    .from(scorePictures)
+    .where(like(scorePictures.name, `${folder}%`))
+    .orderBy(asc(scorePictures.name));
+  return rows.filter((p) => isWebp(p.image)).map((p) => ({ name: p.name.slice(folder.length), image: p.image }));
+}
+
 /** Dominion's pictures, small or `whole`. The art isn't ours, so only paintings at the size shown are kept, never a drawing that scales. */
 export async function listKingdomPictures(
   deps: Pick<SuggestionsDeps, 'db'>,
@@ -218,7 +236,7 @@ export async function listGames(deps: Pick<SuggestionsDeps, 'db'>, base: BlobBas
     db
       .select()
       .from(scorePictures)
-      .where(and(...[...KINGDOM, RULES].map((folder) => notLike(scorePictures.name, `${folder}%`))))
+      .where(and(...[...KINGDOM, RULES, CAMPAIGN].map((folder) => notLike(scorePictures.name, `${folder}%`))))
       .orderBy(asc(scorePictures.name)),
     db
       .select()

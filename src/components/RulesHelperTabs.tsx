@@ -1,4 +1,5 @@
 // The Rule Helper card's three tabs (RulesHelper.tsx).
+import type { ReactNode } from 'react';
 import type { useSetupCard } from '../hooks/useSetupCard';
 import { hasTopics, howtoLinesOf, type cardsOf } from '../data/gameCards';
 import { countMatters } from '../data/setupLines';
@@ -155,6 +156,7 @@ export function EndTab({
   failed,
   onPlayers,
   onOpen,
+  result,
 }: {
   game: Game;
   book: Rulebook;
@@ -166,6 +168,8 @@ export function EndTab({
   failed: boolean;
   onPlayers: (n: number) => void;
   onOpen: (c: Cited) => void;
+  /** The campaign's question about how it ended. */
+  result?: ReactNode;
 }) {
   const { ruleCounts, players, lines } = view;
   return (
@@ -186,9 +190,12 @@ export function EndTab({
       score={scorePath ? { to: scorePath, state: cameFromPage(pathname) } : undefined}
       intro={noPoints}
       extra={
-        calculatorNote?.type === 'needs-custom' ? (
-          <CalculatorNote game={game.name} slug={game.slug} calculator={calculatorNote} ruleLines={[]} />
-        ) : undefined
+        <>
+          {result}
+          {calculatorNote?.type === 'needs-custom' && (
+            <CalculatorNote game={game.name} slug={game.slug} calculator={calculatorNote} ruleLines={[]} />
+          )}
+        </>
       }
       pdf={book.pdf}
       label={book.label}

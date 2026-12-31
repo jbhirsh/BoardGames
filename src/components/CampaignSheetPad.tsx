@@ -7,7 +7,6 @@ import {
   floorScore,
   freshCampaign,
   isComplete,
-  loadCampaign,
   nextFloor,
   playing,
   racesOpen,
@@ -16,7 +15,7 @@ import {
   startingStats,
   type Campaign,
 } from '../utils/campaignSheet';
-import { safeStorage } from '../client/safeStorage';
+import { loadSheet, saveSheet } from '../client/campaignStore';
 import { BenefitsSheet, UpgradeGoldSheet } from './CampaignBenefitsSheet';
 import CampaignFloorSheet from './CampaignFloorSheet';
 import { ClassSheet, CrawlerSheet, RaceSheet } from './CampaignCrawlerSheets';
@@ -35,18 +34,6 @@ type Sheet =
   | { kind: 'benefits' }
   | { kind: 'gold'; benefit: number };
 
-const keyFor = (game: CampaignGameId) => `gameroom:score:${game}`;
-
-function load(game: CampaignGameId): Campaign {
-  let saved: unknown;
-  try {
-    saved = JSON.parse(safeStorage.get(keyFor(game)) ?? 'null');
-  } catch {
-    // Unreadable text is left as nothing, which loads as a fresh campaign.
-  }
-  return loadCampaign(saved);
-}
-
 /**
  * Dungeon Crawler Carl's campaign sheet (campaignSheet.ts), typing only the party name.
  *   - Party, next floor, score and floor tiles.
@@ -58,12 +45,12 @@ function load(game: CampaignGameId): Campaign {
 export default function CampaignSheetPad({ game }: { game: CampaignGameId }) {
   const { ask, dialog } = useConfirm();
   const lines = useScoringLines(game)(null);
-  const [campaign, setCampaign] = useState(() => load(game));
+  const [campaign, setCampaign] = useState(() => loadSheet(game));
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [benefitsWho, setBenefitsWho] = useState(0);
 
   useEffect(() => {
-    safeStorage.set(keyFor(game), JSON.stringify(campaign));
+    saveSheet(game, campaign);
   }, [game, campaign]);
 
   const update = (change: (c: Campaign) => Campaign) => setCampaign(change);

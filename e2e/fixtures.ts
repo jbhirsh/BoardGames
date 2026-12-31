@@ -15,6 +15,9 @@ import {
  */
 
 /** The anonymous voter id the page finds in localStorage, so vote bodies are exact. */
+/** A one-pixel WebP. */
+const DOT = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=';
+
 export const ANON_ID = 'e2e-anon-00000001';
 
 import { recordCoverage } from './coverage/record.ts';
@@ -224,6 +227,8 @@ async function stubBackend(page: Page, baseURL: string, unexpected: string[]): P
   // Signed out: no Better Auth session either.
   await stubAuth(page, '/get-session', () => null);
   await stubOperation(page, 'Games', () => GAMES_WITH_CARDS);
+  // One picture, so a campaign picker's scene script runs.
+  await stubOperation(page, 'CampaignPictures', () => ({ campaignPictures: [{ name: 's1', image: DOT }] }));
   await stubOperation(page, 'KingdomPictures', ({ whole }) => ({ kingdomPictures: kingdomPictures(whole === true) }));
   await stubOperation(page, 'RulePictures', ({ names }) => ({ rulePictures: pieceDiscs(names) }));
   // A count for every id asked about, zeros included; a vote answers the

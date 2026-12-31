@@ -18,7 +18,7 @@ import { limits } from './limits.js';
 import { timedResolvers } from './timed.js';
 import { fillInRun, startFillIn } from './fillIn.js';
 import { approveRulebook, rulebookReview, turnDownRulebook } from './rulebookReview.js';
-import { approvedCards, listGames, listKingdomPictures, listRulePictures } from './games.js';
+import { approvedCards, listGames, listCampaignPictures, listKingdomPictures, listRulePictures } from './games.js';
 import { moveGame, type MoveInput } from './moves.js';
 import { removeGame } from './removal.js';
 import { dismissToolIdea, toolIdeas } from './toolIdeas.js';
@@ -102,6 +102,9 @@ const Query = {
 
   kingdomPictures: (_: unknown, { whole }: { whole: boolean }, ctx: ApiContext) =>
     guarded(...SUGGESTIONS, () => listKingdomPictures(ctx.deps.suggestions, whole)),
+
+  campaignPictures: (_: unknown, { scene }: { scene: string }, ctx: ApiContext) =>
+    guarded(...SUGGESTIONS, () => listCampaignPictures(ctx.deps.suggestions, scene)),
 
   rulePictures: (_: unknown, args: { names: string[] }, ctx: ApiContext) =>
     guarded(...SUGGESTIONS, () => listRulePictures(ctx.deps.suggestions, args.names)),

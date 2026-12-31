@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGames } from '../context/useGames';
 import { focusTarget } from '../client/focus';
-import { cardsOf, setupCardOf, withExtension } from '../data/gameCards';
+import { cardsOf, setupCardOf, withExtension, type GameCards } from '../data/gameCards';
 import type { Game } from '../data/types';
 import { cardBooks } from '../utils/rulebooks';
 import { useSetupCard } from './useSetupCard';
@@ -29,12 +29,14 @@ export function usePageSetup(
   slug: string | undefined,
   part: string | undefined,
   seats: number,
+  /** The campaign picker's cut of each card: its floor or heroes. */
+  shape: (cards: GameCards | undefined) => GameCards | undefined = (cards) => cards,
 ) {
   const games = useGames();
   // The owner's approved setup and score cards (#517). A part or tab may have its own (#575), keyed `game.part`;
   // otherwise the game's.
-  const partCards = games.cards?.get(`${slug}.${part}`);
-  const stored = cardsOf(games.cards, slug ?? '', part);
+  const partCards = shape(games.cards?.get(`${slug}.${part}`));
+  const stored = shape(cardsOf(games.cards, slug ?? '', part));
   const addOn = game?.subgames?.find((s) => s.slug === part);
   const tabAt = tabFor(game, part);
   const tab = partCards?.setup ? tabAt : undefined;

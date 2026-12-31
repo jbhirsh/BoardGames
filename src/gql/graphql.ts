@@ -239,6 +239,13 @@ export type SessionQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type SessionQuery = { session: { admin: boolean } };
 
+export type CampaignPicturesQueryVariables = Exact<{
+  scene: string;
+}>;
+
+
+export type CampaignPicturesQuery = { campaignPictures: Array<{ name: string, image: string }> };
+
 export type FillInRunQueryVariables = Exact<{
   id: string;
 }>;
@@ -851,6 +858,14 @@ export const SessionDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<SessionQuery, SessionQueryVariables>;
+export const CampaignPicturesDocument = new TypedDocumentString(`
+    query CampaignPictures($scene: String!) {
+  campaignPictures(scene: $scene) {
+    name
+    image
+  }
+}
+    `) as unknown as TypedDocumentString<CampaignPicturesQuery, CampaignPicturesQueryVariables>;
 export const FillInRunDocument = new TypedDocumentString(`
     query FillInRun($id: String!) {
   fillInRun(id: $id) {

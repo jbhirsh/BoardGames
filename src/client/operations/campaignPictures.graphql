@@ -1,0 +1,7 @@
+# The campaign pickers' scene pictures (hooks/useScene.ts).
+query CampaignPictures($scene: String!) {
+  campaignPictures(scene: $scene) {
+    name
+    image
+  }
+}
