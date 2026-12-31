@@ -92,7 +92,7 @@ export default function KeywordTiles({
       {tiles.map((tile, i) => (
         <li
           key={tile.id}
-          className={`flex flex-col items-center justify-center gap-0.75 px-0.5 ${i % perLine ? 'border-l border-text/22' : ''}`}
+          className={`flex flex-col items-center justify-center gap-1 px-0.5 ${i % perLine ? 'border-l border-text/22' : ''}`}
           style={{ width: `${100 / perLine}%`, '--i': i } as CSSProperties}
         >
           <KeywordIcon keyword={tile.icon} className={`size-5 shrink-0 stroke-[1.7] ${draw ? drawClass : ''}`} />
