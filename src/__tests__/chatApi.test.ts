@@ -321,7 +321,7 @@ describe('askRules', () => {
 
   describe('when the answer stops short', () => {
     const CUT_OFF = '\n\n_(Answer cut off — please try again.)_';
-    const DECLINED = "\n\n_(The assistant can't answer that one — the rulebook below still can.)_";
+    const DECLINED = "\n\n_(The assistant can't answer that one — the rulebook still can.)_";
 
     it('ends an answer that ran out of tokens with the cut-off note', async () => {
       const { api, streamRulesAnswer } = chatApi();

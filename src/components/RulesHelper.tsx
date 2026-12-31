@@ -119,9 +119,18 @@ export default function RulesHelper({
     });
   };
 
+  const { onReturn } = back;
+  // The dock closed to show the page, so the arrow opens it again, to show the ref.
+  const returnToRef =
+    onReturn &&
+    (() => {
+      if (!frame.column) frame.onOpen();
+      onReturn();
+    });
+
   return (
     <div className="contents" onClickCapture={back.capture}>
-      {back.onReturn && <ReturnButton onReturn={back.onReturn} />}
+      {returnToRef && <ReturnButton onReturn={returnToRef} />}
       <RuleHelper
         {...frame}
         tutorial={

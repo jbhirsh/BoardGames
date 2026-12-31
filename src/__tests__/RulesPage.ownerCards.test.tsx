@@ -784,6 +784,19 @@ describe('a game inside a game, with a card of its own (#575)', () => {
     expect(screen.queryByRole('button', { name: /^Back to where you were/ })).not.toBeInTheDocument();
   });
 
+  it('opens the dock again as the arrow goes back to a ref', async () => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    const real = window.matchMedia.bind(window);
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+      query === '(max-width: 1399px)' ? { ...real(query), matches: true } : real(query),
+    );
+    open(`catan.${part}`);
+    openSetup();
+    fireEvent.click(screen.getByText('p.4').closest('a')!);
+    fireEvent.click(await screen.findByRole('button', { name: /^Back to where you were/ }));
+    expect(await screen.findByRole('button', { name: 'Make the Rule Helper taller' })).toBeInTheDocument();
+  });
+
   it('shows no card for it from a card kept only for the game under another key', () => {
     open('catan.some-other-part');
     expect(screen.queryByRole('checkbox', { name: /Use the frame pieces/ })).not.toBeInTheDocument();

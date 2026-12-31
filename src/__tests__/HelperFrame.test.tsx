@@ -82,6 +82,37 @@ describe('the dock', () => {
     expect(handle()).toHaveAccessibleName('Open the Rule Helper');
   });
 
+  it('stays down after a drag too small to move it a step', () => {
+    render(<Dock />);
+    for (const dy of [80, -20]) {
+      drag(dy);
+      expect(panel().style.translate).toContain('--dock-peek');
+      expect(panel().style.transition).toBe('');
+      expect(handle()).toHaveAccessibleName('Open the Rule Helper');
+    }
+  });
+
+  it('forgets a press that left the handle before it dragged', () => {
+    render(<Dock />);
+    pointer('pointerDown', 500);
+    fireEvent.pointerLeave(handle());
+    pointer('pointerMove', 400);
+    pointer('pointerUp', 400);
+    expect(handle()).toHaveAccessibleName('Open the Rule Helper');
+  });
+
+  it('isn’t closed by a scroll while a sheet is over it', () => {
+    render(<Dock start />);
+    const sheet = document.body.appendChild(document.createElement('div'));
+    sheet.setAttribute('aria-modal', 'true');
+    fireEvent.touchStart(sheet);
+    vi.spyOn(window, 'scrollY', 'get').mockReturnValue(200);
+    fireEvent.scroll(window);
+    fireEvent.scroll(window);
+    expect(handle()).toHaveAccessibleName('Make the Rule Helper taller');
+    sheet.remove();
+  });
+
   it('closes from full height when dragged far down, and a small drag moves nothing', () => {
     render(<Dock start />);
     drag(-80);

@@ -39,7 +39,7 @@ export function useDeckChoice(game: ReturnType<typeof findGame>, slug: string | 
   return { deck, deckGame, gameCount, setDeckCount, dismissed, closePopup: () => setDismissed(true) };
 }
 
-/** The players pop-up opens with the page, so closing it focuses the Rule Helper button. */
+/** The players pop-up opens with the page, so closing it focuses the Setup tab or the Rule Helper button. */
 export function useFocusSetupOnClose(popupOpen: boolean) {
   const wasOpen = useRef(popupOpen);
   useEffect(() => {

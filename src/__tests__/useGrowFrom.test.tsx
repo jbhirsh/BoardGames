@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useRef } from 'react';
 import { useGrowFrom } from '../hooks/useGrowFrom';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
@@ -49,6 +49,20 @@ describe('useGrowFrom', () => {
     expect(column()).toHaveTextContent('shown');
     act(() => made[1].motion.onfinish?.());
     expect(column()).toHaveTextContent('gone');
+  });
+
+  it('grows from the button that was pressed, and shrinks back to it', () => {
+    const made = stubAnimate();
+    const view = render(<Grows open={false} />);
+    const other = document.body.appendChild(document.createElement('button'));
+    other.setAttribute('data-helper-opener', '');
+    const rect = vi.spyOn(other, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 40, 40));
+    fireEvent.click(other);
+    view.rerender(<Grows open />);
+    view.rerender(<Grows open={false} />);
+    expect(rect).toHaveBeenCalledTimes(2);
+    expect(made).toHaveLength(2);
+    other.remove();
   });
 
   it('opens and closes in place for someone who asked for less motion', () => {

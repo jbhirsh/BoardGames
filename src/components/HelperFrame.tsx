@@ -30,6 +30,25 @@ function useEscape(on: boolean, onClose: () => void) {
   }, [on, onClose]);
 }
 
+/** Focus on the panel's open tab, or else its first button: the dock's handle, or the column's close. */
+function focusInside(el: HTMLElement) {
+  (el.querySelector<HTMLElement>('[aria-pressed="true"]') ?? el.querySelector('button'))?.focus({
+    preventScroll: true,
+  });
+}
+
+/**
+ * Hands focus back to what opened the panel. Where that is gone and the panel itself had focus, it stays on the panel.
+ * The pill is drawn again as the helper closes, so it isn't the element that was pressed.
+ */
+function handBack(el: HTMLElement, opener: Element | null, held: boolean) {
+  const again = opener?.hasAttribute('data-ask-pill') ? '[data-ask-pill]' : '[data-helper-opener]';
+  const pressed = opener instanceof HTMLElement && opener.isConnected ? opener : null;
+  const back = pressed ?? document.querySelector<HTMLElement>(again);
+  if (back) back.focus({ preventScroll: true });
+  else if (held) focusInside(el);
+}
+
 /**
  * Keeps a keyboard's place. Opening moves it to the open tab, and closing hands it back.
  * A helper that opens by itself takes no focus.
@@ -57,12 +76,10 @@ function useHandFocus(panel: { current: HTMLElement | null }, open: boolean) {
       const from = lost ? last.current : at;
       if (!from?.hasAttribute('data-helper-opener')) return;
       opener.current = from;
-      el.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+      focusInside(el);
     } else if (lost || el.contains(at)) {
-      // The pill is drawn again as the helper closes, so it isn't the element that was pressed.
-      const again = opener.current?.hasAttribute('data-ask-pill') ? '[data-ask-pill]' : '[data-helper-opener]';
-      const pressed = opener.current instanceof HTMLElement && opener.current.isConnected ? opener.current : null;
-      (pressed ?? document.querySelector<HTMLElement>(again))?.focus({ preventScroll: true });
+      // Whether the helper itself had focus, which closing is about to make inert or hide.
+      handBack(el, opener.current, el.contains(lost ? last.current : at));
     }
   }, [open, panel]);
 }
@@ -128,7 +145,8 @@ export default function HelperFrame({
       aria-label="Rule Helper"
       style={{
         height: size.height,
-        bottom: size.bottom,
+        // Closed, the tabs stay at the bottom, under any keyboard.
+        bottom: open ? size.bottom : 0,
         translate: open ? '0 0' : peek ? `0 calc(${size.height}px - var(--dock-peek))` : '0 100%',
       }}
       className={`fixed inset-x-0 z-20 mx-auto flex max-w-228 flex-col rounded-t-panel border border-b-0 border-border bg-surface shadow-(--shadow-lg) [transition:translate_0.42s_var(--ease-glide),height_0.2s] motion-reduce:transition-none print:hidden ${open || peek ? '' : 'invisible'}`}

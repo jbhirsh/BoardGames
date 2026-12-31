@@ -10,6 +10,8 @@ function fakes() {
   const element = (label: string) => ({
     label,
     isVisible: () => Promise.resolve(true),
+    waitFor: () => Promise.resolve(),
+    first: () => element(label),
     getByRole: (role: string, options?: { name?: string }) => element(`${role} ${String(options?.name)}`),
     all: () => Promise.resolve([element('checkbox 1'), element('checkbox 2')]),
     click: () => Promise.resolve(void log.push(['tap', label])),
