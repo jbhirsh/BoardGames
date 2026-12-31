@@ -9,6 +9,13 @@ import type { bookGroups } from '../utils/versions';
 import { ytURL } from '../utils/urls';
 import type { Game, SubGame } from '../data/types';
 import RuleHelper from './RuleHelper';
+import DccPicker from './DccPicker';
+import HogwartsPicker from './HogwartsPicker';
+import { FloorResult, GameResult } from './CampaignResult';
+import { CAMPAIGN_GAME } from '../data/hogwartsCampaign';
+import type { CampaignPickerState } from '../hooks/useCampaignPicker';
+import { DCC } from '../utils/campaignPicker';
+import { gameOfPart, partOfGame } from '../utils/campaignGames';
 import type { FrameProps } from './HelperFrame';
 import RulebookChanges from './RulebookChanges';
 import CampaignLoading from './CampaignLoading';
@@ -33,6 +40,7 @@ export default function RulesHelper({
   deck: { deckGame, gameCount, setDeckCount },
   end: { noPoints, calculatorNote, scorePath, gameEnd },
   picks,
+  picker,
   campaign,
   campaignPlays,
   tutorial,
@@ -58,6 +66,7 @@ export default function RulesHelper({
     gameEnd: boolean;
   };
   picks: ReturnType<typeof useHelperPicks>;
+  picker: CampaignPickerState;
   /** The owner's Campaign tab: held while the session loads, then ready. Null for others and other games. */
   campaign: 'loading' | 'ready' | null;
   /** The attempts saved since the page opened, kept while the tab is away. */
@@ -119,6 +128,14 @@ export default function RulesHelper({
     });
   };
 
+  const chapter = game.slug === CAMPAIGN_GAME ? gameOfPart(part) : null;
+  const goToGame = (n: number) =>
+    void navigate(rulebookPath(game.slug, partOfGame(n)), {
+      replace: true,
+      state: arrival,
+      preventScrollReset: true,
+    });
+
   const { onReturn } = back;
   // The dock closed to show the page, so the arrow opens it again, to show the ref.
   const returnToRef =
@@ -137,7 +154,22 @@ export default function RulesHelper({
           tutorial && !howtoJson && helperTab !== 'campaign' && helperTab !== 'ask' ? ytURL(tutorial) : undefined
         }
         setupDone={setupHere?.done}
-        note={book.changes && <RulebookChanges key={book.pdf} changes={book.changes} />}
+        note={
+          <>
+            {/* The Campaign tab has its own castle. */}
+            {game.slug === DCC && <DccPicker picker={picker} onPlayers={choosePlayers} />}
+            {chapter !== null && helperTab !== 'campaign' && (
+              <HogwartsPicker
+                picker={picker}
+                game={chapter}
+                onGame={goToGame}
+                onPlayers={choosePlayers}
+                onTries={() => picks.setTab('campaign')}
+              />
+            )}
+            {book.changes && <RulebookChanges key={book.pdf} changes={book.changes} />}
+          </>
+        }
         tab={helperTab}
         onTab={picks.setTab}
         tabs={{
@@ -191,6 +223,14 @@ export default function RulesHelper({
               failed={failed}
               onPlayers={choosePlayers}
               onOpen={openCited}
+              result={
+                <>
+                  {game.slug === DCC && picker.mode === 'campaign' && <FloorResult picker={picker} />}
+                  {chapter !== null && (
+                    <GameResult game={game} chapter={chapter} onQueued={campaignPlays.onQueued} onGame={goToGame} />
+                  )}
+                </>
+              }
             />
           ),
         }}

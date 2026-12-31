@@ -1,0 +1,76 @@
+// The Rule Helper campaign picker's state: the mode, the floor or heroes picked, and each game's record. Dungeon
+// Crawler Carl's record is its campaign sheet; Hogwarts Battle's is the owner's play log, read where it is drawn.
+import { useCallback, useState } from 'react';
+import { loadSheet, saveSheet } from '../client/campaignStore';
+import { CAMPAIGN_GAME } from '../data/hogwartsCampaign';
+import type { GameCards } from '../data/gameCards';
+import { nextFloor, recordFloor, type Campaign } from '../utils/campaignSheet';
+import { DCC, FLOOR_COUNT, crewCards, floorCards, type Hero, type Mode, type Who } from '../utils/campaignPicker';
+import { must } from '../../shared/must.ts';
+
+function sheetView(sheet: Campaign) {
+  const next = nextFloor(sheet);
+  const cleared = next < 0 ? FLOOR_COUNT : next;
+  const upcoming = Math.min(FLOOR_COUNT, cleared + 1);
+  const tries = must(sheet.floors[upcoming - 1]).defeats;
+  return { cleared, next: upcoming, tries };
+}
+
+const whoOf = (sheet: Campaign): Who => {
+  if (sheet.two) return 'both';
+  return sheet.solo === 0 ? 'carl' : 'donut';
+};
+
+export function useCampaignPicker(slug: string | undefined) {
+  const [sheet, setSheet] = useState(() => loadSheet(DCC));
+  const [mode, setMode] = useState<Mode>('campaign');
+  const [look, setLook] = useState<number | null>(null);
+  const [arcade, setArcade] = useState(1);
+  const [who, setWho] = useState<Who>(() => whoOf(sheet));
+  const [heroes, setHeroes] = useState<readonly Hero[]>(['harry', 'hermione']);
+
+  const record = sheetView(sheet);
+  const floor = mode === 'campaign' ? (look ?? record.next) : arcade;
+  const fresh = floor === 1 && record.tries === 0 && record.cleared === 0;
+
+  const shape = useCallback(
+    (cards: GameCards | undefined) => {
+      if (!cards) return cards;
+      if (slug === DCC) return floorCards(cards, { mode, floor, fresh });
+      return slug === CAMPAIGN_GAME ? crewCards(cards, heroes) : cards;
+    },
+    [slug, mode, floor, fresh, heroes],
+  );
+
+  return {
+    shape,
+    mode,
+    floor,
+    who,
+    heroes,
+    ...record,
+    setMode: (m: Mode) => {
+      if (m === 'arcade') setArcade(floor);
+      setLook(null);
+      setMode(m);
+    },
+    /** Looking at a floor never changes the record. */
+    pickFloor: (n: number) => {
+      if (mode === 'arcade') return setArcade(n);
+      setLook(n === record.next ? null : n);
+    },
+    setWho,
+    setHeroes,
+    /** How the looked-at floor ended. A campaign's Game end alone records it. */
+    recordEnd: (cleared: boolean) => {
+      // Re-read, as the score pad may have changed it since this page opened.
+      const now = loadSheet(DCC);
+      const at = must(now.floors[floor - 1]);
+      const saved = recordFloor(now, floor - 1, { cleared, ticks: at.ticks, bosses: at.bosses });
+      saveSheet(DCC, saved);
+      setSheet(saved);
+      setLook(null);
+    },
+  };
+}
+export type CampaignPickerState = ReturnType<typeof useCampaignPicker>;

@@ -31,6 +31,9 @@ type Query {
   "The pictures of Dominion's cards, by card name: small ones for its rules, or the `whole` cards for the Kingdom picker. Apart from `games`, as nothing else shows them."
   kingdomPictures(whole: Boolean! = false): [KingdomPicture!]!
 
+  "The pictures of a campaign picker's scene (\"dcc\" or \"hogwarts\"). Apart from `games`, as only an open picker shows them."
+  campaignPictures(scene: String!): [KingdomPicture!]!
+
   "The pictures of a game's pieces, for its rules: up to 50 names, and those with no picture are left out. Apart from `games`, as only an open game's rules show them."
   rulePictures(names: [String!]!): [RulePicture!]!
 

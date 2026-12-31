@@ -97,6 +97,9 @@ const MOST_CARD = 80_000;
 /** Whether a whole Dominion card is safe to answer: a WebP. */
 export const isSafeCard = (image: string): boolean => image.length <= MOST_CARD && PAINTING.test(image);
 
+/** Whether a picture is a WebP, of any length. */
+export const isWebp = (image: string): boolean => PAINTING.test(image);
+
 /** Whether a picture is safe to save and to answer: a drawing of our shapes, or a WebP. */
 export function isSafePicture(image: string): boolean {
   if (image.length > MOST) return false;

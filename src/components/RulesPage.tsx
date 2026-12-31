@@ -17,6 +17,7 @@ import { useHelperColumn } from '../hooks/useHelperColumn';
 import RulebookReader from './RulebookReader';
 import { usePageSetup } from '../hooks/usePageSetup';
 import { useHelperPicks } from '../hooks/useHelperPicks';
+import { useCampaignPicker } from '../hooks/useCampaignPicker';
 import { useRulebookFile } from '../hooks/useRulebookFile';
 import WordChecker from './WordChecker';
 import { useKingdomTable } from '../hooks/useKingdomTable';
@@ -65,7 +66,8 @@ function RulesPageFor() {
   const [queuedAttempts, setQueuedAttempts] = useState<readonly string[]>([]);
   // The setup step the Kingdom pop-up was opened from, while it is open.
   const [kingdomStep, setKingdomStep] = useState<string | null>(null);
-  const cards = usePageSetup(game, slug, part, deckGame ? (gameCount ?? 0) : filterPlayers);
+  const picker = useCampaignPicker(slug);
+  const cards = usePageSetup(game, slug, part, deckGame ? (gameCount ?? 0) : filterPlayers, picker.shape);
   const { partCards, stored, firstSetupOpen } = cards;
   const kingdom = useKingdomTable(`${slug}${part === undefined ? '' : `.${part}`}`, cards.setup);
   const { setup } = kingdom;
@@ -158,6 +160,7 @@ function RulesPageFor() {
         admin={admin}
         deck={{ deckGame, gameCount, setDeckCount: deckChoice.setDeckCount }}
         picks={picks}
+        picker={picker}
         queued={queuedAttempts}
         onQueued={(id) => setQueuedAttempts((was) => [...was, id])}
         failed={failed}

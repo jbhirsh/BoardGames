@@ -19,6 +19,7 @@ const NOT_HERS = [
   'WishlistVotes',
   // e2e/fixtures.ts answers these, and an owner stub would hide its answer.
   'BoxArtCovers',
+  'CampaignPictures',
   'KingdomPictures',
   'RulePictures',
   'ToolIdeas',
