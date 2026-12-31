@@ -22,13 +22,14 @@ const FULL = { transform: 'translate(0px, 0px) scale(1)', clipPath: 'inset(0px 0
 
 /** Moves the pop-up holding `grid` out of the small wall `from`, or back. Null where it shouldn't move. */
 function move(grid: Element, from: Element, open: boolean): Animation | null {
-  const panel = grid.closest<HTMLElement>('[role="dialog"]');
-  if (!panel?.animate || window.matchMedia(REDUCED_MOTION).matches) return null;
+  const panel = present(grid.closest<HTMLElement>('[role="dialog"]'));
+  // Not every browser, and no test one, has `animate`.
+  if (!('animate' in panel) || window.matchMedia(REDUCED_MOTION).matches) return null;
   const small = onto(panel, grid, from.getBoundingClientRect());
   panel.style.transformOrigin = '0 0';
   const time = { duration: open ? OPEN_MS : SHUT_MS, easing: EASE, fill: 'both' } as const;
   // The dimmed page behind, which SheetFrame draws beside the panel.
-  panel.previousElementSibling?.animate({ opacity: open ? [0, 1] : [1, 0] }, time);
+  present(panel.previousElementSibling).animate({ opacity: open ? [0, 1] : [1, 0] }, time);
   return panel.animate(open ? [small, FULL] : [FULL, small], time);
 }
 
@@ -61,12 +62,14 @@ export default function WallZoom({
   }, [from]);
 
   const close = () => {
-    if (leaving.current) return false;
+    if (leaving.current) return;
     const shrinking = move(present(grid.current), from, false);
-    if (!shrinking) return onClose();
+    if (!shrinking) {
+      onClose();
+      return;
+    }
     leaving.current = true;
     void shrinking.finished.then(onClose, onClose);
-    return false;
   };
 
   const tiled = (row: number, col: number) => must(must(wall[row])[col]);

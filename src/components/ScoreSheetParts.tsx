@@ -38,14 +38,14 @@ function RowName({
   opens,
   picture,
   wide,
-  bare = false,
+  bare,
 }: {
   field: PadField;
   opens: boolean;
   picture?: ReactNode;
   wide: boolean;
   /** Its picture is a button of its own, drawn beside it. */
-  bare?: boolean;
+  bare: boolean;
 }) {
   const name = (
     <span
@@ -100,6 +100,35 @@ function RowHead({
       </button>
       {children}
     </span>
+  );
+}
+
+/** A row's name: a button for how it scores, where `onAbout` says there is something to say. */
+function RowRules({
+  field,
+  onAbout,
+  picture,
+  wide,
+  bare,
+}: {
+  field: PadField;
+  onAbout: ((f: PadField) => void) | undefined;
+  picture: ReactNode;
+  wide: boolean;
+  bare: boolean;
+}) {
+  const name = <RowName field={field} picture={picture} wide={wide} bare={bare} opens={onAbout !== undefined} />;
+  if (!onAbout) return name;
+  return (
+    <button
+      type="button"
+      aria-label={`${field.short ?? field.label}, how it scores`}
+      aria-haspopup="dialog"
+      onClick={() => onAbout(field)}
+      className={`flex min-h-11 w-full min-w-0 cursor-pointer items-center rounded-control py-1 text-left ${ringClass}`}
+    >
+      {name}
+    </button>
   );
 }
 
@@ -206,31 +235,13 @@ export function SheetBody({
         <tr key={f.id}>
           <th scope="row" className={`${pinnedClass} z-1 h-11 p-0 text-left font-normal`} aria-label={f.label}>
             <RowHead zoom={zooms?.[f.id]} picture={pictures?.[f.id]}>
-              {must(own.get(f.id)).length > 0 || worth(f) ? (
-                <button
-                  type="button"
-                  aria-label={`${f.short ?? f.label}, how it scores`}
-                  aria-haspopup="dialog"
-                  onClick={() => onAbout(f)}
-                  className={`flex min-h-11 w-full min-w-0 cursor-pointer items-center rounded-control py-1 text-left ${ringClass}`}
-                >
-                  <RowName
-                    field={f}
-                    picture={pictures?.[f.id]}
-                    wide={pictures !== undefined}
-                    bare={zooms?.[f.id] !== undefined}
-                    opens
-                  />
-                </button>
-              ) : (
-                <RowName
-                  field={f}
-                  picture={pictures?.[f.id]}
-                  wide={pictures !== undefined}
-                  bare={zooms?.[f.id] !== undefined}
-                  opens={false}
-                />
-              )}
+              <RowRules
+                field={f}
+                onAbout={must(own.get(f.id)).length > 0 || worth(f) ? onAbout : undefined}
+                picture={pictures?.[f.id]}
+                wide={pictures !== undefined}
+                bare={zooms?.[f.id] !== undefined}
+              />
             </RowHead>
           </th>
           {seats.map((s, i) => (
