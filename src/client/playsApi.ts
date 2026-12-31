@@ -1,6 +1,6 @@
 // The owner's play log read back (#627): every play for the History and stats
-// pages, each one's day for Pick for us. A JSON POST, so the service worker
-// keeps neither answer. Saves, edits and deletes go through the queue
+// pages. Pick for us takes each one's day. It is a JSON POST, so the service
+// worker keeps neither answer. Saves, edits and deletes go through the queue
 // (context/PlayLogContext.tsx), not here. A failure resolves to the API's
 // message and code, never a throw.
 
