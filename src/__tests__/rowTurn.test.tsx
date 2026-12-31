@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
+import { cloneElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import CardPopup from '../components/CardPopup';
 import CoverCarousel from '../components/CoverCarousel';
@@ -54,7 +55,10 @@ function middle(anim: { currentTime: number }, count: number) {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout'] });
+  vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+  // A frame each 200ms: the turn reads the clock, so fewer frames end the same, and sooner.
+  vi.stubGlobal('requestAnimationFrame', (draw: () => void) => setTimeout(draw, 200));
+  vi.stubGlobal('cancelAnimationFrame', (frame: number) => clearTimeout(frame));
   vi.stubGlobal('innerHeight', 874);
   vi.stubGlobal('innerWidth', 402);
   vi.stubGlobal('CSS', { supports: () => true, escape: (s: string) => s });
@@ -130,6 +134,8 @@ describe('the row turning', () => {
     const index = items.findIndex((li) => li.dataset.anchor === 'game-azul');
     act(() => turnTo('game-azul'));
     expect(reel.dataset.turned).toBe('');
+    // Every cover is asked for as the row starts to turn.
+    expect(container.querySelector('ul[data-warm]')).not.toBeNull();
     act(() => void vi.advanceTimersByTime(2000));
     const place = middle(anim, count);
     expect(((place - index) % count) + 0).toBeCloseTo(0);
@@ -222,6 +228,21 @@ describe('a pop-up over the row', () => {
     expect(dialog.parentElement!.style.alignItems).toBe('flex-start');
     open.unmount();
     expect(turnedTo()).toBeNull();
+  });
+
+  it('follows the game it is for, and stops listening as it goes', () => {
+    lay(renderReel().container);
+    const removed = vi.spyOn(window, 'removeEventListener');
+    const open = render(popup);
+    open.rerender(cloneElement(popup, { anchor: 'game-pandemic' }));
+    expect(turnedTo()).toBe('game-pandemic');
+    open.rerender(cloneElement(popup, { anchor: 'game-nothing' }));
+    act(() => void window.dispatchEvent(new Event('resize')));
+    expect(turnedTo()).toBeNull();
+    expect(screen.getByRole('dialog').style.maxHeight).toBe('');
+    open.unmount();
+    expect(removed).toHaveBeenCalledWith('resize', expect.any(Function));
+    removed.mockRestore();
   });
 
   it('opens as before where there is no row', () => {

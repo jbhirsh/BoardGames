@@ -12,7 +12,7 @@ const FLOOR_AT = 1 + (NEXT - LEAST) / STEP;
 
 /** How big a cover `a` places from the middle is, against its size in the resting row. */
 export function coverScale(a: number): number {
-  return a < 1 ? MIDDLE - (MIDDLE - NEXT) * a : Math.max(LEAST, NEXT - STEP * (a - 1));
+  return Math.max(LEAST, MIDDLE - (MIDDLE - NEXT) * Math.min(a, 1) - STEP * Math.max(0, a - 1));
 }
 
 /** The area under `coverScale` from the middle to `a`. */
@@ -35,7 +35,7 @@ export function coverOffset(a: number, width: number, gap: number): number {
 
 /** `d` as the shorter way round a loop of `count`: from `-count/2` up to `count/2`. */
 export function shortWay(d: number, count: number): number {
-  return ((((d + count / 2) % count) + count) % count) - count / 2;
+  return d - count * Math.round(d / count);
 }
 
 /** How far the middle cover drops to clear the row, against the cover's width. */
