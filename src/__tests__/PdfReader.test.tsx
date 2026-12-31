@@ -262,7 +262,7 @@ describe('PdfReader', () => {
       5: [1100, 1500],
     };
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      const [top, bottom] = boxes[(this as HTMLElement).dataset.page ?? ''] ?? [0, 0];
+      const [top, bottom] = boxes[(this as HTMLElement).dataset.page ?? ''] ?? [0, 768];
       return { top, bottom, height: bottom - top } as DOMRect;
     });
     pdf.stepwise = true;
@@ -548,7 +548,7 @@ describe('PdfReader', () => {
       // Page 1 is on screen and being drawn; page 2 comes near, off screen.
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
         return (
-          (this as HTMLElement).dataset.page === '2' ? { top: 900, bottom: 1000 } : { top: 0, bottom: 500 }
+          (this as HTMLElement).dataset.page === '2' ? { top: 900, bottom: 1000 } : { top: 0, bottom: 500, height: 500 }
         ) as DOMRect;
       });
       act(() => observers[0]([{ isIntersecting: true }]));
@@ -570,28 +570,27 @@ describe('PdfReader', () => {
     });
   });
 
-  describe("the reader's bar, its place and its pages' drawing", () => {
-    const layout = { readerTop: 0, boxWidth: 300, pages: {} as Record<string, [number, number]> };
+  describe("the reader's place and its pages' drawing", () => {
+    const layout = { boxWidth: 300, pages: {} as Record<string, [number, number]> };
+    // How far down the pages' box is scrolled.
+    let scrolledTo = 0;
     const scrollTo = (y: number) => {
-      Object.defineProperty(window, 'scrollY', { configurable: true, value: y });
+      scrolledTo = y;
       act(() => {
-        window.dispatchEvent(new Event('scroll'));
+        document.querySelector('[data-page]')!.parentElement!.dispatchEvent(new Event('scroll'));
       });
     };
-    const bar = () => document.querySelector<HTMLElement>('.pdf-search')!;
-    const hidden = () => bar().classList.contains('-translate-y-full');
     const releasePages = () => {
-      layout.readerTop = 0;
+      scrolledTo = 0;
       layout.boxWidth = 300;
       layout.pages = {};
     };
 
     beforeEach(() => {
       releasePages();
-      Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+      Object.defineProperty(Element.prototype, 'scrollTop', { configurable: true, get: () => scrolledTo });
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
         const el = this as HTMLElement;
-        if (el.tagName === 'SECTION') return { top: layout.readerTop, bottom: 0, height: 0, width: 0 } as DOMRect;
         const box = layout.pages[el.dataset.page ?? ''];
         if (box) return { top: box[0], bottom: box[1], height: box[1] - box[0], width: 300 } as DOMRect;
         if (el.classList.contains('bg-border'))
@@ -600,69 +599,17 @@ describe('PdfReader', () => {
       });
     });
     afterEach(() => {
-      delete (window as { scrollY?: number }).scrollY;
+      delete (Element.prototype as { scrollTop?: number }).scrollTop;
+      delete (Element.prototype as Partial<Element>).scrollBy;
       vi.restoreAllMocks();
     });
 
-    describe('the search bar on a scroll', () => {
-      it('slides away on a scroll down of more than 6px once the reader has gone off the top, and shows with a scroll up of more than 3px', async () => {
-        await open([['One']]);
-        layout.readerTop = -9;
-        expect(hidden()).toBe(false);
-        expect(bar()).not.toHaveAttribute('inert');
-        scrollTo(6);
-        expect(hidden()).toBe(false);
-        scrollTo(13);
-        expect(hidden()).toBe(true);
-        expect(bar()).toHaveAttribute('inert');
-        // Three up is not enough, four is.
-        scrollTo(10);
-        expect(hidden()).toBe(true);
-        scrollTo(6);
-        expect(hidden()).toBe(false);
-        expect(bar()).not.toHaveAttribute('inert');
-        // Each scroll is measured from the one before it.
-        scrollTo(12);
-        expect(hidden()).toBe(false);
-        scrollTo(19);
-        expect(hidden()).toBe(true);
-      });
-
-      it('stays while the reader is not yet off the top of the screen, and returns when it comes back', async () => {
-        await open([['One']]);
-        layout.readerTop = -8;
-        scrollTo(100);
-        expect(hidden()).toBe(false);
-        layout.readerTop = -9;
-        scrollTo(200);
-        expect(hidden()).toBe(true);
-        layout.readerTop = 0;
-        scrollTo(300);
-        expect(hidden()).toBe(false);
-      });
-
-      it('stays while the search is open, and returns when it opens', async () => {
-        await open([['One']]);
-        layout.readerTop = -50;
-        scrollTo(100);
-        expect(hidden()).toBe(true);
-        fireEvent.click(screen.getByRole('button', { name: 'Search the rulebook' }));
-        expect(hidden()).toBe(false);
-        scrollTo(300);
-        expect(hidden()).toBe(false);
-        expect(bar()).not.toHaveAttribute('inert');
-      });
-
-      it('stops listening when the reader closes', async () => {
-        const removed = vi.spyOn(window, 'removeEventListener');
-        const view = await open([['One']]);
-        view.unmount();
-        expect(removed.mock.calls.filter(([type]) => type === 'scroll')).toHaveLength(2);
-      });
-    });
-
     describe('keeping its place when the column changes width', () => {
-      const scrollBy = () => vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+      const scrollBy = () => {
+        const by = vi.fn();
+        Element.prototype.scrollBy = by;
+        return by;
+      };
 
       it('puts the page that was at the top, and how far into it, back at the top', async () => {
         await open([['One'], ['Two']]);
@@ -708,12 +655,12 @@ describe('PdfReader', () => {
         expect(by).toHaveBeenCalledWith(0, 90);
       });
 
-      it('leaves the scroll alone at the top of the page, or with no place yet remembered', async () => {
+      it('leaves the box alone at its top, or with no place yet remembered', async () => {
         await open([['One'], ['Two']]);
         layout.pages = { 1: [-50, 150], 2: [150, 350] };
         const by = scrollBy();
         // Scrolled, but not a scroll event heard yet.
-        Object.defineProperty(window, 'scrollY', { configurable: true, value: 100 });
+        scrolledTo = 100;
         act(() => resize(250));
         expect(by).not.toHaveBeenCalled();
         scrollTo(100);
@@ -724,10 +671,13 @@ describe('PdfReader', () => {
       });
 
       it('stops listening to the scroll and the column when the reader closes', async () => {
-        const removed = vi.spyOn(window, 'removeEventListener');
+        const removed = vi.spyOn(HTMLDivElement.prototype, 'removeEventListener');
         const view = await open([['One']]);
+        const box = document.querySelector('[data-page]')!.parentElement;
         view.unmount();
-        expect(removed.mock.calls.filter(([type]) => type === 'scroll')).toHaveLength(2);
+        // React's own listeners on the root aside.
+        const mine = removed.mock.contexts.filter((at, i) => at === box && removed.mock.calls[i][0] === 'scroll');
+        expect(mine).toHaveLength(1);
       });
     });
 
@@ -804,6 +754,8 @@ describe('PdfReader', () => {
         view.rerender(<PdfReader src="/rules/x.pdf" title="X rules" />);
         expect(view.container.querySelector('.justify-end')).toBeNull();
       });
+
+      const bar = () => document.querySelector<HTMLElement>('.pdf-search')!;
 
       it('draws the rulebook’s own controls at the bar’s right when it can be shown', async () => {
         pdf.pages = [['One']];
@@ -912,7 +864,12 @@ describe('PdfReader', () => {
 
       it('watches each page from 1000px away, and lets go of them when it closes', async () => {
         const view = await open([['One'], ['Two']]);
-        expect(watching.options).toEqual([{ rootMargin: '1000px 0px' }, { rootMargin: '1000px 0px' }]);
+        // Nearness is to the pages' box, not the window.
+        const root = document.querySelector('[data-page]')!.parentElement;
+        expect(watching.options).toEqual([
+          { root, rootMargin: '1000px 0px' },
+          { root, rootMargin: '1000px 0px' },
+        ]);
         expect(watching.disconnected).toBe(0);
         view.unmount();
         expect(watching.disconnected).toBe(2);
@@ -931,13 +888,19 @@ describe('PdfReader', () => {
         Element.prototype.scrollIntoView = function (options?: unknown) {
           scrolled.push([(this as HTMLElement).className.split(' ')[0], options]);
         };
+        Element.prototype.scrollBy = function (options?: unknown) {
+          scrolled.push(['box', options]);
+        };
         try {
           pdf.away = true;
           await open([['One'], ['Two outbreak']]);
           await search('outbreak');
-          expect(scrolled).toContainEqual(['pdf-page', { block: 'start' }]);
+          // The reader is brought on screen, then the page to the top of its box.
+          expect(scrolled).toContainEqual(['pdf-reader', { block: 'nearest', behavior: 'instant' }]);
+          expect(scrolled).toContainEqual(['box', { top: 0, behavior: 'instant' }]);
         } finally {
           delete (Element.prototype as Partial<Element>).scrollIntoView;
+          delete (Element.prototype as Partial<Element>).scrollBy;
         }
       });
     });

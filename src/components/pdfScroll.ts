@@ -1,4 +1,4 @@
-// The reader's scrolling to a page and to the passage cited on it.
+// The reader's scrolling to a page and to the passage cited on it, inside the box its pages scroll in.
 
 import { REDUCED_MOTION } from '../hooks/useMediaQuery';
 import { present } from '../../shared/must.ts';
@@ -17,49 +17,79 @@ function scrollBehavior(): ScrollBehavior {
   return typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION).matches ? 'instant' : 'smooth';
 }
 
-/** A jumped page's scroll margin, clear of search bar. */
-function scrollMargin(box: HTMLElement): number {
-  return parseFloat(getComputedStyle(box).scrollMarginTop) || 0;
+/** The box the pages scroll in: every page is its child (PdfReader.tsx). */
+export function scrollerOf(page: Element): HTMLElement {
+  return present(page.parentElement);
 }
 
-/** How far a page's top is from where a jump puts it. */
-export function offTarget(box: HTMLElement): number {
-  return box.getBoundingClientRect().top - scrollMargin(box);
+/** Scrolls the box by `top`, leaving the window where it is. */
+function scrollBox(page: Element, top: number, behavior: ScrollBehavior) {
+  (scrollerOf(page) as Partial<Element>).scrollBy?.({ top, behavior });
+}
+
+/** Brings the reader on screen, moving the window no further than it must. */
+function showReader(page: Element) {
+  (page.closest('.pdf-reader') as Partial<Element> | null)?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+}
+
+/** How far a page's top is from the box's, which is where a jump puts it. */
+export function offTarget(page: HTMLElement): number {
+  return page.getBoundingClientRect().top - scrollerOf(page).getBoundingClientRect().top;
+}
+
+/** Puts a page's top at the box's top. */
+export function toTop(page: HTMLElement, behavior: ScrollBehavior = 'instant') {
+  scrollBox(page, offTarget(page), behavior);
+}
+
+/** Puts a search match in the middle of the box. */
+export function centreMark(page: HTMLElement, mark: Element) {
+  showReader(page);
+  const box = scrollerOf(page).getBoundingClientRect();
+  const at = mark.getBoundingClientRect();
+  scrollBox(page, (at.top + at.bottom - box.top - box.bottom) / 2, 'instant');
+}
+
+/** A search's page whose text isn't laid yet. */
+export function showPage(page: HTMLElement) {
+  showReader(page);
+  toTop(page);
 }
 
 /**
- * Brings the cited passage on screen if below fold or under the bar;
- * page-cut ones centered or topped. False if unmarked.
+ * Brings the cited passage into the box if it's out of sight there; page-cut
+ * ones centered or topped. False if unmarked.
  */
-export function revealPassage(box: HTMLElement): boolean {
-  const marksIn = (page: Element) => [...page.querySelectorAll<HTMLElement>('mark.pdf-hit--cited')];
-  const across = box.dataset.quoted;
+export function revealPassage(page: HTMLElement): boolean {
+  const marksIn = (on: Element) => [...on.querySelectorAll<HTMLElement>('mark.pdf-hit--cited')];
+  const box = scrollerOf(page).getBoundingClientRect();
+  const across = page.dataset.quoted;
   if (across === undefined) {
-    const [mark] = marksIn(box);
+    const [mark] = marksIn(page);
     if (!mark) return false;
     const { top, bottom } = mark.getBoundingClientRect();
-    if (top < scrollMargin(box) || bottom > window.innerHeight)
-      mark.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+    if (top < box.top || bottom > box.bottom)
+      scrollBox(page, (top + bottom - box.top - box.bottom) / 2, scrollBehavior());
     return true;
   }
-  const parts = across.split(' ').map((part) => marksIn(part === 'here' ? box : present(box.nextElementSibling)));
+  const parts = across.split(' ').map((part) => marksIn(part === 'here' ? page : present(page.nextElementSibling)));
   if (parts.some((marks) => marks.length === 0)) return false;
   const rects = parts.flat().map((mark) => mark.getBoundingClientRect());
   const top = Math.min(...rects.map((r) => r.top));
   const height = Math.max(...rects.map((r) => r.bottom)) - top;
-  const margin = scrollMargin(box);
-  const by = top - margin - Math.max(0, window.innerHeight - margin - height) / 2;
-  window.scrollBy({ top: by, behavior: scrollBehavior() });
+  scrollBox(page, top - box.top - Math.max(0, box.height - height) / 2, scrollBehavior());
   return true;
 }
 
 /**
  * Scrolls a page to the top; `ended` is false if taken over or cancelled.
  */
-export function scrollToPage(box: HTMLElement): { ended: Promise<boolean>; cancel: () => void } {
+export function scrollToPage(page: HTMLElement): { ended: Promise<boolean>; cancel: () => void } {
   const behavior = scrollBehavior();
-  const there = Math.abs(offTarget(box)) <= 1;
-  box.scrollIntoView({ block: 'start', behavior });
+  showReader(page);
+  const box = scrollerOf(page);
+  const there = Math.abs(offTarget(page)) <= 1;
+  toTop(page, behavior);
   // An instant scroll is over already, and one that doesn't move never ends.
   if (there || behavior === 'instant') return { ended: Promise.resolve(true), cancel: () => {} };
   let stop: (ranItsCourse: boolean) => void = () => {};
@@ -69,11 +99,11 @@ export function scrollToPage(box: HTMLElement): { ended: Promise<boolean>; cance
     const timer = setTimeout(done, SCROLL_WAIT_MS);
     stop = (ranItsCourse) => {
       clearTimeout(timer);
-      window.removeEventListener('scrollend', done);
+      box.removeEventListener('scrollend', done);
       for (const type of TAKEOVER) window.removeEventListener(type, taken);
       resolve(ranItsCourse);
     };
-    window.addEventListener('scrollend', done);
+    box.addEventListener('scrollend', done);
     for (const type of TAKEOVER) window.addEventListener(type, taken, { passive: true });
   });
   return { ended, cancel: () => stop(false) };

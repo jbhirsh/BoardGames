@@ -5,7 +5,6 @@ import { SearchIcon } from './Icons';
 import { CloseIcon } from './RulebookIcons';
 
 export function SearchBar({
-  hidden,
   open,
   onOpen,
   query,
@@ -17,7 +16,6 @@ export function SearchBar({
   magnifierRef,
   actions,
 }: {
-  hidden: boolean;
   open: boolean;
   onOpen: () => void;
   query: string;
@@ -32,12 +30,8 @@ export function SearchBar({
   actions?: ReactNode;
 }) {
   return (
-    // A slim top bar hiding on scroll down, back on up, kept during
-    // search; inert when hidden. Results show in a bottom bar.
-    <div
-      className={`pdf-search sticky top-[env(safe-area-inset-top,0px)] z-2 border-b border-border bg-surface [transition:transform_0.2s] motion-reduce:transition-none ${hidden ? '-translate-y-full' : ''}`}
-      inert={hidden}
-    >
+    // A slim bar over the pages' box. Results show in a bottom bar.
+    <div className="pdf-search sticky top-[env(safe-area-inset-top,0px)] z-2 border-b border-border bg-surface">
       {open ? (
         <form role="search" className="flex h-11 items-center gap-3 px-1.5" onSubmit={onSubmit}>
           <label className="flex h-11 min-w-0 flex-1 items-center">
