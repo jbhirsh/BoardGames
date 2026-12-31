@@ -54,7 +54,7 @@ export default function WheelPanel({
   else if (spinning) label = 'Stop';
   else if (afterPick) label = 'Spin again';
   return (
-    <div className={`${panelClass} justify-center gap-4`}>
+    <div className={`${panelClass} justify-center gap-4 in-has-data-rule:min-h-90`}>
       <div className="relative">
         {winner !== null && <Confetti x="50%" y="50%" />}
         <Wheel

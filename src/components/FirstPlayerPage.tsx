@@ -83,8 +83,8 @@ function GamesFirstPlayer({ slug }: { slug: string }) {
     >
       <div
         ref={ref}
-        // A rule box takes 82px the wheel would have had, so its rows may be smaller.
-        className="-mt-2 flex flex-col gap-4 has-data-rule:[--above:82px] has-data-rule:[--row-min:38px]"
+        // A rule box takes 82px or more from the wheel, so its rows and panel may be smaller.
+        className="-mt-2 flex flex-col gap-4 has-data-rule:[--above:82px] has-data-rule:[--row-min:34px]"
         style={{ minHeight: height }}
         role="group"
         aria-label="Who goes first"
