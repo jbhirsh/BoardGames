@@ -666,6 +666,14 @@ test("a poll's row grows out and goes back", async ({ page }) => {
 });
 
 test('who goes first fits the screen, so dragging it moves nothing', async ({ page }) => {
+  // The rule wrapped to three lines, as some fonts set it: the tallest it has been seen.
+  await page.addInitScript(() => {
+    addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style');
+      style.textContent = '[data-rule] b { letter-spacing: 1.5px }';
+      document.head.append(style);
+    });
+  });
   for (const [path, height] of [
     ['/first', 659],
     ['/first', 874],
