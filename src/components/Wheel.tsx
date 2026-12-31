@@ -104,15 +104,15 @@ export default function Wheel({
 
   // Read as the drum is drawn, so a line renamed mid-spin keeps the drum where it is.
   const lineAt = useEffectEvent((i: number) => present(lines[i]));
+  // Only the count rebuilds the drum: a rename redraws it where it is.
+  const count = lines.length;
   const redrawRef = useRef<() => void>(null);
   // Only other lines, not other names for them, start the drum over.
-  const keys = lines.map(({ key }) => key).join('\n');
 
   useEffect(() => {
     const box = present(boxRef.current);
     const faces = [...present(drumRef.current).children] as HTMLElement[];
     const flaps = box.querySelectorAll<SVGElement>('[data-flap]');
-    const count = keys.split('\n').length;
     const drum = drumLines(Array.from({ length: count }, (_, i) => i));
     const written: string[] = [];
     let motion: Motion = { kind: 'rest' };
@@ -282,7 +282,7 @@ export default function Wheel({
       box.removeEventListener('pointercancel', up);
       box.removeEventListener('lostpointercapture', up);
     };
-  }, [keys]);
+  }, [count]);
 
   useEffect(() => {
     for (const { img } of lines) if (img) new Image().src = img;

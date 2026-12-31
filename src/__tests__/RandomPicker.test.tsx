@@ -183,6 +183,25 @@ describe('the sheet', () => {
     expect(tableSound.playChosen).toHaveBeenCalledExactlyOnceWith(false);
   });
 
+  it('wakes the sound on Deal again and on the card tapped', () => {
+    renderPicker();
+    open();
+    vi.mocked(tableSound.unlockSound).mockClear();
+    press('Deal again');
+    expect(tableSound.unlockSound).toHaveBeenCalledTimes(1);
+    fireEvent.click(cards()[0]);
+    expect(tableSound.unlockSound).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for no audio to deal again with the sound off', () => {
+    localStorage.setItem('gameroom:spin-sound', 'false');
+    renderPicker();
+    open();
+    press('Deal again');
+    fireEvent.click(cards()[0]);
+    expect(tableSound.unlockSound).not.toHaveBeenCalled();
+  });
+
   it('keeps the cards quiet with the sound off, and switching it on deals nothing again', () => {
     localStorage.setItem('gameroom:spin-sound', 'false');
     renderPicker();

@@ -8,6 +8,7 @@ import {
   pickIndex,
   potatoBeatMs,
   potatoMs,
+  offeredWays,
   waysFor,
 } from '../utils/firstPlayer';
 import { clampTeam, clampTeams, nextTeam, turnOrder } from '../utils/turns';
@@ -81,5 +82,16 @@ describe('teams', () => {
     expect(clampTeams(9)).toBe(6);
     expect(clampTeam(5, 3)).toBe(3);
     expect(clampTeam(0, 3)).toBe(1);
+  });
+});
+
+describe('the ways a screen offers', () => {
+  it('leaves only Fingers out without a touch screen, and keeps the saved choice for one with', () => {
+    expect(offeredWays('fingers', 4, false, false)).toEqual({ ways: ['wheel', 'potato', 'cards'], shownWay: 'wheel' });
+    expect(offeredWays('cards', 4, false, false).shownWay).toBe('cards');
+    expect(offeredWays('fingers', 4, false, true)).toEqual({
+      ways: ['wheel', 'potato', 'cards', 'fingers'],
+      shownWay: 'fingers',
+    });
   });
 });

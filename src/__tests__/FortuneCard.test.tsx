@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as tableSound from '../client/tableSound';
 import FortuneCard from '../components/FortuneCard';
 import FortuneHand from '../components/FortuneHand';
 import { rulesButtonClass } from '../components/fortuneClasses';
@@ -57,6 +58,12 @@ describe('the first stage', () => {
   it('says to flip a card where there are cards', () => {
     render(<FortuneHand title="t" line="l" action={action} cards={{ round: 1, dealt: 1, onFlip: () => {} }} />);
     expect(screen.getByText(/Flip a card/)).toBeInTheDocument();
+  });
+
+  it('deals in silence where no sound switch is given', () => {
+    const deal = vi.spyOn(tableSound, 'playDeal').mockImplementation(() => undefined);
+    render(<FortuneHand title="t" line="l" action={action} cards={{ round: 1, dealt: 3, onFlip: () => {} }} />);
+    expect(deal).not.toHaveBeenCalled();
   });
 
   it('paints a button that starts something in blue', () => {
