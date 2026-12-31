@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { GAMES } from './games';
-import { test, expect } from './fixtures';
+import { test, expect, stubOperation } from './fixtures';
 
 // These tests are about the row's glide.
 test.use({ reducedMotion: 'no-preference' });
@@ -386,6 +386,30 @@ test.describe('with a game open', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect.poll(() => turned(page)).toBe(false);
     await expect.poll(() => widest(page, 'game-pandemic')).toBe(48);
+  });
+
+  test('a sheet opened over the pop-up is drawn above the turned row', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('gameroom:owner', '1'));
+    await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+    await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
+    await page.goto('/');
+    await open(page, 'Azul');
+    await expect.poll(() => offMiddle(page, 'game-azul')).toBeLessThan(1);
+    // What is drawn on top at the middle cover. The row lets taps through, so it takes them for the look.
+    const rowOnTop = async () => {
+      const [cover] = (await coverBoxes(page, 'game-azul')).sort((a, b) => a.off - b.off);
+      return page.evaluate(({ x, y }) => {
+        const reel = document.querySelector<HTMLElement>('.hero-reel')!;
+        reel.style.pointerEvents = 'auto';
+        const hit = reel.contains(document.elementFromPoint(x, y));
+        reel.style.pointerEvents = '';
+        return hit;
+      }, cover);
+    };
+    expect(await rowOnTop()).toBe(true);
+    await page.getByRole('dialog').getByRole('button', { name: 'Edit Azul' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(2);
+    await expect.poll(rowOnTop).toBe(false);
   });
 
   test('a wishlist game turns the wishlist row', async ({ page }) => {
