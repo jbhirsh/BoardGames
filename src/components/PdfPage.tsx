@@ -1,6 +1,6 @@
 // One page of the reader (PdfReader.tsx): its canvas, text layer and marks, and a citation's jump to it.
 
-import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useReducer, useRef, useState, type RefObject } from 'react';
 import { TextLayer, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist';
 import { type Match } from '../utils/pdfSearch';
 import { planMarks } from '../utils/pdfMarks';
@@ -135,21 +135,14 @@ export function PdfPage({
     return () => io.disconnect();
   }, []);
 
-  // A browser may drop a canvas's image and hand it back blank. Draw it again.
-  const [restored, setRestored] = useState(0);
-  useEffect(() => {
-    const canvas = present(canvasRef.current);
-    const redraw = () => setRestored((times) => times + 1);
-    canvas.addEventListener('contextrestored', redraw);
-    return () => canvas.removeEventListener('contextrestored', redraw);
-  }, []);
-
   // The page image, drawn when near, matched, cited or jumped to; freed
   // when far. Queued: asked, on-screen, nearest; text read in turn.
   // `drawing` settles when done or cancelled.
   const asked = leads || current !== null || cited !== null;
   const drawn = live || asked;
   const drawing = useRef<Promise<unknown>>(Promise.resolve());
+  // A browser may drop a canvas's image and hand it back blank. Draw it again.
+  const [restored, redraw] = useReducer((flip: boolean) => !flip, false);
   // A closing page isn't asked its place; until removed it sorts after
   // on-screen ones.
   const order = useEffectEvent(() => {
@@ -168,6 +161,8 @@ export function PdfPage({
       drawing.current = Promise.resolve();
       return;
     }
+    // The same listener each time, so it is added once.
+    canvas.addEventListener('contextrestored', redraw);
     let cancelled = false as boolean;
     let task: RenderTask | null = null;
     let over = () => {};
