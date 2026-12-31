@@ -145,7 +145,8 @@ function RulesPageFor() {
       )}
       {/* Where the helper sits, for the page's frame (pageClass): beside it, or over its foot. */}
       {column && helperOpen && <span hidden data-beside />}
-      {!column && hasHelper && <span hidden data-dock />}
+      {/* A rulebook that failed leaves a page too short to scroll its notice out from under the dock. */}
+      {!column && hasHelper && <span hidden data-dock={failed ? 'short' : ''} />}
       <HelperCard
         game={game}
         book={book}

@@ -8,11 +8,25 @@ import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF } from './helpers/collection';
 import { openSetup } from './helpers/ruleHelper';
 
+// A test fails the reader by its button.
 vi.mock('../components/PdfReader', () => ({
-  default: ({ actions, middle }: { actions?: import('react').ReactNode; middle?: import('react').ReactNode }) => (
+  default: ({
+    src,
+    onFail,
+    actions,
+    middle,
+  }: {
+    src: string;
+    onFail?: (src: string) => void;
+    actions?: import('react').ReactNode;
+    middle?: import('react').ReactNode;
+  }) => (
     <div>
       {middle}
       {actions}
+      <button type="button" onClick={() => onFail?.(src)}>
+        Fail the reader
+      </button>
     </div>
   ),
 }));
@@ -77,5 +91,12 @@ describe('RulesPage, with the dock', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open the Rule Helper' }));
     expect(marks()).toEqual({ beside: false, dock: true });
     expect(screen.getByRole('button', { name: 'Make the Rule Helper taller' })).toBeInTheDocument();
+  });
+
+  it('leaves room to scroll a failed rulebook’s notice out from under it', () => {
+    at('/rules/7-wonders');
+    expect(document.querySelector('[data-dock]')).toHaveAttribute('data-dock', '');
+    fireEvent.click(screen.getByRole('button', { name: 'Fail the reader' }));
+    expect(document.querySelector('[data-dock]')).toHaveAttribute('data-dock', 'short');
   });
 });
