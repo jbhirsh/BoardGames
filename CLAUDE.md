@@ -270,7 +270,8 @@ the module.
     `src/index.css`). `sm:` is from 769px, the phone-to-desktop switch, and they go up to `2xl:`
     from 1081px.
   - The `max-*` variants carried over from the old `max-width` blocks convert when next touched.
-- **Every style is a Tailwind class** (v4), written on the element. There is no other stylesheet.
+- **Every style is a Tailwind class** (v4), written on the element. The one other stylesheet is
+  `public/campaign/scene.css`, for the campaign scenes copied from their design mock.
   - `src/index.css` holds the `@theme`, the dark theme's overrides, and only what no class can
     reach. Tailwind's own colours, fonts, type scale and the like are dropped, so a class reaches
     only the `@theme`'s. They are all in px, spacing a 4px step.

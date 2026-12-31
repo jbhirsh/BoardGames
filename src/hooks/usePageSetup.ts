@@ -61,7 +61,9 @@ export function usePageSetup(
           ),
         )
       : ownSetup;
-  const setup = useSetupCard(partCards?.setup ? `${slug}.${part}` : (slug ?? ''), seats, storedSetup);
+  // Before the campaign picker's cut, so a tick on another floor's line isn't dropped.
+  const uncut = games.cards?.get(`${slug}.${part}`)?.setup ?? cardsOf(games.cards, slug ?? '', part)?.setup;
+  const setup = useSetupCard(partCards?.setup ? `${slug}.${part}` : (slug ?? ''), seats, storedSetup, uncut?.lines);
   // Read once the games and cards are in: a cold load mounts the page before either.
   const [firstSetupOpen, setFirstSetupOpen] = useState<boolean | null>(null);
   if (

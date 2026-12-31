@@ -45,12 +45,16 @@ function Dungeon({ scene, picker }: { scene: DccScene; picker: CampaignPickerSta
   return <div ref={host} className="scene relative isolate h-62.5 overflow-hidden rounded-panel sm:h-90" />;
 }
 
-function Open({ picker }: { picker: CampaignPickerState }) {
+function Open({ picker, onPlayers }: { picker: CampaignPickerState; onPlayers: (n: number) => void }) {
   const scene = useScene('dcc');
+  const choose = (who: Who) => {
+    picker.setWho(who);
+    onPlayers(who === 'both' ? 2 : 1);
+  };
   const toggle = (crawler: 'carl' | 'donut') => {
     const other: Who = crawler === 'carl' ? 'donut' : 'carl';
-    if (picker.who === 'both') picker.setWho(other);
-    else if (picker.who === other) picker.setWho('both');
+    if (picker.who === 'both') choose(other);
+    else if (picker.who === other) choose('both');
   };
   return (
     <>
@@ -94,17 +98,12 @@ export default function DccPicker({
   picker: CampaignPickerState;
   onPlayers: (n: number) => void;
 }) {
-  const count = picker.who === 'both' ? 2 : 1;
-  const tell = useEffectEvent(() => onPlayers(count));
-  useEffect(() => {
-    tell();
-  }, [count]);
   const campaign = picker.mode === 'campaign';
   const elsewhere = campaign && picker.floor !== picker.next;
   return (
     <>
       <Capsule title={`Floor ${picker.floor}`} note={campaign ? floorStatus(picker, picker.floor) : 'Arcade'}>
-        <Open picker={picker} />
+        <Open picker={picker} onPlayers={onPlayers} />
       </Capsule>
       {elsewhere && (
         <Peek

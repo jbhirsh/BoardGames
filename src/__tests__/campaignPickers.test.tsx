@@ -5,6 +5,8 @@ import { FloorResult, GameResult } from '../components/CampaignResult';
 import DccPicker from '../components/DccPicker';
 import HogwartsPicker from '../components/HogwartsPicker';
 import { useCampaignPicker } from '../hooks/useCampaignPicker';
+import { useSetupCard } from '../hooks/useSetupCard';
+import { setupCardOf } from '../data/gameCards';
 import { DCC } from '../utils/campaignPicker';
 import type { Game } from '../data/types';
 import type { Attempt } from '../utils/hogwartsCampaign';
@@ -89,7 +91,7 @@ describe('the dungeon picker', () => {
   it('records a floor and moves on, and only looks at others', () => {
     const onPlayers = vi.fn();
     render(<Dungeon onPlayers={onPlayers} />);
-    expect(onPlayers).toHaveBeenLastCalledWith(2);
+    expect(onPlayers).not.toHaveBeenCalled();
     click('Defeated');
     expect(loadSheet(DCC).floors[0]?.defeats).toBe(1);
     click('Cleared it');
@@ -367,16 +369,16 @@ describe('the castle picker, piece by piece', () => {
     expect(screen.queryByText(/Back to Game/)).toBeNull();
   });
 
-  it('tells how many play as the heroes and the game change', () => {
+  it('tells how many play only when the reader picks heroes', () => {
     const onPlayers = vi.fn();
     const { rerender } = render(view(1, onPlayers));
-    expect(onPlayers.mock.calls).toEqual([[2]]);
     rerender(view(2, onPlayers));
-    expect(onPlayers.mock.calls).toEqual([[2], [2]]);
+    expect(onPlayers).not.toHaveBeenCalled();
     click('Game 2 Campaign');
     click(/Ron/);
     expect(onPlayers).toHaveBeenLastCalledWith(3);
     click(/Harry/);
+    expect(onPlayers).toHaveBeenLastCalledWith(2);
     expect([/Harry/, /Ron/, /Hermione/, /Neville/].map(pressed)).toEqual(['false', 'true', 'true', 'false']);
   });
 
@@ -431,5 +433,19 @@ describe('what Game end asks', () => {
     click(button);
     expect(screen.queryByText(/Logging/)).toBeNull();
     expect(onGame).not.toHaveBeenCalled();
+  });
+});
+
+describe('ticks on a card cut to one floor', () => {
+  it('keeps the ticks of the lines left out', () => {
+    localStorage.setItem('gameroom:setup:cut', JSON.stringify(['hidden']));
+    const line = { id: 'a', text: ['A'], counts: null, level: null, starts: false, sources: [] };
+    const card = setupCardOf({ counts: [2], levels: false, lines: [line] });
+    const { result } = renderHook(() => useSetupCard('cut', 2, card, [{ id: 'hidden' }]));
+    const stored = () => JSON.parse(localStorage.getItem('gameroom:setup:cut') ?? '[]') as unknown;
+    act(() => result.current?.tick('a'));
+    expect(stored()).toEqual(['hidden', 'a']);
+    act(() => result.current?.tick('a'));
+    expect(stored()).toEqual(['hidden']);
   });
 });

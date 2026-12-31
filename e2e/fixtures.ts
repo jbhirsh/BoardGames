@@ -14,10 +14,10 @@ import {
  * Import `test`/`expect` from here.
  */
 
-/** The anonymous voter id the page finds in localStorage, so vote bodies are exact. */
 /** A one-pixel WebP. */
 const DOT = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=';
 
+/** The anonymous voter id the page finds in localStorage, so vote bodies are exact. */
 export const ANON_ID = 'e2e-anon-00000001';
 
 import { recordCoverage } from './coverage/record.ts';

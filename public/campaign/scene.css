@@ -1,5 +1,5 @@
 /* The scenes' own styles, from the design mock. */
-.scene{position:relative;height:250px;margin:10px 12px 0;border-radius:18px;overflow:hidden;background:#0c0a0c;isolation:isolate}.seg+.scene{margin-top:10px}
+.scene{position:relative;overflow:hidden;background:#0c0a0c;isolation:isolate}
 .scene::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff24;pointer-events:none;z-index:6}
 .scene canvas,.scene .still,.scene .parade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.scene.gl .still{visibility:hidden}.scene:not(.gl) canvas:not(.parade){display:none}.still img{position:absolute;max-width:none}
 .lift{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;z-index:2;outline-offset:-3px}.lift::-webkit-scrollbar{display:none}.lift i{display:block;height:100%;scroll-snap-align:start;scroll-snap-stop:always}.lift.drive{scroll-snap-type:none}
