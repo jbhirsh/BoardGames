@@ -55,7 +55,7 @@ describe('the dock', () => {
   it('stays down, its content inert, until its handle is pressed, then covers 56% of the screen', () => {
     render(<Dock />);
     expect(panel().style.height).toBe('448px');
-    expect(panel().style.translate).toContain('68px');
+    expect(panel().style.translate).toContain('--dock-peek');
     fireEvent.click(handle());
     expect(panel().style.translate).toBe('0px');
     expect(handle()).toHaveAccessibleName('Make the Rule Helper taller');
