@@ -63,6 +63,15 @@ describe("the games' words for their pieces", () => {
     ],
     ['one-night-werewolf', 'The Werewolf veteran goes first.', []],
     ['pandemic', 'Remove 3 blue disease cubes.', []],
+    [
+      'monikers',
+      '- Two players: alternate words.\n- Head: use your head.',
+      [
+        ['Two players', ['monikers/die-3']],
+        ['Head', ['monikers/die-5']],
+      ],
+    ],
+    ['monikers', 'Deal cards to two players.', []],
   ])('in %s mark "%s"', (game, line, expected) => {
     expect(opened(game, line)).toEqual(expected);
   });

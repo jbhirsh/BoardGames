@@ -144,6 +144,17 @@ const SUITS: readonly PieceWords[] = [
   { pieces: ['uno-and-cards/club-suit'], words: ['clubs', 'club'] },
 ];
 
+/** The die faces mark the six 4th rounds; the peach is the tag on the cards for adults. */
+const MONIKERS: readonly PieceWords[] = [
+  { pieces: ['monikers/die-1'], words: ['[Bed sheet]:'] },
+  { pieces: ['monikers/die-2'], words: ['[Arms]:'] },
+  { pieces: ['monikers/die-3'], words: ['[Two players]:'] },
+  { pieces: ['monikers/die-4'], words: ['[Posed]:'] },
+  { pieces: ['monikers/die-5'], words: ['[Head]:'] },
+  { pieces: ['monikers/die-6'], words: ['[Reverse]:'] },
+  { pieces: ['monikers/peach'], words: ['NSFW tag'] },
+];
+
 /** By the game's slug, or its slug and part ("catan/cities-and-knights"). A part with no list uses its game's. */
 export const RULE_WORDS: Readonly<Record<string, readonly PieceWords[]>> = {
   catan: CATAN,
@@ -175,6 +186,7 @@ export const RULE_WORDS: Readonly<Record<string, readonly PieceWords[]>> = {
       words: ['100 [tiles]'],
     },
   ],
+  monikers: MONIKERS,
   codenames: [
     { pieces: [], words: ['red agent cards', 'blue agent cards', 'double agent'] },
     { pieces: ['codenames/agent'], words: ['agent cards', 'agent card', 'agents'] },
