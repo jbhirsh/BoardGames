@@ -24,6 +24,9 @@ env:
 
 permissions:
   contents: read
+  # For the comment listing what a run stopped at its time limit had found (jbhirsh/ci's
+  # mutation/survivors.ts).
+  pull-requests: write
 
 jobs:
   mutation:
