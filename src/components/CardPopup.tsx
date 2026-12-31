@@ -15,6 +15,7 @@ import { releaseScrollLock } from '../hooks/useScrollLock';
 import { useBackCloses } from '../hooks/useBackCloses';
 import Backdrop from './Backdrop';
 import { dropShut, growPopup, isGrowing, isShutting, liftRow } from './growPopup';
+import { rowSpot, turnTo } from './openPopup';
 import GameDetail from './GameDetail';
 import { AwardsSection } from './AwardsBadge';
 import { FactPills, KeywordsLine } from './HeaderFacts';
@@ -140,6 +141,19 @@ export default function CardPopup({
   const [openedAs] = useState(name);
   const [turned, setTurned] = useState(false);
   if (!turned && name !== openedAs) setTurned(true);
+  // Read before the pop-up is in the page, which locks it.
+  const [spot, setSpot] = useState(() => rowSpot(anchor));
+  useLayoutEffect(() => {
+    const resize = () => setSpot(rowSpot(anchor));
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, [anchor]);
+  const turns = spot !== null;
+  useLayoutEffect(() => {
+    if (!turns) return;
+    turnTo(anchor);
+    return () => turnTo(null);
+  }, [anchor, turns]);
   // The row is lifted out only for the picture that has no pop-up over it.
   useLayoutEffect(() => {
     liftRow(anchor, false);
@@ -188,11 +202,12 @@ export default function CardPopup({
   return createPortal(
     <>
       <div
-        className="fixed inset-0 z-1000"
+        // Under the hero's row while that is turned, which sits under every sheet.
+        className={`fixed inset-0 ${turns ? 'z-998' : 'z-1000'}`}
         // The page behind is locked, so a wheel over the dimmed area scrolls the sheet.
         onWheel={(e) => present(scrollRef.current).scrollBy({ top: e.deltaY })}
       >
-        <Backdrop onClick={animClose} />
+        <Backdrop onClick={animClose} sharp={turns} />
       </div>
       <ViewTransition
         default="none"
@@ -202,7 +217,10 @@ export default function CardPopup({
         onExit={(t) => growPopup(t, anchor, false)}
       >
         {/* A screen's size, so the whole of the panel's way fits in its picture. Clicks pass to the backdrop. */}
-        <div className="pointer-events-none fixed inset-0 z-1000 flex items-end justify-center sm:items-center sm:p-6">
+        <div
+          className="pointer-events-none fixed inset-0 z-1000 flex items-end justify-center sm:items-center sm:p-6"
+          style={spot?.wide ? { alignItems: 'flex-start', paddingTop: spot.top } : undefined}
+        >
           <div
             ref={(el) => {
               ref.current = el;
@@ -219,6 +237,7 @@ export default function CardPopup({
             aria-label={`About ${name}`}
             tabIndex={-1}
             data-grow-panel={anchor}
+            style={spot ? { maxHeight: spot.maxHeight } : undefined}
             className={`pointer-events-auto relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-panel border border-border bg-surface shadow-(--shadow-dialog) outline-none sm:max-w-160 sm:rounded-panel ${grew ? '' : 'animate-sheet-up sm:animate-pop-in'}`}
           >
             <button type="button" className={closeClass} aria-label="Close" onClick={animClose}>

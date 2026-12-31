@@ -8,14 +8,14 @@
  */
 import { startTransition, type ViewTransitionInstance } from 'react';
 import { canGlide } from './glide';
+import { rowSpot, turnedTo } from './openPopup';
+import { WIDE_PX } from './widePx';
 
 export const OPEN_MS = 380;
 export const SHUT_MS = 340;
 export const EASE = 'cubic-bezier(0.3, 0.7, 0.35, 1)';
 /** The share of the way back in which the pop-up is cut to its row's size, and has faded. */
 const CUT = 0.42;
-/** From here up the pop-up is a dialog, not a bottom sheet. */
-const WIDE_PX = 769;
 /** A picture in a row narrower than this is an icon, not the cover. */
 const COVER_MIN_PX = 30;
 
@@ -97,6 +97,7 @@ export function withCover(change: () => void, anchor?: string): void {
   opening = null;
   changes += 1;
   delete document.documentElement.dataset.cover;
+  delete document.documentElement.dataset.row;
   // React draws a change made on Back at once, so no transition would end and tidy up.
   // `window.event` is marked deprecated, but nothing else says a change is Back's.
   const { event } = window as { event?: Event };
@@ -115,6 +116,8 @@ export function withCover(change: () => void, anchor?: string): void {
     liftRow(anchor, true);
   }
   if (closes || anchor) document.documentElement.dataset.cover = closes ? 'shut' : 'open';
+  // The hero's row turns as the pop-up moves, so it needs a live picture of its own (index.css).
+  if (closes ? turnedTo() === up : anchor && rowSpot(anchor)) document.documentElement.dataset.row = '';
   startTransition(change);
 }
 
@@ -166,7 +169,10 @@ export function growPopup(t: ViewTransitionInstance, anchor: string, open: boole
   const made: Animation[] = [];
   const mine = begun.get(moveKey(anchor, open));
   const done = () => {
-    if (mine === changes) delete document.documentElement.dataset.cover;
+    if (mine === changes) {
+      delete document.documentElement.dataset.cover;
+      delete document.documentElement.dataset.row;
+    }
     made.forEach((a) => a.cancel());
     // Not a row that a newer tap has just lifted to open again.
     if (mine === changes || opening !== anchor) liftRow(anchor, false);

@@ -336,3 +336,114 @@ test.describe('with reduced motion', () => {
     expect(await slid(row)).toBe(0);
   });
 });
+
+test.describe('with a game open', () => {
+  test.use({ viewport: { width: 402, height: 874 }, hasTouch: true });
+
+  const open = async (page: Page, name: string) => {
+    await page
+      .getByRole('button', { name: `More about ${name}`, exact: true })
+      .evaluate((el: HTMLElement) => el.click());
+  };
+  /** Both copies of a cover: distance off the window's middle, width and foot. */
+  const coverBoxes = (page: Page, anchor: string) =>
+    page.evaluate((to) => {
+      return [...document.querySelectorAll(`.hero-reel [data-anchor="${to}"]`)].map((li) => {
+        const box = li.getBoundingClientRect();
+        const x = box.left + box.width / 2;
+        return {
+          off: Math.abs(x - innerWidth / 2),
+          x,
+          y: box.top + box.height / 2,
+          width: box.width,
+          bottom: box.bottom,
+        };
+      });
+    }, anchor);
+  const offMiddle = async (page: Page, anchor: string) =>
+    Math.min(...(await coverBoxes(page, anchor)).map((b) => b.off));
+  const widest = async (page: Page, anchor: string) =>
+    Math.round(Math.max(...(await coverBoxes(page, anchor)).map((b) => b.width)));
+  const coverBottom = async (page: Page, anchor: string) =>
+    Math.max(...(await coverBoxes(page, anchor)).map((b) => b.bottom));
+  const turned = (page: Page) =>
+    page.evaluate(() => 'turned' in document.querySelector<HTMLElement>('.hero-reel')!.dataset);
+  const top = (page: Page) => page.getByRole('dialog').evaluate((el) => el.getBoundingClientRect().top);
+
+  test('the row turns to it, larger in the middle and clear of the pop-up, and goes back', async ({ page }) => {
+    await page.goto('/');
+    const row = track(page);
+    await windToCovers(row);
+    await open(page, 'Pandemic');
+    await expect.poll(() => offMiddle(page, 'game-pandemic')).toBeLessThan(1);
+    await expect.poll(() => widest(page, 'game-pandemic')).toBe(65);
+    expect(await top(page)).toBeGreaterThan(await coverBottom(page, 'game-pandemic'));
+    await expect(page.getByRole('button', { name: /cover carousel/ })).toHaveCSS('opacity', '0');
+
+    // A tap on a side cover reaches the shade: the pop-up closes, and nothing else opens.
+    const side = (await coverBoxes(page, 'game-7-wonders')).find((b) => b.x > 0 && b.x < 402)!;
+    await page.mouse.click(side.x, side.y);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect.poll(() => turned(page)).toBe(false);
+    await expect.poll(() => widest(page, 'game-pandemic')).toBe(48);
+  });
+
+  test('a wishlist game turns the wishlist row', async ({ page }) => {
+    await page.goto('/?c=want');
+    const row = page.getByRole('list', { name: 'Wishlist covers' });
+    await expect.poll(() => playState(row)).toBeDefined();
+    const cover = row.getByRole('button').nth(3);
+    const anchor = await cover.evaluate((el) => el.parentElement!.dataset.anchor!);
+    await open(page, (await cover.getAttribute('title'))!);
+    await expect.poll(() => offMiddle(page, anchor)).toBeLessThan(1);
+  });
+
+  test('a paused row turns and stays paused', async ({ page }) => {
+    await page.goto('/');
+    const row = track(page);
+    await page.getByRole('button', { name: 'Pause cover carousel' }).click();
+    await open(page, 'Azul');
+    await expect.poll(() => offMiddle(page, 'game-azul')).toBeLessThan(1);
+    await page.keyboard.press('Escape');
+    await expect.poll(() => turned(page)).toBe(false);
+    await expect(page.getByRole('button', { name: 'Play cover carousel' })).toBeVisible();
+    expect(await playState(row)).toBe('paused');
+  });
+
+  test('the row stays put on a scrolled page and in a short window', async ({ page }) => {
+    await page.goto('/');
+    await windToCovers(track(page));
+    await page.evaluate(() => window.scrollTo({ top: 400, behavior: 'instant' }));
+    await open(page, 'Azul');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect.poll(() => turned(page)).toBe(false);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.setViewportSize({ width: 402, height: 560 });
+    await open(page, 'Azul');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect.poll(() => turned(page)).toBe(false);
+  });
+
+  test('a new window width centers the cover again', async ({ page }) => {
+    await page.goto('/');
+    await open(page, 'Azul');
+    await expect.poll(() => offMiddle(page, 'game-azul')).toBeLessThan(1);
+    // Within the phone's widths: across them the list redraws, and its pop-up goes with it.
+    await page.setViewportSize({ width: 640, height: 900 });
+    await expect.poll(() => offMiddle(page, 'game-azul')).toBeLessThan(1);
+    expect(await top(page)).toBeGreaterThan(await coverBottom(page, 'game-azul'));
+  });
+
+  test.describe('with less motion', () => {
+    test.use({ reducedMotion: 'reduce' });
+
+    test('the row stays still and the pop-up opens where it would anyway', async ({ page }) => {
+      await page.goto('/');
+      await open(page, 'Azul');
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expect.poll(() => turned(page)).toBe(false);
+    });
+  });
+});
