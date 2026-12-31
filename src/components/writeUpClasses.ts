@@ -68,7 +68,7 @@ export const reviewPageClass = 'block w-full object-contain';
 export const reviewPageWrapClass = 'relative w-full';
 /** Open the PDF: small top-right ↗, 44px tap (12px beyond its 20px box). */
 export const reviewOpenClass =
-  "absolute top-1 right-1 flex size-5 items-center justify-center rounded-md bg-black/55 text-[12px] leading-none font-bold text-on-fill no-underline after:absolute after:-inset-3 after:content-[''] hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue";
+  "absolute top-1 right-1 flex size-5 items-center justify-center rounded-md bg-black text-[12px] leading-none font-bold text-on-fill no-underline after:absolute after:-inset-3 after:content-[''] hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue";
 /** The arrows and the page's number, under the picture. */
 export const reviewPagerClass = 'my-3 flex items-center gap-2 text-[14px] text-text2';
 /** A small arrow with a 44px tap, 8px out from inside its border. */
