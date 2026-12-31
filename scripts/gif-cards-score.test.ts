@@ -8,6 +8,7 @@ import score from './gif-scenarios/cards-score.ts';
 function locator(log: unknown[][], name: string): Record<string, unknown> {
   return {
     name,
+    isVisible: () => Promise.resolve(true),
     getByText: (text: string) => locator(log, `${name} > text ${text}`),
     waitFor: () => {
       log.push(['waitFor', name]);
@@ -86,7 +87,7 @@ describe('the cards-score scenario', () => {
   it('is ready once the Rule Helper button shows', async () => {
     const { page, log } = fakes();
     await score.ready(page);
-    expect(log).toEqual([['waitFor', 'button Rule Helper']]);
+    expect(log).toEqual([['waitFor', 'button /Rule Helper/']]);
   });
 
   it('opens Game end, taps Score, names the players, starts, adds two rounds and waits for the winner', async () => {

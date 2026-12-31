@@ -58,7 +58,14 @@ describe('the rules-adjusted scenario', () => {
   it.each([true, false])('opens the Rule Helper only if it is closed (closed: %s)', async (closed) => {
     const { page, log } = fakes(closed);
     await adjusted.ready(page);
-    expect(log.filter(([kind]) => kind === 'tap')).toEqual(closed ? [['tap', 'button Rule Helper']] : []);
+    expect(log.filter(([kind]) => kind === 'tap')).toEqual(
+      closed
+        ? [
+            ['tap', 'button Rule Helper'],
+            ['tap', 'button Open the Rule Helper'],
+          ]
+        : [],
+    );
   });
 
   it('opens the list from the row and closes it', async () => {

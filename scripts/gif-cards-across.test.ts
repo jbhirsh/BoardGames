@@ -53,7 +53,7 @@ describe('the cards-across scenario', () => {
     await across.ready({
       getByRole: (_role: string, options: { name: string }) => element(options.name),
     } as unknown as Page);
-    // The closed Rule Helper is opened, then its Setup tab.
-    expect(click).toHaveBeenCalledTimes(2);
+    // The closed Rule Helper is opened (by its button or a dock's handle), then its Setup tab.
+    expect(click).toHaveBeenCalledTimes(3);
   });
 });

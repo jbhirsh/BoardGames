@@ -23,6 +23,7 @@ function fakes() {
   };
   const locator = (name: string): Record<string, unknown> => ({
     name,
+    isVisible: () => Promise.resolve(true),
     getByRole: (role: string, options: { name: string | RegExp }) => locator(`${name} > ${role} ${options.name}`),
     getByText: (text: string) => locator(`${name} > text ${text}`),
     waitFor: () => note(`waitFor ${name}`),
@@ -53,7 +54,7 @@ describe('the hogwarts-campaign scenario', () => {
       ['game-1', true],
     ]);
     await scenario.ready(page);
-    expect(log).toEqual(['waitFor button Rule Helper']);
+    expect(log).toEqual(['waitFor button /Rule Helper/']);
   });
 
   it('keeps the attempt saved at the top of the log', async () => {

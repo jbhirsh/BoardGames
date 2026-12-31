@@ -11,6 +11,7 @@ import setupCard from './gif-scenarios/setup-card.ts';
 function locator(log: unknown[][], name: string): Record<string, unknown> {
   return {
     name,
+    isVisible: () => Promise.resolve(true),
     waitFor: () => {
       log.push(['waitFor', name]);
       return Promise.resolve();
@@ -46,7 +47,7 @@ describe('the setup card scenario', () => {
     const { page, log } = fakes();
     expect(setupCard.path).toBe('/rules/catan?p=5');
     await setupCard.ready(page);
-    expect(log).toEqual([['waitFor', 'button Rule Helper']]);
+    expect(log).toEqual([['waitFor', 'button /Rule Helper/']]);
   });
 
   it('opens the card, changes the count, picks Experienced, and ticks every line', async () => {

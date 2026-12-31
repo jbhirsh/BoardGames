@@ -19,12 +19,15 @@ export default {
     await answerGames(page, ANSWER);
   },
   ready: async (page) => {
-    await page.getByRole('button', { name: 'Rule Helper' }).waitFor();
+    // The button on a wide screen or on main, the dock's handle on a phone.
+    await page.getByRole('button', { name: /Rule Helper/ }).waitFor();
   },
   play: async (page, gif) => {
     await gif.hold(1500);
     // Score ends the Rule Helper's Game end tab.
-    await gif.click(page, page.getByRole('button', { name: 'Rule Helper' }));
+    const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
+    // A phone's dock has no button: its tabs open it.
+    if (await toggle.isVisible()) await gif.click(page, toggle);
     await gif.hold(1000);
     await gif.click(page, page.getByRole('region', { name: 'Rule Helper' }).getByText('Game end'));
     await gif.hold(1000);

@@ -10,7 +10,7 @@ import { useScrollAway } from '../hooks/useScrollAway';
 import { SheetClose } from './SheetFrame';
 
 /** What the dock shows when down: its handle and tabs, above the iPhone's home bar. */
-export const DOCK_PEEK = 'calc(68px + env(safe-area-inset-bottom, 0px))';
+const DOCK_PEEK = 'calc(68px + env(safe-area-inset-bottom, 0px))';
 
 export interface FrameProps {
   /** The column beside the rulebook, or else the dock. */

@@ -11,6 +11,7 @@ function fakes() {
   let handle!: (route: unknown) => unknown;
   const locator = (name: string): Record<string, unknown> => ({
     name,
+    isVisible: () => Promise.resolve(true),
     getByRole: (role: string, options: { name: string | RegExp }) => locator(`${name} > ${role} ${options.name}`),
     waitFor: () => Promise.resolve(),
   });

@@ -11,11 +11,14 @@ export default {
   viewport: { width: 402, height: 874 },
   colorScheme: 'dark',
   ready: async (page) => {
-    await page.getByRole('button', { name: 'Rule Helper', exact: true }).waitFor();
+    // The button on a wide screen or on main, the dock's handle on a phone.
+    await page.getByRole('button', { name: /Rule Helper/ }).waitFor();
   },
   play: async (page, gif) => {
     await gif.hold(800);
-    await gif.clickInShot(page, page.getByRole('button', { name: 'Rule Helper', exact: true }));
+    const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
+    // A phone's dock has no button: its tabs open it.
+    if (await toggle.isVisible()) await gif.clickInShot(page, toggle);
     await gif.clickInShot(
       page,
       page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'Setup', exact: true }),
