@@ -186,6 +186,8 @@
      bg-vote/10. */
   --color-vote: #d33945;
   --color-vote-hover: #c02f3b;
+  /* The outlined vote button's heart, on the surface behind it (lighter in dark, for 4.5:1). */
+  --color-vote-ink: #d33945;
   /* Google's "G" brand colours, same in both themes per Google's guidelines. */
   --color-google-blue: #4285f4;
   --color-google-green: #34a853;
@@ -1161,6 +1163,7 @@
     --color-danger-fg: #ff8f8a;
     --color-danger-bg: #3a1d1d;
     --color-danger-border: #6a2e2c;
+    --color-vote-ink: #ff7b83;
     --color-star-edge: #c9a227;
     --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
     --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5);

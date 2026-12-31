@@ -49,7 +49,7 @@ export default function VoteButton({
       onClick={onClick}
       disabled={disabled}
     >
-      <span className={`text-[14px] leading-none ${voted ? 'text-on-fill' : 'text-vote'}`} aria-hidden="true">
+      <span className={`text-[14px] leading-none ${voted ? 'text-on-fill' : 'text-vote-ink'}`} aria-hidden="true">
         {voted ? '♥' : '♡'}
       </span>
       {/* No count until there is one: "Vote · 0" says nobody cares. */}
