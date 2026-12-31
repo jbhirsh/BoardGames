@@ -10,8 +10,6 @@ export interface RulePiecesValue {
   /** The same before any picture is in. */
   named: readonly Phrase[];
   pictures: ReadonlyMap<RulePiece, RulePicture & { size: readonly [number, number] }>;
-  /** The pictures stand in the words, for the owner to check a card. Otherwise a tap opens each. */
-  shown: boolean;
 }
 
 /** A game's pieces, for the rules inside it. Null where rules are only words. */

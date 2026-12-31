@@ -703,3 +703,24 @@ test('who goes first fits the screen, so dragging it moves nothing', async ({ pa
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBe(0);
   }
 });
+
+test('a piece’s picture opens over the card review sheet, from its underlined word', async ({ page }) => {
+  await stubOperation(page, 'Session', () => ({ session: { admin: true } }));
+  await stubOperation(page, 'PendingSuggestions', () => ({ pendingSuggestions: [] }));
+  const lines = [{ ...SETUP_FACTS.lines[0], text: ['Put the robber on the desert.'] }];
+  await stubOperation(page, 'GameCards', () => ({ gameCards: [owned('setup', { ...SETUP_FACTS, lines }, 'draft')] }));
+  await page.goto('/?v=grid&q=catan');
+  await page.getByRole('button', { name: 'Edit Catan' }).click();
+  await page
+    .getByRole('dialog', { name: 'Edit Catan' })
+    .getByRole('button', { name: /Review the cards for Catan/ })
+    .click();
+  const review = page.getByRole('dialog', { name: 'Review cards for Catan' });
+  await review.getByRole('button', { name: /^Setup/ }).click();
+  await review.getByRole('button', { name: 'robber, show its picture' }).tap();
+  // A trial tap fails on a pop-up the sheet covers.
+  await page.getByRole('dialog', { name: 'robber' }).tap({ trial: true });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'robber' })).toBeHidden();
+  await expect(review).toBeVisible();
+});

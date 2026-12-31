@@ -4,23 +4,16 @@ import type { RulePiece } from '../data/rulePieces';
 import Popover from './Popover';
 import { must, present } from '../../shared/must.ts';
 
-/** How tall a set's pictures, and one in the words, are drawn against a pop-up of one piece. */
+/** How tall a set's pictures are drawn against a pop-up of one piece. */
 const IN_SET = 32 / 88;
-const IN_WORDS = 20 / 88;
 
-function PiecePicture({ piece, scale = 1, inline = false }: { piece: RulePiece; scale?: number; inline?: boolean }) {
+function PiecePicture({ piece, scale = 1 }: { piece: RulePiece; scale?: number }) {
   const { image, dark, size } = must(present(use(RulePiecesContext)).pictures.get(piece));
   const [width, height] = size.map((px) => Math.round(px * scale));
   return (
     <picture>
       {dark && <source srcSet={dark} media="(prefers-color-scheme: dark)" />}
-      <img
-        src={image}
-        alt=""
-        width={width}
-        height={height}
-        className={inline ? 'mr-1 inline-block align-text-bottom' : 'block'}
-      />
+      <img src={image} alt="" width={width} height={height} className="block" />
     </picture>
   );
 }
@@ -43,15 +36,6 @@ export default function PieceWord({ words, entry }: { words: string; entry: numb
   const pieces = game?.list[entry]?.pieces;
   // Text of the owner's that only looks like a mark.
   if (!game || !pieces?.length) return words;
-  if (game.shown)
-    return (
-      <>
-        {pieces.map((piece) => (
-          <PiecePicture key={piece} piece={piece} scale={IN_WORDS} inline />
-        ))}
-        {words}
-      </>
-    );
   return (
     <Popover
       buttonClassName={() =>
