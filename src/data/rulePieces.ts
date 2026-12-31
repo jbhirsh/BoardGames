@@ -125,6 +125,13 @@ export const RULE_PIECES = {
   'uno-and-cards/spade': [76, 92],
   'uno-and-cards/wild-draw-four': [67, 97],
   'wavelength/spectrum-dial': [83, 84],
+  'monikers/die-1': [83, 83],
+  'monikers/die-2': [83, 83],
+  'monikers/die-3': [83, 83],
+  'monikers/die-4': [83, 83],
+  'monikers/die-5': [83, 83],
+  'monikers/die-6': [83, 83],
+  'monikers/peach': [84, 84],
 } as const satisfies Readonly<Record<string, readonly [number, number]>>;
 
 /** A piece's name: its game's set, then its own ("catan/robber"). */
