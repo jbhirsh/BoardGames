@@ -10,7 +10,6 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type RefObject,
   type SubmitEvent,
 } from 'react';
 import { findMatches, type Match } from '../utils/pdfSearch';
@@ -49,35 +48,14 @@ function usePixelRatio(): number {
   return ratio;
 }
 
-/**
- * True after scrolling down past the reader's top, until scrolling up,
- * hiding the bar; `on` false shows it.
- */
-function useScrollHidden(on: boolean, reader: RefObject<HTMLElement | null>) {
-  const [hidden, setHidden] = useState(false);
-  useEffect(() => {
-    let last = window.scrollY;
-    const onScroll = () => {
-      const y = window.scrollY;
-      // The page can scroll as a tab changes, while the reader is not on it.
-      const stuck = (reader.current?.getBoundingClientRect().top ?? 0) < -8;
-      if (y > last + 6 && stuck) setHidden(true);
-      else if (y < last - 3 || !stuck) setHidden(false);
-      last = y;
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, [reader]);
-  return on && hidden;
-}
-
 const NO_MATCHES: readonly Match[] = [];
 
-/** Which page is at the top of the screen, and how far into it. */
+/** Which page is at the top of the box, and how far into it. */
 function readingPlace(pages: HTMLElement): { page: number; into: number } | null {
+  const view = pages.getBoundingClientRect().top;
   for (const [i, el] of [...pages.children].entries()) {
     const box = el.getBoundingClientRect();
-    if (box.bottom > 0 && box.height > 0) return { page: i, into: Math.max(0, -box.top) / box.height };
+    if (box.bottom > view && box.height > 0) return { page: i, into: Math.max(0, view - box.top) / box.height };
   }
   return null;
 }
@@ -126,7 +104,6 @@ export default function PdfReader({
   // The toolbar's search is a magnifier until it is tapped, then the field.
   const [searchOpen, setSearchOpen] = useState(false);
   const readerRef = useRef<HTMLElement>(null);
-  const barHidden = useScrollHidden(!searchOpen, readerRef);
   const fieldRef = useRef<HTMLInputElement>(null);
   // Opened by a tap on the magnifier, so the keyboard is wanted. Closing gives focus back to it.
   const magnifierRef = useRef<HTMLButtonElement>(null);
@@ -177,11 +154,11 @@ export default function PdfReader({
       // Rotation reflow scrolls; remember place only at the drawn width.
       if (Math.floor(box.getBoundingClientRect().width) === drawnWidth.current) place.current = readingPlace(box);
     };
-    window.addEventListener('scroll', remember, { passive: true });
+    box.addEventListener('scroll', remember, { passive: true });
     const ro = new ResizeObserver(([entry]) => setWidth(Math.floor(must(entry).contentRect.width)));
     ro.observe(box);
     return () => {
-      window.removeEventListener('scroll', remember);
+      box.removeEventListener('scroll', remember);
       ro.disconnect();
     };
   }, []);
@@ -191,9 +168,9 @@ export default function PdfReader({
     const box = pagesRef.current;
     const at = place.current;
     const el = at && present(box).children[at.page];
-    if (!el || window.scrollY === 0) return;
+    if (!el || present(box).scrollTop === 0) return;
     const top = el.getBoundingClientRect();
-    window.scrollBy(0, top.top + at.into * top.height);
+    present(box).scrollBy(0, top.top - present(box).getBoundingClientRect().top + at.into * top.height);
   }, [width]);
 
   const textOf = useCallback((n: number) => readTextOf(texts.current, present(doc), n), [doc, texts]);
@@ -278,13 +255,12 @@ export default function PdfReader({
   return (
     <section
       ref={readerRef}
-      className="pdf-reader mb-4 overflow-clip rounded-control border border-border bg-surface print:hidden"
+      className="pdf-reader mb-4 scroll-mt-21.5 overflow-clip rounded-control border border-border bg-surface print:hidden"
       aria-label={title}
     >
       {/* Not once the rulebook has failed, with nothing to search. */}
       {!failed && (
         <SearchBar
-          hidden={barHidden}
           open={searchOpen}
           onOpen={() => setSearchOpen(true)}
           query={query}
@@ -309,7 +285,11 @@ export default function PdfReader({
       </div>
       {failed && failNote}
       {!failed && !doc && <p className={pdfNoteClass}>Loading the rulebook…</p>}
-      <div className="flex flex-col gap-px bg-border" ref={pagesRef}>
+      {/* Its own scrollbar, so the header and Rule Helper stay close. */}
+      <div
+        className="flex max-h-[70dvh] scrollbar-thin flex-col gap-px overflow-y-auto overscroll-contain bg-border *:shrink-0"
+        ref={pagesRef}
+      >
         {doc &&
           Array.from({ length: doc.numPages }, (_, i) => (
             <PdfPage
