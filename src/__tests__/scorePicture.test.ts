@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SCORE_PICTURES } from '../../test-fixtures/scorePictures';
 import { scorePictures } from '../../api/_db/schema';
 import { isSafePicture } from '../../api/_lib/scorePicture';
-import { listGames, listKingdomPictures, listRulePictures } from '../../api/_resolvers/games';
+import { listCampaignPictures, listGames, listKingdomPictures, listRulePictures } from '../../api/_resolvers/games';
 import * as pads from '../data/pads';
 import { SHEET_PICTURES, TEAM_PICTURES } from '../data/sheetPads';
 import { readPictures } from '../data/scorePictures';
@@ -224,6 +224,35 @@ describe('the games answer', () => {
       expect(answered).toEqual([picture('a', good, painting), picture('b', good)]);
     } finally {
       db.close();
+    }
+  });
+});
+
+describe("the campaign pickers' pictures", () => {
+  it('are answered by scene, only as paintings, apart from the games, over GraphQL too', async () => {
+    const api = testApi();
+    try {
+      const db = await api.db();
+      const row = (name: string, image: string) => ({ name, image, dark: null, framed: false });
+      await db
+        .insert(scorePictures)
+        .values([
+          row('campaign/dcc/s1', painting),
+          row('campaign/dcc/s2', svg('')),
+          row('campaign/hogwarts/q', painting),
+          row('campaign/9dcc/x', painting),
+          row('campaign/dcc9/x', painting),
+          row('gardens', painting),
+        ]);
+      const deps = { db: () => Promise.resolve(db) };
+      expect(await listCampaignPictures(deps, 'dcc')).toEqual([{ name: 's1', image: painting }]);
+      expect(await listCampaignPictures(deps, '9dcc')).toEqual([]);
+      expect(await listCampaignPictures(deps, 'dcc9')).toEqual([]);
+      expect((await listGames(deps, null)).scorePictures.map((p) => p.name)).toEqual(['gardens']);
+      const { data } = await api.run('query { campaignPictures(scene: "hogwarts") { name image } }');
+      expect(data).toEqual({ campaignPictures: [{ name: 'q', image: painting }] });
+    } finally {
+      await api.close();
     }
   });
 });

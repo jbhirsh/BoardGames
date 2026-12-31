@@ -1,0 +1,146 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { FROM_LIST } from '../utils/fromList';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import RulesPage from '../components/RulesPage';
+import { FilterProvider } from '../context/FilterContext';
+import { readCards } from '../data/gameCards';
+import { SCORE_PAD_CARDS } from '../../test-fixtures/scorePadCards';
+import { SETUP_CARDS } from '../../test-fixtures/setupCards';
+import { CollectionFixture } from './helpers/GamesFixture';
+import { SHELF } from './helpers/collection';
+import { stubGraphql } from './helpers/graphqlFetch';
+import { openGameEnd, openSetup } from './helpers/ruleHelper';
+
+vi.mock('../components/PdfReader', () => ({
+  default: ({ actions, middle }: { actions?: ReactNode; middle?: ReactNode }) => (
+    <section>
+      {middle}
+      {actions}
+    </section>
+  ),
+}));
+vi.mock('../components/LogAttemptSheet', () => ({
+  default: ({ onSaved }: { onSaved: (id: string, c: { n: number }, won: boolean) => void }) => (
+    <button type="button" onClick={() => onSaved('p1', { n: 1 }, true)}>
+      Save won
+    </button>
+  ),
+}));
+
+const DCC = 'dungeon-crawler-carl-unstoppable';
+const CARDS = readCards([
+  ...SETUP_CARDS,
+  ...SCORE_PAD_CARDS,
+  {
+    gameId: 'hogwarts-battle',
+    kind: 'scoring',
+    body: JSON.stringify({
+      rules: [
+        { id: 'r1', text: 'Win together.', counts: null, outcome: null, sources: [{ book: 1, page: 1, quote: 'q' }] },
+      ],
+    }),
+  },
+]);
+
+beforeEach(() => localStorage.clear());
+afterEach(() => localStorage.clear());
+
+async function open(slug: string, admin = false) {
+  if (admin) {
+    localStorage.setItem('gameroom:owner', '1');
+    stubGraphql({
+      Session: () => ({ session: { admin: true } }),
+      Plays: () => ({ plays: [] }),
+      CampaignStart: () => ({ campaignStart: null }),
+    });
+  }
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/rules/:slug/:part?',
+        element: (
+          <CollectionFixture collection={SHELF} cards={CARDS}>
+            <FilterProvider>
+              <RulesPage />
+            </FilterProvider>
+          </CollectionFixture>
+        ),
+      },
+    ],
+    { initialEntries: [{ pathname: `/rules/${slug}`, state: FROM_LIST }] },
+  );
+  render(<RouterProvider router={router} />);
+  await act(async () => {});
+  return router;
+}
+
+const floorQuestion = () => screen.queryByText(/How did Floor/);
+const gameQuestion = () => screen.queryByText(/How did Game/);
+// The picker's line, which opens into its sheet.
+const capsule = () =>
+  [...document.querySelectorAll<HTMLElement>('button[aria-haspopup="dialog"]')].find((b) =>
+    b.textContent.startsWith('Game 1'),
+  ) ?? null;
+
+// The page's first draws are slow while its chunks and styles load, so no test is timed making them.
+beforeAll(async () => {
+  await import('../components/HogwartsCampaign');
+  await open(DCC);
+  openGameEnd();
+  cleanup();
+  await open('hogwarts-battle', true);
+  openSetup();
+  fireEvent.click(capsule()!);
+  await act(() => Promise.resolve(fireEvent.click(screen.getByText('0 of 7 won'))));
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('the campaign in the Rule Helper', () => {
+  it('asks how the floor ended in a campaign', async () => {
+    await open(DCC);
+    openGameEnd();
+    expect(floorQuestion()).not.toBeNull();
+    expect(gameQuestion()).toBeNull();
+  });
+
+  it('asks nothing about a floor in Arcade', async () => {
+    await open(DCC);
+    openGameEnd();
+    fireEvent.click(screen.getByText('Floor 1').closest('button')!);
+    fireEvent.click(screen.getByText('Arcade'));
+    expect(floorQuestion()).toBeNull();
+  });
+
+  it('asks another game about neither, and shows it no picker', async () => {
+    await open('catan');
+    openGameEnd();
+    expect(floorQuestion()).toBeNull();
+    expect(gameQuestion()).toBeNull();
+    expect(screen.queryByText('Floor 1')).toBeNull();
+    expect(screen.queryByText('Game 1')).toBeNull();
+  });
+
+  it('asks the owner how the game ended, and moves to the next in place', async () => {
+    const router = await open('hogwarts-battle', true);
+    openGameEnd();
+    expect(floorQuestion()).toBeNull();
+    fireEvent.click(await screen.findByText('Log the result'));
+    await act(() => Promise.resolve(fireEvent.click(screen.getByText('Save won'))));
+    expect(router.state.location.pathname).toBe('/rules/hogwarts-battle/game-2');
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(router.state.location.state).toEqual(FROM_LIST);
+    expect(router.state.preventScrollReset).toBe(true);
+  });
+
+  it('keeps the picker off the Campaign tab, whose tries link leads there', async () => {
+    await open('hogwarts-battle', true);
+    openSetup();
+    expect(capsule()).not.toBeNull();
+    fireEvent.click(capsule()!);
+    await act(() => Promise.resolve(fireEvent.click(screen.getByText('0 of 7 won'))));
+    expect(capsule()).toBeNull();
+  });
+});

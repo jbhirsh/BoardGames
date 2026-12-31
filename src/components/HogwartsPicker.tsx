@@ -9,7 +9,7 @@ import { useScene, type HogwartsScene } from '../hooks/useScene';
 import type { CampaignPickerState } from '../hooks/useCampaignPicker';
 import { GAME_COUNT, HEROES, type Hero } from '../utils/campaignPicker';
 import { GAMES, isWon, nextGame, type Attempt } from '../utils/hogwartsCampaign';
-import { must } from '../../shared/must.ts';
+import { must, present } from '../../shared/must.ts';
 
 /** The castle, with the game's visitor coming in to cast at its window. */
 function Castle({
@@ -28,15 +28,14 @@ function Castle({
   const won = isWon(attempts, must(GAMES[game - 1]));
   const at = useEffectEvent(() => {
     const { cx, top } = must(GAME_WINDOWS[game - 1]);
-    const svg = host.current?.querySelector('svg');
-    if (svg) scene?.enchant(svg);
+    scene?.enchant(present(present(host.current).querySelector('svg')));
     duel.current?.front();
     duel.current?.at(game, [cx, top + 14.5], won);
   });
   useEffect(() => {
-    const box = host.current;
-    const svg = box?.querySelector('svg');
-    if (!box || !svg || !scene) return;
+    if (!scene) return;
+    const box = present(host.current);
+    const svg = present(box.querySelector('svg'));
     const made = scene.duel(svg);
     duel.current = made;
     const clock = scene.clock(box, (s) => made.tick(s));

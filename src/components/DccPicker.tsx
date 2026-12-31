@@ -5,6 +5,7 @@ import Segmented from './Segmented';
 import { useScene, type DccScene, type Shaft } from '../hooks/useScene';
 import type { CampaignPickerState } from '../hooks/useCampaignPicker';
 import { FLOOR_COUNT, floorStatus, type Who } from '../utils/campaignPicker';
+import { present } from '../../shared/must.ts';
 
 const FLOORS = Array.from({ length: FLOOR_COUNT }, (_, i) => i + 1);
 
@@ -21,8 +22,7 @@ function Dungeon({ scene, picker }: { scene: DccScene; picker: CampaignPickerSta
   };
   const shown = useEffectEvent(() => view);
   useEffect(() => {
-    const box = host.current;
-    if (!box) return;
+    const box = present(host.current);
     const made = scene.make(box);
     shaft.current = made;
     made.onpick((n) => picked(n));
@@ -40,7 +40,7 @@ function Dungeon({ scene, picker }: { scene: DccScene; picker: CampaignPickerSta
     };
   }, [scene]);
   useEffect(() => {
-    shaft.current?.draw(shown());
+    present(shaft.current).draw(shown());
   }, [picker.floor, picker.mode, picker.next, picker.tries, picker.cleared]);
   return <div ref={host} className="scene relative isolate h-62.5 overflow-hidden rounded-panel sm:h-90" />;
 }
