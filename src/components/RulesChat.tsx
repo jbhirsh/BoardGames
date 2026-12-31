@@ -2,9 +2,6 @@ import { useState, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, cr
 import type { SubmitEvent, ReactNode } from 'react';
 import { AiRulesIcon } from './Icons';
 import { useOnline } from '../hooks/useOnline';
-import { panelClass } from './chatClasses';
-import SheetFrame, { SheetClose } from './SheetFrame';
-import { useIsPhone } from '../hooks/useIsPhone';
 import { must, present } from '../../shared/must.ts';
 import { NO_CITATIONS } from './RulesChatAnswer';
 import { plainWords } from './rulesChatText';
@@ -26,14 +23,14 @@ interface RulesChatContext {
 const ChatContext = createContext<RulesChatContext>({ isOpen: false, toggle: () => {} });
 
 /**
- * The Ask AI pill (#624): bottom right of the page column while chat is closed. In the column so it
- * stays by content on wide screens.
+ * The Ask AI pill (#624): bottom right of the page column while the Rule Helper is closed. It opens the helper on its
+ * Ask AI tab. In the column so it stays by content on wide screens.
  */
 export function AskAiPill() {
   const { isOpen, toggle } = useContext(ChatContext);
   const button = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
-  // The chat's own close button goes away with it: focus comes back to the pill that opened it.
+  // The helper's close button goes away with it: focus comes back to the pill that opened it.
   useEffect(() => {
     if (wasOpen.current && !isOpen && (!document.activeElement || document.activeElement === document.body)) {
       present(button.current).focus();
@@ -47,6 +44,7 @@ export function AskAiPill() {
       type="button"
       aria-expanded="false"
       data-ask-pill
+      data-helper-opener=""
       onClick={toggle}
       className="fixed right-4 bottom-8.5 z-50 inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-blue-tint/40 bg-blue-fill px-5 text-[14px] font-semibold text-on-fill shadow-(--shadow-md) [--icon-cut:var(--color-blue-fill)] [transition:background_0.15s] hover:bg-blue-fill-hover hover:[--icon-cut:var(--color-blue-fill-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue sm:right-[max(24px,calc((100vw-960px)/2+48px))] sm:bottom-6"
     >
@@ -57,7 +55,7 @@ export function AskAiPill() {
 }
 
 /**
- * The chat panel: `parts` extra books, `scope` what's read, `linksFor` tab links, `citeLinks`,
+ * The chat, in the Rule Helper's Ask AI tab: `parts` extra books, `scope` what's read, `linksFor` tab links, `citeLinks`,
  * `isCitation` and `onCite` citations. Answers keep their `tab`; `onAnswer` hears each.
  * `rulebookFailed` and `rulebookSaved` keep notices off unavailable books.
  */
@@ -75,6 +73,7 @@ export function RulesChatPanel({
   starters = [],
   rulebookFailed = false,
   rulebookSaved = false,
+  onAway,
 }: {
   slug: string;
   gameName: string;
@@ -89,9 +88,9 @@ export function RulesChatPanel({
   starters?: string[];
   rulebookFailed?: boolean;
   rulebookSaved?: boolean | 'asking';
+  /** Called as a link or citation is followed, where the chat covers the rulebook. */
+  onAway?: () => void;
 }) {
-  const { isOpen, toggle } = useContext(ChatContext);
-  const phone = useIsPhone();
   const [messages, setMessages] = useState<Message[]>([
     { role: 'assistant', content: 'Hi! Ask me anything about the rules for ' + gameName + '.' },
   ]);
@@ -218,42 +217,25 @@ export function RulesChatPanel({
     setInput((current) => current || userMsg);
   }
 
-  if (!isOpen) return null;
-
   // Before the first question the panel shrinks to the greeting and starters.
   const fresh = messages.length === 1 && !isLoading;
   // Offline while asking if the rulebook is saved: say it once known, not twice. A shown no-network
   // notice stays meanwhile.
   const holding = shown === 'offline' && rulebookSaved === 'asking' && unavailable !== 'offline';
   const stillWorks = !rulebookFailed && (shown === 'resting' || rulebookSaved === true);
-  // A phone's chat is a sheet, so rulebook links close it (conversation kept).
-  const stepAside = () => {
-    if (phone) toggle();
-  };
+  // The dock covers the rulebook, so a link or citation steps aside to show it (the conversation is kept).
+  const stepAside = () => onAway?.();
   const citeAndStep = (href: string, quote: string) => {
     const handled = must(onCite)(href, quote);
     if (handled) stepAside();
     return handled;
   };
-
-  const header = (
-    <div className="flex items-center justify-between gap-3 px-4 pt-3 sm:px-5">
-      <h2 className="flex items-center gap-2 text-[16px] font-semibold text-text">
-        <span className="translate-y-[-0.5px] text-blue">
-          <AiRulesIcon size={18} />
-        </span>
-        Ask AI
-      </h2>
-      <SheetClose label="Close Ask AI" onClick={toggle} />
-    </div>
-  );
-
   const retry = () => void ask(input.trim());
-  const body = (
-    <div className="flex min-h-0 flex-1 flex-col">
+
+  return (
+    <div ref={panelRef} role="region" aria-label="Ask AI" className="rules-chat-panel flex min-h-0 flex-1 flex-col">
       <ChatMessages
         containerRef={messagesContainerRef}
-        phone={phone}
         scope={scope}
         messages={messages}
         isLoading={isLoading}
@@ -293,32 +275,10 @@ export function RulesChatPanel({
       />
     </div>
   );
-
-  // A phone's chat is a sheet over the page; wider, a card beside the Rule Helper's, above the rulebook.
-  if (phone)
-    return (
-      <SheetFrame title="Ask AI" icon={<AiRulesIcon size={18} />} quietTitle onClose={toggle}>
-        <div ref={panelRef} className="rules-chat-panel -mx-5 -mb-5 flex flex-col">
-          {body}
-        </div>
-      </SheetFrame>
-    );
-  return (
-    <div
-      ref={panelRef}
-      role="region"
-      aria-label="Ask AI"
-      className={`${panelClass} h-[min(560px,70svh)] min-w-0 flex-[1_1_20rem] sm:mb-0 sm:h-auto sm:max-h-[max(560px,90svh)] sm:min-h-[min(560px,70svh)] sm:self-stretch`}
-    >
-      {header}
-      {body}
-    </div>
-  );
 }
 
 /**
- * Holds the chat's open state. `isOpen` and `toggle` let the page own it. That keeps chat and setup
- * card from both opening.
+ * Holds whether the pill shows. `isOpen` and `toggle` let the page own it, with the helper's open state.
  */
 export default function RulesChatProvider({
   children,

@@ -8,7 +8,6 @@ import { FilterProvider } from '../context/FilterContext';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF } from './helpers/collection';
 import { buttonIn, press } from './helpers/buttons';
-import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { readCards } from '../data/gameCards';
 
@@ -41,6 +40,7 @@ vi.mock('../components/PdfReader', async () => {
       onFail,
       actions,
       failNote,
+      middle,
     }: {
       src: string;
       title: string;
@@ -49,6 +49,7 @@ vi.mock('../components/PdfReader', async () => {
       onFail?: (src: string) => void;
       actions?: import('react').ReactNode;
       failNote?: import('react').ReactNode;
+      middle?: import('react').ReactNode;
     }) {
       if (reader.broken !== null && src.includes(reader.broken)) throw new Error('reader broke');
       useEffect(() => {
@@ -69,6 +70,7 @@ vi.mock('../components/PdfReader', async () => {
           data-end={jump?.endPage}
           data-warm={warm?.map((w) => `${w.src}:${w.page}`).join(' ')}
         >
+          {middle}
           {actions}
           {failNote}
         </section>
@@ -209,7 +211,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     kind: 'scoring',
     body: JSON.stringify({ rules }),
   });
-  const chip = (n: number) => buttonIn(screen.getByLabelText('Players', { selector: '[role="group"]' }), String(n));
+  const chip = (n: number) => buttonIn(screen.getByRole('group', { name: 'Players' }), String(n));
 
   it('forgets a count picked on Game end once the Setup card’s own changes, so it never comes back', () => {
     const rules = countRules(countRule('a', 'Two score.', [2]), countRule('b', 'Three score.', [3]));
@@ -554,46 +556,16 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     /** Opens the Rule Helper if it is closed, on its How to play tab. */
     const openHelper = () => {
       const toggle = screen.queryByRole('button', { name: 'Rule Helper' });
-      if (toggle) fireEvent.click(toggle);
+      if (toggle?.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
       press(screen.getByLabelText('Rule Helper', { selector: '[role="group"]' }), 'How to play');
     };
     const card = () => within(screen.getByLabelText('How to play', { selector: 'div' }));
 
-    it('offers a way back after a page ref is tapped, and takes it once', () => {
-      const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    it('offers no way back after a ref on the rulebook on screen, as the helper is still there', () => {
       renderBare(undefined, { extra: howto(hline('a', 'Draw a card.', null)) });
       openHelper();
-      expect(screen.queryByRole('button', { name: /^Back to where you were/ })).not.toBeInTheDocument();
-      vi.spyOn(window, 'scrollY', 'get').mockReturnValue(420);
       fireEvent.click(card().getByRole('link', { name: /p\.2/ }));
-      fireEvent.click(screen.getByRole('button', { name: /^Back to where you were/ }));
-      expect(scroll).toHaveBeenCalledWith({ top: 420, behavior: 'smooth' });
       expect(screen.queryByRole('button', { name: /^Back to where you were/ })).not.toBeInTheDocument();
-    });
-
-    it('scrolls without easing and hands the ref the focus, under reduced motion', () => {
-      stubMatchMedia(true);
-      const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
-      renderBare(undefined, { extra: howto(hline('a', 'Draw a card.', null)) });
-      openHelper();
-      vi.spyOn(window, 'scrollY', 'get').mockReturnValue(130);
-      const ref = card().getByRole('link', { name: /p\.2/ });
-      fireEvent.click(ref);
-      fireEvent.click(screen.getByRole('button', { name: /^Back to where you were/ }));
-      expect(scroll).toHaveBeenCalledWith({ top: 130, behavior: 'instant' });
-      expect(ref).toHaveFocus();
-      vi.unstubAllGlobals();
-    });
-
-    it('hands the focus back to the ref that was tapped, not another on the same page', () => {
-      vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
-      renderBare(undefined, { extra: howto(hline('a', 'Draw a card.', null), hline('b', 'Play a card.', null)) });
-      openHelper();
-      const refs = card().getAllByRole('link', { name: /p\.2/ });
-      expect(refs).toHaveLength(2);
-      fireEvent.click(refs[1]);
-      fireEvent.click(screen.getByRole('button', { name: /^Back to where you were/ }));
-      expect(refs[1]).toHaveFocus();
     });
 
     it('gives a line no chip for a source in a book the page does not hold', () => {

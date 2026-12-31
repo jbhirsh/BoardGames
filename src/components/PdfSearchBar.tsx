@@ -4,7 +4,27 @@ import { tapTargetClass, toolButtonClass } from './sharedClasses';
 import { SearchIcon } from './Icons';
 import { CloseIcon } from './RulebookIcons';
 
+const barClass = 'pdf-search sticky top-[env(safe-area-inset-top,0px)] z-2 border-b border-border bg-surface';
+
+/** The Rule Helper's button, in the middle of the bar whatever else is in it. */
+function Middle({ children }: { children: ReactNode }) {
+  return <span className="absolute top-1/2 left-1/2 -translate-1/2">{children}</span>;
+}
+
+/** The bar while there is no rulebook to search: loading, failed or offline. */
+export function BarRow({ middle, actions }: { middle: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className={barClass}>
+      <div className="relative flex h-11 items-center justify-end gap-1 px-1.5">
+        <Middle>{middle}</Middle>
+        {actions}
+      </div>
+    </div>
+  );
+}
+
 export function SearchBar({
+  middle,
   open,
   onOpen,
   query,
@@ -16,6 +36,8 @@ export function SearchBar({
   magnifierRef,
   actions,
 }: {
+  /** What sits in the middle of the bar, staying there while searching. */
+  middle?: ReactNode;
   open: boolean;
   onOpen: () => void;
   query: string;
@@ -30,11 +52,12 @@ export function SearchBar({
   actions?: ReactNode;
 }) {
   return (
-    // A slim bar over the pages' box. Results show in a bottom bar.
-    <div className="pdf-search sticky top-[env(safe-area-inset-top,0px)] z-2 border-b border-border bg-surface">
+    // A slim bar over the pages' box, or the rulebook's while there is none. Results show in a bottom bar.
+    <div className={barClass}>
       {open ? (
-        <form role="search" className="flex h-11 items-center gap-3 px-1.5" onSubmit={onSubmit}>
-          <label className="flex h-11 min-w-0 flex-1 items-center">
+        <form role="search" className="relative flex h-11 items-center gap-3 px-1.5" onSubmit={onSubmit}>
+          {/* Short of the middle, which stays the button's. */}
+          <label className={`flex h-11 min-w-0 items-center ${middle ? 'mr-auto w-[calc(50%-112px)]' : 'flex-1'}`}>
             <input
               className="h-8 min-w-0 flex-1 rounded-control border border-field bg-bg px-3 text-[16px] text-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
               type="search"
@@ -46,6 +69,7 @@ export function SearchBar({
               ref={fieldRef}
             />
           </label>
+          {middle && <Middle>{middle}</Middle>}
           <button
             type="submit"
             className={`${toolButtonClass} ${tapTargetClass} disabled:cursor-default disabled:opacity-50`}
@@ -64,7 +88,7 @@ export function SearchBar({
           </button>
         </form>
       ) : (
-        <div className="flex h-11 items-center justify-between gap-2 px-1.5">
+        <div className="relative flex h-11 items-center justify-between gap-2 px-1.5">
           <button
             ref={magnifierRef}
             type="button"
@@ -75,6 +99,7 @@ export function SearchBar({
           >
             <SearchIcon />
           </button>
+          {middle && <Middle>{middle}</Middle>}
           <span className="flex items-center gap-1">{actions}</span>
         </div>
       )}
@@ -97,7 +122,7 @@ export function SearchResults({
     // Kept while empty (late live regions go unread), taking no room. It sticks level with the Ask AI pill, so its
     // arrows stop short of the pill's corner.
     <div
-      className={`pdf-search-results flex items-center justify-between gap-2 ${status ? 'sticky bottom-[env(safe-area-inset-bottom,0px)] z-2 min-h-11 border-t border-border bg-surface px-3 py-1 [body:has([data-ask-pill])_&]:pr-32 sm:[body:has([data-ask-pill])_&]:pr-38' : 'pdf-search-results--idle'}`}
+      className={`pdf-search-results flex items-center justify-between gap-2 ${status ? 'sticky bottom-[env(safe-area-inset-bottom,0px)] z-2 min-h-11 border-t border-border bg-surface px-3 py-1 [body:has([data-ask-pill])_&]:pr-32 sm:[body:has([data-ask-pill])_&]:pr-38 [body:has([data-dock])_&]:bottom-[calc(68px+env(safe-area-inset-bottom,0px))]' : 'pdf-search-results--idle'}`}
     >
       <p className="text-[14px] text-text2" role="status">
         {status}

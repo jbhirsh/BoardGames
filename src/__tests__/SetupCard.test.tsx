@@ -25,15 +25,21 @@ vi.mock('../components/PdfReader', async () => {
       src,
       jump,
       onFail,
+      middle,
     }: {
       src: string;
       jump?: { page: number; quote?: string };
       onFail?: (src: string) => void;
+      middle?: import('react').ReactNode;
     }) {
       useEffect(() => {
         if (reader.fails) onFail?.(src);
       }, [onFail, src]);
-      return <section aria-label="reader" data-src={src} data-page={jump?.page} data-quote={jump?.quote} />;
+      return (
+        <section aria-label="reader" data-src={src} data-page={jump?.page} data-quote={jump?.quote}>
+          {middle}
+        </section>
+      );
     },
   };
 });
@@ -72,7 +78,7 @@ function renderRules(path: string, collection: Game[] = TABBED, over: Partial<Ga
 const setupButton = () => {
   // By its words: naming every button on the page takes longer.
   const toggle = screen.queryByText('Rule Helper', { selector: 'button' });
-  if (toggle) fireEvent.click(toggle);
+  if (toggle?.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
   return buttonIn(screen.getByLabelText('Rule Helper', { selector: '[role="group"]' }), 'Setup');
 };
 const card = () => screen.getByLabelText(/^Setup for /, { selector: 'section' });
@@ -100,10 +106,11 @@ describe('the setup card on the rules page', () => {
     expect(buttonIn(document, 'Rule Helper')).toHaveAttribute('aria-expanded', 'false');
 
     fireEvent.click(setupButton());
-    expect(buttonIn(document, 'Close Rule Helper')).toHaveAttribute('aria-expanded', 'true');
+    expect(buttonIn(document, 'Rule Helper')).toHaveAttribute('aria-expanded', 'true');
     expect(card()).toBeInTheDocument();
     press(document, 'Close Rule Helper');
-    expect(screen.queryByLabelText(/^Setup for /, { selector: 'section' })).toBeNull();
+    // Kept, so its place and ticks survive, but not shown.
+    expect(card()).not.toBeVisible();
   });
 
   it('sets up for the filter’s count', () => {
@@ -348,7 +355,7 @@ describe('the setup card on the rules page', () => {
 
   it('opens a card that needs a count when the games arrive after the page does', () => {
     arriveAt('/rules/catan');
-    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Rule Helper' })).toHaveAttribute('aria-expanded', 'true');
     // Picking the count leaves it open.
     fireEvent.click(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '3' }));
     expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toBeInTheDocument();
@@ -356,14 +363,14 @@ describe('the setup card on the rules page', () => {
 
   it('opens that card when a try after a failed one brings the games', () => {
     arriveAt('/rules/catan', { collectionStatus: 'failed' });
-    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Rule Helper' })).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('hands focus to the Rule Helper button when picking the count takes the picker away', () => {
+  it('hands focus to the Setup tab when picking the count takes the picker away', () => {
     // Catan's card asks for a count, so the helper opens on the picker.
     renderRules('/rules/catan');
     fireEvent.click(within(screen.getByRole('group', { name: 'Players' })).getByRole('button', { name: '3' }));
-    expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Setup' })).toHaveFocus();
   });
 
   it('leaves focus alone when something else has it as the count is picked', () => {

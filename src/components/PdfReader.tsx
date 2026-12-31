@@ -20,7 +20,7 @@ import { pdfNoteClass } from './sharedClasses';
 import { must, present } from '../../shared/must.ts';
 import { PdfPage } from './PdfPage';
 import { useCitation, type Jump } from './pdfCitation';
-import { SearchBar, SearchResults } from './PdfSearchBar';
+import { BarRow, SearchBar, SearchResults } from './PdfSearchBar';
 import { searchStatus, type Hit, type SearchResult } from './pdfSearchStatus';
 import { useRulebookDocument } from './usePdfDocument';
 
@@ -81,6 +81,7 @@ export default function PdfReader({
   onFail,
   failNote = CANT_SHOW,
   actions,
+  middle,
 }: {
   src: string;
   title: string;
@@ -90,6 +91,8 @@ export default function PdfReader({
   failNote?: ReactNode;
   /** The rulebook's own controls (download, open), drawn at the toolbar's right. */
   actions?: ReactNode;
+  /** The Rule Helper's button, in the middle of the toolbar. */
+  middle?: ReactNode;
 }) {
   const { doc, failed, ratio, texts } = useRulebookDocument(src, onFail);
   const [width, setWidth] = useState(0);
@@ -261,6 +264,7 @@ export default function PdfReader({
       {/* Not once the rulebook has failed, with nothing to search. */}
       {!failed && (
         <SearchBar
+          middle={middle}
           open={searchOpen}
           onOpen={() => setSearchOpen(true)}
           query={query}
@@ -278,7 +282,7 @@ export default function PdfReader({
       )}
       {/* A rulebook that can't be shown keeps its download and open: they are
           then the only way to read it. */}
-      {failed && actions && <div className="flex justify-end gap-1 px-1.5 py-0.5">{actions}</div>}
+      {failed && (actions || middle) && <BarRow middle={middle} actions={actions} />}
       {/* Not the status line, whose growing would move the pages mid-jump. */}
       <div className="sr-only" aria-live="polite">
         {said}

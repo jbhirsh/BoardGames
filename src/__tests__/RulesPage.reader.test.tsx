@@ -50,6 +50,7 @@ vi.mock('../components/PdfReader', async () => {
       onFail,
       actions,
       failNote,
+      middle,
     }: {
       src: string;
       title: string;
@@ -58,6 +59,7 @@ vi.mock('../components/PdfReader', async () => {
       onFail?: (src: string) => void;
       actions?: import('react').ReactNode;
       failNote?: import('react').ReactNode;
+      middle?: import('react').ReactNode;
     }) {
       if (reader.broken !== null && src.includes(reader.broken)) throw new Error('reader broke');
       useEffect(() => {
@@ -78,6 +80,7 @@ vi.mock('../components/PdfReader', async () => {
           data-end={jump?.endPage}
           data-warm={warm?.map((w) => `${w.src}:${w.page}`).join(' ')}
         >
+          {middle}
           {actions}
           {failNote}
         </section>
@@ -256,7 +259,7 @@ describe("RulesPage's reader", () => {
   describe('offline', () => {
     const NOT_SAVED = 'Not saved on this device yet. Open it once with signal.';
     const OFFLINE = "You're offline — the assistant needs a connection.";
-    const STILL_WORKS = ' The rulebook below still works.';
+    const STILL_WORKS = ' The rulebook still works.';
     const VAMPIRE = '/rules/one-night-werewolf.vampire.pdf';
     /** The service worker in charge, with these rulebooks saved. */
     const savedHere = (...saved: string[]) => {

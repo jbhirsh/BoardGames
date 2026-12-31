@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { useLocation, useNavigate, type Location } from 'react-router';
 import type { useHelperPicks } from '../hooks/useHelperPicks';
 import type { usePageSetup } from '../hooks/usePageSetup';
@@ -9,6 +9,7 @@ import type { bookGroups } from '../utils/versions';
 import { ytURL } from '../utils/urls';
 import type { Game, SubGame } from '../data/types';
 import RuleHelper from './RuleHelper';
+import type { FrameProps } from './HelperFrame';
 import RulebookChanges from './RulebookChanges';
 import CampaignLoading from './CampaignLoading';
 import HogwartsCampaign from './LazyCampaign';
@@ -17,7 +18,7 @@ import { useReturnToRef } from '../hooks/useReturnToRef';
 import { endView, helperTabOf, howtoView } from './rulesHelperState';
 import { EndTab, HowtoTab, SetupTab } from './RulesHelperTabs';
 
-/** The Rule Helper card: How to play, Setup and Game end for the open rulebook (#624), and the owner's Campaign. */
+/** The Rule Helper: How to play, Setup and Game end for the open rulebook (#624), the owner's Campaign and Ask AI. */
 export default function RulesHelper({
   game,
   book,
@@ -35,6 +36,8 @@ export default function RulesHelper({
   firstPath,
   failed,
   onKingdom,
+  frame,
+  ask,
 }: {
   game: Game;
   book: Rulebook;
@@ -62,6 +65,10 @@ export default function RulesHelper({
   failed: boolean;
   /** Opens the Kingdom pop-up from a setup step, after using the first game's cards if asked. */
   onKingdom: (step: string, preset?: readonly string[]) => void;
+  /** Where the helper sits, and whether it is open. */
+  frame: FrameProps;
+  /** The Ask AI tab's chat. */
+  ask: ReactNode;
 }) {
   const navigate = useNavigate();
   const { pathname }: Location<unknown> = useLocation();
@@ -92,6 +99,7 @@ export default function RulesHelper({
     setup: Boolean(setupHere),
     end: gameEnd,
     campaign: campaign !== null,
+    ask: true,
   });
   const back = useReturnToRef(part, (to) => {
     void navigate(rulebookPath(game.slug, to), { replace: true, state: arrival, preventScrollReset: true });
@@ -99,6 +107,8 @@ export default function RulesHelper({
   // Same jump as a chat citation: the line's page, words marked. ReturnButton goes back to where it was tapped.
   const openCited = (c: { part?: string; page: number; quote?: string; endPage?: number }) => {
     back.remember(c.part);
+    // The dock steps out of the way so the page shows.
+    if (!frame.column) frame.onClose();
     void navigate(rulebookPath(game.slug, c.part, c.page), {
       replace: true,
       state: { ...arrival, quote: c.quote, endPage: c.endPage },
@@ -110,12 +120,16 @@ export default function RulesHelper({
     <div className="contents" onClickCapture={back.capture}>
       {back.onReturn && <ReturnButton onReturn={back.onReturn} />}
       <RuleHelper
-        tutorial={tutorial && !howtoJson && helperTab !== 'campaign' ? ytURL(tutorial) : undefined}
+        {...frame}
+        tutorial={
+          tutorial && !howtoJson && helperTab !== 'campaign' && helperTab !== 'ask' ? ytURL(tutorial) : undefined
+        }
         setupDone={setupHere?.done}
         note={book.changes && <RulebookChanges key={book.pdf} changes={book.changes} />}
         tab={helperTab}
         onTab={picks.setTab}
         tabs={{
+          ask,
           howto: hasHowto && (
             <HowtoTab
               game={game}

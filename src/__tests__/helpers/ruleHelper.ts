@@ -3,7 +3,7 @@ import { buttonsIn, press } from './buttons';
 
 function open(tab: string) {
   const [toggle] = buttonsIn(document, 'Rule Helper');
-  if (toggle) fireEvent.click(toggle);
+  if (toggle?.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
   press(screen.getByLabelText('Rule Helper', { selector: '[role="group"]' }), tab);
 }
 

@@ -95,7 +95,7 @@ function frameAtOnce() {
 
 describe("RulesChat when the assistant can't answer", () => {
   const OFFLINE = "You're offline — the assistant needs a connection.";
-  const STILL_WORKS = ' The rulebook below still works.';
+  const STILL_WORKS = ' The rulebook still works.';
 
   /** Says the browser is online or not, and tells the page, as the browser does. */
   function goOnline(online: boolean) {

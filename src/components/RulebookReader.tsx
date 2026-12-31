@@ -5,6 +5,7 @@ import { formatSize } from '../utils/fileSize';
 import { SAVE_ON_OPEN_BELOW, waitsForSave } from '../pdfjs/saved';
 import { CANT_SHOW } from './cantShow';
 import Notice from './Notice';
+import { BarRow } from './PdfSearchBar';
 import { DownloadIcon, OpenIcon } from './RulebookIcons';
 import { pdfNoteClass, tapTargetClass, toolButtonClass } from './sharedClasses';
 
@@ -61,6 +62,7 @@ export default function RulebookReader({
   quote,
   endPage,
   warm,
+  toggle,
 }: {
   book: Rulebook;
   file: ReturnType<typeof useRulebookFile>;
@@ -71,6 +73,8 @@ export default function RulebookReader({
   quote: unknown;
   endPage: unknown;
   warm: readonly { src: string; page: number }[];
+  /** The Rule Helper's button, in the rulebook's bar in every state. */
+  toggle?: ReactNode;
 }) {
   const size = book.bytes ?? null;
   // This tab's failed rulebook: silent until the reason is known, so notes don't swap.
@@ -95,7 +99,11 @@ export default function RulebookReader({
       </a>
     </span>
   );
-  const linksRow = fileLinks && <div className="mb-2 flex justify-end gap-1">{fileLinks}</div>;
+  const linksRow = (fileLinks || toggle) && (
+    <div className="mb-2">
+      <BarRow middle={toggle} actions={fileLinks} />
+    </div>
+  );
 
   return (
     <>
@@ -133,6 +141,7 @@ export default function RulebookReader({
             src={book.pdf}
             title={`${book.name} rules`}
             actions={fileLinks}
+            middle={toggle}
             jump={
               citedAt === null
                 ? undefined

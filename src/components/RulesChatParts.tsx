@@ -1,4 +1,4 @@
-// What the rules chat's panel (RulesChat.tsx) shows: its messages, the unavailability strip and the form.
+// What the rules chat (RulesChat.tsx) shows: its messages, the unavailability strip and the form.
 import ReadingLine from './ReadingLine';
 import type { RefObject, SubmitEvent } from 'react';
 import { Link } from 'react-router';
@@ -34,7 +34,7 @@ const UNAVAILABLE: Record<Unavailable, string> = {
 };
 // What still works: at the cap, a showable rulebook; offline, only a saved one, as unsaved pages
 // can't draw.
-const STILL_WORKS = ' The rulebook below still works.';
+const STILL_WORKS = ' The rulebook still works.';
 
 interface Links {
   tab: string | undefined;
@@ -89,7 +89,6 @@ function Answer({
 
 export function ChatMessages({
   containerRef,
-  phone,
   scope,
   messages,
   isLoading,
@@ -102,7 +101,6 @@ export function ChatMessages({
   ...links
 }: Links & {
   containerRef: RefObject<HTMLDivElement | null>;
-  phone: boolean;
   scope: string | undefined;
   messages: readonly Message[];
   isLoading: boolean;
@@ -118,7 +116,7 @@ export function ChatMessages({
   const last = messages[messages.length - 1];
   return (
     <div
-      className={`flex flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4 sm:px-5 sm:pt-2 sm:pb-5 ${phone ? 'h-[min(360px,45svh)]' : ''}`}
+      className="@container flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 pt-3 pb-4"
       ref={containerRef}
     >
       {scope && <ReadingLine key={scope} scope={scope} />}
@@ -195,11 +193,7 @@ export function UnavailableNote({
   onRetry: (() => void) | undefined;
 }) {
   return (
-    <div
-      id={id}
-      className="border-t border-border bg-bg px-4 pt-2.5 empty:border-t-0 empty:p-0 sm:px-5 sm:pt-3"
-      aria-live="polite"
-    >
+    <div id={id} className="border-t border-border bg-bg px-4 pt-2.5 empty:border-t-0 empty:p-0" aria-live="polite">
       {shown && (
         <Notice tone="info" live={false} action={onRetry ? { label: 'Retry', onClick: onRetry } : undefined}>
           {UNAVAILABLE[shown]}
@@ -233,7 +227,7 @@ export function ChatForm({
   return (
     <form
       aria-label="Ask AI"
-      className={`${fieldRowClass} px-4 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))] sm:px-5 sm:py-3 ${noticeAbove ? '' : 'border-t border-border'}`}
+      className={`${fieldRowClass} px-4 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))] ${noticeAbove ? '' : 'border-t border-border'}`}
       onSubmit={onSubmit}
     >
       <input

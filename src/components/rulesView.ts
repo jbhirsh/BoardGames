@@ -27,7 +27,8 @@ export interface RulesViewInput {
   setup: Setup['setup'];
   versioned: boolean;
   owner: { admin: boolean; loaded: boolean };
-  helper: { choice: boolean | null; asked: boolean; firstSetupOpen: Setup['firstSetupOpen'] };
+  /** `column` says the helper sits beside the rulebook, where it may open by itself. The dock stays down. */
+  helper: { choice: boolean | null; asked: boolean; column: boolean; firstSetupOpen: Setup['firstSetupOpen'] };
 }
 
 /** How scoring ends on this page. */
@@ -66,15 +67,15 @@ export function rulesView(input: RulesViewInput) {
   // The owner's alone. Its tab's place is held while the session is asked, which only her browser does.
   const campaign = game.slug === CAMPAIGN_GAME && (owner.admin || !owner.loaded);
   const hasHelper = Boolean(howtoJson || own.setupHere || end.gameEnd || game.houseRules || campaign);
-  const helperOpen = helper.choice ?? (helper.asked || helper.firstSetupOpen === true);
+  const helperOpen = helper.choice ?? (helper.asked || (helper.column && helper.firstSetupOpen === true));
   // A starter the rules fix leaves nobody to pick.
   const pickable = !tableFactsOf(games.cards, game.slug, part).starter;
   const timerPath = timerPathOf(games.cards, game.slug, part);
   const firstPath = firstPathOf(games.cards, game.slug, part);
   // Tutorial sits under How to play's choices, else under the tabs. Score is a button ending Game end.
-  const headerButtonCount =
-    [pickable && !own.setupHere, timerPath, game.slug === WORD_CHECKER_GAME].filter(Boolean).length +
-    (hasHelper ? 1 : 0);
+  const headerButtonCount = [pickable && !own.setupHere, timerPath, game.slug === WORD_CHECKER_GAME].filter(
+    Boolean,
+  ).length;
   return { ...end, ...own, campaign, hasHelper, helperOpen, pickable, timerPath, firstPath, headerButtonCount };
 }
 

@@ -1,7 +1,7 @@
 // What the rules page (RulesPage.tsx) shows around its Rule Helper. That is the header, and what
 // stands in for a game or a rulebook it can't show.
 import { Link } from 'react-router';
-import type { ComponentProps, ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { pageArt } from '../data/deckIcons';
 import { difficultyOf } from '../utils/difficulty';
 import { findGame } from '../utils/subPages';
@@ -16,7 +16,6 @@ import type { RulesView } from './rulesView';
 import { FactPills, KeywordsLine } from './HeaderFacts';
 import DifficultyMeta from './DifficultyMeta';
 import { ClockIcon, DiceIcon } from './TimerIcons';
-import { RuleHelperToggle } from './RuleHelper';
 import RulesHelper from './RulesHelper';
 import RulebookTabs from './RulebookTabs';
 import RulePieces from './RulePieces';
@@ -28,23 +27,22 @@ import { must, present } from '../../shared/must.ts';
 type Game = NonNullable<ReturnType<typeof findGame>>;
 type Book = ReturnType<typeof import('../utils/rulebooks').rulebooks>[number];
 
-/** Tutorial, tools, AI assistant. Two sit side by side, three or more centered in two columns. */
+/** The header's tools. Two sit side by side, three or more centered in two columns. */
 export function HeaderActions({
   game,
   view,
   pathname,
   wordCheckerOpen,
   onWordChecker,
-  onHelper,
 }: {
   game: Game;
   view: RulesView;
   pathname: string;
   wordCheckerOpen: boolean;
   onWordChecker: () => void;
-  onHelper: () => void;
 }) {
-  const { pickable, setupHere, timerPath, firstPath, hasHelper, helperOpen, headerButtonCount } = view;
+  const { pickable, setupHere, timerPath, firstPath, headerButtonCount } = view;
+  if (headerButtonCount === 0) return null;
   return (
     <div className={`${headerActionsClass(headerButtonCount)}`}>
       {/* With a setup card, Pick a player is under its steps; only games without keep it here. */}
@@ -67,7 +65,6 @@ export function HeaderActions({
           {wordCheckerOpen ? 'Close Word Checker' : 'Word Checker'}
         </button>
       )}
-      {hasHelper && <RuleHelperToggle open={helperOpen} onClick={onHelper} />}
     </div>
   );
 }
@@ -146,7 +143,7 @@ export function KingdomStep({
 }
 
 /** The page's chat, its answers' links resolved against the rulebook each was asked on. */
-export function RulesChatSide({
+export function PageChat({
   game,
   book,
   books,
@@ -155,6 +152,7 @@ export function RulesChatSide({
   saved,
   onCite,
   onAnswer,
+  onAway,
 }: {
   game: Game;
   book: Book;
@@ -164,6 +162,7 @@ export function RulesChatSide({
   saved: boolean | 'asking';
   onCite: (href: string, quote: string) => boolean;
   onAnswer: (answer: string, askedOn: Book) => void;
+  onAway: (() => void) | undefined;
 }) {
   // The asked-on rulebook (its part, '' for the game's own), which an answer's links resolve against.
   const askedOn = (tab: string | undefined) => must(books.find((b) => (b.part ?? '') === tab));
@@ -188,11 +187,12 @@ export function RulesChatSide({
       starters={starterQuestions(game, book)}
       rulebookFailed={failed}
       rulebookSaved={saved}
+      onAway={onAway}
     />
   );
 }
 
-/** The Rule Helper card, with the owner's campaign tab while she may have one. */
+/** The Rule Helper, with the owner's campaign tab while she may have one. */
 export function HelperCard({
   view,
   admin,
@@ -208,11 +208,13 @@ export function HelperCard({
   part: string | undefined;
 } & Pick<
   ComponentProps<typeof RulesHelper>,
-  'game' | 'book' | 'group' | 'arrival' | 'cards' | 'deck' | 'picks' | 'failed' | 'onKingdom'
+  'game' | 'book' | 'group' | 'arrival' | 'cards' | 'deck' | 'picks' | 'failed' | 'onKingdom' | 'frame' | 'ask'
 >) {
   const { noPoints, calculatorNote, scorePath, gameEnd, campaign, setupHere, tutorial, firstPath } = view;
+  const [used, setUsed] = useState(props.frame.open);
+  if (props.frame.open && !used) setUsed(true);
   return (
-    <RulePieces slug={props.game.slug} part={part}>
+    <RulePieces slug={props.game.slug} part={part} wanted={used}>
       <RulesHelper
         {...props}
         part={part}

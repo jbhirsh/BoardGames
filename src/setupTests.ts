@@ -58,3 +58,13 @@ if (typeof document !== 'undefined') {
   fireEvent.click(screen.getByRole('button', { name: 'Warm up' }));
   cleanup();
 }
+
+// jsdom is 1024px wide, where the Rule Helper is a dock at the bottom (#886). Tests read the desktop page, with its
+// column beside the rulebook, unless they ask for the dock (stubMatchMedia).
+if (typeof window !== 'undefined') {
+  const real = window.matchMedia.bind(window);
+  window.matchMedia = (query) =>
+    query === '(max-width: 1399px)'
+      ? ({ media: query, matches: false, addEventListener() {}, removeEventListener() {} } as unknown as MediaQueryList)
+      : real(query);
+}
