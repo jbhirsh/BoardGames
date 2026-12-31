@@ -431,6 +431,16 @@ export const MORE: Scenario[] = [
     },
   },
   {
+    // A round's small wall, tapped to look at it closely.
+    name: 'score-azul-zoom',
+    open: async (page) => {
+      await saveAzul(page, 3);
+      await page.goto('/score/azul');
+      await page.getByRole('button', { name: 'Enlarge Ana’s wall after round 3' }).click();
+      await expect(page.getByRole('dialog', { name: 'Ana, round 3' })).toBeVisible();
+    },
+  },
+  {
     // A full row ended the game: the bonuses filled in, and the winner.
     name: 'score-azul-won',
     open: async (page) => {

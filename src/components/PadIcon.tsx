@@ -20,6 +20,7 @@ export function PadPicture({ name, size = 'size-7', blank }: { name: string; siz
       <img
         src={picture.src}
         alt=""
+        decoding="sync"
         className={`block ${size} ${picture.framed ? 'rounded-control border border-border' : ''}`}
         data-picture={name}
       />

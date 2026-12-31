@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import AzulPad from '../components/AzulPad';
 import * as tableSound from '../client/tableSound';
@@ -449,4 +449,16 @@ it('heads its rules with the rows they are about, before the names and beside th
   expect(ruleHeadings()).toEqual(headings);
   fireEvent.click(screen.getByRole('button', { name: 'Start' }));
   expect(ruleHeadings()).toEqual(headings);
+});
+
+describe('a closer look at a round’s wall', () => {
+  it('opens from a played round’s picture, and closes', async () => {
+    save(NEARLY, IDLE);
+    show();
+    fireEvent.click(button('Enlarge Ana’s wall after round 2'));
+    const zoom = screen.getByRole('dialog', { name: 'Ana, round 2' });
+    expect(zoom.querySelectorAll('[data-tiled]')).toHaveLength(2);
+    fireEvent.click(within(zoom).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
 });

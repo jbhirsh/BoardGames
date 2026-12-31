@@ -1,13 +1,20 @@
 import type { Ref } from 'react';
 import { FLOOR, WALL, type AzulRound, type ScoredRound } from '../utils/azulWall';
 import { showScore } from '../utils/scoreInput';
-import { tileColorClass } from './azulClasses';
 import KeysFrame from './KeysFrame';
-import { PadPicture } from './PadIcon';
 import { keyClass, nextKeyClass } from './scorePadClasses';
+import WallSpaceTile from './WallSpaceTile';
 import { must } from '../../shared/must.ts';
 
-const spaceClass = 'block size-12 flex-none rounded-lg min-[1344px]:size-11';
+/**
+ * A space fills its share of the width. A short screen caps it, at no less than 48px, so the sheet above keeps room.
+ * Beside the sheet at a computer it's 44px.
+ */
+const wallClass =
+  'flex flex-col gap-2 [--space:max(48px,calc((100svh-440px)/5))] min-[1344px]:gap-1 min-[1344px]:[--space:44px]';
+const lineClass =
+  'grid grid-cols-[repeat(5,minmax(0,var(--space)))_minmax(26px,1fr)] items-center gap-1 xs:gap-2 min-[1344px]:gap-1';
+const spaceClass = 'block aspect-square w-full rounded-lg';
 const pickedClass = 'animate-pick-pop shadow-[0_0_0_1px_var(--color-surface),0_0_0_3px_var(--color-blue-fill)]';
 
 /** The round's sum: "5 + 2 − 3 points". */
@@ -52,11 +59,11 @@ export default function WallKeys({
       result={showScore(scored.points)}
       wall
     >
-      <div className="flex flex-col gap-2 min-[1344px]:gap-1">
+      <div className={wallClass}>
         {WALL.map((colors, row) => {
           const got = scored.rows[row];
           return (
-            <div key={row} className="flex items-center gap-1 xs:gap-2 min-[1344px]:gap-1">
+            <div key={row} className={lineClass}>
               {colors.map((color, col) => {
                 const old = must(must(scored.before[row])[col]);
                 const mine = !old && round.tiles[row] === col;
@@ -71,22 +78,15 @@ export default function WallKeys({
                     onClick={() => place(row, col)}
                     className={`${spaceClass} ${old ? '' : 'cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue'} ${mine ? pickedClass : old ? '' : 'bg-bg2'}`}
                   >
-                    <PadPicture
-                      name={`azul-${old || mine ? 'tile' : 'space'}-${color}`}
-                      size="size-full rounded-lg"
-                      blank={
-                        <span
-                          className={`block bg-current ${tileColorClass[color]} ${old || mine ? 'size-full rounded-lg' : 'm-auto size-4 rounded-full'}`}
-                        />
-                      }
-                    />
+                    <WallSpaceTile color={color} tiled={old || mine} />
                   </button>
                 );
               })}
               {/* How a tile's points add up shows only where there's room, which larger text takes. */}
-              <span className="@container min-w-0 flex-1 text-right text-[16px] tabular-nums">
+              <span className="@container min-w-0 text-right text-[16px] leading-5 tabular-nums">
                 {got && got.across > 0 && got.down > 0 && (
-                  <span className="mr-2 hidden text-[14px] text-text2 @[3.8em]:inline">
+                  // Over its points, and only where the text is small enough to fit beside the wall.
+                  <span className="hidden justify-end text-[12px] leading-4 whitespace-nowrap text-text2 max-[1344px]:@[1.6em]:flex">
                     {got.across} + {got.down}
                   </span>
                 )}
@@ -113,7 +113,7 @@ export default function WallKeys({
               aria-label={`Floor space ${i + 1}, minus ${cost}`}
               // The last filled space empties itself; any other fills or empties up to it.
               onClick={() => onChange({ ...round, floor: round.floor === i + 1 ? i : i + 1 })}
-              className={`${keyClass} text-[22px] ${on ? 'bg-bad-tint/20 font-semibold text-error-fg' : 'bg-bg2 font-medium text-text2'}`}
+              className={`${keyClass} text-[16px] ${on ? 'bg-bad-tint/20 font-semibold text-error-fg' : 'bg-bg2 font-medium text-text2'}`}
             >
               {showScore(-cost)}
             </button>
