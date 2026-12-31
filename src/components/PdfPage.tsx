@@ -142,7 +142,7 @@ export function PdfPage({
   const drawn = live || asked;
   const drawing = useRef<Promise<unknown>>(Promise.resolve());
   // A browser may drop a canvas's image and hand it back blank. Draw it again.
-  const [restored, redraw] = useReducer((flip: boolean) => !flip, false);
+  const [restored, redraw] = useReducer((): object => ({}), null);
   // A closing page isn't asked its place; until removed it sorts after
   // on-screen ones.
   const order = useEffectEvent(() => {
