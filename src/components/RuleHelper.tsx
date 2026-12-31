@@ -56,7 +56,7 @@ export default function RuleHelper({
   return (
     <section
       aria-label="Rule Helper"
-      className="min-w-0 flex-[1_1_22.5rem] overflow-hidden rounded-panel border border-border bg-surface"
+      className="min-w-0 flex-[1_1_22.5rem] overflow-clip rounded-panel border border-border bg-surface"
     >
       <div className="flex items-center gap-3 border-b border-border bg-bg px-4 py-3">
         <div className="min-w-0 flex-1">

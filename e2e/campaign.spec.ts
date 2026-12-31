@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import { GAME_WINDOWS } from '../src/data/castleDrawing';
+import { must } from '../shared/must.ts';
 import { test, expect, stubOperation } from './fixtures';
 
 // The owner's Hogwarts Battle campaign. On a phone: its Rule Helper tab, a saved attempt and the old address. A visitor
@@ -67,7 +69,7 @@ test('winning a game from the Campaign tab moves on to the next', async ({ page 
 
   await page.getByRole('button', { name: 'Log Game 2' }).click();
   const sheet = page.getByRole('dialog', { name: 'Log Game 2' });
-  await expect(sheet.getByRole('checkbox', { name: 'Detention amnesty' })).toBeDisabled();
+  await expect(sheet.getByRole('checkbox', { name: 'Detention amnesty' })).toHaveCount(0);
   await sheet.getByText('Won', { exact: true }).click();
   // A Monster Box can be added to any game, and its house rule with it.
   await sheet.getByRole('group', { name: 'Add a Monster Box' }).getByText('2', { exact: true }).click();
@@ -93,6 +95,27 @@ test('winning a game from the Campaign tab moves on to the next', async ({ page 
   await expect(page.getByRole('img', { name: /^A castle at night/ })).toBeInViewport();
 });
 
+test('a game and its window are picked together, by either one and by keyboard', async ({ page }) => {
+  await asOwner(page, [GAME_ONE]);
+  await openCampaign(page);
+  const ringed = page.getByTestId('castle-ring');
+  await expect(ringed).toHaveAttribute('data-window', 'game-2');
+
+  // A row, with the keyboard.
+  await page.getByRole('button', { name: /^Game 6/ }).press('Enter');
+  await expect(ringed).toHaveAttribute('data-window', 'game-6');
+
+  // A window, by where it is drawn.
+  const castle = page.getByRole('img', { name: /^A castle at night/ });
+  await castle.scrollIntoViewIfNeeded();
+  const box = (await castle.boundingBox())!;
+  const scale = box.width / 370;
+  const { cx, top } = must(GAME_WINDOWS[6]);
+  await page.mouse.click(box.x + cx * scale, box.y + box.height - (384 - top - 14.5) * scale);
+  await expect(ringed).toHaveAttribute('data-window', 'game-7');
+  await expect(page.getByRole('button', { name: /^Game 7/ })).toHaveAttribute('aria-expanded', 'true');
+});
+
 test('the old address opens the Campaign tab, and Back goes where it did', async ({ page }) => {
   await asOwner(page, [GAME_ONE]);
   await page.goto('/');
@@ -114,6 +137,25 @@ test.describe('on a wide screen', () => {
     const rows = (await page.getByRole('button', { name: /^Game 1/ }).boundingBox())!;
     return { castle, rows };
   }
+
+  test('a picked row’s window is on screen, however long its tries are', async ({ page }) => {
+    const lost = Array.from({ length: 20 }, (_, i) => ({ ...GAME_ONE, id: `${GAME_ONE.id.slice(0, -2)}${i + 10}` }));
+    await asOwner(
+      page,
+      lost.map((attempt) => ({ ...attempt, players: [{ name: 'Dana', score: null, won: false }] })),
+    );
+    await openCampaign(page);
+    // Game 1 starts open, as the next to play.
+    await page.getByRole('button', { name: /^Game 2/ }).click();
+    await page.getByRole('button', { name: /^Game 1/ }).click();
+    await expect(page.getByTestId('castle-ring')).toBeInViewport();
+    // The castle stays put beside the tries as the page scrolls on.
+    await page.mouse.move(1100, 600);
+    await page.mouse.wheel(0, 700);
+    const castle = page.getByRole('img', { name: /^A castle at night/ });
+    await expect.poll(async () => (await castle.boundingBox())!.y).toBeCloseTo(16, 0);
+    await expect(page.getByTestId('castle-ring')).toBeInViewport();
+  });
 
   test('the castle stands beside the rows, and above them once Ask AI narrows the card', async ({ page }) => {
     await asOwner(page, [GAME_ONE]);

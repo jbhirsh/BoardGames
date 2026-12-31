@@ -66,7 +66,8 @@ export default function LogAttemptSheet({ game, attempts, history, picked, today
   const [box, setBox] = useState(fresh.box);
 
   const houseRules = game.houseRules ?? [];
-  const usable = (rule: (typeof houseRules)[number]) => box > 0 || !isBoxRule(rule);
+  // A Monster Box rule is offered only with a box added.
+  const offered = houseRules.filter((rule) => box > 0 || !isBoxRule(rule));
   const players = mergeNames([], seats.map(logName));
 
   let missing = '';
@@ -84,7 +85,7 @@ export default function LogAttemptSheet({ game, attempts, history, picked, today
       players: players.map((name) => ({ name, score: null, won: won === true })),
       chapter: chapterLog(chapter, box),
       // In the game's own order, whichever was ticked first.
-      houseRules: houseRules.filter((r) => usable(r) && rules.includes(r.name)).map((r) => r.name),
+      houseRules: offered.filter((r) => rules.includes(r.name)).map((r) => r.name),
     });
     remembered.remember(namesToRemember(players, seatName));
     onSaved(id, chapter, won === true);
@@ -168,49 +169,45 @@ export default function LogAttemptSheet({ game, attempts, history, picked, today
       <fieldset>
         <legend className={headingClass}>Add a Monster Box</legend>
         <div className="flex gap-2">
-          {[0, ...MONSTER_BOXES].map((n) => (
-            <label key={n} className={`${choiceClass} size-11 flex-none rounded-control text-[14px] font-medium`}>
+          {MONSTER_BOXES.map((n) => (
+            <label key={n} className={`${choiceClass} h-11 flex-1 rounded-control text-[14px] font-medium`}>
               <input
-                type="radio"
-                name={`${uid}-box`}
+                type="checkbox"
                 className="sr-only"
-                aria-label={n ? `Monster Box ${n}` : 'No Monster Box'}
+                aria-label={`Monster Box ${n}`}
                 checked={box === n}
-                onChange={() => setBox(n)}
+                // One box at most: a tap on the one added takes it off.
+                onChange={() => setBox(box === n ? 0 : n)}
               />
-              <span aria-hidden="true">{n || 'None'}</span>
+              <span aria-hidden="true">{n}</span>
             </label>
           ))}
         </div>
       </fieldset>
 
-      {houseRules.length > 0 && (
+      {offered.length > 0 && (
         <fieldset>
           <legend className={headingClass}>House rules</legend>
           <div className={`${rowsBoxClass} overflow-hidden`}>
-            {houseRules.map((rule, i) => {
-              const nameId = `${uid}-rule${i}`;
-              const off = !usable(rule);
+            {offered.map((rule) => {
+              // By the game's own order, so a rule keeps its id as the box's come and go.
+              const nameId = `${uid}-rule${houseRules.indexOf(rule)}`;
               return (
                 <label
                   key={rule.name}
-                  className={`grid min-h-12 grid-cols-[auto_minmax(0,1fr)] content-center items-center gap-x-3 px-3 py-1.5 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-blue ${off ? '' : 'cursor-pointer'}`}
+                  className="grid min-h-12 cursor-pointer grid-cols-[auto_minmax(0,1fr)] content-center items-center gap-x-3 px-3 py-1.5 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-blue"
                 >
                   <span className="row-span-2 flex">
                     <TickBox
                       labelledBy={nameId}
                       describedBy={`${nameId}-text`}
-                      checked={!off && rules.includes(rule.name)}
-                      disabled={off}
+                      checked={rules.includes(rule.name)}
                       onChange={(checked) =>
                         setRules((was) => (checked ? [...was, rule.name] : was.filter((name) => name !== rule.name)))
                       }
                     />
                   </span>
-                  <span
-                    id={nameId}
-                    className={`text-[14px] leading-4.5 font-medium ${off ? 'text-text2' : 'text-text'}`}
-                  >
+                  <span id={nameId} className="text-[14px] leading-4.5 font-medium text-text">
                     {rule.name}
                   </span>
                   <span id={`${nameId}-text`} className="text-[14px] leading-4.5 text-text2">
@@ -220,7 +217,9 @@ export default function LogAttemptSheet({ game, attempts, history, picked, today
               );
             })}
           </div>
-          {fresh.rules.length > 0 && <p className="mt-1.5 text-[12px] text-text2">Kept from last time</p>}
+          {offered.some((rule) => fresh.rules.includes(rule.name)) && (
+            <p className="mt-1.5 text-[12px] text-text2">Kept from last time</p>
+          )}
         </fieldset>
       )}
     </SheetFrame>

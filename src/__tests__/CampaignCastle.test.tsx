@@ -21,7 +21,9 @@ const won = (games: number): Attempt[] =>
 
 const draw = (games: number, stamped: string | null, reduced: boolean) => {
   stubMatchMedia(reduced);
-  return render(<CampaignCastle attempts={won(games)} stamped={stamped} onPick={() => {}} />).container.firstChild;
+  const next = GAMES[games]?.id ?? null;
+  return render(<CampaignCastle attempts={won(games)} selected={next} stamped={stamped} onPick={() => {}} />).container
+    .firstChild;
 };
 
 describe('the castle', () => {
