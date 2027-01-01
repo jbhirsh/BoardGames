@@ -10,6 +10,12 @@ import { citationsIn } from '../utils/citations';
 import type { rulebooks } from '../utils/rulebooks';
 import { must } from '../../shared/must.ts';
 
+function askedTab(helper: unknown): 'campaign' | 'end' | 'setup' | null {
+  if (helper === 'campaign') return 'campaign';
+  if (helper === 'pick') return 'setup';
+  return helper === 'calculator' ? 'end' : null;
+}
+
 export function useRulesLocation() {
   // Passed by tabs and chat links, which replace history, so Back returns where the visitor came
   // from. A citation's state also carries its words (showCitation).
@@ -21,8 +27,9 @@ export function useRulesLocation() {
   const arrival = cameFromList(state) ? FROM_LIST : backTo === undefined ? undefined : cameFromPage(backTo);
   const quote = (state as { quote?: unknown } | null)?.quote;
   const endPage = (state as { endPage?: unknown } | null)?.endPage;
-  // Set by the campaign's old address (CampaignRedirect): the Rule Helper opens on that tab.
-  const [asked] = useState(() => (state as { helper?: unknown } | null)?.helper === 'campaign');
+  // Set by the campaign's old address (CampaignRedirect), or by Back from a full page the Rule
+  // Helper opened (HelperFold). The Rule Helper opens on that tab.
+  const [asked] = useState(() => askedTab((state as { helper?: unknown } | null)?.helper));
   return { search, key, pathname, arrival, quote, endPage, asked };
 }
 

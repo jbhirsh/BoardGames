@@ -8,6 +8,7 @@ import { rulebookPath, type Rulebook } from '../utils/rulebooks';
 import type { bookGroups } from '../utils/versions';
 import { ytURL } from '../utils/urls';
 import type { Game, SubGame } from '../data/types';
+import { useHelperTimer } from '../context/helperTimerValue';
 import RuleHelper from './RuleHelper';
 import DccPicker from './DccPicker';
 import HogwartsPicker from './HogwartsPicker';
@@ -16,6 +17,7 @@ import { CAMPAIGN_GAME } from '../data/hogwartsCampaign';
 import type { CampaignPickerState } from '../hooks/useCampaignPicker';
 import { DCC } from '../utils/campaignPicker';
 import { gameOfPart, partOfGame } from '../utils/campaignGames';
+import TimerTab from './TimerTab';
 import type { FrameProps } from './HelperFrame';
 import RulebookChanges from './RulebookChanges';
 import CampaignLoading from './CampaignLoading';
@@ -26,7 +28,7 @@ import { endView, helperTabOf, howtoView } from './rulesHelperState';
 import { EndTab, HowtoTab, SetupTab } from './RulesHelperTabs';
 
 /**
- * The Rule Helper for the open rulebook (#624): How to play, Setup and Game end.
+ * The Rule Helper for the open rulebook (#624): How to play, Setup, Timer and Game end.
  * Also the owner's Campaign, and Ask AI.
  */
 export default function RulesHelper({
@@ -83,6 +85,7 @@ export default function RulesHelper({
   ask: ReactNode;
 }) {
   const navigate = useNavigate();
+  const timed = useHelperTimer() !== null;
   const { pathname }: Location<unknown> = useLocation();
   // The campaign game just won for the first time, while the picker stamps it.
   const [win, setWin] = useState<number | null>(null);
@@ -111,6 +114,7 @@ export default function RulesHelper({
   const helperTab = helperTabOf(picks.tab, {
     howto: hasHowto,
     setup: Boolean(setupHere),
+    timer: timed,
     end: gameEnd,
     campaign: campaign !== null,
     ask: true,
@@ -215,6 +219,7 @@ export default function RulesHelper({
               {campaign === 'ready' ? <HogwartsCampaign game={game} {...campaignPlays} /> : <CampaignLoading />}
             </Suspense>
           ),
+          timer: timed && <TimerTab />,
           end: gameEnd && (
             <EndTab
               game={game}

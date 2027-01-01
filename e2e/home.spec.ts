@@ -403,7 +403,7 @@ test("a card's Play arrow and pager stay on the grid's narrowest cards, and unde
     await expect(play).toBeVisible();
     await expect(page.getByRole('button', { name: /^Next: / }).first()).toBeAttached();
     await expect(page.getByRole('link', { name: 'Watch Dominion tutorial on YouTube' })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Score' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Open the full score page' })).toHaveCount(0);
   }
 });
 

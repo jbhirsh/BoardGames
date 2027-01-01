@@ -1,6 +1,5 @@
 import { present } from '../../../shared/must.ts';
 import { useRef, useState } from 'react';
-import { Link } from 'react-router';
 import { playFanfare, unlockSound } from '../../client/tableSound';
 import { pickIndex } from '../../utils/firstPlayer';
 import { compactMainClass, compactQuietClass } from '../formClasses';
@@ -8,6 +7,7 @@ import { ClockIcon } from '../TimerIcons';
 import { panelClass, timerMainClass } from '../timerClasses';
 import Wheel, { type WheelHandle } from '../Wheel';
 import Confetti from './Confetti';
+import TimerLink from './TimerLink';
 import { playerName, resultWords, teamClass, teamInkClass, teamName, type PanelProps } from './panelTypes';
 
 /**
@@ -92,13 +92,13 @@ export default function WheelPanel({
           {label}
         </button>
         {afterPick && (
-          <Link
+          <TimerLink
             to={timerHref}
             className={compactMainClass}
             data-lint-ok="thumb-zone: kept as it is. Jess replied Approved to this exception (jbhirsh/ci#399)"
           >
             <ClockIcon /> Start the timer
-          </Link>
+          </TimerLink>
         )}
       </div>
     </div>

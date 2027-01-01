@@ -148,16 +148,16 @@ describe('RulesPage', () => {
 
   it('links to the score calculator from a game that has one', () => {
     renderAt('/rules/7-wonders');
-    expect(screen.queryByRole('link', { name: 'Score' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open the full score page' })).toBeNull();
     openGameEnd();
-    expect(screen.getByRole('link', { name: 'Score' })).toHaveAttribute('href', '/score/7-wonders');
+    expect(screen.getByRole('link', { name: 'Open the full score page' })).toHaveAttribute('href', '/score/7-wonders');
   });
 
   it('has no Game end tab, where the link would be, on a game that has no score calculator', () => {
     renderAt('/rules/codenames');
     fireEvent.click(screen.getByText('Rule Helper', { selector: 'button' }));
     expect(screen.queryByRole('button', { name: 'Game end' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Score' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open the full score page' })).toBeNull();
   });
 
   it('puts no Rule Helper button in the header, but in the rulebook’s bar', () => {
@@ -184,12 +184,12 @@ describe('RulesPage', () => {
   ])('links %s', (_what, at, pad) => {
     renderAt(at);
     openGameEnd();
-    expect(screen.getByRole('link', { name: 'Score' })).toHaveAttribute('href', pad);
+    expect(screen.getByRole('link', { name: 'Open the full score page' })).toHaveAttribute('href', pad);
   });
 
   it("links no pad from a deck's game that has none", () => {
     renderAt('/rules/card-deck/spoons');
-    expect(screen.queryByRole('link', { name: 'Score' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open the full score page' })).toBeNull();
   });
 
   it('offers starter questions shaped by the tab on screen', () => {

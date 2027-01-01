@@ -12,7 +12,7 @@
 //   - play-line: the play-log line under a result (#627)
 
 export type FocusTarget =
-  'title' | 'item' | 'field' | 'own-toggle' | 'want-toggle' | 'setup' | 'recent-name' | 'play-line';
+  'title' | 'item' | 'field' | 'own-toggle' | 'want-toggle' | 'setup' | 'recent-name' | 'play-line' | 'timer';
 
 /** Focuses the element marked `target` inside `container`, if it has one. */
 export function focusTarget(container: ParentNode, target: FocusTarget, options?: FocusOptions): void {

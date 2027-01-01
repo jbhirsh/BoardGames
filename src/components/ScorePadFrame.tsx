@@ -3,6 +3,7 @@ import { PadGameContext, type PadGame } from '../context/playLogValue';
 import type { Game } from '../data/types';
 import { digitNudge } from '../utils/digitNudge';
 import { useWakeLock } from '../hooks/useWakeLock';
+import { InlinePadContext } from '../context/helperFrameValue';
 import PageHeader from './PageHeader';
 
 // Centers score digits for the current font: a hidden cap-high zero-width block on the baseline
@@ -33,6 +34,8 @@ interface Props {
   wide?: boolean;
   /** The game scored, for the play log (#627); only score pages set it, so others log nothing. */
   padGame?: PadGame;
+  /** Inside the Rule Helper (#912): the pad alone, without the page's header and Scoring Rules. */
+  inline?: boolean;
   children: ReactNode;
 }
 
@@ -48,10 +51,22 @@ export default function ScorePadFrame({
   title = 'Score Calculator',
   wide = false,
   padGame,
+  inline = false,
   children,
 }: Props) {
   const [nudge] = useState(measureDigitNudge);
-  useWakeLock(true);
+  // Inside the helper, the calculator's card holds it, only while unfolded.
+  useWakeLock(!inline);
+  if (inline) {
+    return (
+      <InlinePadContext value={true}>
+        {/* A score sheet's sticky cells take the page's background, which here is the card's. */}
+        <div style={{ '--digit-nudge': `${nudge}px`, '--color-bg': 'var(--color-surface)' } as CSSProperties}>
+          <PadGameContext.Provider value={padGame ?? null}>{children}</PadGameContext.Provider>
+        </div>
+      </InlinePadContext>
+    );
+  }
   return (
     <>
       <title>{`${name} ${title === 'Score Calculator' ? 'score' : title.toLowerCase()} · The Game Room`}</title>

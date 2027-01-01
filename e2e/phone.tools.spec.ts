@@ -2,10 +2,10 @@ import { coverUrl, serveCovers } from './covers';
 import { expectCover, watchCovers } from './cover';
 import { GAMES, GAMES_ANSWER, movedAnswer } from './games';
 import type { Page } from '@playwright/test';
-import { test, expect, openSetup, refusal, holdGames, stubOperation } from './fixtures';
+import { test, expect, openSetup, openGameEnd, refusal, holdGames, stubOperation } from './fixtures';
 import { saveAzul, wallSpace } from './azul';
 import { sheet, square } from './scoreSheet';
-import { SETUP_FACTS, owned } from './cards';
+import { QUEST, SETUP, SETUP_FACTS, owned, withCards } from './cards';
 import { takesTaps44 } from './taps';
 
 /** The bar along the bottom of the screen. */
@@ -273,9 +273,10 @@ test('a game’s page opens Who goes first, which offers the timer after a pick'
     Math.random = () => 0;
   });
   await page.goto('/rules/poetry-for-neanderthals');
-  // A step of the setup that lets the table choose is a link to the picker.
+  // A step that lets the table choose opens the picker, which has its own full page.
   await openSetup(page);
-  await page.getByRole('link', { name: 'Pick a player' }).click();
+  await page.getByRole('button', { name: 'Pick a player' }).click();
+  await page.getByRole('link', { name: 'Open the full Pick a player page' }).click();
   await expect(page).toHaveURL(/\/first\/poetry-for-neanderthals$/);
   await expect(page.getByRole('link', { name: 'Rulebook, p.1' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Start the timer' })).toHaveCount(0);
@@ -284,6 +285,31 @@ test('a game’s page opens Who goes first, which offers the timer after a pick'
   await page.getByRole('link', { name: 'Start the timer' }).click();
   await expect(page).toHaveURL(/\/timer\/poetry-for-neanderthals$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Table Timer' })).toBeVisible();
+});
+
+test('Pick a player opens under its setup step, hands over to the Timer tab, and Back returns to it open', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await page.goto('/rules/poetry-for-neanderthals');
+  await openSetup(page);
+  const words = page.getByRole('button', { name: 'Pick a player' });
+  await words.tap();
+  await expect(page.getByRole('button', { name: 'Make the Rule Helper shorter' })).toBeVisible();
+  const picker = page.getByRole('region', { name: 'Pick a player' });
+  await picker.getByRole('link', { name: 'Open the full Pick a player page' }).tap();
+  await expect(page).toHaveURL(/\/first\/poetry-for-neanderthals$/);
+  await page.goBack();
+  await expect(words).toHaveAttribute('aria-expanded', 'true');
+  await picker.getByRole('button', { name: 'Spin' }).tap();
+  await expect(picker.getByRole('status')).toHaveText('Player 1 goes first', { timeout: 10_000 });
+  await picker.getByRole('button', { name: 'Start the timer' }).tap();
+  await expect(page).toHaveURL(/\/rules\/poetry-for-neanderthals$/);
+  await expect(
+    page.getByRole('region', { name: 'Rule Helper' }).getByRole('button', { name: 'Timer' }),
+  ).toHaveAttribute('aria-pressed', 'true');
 });
 
 test("the owner's box art picker fits a phone: covers in a strip to swipe, a square preview, − and + that take a 44px tap", async ({
@@ -728,4 +754,69 @@ test('a piece’s picture opens over the card review sheet, from its underlined 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'robber' })).toBeHidden();
   await expect(review).toBeVisible();
+});
+
+test('a rule’s timer, the Timer tab and the tab’s label show one countdown, and the red screen covers any tab', async ({
+  page,
+}) => {
+  // Quest's setup card, with a turn length and a step that names a timer.
+  const timed = { ...SETUP, turnSeconds: 60, lines: [{ ...SETUP.lines[0], text: ['Set out the timer.'] }] };
+  await stubOperation(page, 'Games', () => withCards(['setup', timed]));
+  await page.clock.install();
+  await page.goto(`/rules/${QUEST}`);
+  await openSetup(page, true);
+  const helper = page.getByRole('region', { name: 'Rule Helper' });
+  await helper.getByRole('button', { name: 'timer', exact: true }).tap();
+  await helper.getByRole('button', { name: 'Start', exact: true }).tap();
+  await page.clock.runFor(4_000);
+  await expect(helper.getByRole('timer', { name: 'Time left' })).toHaveText('0:56');
+  await helper.getByRole('button', { name: 'Open the Timer tab' }).tap();
+  await expect(helper.getByRole('button', { name: 'Timer, 0:56' })).toBeVisible();
+  await expect(helper.getByRole('timer', { name: '0:56' })).toBeVisible();
+  await helper.getByRole('button', { name: 'Setup', exact: true }).tap();
+  await page.clock.runFor(60_000);
+  const up = page.getByRole('alertdialog', { name: "Time's up" });
+  await expect(up).toBeVisible();
+  await up.getByRole('button', { name: /Reset/ }).tap();
+  await expect(helper.getByRole('button', { name: 'Timer', exact: true })).toBeVisible();
+});
+
+test('the calculator opens in Game end at full height, and the full page keeps the names and comes back to it', async ({
+  page,
+}) => {
+  await page.goto('/rules/taboo');
+  await openGameEnd(page);
+  const card = page.getByRole('region', { name: 'Calculator' });
+  await card.getByRole('button', { name: 'Calculator', exact: true }).tap();
+  await expect(page.getByRole('button', { name: 'Make the Rule Helper shorter' })).toBeVisible();
+  await card.getByRole('textbox', { name: /Team 1/ }).fill('Owls');
+  await card.getByRole('link', { name: 'Open the full score page' }).tap();
+  await expect(page).toHaveURL(/\/score\/taboo$/);
+  await expect(page.getByRole('textbox', { name: /Team 1/ })).toHaveValue('Owls');
+  await page.getByRole('link', { name: /← Taboo/ }).tap();
+  await expect(card.getByRole('textbox', { name: /Team 1/ })).toHaveValue('Owls');
+});
+
+test('a square picked in the helper’s score sheet stays above its number keys', async ({ page }) => {
+  await page.goto('/rules/7-wonders');
+  await openGameEnd(page);
+  const card = page.getByRole('region', { name: 'Calculator' });
+  await card.getByRole('button', { name: 'Calculator', exact: true }).tap();
+  await card.getByRole('button', { name: 'Start', exact: true }).tap();
+  const squares = card.getByRole('table').getByRole('button', { name: /, Player 1/ });
+  const count = await squares.count();
+  // Start opens the first square. Next walks down the column; each square it opens holds focus.
+  const keys = page.getByTestId('score-keys');
+  for (let i = 0; i < count; i++) {
+    await expect
+      .poll(() =>
+        keys.evaluate((k) => {
+          const square = document.activeElement!.getBoundingClientRect();
+          const tab = document.activeElement!.closest('[data-helper-panel]')!.getBoundingClientRect();
+          return square.top >= tab.top && square.bottom <= k.getBoundingClientRect().top;
+        }),
+      )
+      .toBe(true);
+    await keys.getByRole('button', { name: /^(Next|Done)$/ }).tap();
+  }
 });

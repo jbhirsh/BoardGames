@@ -395,9 +395,20 @@ export function timerPathOf(
   slug: string,
   part?: string,
 ): string | undefined {
+  const saved = timerNameOf(cards, slug, part);
+  if (saved === undefined) return undefined;
+  return saved === slug ? `/timer/${slug}` : `/timer/${slug}?game=${part}`;
+}
+
+/** What a tab's timer is saved under: the tab's own when its card sets a length, else the game's. */
+export function timerNameOf(
+  cards: ReadonlyMap<string, GameCards> | undefined,
+  slug: string,
+  part?: string,
+): string | undefined {
   if (tableFactsOf(cards, slug, part).turnSeconds === undefined) return undefined;
   const own = part && cards?.get(`${slug}.${part}`)?.setup?.turnSeconds !== undefined;
-  return own ? `/timer/${slug}?game=${part}` : `/timer/${slug}`;
+  return own ? `${slug}.${part}` : slug;
 }
 
 /** Pick a player for a tab. `?game=` names a tab with its own setup card, so the page reads it. */

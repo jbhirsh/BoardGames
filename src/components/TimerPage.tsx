@@ -1,16 +1,14 @@
 import { useParams, useSearchParams } from 'react-router';
 import { useGames } from '../context/useGames';
-import { tableFactsOf, timerPathOf, type TableFacts } from '../data/gameCards';
+import { tableFactsOf, timerNameOf, type TableFacts } from '../data/gameCards';
 import { useFillHeight } from '../hooks/useFillHeight';
-import { useSavedState } from '../hooks/useSavedState';
+import { useTimerTeams } from '../hooks/useTimerTeams';
 import { findGame } from '../utils/subPages';
-import { clampTeam, clampTeams, nextTeam } from '../utils/turns';
+import { must } from '../../shared/must.ts';
 import NotFoundPage from './NotFoundPage';
 import Notice from './Notice';
 import ScorePadFrame from './ScorePadFrame';
 import TableTimer from './TableTimer';
-
-const readCount = (stored: unknown) => (Number.isFinite(stored) ? (stored as number) : null);
 
 /**
  * /timer/:slug (#422): a table timer for a game whose setup card has a turn length, else
@@ -25,8 +23,7 @@ export default function TimerPage() {
   const { turnSeconds, ...facts } = tableFactsOf(games.cards, slug, part);
   if (turnSeconds !== undefined) {
     // A tab with a length of its own keeps its own saved timer.
-    const own = timerPathOf(games.cards, slug, part) !== `/timer/${slug}`;
-    const saved = own ? `${slug}.${part}` : slug;
+    const saved = must(timerNameOf(games.cards, slug, part));
     return <GameTimer key={saved} slug={slug} saved={saved} seconds={turnSeconds} facts={facts} />;
   }
   const statuses = [games.collectionStatus, games.cardsStatus];
@@ -68,14 +65,9 @@ function GameTimer({
   facts: TableFacts;
 }) {
   const games = useGames();
-  const [teams, setTeams] = useSavedState(`timer:${saved}:teams`, 2, readCount);
-  const [team, setTeam] = useSavedState(`timer:${saved}:team`, 1, readCount);
+  const teams = useTimerTeams(saved, facts);
   const { ref, height } = useFillHeight();
   const game = findGame(games, slug);
-  // A team game always has two teams, which its rulebook names: no Teams setting.
-  const teamGame = facts.teamTimer;
-  const count = teamGame ? 2 : clampTeams(teams);
-  const current = clampTeam(team, count);
   return (
     <ScorePadFrame
       name={game?.name ?? slug}
@@ -87,18 +79,11 @@ function GameTimer({
         <TableTimer
           seconds={seconds}
           storageKey={`timer:${saved}`}
-          team={current}
-          teams={count}
-          teamNames={facts.teamNames}
-          onTeams={
-            teamGame
-              ? undefined
-              : (n) => {
-                  setTeams(clampTeams(n));
-                  setTeam(clampTeam(current, clampTeams(n)));
-                }
-          }
-          onNextTeam={() => setTeam(nextTeam(current, count))}
+          team={teams.team}
+          teams={teams.count}
+          teamNames={teams.names}
+          onTeams={teams.onTeams}
+          onNextTeam={teams.next}
         />
       </div>
     </ScorePadFrame>

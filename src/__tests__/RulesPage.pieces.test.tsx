@@ -192,14 +192,16 @@ describe("RulesPage's pieces", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('links to the table timer from a game that has a preset, and only there', () => {
+  it('gives a game with a turn length a Timer tab, and only there', () => {
     headWith();
     const timed = SHELF.find((g) => g.slug === 'taboo')!;
     renderWith(`/rules/${timed.slug}`);
-    expect(screen.getByRole('link', { name: 'Start the timer' })).toHaveAttribute('href', '/timer/taboo');
+    fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+    expect(screen.getByRole('button', { name: 'Timer' })).toBeInTheDocument();
     cleanup();
     renderWith('/rules/catan');
-    expect(screen.queryByRole('link', { name: 'Start the timer' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Rule Helper' }));
+    expect(screen.queryByRole('button', { name: 'Timer' })).toBeNull();
   });
 
   it('names the download by its size only where the build knows it', async () => {

@@ -22,7 +22,7 @@ function renderEnd(props: Partial<React.ComponentProps<typeof GameEnd>> = {}) {
 }
 
 describe('GameEnd', () => {
-  it('ends with a full-width Score button when the game has a score pad, and has none otherwise', () => {
+  it('opens with a calculator card when the game has a score pad, and has none otherwise', () => {
     const { unmount } = render(
       <MemoryRouter>
         <GameEnd
@@ -35,10 +35,11 @@ describe('GameEnd', () => {
         />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: 'Score' })).toHaveAttribute('href', '/score/x');
+    expect(screen.getByRole('button', { name: 'Calculator' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('link', { name: 'Open the full score page' })).toHaveAttribute('href', '/score/x');
     unmount();
     renderEnd();
-    expect(screen.queryByRole('link', { name: 'Score' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Calculator' })).toBeNull();
   });
 
   it('sorts the ways the game ends into a card for each outcome, and the point lines into Scoring Rules', () => {
@@ -151,8 +152,8 @@ describe('GameEnd', () => {
     const neither = screen.getByRole('region', { name: 'The game ends when' });
     expect(neither.querySelector('h2 [aria-hidden="true"]')).toBeNull();
     expect(within(neither).queryAllByRole('link')).toHaveLength(0);
-    expect(neither.querySelectorAll('li > :nth-child(2)')).toHaveLength(0);
-    expect(win.querySelectorAll('li > :nth-child(2)')).toHaveLength(1);
+    expect(neither.querySelectorAll('li > div > :nth-child(2)')).toHaveLength(0);
+    expect(win.querySelectorAll('li > div > :nth-child(2)')).toHaveLength(1);
   });
 
   it('gives every chip its full height, alone or one of several', () => {

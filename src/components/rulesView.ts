@@ -1,5 +1,5 @@
 // What a rules page shows of its game, worked out from its cards (RulesPage.tsx).
-import { tableFactsOf, timerPathOf, firstPathOf, isNote } from '../data/gameCards';
+import { tableFactsOf, firstPathOf, isNote } from '../data/gameCards';
 import { CAMPAIGN_GAME } from '../data/hogwartsCampaign';
 import { WORD_CHECKER_GAME } from '../data/wordChecker';
 import { findGame, scoreLink } from '../utils/subPages';
@@ -66,17 +66,16 @@ export function rulesView(input: RulesViewInput) {
   const howtoJson = book.part === undefined ? stored?.howto : undefined;
   // The owner's alone. Its tab's place is held while the session is asked, which only her browser does.
   const campaign = game.slug === CAMPAIGN_GAME && (owner.admin || !owner.loaded);
-  const hasHelper = Boolean(howtoJson || own.setupHere || end.gameEnd || game.houseRules || campaign);
+  // A turn length gives the helper its Timer tab (#912).
+  const timed = tableFactsOf(games.cards, game.slug, part).turnSeconds !== undefined;
+  const hasHelper = Boolean(howtoJson || own.setupHere || end.gameEnd || game.houseRules || campaign || timed);
   const helperOpen = helper.choice ?? (helper.asked || (helper.column && helper.firstSetupOpen === true));
   // A starter the rules fix leaves nobody to pick.
   const pickable = !tableFactsOf(games.cards, game.slug, part).starter;
-  const timerPath = timerPathOf(games.cards, game.slug, part);
   const firstPath = firstPathOf(games.cards, game.slug, part);
-  // Tutorial sits under How to play's choices, else under the tabs. Score is a button ending Game end.
-  const headerButtonCount = [pickable && !own.setupHere, timerPath, game.slug === WORD_CHECKER_GAME].filter(
-    Boolean,
-  ).length;
-  return { ...end, ...own, campaign, hasHelper, helperOpen, pickable, timerPath, firstPath, headerButtonCount };
+  // Tutorial sits under How to play's choices, else under the tabs. Score is a card opening Game end.
+  const headerButtonCount = [pickable && !own.setupHere, game.slug === WORD_CHECKER_GAME].filter(Boolean).length;
+  return { ...end, ...own, campaign, hasHelper, helperOpen, pickable, firstPath, headerButtonCount };
 }
 
 export type RulesView = ReturnType<typeof rulesView>;

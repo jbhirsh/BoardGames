@@ -66,5 +66,5 @@ export function endView({
 /** A tab picked on another rulebook part may not exist on this one: the card then opens on its first. */
 export function helperTabOf(picked: HelperTab | null | undefined, has: Record<HelperTab, boolean>): HelperTab {
   if (picked && has[picked]) return picked;
-  return (['setup', 'howto', 'end', 'campaign'] as const).find((tab) => has[tab]) ?? 'ask';
+  return (['setup', 'howto', 'timer', 'end', 'campaign'] as const).find((tab) => has[tab]) ?? 'ask';
 }

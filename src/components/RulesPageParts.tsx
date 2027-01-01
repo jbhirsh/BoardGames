@@ -1,5 +1,6 @@
 // What the rules page (RulesPage.tsx) shows around its Rule Helper. That is the header, and what
 // stands in for a game or a rulebook it can't show.
+import { focusTarget } from '../client/focus';
 import { Link } from 'react-router';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { pageArt } from '../data/deckIcons';
@@ -15,7 +16,8 @@ import type { usePageSetup } from '../hooks/usePageSetup';
 import type { RulesView } from './rulesView';
 import { FactPills, KeywordsLine } from './HeaderFacts';
 import DifficultyMeta from './DifficultyMeta';
-import { ClockIcon, DiceIcon } from './TimerIcons';
+import { DiceIcon } from './TimerIcons';
+import HelperTimer from './HelperTimer';
 import RulesHelper from './RulesHelper';
 import RulebookTabs from './RulebookTabs';
 import RulePieces from './RulePieces';
@@ -41,7 +43,7 @@ export function HeaderActions({
   wordCheckerOpen: boolean;
   onWordChecker: () => void;
 }) {
-  const { pickable, setupHere, timerPath, firstPath, headerButtonCount } = view;
+  const { pickable, setupHere, firstPath, headerButtonCount } = view;
   if (headerButtonCount === 0) return null;
   return (
     <div className={`${headerActionsClass(headerButtonCount)}`}>
@@ -49,11 +51,6 @@ export function HeaderActions({
       {pickable && !setupHere && (
         <Link className={`${headerButtonClass} ${headerButtonLiveClass}`} to={firstPath} state={cameFromPage(pathname)}>
           <DiceIcon /> Pick a player
-        </Link>
-      )}
-      {timerPath && (
-        <Link className={`${headerButtonClass} ${headerButtonLiveClass}`} to={timerPath} state={cameFromPage(pathname)}>
-          <ClockIcon /> Start the timer
         </Link>
       )}
       {game.slug === WORD_CHECKER_GAME && (
@@ -224,19 +221,26 @@ export function HelperCard({
   const { noPoints, calculatorNote, scorePath, gameEnd, campaign, setupHere, tutorial, firstPath } = view;
   const [used, setUsed] = useState(props.frame.open);
   if (props.frame.open && !used) setUsed(true);
+  const openTimer = () => {
+    props.picks.setTab('timer');
+    // The rule's timer goes out of sight with its tab, so focus follows to the Timer tab.
+    requestAnimationFrame(() => focusTarget(document, 'timer'));
+  };
   return (
-    <RulePieces slug={props.game.slug} part={part} wanted={used}>
-      <RulesHelper
-        {...props}
-        part={part}
-        setupHere={setupHere}
-        end={{ noPoints, calculatorNote, scorePath, gameEnd }}
-        campaign={campaign ? (admin ? 'ready' : 'loading') : null}
-        campaignPlays={{ queued, onQueued }}
-        tutorial={tutorial}
-        firstPath={firstPath}
-      />
-    </RulePieces>
+    <HelperTimer slug={props.game.slug} part={part} onOpenTab={openTimer}>
+      <RulePieces slug={props.game.slug} part={part} wanted={used}>
+        <RulesHelper
+          {...props}
+          part={part}
+          setupHere={setupHere}
+          end={{ noPoints, calculatorNote, scorePath, gameEnd }}
+          campaign={campaign ? (admin ? 'ready' : 'loading') : null}
+          campaignPlays={{ queued, onQueued }}
+          tutorial={tutorial}
+          firstPath={firstPath}
+        />
+      </RulePieces>
+    </HelperTimer>
   );
 }
 

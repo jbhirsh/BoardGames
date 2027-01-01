@@ -175,12 +175,12 @@ describe("RulesPage's reader", () => {
   it('ends the setup of a game whose rulebook names no starter with Pick a player to go first, not in its header', () => {
     headWith({});
     renderAt('/rules/truth-or-dare-tower?p=4');
-    expect(screen.queryByRole('link', { name: 'Pick a player' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pick a player' })).not.toBeInTheDocument();
     openSetup();
-    const link = screen.getByRole('link', { name: 'Pick a player' });
-    expect(link).toHaveAttribute('href', '/first/truth-or-dare-tower');
-    expect(link.closest('li')).toHaveTextContent('Pick a player to go first.');
-    expect(link.closest('li')?.querySelector('a[aria-label$="page 1"]')).toBeNull();
+    const pick = screen.getByRole('button', { name: 'Pick a player' });
+    expect(pick).toHaveAttribute('aria-expanded', 'false');
+    expect(pick.closest('li')).toHaveTextContent('Pick a player to go first.');
+    expect(pick.closest('li')?.querySelector('a[aria-label$="page 1"]')).toBeNull();
   });
 
   it('has no Pick a player where the setup steps already say who starts, or nobody does', () => {
@@ -188,7 +188,7 @@ describe("RulesPage's reader", () => {
     for (const slug of ['analyze-me', '7-wonders', 'uno']) {
       renderAt(`/rules/${slug}?p=4`);
       openSetup();
-      expect(screen.queryByRole('link', { name: 'Pick a player' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Pick a player' })).not.toBeInTheDocument();
       cleanup();
     }
   });
@@ -197,16 +197,16 @@ describe("RulesPage's reader", () => {
     headWith({});
     renderAt('/rules/taboo?p=4');
     openSetup();
-    const links = screen.getAllByRole('link', { name: 'Pick a player' });
-    expect(links).toHaveLength(1);
-    expect(links[0].closest('li')).toHaveTextContent('Pick a player to decide which team goes first.');
+    const picks = screen.getAllByRole('button', { name: 'Pick a player' });
+    expect(picks).toHaveLength(1);
+    expect(picks[0].closest('li')).toHaveTextContent('Pick a player to decide which team goes first.');
   });
 
   it('has no Pick a player where the rulebook fixes the first player', () => {
     headWith({});
     renderAt('/rules/azul');
     openSetup();
-    expect(screen.queryByRole('link', { name: 'Pick a player' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pick a player' })).not.toBeInTheDocument();
   });
 
   it('reports a rulebook its reader cannot show, so an outage is noticed', async () => {

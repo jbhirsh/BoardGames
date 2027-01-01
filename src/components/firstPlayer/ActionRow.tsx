@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
 import { ClockIcon } from '../TimerIcons';
 import { timerMainClass } from '../timerClasses';
+import TimerLink from './TimerLink';
 
 /**
  * A panel's button row (#422): one full-width button. After a pick on a timer game: quiet Pick
@@ -12,9 +12,9 @@ export default function ActionRow({ timerHref, children }: { timerHref?: string;
   return (
     <div className="grid grid-cols-2 gap-2">
       {children}
-      <Link to={timerHref} className={timerMainClass}>
+      <TimerLink to={timerHref} className={timerMainClass}>
         <ClockIcon /> Start the timer
-      </Link>
+      </TimerLink>
     </div>
   );
 }

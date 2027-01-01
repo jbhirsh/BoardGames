@@ -1,12 +1,13 @@
 /**
- * The marks in a rule card line (#696) or a description's section (#697). Plain text, never
- * HTML. The page, the review sheet and the editor read them.
+ * The marks in a rule card line (#696) or a description's section (#697), never HTML. The page,
+ * review sheet and editor read them.
  *
  * - `**First round.**` is bold.
  * - `**5**` or `**6th**` changes with the player count, so it is blue. A setup line stores
  *   `{ n: '5' }`, and the editor shows `{5}`.
  * - `{pick}` links to the first-player picker. `{pick: Choose a Hero}` gives it words.
  * - `{piece 2: robber}` has a picture (`markPieces`).
+ * - `{timer: sand timer}` opens a timer (`markTimer`).
  *
  * A line for every count loses its number marks first (`plainRule`, `setupCardOf`).
  */
@@ -23,7 +24,7 @@ const PICK_WORDS = 'Pick a player';
 /** A run of a line's words, drawn one way. */
 export interface Run {
   text: string;
-  kind: 'plain' | 'number' | 'pick' | 'piece';
+  kind: 'plain' | 'number' | 'pick' | 'piece' | 'timer';
   bold: boolean;
   /** A piece's entry in its game's list. */
   piece?: number;
@@ -65,6 +66,8 @@ export function runsOf(text: string): Run[] {
         if (j % 2 === 0) return { text: words, kind: 'plain', bold };
         const piece = /^piece (\d+): (.+)$/.exec(words);
         if (piece) return { text: must(piece[2]), kind: 'piece', bold, piece: Number(piece[1]) };
+        const timer = /^timer: (.+)$/.exec(words);
+        if (timer) return { text: must(timer[1]), kind: 'timer', bold };
         const link = pickWords(words);
         return link === null ? { text: words, kind: 'number', bold } : { text: link, kind: 'pick', bold };
       }),

@@ -71,7 +71,7 @@ function RulesPageFor() {
   const { partCards, stored, firstSetupOpen } = cards;
   const kingdom = useKingdomTable(`${slug}${part === undefined ? '' : `.${part}`}`, cards.setup);
   const setup = picker.crew(kingdom.setup);
-  const picks = useHelperPicks(setup?.players ?? null, part, asked ? 'campaign' : null);
+  const picks = useHelperPicks(setup?.players ?? null, part, asked);
   // The players pop-up opens with the page, so closing it focuses the Setup tab or the Rule Helper button.
   const popupOpen = Boolean(deckGame && gameCount === null && !dismissed && setup && countMatters(setup.card));
   useFocusSetupOnClose(popupOpen);
@@ -96,7 +96,7 @@ function RulesPageFor() {
     setup,
     versioned,
     owner: { admin, loaded },
-    helper: { choice: helperChoice, asked, column, firstSetupOpen },
+    helper: { choice: helperChoice, asked: asked !== null, column, firstSetupOpen },
   });
   const { hasHelper, helperOpen } = view;
 

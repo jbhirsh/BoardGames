@@ -95,12 +95,10 @@ export function TeamSetup({
 
 /** The turn's countdown pill, amber and blinking in its last 10 seconds. */
 export function TurnTimer({
-  rules,
   timer,
   running,
   preview,
 }: {
-  rules: TeamGameRules;
   timer: ReturnType<typeof useTableTimer>;
   running: boolean;
   preview: boolean;
@@ -128,7 +126,7 @@ export function TurnTimer({
         }}
       >
         {done ? <ResetIcon /> : running ? <PauseIcon thin /> : <PlayIcon thin />}
-        <span className="sr-only">{verb},</span> <span>{clock(idle ? rules.seconds : left)}</span>
+        <span className="sr-only">{verb},</span> <span>{clock(idle ? timer.timer.length : left)}</span>
       </button>
       {!idle && !done && (
         <button

@@ -41,9 +41,9 @@ function readSaved(stored: unknown): Saved | null {
 /**
  * The table timer's state (#422), kept in localStorage (`storageKey`). Running, it re-reads the
  * clock often and on return. `onEnd` fires once at zero. A card's new `length` applies between
- * turns.
+ * turns. A null key keeps nothing.
  */
-export function useTableTimer(storageKey: string, length: number, onEnd: () => void) {
+export function useTableTimer(storageKey: string | null, length: number, onEnd: () => void) {
   const card = clampLength(length);
   const [saved, setSaved] = useSavedState<Saved>(storageKey, { ...idle(card), from: card }, readSaved);
   const timer = useMemo<Saved>(

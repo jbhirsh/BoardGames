@@ -1,10 +1,14 @@
 import ChipColumn from './ChipColumn';
+import HelperPicker, { REOPEN_PICK } from './HelperPicker';
+import { useReopened } from '../hooks/useReopened';
 import LineText from './LineText';
+import { TimerRow } from './TimerWords';
+import { useHelperTimer } from '../context/helperTimerValue';
+import { namesTimer } from '../utils/markTimer';
 import { useNamesPiece } from '../context/rulePiecesValue';
 import PageChip from './PageChip';
 import { setupToText, spoken } from '../data/lineMarks';
 import { onBackgroundTap } from '../utils/backgroundTap';
-import { Link } from 'react-router';
 import type { Game } from '../data/types';
 import type { SetupCardState } from '../hooks/useSetupCard';
 import { countMatters } from '../data/setupLines';
@@ -72,7 +76,7 @@ export default function SetupCard({
   /** A Card Deck game's counts and choice: the usual count row, first, setting the table's count. */
   deckCount?: { counts: readonly number[]; players: number | null; onChoose: (n: number) => void };
   /**
-   * Where Pick a player goes, for a game that has the page: the link inside the step that says so.
+   * Where Pick a player lives, for a game that has it: the words in that step open it below.
    */
   whoStarts?: { to: string; state: unknown };
   /** A game that plays on box after box asks which one, and the rulebook below follows. */
@@ -93,7 +97,11 @@ export default function SetupCard({
   const books = rulebooks(game);
   const [showSteps, setShowSteps] = useState(false);
   const namesPiece = useNamesPiece();
+  const helper = useHelperTimer();
   const folded = setup.done && !showSteps;
+  // The step whose Pick a player is open under it, asked for again by Back from the full page.
+  const reopened = useReopened(REOPEN_PICK);
+  const [picking, setPicking] = useState(reopened);
   const list = useRef<HTMLUListElement>(null);
   /** Unticks the card for the next game. The tapped button goes away, so the first step takes focus. */
   const restart = () => {
@@ -203,10 +211,20 @@ export default function SetupCard({
                 text.includes('\n') ||
                 (whoStarts !== undefined && text.includes('{pick')) ||
                 // Before its picture is in too, or the box would lose a keyboard's focus as it loads.
-                namesPiece(text);
+                namesPiece(text) ||
+                (helper !== null && namesTimer(text));
               const cites = citesIn(l);
               return (
-                <li key={l.id} className="flex items-center border-t border-border py-2 first:border-t-0">
+                <TimerRow
+                  key={l.id}
+                  className="border-t border-border first:border-t-0"
+                  inner="flex items-center py-2"
+                  below={
+                    picking &&
+                    whoStarts &&
+                    text.includes('{pick') && <HelperPicker to={whoStarts.to} state={whoStarts.state} />
+                  }
+                >
                   {holds ? (
                     // The box is its own button, and a tap on the words ticks it too.
                     <div
@@ -245,14 +263,17 @@ export default function SetupCard({
                               pick={
                                 whoStarts &&
                                 ((words) => (
-                                  <Link
-                                    to={whoStarts.to}
-                                    state={whoStarts.state}
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="relative font-semibold text-blue underline underline-offset-2 before:absolute before:inset-x-0 before:-inset-y-3 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+                                  <button
+                                    type="button"
+                                    aria-expanded={picking}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setPicking(!picking);
+                                    }}
+                                    className="relative cursor-pointer font-semibold text-blue underline underline-offset-2 before:absolute before:inset-x-0 before:-inset-y-3 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
                                   >
                                     {words}
-                                  </Link>
+                                  </button>
                                 ))
                               }
                             />
@@ -307,7 +328,7 @@ export default function SetupCard({
                       })}
                     </ChipColumn>
                   )}
-                </li>
+                </TimerRow>
               );
             })}
           </ul>

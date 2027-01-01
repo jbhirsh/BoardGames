@@ -1,4 +1,5 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, use, useState, type ReactNode } from 'react';
+import { TimerRowContext, useHelperTimer, type HelperTimerValue } from '../context/helperTimerValue';
 import { changeWords, howtoLayout, type HowtoBlock } from '../utils/howtoLayout';
 import { runsOf, spoken } from '../data/lineMarks';
 import { isPictured } from '../context/cardPicturesValue';
@@ -14,6 +15,8 @@ interface Look {
   pick?: (words: string) => ReactNode;
   /** Words to mark in the plain text, for the owner to check. */
   flags?: readonly string[];
+  /** The line's timer: whether it is open, and the tap on its words. */
+  timer?: { open: boolean; toggle: () => void; Word: HelperTimerValue['Word'] };
 }
 
 /** Plain words with each flagged one in a mark. */
@@ -42,6 +45,8 @@ function Words({ text, look }: { text: string; look: Look }) {
     const words =
       run.kind === 'pick' && look.pick ? (
         <Fragment key={i}>{look.pick(run.text)}</Fragment>
+      ) : run.kind === 'timer' && look.timer ? (
+        <look.timer.Word key={i} words={run.text} open={look.timer.open} onToggle={look.timer.toggle} />
       ) : run.piece !== undefined ? (
         <PieceWord key={i} words={run.text} entry={run.piece} />
       ) : (
@@ -152,13 +157,28 @@ export default function LineText({
   flags,
 }: { text: string; dim?: boolean } & Pick<Look, 'pick' | 'flags'>) {
   const marking = useMarkPieces();
-  const layout = howtoLayout(text);
+  const helper = useHelperTimer();
+  const row = use(TimerRowContext);
+  const [own, setOwn] = useState(false);
+  const open = row ? row.open : own;
+  const toggle = row ? row.toggle : () => setOwn(!own);
+  let layout = howtoLayout(text);
+  if (helper) {
+    const seen = {};
+    layout = changeWords(layout, (words) => helper.mark(words, seen));
+  }
   const { lead, block } = marking ? changeWords(layout, marking()) : layout;
-  const look = { strong: dim ? 'font-semibold' : 'font-semibold text-text', pick, flags };
+  const look = {
+    strong: dim ? 'font-semibold' : 'font-semibold text-text',
+    pick,
+    flags,
+    timer: helper ? { open, toggle, Word: helper.Word } : undefined,
+  };
   return (
     <>
       <Words text={lead} look={look} />
       {block && <Block lead={lead} block={block} look={look} />}
+      {helper && !row && open && <helper.Inline />}
     </>
   );
 }
