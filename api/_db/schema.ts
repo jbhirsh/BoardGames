@@ -337,7 +337,7 @@ export const polls = sqliteTable('polls', {
   }>(),
 });
 
-/** A poll's link preview, drawn by the owner's browser as it was made; apart, so no read of a poll carries it. */
+/** A poll's link preview, drawn by the owner's browser. Apart, so no read of a poll carries it. */
 export const pollImages = sqliteTable('poll_images', {
   pollId: text('poll_id')
     .primaryKey()
