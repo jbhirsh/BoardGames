@@ -1,5 +1,5 @@
-// The castle's visitors in the Rule Helper's Hogwarts picker, built from the approved design mock (not linted, by the
-// owner's choice). Each comes in, does its own moves, casts at the game's window and leaves.
+// The castle's visitors in the Rule Helper's Hogwarts picker, from the approved design mock.
+// Not linted, by the owner's choice. Each comes in, does its own moves, casts at the game's window and leaves.
 window.gameRoomScenes=window.gameRoomScenes||{};
 window.gameRoomScenes.hogwarts=(PICS)=>{
 const STILL=matchMedia('(prefers-reduced-motion:reduce)').matches;
