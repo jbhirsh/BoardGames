@@ -39,7 +39,9 @@ export function RuleHelperToggle({ open, onClick }: { open: boolean; onClick: ()
 const countdown = (helper: HelperTimerValue | null) =>
   helper && helper.timer.timer.status !== 'idle' ? helper.time : null;
 
-function label(k: HelperTab, many: boolean, setupDone: boolean | undefined, time: string | null) {
+function label(k: HelperTab, many: boolean, column: boolean, setupDone: boolean | undefined, time: string | null) {
+  // Five equal tabs beside the rulebook have no room for all of this one. Its spoken name stays whole.
+  if (k === 'howto' && many && column) return 'Play';
   if (k === 'timer' && time !== null) return <span className="text-blue tabular-nums">{time}</span>;
   if (k === 'setup' && setupDone) {
     return (
@@ -129,15 +131,15 @@ export default function RuleHelper({
       fill
       tall={!column}
       tight={keys.length > 3}
-      // Beside the rulebook there is room for five tabs of one width.
+      // Beside the rulebook there is room for five tabs of one width, How to play shortened.
       natural={keys.length > 4 && !column}
       label="Rule Helper"
       value={open ? tab : []}
       onChange={press}
       items={keys.map((k) => ({
         key: k,
-        label: label(k, keys.length > 4, setupDone, time),
-        name: k === 'ask' ? TITLES.ask : k === 'timer' && time !== null ? `Timer, ${time}` : undefined,
+        label: label(k, keys.length > 4, column, setupDone, time),
+        name: k === 'ask' || k === 'howto' ? TITLES[k] : k === 'timer' && time !== null ? `Timer, ${time}` : undefined,
         focusTarget: k === 'setup' || k === 'timer' ? k : undefined,
       }))}
     />

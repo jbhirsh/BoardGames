@@ -83,7 +83,9 @@ describe('RuleHelper with Ask AI', () => {
 
   it('cuts the last name short only with five tabs, and keeps its spoken name', () => {
     const { rerender } = render(<Helper tabs={ask} tab="setup" />);
-    expect(names()).toEqual(['Setup', 'How to play', 'Timer', 'Game end', 'Ask AIAI']);
+    // Beside the rulebook, as here, How to play is also shortened, so five equal tabs fit.
+    expect(names()).toEqual(['Setup', 'Play', 'Timer', 'Game end', 'Ask AIAI']);
+    expect(within(group()).getByRole('button', { name: 'How to play' })).toHaveTextContent('Play');
     expect(within(group()).getByRole('button', { name: 'Ask AI' })).toBeInTheDocument();
     rerender(<Helper tabs={{ ...tabs, ask: <p>Chat</p> }} tab="setup" />);
     expect(names()).toEqual(['Setup', 'How to play', 'Game end', 'Ask AI']);

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
 import { act, cleanup, render, screen, fireEvent, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import RulesPage from '../components/RulesPage';
@@ -43,6 +43,9 @@ vi.mock('../components/PdfReader', async () => {
     },
   };
 });
+
+// Loaded before the tests, as the first to open each would pay for its import.
+beforeAll(() => Promise.all([import('../components/HelperPicker'), import('../components/GamePicker')]));
 
 afterEach(() => {
   reader.fails = false;

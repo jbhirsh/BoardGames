@@ -10,7 +10,7 @@ import { stubMatchMedia } from './helpers/stubMatchMedia';
 import { stubGraphql } from './helpers/graphqlFetch';
 import { buttonIn } from './helpers/buttons';
 
-// A poll's games in order of their votes (#291): as they come in, from the sort menu and from the table's heading.
+// A poll's games in order of their votes (#291): as they come in. Also from the sort menu and the table's heading.
 
 const ID = '0123456789abcdef';
 const [first, second, third] = SHELF;
