@@ -7,6 +7,8 @@ import type { SetupLine } from '../data/setupTypes';
 import { present } from '../../shared/must.ts';
 
 export const DCC = 'dungeon-crawler-carl-unstoppable';
+/** Each crawler's face at rest, by its picture's name: what the capsule shows. */
+export const CRAWLER_AT_REST = { carl: 'grin', donut: 'open' };
 export const FLOOR_COUNT = 3;
 export const GAME_COUNT = 7;
 

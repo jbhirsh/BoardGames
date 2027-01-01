@@ -26,19 +26,8 @@ function campaignPlays() {
     .reverse();
 }
 
-/** The owner's Campaign tab, its attempts answered by `plays`, the clock held at PLAY_DAY, the card at the top. */
-async function ownerCampaign(page: Page, plays: unknown[] = campaignPlays()): Promise<void> {
-  await asOwner(page);
-  await stubOperation(page, 'Plays', () => ({ plays }));
-  await stubOperation(page, 'CampaignStart', () => ({ campaignStart: null }));
-  await page.clock.install({ time: PLAY_DAY });
-  // Its own address, which opens the tab.
-  await page.goto('/campaign/hogwarts-battle');
-  await expect(page.getByRole('region', { name: 'Campaign map' })).toBeVisible();
-}
-
-/** The Rule Helper's castle picker at Game 4. Its visitors' pictures are in the database, so none are drawn. */
-async function castlePicker(page: Page): Promise<void> {
+/** The owner's Rule Helper at Game 4, her attempts answered and the clock held at PLAY_DAY. */
+async function ownerGame(page: Page): Promise<void> {
   await asOwner(page);
   await stubOperation(page, 'Plays', () => ({ plays: campaignPlays() }));
   await stubOperation(page, 'CampaignStart', () => ({ campaignStart: null }));
@@ -46,6 +35,18 @@ async function castlePicker(page: Page): Promise<void> {
   await page.clock.install({ time: PLAY_DAY });
   await page.goto('/rules/hogwarts-battle/game-4');
   await openRuleHelper(page);
+}
+
+/** Game end, which logs a result and starts the campaign over. */
+async function gameEnd(page: Page): Promise<void> {
+  await ownerGame(page);
+  await page.getByRole('group', { name: 'Rule Helper' }).getByRole('button', { name: 'Game end' }).click();
+  await expect(page.getByRole('button', { name: 'New campaign' })).toBeVisible();
+}
+
+/** The Rule Helper's castle picker at Game 4. Its visitors' pictures are in the database, so none are drawn. */
+async function castlePicker(page: Page): Promise<void> {
+  await ownerGame(page);
   await page.getByRole('button', { name: /^Game 4 with/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Hogwarts Campaign' });
   await expect(sheet.getByRole('button', { name: 'Ron' })).toBeVisible();
@@ -54,28 +55,28 @@ async function castlePicker(page: Page): Promise<void> {
   await page.mouse.move(0, 0);
 }
 
-/** The owner's Hogwarts Battle campaign: the tab part way and unstarted, its foot, its sheet and its picker. */
+/** Dungeon Crawler Carl before anyone is tapped: the dungeon's choices on the page, with no pictures to draw it. */
+async function dungeonFirst(page: Page): Promise<void> {
+  await stubOperation(page, 'CampaignPictures', () => ({ campaignPictures: [] }));
+  await page.goto('/rules/dungeon-crawler-carl-unstoppable');
+  await openRuleHelper(page);
+  await expect(page.getByRole('group', { name: 'Who’s playing' })).toBeVisible();
+  await page.mouse.move(0, 0);
+}
+
+/** The campaign pickers, and the owner's Hogwarts Battle campaign at Game end. */
 export const CAMPAIGN: Scenario[] = [
-  { name: 'campaign-page', open: (page) => ownerCampaign(page) },
-  { name: 'campaign-empty', open: (page) => ownerCampaign(page, []) },
-  {
-    name: 'campaign-foot',
-    open: async (page) => {
-      await ownerCampaign(page);
-      await page.getByRole('button', { name: /^Game 3/ }).click();
-      await page.getByRole('button', { name: 'New campaign' }).scrollIntoViewIfNeeded();
-      await expect(page.getByRole('button', { name: /^Game 7/ })).toBeInViewport();
-    },
-  },
+  { name: 'campaign-end', open: gameEnd },
   {
     name: 'campaign-sheet',
     open: async (page) => {
-      await ownerCampaign(page);
-      await page.getByRole('button', { name: 'Log Game 4' }).click();
+      await gameEnd(page);
+      await page.getByRole('button', { name: 'Log the result' }).click();
       const sheet = page.getByRole('dialog', { name: 'Log Game 4' });
       await sheet.getByText('Won', { exact: true }).click();
       await expect(sheet.getByRole('button', { name: 'Save Game 4, won' })).toBeEnabled();
     },
   },
   { name: 'campaign-picker', open: castlePicker },
+  { name: 'campaign-dungeon', open: dungeonFirst },
 ];

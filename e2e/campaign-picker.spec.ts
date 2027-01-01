@@ -4,14 +4,28 @@ import { expect, test } from './fixtures';
 test('Dungeon Crawler Carl picks a floor', async ({ page }) => {
   await page.goto('/rules/dungeon-crawler-carl-unstoppable');
   await page.getByRole('button', { name: 'Rule Helper' }).click();
-  await page.getByRole('button', { name: /Floor 1 Next/ }).click();
+  await page.getByRole('button', { name: /^Floor 1 with/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Dungeon Crawler Carl' });
   // The floors are tapped on the picture; by keyboard they are buttons of their own.
   await sheet.getByRole('button', { name: 'Floor 2, later' }).press('Enter');
   await sheet.getByRole('button', { name: /^Close/ }).click();
   await expect(page.getByText('Looking ahead.')).toBeVisible();
   await page.getByRole('button', { name: 'Back to Floor 1' }).click();
-  await expect(page.getByRole('button', { name: /Floor 1 Next/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Floor 1 with/ })).toBeVisible();
+});
+
+test('Dungeon Crawler Carl asks who plays on the dungeon, until someone is tapped', async ({ page }) => {
+  await page.goto('/rules/dungeon-crawler-carl-unstoppable');
+  await page.getByRole('button', { name: 'Rule Helper' }).click();
+  const crawlers = page.getByRole('group', { name: 'Who’s playing' });
+  await expect(page.getByRole('button', { name: 'Floor 1 with Carl and Donut' })).toBeVisible();
+  await expect(page.getByText('How many are playing?')).toHaveCount(0);
+  await crawlers.getByRole('button', { name: 'Carl' }).click();
+  await expect(page.getByRole('button', { name: 'Floor 1 with Donut' })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Rule Helper' }).click();
+  await expect(page.getByRole('button', { name: 'Floor 1 with Donut' })).toBeVisible();
+  await expect(crawlers).toHaveCount(0);
 });
 
 test('Hogwarts Battle picks a game', async ({ page }) => {
@@ -19,6 +33,7 @@ test('Hogwarts Battle picks a game', async ({ page }) => {
   await page.getByRole('button', { name: 'Rule Helper' }).click();
   await page.getByRole('button', { name: /^Game 1 with/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Hogwarts Campaign' });
-  await sheet.getByRole('button', { name: 'Game 3' }).click();
+  // The windows are tapped on the picture; by keyboard they are buttons of their own.
+  await sheet.getByRole('button', { name: 'Game 3' }).press('Enter');
   await expect(page).toHaveURL(/hogwarts-battle\/game-3/);
 });

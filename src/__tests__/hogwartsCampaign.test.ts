@@ -7,15 +7,12 @@ import {
   attemptsOf,
   chapterLog,
   freshAttempt,
-  gameStanding,
   isBoxRule,
   isWon,
   nextGame,
   nextToPlay,
-  savedNote,
   sinceStart,
   triesAt,
-  triesCount,
   type Attempt,
 } from '../utils/hogwartsCampaign';
 
@@ -104,36 +101,8 @@ describe('what is won', () => {
     expect(isWon(attempts, GAMES[1])).toBe(true);
     expect(isWon(attempts, GAMES[2])).toBe(false);
     expect(ids(triesAt(attempts, GAMES[1]))).toEqual(['1', '3']);
-    expect(triesCount(0)).toBe('0 tries');
     expect(nextGame(attempts)).toBe(GAMES[2]);
     expect(nextGame(tried(...GAMES.map((g) => `${g.id} won`)))).toBeUndefined();
-  });
-
-  it.each([
-    ['the first try', ['game-1 won'], 0, 'Won on the first try'],
-    ['a later try, and lost since', ['game-1 lost', 'game-1 won', 'game-1 lost'], 0, 'Won on try 2'],
-    ['tries and no win', ['game-1 won', 'game-2 lost'], 1, '1 try so far'],
-    ['no tries', ['game-1 won'], 1, 'Up next'],
-    ['further on', ['game-1 won'], 2, 'Not tried yet'],
-    ['won out of order', ['game-5 won'], 4, 'Won on the first try'],
-  ])('says how a game stands: %s', (_, lines, game, text) => {
-    expect(gameStanding(tried(...lines), GAMES[game])).toBe(text);
-  });
-});
-
-describe('savedNote', () => {
-  const six = tried(...GAMES.slice(0, 6).map((g) => `${g.id} won`));
-  const allBut6 = tried(...GAMES.filter((g) => g.n !== 6).map((g) => `${g.id} won`));
-  it.each([
-    ['a loss', [], GAMES[3], false, 'Game 4 lost. The path will wait for you.'],
-    ['a first win', tried('game-1 won'), GAMES[1], true, 'Game 2 won.'],
-    ['a win again', tried('game-6 won'), GAMES[5], true, 'Game 6 won.'],
-    ['Game 6 won', [], GAMES[5], true, 'Game 6 won.'],
-    ['the last game', six, GAMES[6], true, 'Game 7 won. Every candle is lit.'],
-    ['the last one being Game 6', allBut6, GAMES[5], true, 'Game 6 won. Every candle is lit.'],
-    ['Game 7 before the rest', [], GAMES[6], true, 'Game 7 won.'],
-  ])('tells of %s', (_, before, chapter, won, text) => {
-    expect(savedNote(before, chapter, won)).toBe(text);
   });
 });
 

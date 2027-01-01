@@ -1,5 +1,5 @@
 import { openGameEnd, openHowToPlay, openSetup } from './helpers/ruleHelper';
-import { describe, it, expect, vi, afterEach, beforeEach, beforeAll } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, act, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import RulesPage from '../components/RulesPage';
@@ -255,16 +255,15 @@ describe('RulesPage', () => {
   });
 
   describe('a game on box after box', () => {
-    it('asks which game in its setup, switching the rulebook', async () => {
+    it('picks the game in the castle picker, switching the rulebook, and asks nothing in setup', async () => {
       renderAt('/rules/hogwarts-battle');
       openSetup();
-      const games = buttonsIn(
-        screen.getByLabelText('Which game are you playing?', { selector: '[role="group"]' }),
-        /./,
-      );
-      expect(games).toHaveLength(7);
-      // The tabs give way to the question while the setup is open.
+      expect(screen.queryByLabelText('Which game are you playing?', { selector: '[role="group"]' })).toBeNull();
+      // The picker stands in for a tab for each book.
       expect(screen.queryByLabelText('Rulebooks', { selector: 'nav' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /^Game 1 with/ }));
+      const games = buttonsIn(screen.getByLabelText('Game', { selector: '[role="group"]' }), /^Game/);
+      expect(games).toHaveLength(7);
       fireEvent.click(games[3]);
       expect(await screen.findByLabelText(/ rules$/, { selector: 'section' })).toHaveAttribute(
         'data-src',
@@ -276,10 +275,10 @@ describe('RulesPage', () => {
       renderAt('/rules/hogwarts-battle');
       openSetup();
       fireEvent.click(buttonsIn(screen.getByLabelText('Versions', { selector: '[role="group"]' }), /./)[1]);
-      expect(screen.getByLabelText('Which box are you playing?', { selector: '[role="group"]' })).toHaveAttribute(
-        'role',
-        'group',
-      );
+      const boxes = () => screen.getByLabelText('Which box are you playing?', { selector: '[role="group"]' });
+      const second = buttonsIn(boxes(), /./)[1];
+      fireEvent.click(second);
+      expect(buttonsIn(boxes(), /./)[1]).toHaveAttribute('aria-pressed', 'true');
       await act(async () => {});
     });
   });
@@ -868,11 +867,7 @@ describe('a game whose extension seats more players (Catan’s 5 and 6)', () => 
   });
 });
 
-describe("the owner's campaign tab", () => {
-  // The tab's own chunk, loaded once, so no test is timed loading it.
-  beforeAll(async () => {
-    await import('../components/HogwartsCampaign');
-  });
+describe("the owner's campaign", () => {
   afterEach(() => localStorage.removeItem('gameroom:owner'));
   const owner = () => {
     localStorage.setItem('gameroom:owner', '1');
@@ -897,52 +892,39 @@ describe("the owner's campaign tab", () => {
     expect(session).not.toHaveBeenCalled();
   });
 
-  it('is on that game for the owner, after the other tabs', async () => {
+  it('has Game end for her, with or without Scoring Rules, and no tab of its own', async () => {
     asOwner();
     renderAt('/rules/hogwarts-battle', false);
     await act(async () => {});
     openHelper();
-    expect(tabs()).toEqual(['Setup', 'How to play', 'Campaign', 'Ask AI']);
+    expect(tabs()).toEqual(['Setup', 'How to play', 'Game end', 'Ask AI']);
+    press(screen.getByLabelText('Rule Helper', { selector: '[role="group"]' }), 'Game end');
+    expect(await screen.findByRole('button', { name: 'Log the result' })).toBeInTheDocument();
   });
 
-  it('draws the campaign in that tab', async () => {
-    asOwner();
-    renderAt('/rules/hogwarts-battle', false);
-    await act(async () => {});
-    openHelper();
-    // act shows the lazy tab at once, where waiting for it sits out React's 300 ms hold on a fallback.
-    await act(() =>
-      Promise.resolve(press(screen.getByLabelText('Rule Helper', { selector: '[role="group"]' }), 'Campaign')),
-    );
-    expect(screen.getByLabelText('Campaign map', { selector: 'section' })).toBeInTheDocument();
-  });
-
-  it('is not there for a visitor, who asks for no session and no plays', async () => {
-    const spy = stubGraphql({ Session: () => ({ session: { admin: true } }) });
-    renderAt('/rules/hogwarts-battle', false);
-    await act(async () => {});
-    openHelper();
-    expect(tabs()).not.toContain('Campaign');
-    // The game's own rule pictures, and nothing of the owner's.
-    expect(operations(spy).map((o) => o.operationName)).toEqual(['RulePictures']);
-  });
-
-  it('holds its tab while the session is asked', () => {
+  it('holds Game end while the session is asked', () => {
     owner();
     stubGraphql({ Session: () => new Promise(() => {}) });
     renderAt('/rules/hogwarts-battle', false);
     openHelper();
-    expect(tabs()).toContain('Campaign');
-    press(screen.getByLabelText('Rule Helper', { selector: '[role="group"]' }), 'Campaign');
-    expect(screen.getByText('Loading…')).toHaveAttribute('role', 'status');
+    expect(tabs()).toContain('Game end');
   });
 
-  it('is open already when the campaign’s own address sent the page here', async () => {
+  it('asks a visitor’s browser for no session and no plays', async () => {
+    const spy = stubGraphql({ Session: () => ({ session: { admin: true } }) });
+    renderAt('/rules/hogwarts-battle', false);
+    await act(async () => {});
+    openHelper();
+    // The game's own rule pictures, and nothing of the owner's.
+    expect(operations(spy).map((o) => o.operationName)).toEqual(['RulePictures']);
+  });
+
+  it('has its Rule Helper open when the campaign’s old address sent the page here', async () => {
     const session = owner();
     stubGraphql({ Session: session, Plays: () => ({ plays: [] }), CampaignStart: () => ({ campaignStart: null }) });
     render(
       <CollectionFixture collection={SHELF}>
-        <MemoryRouter initialEntries={[{ pathname: '/rules/hogwarts-battle', state: { helper: 'campaign' } }]}>
+        <MemoryRouter initialEntries={[{ pathname: '/rules/hogwarts-battle', state: { helper: 'pick' } }]}>
           <Routes>
             <Route
               path="/rules/:slug/:part?"
@@ -956,8 +938,9 @@ describe("the owner's campaign tab", () => {
         </MemoryRouter>
       </CollectionFixture>,
     );
-    expect(await screen.findByLabelText('Campaign map', { selector: 'section' })).toBeInTheDocument();
+    await act(async () => {});
     expect(screen.getByRole('button', { name: 'Close Rule Helper' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Game 1 with/ })).toBeInTheDocument();
   });
 });
 

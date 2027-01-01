@@ -5,7 +5,11 @@ import { tapTargetBorderedClass } from './sharedClasses';
 
 const capsuleClass = `inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-border bg-bg px-4 text-[14px] text-text2 shadow-(--shadow-sm) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetBorderedClass}`;
 
-export const quietLinkClass =
+/** A button over a picture for a keyboard or screen reader, seen only while focused. */
+export const unseenKeyClass =
+  'sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2.5 focus-visible:left-2.5 focus-visible:z-1 focus-visible:rounded-control focus-visible:bg-surface focus-visible:px-2.5 focus-visible:py-1.5 focus-visible:outline-2 focus-visible:outline-blue';
+
+const quietLinkClass =
   "relative cursor-pointer text-[14px] font-semibold text-blue after:absolute after:-inset-3 after:content-[''] focus-visible:outline-2 focus-visible:outline-blue";
 
 /** One line saying what is being played, which opens into the picker. */

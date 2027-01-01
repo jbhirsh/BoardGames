@@ -1,6 +1,7 @@
 // The Rule Helper campaign picker's state: the mode, the floor or heroes picked, and each game's record. Dungeon
 // Crawler Carl's record is its campaign sheet; Hogwarts Battle's is the owner's play log, read where it is drawn.
 import { useCallback, useState } from 'react';
+import { useSavedState } from './useSavedState';
 import { loadSheet, saveSheet } from '../client/campaignStore';
 import { CAMPAIGN_GAME } from '../data/hogwartsCampaign';
 import type { GameCards } from '../data/gameCards';
@@ -17,17 +18,17 @@ function sheetView(sheet: Campaign) {
   return { cleared, next: upcoming, tries };
 }
 
-const whoOf = (sheet: Campaign): Who => {
-  if (sheet.two) return 'both';
-  return sheet.solo === 0 ? 'carl' : 'donut';
-};
+const readWho = (stored: unknown): Who | null =>
+  stored === 'carl' || stored === 'donut' || stored === 'both' ? stored : null;
 
 export function useCampaignPicker(slug: string | undefined) {
   const [sheet, setSheet] = useState(() => loadSheet(DCC));
   const [mode, setMode] = useState<Mode>('campaign');
   const [look, setLook] = useState<number | null>(null);
   const [arcade, setArcade] = useState(1);
-  const [who, setWho] = useState<Who>(() => whoOf(sheet));
+  // The crawlers last tapped, on this phone. Until one is, both play.
+  const [tapped, setWho] = useSavedState<Who | null>(slug === DCC ? `gameroom:crew:${DCC}` : null, null, readWho);
+  const who = tapped ?? 'both';
   const [heroes, setHeroes] = useState<readonly Hero[]>(['harry', 'hermione']);
 
   const record = sheetView(sheet);
@@ -54,6 +55,10 @@ export function useCampaignPicker(slug: string | undefined) {
     mode,
     floor,
     who,
+    /** How many the dungeon's crawlers make, which is Dungeon Crawler Carl's player count. */
+    seats: slug === DCC ? (who === 'both' ? 2 : 1) : null,
+    /** No crawler tapped yet and no floor tried: the dungeon is also drawn on the page. */
+    untouched: tapped === null && record.cleared === 0 && record.tries === 0,
     heroes,
     ...record,
     setMode: (m: Mode) => {

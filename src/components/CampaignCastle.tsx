@@ -59,28 +59,21 @@ function Fills() {
   );
 }
 
-/** A game's window: opened on a lit room once won, blue when it's next, else dark. The picked game's is ringed. */
+/** A game's window: opened on a lit room once won, else dark. The picked game's is ringed. */
 function GameWindow({
   game,
   won,
   now,
   picked,
   stamped,
-  dark,
 }: {
   game: Chapter;
   won: boolean;
   now: boolean;
   picked: boolean;
   stamped: boolean;
-  /** Drawn shut though it's next, as the picker does: there only the picked window stands out. */
-  dark: boolean;
 }) {
   const { cx, top } = must(GAME_WINDOWS[game.n - 1]);
-  const looks =
-    now && !dark
-      ? { fill: 'fill-castle-next', ink: 'fill-castle-white' }
-      : { fill: 'fill-castle-shut', ink: 'fill-castle-shut-ink' };
   return (
     <g data-window={game.id} data-won={won} data-next={now}>
       {won && <circle cx={cx} cy={top + 15} r="25" fill="url(#castle-glow)" />}
@@ -99,8 +92,13 @@ function GameWindow({
           <GameRoom n={game.n} />
         ) : (
           <>
-            <path className={`stroke-castle-frame ${looks.fill}`} d={arch(cx, top, 22, 29)} strokeWidth="1.5" />
-            <text className={`text-[14px] font-bold tabular-nums ${looks.ink}`} x={cx} y={top + 21} textAnchor="middle">
+            <path className="fill-castle-shut stroke-castle-frame" d={arch(cx, top, 22, 29)} strokeWidth="1.5" />
+            <text
+              className="fill-castle-shut-ink text-[14px] font-bold tabular-nums"
+              x={cx}
+              y={top + 21}
+              textAnchor="middle"
+            >
               {game.n}
             </text>
           </>
@@ -126,20 +124,18 @@ function windowAt(drawing: DOMRect, x: number, y: number): string | undefined {
 
 interface Props {
   attempts: readonly Attempt[];
-  /** The game open in the rows, by its id, or null. */
-  selected: string | null;
+  /** The game picked, by its id. */
+  selected: string;
   /** The game just won for the first time, whose window is stamped on. */
   stamped: string | null;
   onPick: (id: string) => void;
-  /** The next game's window stays shut until won. */
-  darkNext?: boolean;
 }
 
 /**
- * A tap on a window is a shortcut to its row, which screen readers and keyboards use instead. A tall box gets more
- * sky above the towers.
+ * A tap on a window picks its game. Screen readers and keyboards have the picker's own buttons instead. A tall box gets
+ * more sky above the towers.
  */
-export default function CampaignCastle({ attempts, selected, stamped, onPick, darkNext = false }: Props) {
+export default function CampaignCastle({ attempts, selected, stamped, onPick }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [sky, setSky] = useState(0);
   useEffect(() => {
@@ -175,7 +171,6 @@ export default function CampaignCastle({ attempts, selected, stamped, onPick, da
             now={next === game.id}
             picked={selected === game.id}
             stamped={stamped === game.id}
-            dark={darkNext}
           />
         ))}
         <CastleLake />
