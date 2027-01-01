@@ -205,7 +205,7 @@ export default function PollPage() {
   const entries = useMemo(() => (poll ? pollEntries(poll, collection) : []), [poll, collection]);
   const ballots = poll ? allBallots(poll, mine) : [];
   const voters = votersByKey(ballots);
-  // Sorted once, when the page first has its games, so a tick never moves a card.
+  // The hero's covers and equal votes keep the order of the votes when the page first has its games.
   const [order, setOrder] = useState<string[] | null>(null);
   if (order === null && poll && collectionStatus === 'loaded') setOrder(orderKeys(entries, voters));
   const cards = useMemo(() => {
@@ -213,6 +213,11 @@ export default function PollPage() {
     return [...entries].sort((a, b) => (position.get(a.key) ?? 9999) - (position.get(b.key) ?? 9999)).map(pollGame);
   }, [entries, order]);
   const bySlug = new Map(entries.map((entry) => [entry.game?.slug ?? pollSlug(entry), entry]));
+  // Kept between draws: the list is sorted by it.
+  const counts = useMemo(() => {
+    const byKey = votersByKey(poll ? allBallots(poll, mine) : []);
+    return new Map(entries.map((entry) => [entry.game?.slug ?? pollSlug(entry), byKey.get(entry.key)?.length ?? 0]));
+  }, [entries, poll, mine]);
   const lead = leaders(entries, voters);
 
   const tick = (key: string) => {
@@ -271,7 +276,7 @@ export default function PollPage() {
       <meta name="robots" content="noindex" />
       <meta name="referrer" content="no-referrer" />
       {ready ? (
-        <PollViewProvider games={cards} filters={poll.filters} vote={vote}>
+        <PollViewProvider games={cards} filters={poll.filters} votes={counts} vote={vote}>
           <Hero want={false} games={cards} />
           <PollFilterBar isPhone={isPhone} />
           <div className={columnClass}>

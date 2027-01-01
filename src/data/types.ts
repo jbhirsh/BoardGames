@@ -236,7 +236,7 @@ export interface WishlistItem extends Filterable {
 export type TimeBudget = 15 | 30 | 60;
 export type DurationFilter = 'all' | TimeBudget;
 /** The list view's sortable columns; `weight` (difficulty) is the collection's alone. */
-export type SortColumn = 'name' | 'players' | 'dur' | 'weight';
+export type SortColumn = 'name' | 'players' | 'dur' | 'weight' | 'votes';
 /** A click on a column header sorts by it one way, a second click the other. */
 export type ColumnSort = `${SortColumn}-${'asc' | 'desc'}`;
 /**

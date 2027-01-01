@@ -238,6 +238,31 @@ const standIns = () => drawn.filter((p) => p.name === undefined);
 /** Covers ready at once, so only the move's own task is left to run. */
 const readyAtOnce = () => vi.mocked(coversReady).mockResolvedValue([]);
 
+describe('a list sorted by votes', () => {
+  it('glides when new counts move its games', async () => {
+    const view = render(page());
+    await act_({ type: 'SET_SORT', payload: 'votes' });
+    await tick(150);
+    await tick(1100);
+    const before = names();
+    view.rerender(page([A, B]));
+    expect(names()).toEqual(before);
+    await tick(150);
+    expect(names()).toHaveLength(2);
+    expect(root().dataset.gliding).toBe('glide');
+  });
+
+  it('is left be when new data keeps every game in place', async () => {
+    const view = render(page());
+    await act_({ type: 'SET_SORT', payload: 'votes' });
+    await tick(150);
+    await tick(1100);
+    view.rerender(page([...THREE_GAMES]));
+    await tick(150);
+    expect(root().dataset.gliding).toBeUndefined();
+  });
+});
+
 describe('what a gliding game is told', () => {
   it('fades a moving game where it was, and leaves a still one be', async () => {
     render(page());
