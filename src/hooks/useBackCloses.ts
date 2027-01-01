@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { isTopmost } from './useDialogFocus';
 import { releaseScrollLock } from './useScrollLock';
+import { reopening } from '../client/popupReopen';
 
 /** The pop-ups open now, by the id their history entry carries. */
 const open = new Set<number>();
@@ -27,7 +28,8 @@ window.addEventListener(
     if (ours) asked -= 1;
     // A pop-up's leftover entry, reached again: nothing is there to show, so step past it.
     const id = marked();
-    if (typeof id === 'number' && !open.has(id)) stepBack();
+    // One marked to open again stays: its row or card is about to draw and take it over.
+    if (typeof id === 'number' && !open.has(id) && !reopening()) stepBack();
   },
   true,
 );
@@ -41,11 +43,11 @@ export function useBackCloses(panel: RefObject<HTMLElement | null>, onClose: () 
   useLayoutEffect(() => {
     closing.current = onClose;
   });
-  // A link out leaves the entry behind, and landing on it again steps straight back.
+  // A link out leaves the entry behind. Landing on it again steps straight back, unless it asks to open again.
   // A layout effect: a view transition holds other effects, so a late step back would cancel a tap's motion.
   useLayoutEffect(() => {
     const id = ++lastId;
-    const entry = { ...entryState(), popup: id };
+    const entry = { ...entryState(), popup: id, reopen: undefined };
     // An entry whose pop-up has just gone is taken over, not stacked on.
     if (typeof marked() === 'number' && !open.has(marked() as number)) window.history.replaceState(entry, '');
     else window.history.pushState(entry, '');
@@ -62,7 +64,7 @@ export function useBackCloses(panel: RefObject<HTMLElement | null>, onClose: () 
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         return;
       }
-      // Before the router reads the scroll position, which a pinned page gives as 0.
+      // Before the router reads the scroll position, so it saves the one the page is put back to.
       releaseScrollLock();
       closing.current();
     };
@@ -73,8 +75,8 @@ export function useBackCloses(panel: RefObject<HTMLElement | null>, onClose: () 
       // After any pop-up opening in this same commit has taken the entry over.
       queueMicrotask(() => {
         if (marked() !== id) return;
-        // Unpinned first, as a view transition can hold the pop-up's own unpinning.
-        // The router would read a pinned page's scroll as 0.
+        // Let go first, as a view transition can hold the pop-up's own letting go.
+        // The router would save a scroll the page is about to be moved from.
         releaseScrollLock();
         stepBack();
       });

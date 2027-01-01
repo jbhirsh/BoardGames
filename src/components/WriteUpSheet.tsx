@@ -41,6 +41,7 @@ import {
   sheetTitleClass,
 } from './writeUpClasses';
 import { present } from '../../shared/must.ts';
+import Clearable from './Clearable';
 
 interface Props {
   /** The game's id, which every call names. */
@@ -107,13 +108,15 @@ function SectionFields({
           {section.heading.length}/{HEADING_MAX}
         </span>
       </span>
-      <input
-        id={headingId}
-        className={`${fieldClass} h-11 ${sectionFieldClass}`}
-        maxLength={HEADING_MAX}
-        value={section.heading}
-        onChange={(e) => onEdit({ heading: e.target.value })}
-      />
+      <Clearable value={section.heading} onClear={() => onEdit({ heading: '' })}>
+        <input
+          id={headingId}
+          className={`${fieldClass} h-11 ${sectionFieldClass}`}
+          maxLength={HEADING_MAX}
+          value={section.heading}
+          onChange={(e) => onEdit({ heading: e.target.value })}
+        />
+      </Clearable>
       <span className={labelRowClass}>
         <label className={fieldLabelClass} htmlFor={bodyId}>
           Text

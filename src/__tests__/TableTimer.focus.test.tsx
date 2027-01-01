@@ -67,9 +67,9 @@ describe("Time's up", () => {
 
   it('holds the page’s scroll still while it shows', () => {
     const dialog = run();
-    expect(document.body.style.position).toBe('fixed');
+    expect(document.documentElement.style.overflow).toBe('hidden');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Reset' }));
-    expect(document.body.style.position).toBe('');
+    expect(document.documentElement.style.overflow).toBe('');
   });
 
   it('gives the focus back without scrolling the page', () => {

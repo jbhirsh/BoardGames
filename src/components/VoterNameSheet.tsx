@@ -2,6 +2,7 @@ import { useId, useState, type SubmitEvent } from 'react';
 import { NAME_RE } from '../utils/displayName';
 import SheetFrame from './SheetFrame';
 import { sheetFieldClass, sheetMainClass, sheetQuietClass } from './formClasses';
+import Clearable from './Clearable';
 
 /**
  * "Who's voting?": asks a first name at the first tick (prefilled if remembered). Not now drops the
@@ -39,19 +40,27 @@ export default function VoterNameSheet({
           <label className="sr-only" htmlFor={id}>
             Your first name
           </label>
-          <input
-            id={id}
-            className={sheetFieldClass}
-            placeholder="First name"
+          <Clearable
             value={name}
-            maxLength={30}
-            autoComplete="given-name"
-            aria-invalid={error ? true : undefined}
-            onChange={(e) => {
-              setName(e.target.value);
+            onClear={() => {
+              setName('');
               setError(null);
             }}
-          />
+          >
+            <input
+              id={id}
+              className={sheetFieldClass}
+              placeholder="First name"
+              value={name}
+              maxLength={30}
+              autoComplete="given-name"
+              aria-invalid={error ? true : undefined}
+              onChange={(e) => {
+                setName(e.target.value);
+                setError(null);
+              }}
+            />
+          </Clearable>
           {error && (
             <p role="alert" className="text-[12px] text-error-fg">
               {error}

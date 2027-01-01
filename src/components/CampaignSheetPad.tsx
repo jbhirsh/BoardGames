@@ -26,6 +26,7 @@ import { useScoringLines } from '../hooks/useScoringLines';
 import SheetFrame from './SheetFrame';
 import { nameInputClass, noteClass, panelClass, quietButtonClass, wideNextClass } from './scorePadClasses';
 import { must } from '../../shared/must.ts';
+import Clearable from './Clearable';
 
 type Sheet =
   | { kind: 'party' }
@@ -170,15 +171,20 @@ export default function CampaignSheetPad({ game }: { game: CampaignGameId }) {
       {sheet?.kind === 'party' && (
         <SheetFrame title="Party" onClose={close} footer={<DoneButton onClick={close} />}>
           <div className="flex flex-col gap-4">
-            <label className="flex flex-col gap-1">
-              <span className={noteClass}>Party name</span>
-              <input
-                className={`${nameInputClass} w-full flex-none`}
-                value={campaign.name}
-                maxLength={40}
-                onChange={(e) => update((c) => ({ ...c, name: e.target.value }))}
-              />
-            </label>
+            <div className="flex flex-col gap-1">
+              <span className={noteClass} aria-hidden="true">
+                Party name
+              </span>
+              <Clearable value={campaign.name} onClear={() => update((c) => ({ ...c, name: '' }))}>
+                <input
+                  aria-label="Party name"
+                  className={`${nameInputClass} w-full flex-none`}
+                  value={campaign.name}
+                  maxLength={40}
+                  onChange={(e) => update((c) => ({ ...c, name: e.target.value }))}
+                />
+              </Clearable>
+            </div>
             <div className="grid grid-cols-2 gap-3" role="group" aria-label="Difficulty">
               {DIFFICULTIES.map((d, i) => (
                 <Chip

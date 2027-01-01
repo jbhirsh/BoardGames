@@ -13,6 +13,7 @@ import type { Game } from '../data/types';
 import { useSheetDismiss } from '../hooks/useSheetDismiss';
 import { releaseScrollLock } from '../hooks/useScrollLock';
 import { useBackCloses } from '../hooks/useBackCloses';
+import { reopening } from '../client/popupReopen';
 import Backdrop from './Backdrop';
 import { dropShut, growPopup, isGrowing, isShutting, liftRow } from './growPopup';
 import { rowSpot, turnTo } from './openPopup';
@@ -141,8 +142,9 @@ export default function CardPopup({
   const [openedAs] = useState(name);
   const [turned, setTurned] = useState(false);
   if (!turned && name !== openedAs) setTurned(true);
-  // Read before the pop-up is in the page, which locks it.
-  const [spot, setSpot] = useState(() => rowSpot(anchor));
+  // Read before the pop-up is in the page, which locks it. One reopened by Back comes before
+  // the page's scroll does. So it opens as with no row.
+  const [spot, setSpot] = useState(() => (reopening() ? null : rowSpot(anchor)));
   useLayoutEffect(() => {
     const resize = () => setSpot(rowSpot(anchor));
     window.addEventListener('resize', resize);
@@ -249,12 +251,13 @@ export default function CardPopup({
               ref={scrollRef}
               data-sheet-scroll
               data-swipe-box
-              className="flex min-h-0 flex-1 scrollbar-none flex-col overflow-y-auto overscroll-contain [&::-webkit-scrollbar]:hidden"
+              className="flex min-h-0 flex-1 scrollbar-none flex-col overflow-y-auto overscroll-none [&::-webkit-scrollbar]:hidden"
             >
               <TintedHeader
                 grab
                 edge={imgEdge}
-                className={`relative flex shrink-0 flex-col gap-3 p-5 pt-6 sm:gap-4 ${tiles ? 'pb-2' : ''}`}
+                // The band carries on above the header, where iOS's bounce at the top would show the sheet under it.
+                className={`relative flex shrink-0 flex-col gap-3 p-5 pt-6 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-60 before:bg-(--band) before:content-[''] sm:gap-4 ${tiles ? 'pb-2' : ''}`}
               >
                 <div
                   className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-black/25 sm:hidden"

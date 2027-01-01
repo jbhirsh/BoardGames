@@ -7,7 +7,7 @@ import { planMarks } from '../utils/pdfMarks';
 import { drawOrder, OFF_SCREEN, type RenderQueue } from '../pdfjs/renderQueue';
 import { type PageTextData } from '../pdfjs/documents';
 import { must, present } from '../../shared/must.ts';
-import { centreMark, offTarget, revealPassage, scrollToPage, scrollerOf, showPage, toTop } from './pdfScroll';
+import { offTarget, revealPassage, scrollToPage } from './pdfScroll';
 
 // Pages this near are drawn; others free canvases, fitting 50 pages in phone
 // memory.
@@ -129,7 +129,7 @@ export function PdfPage({
         setNear(must(entries[entries.length - 1]).isIntersecting);
         placed();
       },
-      { root: scrollerOf(box), rootMargin: NEAR },
+      { rootMargin: NEAR },
     );
     io.observe(box);
     return () => io.disconnect();
@@ -147,10 +147,7 @@ export function PdfPage({
   // on-screen ones.
   const order = useEffectEvent(() => {
     const box = boxRef.current;
-    if (!box) return OFF_SCREEN;
-    const { top, bottom } = box.getBoundingClientRect();
-    const view = scrollerOf(box).getBoundingClientRect();
-    return drawOrder({ top: top - view.top, bottom: bottom - view.top }, view.height, asked);
+    return box ? drawOrder(box.getBoundingClientRect(), window.innerHeight, asked) : OFF_SCREEN;
   });
   useEffect(() => {
     const canvas = present(canvasRef.current);
@@ -256,7 +253,7 @@ export function PdfPage({
   // Marks page matches (current stronger) and the cited passage.
   useEffect(() => {
     if (!layer) {
-      if (current) showPage(present(boxRef.current));
+      if (current) (present(boxRef.current) as Partial<Element>).scrollIntoView?.({ block: 'start' });
       return;
     }
     const { divs, data } = layer;
@@ -281,7 +278,7 @@ export function PdfPage({
       parts.push(str.slice(at));
       must(divs[item]).replaceChildren(...parts);
     }
-    if (currentMark) centreMark(present(boxRef.current), currentMark);
+    (currentMark as Partial<Element> | undefined)?.scrollIntoView?.({ block: 'center' });
     if (revealRef.current?.()) revealRef.current = null;
   }, [layer, matches, current, quoted, revealRef]);
 
@@ -304,7 +301,7 @@ export function PdfPage({
     void (async () => {
       const ranItsCourse = await scroll.ended;
       if (gone()) return;
-      if (ranItsCourse && Math.abs(offTarget(box)) > 1) toTop(box);
+      if (ranItsCourse && Math.abs(offTarget(box)) > 1) box.scrollIntoView({ block: 'start', behavior: 'instant' });
       if (!ranItsCourse) landed(true);
       const drew = await painted.current.promise;
       if (gone()) return;
@@ -327,7 +324,7 @@ export function PdfPage({
   return (
     <div
       ref={boxRef}
-      className="pdf-page relative w-full overflow-hidden bg-paper outline-3 outline-offset-2 outline-transparent [--scale-round-x:1px] [--scale-round-y:1px] [transition:outline-color_0.8s_ease] focus-visible:outline-cite-ring focus-visible:[transition:none] [&_canvas]:block [&_canvas]:size-full [&.pdf-page--cited]:outline-cite-ring [&.pdf-page--cited]:[transition:none]"
+      className="pdf-page relative w-full scroll-mt-32.5 overflow-hidden bg-paper outline-3 outline-offset-2 outline-transparent [--scale-round-x:1px] [--scale-round-y:1px] [transition:outline-color_0.8s_ease] focus-visible:outline-cite-ring focus-visible:[transition:none] [&_canvas]:block [&_canvas]:size-full [&.pdf-page--cited]:outline-cite-ring [&.pdf-page--cited]:[transition:none] [body:has([data-dock])_&]:scroll-mb-(--dock-peek)"
       data-page={n}
       data-quoted={parts}
       role="group"

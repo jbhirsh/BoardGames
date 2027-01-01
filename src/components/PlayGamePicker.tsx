@@ -4,6 +4,7 @@ import { sheetFieldClass } from './formClasses';
 import { rowsBoxClass } from './playLogClasses';
 import { ArrowRightSmallIcon } from './PlayLogIcons';
 import type { PlayGame } from '../utils/playGames';
+import Clearable from './Clearable';
 
 interface Props {
   games: readonly PlayGame[];
@@ -25,16 +26,18 @@ export default function PlayGamePicker({ games, onPick, onClose }: Props) {
       <label className="sr-only" htmlFor={`${uid}-q`}>
         Search games
       </label>
-      <input
-        id={`${uid}-q`}
-        className={`${sheetFieldClass} mt-2 w-full flex-none rounded-xl`}
-        type="search"
-        placeholder="Search games"
-        value={query}
-        maxLength={80}
-        enterKeyHint="search"
-        onChange={(e) => setQuery(e.target.value)}
-      />
+      <Clearable className="mt-2 flex-none" value={query} onClear={() => setQuery('')}>
+        <input
+          id={`${uid}-q`}
+          className={`${sheetFieldClass} w-full rounded-xl`}
+          type="search"
+          placeholder="Search games"
+          value={query}
+          maxLength={80}
+          enterKeyHint="search"
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </Clearable>
       {shown.length === 0 ? (
         <p className="py-4 text-center text-[14px] text-text2">No game on the shelf by that name</p>
       ) : (

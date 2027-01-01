@@ -18,7 +18,13 @@ function stubAudio(state: AudioContextState = 'running') {
   const oscillators: Oscillator[] = [];
   const noises: { start: ReturnType<typeof vi.fn> }[] = [];
   const resume = vi.fn(async () => {});
+  const close = vi.fn(async () => {});
+  const made: unknown[] = [];
   class FakeContext {
+    constructor() {
+      made.push(this);
+    }
+    close = close;
     state = state;
     currentTime = 0;
     destination = {};
@@ -55,10 +61,17 @@ function stubAudio(state: AudioContextState = 'running') {
     }
   }
   vi.stubGlobal('AudioContext', FakeContext);
-  return { oscillators, resume, noises };
+  return { oscillators, resume, noises, close, made };
+}
+
+/** The page is put away, or brought back. */
+function show(state: 'hidden' | 'visible') {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+  document.dispatchEvent(new Event('visibilitychange'));
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.resetModules();
 });
@@ -150,6 +163,42 @@ describe('tableSound', () => {
     sound.unlockSound();
     document.dispatchEvent(new Event('visibilitychange'));
     expect(taken).toHaveBeenCalledTimes(2);
+  });
+
+  // An iPhone's home-screen app leaves the engine silent, and plays its backlog as the app closes.
+  it('wakes nothing as the page is put away, and makes a new engine at the next tap', async () => {
+    const { resume, close, made } = stubAudio('interrupted');
+    const sound = await import('../client/tableSound');
+    sound.unlockSound();
+    resume.mockClear();
+    show('hidden');
+    expect(resume).not.toHaveBeenCalled();
+    show('visible');
+    expect(resume).toHaveBeenCalledTimes(1);
+    expect(made).toHaveLength(1);
+    sound.unlockSound();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(made).toHaveLength(2);
+    sound.unlockSound();
+    expect(made).toHaveLength(2);
+  });
+
+  it('drops the fanfare a tap asks for when the engine takes too long to start', async () => {
+    vi.useFakeTimers();
+    const { oscillators, resume } = stubAudio('suspended');
+    resume.mockImplementation(function (this: { state: AudioContextState }) {
+      return new Promise<void>((done) => {
+        setTimeout(() => {
+          this.state = 'running';
+          done();
+        }, 1500);
+      });
+    });
+    const sound = await import('../client/tableSound');
+    sound.tapFanfare();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(oscillators).toHaveLength(0);
+    vi.useRealTimers();
   });
 
   it('plays the fanfare a tap asks for once a suspended context has resumed', async () => {

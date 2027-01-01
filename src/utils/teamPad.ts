@@ -19,6 +19,8 @@ export interface TeamSave {
   log: number[][];
   /** The turn being entered now. */
   draft: number[];
+  /** A game in rounds (`phases`): how many turns had been logged as each finished round ended. */
+  ends?: number[];
 }
 
 /** The kinds a game's pad counts: Poetry's two-player way has its own. */
@@ -61,28 +63,34 @@ export interface TeamStanding {
 
 /**
  * Where the game stands after `log`, with `draft` not yet in it.
- * Teams play set turns, or to a `target`.
- * To a target, the turn that reaches it ends the game, and a tie goes on a turn each.
+ * Teams play set turns, to a `target`, or rounds of which `ended` are done.
+ * A tie goes on.
  */
 export function teamStanding(
   rules: TeamGameRules,
   two: boolean,
   turns: number,
   log: readonly number[][],
+  ended = 0,
 ): TeamStanding {
   const target = two ? undefined : rules.target;
   const { scores, level } = tally(rules, two, log, target);
   const total = two ? scores[0] + scores[1] : Math.max(...scores);
-  const over = isOver(two, turns, log.length, { scores, total, target, level });
+  const phases = rules.phases?.length;
+  const over =
+    phases === undefined
+      ? isOver(two, turns, log.length, { scores, total, target, level })
+      : ended >= phases && scores[0] !== scores[1];
   const winner = over && !two ? (scores[0] > scores[1] ? 0 : 1) : -1;
-  const round = Math.floor(log.length / 2) + 1;
+  const round = phases === undefined ? Math.floor(log.length / 2) + 1 : ended + 1;
+  const set = phases ?? turns;
   return {
     scores,
     total,
     turn: (log.length % 2) as 0 | 1,
     round,
-    rounds: target === undefined ? Math.max(turns, round) : null,
-    tieBreak: target === undefined ? round > turns : level !== null,
+    rounds: target === undefined ? Math.max(set, round) : null,
+    tieBreak: target === undefined ? round > set : level !== null,
     over,
     winner,
   };
@@ -144,7 +152,7 @@ export const padSaveName = (slug: string): string | undefined => (WAS_IN_CODE.ha
 
 /** The turn a saved game is on; null once it is over. */
 export function savedTurn(rules: TeamGameRules, save: TeamSave): PadTurn | null {
-  const { over, turn } = teamStanding(rules, save.two, save.turns, save.log);
+  const { over, turn } = teamStanding(rules, save.two, save.turns, save.log, save.ends?.length);
   return over ? null : { team: turn + 1, names: sideNames(save) };
 }
 
@@ -183,5 +191,18 @@ export function readTeamSave(rules: TeamGameRules, v: unknown): TeamSave | null 
   const isTurn = (t: unknown): t is number[] => Array.isArray(t) && t.length === width && t.every(isCount);
   if (!Array.isArray(log) || !log.every(isTurn) || !isTurn(draft)) return null;
   const before = log;
-  return { names: [first, second], two, turns, log: before, draft };
+  const ends = rules.phases && readEnds((v as Record<string, unknown>).ends, before.length);
+  return { names: [first, second], two, turns, log: before, draft, ...(ends && { ends }) };
+}
+
+/** The saved ends of rounds: turn counts, each past the one before and none past the log. Else none. */
+function readEnds(v: unknown, played: number): number[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const ends = v as unknown[];
+  let last = 0;
+  for (const n of ends) {
+    if (typeof n !== 'number' || !Number.isInteger(n) || n <= last || n > played) return undefined;
+    last = n;
+  }
+  return ends as number[];
 }

@@ -18,6 +18,7 @@ import {
   signInPrimaryClass,
   signInStatusClass,
 } from './signInClasses';
+import Clearable from './Clearable';
 
 // A decision is the page's one action, as wide as the panel and a thumb's
 // height. Deny is as wide and as plain, in Notice's danger tones (4.5:1 or
@@ -308,16 +309,18 @@ function RenameForm({ uid, game, onLookUp }: { uid: string; game: string; onLook
         Wrong game? Correct the name and look it up again.
       </label>
       <div className="flex gap-2">
-        <input
-          id={`${uid}-game`}
-          className={`h-11 min-w-0 flex-1 ${signInInputClass}`}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-          minLength={GAME_MIN}
-          maxLength={GAME_MAX}
-          autoComplete="off"
-        />
+        <Clearable className="flex-1" value={name} onClear={() => setName('')}>
+          <input
+            id={`${uid}-game`}
+            className={`h-11 min-w-0 flex-1 ${signInInputClass}`}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            minLength={GAME_MIN}
+            maxLength={GAME_MAX}
+            autoComplete="off"
+          />
+        </Clearable>
         <button type="submit" className={`h-11 flex-none ${signInButtonClass} ${signInGhostClass}`}>
           Look up
         </button>

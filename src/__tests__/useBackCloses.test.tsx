@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import CardPopup from '../components/CardPopup';
 import SheetFrame from '../components/SheetFrame';
+import { reopening, reopenOnBack } from '../client/popupReopen';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 
 // Back closes a pop-up (useBackCloses), not the page.
@@ -64,6 +65,25 @@ describe('a pop-up and Back', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(popup()).not.toBeInTheDocument());
+    await waitFor(() => expect(popups()).toBeUndefined());
+  });
+
+  it('stays on the entry a History link marked, for the pop-up to open again, and takes the mark off', async () => {
+    window.history.replaceState({ idx: 0 }, '');
+    const first = render(<Page />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    reopenOnBack({ anchor: 'game-root', name: 'Root' });
+    // The link's page: a new entry, with the list gone.
+    window.history.pushState({ idx: 1 }, '');
+    first.unmount();
+    window.history.back();
+    await waitFor(() => expect(reopening()).toEqual({ anchor: 'game-root', name: 'Root' }));
+    // The marked entry is not stepped past, as a plain leftover one is.
+    expect(popups()).toEqual(expect.any(Number));
+    render(<Page />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(reopening()).toBeUndefined();
+    fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(popups()).toBeUndefined());
   });
 

@@ -124,7 +124,7 @@ export default function TeamPad({
 
   const two = (save ?? draftSetup).two;
   const view = save ?? draftSetup;
-  const standing = teamStanding(rules, two, view.turns, view.log);
+  const standing = teamStanding(rules, two, view.turns, view.log, view.ends?.length);
   const celebrate = useJustWon(standing.over);
   const base = two ? 'Player' : 'Team';
   const shown = sideNames(view);
@@ -156,23 +156,28 @@ export default function TeamPad({
   const bump = (i: number, by: 1 | -1) =>
     setSave({ ...save, draft: save.draft.map((n, j) => (j === i ? Math.min(MAX_COUNT, Math.max(0, n + by)) : n)) });
 
-  const endTurn = () => {
+  /** `roundDone`: the deck ran out on this turn, which ends the round of a game played in them. */
+  const endTurn = (roundDone = false) => {
     if (!preview) unlockSound();
     timer.reset();
-    setSave({ ...save, log: [...save.log, save.draft], draft: emptyTurn(rules, save.two) });
+    const log = [...save.log, save.draft];
+    const ends = roundDone ? [...(save.ends ?? []), log.length] : save.ends;
+    setSave({ ...save, log, ends, draft: emptyTurn(rules, save.two) });
   };
 
   /** Takes the last turn back: its counts return to the steppers to change and end again. */
   const undoTurn = () => {
     timer.reset();
-    setSave({ ...save, log: save.log.slice(0, -1), draft: must(save.log[save.log.length - 1]) });
+    const log = save.log.slice(0, -1);
+    const ends = save.ends?.filter((n) => n <= log.length);
+    setSave({ ...save, log, ends, draft: must(save.log[save.log.length - 1]) });
   };
 
   const newGame = () => {
     const start = () => {
       newPlay();
       timer.reset();
-      keepSetup({ ...save, log: [], draft: emptyTurn(rules, save.two) });
+      keepSetup({ ...save, log: [], ends: undefined, draft: emptyTurn(rules, save.two) });
       setSave(null);
     };
     if (save.log.length === 0) start();
@@ -220,7 +225,8 @@ export default function TeamPad({
           timer={<TurnTimer timer={timer} running={running} preview={preview} />}
           lastTurn={lastTurn}
           onBump={bump}
-          onEnd={endTurn}
+          onEnd={() => endTurn()}
+          onRoundDone={rules.phases && (() => endTurn(true))}
         />
       )}
 

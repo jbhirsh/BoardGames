@@ -61,6 +61,13 @@ export interface Band {
 
 /** The points the team going second starts with, a rule no stored teams card has a field for. */
 export const HEAD_STARTS: Readonly<Record<string, number>> = { wavelength: 1 };
+/**
+ * Games played in rounds through one deck, by slug, with each round's name. Teams take as many turns as a round needs,
+ * so they have no set turns each. No stored teams card has a field for it.
+ */
+export const PHASES: Readonly<Record<string, readonly string[]>> = {
+  monikers: ['Say anything', 'One word', 'Charades'],
+};
 
 /** A team game's pad: what a turn scores, how long it is, and what the page says. */
 export interface TeamGameRules {
@@ -79,6 +86,8 @@ export interface TeamGameRules {
   target?: number;
   /** What the team that goes second starts with (Wavelength's 1). */
   secondStart?: number;
+  /** The rounds of a game played in them (PHASES), in place of a set number of turns. */
+  phases?: readonly string[];
   /** Only Poetry: its two teams' own names (Team Glad and Team Mad); the others' are Team 1 and Team 2. */
   teamNames?: readonly [string, string];
   /** Only Poetry: its two-player way to play (p. 2), one team on one slate. */

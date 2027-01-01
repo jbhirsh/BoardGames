@@ -30,19 +30,16 @@ describe('PdfReader', () => {
     beforeEach(() => {
       scrolled.length = 0;
       top = vi.fn<(page?: string) => number>(() => 0);
-      // A jump scrolls the pages' box, having put focus on the page it goes to.
-      Element.prototype.scrollBy = function (this: Element, options?: unknown) {
+      Element.prototype.scrollIntoView = function (this: Element, options?: unknown) {
         const above = document.querySelector<HTMLElement>('[data-page="2"]')?.style.aspectRatio;
-        const { behavior } = options as ScrollToOptions;
-        const page = (document.activeElement as HTMLElement).dataset.page;
-        scrolled.push({ page, options: { block: 'start', behavior }, above });
+        scrolled.push({ page: (this as HTMLElement).dataset.page, options, above });
       };
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
         return { top: top((this as HTMLElement).dataset.page), bottom: 0, height: 0 } as DOMRect;
       });
     });
     afterEach(() => {
-      delete (Element.prototype as Partial<Element>).scrollBy;
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
       vi.restoreAllMocks();
       // Changing the DOM with something focused starts jsdom's frame timer (setTimeout). One left on a
       // fake clock stops every later frame. So unmount, then run it, while the clock is still there.
@@ -63,8 +60,6 @@ describe('PdfReader', () => {
       await act(async () => {});
       return view;
     }
-    const pagesBox = () => document.querySelector('[data-page]')!.parentElement!;
-    const endScroll = () => pagesBox().dispatchEvent(new Event('scrollend'));
     const jumpTo = (
       view: { rerender: (ui: React.ReactElement) => void },
       jump: { page: number; key: string; quote?: string },
@@ -275,7 +270,7 @@ describe('PdfReader', () => {
       expect(scrolled).toHaveLength(1);
       expect(ringed()).toEqual([]);
       await act(() => {
-        endScroll();
+        window.dispatchEvent(new Event('scrollend'));
 
         return Promise.resolve();
       });
@@ -316,7 +311,7 @@ describe('PdfReader', () => {
         return Promise.resolve();
       });
       await act(() => {
-        endScroll();
+        window.dispatchEvent(new Event('scrollend'));
 
         return Promise.resolve();
       });
@@ -324,20 +319,22 @@ describe('PdfReader', () => {
       expect(ringed()).toEqual(['2']);
     });
 
-    it('counts a page that sits at the top of its box, give or take a pixel, as there already', async () => {
-      top = (p) => (p === '2' ? 1 : 0);
+    it('counts a page that sits at its scroll margin, give or take a pixel, as there already', async () => {
+      vi.spyOn(window, 'getComputedStyle').mockReturnValue({ scrollMarginTop: '130px' } as CSSStyleDeclaration);
+      top = (p) => (p === '2' ? 131 : 0);
       await openAt([['One'], ['Two']], { page: 2, key: key() });
       // No wait for a scroll that has nowhere to go, and nothing to put right.
       expect(scrolled).toHaveLength(1);
       expect(ringed()).toEqual(['2']);
     });
 
-    it('waits for a page two pixels off the top of its box', async () => {
-      top = (p) => (p === '2' ? 2 : 0);
+    it('waits for a page two pixels off its scroll margin', async () => {
+      vi.spyOn(window, 'getComputedStyle').mockReturnValue({ scrollMarginTop: '130px' } as CSSStyleDeclaration);
+      top = (p) => (p === '2' ? 132 : 0);
       await openAt([['One'], ['Two']], { page: 2, key: key() });
       expect(ringed()).toEqual([]);
       await act(() => {
-        endScroll();
+        window.dispatchEvent(new Event('scrollend'));
 
         return Promise.resolve();
       });
@@ -575,17 +572,18 @@ describe('PdfReader', () => {
       expect(pdf.opened).toEqual(['/rules/x.pdf', '/rules/y.pdf']);
     });
 
-    it('listens to the box’s scroll without blocking it', async () => {
-      const added = vi.spyOn(HTMLDivElement.prototype, 'addEventListener');
+    it('listens to the scroll without blocking it', async () => {
+      const added = vi.spyOn(window, 'addEventListener');
       await open([['One']]);
-      // React's own listeners on the root aside.
-      const scrolls = added.mock.calls.filter(([type, , options]) => type === 'scroll' && typeof options === 'object');
-      expect(scrolls.map((call) => call[2])).toEqual([{ passive: true }]);
+      const scrolls = added.mock.calls.filter(([type]) => type === 'scroll');
+      expect(scrolls).toHaveLength(2);
+      for (const call of scrolls) expect(call[2]).toEqual({ passive: true });
     });
+
     it('marks hits, the current one and the cited passage each in its own colour, and scrolls to the current', async () => {
-      const scrolls: ScrollToOptions[] = [];
-      Element.prototype.scrollBy = function (options?: unknown) {
-        scrolls.push(options as ScrollToOptions);
+      const centred: string[] = [];
+      Element.prototype.scrollIntoView = function (this: Element, options?: unknown) {
+        if ((options as { block?: string } | undefined)?.block === 'center') centred.push(this.textContent ?? '');
       };
       try {
         await open([['An outbreak, then an outbreak']]);
@@ -594,10 +592,9 @@ describe('PdfReader', () => {
         expect(hits[0].className).toContain('bg-search-current');
         expect(hits[1].className).toContain('bg-search-hit');
         expect(hits[1].className).not.toContain('undefined');
-        // Once, to centre the current match in the box.
-        expect(scrolls).toEqual([{ top: 0, behavior: 'instant' }]);
+        expect(centred).toEqual(['outbreak']);
       } finally {
-        delete (Element.prototype as Partial<Element>).scrollBy;
+        delete (Element.prototype as Partial<Element>).scrollIntoView;
       }
     });
 
@@ -635,10 +632,9 @@ describe('PdfReader', () => {
       vi.stubGlobal('requestAnimationFrame', () => ++frames);
       const view = await openAt([['One'], ['Two']], { page: 2, key: key() });
       const before = frames;
-      const box = pagesBox();
       view.unmount();
       await act(() => {
-        box.dispatchEvent(new Event('scrollend'));
+        window.dispatchEvent(new Event('scrollend'));
 
         return Promise.resolve();
       });
@@ -806,8 +802,6 @@ describe('PdfReader', () => {
     it('listens for someone taking the scroll over while it waits, and lets go once it ends', async () => {
       top = (p) => (p === '2' ? 400 : 0);
       const added = vi.spyOn(window, 'addEventListener');
-      const onBox = vi.spyOn(HTMLDivElement.prototype, 'addEventListener');
-      const offBox = vi.spyOn(HTMLDivElement.prototype, 'removeEventListener');
       const removed = vi.spyOn(window, 'removeEventListener');
       const cleared = vi.spyOn(globalThis, 'clearTimeout');
       await openAt([['One'], ['Two']], { page: 2, key: key() });
@@ -818,13 +812,11 @@ describe('PdfReader', () => {
       }
       cleared.mockClear();
       await act(() => {
-        endScroll();
+        window.dispatchEvent(new Event('scrollend'));
 
         return Promise.resolve();
       });
-      const ended = onBox.mock.calls.find(([t, , options]) => t === 'scrollend' && options === undefined)!;
-      expect(offBox.mock.calls).toContainEqual(['scrollend', ended[1]]);
-      for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+      for (const type of ['scrollend', 'wheel', 'touchstart', 'pointerdown', 'keydown']) {
         const was = added.mock.calls.find(([t]) => t === type)!;
         expect(removed.mock.calls).toContainEqual([type, was[1]]);
       }
@@ -834,13 +826,10 @@ describe('PdfReader', () => {
     it('stops listening when the reader closes while it waits for the scroll', async () => {
       top = (p) => (p === '2' ? 400 : 0);
       const removed = vi.spyOn(window, 'removeEventListener');
-      const offBox = vi.spyOn(HTMLDivElement.prototype, 'removeEventListener');
       const view = await openAt([['One'], ['Two']], { page: 2, key: key() });
       removed.mockClear();
-      offBox.mockClear();
       view.unmount();
-      expect(offBox.mock.calls.some(([t]) => t === 'scrollend')).toBe(true);
-      for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+      for (const type of ['scrollend', 'wheel', 'touchstart', 'pointerdown', 'keydown']) {
         expect(removed.mock.calls.some(([t]) => t === type)).toBe(true);
       }
     });

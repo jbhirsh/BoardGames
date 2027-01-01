@@ -14,7 +14,7 @@ import Switch from './Switch';
 import { PauseIcon, PlayIcon, ResetIcon } from './TimerIcons';
 import WinBanner from './WinBanner';
 import { TEAM_TEXT } from './timerClasses';
-import { panelClass, wideNextClass, winGrowClass } from './scorePadClasses';
+import { panelClass, quietButtonClass, wideNextClass, winGrowClass } from './scorePadClasses';
 import { must } from '../../shared/must.ts';
 
 /** Seconds left at which the timer pill turns amber and blinks. */
@@ -76,7 +76,8 @@ export function TeamSetup({
           )
         }
         between={
-          rules.target === undefined && (
+          rules.target === undefined &&
+          !rules.phases && (
             <div className="flex min-h-8 items-center justify-between gap-3">
               <span className="pb-px text-[16px] text-text">{twoWay ? twoWay.turnsLabel : rules.turnsLabel}</span>
               <Stepper
@@ -142,8 +143,9 @@ export function TurnTimer({
   );
 }
 
-function roundLine(standing: Standing, target: number | undefined): string {
+function roundLine(standing: Standing, { target, phases }: TeamGameRules): string {
   if (standing.tieBreak) return 'Tie-break round';
+  if (phases) return `Round ${standing.round} of ${phases.length} · ${phases[standing.round - 1]}`;
   if (standing.rounds === null) return `Round ${standing.round} · to ${target}`;
   return `Round ${standing.round} of ${standing.rounds}`;
 }
@@ -159,6 +161,7 @@ export function TurnPanel({
   lastTurn,
   onBump,
   onEnd,
+  onRoundDone,
 }: {
   rules: TeamGameRules;
   save: TeamSave;
@@ -170,6 +173,8 @@ export function TurnPanel({
   lastTurn: boolean;
   onBump: (i: number, by: 1 | -1) => void;
   onEnd: () => void;
+  /** A game in rounds: ends this turn and the round with it. */
+  onRoundDone?: () => void;
 }) {
   const side = standing.turn;
   return (
@@ -181,7 +186,7 @@ export function TurnPanel({
               {shown[side]}
             </span>
           </h2>
-          <p className="text-[12px] text-text3">{roundLine(standing, rules.target)}</p>
+          <p className="text-[12px] text-text3">{roundLine(standing, rules)}</p>
         </div>
         {timer}
       </div>
@@ -222,6 +227,11 @@ export function TurnPanel({
       <button type="button" className={wideNextClass} onClick={onEnd}>
         {lastTurn ? 'End the game' : `End turn · ${shown[1 - side]} is next`}
       </button>
+      {onRoundDone && (
+        <button type="button" className={quietButtonClass} onClick={onRoundDone}>
+          Deck’s done · end the round
+        </button>
+      )}
     </section>
   );
 }

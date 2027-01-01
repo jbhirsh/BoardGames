@@ -954,7 +954,7 @@
   --vote-rgb: 211, 57, 69;
   --art-dim: none;
   /* What the dock shows when down: handle, tabs, then room above the home bar. */
-  --dock-peek: calc(68px + max(24px, env(safe-area-inset-bottom, 0px)));
+  --dock-peek: calc(68px + max(0px, env(safe-area-inset-bottom, 0px) - 8px));
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.04), 0 2px 8px rgba(0, 0, 0, 0.04);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.04);
   --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.1), 0 2px 8px rgba(0, 0, 0, 0.05);

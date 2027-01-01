@@ -3,6 +3,7 @@ import type { ReactNode, RefObject, SubmitEvent } from 'react';
 import { tapTargetClass, toolButtonClass } from './sharedClasses';
 import { SearchIcon } from './Icons';
 import { CloseIcon } from './RulebookIcons';
+import Clearable from './Clearable';
 
 const barClass = 'pdf-search sticky top-[env(safe-area-inset-top,0px)] z-2 border-b border-border bg-surface';
 
@@ -25,6 +26,7 @@ export function BarRow({ middle, actions }: { middle: ReactNode; actions?: React
 
 export function SearchBar({
   middle,
+  hidden,
   open,
   onOpen,
   query,
@@ -38,6 +40,7 @@ export function SearchBar({
 }: {
   /** What sits in the middle of the bar, staying there while searching. */
   middle?: ReactNode;
+  hidden: boolean;
   open: boolean;
   onOpen: () => void;
   query: string;
@@ -52,23 +55,33 @@ export function SearchBar({
   actions?: ReactNode;
 }) {
   return (
-    // A slim bar over the pages' box, or the rulebook's while there is none. Results show in a bottom bar.
-    <div className={barClass}>
+    // A slim top bar hiding on scroll down, back on up, kept during search; inert when hidden.
+    // Results show in a bottom bar.
+    <div
+      className={`${barClass} [transition:transform_0.2s] motion-reduce:transition-none ${hidden ? '-translate-y-full' : ''}`}
+      inert={hidden}
+    >
       {open ? (
         <form role="search" className="relative flex h-11 items-center gap-3 px-1.5" onSubmit={onSubmit}>
           {/* Short of the middle, which stays the button's. */}
-          <label className={`flex h-11 min-w-0 items-center ${middle ? 'mr-auto w-[calc(50%-112px)]' : 'flex-1'}`}>
-            <input
-              className="h-8 min-w-0 flex-1 rounded-control border border-field bg-bg px-3 text-[16px] text-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
-              type="search"
-              aria-label="Search the rulebook"
-              placeholder="Search the rulebook"
-              value={query}
-              onChange={(e) => onQuery(e.target.value)}
-              enterKeyHint="search"
-              ref={fieldRef}
-            />
-          </label>
+          <Clearable
+            value={query}
+            onClear={() => onQuery('')}
+            className={`h-11 ${middle ? 'mr-auto w-[calc(50%-112px)]' : 'flex-1'}`}
+          >
+            <label className="flex h-11 items-center">
+              <input
+                className="h-8 min-w-0 flex-1 rounded-control border border-field bg-bg px-3 text-[16px] text-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
+                type="search"
+                aria-label="Search the rulebook"
+                placeholder="Search the rulebook"
+                value={query}
+                onChange={(e) => onQuery(e.target.value)}
+                enterKeyHint="search"
+                ref={fieldRef}
+              />
+            </label>
+          </Clearable>
           {middle && <Middle>{middle}</Middle>}
           <button
             type="submit"

@@ -25,6 +25,7 @@ import { namesToRemember } from '../utils/playerNames';
 import Stepper from './Stepper';
 import { CheckIcon, PeopleIcon, PersonIcon } from './TimerIcons';
 import { menuRowClass } from './timerClasses';
+import Clearable from './Clearable';
 
 /** Who the rules say starts, when that still leaves a player to pick. */
 export interface FirstPlayerRule {
@@ -249,18 +250,24 @@ export default function FirstPlayerPicker({
                   Array.from({ length: teams }, (_, t) => (
                     <li key={`t${t}`} className="flex">
                       {/* A 32px pill in a 44px tap. */}
-                      <label className="flex w-full py-1.5">
-                        <input
-                          size={1}
-                          className={`h-8 w-full min-w-0 rounded-full px-3.5 text-center text-[16px] font-semibold shadow-(--shadow-sm) outline-none placeholder:text-current placeholder:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue focus-visible:outline-solid ${teamClass(t)} ${teamInkClass(t, 'text')}`}
-                          type="text"
-                          aria-label={`Team ${'ABCDEF'[t]} name`}
-                          placeholder={teamName([], t)}
-                          value={teamNames[t] ?? ''}
-                          maxLength={NAME_MAX}
-                          onChange={(e) => rename('teamNames', t, e.target.value)}
-                        />
-                      </label>
+                      <Clearable
+                        className="w-full"
+                        value={teamNames[t] ?? ''}
+                        onClear={() => rename('teamNames', t, '')}
+                      >
+                        <label className="flex py-1.5">
+                          <input
+                            size={1}
+                            className={`h-8 w-full min-w-0 rounded-full px-3.5 text-center text-[16px] font-semibold shadow-(--shadow-sm) outline-none placeholder:text-current placeholder:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue focus-visible:outline-solid ${teamClass(t)} ${teamInkClass(t, 'text')}`}
+                            type="text"
+                            aria-label={`Team ${'ABCDEF'[t]} name`}
+                            placeholder={teamName([], t)}
+                            value={teamNames[t] ?? ''}
+                            maxLength={NAME_MAX}
+                            onChange={(e) => rename('teamNames', t, e.target.value)}
+                          />
+                        </label>
+                      </Clearable>
                     </li>
                   ))}
               </ul>

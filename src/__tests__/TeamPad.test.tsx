@@ -778,3 +778,40 @@ describe('the score page picks only its own pad', () => {
     expect(screen.getByText('Start', { selector: 'button' })).toBeInTheDocument();
   });
 });
+
+describe('a game played in rounds (Monikers)', () => {
+  const rules = { ...TEAM_GAMES.taboo, unit: 'cards' as const, phases: ['Say anything', 'One word', 'Charades'] };
+  const kind = rules.kinds[0].label;
+  const renderRounds = () =>
+    render(
+      <MemoryRouter>
+        <TeamPad game="taboo" rules={rules} />
+      </MemoryRouter>,
+    );
+  const roundDone = () => press('Deck’s done · end the round');
+
+  it('asks for no turns each, and ends after its three rounds rather than after set turns', () => {
+    renderRounds();
+    expect(screen.queryByRole('button', { name: 'More turns' })).not.toBeInTheDocument();
+    press('Start');
+    expect(screen.getByText('Round 1 of 3 · Say anything')).toBeInTheDocument();
+    // Eight turns are more than three each, and the first round is still on.
+    for (let i = 0; i < 8; i++) endTurn();
+    expect(screen.getByText('Round 1 of 3 · Say anything')).toBeInTheDocument();
+    roundDone();
+    expect(screen.getByText('Round 2 of 3 · One word')).toBeInTheDocument();
+    roundDone();
+    expect(screen.getByText('Round 3 of 3 · Charades')).toBeInTheDocument();
+    more(kind, 2);
+    roundDone();
+    expect(screen.getByRole('region', { name: 'Result' })).toBeInTheDocument();
+    // Taking that turn back opens the third round again, and New game forgets the rounds.
+    press('Undo last turn');
+    expect(screen.getByText('Round 3 of 3 · Charades')).toBeInTheDocument();
+    expect(JSON.parse(stored()!)).toMatchObject({ ends: [9, 10] });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    press('New game');
+    press('Start');
+    expect(screen.getByText('Round 1 of 3 · Say anything')).toBeInTheDocument();
+  });
+});
