@@ -125,6 +125,7 @@ describe('the campaign in the Rule Helper', () => {
     expect(screen.queryByText('Game 1')).toBeNull();
   });
 
+  // slow-test: it follows one save through the whole page, from the stamp until the sheet closes.
   it('asks the owner how the game ended, stamps a first win and moves to the next in place', async () => {
     const router = await open('hogwarts-battle', true);
     openGameEnd();
