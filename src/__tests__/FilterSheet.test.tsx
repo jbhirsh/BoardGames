@@ -231,9 +231,9 @@ describe('the filter bar on a phone', () => {
   it('holds the page still while open and lets it go on close', () => {
     renderBar();
     fireEvent.click(filtersButton());
-    expect(document.body.style.position).toBe('fixed');
+    expect(document.documentElement.style.overflow).toBe('hidden');
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(document.body.style.position).toBe('');
+    expect(document.documentElement.style.overflow).toBe('');
   });
 
   it('clears the filters it counts, leaving the search, sort and keyword mode, and keeps focus inside', () => {

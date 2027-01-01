@@ -1,6 +1,7 @@
 /**
  * The sounds of the timer, Who goes first and Pick for us (#422, #855) in Web Audio, no downloads.
  * Phones need a tap, so `unlockSound()` or `tapFanfare()` runs in it. Otherwise sounds are skipped.
+ * An iPhone can leave a home-screen app's engine silent once put away. The next tap makes a new one.
  */
 
 import { present } from '../../shared/must';
@@ -8,6 +9,20 @@ import { present } from '../../shared/must';
 type AudioContextCtor = typeof AudioContext;
 
 let context: AudioContext | null = null;
+/** The page has been hidden since the engine was made, so the next tap replaces it. */
+let stale = false;
+let watching = false;
+
+/** A locked phone interrupts the engine, and a timer ending later has no tap to restart it with. */
+function watch(): void {
+  if (watching) return;
+  watching = true;
+  document.addEventListener('visibilitychange', () => {
+    // Nothing is resumed on the way out: what is waiting in a stopped engine would play then.
+    if (document.visibilityState === 'hidden') stale = true;
+    else if (context) void wake(context)?.catch(() => {});
+  });
+}
 
 function make(): AudioContext | null {
   if (context) return context;
@@ -20,9 +35,18 @@ function make(): AudioContext | null {
   } catch {
     context = null;
   }
-  // A locked phone interrupts the engine, and a timer ending later has no tap to restart it with.
-  if (context) document.addEventListener('visibilitychange', () => void wake(present(context))?.catch(() => {}));
+  if (context) watch();
   return context;
+}
+
+/** The engine for a tap, which alone can start a new one. Closing the old one drops what it never played. */
+function tapped(): AudioContext | null {
+  if (context && (stale || context.state === 'closed')) {
+    void context.close().catch(() => {});
+    context = null;
+  }
+  stale = false;
+  return make();
 }
 
 /** Resumes a stopped engine: 'suspended', or iOS's 'interrupted' after a lock. */
@@ -32,7 +56,7 @@ function wake(ctx: AudioContext): Promise<void> | null {
 
 /** Call from a tap: starts (or resumes) the audio engine. Returns whether sound can play. */
 export function unlockSound(): boolean {
-  const ctx = make();
+  const ctx = tapped();
   if (!ctx) return false;
   void wake(ctx)?.catch(() => {});
   return ctx.state !== 'closed';
@@ -57,15 +81,7 @@ function heard(ms: number): void {
  * only just started isn't running yet, so the fanfare waits for it.
  */
 export function tapFanfare(): void {
-  const ctx = make();
-  if (!ctx) return;
-  const woken = wake(ctx);
-  if (woken)
-    void woken.then(
-      () => playFanfare(),
-      () => {},
-    );
-  else playFanfare();
+  if (tapped()) soon(() => playFanfare());
 }
 
 /** One short tone at `hz` for `ms`, starting `at` ms from now. */

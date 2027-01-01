@@ -35,7 +35,14 @@ export default function TintedHeader({
   // Icon cut-outs show the button's fill: the band under the ink wash.
   const cut = ink === 'dark' ? `color-mix(in srgb, ${band} 40%, white)` : `color-mix(in srgb, ${band} 78%, black)`;
   const style = (
-    ink ? { ...(edge ? { backgroundImage: bandFade(band, fadeInto) } : {}), ...INK[ink], '--icon-cut': cut } : undefined
+    ink
+      ? {
+          ...(edge ? { backgroundImage: bandFade(band, fadeInto) } : {}),
+          ...INK[ink],
+          '--icon-cut': cut,
+          '--band': band,
+        }
+      : undefined
   ) as CSSProperties | undefined;
   return (
     <div

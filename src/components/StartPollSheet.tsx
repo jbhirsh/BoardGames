@@ -9,6 +9,7 @@ import SheetFrame from './SheetFrame';
 import Notice from './Notice';
 import TickBox from './TickBox';
 import { fieldLabelClass, sheetFieldClass, sheetMainClass, sheetQuietClass } from './formClasses';
+import Clearable from './Clearable';
 
 /** The most games a poll starts with (api/_lib/polls.ts's POLL_GAMES_MAX, written again here: `api` and `src` import nothing of each other). */
 const MAX = 40;
@@ -69,13 +70,15 @@ export default function StartPollSheet({
         <label className={fieldLabelClass} htmlFor="poll-title">
           Name
         </label>
-        <input
-          id="poll-title"
-          className={sheetFieldClass}
-          value={title}
-          maxLength={60}
-          onChange={(e) => setTitle(e.target.value)}
-        />
+        <Clearable>
+          <input
+            id="poll-title"
+            className={sheetFieldClass}
+            value={title}
+            maxLength={60}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </Clearable>
       </div>
       {tooMany && (
         <Notice tone="warning">

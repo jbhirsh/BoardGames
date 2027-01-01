@@ -2,6 +2,7 @@ import { useId, useState, type SubmitEvent } from 'react';
 import { NAME_RE } from '../utils/displayName';
 import SheetFrame from './SheetFrame';
 import { sheetFieldClass, sheetMainClass, sheetQuietClass } from './formClasses';
+import Clearable from './Clearable';
 
 /**
  * "Who's voting?": asks a first name at the first tick (prefilled if remembered). Left blank, the
@@ -39,20 +40,21 @@ export default function VoterNameSheet({
           <label className="sr-only" htmlFor={id}>
             Your first name (optional)
           </label>
-          <input
-            id={id}
-            className={sheetFieldClass}
-            placeholder="First name (optional)"
-            value={name}
-            maxLength={30}
-            autoComplete="given-name"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={`${id}-hint`}
-            onChange={(e) => {
-              setName(e.target.value);
-              setError(null);
-            }}
-          />
+          <Clearable>
+            <input
+              id={id}
+              className={sheetFieldClass}
+              placeholder="First name"
+              value={name}
+              maxLength={30}
+              autoComplete="given-name"
+              aria-invalid={error ? true : undefined}
+              onChange={(e) => {
+                setName(e.target.value);
+                setError(null);
+              }}
+            />
+          </Clearable>
           <p id={`${id}-hint`} className="text-[14px] text-text2">
             Leave it blank to vote anonymously. If you're the only anonymous voter, we will swap everyone's names for
             Clue characters.

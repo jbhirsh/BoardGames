@@ -28,7 +28,7 @@ export default function PickRules({ pick: { game, sub: part }, onClose }: { pick
       onClick={() => {
         const to = rulebookPath(game.slug, part?.rules ? part.slug : undefined);
         // Closed before leaving: the scroll lock's cleanup restores the list's offset, which the
-        // router saves for Back. Still pinned, the page would read as 0.
+        // router saves for Back.
         flushSync(onClose);
         void navigate(to, { state: FROM_LIST });
       }}

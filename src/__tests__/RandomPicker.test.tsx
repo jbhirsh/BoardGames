@@ -636,7 +636,7 @@ describe('the dialog', () => {
     expect(dialog()).toHaveFocus();
   });
 
-  it('pins the page while open, and puts the list back before leaving for the rules', () => {
+  it('holds the page while open, and puts the list back before leaving for the rules', () => {
     const scrolledOn: string[] = [];
     vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(window.innerWidth);
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {
@@ -645,18 +645,18 @@ describe('the dialog', () => {
     Object.defineProperty(window, 'scrollY', { value: 420, configurable: true });
     renderPicker();
     open();
-    expect(document.body.style).toMatchObject({ position: 'fixed', top: '-420px', width: '100%' });
-    // The sheet let go of the page before the draw pinned it.
+    expect(document.documentElement.style.overflow).toBe('hidden');
+    // The sheet let go of the page before the draw held it.
     scrollTo.mockClear();
     scrolledOn.length = 0;
     flip();
-    expect(document.body.style.position).toBe('fixed');
+    expect(document.documentElement.style.overflow).toBe('hidden');
     press('View rules');
     // The router saves the list's offset as it leaves, so it is restored before.
     expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 420, behavior: 'instant' });
     expect(scrolledOn).toEqual(['list']);
     expect(screen.getByText(/^rules page/)).toBeInTheDocument();
-    expect(document.body.style.position).toBe('');
+    expect(document.documentElement.style.overflow).toBe('');
     Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
   });
 });

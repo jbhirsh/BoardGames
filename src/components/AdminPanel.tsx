@@ -35,6 +35,7 @@ import {
   optionalClass,
   submitClass,
 } from './formClasses';
+import Clearable from './Clearable';
 
 type Queue = { kind: 'loading' } | { kind: 'ready'; items: PendingSuggestion[] } | { kind: 'error' };
 
@@ -153,18 +154,20 @@ function QueueRow({
             lookUp(typed);
           }}
         >
-          <input
-            className={`${fieldClass} h-11 flex-1 font-semibold sm:h-8.5`}
-            aria-label={`Game name for ${item.name}'s suggestion “${item.game}”`}
-            value={game}
-            onChange={(e) => {
-              setGame(e.target.value);
-              setError(null);
-            }}
-            required
-            minLength={GAME_MIN}
-            maxLength={GAME_MAX}
-          />
+          <Clearable className="flex-1">
+            <input
+              className={`${fieldClass} h-11 flex-1 font-semibold sm:h-8.5`}
+              aria-label={`Game name for ${item.name}'s suggestion “${item.game}”`}
+              value={game}
+              onChange={(e) => {
+                setGame(e.target.value);
+                setError(null);
+              }}
+              required
+              minLength={GAME_MIN}
+              maxLength={GAME_MAX}
+            />
+          </Clearable>
           <button
             type="submit"
             className={adminLookUpClass}
@@ -476,38 +479,44 @@ function AddGameForm() {
         <label className={fieldLabelClass} htmlFor={`${uid}-game`}>
           Game
         </label>
-        <input
-          id={`${uid}-game`}
-          className={`${fieldClass} h-11`}
-          value={game}
-          onChange={(e) => setGame(e.target.value)}
-          required
-          minLength={GAME_MIN}
-          maxLength={GAME_MAX}
-          placeholder="Ark Nova"
-        />
+        <Clearable>
+          <input
+            id={`${uid}-game`}
+            className={`${fieldClass} h-11`}
+            value={game}
+            onChange={(e) => setGame(e.target.value)}
+            required
+            minLength={GAME_MIN}
+            maxLength={GAME_MAX}
+            placeholder="Ark Nova"
+          />
+        </Clearable>
         <label className={fieldLabelClass} htmlFor={`${uid}-name`}>
           Added by
         </label>
-        <input
-          id={`${uid}-name`}
-          className={`${fieldClass} h-11`}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-          maxLength={NAME_MAX}
-        />
+        <Clearable>
+          <input
+            id={`${uid}-name`}
+            className={`${fieldClass} h-11`}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            maxLength={NAME_MAX}
+          />
+        </Clearable>
         <label className={fieldLabelClass} htmlFor={`${uid}-note`}>
           Note <span className={optionalClass}>(optional)</span>
         </label>
-        <input
-          id={`${uid}-note`}
-          className={`${fieldClass} h-11`}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          maxLength={NOTE_MAX}
-          placeholder="Shown in quotes"
-        />
+        <Clearable>
+          <input
+            id={`${uid}-note`}
+            className={`${fieldClass} h-11`}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={NOTE_MAX}
+            placeholder="Shown in quotes"
+          />
+        </Clearable>
       </div>
       {/* One live region for the lookup's answer, so the notice in it doesn't announce itself twice. */}
       <div aria-live="polite">

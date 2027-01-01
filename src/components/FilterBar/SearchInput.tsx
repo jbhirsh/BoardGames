@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useFilter } from '../../context/useFilter';
 import { SearchIcon } from '../Icons';
 import { present } from '../../../shared/must.ts';
+import Clearable from '../Clearable';
 
 export default function SearchInput() {
   const { state, dispatch } = useFilter();
@@ -16,22 +17,24 @@ export default function SearchInput() {
   }, [dispatch]);
 
   return (
-    <div className="relative min-w-0 flex-1 lg:w-44 lg:flex-none xl:w-58 [&>svg]:pointer-events-none [&>svg]:absolute [&>svg]:top-1/2 [&>svg]:left-3.5 [&>svg]:-translate-y-1/2 [&>svg]:text-text3">
+    <div className="relative min-w-0 flex-1 lg:w-44 lg:flex-none xl:w-58 [&>svg]:pointer-events-none [&>svg]:absolute [&>svg]:top-1/2 [&>svg]:left-3.5 [&>svg]:z-1 [&>svg]:-translate-y-1/2 [&>svg]:text-text3">
       <SearchIcon />
       {/* autocorrect off so iOS does not rewrite game names mid-search */}
-      <input
-        ref={box}
-        type="text"
-        className="h-9 w-full rounded-[999px] border border-field bg-surface pr-3.5 pl-9.5 text-[16px] text-text shadow-(--shadow-sm) outline-none [transition:border-color_0.18s,box-shadow_0.18s] placeholder:text-text3 focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)]"
-        placeholder="Search games..."
-        value={state.search}
-        onChange={(e) => dispatch({ type: 'SET_SEARCH', payload: e.target.value })}
-        autoCapitalize="off"
-        autoCorrect="off"
-        autoComplete="off"
-        spellCheck={false}
-        enterKeyHint="search"
-      />
+      <Clearable>
+        <input
+          ref={box}
+          type="text"
+          className="h-9 w-full rounded-[999px] border border-field bg-surface pr-3.5 pl-9.5 text-[16px] text-text shadow-(--shadow-sm) outline-none [transition:border-color_0.18s,box-shadow_0.18s] placeholder:text-text3 focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-bg2)]"
+          placeholder="Search games..."
+          value={state.search}
+          onChange={(e) => dispatch({ type: 'SET_SEARCH', payload: e.target.value })}
+          autoCapitalize="off"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          enterKeyHint="search"
+        />
+      </Clearable>
     </div>
   );
 }

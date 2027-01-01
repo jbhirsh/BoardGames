@@ -8,6 +8,7 @@ import { Field } from './LineEditor';
 import Segmented from './Segmented';
 import Stepper from './Stepper';
 import Switch from './Switch';
+import Clearable from './Clearable';
 
 const rowClass =
   'flex min-h-12 flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2 text-[14px] leading-5 text-text';
@@ -135,17 +136,19 @@ export function SetupFactsEditor({
             <span className="flex min-w-58 flex-1 justify-end gap-2">
               {(['First team', 'Second team'] as const).map((label, i) => (
                 // The label gives the 32px field a 44px tap area.
-                <label key={label} className="-my-1.5 max-w-28 min-w-0 flex-1 py-1.5">
-                  <input
-                    aria-label={label}
-                    className={`${fieldClass} h-8 w-full`}
-                    maxLength={80}
-                    value={facts.names[i]}
-                    onChange={(e) =>
-                      patch({ names: i ? [facts.names[0], e.target.value] : [e.target.value, facts.names[1]] })
-                    }
-                  />
-                </label>
+                <Clearable key={label} className="-my-1.5 max-w-28 flex-1">
+                  <label className="py-1.5">
+                    <input
+                      aria-label={label}
+                      className={`${fieldClass} h-8 w-full`}
+                      maxLength={80}
+                      value={facts.names[i]}
+                      onChange={(e) =>
+                        patch({ names: i ? [facts.names[0], e.target.value] : [e.target.value, facts.names[1]] })
+                      }
+                    />
+                  </label>
+                </Clearable>
               ))}
             </span>
           </Row>

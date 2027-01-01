@@ -419,7 +419,8 @@ test.describe('with a game open', () => {
         return hit;
       }, cover);
     };
-    expect(await rowOnTop()).toBe(true);
+    // Polled: nothing is hit while the pop-up's view transition still runs.
+    await expect.poll(rowOnTop).toBe(true);
     await page.getByRole('dialog').getByRole('button', { name: 'Edit Azul' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(2);
     await expect.poll(rowOnTop).toBe(false);

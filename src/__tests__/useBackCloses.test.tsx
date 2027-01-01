@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import CardPopup from '../components/CardPopup';
 import SheetFrame from '../components/SheetFrame';
+import { useBackCloses } from '../hooks/useBackCloses';
+import { reopening, reopenOnBack } from '../client/popupReopen';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
 
 // Back closes a pop-up (useBackCloses), not the page.
@@ -43,6 +45,7 @@ function Page() {
 const popup = () => screen.queryByRole('dialog', { name: 'About Root' });
 const entry = () => (window.history as { state: { popup?: number } | null }).state;
 const popups = () => entry()?.popup;
+const popped = () => new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
 
 describe('a pop-up and Back', () => {
   // Reduced motion: Escape closes at once.
@@ -65,6 +68,32 @@ describe('a pop-up and Back', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(popup()).not.toBeInTheDocument());
     await waitFor(() => expect(popups()).toBeUndefined());
+  });
+
+  it('stays on the entry a History link marked, for the pop-up to open again, and takes the mark off', async () => {
+    window.history.replaceState({ idx: 0 }, '');
+    const root = { anchor: 'game-root', name: 'Root' };
+    // The hook alone: drawing a whole pop-up twice makes the test slow.
+    const panel = { current: null };
+    const pop = () => renderHook(() => useBackCloses(panel, () => {}));
+    const first = pop();
+    reopenOnBack(root);
+    // The link's page: a new entry, with the list gone.
+    window.history.pushState({ idx: 1 }, '');
+    first.unmount();
+    // The event itself is awaited: polling for it costs 50 ms a time.
+    const back = popped();
+    window.history.back();
+    await back;
+    expect(reopening()).toEqual(root);
+    // The marked entry is not stepped past, as a plain leftover one is.
+    expect(popups()).toEqual(expect.any(Number));
+    const again = pop();
+    expect(reopening()).toBeUndefined();
+    const last = popped();
+    again.unmount();
+    await last;
+    expect(popups()).toBeUndefined();
   });
 
   it('closes a sheet over it first', async () => {

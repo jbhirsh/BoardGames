@@ -1,5 +1,5 @@
 import { useGames } from '../context/useGames';
-import { HEAD_STARTS, scorePadFor } from '../data/scoreCalculators';
+import { HEAD_STARTS, PHASES, scorePadFor } from '../data/scoreCalculators';
 import { cardsOf, teamRulesOf } from '../data/gameCards';
 import { padSaveName, readTeamSave, savedTurn, type PadTurn } from '../utils/teamPad';
 import { useStorage } from './useStorage';
@@ -13,7 +13,7 @@ export function useStoredPadTurn(slug: string, part: string | undefined): PadTur
   const storage = useStorage();
   const card = cardsOf(cards, slug, part)?.calculator;
   if (card?.type !== 'teams' || scorePadFor(slug, part)) return null;
-  const rules = { ...teamRulesOf(card, slug, () => []), secondStart: HEAD_STARTS[slug] };
+  const rules = { ...teamRulesOf(card, slug, () => []), secondStart: HEAD_STARTS[slug], phases: PHASES[slug] };
   try {
     const stored = storage.get(`gameroom:score:${padSaveName(slug) ?? slug}`);
     const save = readTeamSave(rules, JSON.parse(stored ?? 'null'));

@@ -19,6 +19,7 @@ import { fromGame } from '../utils/editTarget';
 import { ArrowRightIcon } from './TimerIcons';
 import { HistoryIcon } from './PlayLogIcons';
 import { usePollVote } from '../context/pollContext';
+import { reopenOnBack } from '../client/popupReopen';
 
 interface Props {
   game: Game;
@@ -83,6 +84,7 @@ export default function GamePopup({ game, shown, onClose }: Props) {
                   to={`/plays?game=${encodeURIComponent(game.slug)}`}
                   state={FROM_LIST}
                   aria-label={`History of ${name}`}
+                  onClick={() => reopenOnBack({ anchor: gameAnchor(game.slug), name: game.name })}
                 >
                   <HistoryIcon />
                   History

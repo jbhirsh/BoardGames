@@ -282,3 +282,35 @@ describe('the turn a saved game is on', () => {
     expect(savedTurn({ ...rules, target: undefined }, { ...save, log })).toBeNull();
   });
 });
+
+describe('a game played in rounds (Monikers)', () => {
+  const monikers: TeamGameRules = {
+    name: 'Monikers',
+    unit: 'cards',
+    seconds: 60,
+    turns: 3,
+    turnsLabel: 'Turns each',
+    kinds: [{ id: 'k1', label: 'Card guessed', note: '', points: 1, to: 'self' }],
+    rules: [],
+    phases: ['Say anything', 'One word', 'Charades'],
+  };
+  const turns = [[5], [4], [6], [3], [2], [1], [4], [2]];
+
+  it('goes on past the card’s turns each until its three rounds are done', () => {
+    expect(teamStanding(monikers, false, 3, turns)).toMatchObject({ over: false, round: 1, rounds: 3, turn: 0 });
+    expect(teamStanding(monikers, false, 3, turns, 2)).toMatchObject({ over: false, round: 3, tieBreak: false });
+    expect(teamStanding(monikers, false, 3, turns, 3)).toMatchObject({ over: true, winner: 0, scores: [17, 10] });
+  });
+
+  it('plays a fourth round when the third leaves the teams level', () => {
+    expect(teamStanding(monikers, false, 3, [[2], [2]], 3)).toMatchObject({ over: false, round: 4, tieBreak: true });
+  });
+
+  it('reads back the rounds it saved, and drops ends that cannot be', () => {
+    const save = { names: ['', ''], two: false, turns: 3, log: [[5], [4]], draft: [0] };
+    expect(readTeamSave(monikers, { ...save, ends: [1, 2] })).toMatchObject({ ends: [1, 2] });
+    for (const ends of [[2, 1], [3], [0], ['1'], [1.5], 'no', 5])
+      expect(readTeamSave(monikers, { ...save, ends })).not.toHaveProperty('ends');
+    expect(savedTurn(monikers, { ...save, names: ['', ''], ends: [2] })).toMatchObject({ team: 1 });
+  });
+});

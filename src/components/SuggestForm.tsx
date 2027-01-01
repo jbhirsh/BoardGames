@@ -14,6 +14,7 @@ import {
   optionalClass,
   submitClass,
 } from './formClasses';
+import Clearable from './Clearable';
 
 type Status =
   { kind: 'idle' } | { kind: 'sending' } | { kind: 'sent'; game: string } | { kind: 'error'; message: string };
@@ -76,41 +77,47 @@ export default function SuggestForm() {
         <label className={fieldLabelClass} htmlFor={`${uid}-game`}>
           Game
         </label>
-        <input
-          id={`${uid}-game`}
-          className={`${fieldClass} h-11`}
-          data-focus-target="field"
-          value={game}
-          onChange={(e) => setGame(e.target.value)}
-          required
-          minLength={GAME_MIN}
-          maxLength={GAME_MAX}
-          placeholder="e.g. Kingdomino"
-        />
+        <Clearable>
+          <input
+            id={`${uid}-game`}
+            className={`${fieldClass} h-11`}
+            data-focus-target="field"
+            value={game}
+            onChange={(e) => setGame(e.target.value)}
+            required
+            minLength={GAME_MIN}
+            maxLength={GAME_MAX}
+            placeholder="e.g. Kingdomino"
+          />
+        </Clearable>
         <label className={fieldLabelClass} htmlFor={`${uid}-name`}>
           Your name
         </label>
-        <input
-          id={`${uid}-name`}
-          className={`${fieldClass} h-11`}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-          maxLength={NAME_MAX}
-          autoComplete="given-name"
-          placeholder="e.g. Alex"
-        />
+        <Clearable>
+          <input
+            id={`${uid}-name`}
+            className={`${fieldClass} h-11`}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            maxLength={NAME_MAX}
+            autoComplete="given-name"
+            placeholder="e.g. Alex"
+          />
+        </Clearable>
         <label className={fieldLabelClass} htmlFor={`${uid}-note`}>
           Why? <span className={optionalClass}>(optional)</span>
         </label>
-        <input
-          id={`${uid}-note`}
-          className={`${fieldClass} h-11`}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          maxLength={NOTE_MAX}
-          placeholder="e.g. Great with six people"
-        />
+        <Clearable>
+          <input
+            id={`${uid}-note`}
+            className={`${fieldClass} h-11`}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={NOTE_MAX}
+            placeholder="e.g. Great with six people"
+          />
+        </Clearable>
       </div>
       <div className={formActionsClass}>
         <button type="submit" className={`${submitClass} w-full`} disabled={status.kind === 'sending'}>

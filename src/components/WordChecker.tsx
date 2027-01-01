@@ -8,6 +8,7 @@ import { lookUp } from '../client/dictionary';
 import Notice from './Notice';
 import { checkClass, fieldClass, fieldRowClass, panelClass } from './chatClasses';
 import { present } from '../../shared/must.ts';
+import Clearable from './Clearable';
 
 /**
  * The verdict comes instantly from public/words/ (ENABLE plus newer words). Missing words are
@@ -138,20 +139,22 @@ export default function WordChecker() {
       {/* Field and answer share a 16px inset so edges align. */}
       <form className={`${fieldRowClass} border-b border-border px-4 py-3`} onSubmit={handleCheck}>
         {/* iOS would otherwise capitalize and autocorrect the looked-up word. */}
-        <input
-          className={fieldClass}
-          ref={inputRef}
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Enter a word..."
-          disabled={isLocked}
-          autoCapitalize="off"
-          autoCorrect="off"
-          autoComplete="off"
-          spellCheck={false}
-          enterKeyHint="search"
-        />
+        <Clearable className="flex-1">
+          <input
+            className={fieldClass}
+            ref={inputRef}
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Enter a word..."
+            disabled={isLocked}
+            autoCapitalize="off"
+            autoCorrect="off"
+            autoComplete="off"
+            spellCheck={false}
+            enterKeyHint="search"
+          />
+        </Clearable>
         <button type="submit" className={checkClass} disabled={!input.trim() || isLocked}>
           Check
         </button>

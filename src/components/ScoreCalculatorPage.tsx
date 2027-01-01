@@ -4,7 +4,7 @@ import { useAuth } from '../context/useAuth';
 import { useGames } from '../context/useGames';
 import { usePadPlayers } from '../hooks/usePadPlayers';
 import { useScoringLines } from '../hooks/useScoringLines';
-import { scorePadFor, type ScorePad, HEAD_STARTS } from '../data/scoreCalculators';
+import { scorePadFor, type ScorePad, HEAD_STARTS, PHASES } from '../data/scoreCalculators';
 import { CAMPAIGN_GAMES } from '../data/campaignSheet';
 import { cardKeyOf, specFromScoreboard } from '../data/sheetPads';
 import { isDeck } from '../utils/filterGames';
@@ -82,7 +82,7 @@ function CardPad({
           game={slug}
           part={part}
           saveAs={saveAs}
-          rules={{ ...teamRulesOf(stored, gameName, ruleLines), secondStart: HEAD_STARTS[slug] }}
+          rules={{ ...teamRulesOf(stored, gameName, ruleLines), secondStart: HEAD_STARTS[slug], phases: PHASES[slug] }}
         />
       )}
       {stored.type === 'hands' && (

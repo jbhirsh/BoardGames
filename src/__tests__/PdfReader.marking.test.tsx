@@ -28,22 +28,16 @@ describe('PdfReader', () => {
     beforeEach(() => {
       scrolled.length = 0;
       top = vi.fn<(page?: string) => number>(() => 0);
-      // A jump scrolls the pages' box, with focus on the page it goes to. A passage
-      // out of sight in the box scrolls it again.
-      Element.prototype.scrollBy = function (this: Element, options?: unknown) {
-        const { top: by, behavior } = options as ScrollToOptions;
-        const focused = document.activeElement as HTMLElement;
-        const page = focused.dataset.page;
-        // The jump goes by the focused page's distance from the box's top.
-        const jumped = by === focused.getBoundingClientRect().top - this.getBoundingClientRect().top;
-        scrolled.push({ page: jumped ? page : undefined, options: { block: jumped ? 'start' : 'center', behavior } });
+      Element.prototype.scrollIntoView = function (this: Element, options?: unknown) {
+        const above = document.querySelector<HTMLElement>('[data-page="2"]')?.style.aspectRatio;
+        scrolled.push({ page: (this as HTMLElement).dataset.page, options, above });
       };
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
         return { top: top((this as HTMLElement).dataset.page), bottom: 0, height: 0 } as DOMRect;
       });
     });
     afterEach(() => {
-      delete (Element.prototype as Partial<Element>).scrollBy;
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
       vi.restoreAllMocks();
       // Changing the DOM with something focused starts jsdom's frame timer (setTimeout). One left on a
       // fake clock stops every later frame. So unmount, then run it, while the clock is still there.
@@ -88,8 +82,6 @@ describe('PdfReader', () => {
       /** Puts the marks `at` pixels down the screen, 20px tall; pages stay where `top` puts them. */
       const marksAt = (at: number) =>
         vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-          // The pages' box shows the first 768px of the screen.
-          if (this.firstElementChild?.matches('[data-page]')) return { top: 0, bottom: 768, height: 768 } as DOMRect;
           const y = this.tagName === 'MARK' ? at : top((this as HTMLElement).dataset.page);
           return { top: y, bottom: y + 20, height: 20 } as DOMRect;
         });
@@ -97,12 +89,9 @@ describe('PdfReader', () => {
       it('marks every passage a chip cites, says how many, and brings them all into view', async () => {
         const trade = 'Trade with the bank at four to one.';
         const by = vi.fn();
-        Element.prototype.scrollBy = (options?: unknown) => {
-          if ((options as ScrollToOptions).top) by(options);
-        };
-        // The dice's sentence 900px down and the bank's 1100px: both below the box's 768px.
+        vi.spyOn(window, 'scrollBy').mockImplementation(by);
+        // The dice's sentence 900px down and the bank's 1100px: both below the screen's 768px.
         vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-          if (this.firstElementChild?.matches('[data-page]')) return { top: 0, bottom: 768, height: 768 } as DOMRect;
           if (this.tagName !== 'MARK') return { top: 0, bottom: 20, height: 20 } as DOMRect;
           const y = this.textContent === trade ? 1100 : 900;
           return { top: y, bottom: y + 20, height: 20 } as DOMRect;
@@ -115,7 +104,7 @@ describe('PdfReader', () => {
         });
         await flush();
         expect(cites()).toEqual([...PASSAGE, trade]);
-        // From 900 to 1120 is 220px, in the box's 768px: 274px above it.
+        // From 900 to 1120 is 220px, on a 768px screen: 274px above it.
         expect(by).toHaveBeenCalledExactlyOnceWith({ top: 626, behavior: 'smooth' });
         await waitForHook(() =>
           expect(said()).toHaveTextContent('Page 2. Highlighted 2 passages: If you roll a 7, nobody…'),
@@ -312,19 +301,24 @@ describe('PdfReader', () => {
 
       it('brings a passage below the fold on screen once the jump is over', async () => {
         marksAt(2000);
+        const by = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
         await openAt(ROBBER, { page: 2, key: key(), quote: QUOTE });
-        expect(scrolled).toMatchObject([
-          { page: '2', options: { block: 'start' } },
-          { page: undefined, options: { block: 'center', behavior: 'smooth' } },
-        ]);
+        expect(scrolled).toMatchObject([{ page: '2', options: { block: 'start' } }]);
+        // 2000px down a 768px screen, 20px tall: centred.
+        expect(by).toHaveBeenCalledExactlyOnceWith({ top: 1626, behavior: 'smooth' });
       });
 
-      it('brings up a passage above the box’s top, on a page already laid out', async () => {
+      it('brings up a passage under the search bar, on a page already laid out', async () => {
+        vi.spyOn(window, 'getComputedStyle').mockReturnValue({ scrollMarginTop: '130px' } as CSSStyleDeclaration);
+        top = () => 130;
         const view = await openAt(ROBBER, { page: 1, key: key() });
-        marksAt(-30);
+        marksAt(100);
         scrolled.length = 0;
+        const by = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
         await jumpTo(view, { page: 2, key: key(), quote: QUOTE });
-        expect(scrolled).toMatchObject([{ page: '2' }, { page: undefined, options: { block: 'center' } }]);
+        expect(scrolled).toMatchObject([{ page: '2' }]);
+        // 100px down, under a bar ending at 130px: centred in the room below it.
+        expect(by).toHaveBeenCalledExactlyOnceWith({ top: -339, behavior: 'smooth' });
       });
 
       it('leaves a passage already on screen where it is', async () => {
@@ -335,8 +329,8 @@ describe('PdfReader', () => {
       });
 
       it.each([
-        ['top at the box’s top', 0],
-        ['bottom at the box’s foot', 748],
+        ['top at the scroll margin', 0],
+        ['bottom at the foot of the screen', 748],
       ])('leaves a passage with its %s where it is', async (_name, at) => {
         marksAt(at);
         await openAt(ROBBER, { page: 2, key: key(), quote: QUOTE });
@@ -404,19 +398,16 @@ describe('PdfReader', () => {
         const by = vi.fn();
         beforeEach(() => {
           by.mockClear();
-          // The jump's own scroll has nowhere to go here, so only the passage's counts.
-          Element.prototype.scrollBy = (options?: unknown) => {
-            if ((options as ScrollToOptions).top) by(options);
-          };
+          vi.stubGlobal('scrollBy', by);
+          vi.spyOn(window, 'getComputedStyle').mockReturnValue({ scrollMarginTop: '100px' } as CSSStyleDeclaration);
+          vi.stubGlobal('innerHeight', 800);
           top = () => 100;
         });
         /** Page 1's mark at `first` pixels down the screen and page 2's at `second`, each 20px tall. */
         const halvesAt = (first: number, second: number) =>
           vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
             const own = this.tagName === 'MARK' ? this.closest<HTMLElement>('[data-page]')!.dataset.page : null;
-            // The pages' box shows from 100 to 800 down the screen.
-            if (own === null) return { top: 100, bottom: 800, height: 700 } as DOMRect;
-            const y = own === '1' ? first : second;
+            const y = own === null ? 100 : own === '1' ? first : second;
             return { top: y, bottom: y + 20, height: 20 } as DOMRect;
           });
         const jump = () => ({ page: 1, endPage: 2, key: key(), quote: KNIGHT });
@@ -429,7 +420,7 @@ describe('PdfReader', () => {
           await flush();
           expect(cites()).toEqual(HALVES);
           expect(quoted()).toEqual(['here next']);
-          // From 700 to 1020 is 320px, in the box's 700px: 190px above it.
+          // From 700 to 1020 is 320px, in the 700px under the bar: 190px above it.
           expect(by).toHaveBeenCalledExactlyOnceWith({ top: 410, behavior: 'smooth' });
           await waitForHook(() =>
             expect(said()).toHaveTextContent(
@@ -438,7 +429,7 @@ describe('PdfReader', () => {
           );
         });
 
-        it('puts the first half at the box’s top when both cannot fit', async () => {
+        it('puts the first half under the bar when both cannot fit', async () => {
           halvesAt(700, 1700);
           await openAt(SPLIT, jump());
           await flush();

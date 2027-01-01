@@ -7,6 +7,7 @@ import { SearchBar } from '../components/PdfSearchBar';
 const bar = (open: boolean, middle?: string) =>
   render(
     <SearchBar
+      hidden={false}
       open={open}
       middle={middle}
       ready

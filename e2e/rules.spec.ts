@@ -221,19 +221,6 @@ test('on a phone the page draws the rulebook, searchable, under a download link'
   await expect(reader.getByRole('status')).toHaveText(/^2 of \d+ · page \d+$/);
 });
 
-test('the rulebook’s pages scroll in their own box, and the page stays put', async ({ page }) => {
-  await page.goto('/rules/azul');
-  const first = page.getByRole('group', { name: /^Page 1 of/ });
-  await expect(first).toBeVisible();
-  const screen = page.viewportSize()!.height;
-  expect(await first.evaluate((el) => el.parentElement!.clientHeight)).toBeLessThanOrEqual(screen * 0.7 + 1);
-  await first.evaluate((el) =>
-    el.parentElement!.scrollTo({ top: el.parentElement!.scrollHeight, behavior: 'instant' }),
-  );
-  await expect(page.getByRole('group', { name: /^Page \d+ of/ }).last()).toBeInViewport();
-  expect(await page.evaluate(() => window.scrollY)).toBe(0);
-});
-
 test('a scanned rulebook can be searched on a phone too', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   // One Night's rulebook is a scan; its words are an OCR text layer.
@@ -295,10 +282,10 @@ test("an answer's page citations open their rulebook at that page", async ({ pag
   expect((await request.get('/rules/ticket-to-ride.europe.pdf')).status()).toBe(200);
 });
 
-/** How far a page's top is, in whole pixels, from its scroll box's top, where a jump puts it. */
+/** How far, in whole pixels, a page's top is from where a jump puts it: under the reader's search bar. */
 const offTarget = (box: Locator) =>
   box.evaluate((el) =>
-    Math.round(Math.abs(el.getBoundingClientRect().top - el.parentElement!.getBoundingClientRect().top)),
+    Math.round(Math.abs(el.getBoundingClientRect().top - parseFloat(getComputedStyle(el).scrollMarginTop))),
   );
 
 test("on a phone a citation of another tab's rulebook opens that tab at the page, under the answer", async ({
@@ -358,14 +345,13 @@ test('on a phone a jump lands on its page in a rulebook of mixed page sizes', as
 const marked = (box: Locator) =>
   box.evaluate((el) => [...el.querySelectorAll('mark')].map((m) => m.textContent).join(' '));
 
-/** Whether a page's first mark is on screen, inside the box the pages scroll in. */
+/** Whether a page's first mark is on screen, clear of the reader's search bar. */
 const markOnScreen = (box: Locator) =>
   box.evaluate((el) => {
     const mark = el.querySelector('mark');
     if (!mark) return false;
     const { top, bottom } = mark.getBoundingClientRect();
-    const view = el.parentElement!.getBoundingClientRect();
-    return top >= view.top && bottom <= Math.min(view.bottom, window.innerHeight);
+    return top >= parseFloat(getComputedStyle(el).scrollMarginTop) && bottom <= window.innerHeight;
   });
 
 const ROBBER_ANSWER =

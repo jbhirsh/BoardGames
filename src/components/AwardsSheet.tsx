@@ -9,6 +9,7 @@ import SheetFrame from './SheetFrame';
 import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import { fieldClass, sheetMainClass } from './formClasses';
 import { tapTargetClass } from './sharedClasses';
+import Clearable from './Clearable';
 
 const cardClass = 'divide-y divide-border rounded-xl border border-border bg-surface';
 const headingClass = 'px-1 pb-1.5 text-[12px] font-semibold text-text2 uppercase';
@@ -77,15 +78,17 @@ function AddAward({
             <label className="mb-1 block text-[12px] text-text2" htmlFor={`${uid}-name`}>
               Award
             </label>
-            <input
-              id={`${uid}-name`}
-              className={`${fieldClass} h-11 w-full`}
-              value={name}
-              maxLength={200}
-              placeholder="Award name"
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={enter}
-            />
+            <Clearable>
+              <input
+                id={`${uid}-name`}
+                className={`${fieldClass} h-11 w-full`}
+                value={name}
+                maxLength={200}
+                placeholder="Award name"
+                onChange={(e) => setName(e.target.value)}
+                onKeyDown={enter}
+              />
+            </Clearable>
           </div>
           <div>
             <label className="mb-1 block text-[12px] text-text2" htmlFor={`${uid}-year`}>

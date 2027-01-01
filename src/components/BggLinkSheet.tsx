@@ -4,6 +4,7 @@ import { lookupNotice, type PreviewDetails } from '../utils/lookupNotice';
 import { SearchIcon } from './Icons';
 import PickerSheet from './PickerSheet';
 import { adminErrorClass, sheetFieldClass } from './formClasses';
+import Clearable from './Clearable';
 
 interface Props {
   /** The game's name, which the search starts from. */
@@ -91,18 +92,23 @@ export default function BggLinkSheet({ name, current, onPick, onClose }: Props) 
         <label className="sr-only" htmlFor={fieldId}>
           Name or BoardGameGeek ID
         </label>
-        <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-text3" aria-hidden="true">
+        <span
+          className="pointer-events-none absolute top-1/2 left-3.5 z-1 -translate-y-1/2 text-text3"
+          aria-hidden="true"
+        >
           <SearchIcon />
         </span>
-        <input
-          id={fieldId}
-          className={`${sheetFieldClass} w-full pl-10`}
-          type="search"
-          enterKeyHint="search"
-          placeholder="Name or BoardGameGeek ID"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
+        <Clearable>
+          <input
+            id={fieldId}
+            className={`${sheetFieldClass} w-full pl-10`}
+            type="search"
+            enterKeyHint="search"
+            placeholder="Name or BoardGameGeek ID"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </Clearable>
       </form>
       {error && (
         <p className={adminErrorClass} role="alert">

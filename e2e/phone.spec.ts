@@ -980,10 +980,12 @@ test('a refused Publish shows in sight above the footer, however far the section
     await sheet.getByRole('button', { name: 'Add a section' }).click();
     const section = sheet.getByRole('group', { name: `Section ${n}` });
     await section.getByLabel('Heading').fill(`Part ${n}`);
-    await section.getByLabel('Text').fill('More to say about it.');
+    await section.getByLabel('Text', { exact: true }).fill('More to say about it.');
   }
   await sheet.getByRole('group', { name: 'Section 1' }).getByLabel('Heading').scrollIntoViewIfNeeded();
-  await expect(sheet.getByRole('group', { name: 'Section 4' }).getByLabel('Text')).not.toBeInViewport();
+  await expect(
+    sheet.getByRole('group', { name: 'Section 4' }).getByLabel('Text', { exact: true }),
+  ).not.toBeInViewport();
   await sheet.getByRole('button', { name: 'Publish' }).click();
   const alert = sheet.getByRole('alert');
   await expect(alert).toHaveText("The write-up can't be published: section 3's body holds a link.");

@@ -4,6 +4,7 @@ import type { PagerControls } from '../hooks/useVersionPager';
 import KeywordRow from './KeywordRow';
 import { FlipCover } from './GlidingResults';
 import { withCover } from './growPopup';
+import { reopening } from '../client/popupReopen';
 import { NameWithTag } from './KindTag';
 import AwardsBadge from './AwardsBadge';
 import { onBackgroundTap } from '../utils/backgroundTap';
@@ -93,7 +94,8 @@ export default function CollectionCard({
   popup,
   rootProps,
 }: Props) {
-  const [moreOpen, setMoreOpen] = useState(false);
+  // Open at once where Back from this game's History asks for it.
+  const [moreOpen, setMoreOpen] = useState(() => reopening()?.anchor === anchor);
   const titleRef = useRef<HTMLHeadingElement>(null);
   // Names start at 16px, shrinking until they fit two lines.
   useLayoutEffect(() => {

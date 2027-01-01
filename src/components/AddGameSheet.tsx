@@ -4,6 +4,7 @@ import { NAME_RE } from '../utils/displayName';
 import SheetFrame from './SheetFrame';
 import Notice from './Notice';
 import { fieldLabelClass, sheetFieldClass, sheetMainClass, sheetQuietClass } from './formClasses';
+import Clearable from './Clearable';
 
 /**
  * "Suggest a game": a friend picks from up to ten BGG games. It searches on Search,
@@ -65,14 +66,16 @@ export default function AddGameSheet({
           <label className={fieldLabelClass} htmlFor={`${uid}-name`}>
             Your first name (optional)
           </label>
-          <input
-            id={`${uid}-name`}
-            className={sheetFieldClass}
-            value={name}
-            maxLength={30}
-            autoComplete="given-name"
-            onChange={(e) => setName(e.target.value)}
-          />
+          <Clearable>
+            <input
+              id={`${uid}-name`}
+              className={sheetFieldClass}
+              value={name}
+              maxLength={30}
+              autoComplete="given-name"
+              onChange={(e) => setName(e.target.value)}
+            />
+          </Clearable>
         </div>
       )}
       <form className="flex flex-col gap-2" onSubmit={(e) => void search(e)}>
@@ -80,15 +83,17 @@ export default function AddGameSheet({
           Search
         </label>
         <div className="flex items-center gap-2">
-          <input
-            id={`${uid}-q`}
-            className={`${sheetFieldClass} flex-1`}
-            type="search"
-            value={query}
-            maxLength={80}
-            enterKeyHint="search"
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <Clearable className="flex-1">
+            <input
+              id={`${uid}-q`}
+              className={`${sheetFieldClass} flex-1`}
+              type="search"
+              value={query}
+              maxLength={80}
+              enterKeyHint="search"
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </Clearable>
           <button
             type="submit"
             className={`${sheetMainClass} w-24! flex-none`}

@@ -7,6 +7,7 @@ import { focusTarget } from '../client/focus';
 import { isTyped, namesToOffer } from '../utils/playerNames';
 import type { RememberedNames } from '../hooks/useRememberedNames';
 import { present } from '../../shared/must.ts';
+import { ClearButton } from './Clearable';
 
 interface Props {
   /** The names as typed (an empty one stands for its seat, "Player 2"). */
@@ -22,6 +23,17 @@ interface Props {
   onAdd?: () => void;
   /** The names this phone remembers (#626), offered under a box when it's tapped; absent where the seats aren't people. */
   remembered?: RememberedNames;
+}
+
+/** A name box's room at its right: for its −, and on a phone for the × beside that. */
+function padding(removes: boolean, clears: boolean) {
+  if (removes) return clears ? 'pr-10 max-sm:pr-18' : 'pr-10';
+  return clears ? 'max-sm:pr-10' : '';
+}
+
+/** The × of the box being typed in alone, as each box may already have its − beside it. */
+function BoxClear({ on, beside, onClear }: { on: boolean; beside: boolean; onClear: () => void }) {
+  return on && <ClearButton at={beside ? 'right-9.5' : 'right-1.5'} onClick={onClear} />;
 }
 
 /**
@@ -104,7 +116,7 @@ export default function PlayerNames({
           >
             <input
               id={boxId(i)}
-              className={`${nameInputClass} w-full min-w-0 text-left placeholder:text-text3 ${onRemove ? 'pr-10' : ''}`}
+              className={`${nameInputClass} w-full min-w-0 text-left placeholder:text-text3 ${padding(Boolean(onRemove), open === i && name !== '')}`}
               type="text"
               role={combobox ? 'combobox' : undefined}
               aria-autocomplete={combobox ? 'list' : undefined}
@@ -121,6 +133,14 @@ export default function PlayerNames({
               onChange={(e) => {
                 onRename(i, e.target.value);
                 setOpen(i);
+              }}
+            />
+            <BoxClear
+              on={open === i && name !== ''}
+              beside={Boolean(onRemove)}
+              onClear={() => {
+                onRename(i, '');
+                present(document.getElementById(boxId(i))).focus();
               }}
             />
             {/* The name's own width, to tell whether half a row holds it. */}

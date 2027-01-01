@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useId, useState } from 'react';
 import { useLockedFilters, usePollVote } from '../../context/pollContext';
 import { present } from '../../../shared/must.ts';
+import Clearable from '../Clearable';
 
 // The filter choices, once for wide dropdowns (close on pick) and phone
 // sheet (until Done).
@@ -93,16 +94,21 @@ export function PlayersInput({ className, id }: { className: string; id?: string
 /** The phone sheet's player count: one rounded box, typed on iOS's own number keypad. 16px as iOS zooms into smaller text; the grey Any stays small. */
 export function PlayersBox() {
   const id = useId();
+  const { state } = useFilter();
+  // Nothing to clear in a locked count, or one the search names.
+  const held = useLockedFilters().players || parseSearch(state.search).players !== 0;
   return (
-    <label
-      htmlFor={id}
-      className={`inline-flex items-center rounded-full border border-field bg-bg2 px-0.5 focus-within:border-blue focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue ${tapTargetClass}`}
-    >
-      <PlayersInput
-        id={id}
-        className="h-7 w-20 bg-transparent p-0 text-center text-[16px] font-semibold text-blue outline-none placeholder:text-[14px] placeholder:font-semibold placeholder:text-blue focus:placeholder:text-transparent"
-      />
-    </label>
+    <Clearable own value={held || state.players === 0 ? '' : String(state.players)}>
+      <label
+        htmlFor={id}
+        className={`inline-flex items-center rounded-full border border-field bg-bg2 px-0.5 focus-within:border-blue focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue ${tapTargetClass}`}
+      >
+        <PlayersInput
+          id={id}
+          className="h-7 w-20 bg-transparent p-0 text-center text-[16px] font-semibold text-blue outline-none placeholder:text-[14px] placeholder:font-semibold placeholder:text-blue focus:placeholder:text-transparent"
+        />
+      </label>
+    </Clearable>
   );
 }
 

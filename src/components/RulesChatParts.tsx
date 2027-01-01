@@ -8,6 +8,7 @@ import { tapTargetClass } from './sharedClasses';
 import { AnswerText } from './RulesChatAnswer';
 import { bubbleClass } from './rulesChatText';
 import type { Unavailable } from './rulesChatStream';
+import Clearable from './Clearable';
 
 export interface Message {
   role: 'user' | 'assistant';
@@ -230,16 +231,18 @@ export function ChatForm({
       className={`${fieldRowClass} px-4 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))] ${noticeAbove ? '' : 'border-t border-border'}`}
       onSubmit={onSubmit}
     >
-      <input
-        className={`${fieldClass} max-sm:min-h-11`}
-        ref={inputRef}
-        type="text"
-        value={input}
-        onChange={(e) => onInput(e.target.value)}
-        placeholder="Ask a question"
-        // Not `disabled`, which would drop focus to the page.
-        readOnly={isLoading}
-      />
+      <Clearable className="flex-1">
+        <input
+          className={`${fieldClass} max-sm:min-h-11`}
+          ref={inputRef}
+          type="text"
+          value={input}
+          onChange={(e) => onInput(e.target.value)}
+          placeholder="Ask a question"
+          // Not `disabled`, which would drop focus to the page.
+          readOnly={isLoading}
+        />
+      </Clearable>
       <button
         type="submit"
         className={checkClass}
