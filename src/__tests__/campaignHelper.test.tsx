@@ -125,16 +125,24 @@ describe('the campaign in the Rule Helper', () => {
     expect(screen.queryByText('Game 1')).toBeNull();
   });
 
-  it('asks the owner how the game ended, and moves to the next in place', async () => {
+  it('asks the owner how the game ended, stamps a first win and moves to the next in place', async () => {
     const router = await open('hogwarts-battle', true);
     openGameEnd();
     expect(floorQuestion()).toBeNull();
     fireEvent.click(await screen.findByText('Log the result'));
+    vi.useFakeTimers();
     await act(() => Promise.resolve(fireEvent.click(screen.getByText('Save won'))));
+    expect(screen.getByRole('status', { name: '' })).toHaveTextContent('Game 1 won');
+    await act(() => vi.advanceTimersByTimeAsync(900));
     expect(router.state.location.pathname).toBe('/rules/hogwarts-battle/game-2');
     expect(router.state.historyAction).toBe('REPLACE');
     expect(router.state.location).toHaveProperty('state', FROM_LIST);
     expect(router.state.preventScrollReset).toBe(true);
+    // The sheet stays through the move, then closes.
+    expect(screen.queryByRole('dialog', { name: 'Hogwarts Campaign' })).not.toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(3300));
+    expect(screen.queryByRole('dialog', { name: 'Hogwarts Campaign' })).toBeNull();
+    vi.useRealTimers();
   });
 
   it('has no game to ask the owner about in another game', async () => {

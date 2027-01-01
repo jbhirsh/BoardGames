@@ -42,6 +42,8 @@ the module.
   tests draw from and what `npm run score-pictures` fills a database from. Dominion's card pictures
   are rows there too (`kingdom/…`, `kingdom-card/…`), sent only by the `kingdomPictures` query.
   The rules' pieces are too (`rules/…`), sent only by `rulePictures`.
+  The campaign pickers' pictures are too (`campaign/<scene>/…`), sent only by `campaignPictures`.
+  The castle's visitors are `public/campaign/hogwarts.js`, with pictures under `campaign/cast/`.
 
 ## Traps that cross files
 

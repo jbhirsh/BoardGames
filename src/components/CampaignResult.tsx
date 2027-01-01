@@ -2,10 +2,11 @@
 import { useState } from 'react';
 import LogAttemptSheet from './LogAttemptSheet';
 import { useCampaignRecord } from '../hooks/useCampaignRecord';
+import { REDUCED_MOTION, useMediaQuery } from '../hooks/useMediaQuery';
 import type { Game } from '../data/types';
 import type { CampaignPickerState } from '../hooks/useCampaignPicker';
 import { FLOOR_COUNT, GAME_COUNT } from '../utils/campaignPicker';
-import { GAMES } from '../utils/hogwartsCampaign';
+import { GAMES, isWon } from '../utils/hogwartsCampaign';
 import { localDay } from '../utils/playQueue';
 import { must } from '../../shared/must.ts';
 
@@ -52,14 +53,18 @@ export function GameResult({
   chapter,
   onQueued,
   onGame,
+  onWin,
 }: {
   game: Game;
   /** The campaign game on screen. */
   chapter: number;
   onQueued: (id: string) => void;
   onGame: (n: number) => void;
+  /** A game won for the first time, for the picker to stamp before it moves on. */
+  onWin: (n: number) => void;
 }) {
   const { ready, attempts, history } = useCampaignRecord();
+  const still = useMediaQuery(REDUCED_MOTION);
   const [logging, setLogging] = useState(false);
   if (!ready) return null;
   return (
@@ -79,7 +84,9 @@ export function GameResult({
           onSaved={(id, saved, won) => {
             setLogging(false);
             onQueued(id);
-            if (won && saved.n < GAME_COUNT) onGame(saved.n + 1);
+            if (!won || saved.n >= GAME_COUNT) return;
+            if (still || isWon(attempts, saved)) onGame(saved.n + 1);
+            else onWin(saved.n);
           }}
         />
       )}

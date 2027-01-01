@@ -1,26 +1,36 @@
-// Hogwarts Battle's picker: the game, on the castle with its visitor, and the heroes playing.
-import { useEffect, useEffectEvent, useRef } from 'react';
+// Hogwarts Battle's picker: the game, on the castle with its visitor, and the Heroes playing. A first win opens it,
+// stamps the castle, moves on to the next game and closes.
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import CampaignCastle from './CampaignCastle';
-import { Capsule, Peek, Person, quietLinkClass } from './pickerParts';
+import { Capsule, Face, Peek, Person, quietLinkClass } from './pickerParts';
 import Segmented from './Segmented';
 import { GAME_WINDOWS } from '../data/castleDrawing';
 import { useCampaignRecord } from '../hooks/useCampaignRecord';
-import { useScene, type HogwartsScene } from '../hooks/useScene';
+import { useHeroFaces, useScene, type HeroFaces, type HogwartsScene } from '../hooks/useScene';
 import type { CampaignPickerState } from '../hooks/useCampaignPicker';
 import { GAME_COUNT, HEROES, type Hero } from '../utils/campaignPicker';
 import { GAMES, isWon, nextGame, type Attempt } from '../utils/hogwartsCampaign';
 import { must, present } from '../../shared/must.ts';
+
+/** When the stamp moves on to the next game, and when the sheet closes, in ms after a win. */
+const MOVES_ON = 900;
+const CLOSES = 4200;
+/** How long a Hero just picked keeps making its move. */
+const LIVELY = 900;
 
 /** The castle, with the game's visitor coming in to cast at its window. */
 function Castle({
   scene,
   game,
   attempts,
+  win,
   onPick,
 }: {
   scene: HogwartsScene | null;
   game: number;
   attempts: readonly Attempt[];
+  /** The game being stamped as won, or null. */
+  win: number | null;
   onPick: (n: number) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -31,6 +41,8 @@ function Castle({
     scene?.enchant(present(present(host.current).querySelector('svg')));
     duel.current?.front();
     duel.current?.at(game, [cx, top + 14.5], won);
+    // Nobody visits while the castle is being stamped.
+    if (win !== null) duel.current?.calm();
   });
   useEffect(() => {
     if (!scene) return;
@@ -49,15 +61,24 @@ function Castle({
   }, [scene]);
   useEffect(() => {
     at();
-  }, [game, won, attempts]);
+  }, [game, won, attempts, win]);
   return (
-    <div ref={host}>
+    <div ref={host} className="relative">
       <CampaignCastle
+        darkNext
         attempts={attempts}
         selected={`game-${game}`}
-        stamped={null}
+        stamped={win === null ? null : must(GAMES[win - 1]).id}
         onPick={(id) => onPick(must(GAMES.find((g) => g.id === id)).n)}
       />
+      {/* always there, so a screen reader hears the win arrive */}
+      <p role="status" className="pointer-events-none absolute inset-x-0 top-[44%] flex justify-center">
+        {win !== null && (
+          <span className="animate-seal-stamp rounded-panel border border-border bg-surface px-5 py-3 text-[16px] font-semibold text-ok-fg shadow-(--shadow-lg)">
+            Game {win} won
+          </span>
+        )}
+      </p>
     </div>
   );
 }
@@ -66,18 +87,26 @@ function Open({
   picker,
   game,
   attempts,
+  faces,
+  win,
   onGame,
-  onTries,
   onPlayers,
 }: {
   picker: CampaignPickerState;
   game: number;
-  onPlayers: (n: number) => void;
   attempts: readonly Attempt[];
+  faces: HeroFaces | null;
+  win: number | null;
+  onPlayers: (n: number) => void;
   onGame: (n: number) => void;
-  onTries: (() => void) | undefined;
 }) {
   const scene = useScene('hogwarts');
+  const [lively, setLively] = useState<Hero | null>(null);
+  useEffect(() => {
+    if (lively === null) return;
+    const rest = setTimeout(() => setLively(null), LIVELY);
+    return () => clearTimeout(rest);
+  }, [lively]);
   const toggle = (hero: Hero) => {
     const on = picker.heroes.includes(hero);
     // The game takes at least two.
@@ -85,11 +114,12 @@ function Open({
     const heroes = on ? picker.heroes.filter((h) => h !== hero) : [...picker.heroes, hero];
     picker.setHeroes(heroes);
     onPlayers(heroes.length);
+    setLively(on ? null : hero);
   };
-  const wins = GAMES.filter((g) => isWon(attempts, g)).length;
   return (
-    <>
-      <Castle scene={scene} game={game} attempts={attempts} onPick={onGame} />
+    // The Heroes react to who is on the castle (scene.css).
+    <div data-castle-picker className="contents">
+      <Castle scene={scene} game={game} attempts={attempts} win={win} onPick={onGame} />
       <Segmented
         fill
         label="Game"
@@ -106,52 +136,93 @@ function Open({
           <Person
             key={h.key}
             name={h.name}
-            picture={h.key === 'harry' ? scene?.harry : undefined}
+            art={faces?.[h.key]}
             on={picker.heroes.includes(h.key)}
+            lively={lively === h.key}
             onClick={() => toggle(h.key)}
           />
         ))}
       </div>
-      {onTries && (
-        <button type="button" className={`${quietLinkClass} self-end`} onClick={onTries}>
-          {wins} of {GAME_COUNT} won
-        </button>
-      )}
-    </>
+    </div>
   );
 }
 
 export default function HogwartsPicker({
   picker,
   game,
+  win,
   onGame,
   onPlayers,
   onTries,
+  onWinShown,
 }: {
   picker: CampaignPickerState;
   /** The campaign game whose rulebook is on screen. */
   game: number;
+  /** The game just won for the first time, to stamp, or null. */
+  win: number | null;
   onGame: (n: number) => void;
   onPlayers: (n: number) => void;
   /** Opens the record of tries. */
   onTries: () => void;
+  onWinShown: () => void;
 }) {
   const { admin, ready, attempts } = useCampaignRecord();
+  const faces = useHeroFaces();
+  const [open, setOpen] = useState(false);
   const next = ready ? nextGame(attempts)?.n : undefined;
-  const status = () => {
-    if (!ready) return 'Campaign';
-    if (isWon(attempts, must(GAMES[game - 1]))) return 'Won';
-    return game === next ? 'Next' : 'Later';
+  const show = (now: boolean) => {
+    setOpen(now);
+    if (!now) onWinShown();
   };
+  const moveOn = useEffectEvent((n: number) => onGame(n));
+  const close = useEffectEvent(() => show(false));
+  useEffect(() => {
+    if (win === null) return;
+    const on = setTimeout(() => moveOn(win + 1), MOVES_ON);
+    const off = setTimeout(() => close(), CLOSES);
+    return () => {
+      clearTimeout(on);
+      clearTimeout(off);
+    };
+  }, [win]);
+  const wins = GAMES.filter((g) => isWon(attempts, g)).length;
+  const crew = HEROES.filter((h) => picker.heroes.includes(h.key));
   return (
     <>
-      <Capsule title={`Game ${game}`} note={status()}>
+      <Capsule
+        title={`Game ${game}`}
+        detail={
+          <>
+            <span className="sr-only">with {crew.map((h) => h.name).join(' and ')}</span>
+            {faces && (
+              <span aria-hidden="true" className="flex *:not-first:-ml-1.5">
+                {crew.map((h) => (
+                  <Face key={h.key} art={faces[h.key]} className="size-5.5" />
+                ))}
+              </span>
+            )}
+          </>
+        }
+        heading="Hogwarts Campaign"
+        aside={
+          admin && (
+            // 20px from the ✕, so their 44px tap areas don’t meet.
+            <button type="button" className={`mr-2 ${quietLinkClass}`} onClick={onTries}>
+              {wins} of {GAME_COUNT} won
+            </button>
+          )
+        }
+        open={open || win !== null}
+        onOpen={show}
+      >
         <Open
           picker={picker}
           game={game}
           attempts={attempts}
+          faces={faces}
+          win={win}
           onGame={onGame}
-          onTries={admin ? onTries : undefined}
           onPlayers={onPlayers}
         />
       </Capsule>

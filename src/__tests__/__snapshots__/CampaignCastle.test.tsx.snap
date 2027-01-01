@@ -3683,75 +3683,51 @@ exports[`the castle > draws all seven won, people in the hall, and holds still w
               cy="313"
               r="3"
             />
-            <circle
-              class="origin-center animate-castle-steam transform-fill"
-              cx="345.5"
-              cy="287"
-              fill="url(#castle-steam)"
-              r="5"
-              style="transform: translate(-3px, -5px) scale(0.9); animation-delay: 0s;"
-            />
-            <circle
-              class="origin-center animate-castle-steam transform-fill"
-              cx="345.5"
-              cy="287"
-              fill="url(#castle-steam)"
-              r="5"
-              style="transform: translate(-16px, -11px) scale(1.4); animation-delay: -2.2s;"
-            />
-            <circle
-              class="origin-center animate-castle-steam transform-fill"
-              cx="345.5"
-              cy="287"
-              fill="url(#castle-steam)"
-              r="5"
-              style="transform: translate(-31px, -16px) scale(1.9); animation-delay: -4.4s;"
-            />
-            <circle
-              class="origin-center animate-castle-steam transform-fill"
-              cx="345.5"
-              cy="287"
-              fill="url(#castle-steam)"
-              r="5"
-              style="transform: translate(-48px, -20px) scale(2.4); animation-delay: -6.6s;"
-            />
-            <circle
-              class="origin-center animate-castle-steam transform-fill"
-              cx="345.5"
-              cy="287"
-              fill="url(#castle-steam)"
-              r="5"
-              style="transform: translate(-66px, -24px) scale(2.9); animation-delay: -8.8s;"
-            />
+            <g
+              class="animate-castle-puffs"
+            >
+              <circle
+                class="origin-center animate-castle-steam transform-fill"
+                cx="345.5"
+                cy="287"
+                fill="url(#castle-steam)"
+                r="5"
+                style="transform: translate(-3px, -5px) scale(0.9); animation-delay: 0s;"
+              />
+              <circle
+                class="origin-center animate-castle-steam transform-fill"
+                cx="345.5"
+                cy="287"
+                fill="url(#castle-steam)"
+                r="5"
+                style="transform: translate(-16px, -11px) scale(1.4); animation-delay: -2.2s;"
+              />
+              <circle
+                class="origin-center animate-castle-steam transform-fill"
+                cx="345.5"
+                cy="287"
+                fill="url(#castle-steam)"
+                r="5"
+                style="transform: translate(-31px, -16px) scale(1.9); animation-delay: -4.4s;"
+              />
+              <circle
+                class="origin-center animate-castle-steam transform-fill"
+                cx="345.5"
+                cy="287"
+                fill="url(#castle-steam)"
+                r="5"
+                style="transform: translate(-48px, -20px) scale(2.4); animation-delay: -6.6s;"
+              />
+              <circle
+                class="origin-center animate-castle-steam transform-fill"
+                cx="345.5"
+                cy="287"
+                fill="url(#castle-steam)"
+                r="5"
+                style="transform: translate(-66px, -24px) scale(2.9); animation-delay: -8.8s;"
+              />
+            </g>
           </g>
-        </g>
-        <g
-          class="animate-castle-inside opacity-0"
-        >
-          <circle
-            class="origin-center animate-castle-steam transform-fill"
-            cx="236"
-            cy="266"
-            fill="url(#castle-steam)"
-            r="4"
-            style="animation-delay: 0s;"
-          />
-          <circle
-            class="origin-center animate-castle-steam transform-fill"
-            cx="236"
-            cy="266"
-            fill="url(#castle-steam)"
-            r="4"
-            style="animation-delay: -3.6s;"
-          />
-          <circle
-            class="origin-center animate-castle-steam transform-fill"
-            cx="236"
-            cy="266"
-            fill="url(#castle-steam)"
-            r="4"
-            style="animation-delay: -7.2s;"
-          />
         </g>
       </g>
     </g>
@@ -6718,75 +6694,51 @@ exports[`the castle > draws three games won, the third just now, with everything
               cy="313"
               r="3"
             />
-            <circle
-              class="origin-center animate-castle-steam transform-fill"
-              cx="345.5"
-              cy="287"
-              fill="url(#castle-steam)"
-              r="5"
-              style="transform: translate(-3px, -5px) scale(0.9); animation-delay: 0s;"
-            />
-            <circle
-              class="origin-center animate-castle-steam transform-fill"
-              cx="345.5"
-              cy="287"
-              fill="url(#castle-steam)"
-              r="5"
-              style="transform: translate(-16px, -11px) scale(1.4); animation-delay: -2.2s;"
-            />
-            <circle
-              class="origin-center animate-castle-steam transform-fill"
-              cx="345.5"
-              cy="287"
-              fill="url(#castle-steam)"
-              r="5"
-              style="transform: translate(-31px, -16px) scale(1.9); animation-delay: -4.4s;"
-            />
-            <circle
-              class="origin-center animate-castle-steam transform-fill"
-              cx="345.5"
-              cy="287"
-              fill="url(#castle-steam)"
-              r="5"
-              style="transform: translate(-48px, -20px) scale(2.4); animation-delay: -6.6s;"
-            />
-            <circle
-              class="origin-center animate-castle-steam transform-fill"
-              cx="345.5"
-              cy="287"
-              fill="url(#castle-steam)"
-              r="5"
-              style="transform: translate(-66px, -24px) scale(2.9); animation-delay: -8.8s;"
-            />
+            <g
+              class="animate-castle-puffs"
+            >
+              <circle
+                class="origin-center animate-castle-steam transform-fill"
+                cx="345.5"
+                cy="287"
+                fill="url(#castle-steam)"
+                r="5"
+                style="transform: translate(-3px, -5px) scale(0.9); animation-delay: 0s;"
+              />
+              <circle
+                class="origin-center animate-castle-steam transform-fill"
+                cx="345.5"
+                cy="287"
+                fill="url(#castle-steam)"
+                r="5"
+                style="transform: translate(-16px, -11px) scale(1.4); animation-delay: -2.2s;"
+              />
+              <circle
+                class="origin-center animate-castle-steam transform-fill"
+                cx="345.5"
+                cy="287"
+                fill="url(#castle-steam)"
+                r="5"
+                style="transform: translate(-31px, -16px) scale(1.9); animation-delay: -4.4s;"
+              />
+              <circle
+                class="origin-center animate-castle-steam transform-fill"
+                cx="345.5"
+                cy="287"
+                fill="url(#castle-steam)"
+                r="5"
+                style="transform: translate(-48px, -20px) scale(2.4); animation-delay: -6.6s;"
+              />
+              <circle
+                class="origin-center animate-castle-steam transform-fill"
+                cx="345.5"
+                cy="287"
+                fill="url(#castle-steam)"
+                r="5"
+                style="transform: translate(-66px, -24px) scale(2.9); animation-delay: -8.8s;"
+              />
+            </g>
           </g>
-        </g>
-        <g
-          class="animate-castle-inside opacity-0"
-        >
-          <circle
-            class="origin-center animate-castle-steam transform-fill"
-            cx="236"
-            cy="266"
-            fill="url(#castle-steam)"
-            r="4"
-            style="animation-delay: 0s;"
-          />
-          <circle
-            class="origin-center animate-castle-steam transform-fill"
-            cx="236"
-            cy="266"
-            fill="url(#castle-steam)"
-            r="4"
-            style="animation-delay: -3.6s;"
-          />
-          <circle
-            class="origin-center animate-castle-steam transform-fill"
-            cx="236"
-            cy="266"
-            fill="url(#castle-steam)"
-            r="4"
-            style="animation-delay: -7.2s;"
-          />
         </g>
       </g>
     </g>

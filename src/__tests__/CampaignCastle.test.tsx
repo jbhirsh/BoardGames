@@ -34,4 +34,14 @@ describe('the castle', () => {
   it('draws all seven won, people in the hall, and holds still when less motion is asked for', () => {
     expect(draw(7, null, true)).toMatchSnapshot();
   });
+
+  it('keeps the next window shut in the picker, ringed only if picked', () => {
+    stubMatchMedia(false);
+    const next = (darkNext: boolean) =>
+      render(
+        <CampaignCastle darkNext={darkNext} attempts={won(1)} selected={null} stamped={null} onPick={() => {}} />,
+      ).container.querySelector('[data-next="true"] path');
+    expect(next(false)).toHaveClass('fill-castle-next');
+    expect(next(true)).toHaveClass('fill-castle-shut');
+  });
 });
