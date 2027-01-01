@@ -1,6 +1,6 @@
 // The Rule Helper's Timer tab, a rule's timer and the calculator in Game end (#912).
 import { openGameEnd, openSetup } from './helpers/ruleHelper';
-import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach, beforeAll } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import RulesPage from '../components/RulesPage';
@@ -46,6 +46,16 @@ const run = (seconds: number) => {
 };
 /** The rule's own timer word, in the open tab. */
 const word = () => screen.getByRole('button', { name: 'timer' });
+
+// The first test would otherwise pay for the page's first draw and the calculator's import.
+beforeAll(async () => {
+  await Promise.all([import('../components/ScoreCalculatorPage'), import('../components/TeamPad')]);
+  renderAt('/rules/taboo');
+  openGameEnd();
+  fireEvent.click(screen.getByRole('button', { name: 'Calculator' }));
+  await act(() => vi.dynamicImportSettled());
+  cleanup();
+});
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
