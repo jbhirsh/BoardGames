@@ -1,6 +1,6 @@
 /**
- * What the Rule Helper's campaign picker does to a game's cards. Dungeon Crawler Carl's lines are cut to the mode and
- * floor picked, by their ids. Hogwarts Battle's setup lines name the heroes picked. Pure.
+ * What the Rule Helper's campaign picker does to a game's cards. Dungeon Crawler Carl's lines are cut to the mode,
+ * floor and crawlers picked, and worded for them, by their ids. Hogwarts Battle's setup lines name the heroes picked. Pure.
  */
 import type { GameCards } from '../data/gameCards';
 import type { SetupLine } from '../data/setupTypes';
@@ -20,6 +20,8 @@ export interface FloorView {
   floor: number;
   /** Nothing cleared and no defeat on Floor 1 yet. */
   fresh: boolean;
+  /** The crawlers playing; both when not given. */
+  who?: Who;
 }
 
 const words = (list: string) => list.split(' ');
@@ -31,7 +33,7 @@ const CAMPAIGN_ONLY = {
 };
 const ARCADE_ONLY = {
   setup: words('s11 s12 s13 s24'),
-  howto: ['h36'],
+  howto: ['h36', 'h74'],
   scoring: words('r6 r7 r18 r21 r25 r26 r27'),
 };
 
@@ -53,8 +55,13 @@ export function hiddenLines({ mode, floor, fresh }: FloorView, kind: 'setup' | '
     if (floor !== 3) hide('h69');
     return hidden;
   }
-  if (kind === 'scoring') return hidden;
-  hide('s3');
+  if (kind === 'scoring') {
+    // The boss count to clear is Floor 1's.
+    if (floor !== 1) hide('r6');
+    return hidden;
+  }
+  // The picker has already said who plays (s2), and `crawlerWords` puts s9 in s7.
+  hide('s2 s3 s9');
   if (campaign) hide(fresh ? 's4 s5 s6' : 's7 s8 s9 s10');
   if (floor === 3) hide('achievements');
   // Races and classes come in Arcade, and in a campaign after two floors.
@@ -75,14 +82,41 @@ function floorWords(floor: number): Readonly<Record<string, string | undefined>>
   };
 }
 
-/** The cards of Dungeon Crawler Carl for one mode and floor. */
+const CRAWLERS = { carl: 'Carl', donut: 'Donut' };
+
+/** Lines that count the crawlers or name one, in the words for who is playing. */
+function crawlerWords(who: Who): Readonly<Record<string, string | undefined>> {
+  const solo = who === 'both' ? null : CRAWLERS[who];
+  return {
+    s7: `Use pencil. Write your party name and ${solo ? `${solo}’s name` : 'both crawler names'} on the campaign sheet.`,
+    s8: `Write ${solo ? `${solo}’s` : 'each crawler’s'} 3 Starting Character cards on the deck list. Leave the race, class and signature card sections blank for now.`,
+    'stairs@1': solo
+      ? 'Place 1 Stairs card next to the floor mat.'
+      : 'Place 2 Stairs cards, one per player, next to the floor mat.',
+    ...(solo && {
+      portrait: `Place ${solo}’s portrait card in its space on your player mat.`,
+      'deck-list': `Gather your 11-card starting deck: 6 Strike, 1 New Achievement!, 1 Rest and ${solo}’s 3 Starting Character cards.`,
+    }),
+    r1: solo ? 'You go down the stairs.' : 'You both go down the stairs.',
+    r2: solo ? 'Your health drops to zero.' : 'Either crawler’s health drops to zero.',
+    r6: solo
+      ? 'Defeat at least 1 neighborhood boss and 1 borough boss before you take the stairs.'
+      : 'Defeat at least 2 neighborhood bosses and 2 borough bosses (1 of each per player) before you take the stairs.',
+    r8: `After a game, note the listed XP of each achievement you completed. Add it to the current floor score and your XP. Each achievement can be completed only once${solo ? '' : ' between you'}.`,
+  };
+}
+
+/** The cards of Dungeon Crawler Carl for one mode, floor and set of crawlers. */
 export function floorCards(cards: GameCards, view: FloorView): GameCards {
   const { setup, howto, scoring } = cards;
   const kept = <T extends { id: string }>(lines: readonly T[], kind: 'setup' | 'howto' | 'scoring') => {
     const hidden = hiddenLines(view, kind);
     return lines.filter((l) => !hidden.has(l.id));
   };
-  const named = floorWords(view.floor);
+  const named: Readonly<Record<string, string | undefined>> = {
+    ...floorWords(view.floor),
+    ...crawlerWords(view.who ?? 'both'),
+  };
   return {
     ...cards,
     ...(setup && {
@@ -95,7 +129,15 @@ export function floorCards(cards: GameCards, view: FloorView): GameCards {
       },
     }),
     ...(howto && { howto: { ...howto, lines: kept(howto.lines, 'howto') } }),
-    ...(scoring && { scoring: { ...scoring, rules: kept(scoring.rules, 'scoring') } }),
+    ...(scoring && {
+      scoring: {
+        ...scoring,
+        rules: kept(scoring.rules, 'scoring').map((r) => {
+          const own = named[r.id];
+          return own === undefined ? r : { ...r, text: own };
+        }),
+      },
+    }),
   };
 }
 
