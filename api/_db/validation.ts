@@ -12,6 +12,7 @@ import {
   KEYWORD_IDS,
   MINS_MAX,
   NAME_RE,
+  isVoterName,
   NOTE_MAX,
   PLAYERS_MAX,
   WISHLIST_SECTION_IDS,
@@ -146,7 +147,7 @@ export const pollRow = createInsertSchema(polls, {
 export const pollBallotRow = createInsertSchema(pollBallots, {
   pollId: (s) => s.regex(POLL_ID_RE, "A poll's id is 16 hex characters"),
   anonId: (s) => s.regex(ANON_RE, "A browser's id is 8 to 64 letters, digits and dashes"),
-  name: (s) => s.regex(NAME_RE, "A voter's name is letters, digits, spaces and . ' -, up to 30"),
+  name: (s) => s.refine(isVoterName, "A voter's name is letters, digits, spaces and . ' -, up to 30"),
   picks: z
     .array(z.string().regex(POLL_KEY_RE, "A pick is a game's slug or bgg:<id>"))
     .refine((p) => new Set(p).size === p.length, 'A game is ticked once'),
@@ -157,7 +158,7 @@ export const pollGameRow = createInsertSchema(pollGames, {
   pollId: (s) => s.regex(POLL_ID_RE, "A poll's id is 16 hex characters"),
   key: (s) => s.regex(POLL_KEY_RE, "A poll game's key is a slug or bgg:<id>"),
   name: nameOfGame,
-  addedBy: (s) => s.regex(NAME_RE, "A voter's name is letters, digits, spaces and . ' -, up to 30"),
+  addedBy: (s) => s.refine(isVoterName, "A voter's name is letters, digits, spaces and . ' -, up to 30"),
   img: (s) => s.regex(IMAGE_RE, 'Box art is a file the site serves or an https link').nullable(),
 });
 

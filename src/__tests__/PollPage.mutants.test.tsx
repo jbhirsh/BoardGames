@@ -21,11 +21,12 @@ const poll = (over: Partial<PollData> = {}): PollData => ({
   addedGames: [],
   closesAt: new Date(2030, 0, 8).getTime(),
   ballots: [
-    { name: 'Sam', picks: [second.slug, third.slug] },
-    { name: 'Dana', picks: [second.slug] },
+    { name: 'Sam', picks: [second.slug, third.slug], alias: null },
+    { name: 'Dana', picks: [second.slug], alias: null },
   ],
   mine: null,
   filters: null,
+  masked: false,
   ...over,
 });
 
@@ -69,12 +70,16 @@ describe('the poll page, exactly', () => {
     [
       'tied',
       [
-        { name: 'Sam', picks: [second.slug] },
-        { name: 'Dana', picks: [third.slug] },
+        { name: 'Sam', picks: [second.slug], alias: null },
+        { name: 'Dana', picks: [third.slug], alias: null },
       ],
       `${second.name} · ${third.name} tied with 1 vote`,
     ],
-    ['ahead by one vote, in the singular', [{ name: 'Sam', picks: [second.slug] }], `${second.name} leads with 1 vote`],
+    [
+      'ahead by one vote, in the singular',
+      [{ name: 'Sam', picks: [second.slug], alias: null }],
+      `${second.name} leads with 1 vote`,
+    ],
     ['ahead by more', poll().ballots, `${second.name} leads with 2 votes`],
   ])('writes the leader into the header, %s', async (_how, ballots, words) => {
     answers({ Poll: () => ({ poll: poll({ ballots }) }) });
@@ -97,7 +102,7 @@ describe('the poll page, exactly', () => {
     'shows each tick as the voter left it, and who voted, where the screen is phone-size: %s',
     async (phone) => {
       stubMatchMedia(phone);
-      answers({ Poll: () => ({ poll: poll({ mine: { name: 'Zed', picks: [second.slug] } }) }) });
+      answers({ Poll: () => ({ poll: poll({ mine: { name: 'Zed', picks: [second.slug], alias: null } }) }) });
       renderPage();
       await screen.findByRole('heading', { level: 2, name: 'Friday night' });
       expect(tickOf(second.name)).toHaveAttribute('aria-pressed', 'true');
@@ -105,16 +110,21 @@ describe('the poll page, exactly', () => {
       fireEvent.contextMenu(tickOf(first.name));
       expect(screen.queryByRole('tooltip')).toBeNull();
       fireEvent.contextMenu(tickOf(second.name));
-      expect(screen.getByRole('tooltip')).toHaveTextContent(/^Sam, Dana, Zed$/);
+      if (phone) {
+        expect(screen.queryByRole('tooltip')).toBeNull();
+        expect(screen.getByRole('button', { name: 'Voted by Sam, Dana, Zed' })).toBeInTheDocument();
+      } else {
+        expect(screen.getByRole('tooltip')).toHaveTextContent(/^Sam, Dana, Zed$/);
+      }
     },
   );
 
   it.each([true, false])('sends a tick as a ballot, wherever the screen is phone-size: %s', async (phone) => {
     stubMatchMedia(phone);
     const spy = answers({
-      Poll: () => ({ poll: poll({ mine: { name: 'Sam', picks: [second.slug] } }) }),
+      Poll: () => ({ poll: poll({ mine: { name: 'Sam', picks: [second.slug], alias: null } }) }),
       SetBallot: ({ name, picks }) => ({
-        setBallot: poll({ mine: { name: name as string, picks: picks as string[] } }),
+        setBallot: poll({ mine: { name: name as string, picks: picks as string[], alias: null } }),
       }),
     });
     renderPage();
@@ -142,12 +152,12 @@ describe('the poll page, exactly', () => {
               awards: [],
             },
           ],
-          ballots: [{ name: 'Dana', picks: ['bgg:266192'] }],
-          mine: { name: 'Zed', picks: ['bgg:266192'] },
+          ballots: [{ name: 'Dana', picks: ['bgg:266192'], alias: null }],
+          mine: { name: 'Zed', picks: ['bgg:266192'], alias: null },
         }),
       }),
       SetBallot: ({ name, picks }) => ({
-        setBallot: poll({ mine: { name: name as string, picks: picks as string[] } }),
+        setBallot: poll({ mine: { name: name as string, picks: picks as string[], alias: null } }),
       }),
     });
     renderPage();

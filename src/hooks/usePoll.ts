@@ -11,6 +11,8 @@ export type PollStatus = 'loading' | 'ready' | 'closed' | 'offline' | 'error';
 export interface Ballot {
   name: string;
   picks: string[];
+  /** The character it shows as while names are masked. */
+  alias?: string | null;
 }
 
 /**
@@ -100,15 +102,19 @@ export function usePoll(pollId: string) {
 
   /** The shown ballot: pending write, server's, or name alone after the last untick. */
   const mine = useMemo<Ballot | null>(
-    () => pending ?? poll?.mine ?? (known ? { name: known, picks: [] } : null),
+    () =>
+      // A tick not yet answered keeps the character the last answer gave.
+      (pending && { ...pending, alias: poll?.mine?.alias }) ??
+      poll?.mine ??
+      (known === null ? null : { name: known, picks: [] }),
     [pending, poll, known],
   );
 
-  /** Ticks or unticks a game; `name` is the first name for a first tick. */
+  /** Ticks or unticks a game; `name` is the first name for a first tick, "" for an anonymous one. */
   const toggle = useCallback(
     (key: string, name?: string) => {
       const who = mine?.name ?? name;
-      if (!who) return;
+      if (who === undefined) return;
       write({ name: who, picks: toggled(mine?.picks ?? [], key) });
     },
     [mine, write],

@@ -10,6 +10,8 @@ export const DESC_MAX = 5000;
 
 /** A display name: letters or digits first, then letters, digits, spaces and . ' -, up to 30 (utils/displayName.ts). */
 export const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N} .'-]{0,29}$/u;
+/** A poll voter's name: a display name, or "" to answer anonymously. */
+export const isVoterName = (name: string): boolean => name === '' || NAME_RE.test(name);
 /** A game's name, in characters. */
 export const GAME_MIN = 2;
 export const GAME_MAX = 80;

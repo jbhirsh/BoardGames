@@ -154,3 +154,33 @@ describe('PollVote, what a press and hold leaves alone', () => {
     expect(screen.getByRole('tooltip')).toBeInTheDocument();
   });
 });
+
+describe('PollVote, names beside the button on a phone', () => {
+  it('writes the names by the tick, with no bubble, and neither a tick nor a name reaches the game around it', () => {
+    const onTick = vi.fn();
+    const onGame = vi.fn();
+    render(
+      <div role="presentation" onClick={onGame}>
+        <PollVote name="Catan" voters={['Ann', 'Bo']} ticked={false} onTick={onTick} beside />
+      </div>,
+    );
+    const tick = screen.getByRole('button', { name: /^Vote for Catan/ });
+    fireEvent.contextMenu(tick);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    fireEvent.click(tick);
+    fireEvent.click(screen.getByRole('button', { name: 'Voted by Ann, Bo' }));
+    expect(onTick).toHaveBeenCalledOnce();
+    expect(onGame).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [false, [], 'flex flex-none'],
+    [true, [], 'flex flex-1'],
+    [true, ['Ann'], 'flex flex-none w-28'],
+  ])('sizes the tick when the row is wide=%s with voters %j', (wide, voters, classes) => {
+    render(<PollVote name="Catan" voters={voters} ticked={false} onTick={vi.fn()} wide={wide} beside />);
+    const holder = screen.getByRole('button', { name: /^Vote for Catan/ }).parentElement as HTMLElement;
+    expect(holder.className.trim()).toBe(classes);
+    expect(screen.queryAllByRole('button')).toHaveLength(voters.length + 1);
+  });
+});

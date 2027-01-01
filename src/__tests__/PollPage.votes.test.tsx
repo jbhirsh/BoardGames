@@ -23,9 +23,10 @@ async function open(over: Partial<PollData> = {}) {
     games: [first.slug, second.slug, third.slug],
     addedGames: [],
     closesAt: new Date(2030, 0, 8).getTime(),
-    ballots: [{ name: 'Sam', picks: [second.slug] }],
-    mine: { name: 'Jo', picks: [] },
+    ballots: [{ name: 'Sam', picks: [second.slug], alias: null }],
+    mine: { name: 'Jo', picks: [], alias: null },
     filters: null,
+    masked: false,
     ...over,
   };
   stubGraphql({ Poll: () => ({ poll }), SetBallot: () => new Promise(() => {}) });
@@ -97,8 +98,8 @@ describe('a poll in order of its votes', () => {
     stubMatchMedia(false);
     await open({
       ballots: [
-        { name: 'Sam', picks: [second.slug, third.slug] },
-        { name: 'Dana', picks: [second.slug] },
+        { name: 'Sam', picks: [second.slug, third.slug], alias: null },
+        { name: 'Dana', picks: [second.slug], alias: null },
       ],
     });
     fireEvent.click(screen.getByRole('button', { name: 'List view' }));
