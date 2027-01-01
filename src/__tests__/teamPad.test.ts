@@ -309,7 +309,7 @@ describe('a game played in rounds (Monikers)', () => {
   it('reads back the rounds it saved, and drops ends that cannot be', () => {
     const save = { names: ['', ''], two: false, turns: 3, log: [[5], [4]], draft: [0] };
     expect(readTeamSave(monikers, { ...save, ends: [1, 2] })).toMatchObject({ ends: [1, 2] });
-    for (const ends of [[2, 1], [3], [0], ['1'], 'no'])
+    for (const ends of [[2, 1], [3], [0], ['1'], [1.5], 'no', 5])
       expect(readTeamSave(monikers, { ...save, ends })).not.toHaveProperty('ends');
     expect(savedTurn(monikers, { ...save, names: ['', ''], ends: [2] })).toMatchObject({ team: 1 });
   });

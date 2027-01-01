@@ -33,7 +33,7 @@ function padding(removes: boolean, clears: boolean) {
 
 /** The × of the box being typed in alone, as each box may already have its − beside it. */
 function BoxClear({ on, beside, onClear }: { on: boolean; beside: boolean; onClear: () => void }) {
-  return on && <ClearButton at={beside ? 'right-10' : 'right-2'} onClick={onClear} />;
+  return on && <ClearButton at={beside ? 'right-9.5' : 'right-1.5'} onClick={onClear} />;
 }
 
 /**

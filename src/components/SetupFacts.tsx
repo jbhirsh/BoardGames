@@ -136,12 +136,7 @@ export function SetupFactsEditor({
             <span className="flex min-w-58 flex-1 justify-end gap-2">
               {(['First team', 'Second team'] as const).map((label, i) => (
                 // The label gives the 32px field a 44px tap area.
-                <Clearable
-                  key={label}
-                  className="-my-1.5 max-w-28 flex-1"
-                  value={facts.names[i] ?? ''}
-                  onClear={() => patch({ names: i ? [facts.names[0], ''] : ['', facts.names[1]] })}
-                >
+                <Clearable key={label} className="-my-1.5 max-w-28 flex-1">
                   <label className="py-1.5">
                     <input
                       aria-label={label}

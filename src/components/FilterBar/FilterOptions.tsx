@@ -94,15 +94,11 @@ export function PlayersInput({ className, id }: { className: string; id?: string
 /** The phone sheet's player count: one rounded box, typed on iOS's own number keypad. 16px as iOS zooms into smaller text; the grey Any stays small. */
 export function PlayersBox() {
   const id = useId();
-  const { state, dispatch } = useFilter();
+  const { state } = useFilter();
   // Nothing to clear in a locked count, or one the search names.
   const held = useLockedFilters().players || parseSearch(state.search).players !== 0;
   return (
-    <Clearable
-      own
-      value={held || state.players === 0 ? '' : String(state.players)}
-      onClear={() => dispatch({ type: 'SET_PLAYERS', payload: 0 })}
-    >
+    <Clearable own value={held || state.players === 0 ? '' : String(state.players)}>
       <label
         htmlFor={id}
         className={`inline-flex items-center rounded-full border border-field bg-bg2 px-0.5 focus-within:border-blue focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue ${tapTargetClass}`}

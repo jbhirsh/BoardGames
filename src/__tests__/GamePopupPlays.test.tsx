@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import GamePopup from '../components/GamePopup';
+import { reopening } from '../client/popupReopen';
 import { AuthContext } from '../context/authContextValue';
 import { FilterProvider } from '../context/FilterContext';
 import { PlayLogContext, type PlayLog } from '../context/playLogValue';
@@ -61,6 +62,16 @@ describe('a game’s pop-up', () => {
     expect(operations(spy)).toEqual([]);
     fireEvent.click(history);
     expect(screen.getByRole('heading', { name: 'The log' })).toBeInTheDocument();
+  });
+
+  it('marks its history entry on the way to History, for Back to open it again', async () => {
+    window.history.replaceState(null, '');
+    render(popup(AZUL, false));
+    await act(async () => {});
+    expect(reopening()).toBeUndefined();
+    fireEvent.click(screen.getByRole('link', { name: 'History of Azul' }));
+    expect(reopening()).toEqual({ anchor: 'game-azul', name: 'Azul' });
+    window.history.replaceState(null, '');
   });
 
   it('names the game inside a box that it is turned to, and leads to the box’s History', () => {

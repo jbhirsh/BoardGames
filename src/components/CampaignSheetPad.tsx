@@ -175,7 +175,7 @@ export default function CampaignSheetPad({ game }: { game: CampaignGameId }) {
               <span className={noteClass} aria-hidden="true">
                 Party name
               </span>
-              <Clearable value={campaign.name} onClear={() => update((c) => ({ ...c, name: '' }))}>
+              <Clearable>
                 <input
                   aria-label="Party name"
                   className={`${nameInputClass} w-full flex-none`}

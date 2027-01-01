@@ -92,10 +92,13 @@ export default function BggLinkSheet({ name, current, onPick, onClose }: Props) 
         <label className="sr-only" htmlFor={fieldId}>
           Name or BoardGameGeek ID
         </label>
-        <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-text3" aria-hidden="true">
+        <span
+          className="pointer-events-none absolute top-1/2 left-3.5 z-1 -translate-y-1/2 text-text3"
+          aria-hidden="true"
+        >
           <SearchIcon />
         </span>
-        <Clearable value={text} onClear={() => setText('')}>
+        <Clearable>
           <input
             id={fieldId}
             className={`${sheetFieldClass} w-full pl-10`}

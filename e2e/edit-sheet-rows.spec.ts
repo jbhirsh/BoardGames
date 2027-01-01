@@ -83,7 +83,7 @@ test('the owner generates both descriptions: the short line fills its field, the
     second.getByText('Check: ‘Reiner’ and ‘Knizia’ aren’t in the rulebook or the description.'),
   ).toBeVisible();
   await expect(writeUp(page).getByText(/\bAI\b|Claude/)).toHaveCount(0);
-  await second.getByLabel('Text').fill('An expedition costs points before it pays them.');
+  await second.getByLabel('Text', { exact: true }).fill('An expedition costs points before it pays them.');
   await writeUp(page).getByRole('group', { name: 'Section 1' }).getByLabel('Heading').fill('Five Expeditions');
   const publishing = nextOperation(page, 'PublishWriteUp');
   await writeUp(page).getByRole('button', { name: 'Publish' }).click();

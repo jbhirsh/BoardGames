@@ -64,11 +64,7 @@ export function SearchBar({
       {open ? (
         <form role="search" className="relative flex h-11 items-center gap-3 px-1.5" onSubmit={onSubmit}>
           {/* Short of the middle, which stays the button's. */}
-          <Clearable
-            value={query}
-            onClear={() => onQuery('')}
-            className={`h-11 ${middle ? 'mr-auto w-[calc(50%-112px)]' : 'flex-1'}`}
-          >
+          <Clearable className={`h-11 ${middle ? 'mr-auto w-[calc(50%-112px)]' : 'flex-1'}`}>
             <label className="flex h-11 items-center">
               <input
                 className="h-8 min-w-0 flex-1 rounded-control border border-field bg-bg px-3 text-[16px] text-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"

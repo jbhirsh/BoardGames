@@ -139,7 +139,7 @@ export default function WordChecker() {
       {/* Field and answer share a 16px inset so edges align. */}
       <form className={`${fieldRowClass} border-b border-border px-4 py-3`} onSubmit={handleCheck}>
         {/* iOS would otherwise capitalize and autocorrect the looked-up word. */}
-        <Clearable className="flex-1" value={isLocked ? '' : input} onClear={() => setInput('')}>
+        <Clearable className="flex-1">
           <input
             className={fieldClass}
             ref={inputRef}

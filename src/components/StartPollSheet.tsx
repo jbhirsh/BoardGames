@@ -70,7 +70,7 @@ export default function StartPollSheet({
         <label className={fieldLabelClass} htmlFor="poll-title">
           Name
         </label>
-        <Clearable value={title} onClear={() => setTitle('')}>
+        <Clearable>
           <input
             id="poll-title"
             className={sheetFieldClass}

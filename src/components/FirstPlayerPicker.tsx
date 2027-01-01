@@ -250,11 +250,7 @@ export default function FirstPlayerPicker({
                   Array.from({ length: teams }, (_, t) => (
                     <li key={`t${t}`} className="flex">
                       {/* A 32px pill in a 44px tap. */}
-                      <Clearable
-                        className="w-full"
-                        value={teamNames[t] ?? ''}
-                        onClear={() => rename('teamNames', t, '')}
-                      >
+                      <Clearable className="w-full">
                         <label className="flex py-1.5">
                           <input
                             size={1}

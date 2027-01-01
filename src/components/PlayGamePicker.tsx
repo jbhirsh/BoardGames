@@ -26,7 +26,7 @@ export default function PlayGamePicker({ games, onPick, onClose }: Props) {
       <label className="sr-only" htmlFor={`${uid}-q`}>
         Search games
       </label>
-      <Clearable className="mt-2 flex-none" value={query} onClear={() => setQuery('')}>
+      <Clearable className="mt-2 flex-none">
         <input
           id={`${uid}-q`}
           className={`${sheetFieldClass} w-full rounded-xl`}

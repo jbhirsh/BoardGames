@@ -77,7 +77,7 @@ export default function SuggestForm() {
         <label className={fieldLabelClass} htmlFor={`${uid}-game`}>
           Game
         </label>
-        <Clearable value={game} onClear={() => setGame('')}>
+        <Clearable>
           <input
             id={`${uid}-game`}
             className={`${fieldClass} h-11`}
@@ -93,7 +93,7 @@ export default function SuggestForm() {
         <label className={fieldLabelClass} htmlFor={`${uid}-name`}>
           Your name
         </label>
-        <Clearable value={name} onClear={() => setName('')}>
+        <Clearable>
           <input
             id={`${uid}-name`}
             className={`${fieldClass} h-11`}
@@ -108,7 +108,7 @@ export default function SuggestForm() {
         <label className={fieldLabelClass} htmlFor={`${uid}-note`}>
           Why? <span className={optionalClass}>(optional)</span>
         </label>
-        <Clearable value={note} onClear={() => setNote('')}>
+        <Clearable>
           <input
             id={`${uid}-note`}
             className={`${fieldClass} h-11`}

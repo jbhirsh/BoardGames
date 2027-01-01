@@ -62,7 +62,7 @@ export default function AddGameSheet({
           <label className={fieldLabelClass} htmlFor={`${uid}-name`}>
             Your first name
           </label>
-          <Clearable value={name} onClear={() => setName('')}>
+          <Clearable>
             <input
               id={`${uid}-name`}
               className={sheetFieldClass}
@@ -79,7 +79,7 @@ export default function AddGameSheet({
           Search
         </label>
         <div className="flex items-center gap-2">
-          <Clearable className="flex-1" value={query} onClear={() => setQuery('')}>
+          <Clearable className="flex-1">
             <input
               id={`${uid}-q`}
               className={`${sheetFieldClass} flex-1`}

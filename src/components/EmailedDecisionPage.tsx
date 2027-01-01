@@ -309,7 +309,7 @@ function RenameForm({ uid, game, onLookUp }: { uid: string; game: string; onLook
         Wrong game? Correct the name and look it up again.
       </label>
       <div className="flex gap-2">
-        <Clearable className="flex-1" value={name} onClear={() => setName('')}>
+        <Clearable className="flex-1">
           <input
             id={`${uid}-game`}
             className={`h-11 min-w-0 flex-1 ${signInInputClass}`}

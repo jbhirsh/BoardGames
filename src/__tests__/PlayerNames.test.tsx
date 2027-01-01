@@ -108,3 +108,31 @@ describe('PlayerNames, laid out', () => {
     vi.restoreAllMocks();
   });
 });
+
+describe('a name box’s ×', () => {
+  const box = (seat: number) => screen.getByRole('textbox', { name: `Player ${seat} name` });
+
+  it('is on the box being typed in alone, clears it and keeps it focused', () => {
+    const onRename = vi.fn();
+    render(<PlayerNames names={names} placeholder={placeholder} onRename={onRename} />);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    fireEvent.focus(box(2));
+    // Nothing to clear in an empty one.
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    fireEvent.focus(box(1));
+    expect(box(1)).toHaveClass('max-sm:pr-10');
+    expect(box(3)).not.toHaveClass('max-sm:pr-10');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear text' }));
+    expect(onRename).toHaveBeenCalledExactlyOnceWith(0, '');
+    expect(box(1)).toHaveFocus();
+  });
+
+  it('makes room beside a box’s −', () => {
+    render(<PlayerNames names={names} placeholder={placeholder} onRename={vi.fn()} onRemove={vi.fn()} />);
+    expect(box(1)).toHaveClass('pr-10');
+    expect(box(1)).not.toHaveClass('max-sm:pr-18');
+    fireEvent.focus(box(1));
+    expect(box(1)).toHaveClass('max-sm:pr-18');
+    expect(screen.getByRole('button', { name: 'Clear text' })).toHaveClass('right-9.5');
+  });
+});

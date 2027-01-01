@@ -154,14 +154,7 @@ function QueueRow({
             lookUp(typed);
           }}
         >
-          <Clearable
-            className="flex-1"
-            value={game}
-            onClear={() => {
-              setGame('');
-              setError(null);
-            }}
-          >
+          <Clearable className="flex-1">
             <input
               className={`${fieldClass} h-11 flex-1 font-semibold sm:h-8.5`}
               aria-label={`Game name for ${item.name}'s suggestion “${item.game}”`}
@@ -486,7 +479,7 @@ function AddGameForm() {
         <label className={fieldLabelClass} htmlFor={`${uid}-game`}>
           Game
         </label>
-        <Clearable value={game} onClear={() => setGame('')}>
+        <Clearable>
           <input
             id={`${uid}-game`}
             className={`${fieldClass} h-11`}
@@ -501,7 +494,7 @@ function AddGameForm() {
         <label className={fieldLabelClass} htmlFor={`${uid}-name`}>
           Added by
         </label>
-        <Clearable value={name} onClear={() => setName('')}>
+        <Clearable>
           <input
             id={`${uid}-name`}
             className={`${fieldClass} h-11`}
@@ -514,7 +507,7 @@ function AddGameForm() {
         <label className={fieldLabelClass} htmlFor={`${uid}-note`}>
           Note <span className={optionalClass}>(optional)</span>
         </label>
-        <Clearable value={note} onClear={() => setNote('')}>
+        <Clearable>
           <input
             id={`${uid}-note`}
             className={`${fieldClass} h-11`}

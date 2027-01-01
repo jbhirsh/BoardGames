@@ -231,7 +231,7 @@ export function ChatForm({
       className={`${fieldRowClass} px-4 pt-2.5 pb-[max(10px,env(safe-area-inset-bottom))] ${noticeAbove ? '' : 'border-t border-border'}`}
       onSubmit={onSubmit}
     >
-      <Clearable className="flex-1" value={isLoading ? '' : input} onClear={() => onInput('')}>
+      <Clearable className="flex-1">
         <input
           className={`${fieldClass} max-sm:min-h-11`}
           ref={inputRef}

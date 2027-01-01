@@ -108,7 +108,7 @@ function SectionFields({
           {section.heading.length}/{HEADING_MAX}
         </span>
       </span>
-      <Clearable value={section.heading} onClear={() => onEdit({ heading: '' })}>
+      <Clearable>
         <input
           id={headingId}
           className={`${fieldClass} h-11 ${sectionFieldClass}`}

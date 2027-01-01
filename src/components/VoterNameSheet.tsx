@@ -40,13 +40,7 @@ export default function VoterNameSheet({
           <label className="sr-only" htmlFor={id}>
             Your first name
           </label>
-          <Clearable
-            value={name}
-            onClear={() => {
-              setName('');
-              setError(null);
-            }}
-          >
+          <Clearable>
             <input
               id={id}
               className={sheetFieldClass}

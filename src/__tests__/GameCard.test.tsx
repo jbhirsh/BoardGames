@@ -20,6 +20,13 @@ function renderWithContext(ui: React.ReactElement, url = '/') {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('GameCard', () => {
+  it('is open at once where Back asks its history entry to open it again', () => {
+    window.history.replaceState({ reopen: { anchor: 'game-quick-game', name: 'Quick Game' } }, '');
+    renderWithContext(<GameCard game={quickGame} />);
+    expect(screen.getByRole('dialog', { name: 'About Quick Game' })).toBeInTheDocument();
+    window.history.replaceState(null, '');
+  });
+
   it('renders the game name', () => {
     renderWithContext(<GameCard game={quickGame} />);
     expect(screen.getByText('Quick Game')).toBeInTheDocument();

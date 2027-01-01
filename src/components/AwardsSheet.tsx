@@ -78,7 +78,7 @@ function AddAward({
             <label className="mb-1 block text-[12px] text-text2" htmlFor={`${uid}-name`}>
               Award
             </label>
-            <Clearable value={name} onClear={() => setName('')}>
+            <Clearable>
               <input
                 id={`${uid}-name`}
                 className={`${fieldClass} h-11 w-full`}

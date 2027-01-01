@@ -17,10 +17,10 @@ export default function SearchInput() {
   }, [dispatch]);
 
   return (
-    <div className="relative min-w-0 flex-1 lg:w-44 lg:flex-none xl:w-58 [&>svg]:pointer-events-none [&>svg]:absolute [&>svg]:top-1/2 [&>svg]:left-3.5 [&>svg]:-translate-y-1/2 [&>svg]:text-text3">
+    <div className="relative min-w-0 flex-1 lg:w-44 lg:flex-none xl:w-58 [&>svg]:pointer-events-none [&>svg]:absolute [&>svg]:top-1/2 [&>svg]:left-3.5 [&>svg]:z-1 [&>svg]:-translate-y-1/2 [&>svg]:text-text3">
       <SearchIcon />
       {/* autocorrect off so iOS does not rewrite game names mid-search */}
-      <Clearable value={state.search} onClear={() => dispatch({ type: 'SET_SEARCH', payload: '' })}>
+      <Clearable>
         <input
           ref={box}
           type="text"
