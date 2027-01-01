@@ -10,7 +10,7 @@ import { ytURL } from '../utils/urls';
 import type { Game, SubGame } from '../data/types';
 import { useHelperTimer } from '../context/helperTimerValue';
 import RuleHelper from './RuleHelper';
-import DccPicker, { DccInline } from './DccPicker';
+import DccPicker from './DccPicker';
 import HogwartsPicker from './HogwartsPicker';
 import { FloorResult, GameResult } from './CampaignResult';
 import { CAMPAIGN_GAME } from '../data/hogwartsCampaign';
@@ -85,9 +85,6 @@ export default function RulesHelper({
   const { pathname }: Location<unknown> = useLocation();
   // The campaign game or floor just won for the first time, while its picker plays it.
   const [win, setWin] = useState<number | null>(null);
-  const [dungeonOpen, setDungeonOpen] = useState(false);
-  // Held for the visit, so that the first tap doesn't take the dungeon away before the second.
-  const [drawn] = useState(() => game.slug === DCC && picker.untouched);
   const cardKey = `${game.slug}${part === undefined ? '' : `.${part}`}`;
   const howtoJson = book.part === undefined ? stored?.howto : undefined;
   // House rules head How to play, and are all of it where the rulebook has no card.
@@ -161,14 +158,7 @@ export default function RulesHelper({
         note={
           <>
             {game.slug === DCC && (
-              <DccPicker
-                picker={picker}
-                win={win}
-                open={dungeonOpen}
-                onOpen={setDungeonOpen}
-                onPlayers={choosePlayers}
-                onWinShown={() => setWin(null)}
-              />
+              <DccPicker picker={picker} win={win} onPlayers={choosePlayers} onWinShown={() => setWin(null)} />
             )}
             {chapter !== null && (
               <HogwartsPicker
@@ -203,8 +193,6 @@ export default function RulesHelper({
           ),
           setup: setupHere && (
             <>
-              {/* The sheet draws the same dungeon, so the page's gives way to it. */}
-              {drawn && !dungeonOpen && win === null && <DccInline picker={picker} onPlayers={choosePlayers} />}
               <SetupTab
                 game={game}
                 book={book}

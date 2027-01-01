@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadSheet } from '../client/campaignStore';
 import { FloorResult, GameResult } from '../components/CampaignResult';
-import DccPicker, { DccInline } from '../components/DccPicker';
+import DccPicker from '../components/DccPicker';
 import HogwartsPicker from '../components/HogwartsPicker';
 import { useCampaignPicker } from '../hooks/useCampaignPicker';
 import { useSetupCard } from '../hooks/useSetupCard';
@@ -116,17 +116,9 @@ function Winning({ onGame }: { onGame: (n: number) => void }) {
 function Dungeon({ onPlayers }: { onPlayers: (n: number) => void }) {
   const picker = useCampaignPicker(DCC);
   const [win, setWin] = useState<number | null>(null);
-  const [open, setOpen] = useState(false);
   return (
     <>
-      <DccPicker
-        picker={picker}
-        win={win}
-        open={open}
-        onOpen={setOpen}
-        onPlayers={onPlayers}
-        onWinShown={() => setWin(null)}
-      />
+      <DccPicker picker={picker} win={win} onPlayers={onPlayers} onWinShown={() => setWin(null)} />
       <FloorResult picker={picker} onWin={setWin} />
     </>
   );
@@ -720,25 +712,25 @@ describe('ticks on a card cut to one floor', () => {
   });
 });
 
-describe('the dungeon on the page', () => {
-  function Page({ onPlayers }: { onPlayers: (n: number) => void }) {
-    const picker = useCampaignPicker(DCC);
-    return <DccInline picker={picker} onPlayers={onPlayers} />;
-  }
+describe('the crawlers in the dungeon’s sheet', () => {
+  const openSheet = () => fireEvent.click(screen.getByRole('button', { name: /^Floor 1 with/ }));
 
   it('starts with both crawlers, and remembers who was tapped', () => {
     const onPlayers = vi.fn();
-    const { unmount } = render(<Page onPlayers={onPlayers} />);
+    const { unmount } = render(<Dungeon onPlayers={onPlayers} />);
+    openSheet();
     expect([pressed('Carl'), pressed('Donut')]).toEqual(['true', 'true']);
     click('Carl');
     expect(onPlayers).toHaveBeenLastCalledWith(1);
     unmount();
-    render(<Page onPlayers={onPlayers} />);
+    render(<Dungeon onPlayers={vi.fn()} />);
+    openSheet();
     expect([pressed('Carl'), pressed('Donut')]).toEqual(['false', 'true']);
   });
 
   it('names each crawler, with no stand-in letter, until its face is here', () => {
-    render(<Page onPlayers={vi.fn()} />);
+    render(<Dungeon onPlayers={vi.fn()} />);
+    openSheet();
     const names = ['Carl', 'Donut'].map((name) => screen.getByRole('button', { name }).textContent);
     expect(names).toEqual(['Carl', 'Donut']);
   });
