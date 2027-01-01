@@ -102,8 +102,8 @@ function Open({
 }) {
   const scene = useScene('hogwarts');
   const [lively, setLively] = useState<Hero | null>(null);
+  // Resting a Hero who isn't moving changes nothing.
   useEffect(() => {
-    if (lively === null) return;
     const rest = setTimeout(() => setLively(null), LIVELY);
     return () => clearTimeout(rest);
   }, [lively]);

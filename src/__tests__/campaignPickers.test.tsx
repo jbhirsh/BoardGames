@@ -428,8 +428,11 @@ const duelFake = () => {
 const owner = (won: number[]) => {
   scenes.record = { admin: true, ready: true, attempts: won.map((n) => attempt(n, true)), history: [] };
 };
-const view = (game: number, onPlayers: (n: number) => void = vi.fn()) => <Picker game={game} onPlayers={onPlayers} />;
-function Picker({ game, onPlayers }: { game: number; onPlayers: (n: number) => void }) {
+const view = (game: number, onPlayers: (n: number) => void = vi.fn(), onWinShown: () => void = vi.fn()) => (
+  <Picker game={game} onPlayers={onPlayers} onWinShown={onWinShown} />
+);
+function Picker(props: { game: number; onPlayers: (n: number) => void; onWinShown: () => void }) {
+  const { game, onPlayers, onWinShown } = props;
   const picker = useCampaignPicker('hogwarts-battle');
   return (
     <HogwartsPicker
@@ -439,7 +442,7 @@ function Picker({ game, onPlayers }: { game: number; onPlayers: (n: number) => v
       onGame={vi.fn()}
       onPlayers={onPlayers}
       onTries={vi.fn()}
-      onWinShown={vi.fn()}
+      onWinShown={onWinShown}
     />
   );
 }
@@ -506,6 +509,36 @@ describe('the castle picker, piece by piece', () => {
     vi.useRealTimers();
   });
 
+  it('gives each Hero picked a whole moment, however soon after the last', () => {
+    vi.useFakeTimers();
+    render(view(1));
+    click(/^Game 1 with/);
+    click('Ron');
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    click('Neville');
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(screen.getByRole('button', { name: 'Neville' })).toHaveAttribute('data-hero-hi');
+    vi.useRealTimers();
+  });
+
+  it('stamps nothing with no win to show', () => {
+    const fake = duelFake();
+    scenes.hogwarts = fake.scene;
+    const onWinShown = vi.fn();
+    render(view(1, vi.fn(), onWinShown));
+    click(/^Game 1 with/);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(screen.getByTestId('castle').dataset.stamped).toBe('');
+    expect(fake.duel.calm).not.toHaveBeenCalled();
+    expect(onWinShown).not.toHaveBeenCalled();
+    click(/^Close/);
+    expect(onWinShown).toHaveBeenCalledOnce();
+  });
+
   it('stamps a first win, moves on, then closes', () => {
     vi.useFakeTimers();
     owner([1]);
@@ -541,6 +574,19 @@ describe('the castle picker, piece by piece', () => {
     vi.useRealTimers();
   });
 
+  it('stays open when opened again after an early close', () => {
+    vi.useFakeTimers();
+    owner([1]);
+    render(<Winning onGame={vi.fn()} />);
+    click(/^Close/);
+    click(/^Game 1 with/);
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
   it('brings the visitor to the game’s window, and takes it away', () => {
     const fake = duelFake();
     scenes.hogwarts = fake.scene;
@@ -569,9 +615,9 @@ describe('the castle picker, piece by piece', () => {
 
 describe('what Game end asks', () => {
   const game = { min: 2, max: 4 } as Game;
-  const log = (chapter: number, onGame: (n: number) => void) => {
+  const log = (chapter: number, onGame: (n: number) => void, onWin: (n: number) => void = vi.fn()) => {
     owner([]);
-    render(<GameResult game={game} chapter={chapter} onQueued={vi.fn()} onGame={onGame} onWin={vi.fn()} />);
+    render(<GameResult game={game} chapter={chapter} onQueued={vi.fn()} onGame={onGame} onWin={onWin} />);
     expect(screen.queryByText(/Logging/)).toBeNull();
     click('Log the result');
     expect(screen.getByText(`Logging ${chapter}`)).toBeInTheDocument();
@@ -579,10 +625,12 @@ describe('what Game end asks', () => {
 
   it.each(['Close log', 'Save lost', 'Save last'])('stays on the game, its sheet shut, after %s', (button) => {
     const onGame = vi.fn();
-    log(3, onGame);
+    const onWin = vi.fn();
+    log(3, onGame, onWin);
     click(button);
     expect(screen.queryByText(/Logging/)).toBeNull();
     expect(onGame).not.toHaveBeenCalled();
+    expect(onWin).not.toHaveBeenCalled();
   });
 });
 
