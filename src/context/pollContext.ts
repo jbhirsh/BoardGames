@@ -2,8 +2,8 @@ import { createContext, useContext, type ReactNode } from 'react';
 import type { KeywordId } from '../data/types';
 
 /**
- * On a poll's page, the tick for a game by its slug; null everywhere else. Cards and rows draw it where Play would be,
- * and drop what a poll has none of: History and Play.
+ * On a poll's page, the tick for a game by its slug; null everywhere else. Cards and rows draw it where Play would be.
+ * A game's pop-up keeps Play and drops History.
  */
 export type PollVoteFor = (slug: string, wide?: boolean) => ReactNode;
 

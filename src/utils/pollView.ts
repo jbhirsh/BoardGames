@@ -36,11 +36,15 @@ export function filterLabels(filters: PollFilters | null | undefined): string[] 
 }
 
 /**
- * A poll's games under the viewer's own filters, in the poll's order until they
- * sort. The locked filters chose the games, so they aren't applied again. A deck
- * still needs one game that suits both.
+ * A poll's games under the viewer's own filters. The locked filters chose them, so aren't applied again. A deck
+ * still needs one game that suits both. The votes sort counts `votes`, by slug.
  */
-export function narrowPoll(games: readonly Game[], own: FilterState, locked: FilterState): Game[] {
+export function narrowPoll(
+  games: readonly Game[],
+  own: FilterState,
+  locked: FilterState,
+  votes: ReadonlyMap<string, number> = new Map(),
+): Game[] {
   const table = tableOf(own);
   const both =
     table.players > 0 || table.duration !== 'all' || table.exactMins !== undefined
@@ -54,5 +58,9 @@ export function narrowPoll(games: readonly Game[], own: FilterState, locked: Fil
   const added = games.filter(isAddition);
   const kept = new Set([...filterGames(shelf, both), ...filterGames(added, own)]);
   const list = games.filter((g) => kept.has(g));
-  return own.sort === 'votes' ? list : sortItems(list, own.sort, (g) => GROUP_ORDER.indexOf(g.group));
+  // The sort menu's is most first. The table's Votes heading turns it round.
+  const way = own.sort === 'votes' ? -1 : own.sort === 'votes-asc' ? 1 : 0;
+  if (way === 0) return sortItems(list, own.sort, (g) => GROUP_ORDER.indexOf(g.group));
+  const count = (g: Game) => votes.get(g.slug) ?? 0;
+  return list.sort((a, b) => way * (count(a) - count(b)));
 }

@@ -113,11 +113,15 @@ describe('the poll page as the collection under locked filters', () => {
     expect(within(popup).queryAllByRole('button', { name: /Euchre|Spades|Hearts/ })).toHaveLength(0);
   });
 
-  it('leads nowhere from a pop-up: no History and no Play', async () => {
+  it('plays a game from its pop-up, with no History', async () => {
     await open();
     fireEvent.click(screen.getByRole('button', { name: `More about ${first.name}` }));
     const popup = await screen.findByRole('dialog');
-    expect(within(popup).queryByRole('link', { name: /History|^Play / })).toBeNull();
+    expect(within(popup).getByRole('link', { name: `Play ${first.name}` })).toHaveAttribute(
+      'href',
+      expect.stringMatching(`^/rules/${first.slug}`),
+    );
+    expect(within(popup).queryByRole('link', { name: /History/ })).toBeNull();
   });
 
   it('turns between rows and cards on a phone, keeping the ticks', async () => {
@@ -355,7 +359,7 @@ describe('the poll page', () => {
     expect(tickOf(first.name)).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('toggles a later tick with no question, one write at a time, and keeps every game where it was', async () => {
+  it('toggles a later tick with no question, one write at a time, and moves the game with its votes', async () => {
     let mine = { name: 'Jordan', picks: [first.slug] };
     const spy = answers({
       Poll: () => ({ poll: poll({ mine }) }),
@@ -366,7 +370,7 @@ describe('the poll page', () => {
     });
     renderPage();
     await waitFor(() => expect(tickOf(first.name)).toHaveAttribute('aria-pressed', 'true'));
-    const before = gameNames();
+    expect(gameNames()).toEqual([second.name, first.name, third.name]);
     fireEvent.click(tickOf(third.name));
     expect(tickOf(third.name)).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(tickOf(first.name));
@@ -376,7 +380,8 @@ describe('the poll page', () => {
     expect(writes[0].variables.picks).toEqual([first.slug, third.slug]);
     expect(writes[1].variables.picks).toEqual([third.slug]);
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(gameNames()).toEqual(before);
+    // Three votes between them now: second 2, third 2, first none.
+    expect(gameNames()).toEqual([second.name, third.name, first.name]);
   });
 
   it('keeps the voter’s name when the last tick is taken back, so the next tick asks nothing and the voter still shows', async () => {

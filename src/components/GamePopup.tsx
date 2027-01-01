@@ -34,12 +34,12 @@ const historyClass =
   'inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full border border-border px-5 text-[14px] font-semibold text-text hover:bg-bg2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue [&_svg]:size-4';
 
 /**
- * A game's pop-up (CardPopup). History is pinned, to the game's logged plays. So is Play with a rulebook, opening
- * the shown page's book. Inner games matching filters are pages; it opens on the card's.
+ * A game's pop-up (CardPopup). History is pinned, to the game's logged plays, but not on a poll. So is Play with a
+ * rulebook, opening the shown page's book. Inner games matching filters are pages; it opens on the card's.
  */
 export default function GamePopup({ game, shown, onClose }: Props) {
   const filter = useItemFilter();
-  // A poll leads to nothing past its own games: no History, no Play.
+  // A poll offers Play and no History.
   const onPoll = usePollVote() !== null;
   const pager = useVersionPager(game, shown?.name);
   const { cur, at } = pager;
@@ -76,8 +76,8 @@ export default function GamePopup({ game, shown, onClose }: Props) {
         foot={
           <>
             <VersionDots pager={pager} plain />
-            {!onPoll && (
-              <div className="flex gap-3">
+            <div className="flex gap-3 empty:hidden">
+              {!onPoll && (
                 <Link
                   className={historyClass}
                   to={`/plays?game=${encodeURIComponent(game.slug)}`}
@@ -87,18 +87,18 @@ export default function GamePopup({ game, shown, onClose }: Props) {
                   <HistoryIcon />
                   History
                 </Link>
-                {hasPlayPage(game) && (
-                  <Link
-                    className={playClass}
-                    to={cur?.rules ? rulebookPath(game.slug, cur.slug) : rulesPathFor(game, filter)}
-                    state={FROM_LIST}
-                    aria-label={`Play ${game.name}`}
-                  >
-                    Play <ArrowRightIcon />
-                  </Link>
-                )}
-              </div>
-            )}
+              )}
+              {hasPlayPage(game) && (
+                <Link
+                  className={playClass}
+                  to={cur?.rules ? rulebookPath(game.slug, cur.slug) : rulesPathFor(game, filter)}
+                  state={FROM_LIST}
+                  aria-label={`Play ${game.name}`}
+                >
+                  Play <ArrowRightIcon />
+                </Link>
+              )}
+            </div>
           </>
         }
         onClose={onClose}

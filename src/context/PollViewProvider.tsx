@@ -25,11 +25,14 @@ const unfiltered: FilterState = { ...initialFilterState, sort: 'votes', baseSort
 export default function PollViewProvider({
   games,
   filters,
+  votes,
   vote,
   children,
 }: {
   games: Game[];
   filters: PollFilters | null | undefined;
+  /** Each game's votes as they stand, by its slug. */
+  votes: ReadonlyMap<string, number>;
   vote: PollVoteFor;
   children: ReactNode;
 }) {
@@ -81,9 +84,9 @@ export default function PollViewProvider({
     [own, view, fixed, locked],
   );
   const results = useMemo(() => {
-    const filteredGames = narrowPoll(games, own, fixed);
+    const filteredGames = narrowPoll(games, own, fixed, votes);
     return { state, filteredGames, gameGroups: groupGames(filteredGames, state) };
-  }, [games, own, fixed, state]);
+  }, [games, own, fixed, state, votes]);
   const layout = useMemo(() => ({ collection: 'own' as const, view }), [view]);
   const item = useMemo(
     () => ({

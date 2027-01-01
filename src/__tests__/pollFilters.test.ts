@@ -134,6 +134,18 @@ describe("a viewer's own filters on a poll", () => {
     expect(narrowPoll(games, votes, locked)).toEqual(games);
   });
 
+  it('sorts by the votes as they stand, and ties keep the order given', () => {
+    const three = games.slice(1, 4);
+    const [x, y, z] = three;
+    const counts = new Map([
+      [z.slug, 2],
+      [y.slug, 1],
+    ]);
+    expect(narrowPoll([...three, added], votes, locked, counts)).toEqual([z, y, x, added]);
+    const fewest = state({ sort: 'votes-asc', baseSort: 'votes' });
+    expect(narrowPoll([...three, added], fewest, locked, counts)).toEqual([x, added, y, z]);
+  });
+
   it('narrows by their search, and keeps the poll’s order until they sort', () => {
     expect(narrowPoll(games, { ...votes, search: 'zebra' }, locked)).toEqual([added]);
     const sorted = narrowPoll(games, state({ sort: 'az', baseSort: 'az' }), locked).map((g) => g.name);

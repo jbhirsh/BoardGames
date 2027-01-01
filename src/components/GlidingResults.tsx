@@ -107,8 +107,11 @@ function needsGlide(held: FilterResults, live: FilterResults): boolean {
   // Own and Want share no game.
   if (held === live || state.collection !== 'own' || held.state.collection !== 'own') return false;
   if (held.state.view !== state.view) return true;
-  // Only the visitor's own sorting and filtering glides: an edit or fresh data shows at once.
-  if (contentsKey(held.state) === contentsKey(state)) return false;
+  // The visitor's own sorting and filtering glides, as do a poll's games moving by their votes. An edit or fresh
+  // data shows at once.
+  if (contentsKey(held.state) === contentsKey(state)) {
+    return state.sort.startsWith('votes') && slugs(held).join() !== slugs(live).join();
+  }
   return held.state.sort !== state.sort || slugs(held).join() !== slugs(live).join();
 }
 
