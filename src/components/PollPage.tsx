@@ -191,8 +191,7 @@ function PollNotices({
 }
 
 /**
- * A game night poll (#291), /poll/:id: the home page over its games, filters
- * locked, each with a tick. First tick asks a first name, which may be left blank. The id is the
+ * A game night poll (#291), /poll/:id: the home page over its games, each with a tick, filters locked. The id is the
  * capability: no indexing or referrer. Waits for games; reports closed or failing.
  */
 export default function PollPage() {

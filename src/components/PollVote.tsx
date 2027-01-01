@@ -6,9 +6,8 @@ import VoterNames from './VoterNames';
 const HOLD_MS = 400;
 
 /**
- * A vote tick and who voted. A phone writes the names beside the button. Wider, they are a bubble on hover, Tab or a
- * long press, and a screen reader hears them as the button's description. iPhone Safari sends no context menu, so the
- * hold is timed here.
+ * A vote tick and who voted. A phone writes the names beside the button; wider, they are a bubble, also read as its
+ * description. iPhone Safari sends no context menu, so the hold is timed here.
  */
 export default function PollVote({
   name,

@@ -1,8 +1,7 @@
-// Game night polls (#291). Anyone with the link (random id) ticks games, under a first name or none.
-// Once one voter has none, every name is answered as a Clue character.
-// One ballot per browser id; anyone may add BGG games. Owner's choices: closed after 7 days,
-// no sweep, removal, caps or rate limits. Writes need an open poll. A reused slug shows old
-// picks: accepted.
+// Game night polls (#291). Anyone with the link (random id) ticks games, with or without a first name. Once one voter
+// has none, every name is answered as a Clue character. One ballot per browser id; anyone may add BGG games.
+// Owner's choices: closed after 7 days, no sweep, removal, caps or rate limits. Writes need an open poll, and a
+// reused slug shows old picks: accepted.
 
 import { randomBytes } from 'node:crypto';
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
