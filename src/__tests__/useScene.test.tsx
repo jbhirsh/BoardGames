@@ -25,7 +25,7 @@ describe('useScene', () => {
     expect(script()).toBeNull();
     expect(first.result.current).toBeNull();
 
-    const make = vi.fn(() => ({ make: vi.fn(), carl: undefined, donut: undefined }));
+    const make = vi.fn(() => ({ make: vi.fn(), faces: { carl: {}, donut: {} } }));
     window.gameRoomScenes = { dcc: make };
     const second = renderHook(() => useScene('dcc'));
     await act(() => Promise.resolve(void script()?.dispatchEvent(new Event('load'))));
@@ -37,7 +37,8 @@ describe('useScene', () => {
     expect(third.result.current).not.toBeNull();
     expect(document.head.querySelectorAll('link[data-scene]')).toHaveLength(1);
     // And the pictures, once.
-    expect(answer.asked).toEqual(['dcc']);
+    // The dungeon's pictures are the new drawing's.
+    expect(answer.asked).toEqual(['delve']);
   });
 
   it('goes without a scene with no pictures', async () => {

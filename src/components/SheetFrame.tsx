@@ -13,6 +13,8 @@ interface Props {
   icon?: ReactNode;
   /** A quieter 16px heading, like desktop Ask AI, for conversational sheets. */
   quietTitle?: boolean;
+  /** One line of heading, cut short if it must be, with narrower sides: for a header that holds controls too. */
+  compact?: boolean;
   /** Closes the sheet; `false` keeps it open. */
   onClose: CloseSheet;
   /** A short note beside the ✕ in the header (a count). */
@@ -103,6 +105,52 @@ export function SheetClose({
   );
 }
 
+/** The heading's size: 22px, or 16px when quiet or where the row holds controls too. */
+function titleClass(compact: boolean, quiet: boolean) {
+  if (compact) return 'text-[16px] leading-[1.2] font-bold';
+  return `wrap-break-word ${quiet ? 'text-[16px] font-semibold' : 'text-[22px] leading-[1.2] font-bold'}`;
+}
+
+/** The heading row of a sheet with a `title`: the title, then `aside`, `action` and the ✕. */
+function SheetHeader({
+  title,
+  titleId,
+  icon,
+  quietTitle = false,
+  compact,
+  centered,
+  aside,
+  action,
+  onClose,
+}: Pick<Props, 'icon' | 'quietTitle' | 'aside' | 'action' | 'onClose'> & {
+  title: string;
+  titleId: string;
+  compact: boolean;
+  centered: boolean;
+}) {
+  return (
+    <div
+      data-sheet-grab
+      className={`flex flex-none items-center justify-between ${compact ? 'gap-2 px-3' : 'gap-3 px-5'} ${centered ? 'min-h-13.25 pt-2.25 pb-1' : 'min-h-12 py-1 sm:min-h-13 sm:pt-2'}`}
+    >
+      {/* a long title wraps (a word breaks if it must) rather than pushing the close off the screen */}
+      <h2 id={titleId} className={`flex min-w-0 items-center gap-2 text-dark ${titleClass(compact, quietTitle)}`}>
+        {icon !== undefined && (
+          <span aria-hidden="true" className="translate-y-[-0.5px] text-blue">
+            {icon}
+          </span>
+        )}
+        {compact ? <span className="truncate">{title}</span> : title}
+      </h2>
+      <div className="flex flex-none items-center gap-3">
+        {aside}
+        {action}
+        <SheetClose label={`Close ${title}`} onClick={onClose} />
+      </div>
+    </div>
+  );
+}
+
 /**
  * The shared sheet and pop-up shell: bottom sheet on phones, centered from `sm`, with keyboard
  * handling (useModalSheet). With `title`: header, scrolling body, pinned `footer`; `bare` draws its
@@ -113,6 +161,7 @@ export default function SheetFrame({
   title,
   icon,
   quietTitle,
+  compact = false,
   onClose,
   aside,
   footer,
@@ -164,28 +213,7 @@ export default function SheetFrame({
               />
             )}
             {title !== undefined && (
-              <div
-                data-sheet-grab
-                className={`flex flex-none items-center justify-between gap-3 px-5 ${centered ? 'min-h-13.25 pt-2.25 pb-1' : 'min-h-12 py-1 sm:min-h-13 sm:pt-2'}`}
-              >
-                {/* a long title wraps (a word breaks if it must) rather than pushing the close off the screen */}
-                <h2
-                  id={titleId}
-                  className={`flex min-w-0 items-center gap-2 wrap-break-word text-dark ${quietTitle ? 'text-[16px] font-semibold' : 'text-[22px] leading-[1.2] font-bold'}`}
-                >
-                  {icon !== undefined && (
-                    <span aria-hidden="true" className="translate-y-[-0.5px] text-blue">
-                      {icon}
-                    </span>
-                  )}
-                  {title}
-                </h2>
-                <div className="flex flex-none items-center gap-3">
-                  {aside}
-                  {action}
-                  <SheetClose label={`Close ${title}`} onClick={onClose} />
-                </div>
-              </div>
+              <SheetHeader {...{ title, titleId, icon, quietTitle, compact, centered, aside, action, onClose }} />
             )}
             <div
               ref={scrollRef}

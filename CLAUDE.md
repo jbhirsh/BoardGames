@@ -44,7 +44,8 @@ the module.
   - Dominion's card pictures (`kingdom/…`, `kingdom-card/…`), by `kingdomPictures`;
   - the rules' pieces (`rules/…`), by `rulePictures`;
   - the campaign pickers' pictures (`campaign/<scene>/…`), by `campaignPictures`. The castle's
-    visitors are `public/campaign/hogwarts.js`, with pictures under `campaign/cast/`.
+    visitors are `public/campaign/hogwarts.js`, with pictures under `campaign/cast/`. The dungeon is
+    `public/campaign/dcc.js`, with pictures under `campaign/delve/`.
 
 ## Traps that cross files
 

@@ -15,12 +15,21 @@ const headingClass = 'mb-3 text-[16px] font-semibold text-text';
 const buttonClass =
   'h-11 flex-1 cursor-pointer rounded-control bg-blue-bg text-[14px] font-semibold text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue';
 
-export function FloorResult({ picker }: { picker: CampaignPickerState }) {
+export function FloorResult({
+  picker,
+  onWin,
+}: {
+  picker: CampaignPickerState;
+  /** A floor just cleared, for the picker to play in the dungeon. */
+  onWin: (floor: number) => void;
+}) {
   const [note, setNote] = useState('');
+  const still = useMediaQuery(REDUCED_MOTION);
   const done = picker.cleared >= FLOOR_COUNT;
   const record = (cleared: boolean) => {
     setNote(cleared ? `Floor ${picker.floor} cleared.` : `Floor ${picker.floor}: defeat marked.`);
     picker.recordEnd(cleared);
+    if (cleared && !still) onWin(picker.floor);
   };
   // A floor already cleared is recorded; only the next one asks.
   const asks = !done && picker.floor === picker.next;

@@ -3,19 +3,29 @@
 import { useEffect, useState } from 'react';
 import { query } from '../client/graphql';
 import { CampaignPicturesDocument } from '../gql/graphql';
+import type { Mode } from '../utils/campaignPicker';
 import type { Hero } from '../utils/campaignPicker';
 
-/** The dungeon shaft, as public/campaign/dcc.js makes it. */
+/** What the dungeon is to show. */
+export interface DungeonView {
+  mode: Mode;
+  floor: number;
+  /** Floors won, in a campaign. */
+  cleared: number;
+  who: Record<'carl' | 'donut', boolean>;
+}
+
+/** The dungeon, as public/campaign/dcc.js makes it in one element. */
 export interface Shaft {
-  open: (floor: number) => void;
+  open: () => void;
   stop: () => void;
-  draw: (view: { floor: number; camp: boolean; nx: number; status: string[] }) => void;
+  draw: (view: DungeonView) => void;
   onpick: (pick: (floor: number) => void) => void;
 }
 export interface DccScene {
   make: (host: HTMLElement) => Shaft;
-  carl: string | undefined;
-  donut: string | undefined;
+  /** Each crawler's faces, by name. */
+  faces: Record<'carl' | 'donut', Record<string, string>>;
 }
 
 /** The castle's visitors and heroes, as public/campaign/hogwarts.js makes them. */
@@ -76,7 +86,7 @@ function loadStyles() {
 }
 
 /** Where each scene's pictures are in the database. */
-const PICTURES: Record<keyof Scenes, string> = { dcc: 'dcc', hogwarts: 'cast' };
+const PICTURES: Record<keyof Scenes, string> = { dcc: 'delve', hogwarts: 'cast' };
 
 /** Each scene's pictures once they arrive: the castle's are too many to fetch at every opening. */
 const fetched = new Map<keyof Scenes, Record<string, string>>();

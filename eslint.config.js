@@ -29,7 +29,7 @@ const HOOK_CLASSES = `
   pdf-search-results--idle phone-action pick-backdrop pick-btn pick-card pick-name
   row-art row-awards row-badges row-chevron row-credit row-dur row-expand
   row-expand-content row-expand-foot row-expand-inner row-subgames row-toggle
-  row-yt scene rules-book rules-books rules-box-art rules-btn rules-btn--primary
+  row-yt delve rules-book rules-books rules-box-art rules-btn rules-btn--primary
   rules-chat-bubble rules-chat-panel rules-chat-panel-fresh rules-chat-scope
   rules-chat-toggle rules-game-desc rules-game-name
   rules-header rules-page
