@@ -52,6 +52,8 @@ export default function PollVote({
         if (e.pointerType === 'mouse' || voters.length === 0) return;
         setHolding(true);
       }}
+      // A tick is a vote alone: the table row around it would open the game.
+      onClick={(e) => e.stopPropagation()}
       onPointerUp={() => setHolding(false)}
       onPointerCancel={release}
       onClickCapture={(e) => {
