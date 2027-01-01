@@ -168,7 +168,7 @@ describe('the dungeon picker', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Floor 1 cleared.');
     expect(screen.queryByRole('dialog')).toBeNull();
 
-    click(/^Floor 2 with/);
+    click(/^Floor 2 Campaign with/);
     expect(screen.getByText('1/3 won')).toBeInTheDocument();
     click('Floor 1');
     expect(screen.getByText('You cleared this one.')).toBeInTheDocument();
@@ -194,7 +194,7 @@ describe('the dungeon picker', () => {
     const { shaft, hosts, scene } = dungeonFake();
     scenes.dcc = scene;
     render(<Dungeon onPlayers={vi.fn()} />);
-    click(/^Floor 1 with/);
+    click(/^Floor 1 Campaign with/);
     expect(shaft.open).toHaveBeenCalledOnce();
     expect(drawn(shaft)).toEqual({ floor: 1, mode: 'campaign', cleared: 0, who: { carl: true, donut: true } });
     expect(pressed('Floor 1, next')).toBe('true');
@@ -215,7 +215,7 @@ describe('the dungeon picker, piece by piece', () => {
   it('asks nothing about a floor looked ahead to, but keeps what was just recorded', () => {
     scenes.still = true;
     render(<Dungeon onPlayers={vi.fn()} />);
-    click(/^Floor 1 with/);
+    click(/^Floor 1 Campaign with/);
     click('Floor 2');
     click(/^Close/);
     expect(screen.queryByRole('heading')).toBeNull();
@@ -223,14 +223,14 @@ describe('the dungeon picker, piece by piece', () => {
     click('Back to Floor 1');
     expect(screen.queryByText('Looking ahead.')).toBeNull();
     click('Cleared it');
-    click(/^Floor 2 with/);
+    click(/^Floor 2 Campaign with/);
     click('Floor 3');
     expect(screen.getByRole('status')).toHaveTextContent('Floor 1 cleared.');
   });
 
   it('names Arcade on the capsule, with nothing to go back to', () => {
     render(<Dungeon onPlayers={vi.fn()} />);
-    click(/^Floor 1 with/);
+    click(/^Floor 1 Campaign with/);
     click('Campaign');
     click(/^Arcade/);
     click('Floor 3');
@@ -241,7 +241,7 @@ describe('the dungeon picker, piece by piece', () => {
 
   it('puts the mode menu away by Escape or a tap elsewhere, and keeps the sheet', () => {
     render(<Dungeon onPlayers={vi.fn()} />);
-    click(/^Floor 1 with/);
+    click(/^Floor 1 Campaign with/);
     click('Campaign');
     fireEvent.pointerDown(screen.getByRole('group', { name: 'Mode' }));
     fireEvent.keyDown(screen.getByRole('group', { name: 'Mode' }), { key: 'Enter' });
@@ -264,7 +264,7 @@ describe('the dungeon picker, piece by piece', () => {
     vi.useFakeTimers();
     scenes.dcc = dungeonFake().scene;
     render(<Dungeon onPlayers={vi.fn()} />);
-    click(/^Floor 1 with/);
+    click(/^Floor 1 Campaign with/);
     expect([pressed('Carl'), pressed('Donut')]).toEqual(['true', 'true']);
     expect([faceShown(/^Carl$/), faceShown(/^Donut$/)]).toEqual(['grin', 'open']);
     // Five seconds on, Carl blinks; his faces go round.
@@ -290,7 +290,7 @@ describe('the dungeon picker, piece by piece', () => {
     scenes.still = true;
     scenes.dcc = dungeonFake().scene;
     render(<Dungeon onPlayers={vi.fn()} />);
-    click(/^Floor 1 with/);
+    click(/^Floor 1 Campaign with/);
     click('Carl');
     click('Carl');
     expect([faceShown(/^Carl$/), faceShown(/^Donut$/)]).toEqual(['grin', 'open']);
@@ -313,7 +313,7 @@ describe('the dungeon picker, piece by piece', () => {
     act(() => void vi.advanceTimersByTime(2900));
     expect(screen.queryByRole('dialog')).toBeNull();
     // Opened again, it is simply on the next floor.
-    click(/^Floor 2 with/);
+    click(/^Floor 2 Campaign with/);
     expect(drawn(shaft)).toEqual(told(2, 1));
     vi.useRealTimers();
   });
@@ -331,7 +331,7 @@ describe('the dungeon picker, piece by piece', () => {
   it('builds the dungeon once the scene arrives', () => {
     const fake = dungeonFake();
     render(<Dungeon onPlayers={vi.fn()} />);
-    click(/^Floor 1 with/);
+    click(/^Floor 1 Campaign with/);
     scenes.dcc = fake.scene;
     click('Carl');
     expect(fake.make).toHaveBeenCalledOnce();
@@ -713,7 +713,7 @@ describe('ticks on a card cut to one floor', () => {
 });
 
 describe('the crawlers in the dungeon’s sheet', () => {
-  const openSheet = () => fireEvent.click(screen.getByRole('button', { name: /^Floor 1 with/ }));
+  const openSheet = () => fireEvent.click(screen.getByRole('button', { name: /^Floor 1 Campaign with/ }));
 
   it('starts with both crawlers, and remembers who was tapped', () => {
     const onPlayers = vi.fn();
@@ -738,12 +738,12 @@ describe('the crawlers in the dungeon’s sheet', () => {
   it('puts the faces of those playing in the capsule', () => {
     scenes.dcc = dungeonFake().scene;
     render(<Dungeon onPlayers={vi.fn()} />);
-    const capsule = screen.getByRole('button', { name: /^Floor 1 with/ });
+    const capsule = screen.getByRole('button', { name: /^Floor 1 Campaign with/ });
     const faces = () => [...capsule.querySelectorAll('img')].map((face) => face.getAttribute('src'));
     expect(faces()).toEqual(['data:c', 'data:d']);
     fireEvent.click(capsule);
     click('Carl');
     expect(faces()).toEqual(['data:d']);
-    expect(capsule).toHaveAccessibleName('Floor 1 with Donut');
+    expect(capsule).toHaveAccessibleName('Floor 1 Campaign with Donut');
   });
 });

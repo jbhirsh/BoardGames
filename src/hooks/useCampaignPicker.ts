@@ -37,9 +37,9 @@ export function useCampaignPicker(slug: string | undefined) {
   const shape = useCallback(
     (cards: GameCards | undefined) => {
       if (!cards) return cards;
-      return slug === DCC ? floorCards(cards, { mode, floor, fresh }) : cards;
+      return slug === DCC ? floorCards(cards, { mode, floor, fresh, who }) : cards;
     },
-    [slug, mode, floor, fresh],
+    [slug, mode, floor, fresh, who],
   );
 
   /** Names the picked heroes, unless the reader's table is known to be another size. */

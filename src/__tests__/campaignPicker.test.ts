@@ -35,6 +35,55 @@ describe('the floor picked', () => {
     expect(hiddenLines({ mode: 'arcade', floor: 3, fresh: false }, 'howto').has('h69')).toBe(false);
   });
 
+  it.each([
+    ['both', 'both crawler names', 'each crawler’s', 'Place 2 Stairs cards, one per player, next to the floor mat.'],
+    ['carl', 'Carl’s name', 'Carl’s', 'Place 1 Stairs card next to the floor mat.'],
+    ['donut', 'Donut’s name', 'Donut’s', 'Place 1 Stairs card next to the floor mat.'],
+  ] as const)('words the setup steps for %s', (who, names, whose, stairs) => {
+    const steps = {
+      setup: { counts: [1, 2], levels: false, lines: ['s7', 's8', 'stairs@1', 'portrait', 'deck-list'].map(line) },
+    };
+    const words = floorCards(steps, { mode: 'campaign', floor: 1, fresh: true, who }).setup?.lines.map((l) => l.text[0]);
+    const solo = who !== 'both';
+    expect(words).toEqual([
+      `Use pencil. Write your party name and ${names} on the campaign sheet.`,
+      `Write ${whose} 3 Starting Character cards on the deck list. Leave the race, class and signature card sections blank for now.`,
+      stairs,
+      solo ? `Place ${whose} portrait card in its space on your player mat.` : 'portrait',
+      solo
+        ? `Gather your 11-card starting deck: 6 Strike, 1 New Achievement!, 1 Rest and ${whose} 3 Starting Character cards.`
+        : 'deck-list',
+    ]);
+  });
+
+  it.each([
+    [
+      undefined,
+      'You both go down the stairs.',
+      'Either crawler’s health drops to zero.',
+      'Defeat at least 2 neighborhood bosses and 2 borough bosses (1 of each per player) before you take the stairs.',
+      'Each achievement can be completed only once between you.',
+    ],
+    [
+      'donut',
+      'You go down the stairs.',
+      'Your health drops to zero.',
+      'Defeat at least 1 neighborhood boss and 1 borough boss before you take the stairs.',
+      'Each achievement can be completed only once.',
+    ],
+  ] as const)('words the Game end rules for %s', (who, win, lose, bosses, once) => {
+    const end = { scoring: { rules: ['r1', 'r2', 'r4', 'r6', 'r8'].map((id) => ({ ...line(id), text: id })) } };
+    const said = (mode: 'campaign' | 'arcade') =>
+      floorCards(end, { mode, floor: 1, fresh: true, ...(who && { who }) }).scoring?.rules.map((r) => r.text);
+    expect(said('arcade')).toEqual([win, lose, 'r4', bosses]);
+    expect(said('campaign')).toEqual([
+      win,
+      lose,
+      'r4',
+      `After a game, note the listed XP of each achievement you completed. Add it to the current floor score and your XP. ${once}`,
+    ]);
+  });
+
   it('leaves a game with no cards alone', () => {
     expect(floorCards({}, { mode: 'campaign', floor: 2, fresh: false })).toEqual({});
   });
@@ -71,17 +120,19 @@ describe('every line each floor leaves out', () => {
     [...hiddenLines({ mode, floor, fresh }, kind)].join(' ');
 
   it.each([
-    ['campaign', 1, true, 'setup', 's11 s12 s13 s24 s3 s4 s5 s6 race-class s35'],
-    ['campaign', 2, false, 'setup', 's11 s12 s13 s24 s3 s7 s8 s9 s10 race-class s35'],
-    ['campaign', 3, false, 'setup', 's11 s12 s13 s24 s3 s7 s8 s9 s10 achievements player-mat gold'],
-    ['arcade', 1, false, 'setup', 's3 s4 s5 s6 s7 s8 s9 s10 achievements s23 s37 player-mat gold'],
-    ['campaign', 1, false, 'howto', 'h36 h69'],
-    ['campaign', 2, false, 'howto', 'h36 h36 h69'],
+    ['campaign', 1, true, 'setup', 's11 s12 s13 s24 s2 s3 s9 s4 s5 s6 race-class s35'],
+    ['campaign', 2, false, 'setup', 's11 s12 s13 s24 s2 s3 s9 s7 s8 s10 race-class s35'],
+    ['campaign', 3, false, 'setup', 's11 s12 s13 s24 s2 s3 s9 s7 s8 s10 achievements player-mat gold'],
+    ['arcade', 1, false, 'setup', 's3 s4 s5 s6 s7 s8 s9 s10 achievements s23 s37 s2 player-mat gold'],
+    ['campaign', 1, false, 'howto', 'h36 h74 h69'],
+    ['campaign', 2, false, 'howto', 'h36 h74 h69'],
     ['arcade', 1, false, 'howto', 'h71 h69'],
     ['arcade', 2, false, 'howto', 'h71 h36 h69'],
     ['arcade', 3, false, 'howto', 'h71 h36'],
     ['campaign', 2, false, 'scoring', 'r6 r7 r18 r21 r25 r26 r27'],
-    ['arcade', 2, false, 'scoring', 'r8 r9 r10 r13 r14 r15'],
+    ['campaign', 1, false, 'scoring', 'r6 r7 r18 r21 r25 r26 r27'],
+    ['arcade', 2, false, 'scoring', 'r8 r9 r10 r13 r14 r15 r6'],
+    ['arcade', 1, false, 'scoring', 'r8 r9 r10 r13 r14 r15'],
   ] as const)('%s, Floor %i, fresh %s, %s', (mode, floor, fresh, kind, ids) => {
     expect(hidden(mode, floor, fresh, kind)).toBe([...new Set(ids.split(' '))].join(' '));
   });

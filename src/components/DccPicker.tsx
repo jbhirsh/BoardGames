@@ -195,7 +195,7 @@ export default function DccPicker({
         title={`Floor ${picker.floor}`}
         detail={
           <>
-            {!campaign && <span>Arcade</span>}{' '}
+            <span>{campaign ? 'Campaign' : 'Arcade'}</span>{' '}
             <span className="sr-only">with {crew.map((c) => NAMES[c]).join(' and ')}</span>
             {scene && (
               <span aria-hidden="true" className="flex *:not-first:-ml-1.5">
