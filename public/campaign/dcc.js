@@ -1,21 +1,15 @@
-// The Rule Helper's scene, copied from the design mock as it was (not linted, by the owner's choice).
+// The Rule Helper's dungeon, copied from the design mock as it was (not linted, by the owner's choice).
+// Three floors in one picture: mobs cross them from hole to hole, Carl and Donut walk to the floor picked,
+// Juicer paces Floor 1, and a floor won clears of mobs and lights gold. It draws what `draw` is told and
+// keeps no record of its own.
 window.gameRoomScenes=window.gameRoomScenes||{};
-window.gameRoomScenes.dcc=(PICS)=>{
-const STILL=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const el=(h)=>{const t=document.createElement('template');t.innerHTML=h.trim();return t.content.firstElementChild},Q=(s,r=document)=>r.querySelector(s),QA=(s,r=document)=>[...r.querySelectorAll(s)];
-const I=(p,s=16,w=2)=>`<svg width="${s}" height="${s}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
-const TICK='M3.5 8.5l3 3 6-7',DOWN='M4 6l4 4 4-4',L_='M10 3L5 8l5 5',R_='M6 3l5 5-5 5';
-const RIG={"juicer": {"tail": {"x": -20.2, "y": -22.4, "w": 130, "h": 128}, "uarmb": {"x": -25.1, "y": -15.0, "w": 54, "h": 84}, "farmb": {"x": -77.4, "y": -10.1, "w": 90, "h": 105}, "thighb": {"x": -47.5, "y": -11.9, "w": 62, "h": 89}, "shinb": {"x": -43.1, "y": -11.9, "w": 71, "h": 104}, "thighf": {"x": -19.4, "y": -11.0, "w": 53, "h": 92}, "shinf": {"x": -16.3, "y": -11.9, "w": 59, "h": 116}, "body": {"x": -62.0, "y": -209.4, "w": 138, "h": 226}, "head": {"x": -84.5, "y": -64.2, "w": 96, "h": 74}, "uarmf": {"x": -19.8, "y": -25.1, "w": 60, "h": 85}, "farmf": {"x": -56.3, "y": -11.4, "w": 110, "h": 111}}, "ralph": {"body": {"x": -72.4, "y": -255.3, "w": 162, "h": 257, "px": 163.20000000000002, "py": 262.48}, "armb": {"x": -44.2, "y": -120.7, "w": 67, "h": 150, "px": 91.80000000000001, "py": 190.4}, "armf": {"x": -11.9, "y": -30.6, "w": 104, "h": 60, "px": 231.20000000000002, "py": 210.8}, "thigh": {"x": -30.6, "y": -7.5, "w": 62, "h": 59, "px": 85.34, "py": 7.48}, "shin": {"x": -56.6, "y": -7.5, "w": 80, "h": 59, "px": 56.61000000000001, "py": 7.48}}, "vespa": {"body": {"x": -94.0, "y": -93.6, "w": 155, "h": 194, "px": 216.0, "py": 108.0}, "arm1": {"x": -80.3, "y": -9.4, "w": 89, "h": 50, "px": 169.2, "py": 30.599999999999998}, "arm2": {"x": -79.9, "y": -10.1, "w": 85, "h": 78, "px": 169.2, "py": 109.8}, "leg1": {"x": -74.2, "y": -6.5, "w": 83, "h": 60, "px": 199.79999999999998, "py": 120.6}, "leg2": {"x": -37.1, "y": -16.9, "w": 48, "h": 107, "px": 210.6, "py": 138.6}, "wing": {"x": -1.1, "y": -35.3, "w": 103, "h": 113, "px": 253.79999999999998, "py": 88.2}}, "heather": {"body": {"x": -82.4, "y": -215.3, "w": 175, "h": 240, "px": 118.8, "py": 252.0}, "arml": {"x": -61.2, "y": -32.0, "w": 81, "h": 144, "px": 61.199999999999996, "py": 115.19999999999999}, "armr": {"x": -16.2, "y": -37.4, "w": 134, "h": 147, "px": 176.4, "py": 122.39999999999999}, "legl": {"x": -32.0, "y": -7.2, "w": 59, "h": 77, "px": 73.8, "py": 257.4}, "legr": {"x": -28.4, "y": -10.8, "w": 66, "h": 106, "px": 171.0, "py": 257.4}}, "swine": {"body": {"x": -139.2, "y": -138.7, "w": 279, "h": 273, "px": 156.0, "py": 156.0}}},SKINS={juicer:{"w": 780, "h": 721, "l": [["tail", 539, 634, 304, 292, 0, 406, 188, 181], ["ub", 195, 232, 166, 230, 329, 406, 102, 142], ["fb", 140, 369, 138, 210, 518, 406, 85, 130], ["wb", 21, 484, 234, 185, 204, 591, 145, 114], ["legb", 150, 575, 248, 467, 545, 0, 153, 289], ["legf", 442, 576, 246, 524, 245, 0, 152, 324], ["legs", 442, 576, 226, 498, 401, 0, 140, 308], ["torso", 237, 85, 390, 649, 0, 0, 241, 402], ["uf", 503, 186, 215, 240, 192, 406, 133, 148], ["ff", 627, 355, 129, 230, 435, 406, 79, 142], ["wf", 518, 492, 323, 211, 0, 591, 200, 130]]},back:{"w": 780, "h": 697, "l": [["armb", 520, 234, 240, 482, 477, 0, 148, 298], ["legb", 309, 610, 240, 451, 234, 417, 148, 279], ["legf", 177, 624, 240, 451, 386, 417, 148, 279], ["torso", 220, 89, 418, 667, 0, 0, 259, 413], ["tail", 460, 542, 372, 452, 0, 417, 230, 280], ["armf", 45, 237, 340, 524, 263, 0, 210, 324]]}};
-let V={status:[]};const status=n=>V.status[n-1]||'';
-
+window.gameRoomScenes.dcc=(got)=>{
+// a picture the database lacks draws nothing, and asks the network for nothing
+const PICS=new Proxy(got,{get:(all,key)=>all[key]??''});
+const SKINS={juicer:{"w": 780, "h": 721, "l": [["tail", 539, 634, 304, 292, 0, 406, 188, 181], ["ub", 195, 232, 166, 230, 329, 406, 102, 142], ["fb", 140, 369, 138, 210, 518, 406, 85, 130], ["wb", 21, 484, 234, 185, 204, 591, 145, 114], ["legb", 150, 575, 248, 467, 545, 0, 153, 289], ["legf", 442, 576, 246, 524, 245, 0, 152, 324], ["legs", 442, 576, 226, 498, 401, 0, 140, 308], ["torso", 237, 85, 390, 649, 0, 0, 241, 402], ["uf", 503, 186, 215, 240, 192, 406, 133, 148], ["ff", 627, 355, 129, 230, 435, 406, 79, 142], ["wf", 518, 492, 323, 211, 0, 591, 200, 130]]}};
 const TAU=Math.PI*2,sin=Math.sin,cos=Math.cos,cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),ease=k=>{k=cl(k);return k*k*(3-2*k)},back=k=>{k=cl(k)-1;return 1+k*k*(2.7*k+1.7)};
 const J=(n,x,y,inner)=>`<g data-j="${n}" data-x="${x}" data-y="${y}" transform="translate(${x} ${y})">${inner}</g>`;
 function rigOf(g){const m={};for(const e of g.querySelectorAll('[data-j]'))m[e.dataset.j]={e,x:+e.dataset.x,y:+e.dataset.y};return(n,a=0,dx=0,dy=0,sx=1,sy=sx)=>{const j=m[n];j&&j.e.setAttribute('transform',`translate(${(j.x+dx).toFixed(2)} ${(j.y+dy).toFixed(2)}) rotate(${a.toFixed(2)})${sx!==1||sy!==1?` scale(${sx.toFixed(3)} ${sy.toFixed(3)})`:''}`)}}
-
-const stride=(r,ph,amp,knee,names=['lf','lb'],kn=['kf','kb'],dir=1)=>names.forEach((n,i)=>{const p=ph+i*Math.PI;r(n,-dir*amp*sin(p));r(kn[i],dir*knee*Math.max(0,cos(p)))});
-
-function clock(host,fn){let raf=0,on=false,seen=true,last=0;const f=n=>{raf=0;if(!on||!seen)return;fn(Math.min(.05,(n-last)/1000));last=n;raf=requestAnimationFrame(f)},wake=()=>{if(on&&seen&&!raf&&!STILL){last=performance.now();raf=requestAnimationFrame(f)}};new IntersectionObserver(e=>{seen=e.at(-1).isIntersecting;wake()}).observe(host);return{start(){on=true;wake()},stop(){on=false}}}
-
 
 const SKIN=(()=>{
  const G=1062, CYC=1.46, DUTY=.61, STEP=90;
@@ -33,13 +27,13 @@ const SKIN=(()=>{
   const k=(u-DUTY)/(1-DUTY),e=k*k*(3-2*k);return{x:mix(1,-1,mix(k,e,.7)),y:Math.pow(sin(Math.PI*Math.pow(k,.72)),1.3),roll:mix(.9,HEEL,smooth(.02,.92,k)),down:0,k}};
 
  function pose(o){
-  const {w,t,rate=1,cf=0,cb=0,side=true,ahead=d=>[-d,0]}=o,still=1-rate,pump=Math.max(cf,cb),breath=sin(t*TAU/3.1),fb=foot(w),ff=foot(w+.5),T2=TAU*w;
+  const {w,t,rate=1,cf=0,cb=0,side=true,ahead=d=>[-d,0],duck=0}=o,still=1-rate,pump=Math.max(cf,cb),breath=sin(t*TAU/3.1),fb=foot(w),ff=foot(w+.5),T2=TAU*w;
 
   const land=u=>{u=((u%1)+1)%1;return rate*Math.exp(-u*17)*sin(Math.min(1,u*9)*Math.PI*.9+.25)};
 
   const bob=9*rate+11*rate*cos(2*T2-.2*TAU)+4*(land(w)+land(w+.5)),sway=-13*rate*sin(T2-.3),tilt=3.2*rate*sin(T2-.3);
-  const O=[430,585],P=turn(O,tilt,[O[0]+sway-6,O[1]+bob]);
-  const chestA=-4.6*rate*sin(T2-.5)-1.2-1.8*rate+1.6*(cf-cb)+.5*breath*still,W=[425,500],W1=P(W),C0=turn(W,chestA,W1),br=1+(.006+.013*still)*breath+.008*pump,shr=-(3+6*still)*breath-7*pump;const C=p=>{const q=C0(p);const hi=cl((500-p[1])/220);return[W1[0]+(q[0]-W1[0])*br,W1[1]+(q[1]-W1[1])*(1+(br-1)*.8)+shr*hi]};
+  const O=[430,585],P=turn(O,tilt,[O[0]+sway-6-30*duck,O[1]+bob+150*duck]);
+  const chestA=-14*duck-4.6*rate*sin(T2-.5)-1.2-1.8*rate+1.6*(cf-cb)+.5*breath*still,W=[425,500],W1=P(W),C0=turn(W,chestA,W1),br=1+(.006+.013*still)*breath+.008*pump,shr=-(3+6*still)*breath-7*pump;const C=p=>{const q=C0(p);const hi=cl((500-p[1])/220);return[W1[0]+(q[0]-W1[0])*br,W1[1]+(q[1]-W1[1])*(1+(br-1)*.8)+shr*hi]};
   const N=[445,235],N1=C(N),HD=turn(N,1.6*sin(T2-1.1)+1.1*sin(2*T2-1.3)*rate-.5+still*(2.4*sin(t*.9)+1.2*sin(t*.37))-3.5*cf+4*cb,[N1[0]-3+4*sin(2*T2-.9),N1[1]-bob*.3]);
   const leg=(l,f,front)=>{const H=P(l.hip),nx=front?l.hip[0]+44:l.hip[0]-34,A2=ahead(-f.x*STEP),dx=nx+A2[0]-l.ankle[0],dy=A2[1]-f.y*(front?44:40);
    const r=f.roll*(front?8:20),TO=[l.toe[0]+dx,l.toe[1]+dy],F=turn(l.toe,r>0?r:0,TO);let an=F(l.ankle);let FT=F;if(f.roll<0){FT=turn(l.ankle,front?f.roll*10:-f.roll*20,an)}
@@ -95,134 +89,464 @@ const SKIN=(()=>{
  return{make,back,SPEED,CYC,DIST:SPEED*CYC,STEP,pose,G}})();
 
 
-const WALK=(()=>{
- const HZ=.335,EYE=794,D=SKIN.DIST,F=.42,WPH=768/715;
- const world=([x,y])=>{const k=(y-HZ)/EYE;return[(x-HZ)*WPH/k,F/k]},shown=([X,Z])=>{const k=F/Z;return{x:HZ+X*k/WPH,y:HZ+EYE*k,k}};
- const TREAD=[[.655,.634],[.735,.637],[.775,.692],[.785,.752],[.797,.822],[.81,.897],[.825,.98],[.84,1.07],[.86,1.17],[.88,1.28],[.9,1.4]];
- const smoothPath=P=>{for(let n=0;n<3;n++){const Q=[P[0]];for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],m=(p,q,k)=>[p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k];if(i)Q.push(m(a,b,.25));if(i<P.length-2)Q.push(m(a,b,.75))}Q.push(P.at(-1));P=Q}return P};
- function route({pts,stairs,...o}){const P=smoothPath(pts.map(world)),S=[0];for(let i=1;i<P.length;i++)S.push(S[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
-  const end=S.at(-1);let steps=null,len=end;if(stairs){let n=Math.ceil((end-SKIN.STEP)/(D/2)),at=n*D/2+SKIN.STEP;const k0=(TREAD[0][1]-HZ)/EYE;steps=TREAD.map(([x,y],i)=>({d:at+i*D/2-(i?0:at-end),x,y,k:k0*(1+Math.max(0,y-.637)*1.1)}));len=steps.at(-1).d}
-  const at=d=>{if(steps&&d>end){let i=1;while(i<steps.length-1&&steps[i].d<d)i++;const a=steps[i-1],b=steps[i],q=(d-a.d)/(b.d-a.d);return{x:a.x+(b.x-a.x)*q,y:a.y+(b.y-a.y)*q,k:a.k+(b.k-a.k)*q}}
-   let i=1;while(i<P.length-1&&S[i]<d)i++;const q=(d-S[i-1])/(S[i]-S[i-1]||1);return shown([P[i-1][0]+(P[i][0]-P[i-1][0])*q,Math.max(200,P[i-1][1]+(P[i][1]-P[i-1][1])*q)])};
+/* where each cut-out sits on its sheet */
+const PARTS={"c-head":[175,1,86.8,124.8],"c-bandana":[142,72,130,117],"c-uarm":[72,135,90,157],"c-uarm2":[250,160,73.1,146.3],"c-torso":[115,86,178,345],"c-farm":[68,232,110,184],"c-farm2":[270,245,97.8,174.8],"c-cape":[3,92,326.7,473.0],"c-thigh":[117,335,85,177],"c-thigh2":[222,325,78.8,166.2],"c-shin":[104,435,84,253],"c-shin2":[215,435,110,232],"d-tail":[0,-1,165,261],"d-head":[274,108,185,204],"d-crown":[327,87,98.6,61.2],"d-body":[91,127,340.3,256.4],"d-front":[239,251,104,211],"d-front2":[312,300,80,149],"d-back":[63,219,214.0,233.0],"d-back2":[23,216,214.0,233.0]};
+const ART={"goblin":{"ground":594,"mid":160,"parts":[["m-goblin-uarm2",205,190,65,137],["m-goblin-knife",265,170,131,227],["m-goblin-farm2",245,285,129,160],["m-goblin-leg2",155,318,143.6,254.1],["m-goblin-leg",50,306,95.1,284.2],["m-goblin-torso",61,106,173.5,339.3],["m-goblin-head",89,-1,218,199],["m-goblin-uarm",25,132,133.6,138.4],["m-goblin-farm",8,258,93,206]]},"goat":{"ground":580,"mid":210,"parts":[["m-goat-tail",10,136,99,118],["m-goat-back2",68,262,109.2,265.1],["m-goat-front2",315,298,81.3,260.7],["m-goat-body",33,165,369.6,250.6],["m-goat-back",14,250,125.7,323.4],["m-goat-front",226,250,106.8,326.3],["m-goat-head",228,1,256,305]]},"dingo":{"ground":431,"mid":250,"parts":[["m-dingo-tail",2,190,152.1,125.6],["m-dingo-back2",175,188,172,233],["m-dingo-front2",352,217,104.9,214.6],["m-dingo-body",112,88,347.7,214.7],["m-dingo-back",76,180,123.5,251.9],["m-dingo-front",297,188,96.0,246.0],["m-dingo-head",355,-1,187,206],["m-dingo-collar",336,108,95.4,90.0],["m-dingo-bandana",310,86,154.2,198.8]]},"llama":{"ground":624,"mid":190,"parts":[["m-llama-tail",2,226,101.7,94.5],["m-llama-back2",62,284,99.8,312.6],["m-llama-front2",266,352,71,251],["m-llama-front",214,318,87.1,303.9],["m-llama-body",-16,106,405.0,502.2],["m-llama-back",2,292,107.1,335.6],["m-llama-head",232,38,187,165]]},"scatterer":{"ground":569,"mid":270,"parts":[["m-scatterer-far1",229,238,124.4,218.5],["m-scatterer-far2",231,245,114.5,220.2],["m-scatterer-tail",-3,315,127,84],["m-scatterer-body",43,88,352,305],["m-scatterer-leg1",1,298,182,265],["m-scatterer-leg2",207,291,90.2,279.3],["m-scatterer-leg3",255,298,149.9,239.1],["m-scatterer-arm2",262,200,151,241],["m-scatterer-knife",385,322,108,129],["m-scatterer-arm",325,184,166.6,195.0],["m-scatterer-head",327,-1,234,224]]},"grub":{"ground":592,"mid":240,"parts":[["m-grub-tail",16,72,110.2,216.6],["m-grub-front2",318,318,78.8,252.0],["m-grub-mid2",150,350,116.3,237.1],["m-grub-back",16,268,104.8,314.3],["m-grub-mid",232,362,114.2,230.7],["m-grub-front",290,296,93.1,296.9],["m-grub-body",23,95,397.8,472.5],["m-grub-head",286,3,176.4,171.5]]},"lion":{"ground":470,"mid":270,"parts":[["m-lion-tail",3,150,169.3,236.2],["m-lion-back2",188,250,86.4,213.1],["m-lion-front2",372,256,91.5,221.5],["m-lion-body",111,98,355.3,236.2],["m-lion-back",52,196,115.8,273.2],["m-lion-front",292,190,103,284],["m-lion-head",298,0,243,276]]},"swine":{"ground":508,"mid":285,"parts":[["m-swine-leg",150,300,91,259],["m-swine-leg2",355,296,114,255],["m-swine-ball",0,0,569,508],["m-swine-head",334,48,233.4,219.6],["m-swine-head2",299,253,223.3,210.1]]},"heather":{"ground":588,"mid":260,"parts":[["m-heather-uarm2",96,222,118.8,113.0],["m-heather-farm2",56,264,106.8,195.0],["m-heather-leg2",214,372,115.6,211.7],["m-heather-leg",350,322,113,268],["m-heather-body",98,62,335.7,291.1],["m-heather-tutu",222,160,296,276],["m-heather-ruff",51,41,214,230],["m-heather-head",4,6,178.5,213.4],["m-heather-head2",-6,-4,178.5,223.1],["m-heather-uarm",184,172,123.9,133.3],["m-heather-farm",146,268,102,201]]},"heatherf":{"ground":656,"mid":245,"parts":[["m-heatherf-whole",0,0,490,656],["m-heatherf-roar",118,8,173.8,259.6]]},"vespa":{"ground":549,"mid":285,"parts":[["m-vespa-farwing",211,1,148.9,218.3],["m-vespa-abdomen",269,236,294.9,250.3],["m-vespa-leg1",57,350,156,151],["m-vespa-leg4",264,310,308,226],["m-vespa-leg3",249,312,135.2,233.2],["m-vespa-leg2",24,298,215,242],["m-vespa-thorax",142,174,192.1,200.9],["m-vespa-head",-1,212,194,163],["m-vespa-wing2",288,162,214.6,81.3],["m-vespa-wing",268,12,298.9,205.8]]},"ralph":{"ground":430,"mid":290,"parts":[["m-ralph-arm2",68,142,116,174],["m-ralph-leg2",132,196,124,218],["m-ralph-body",94,113,485.4,339.1],["m-ralph-leg",248,262,144,170],["m-ralph-arm",108,168,97,154],["m-ralph-head",0,0,215,189],["m-ralph-head2",-14,-8,229,208]]}};
+function make(host){
+const STILL=matchMedia('(prefers-reduced-motion:reduce)').matches;
+host.innerHTML='<svg data-el="world" viewBox="0 0 864 1152" aria-hidden="true"></svg><canvas data-el="juicer" aria-hidden="true"></canvas><svg data-el="top" viewBox="0 0 864 1152" aria-hidden="true"></svg>';
+const $=id=>host.querySelector('[data-el="'+id+'"]');
+const NS='http://www.w3.org/2000/svg';
+const el=(tag,attrs={},parent)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent?.append(e);return e};
+const mix=(a,b,k)=>a+(b-a)*k;
+/* where things stand in the drawing, in its own 864 x 1152 pixels */
+const FLOOR={1:{top:0,bot:398,feet:352,stair:[765,348],up:[790,262]},
+             2:{top:398,bot:778,feet:722,stair:[758,728],up:[790,632]},
+             3:{top:778,bot:1152,feet:1046,stair:[768,1042],up:[796,958]}};
+const SPOT={carl:540,donut:626};
 
-  const near=f=>{let b=0,m=9;const q=world(f);for(let i=0;i<=200;i++){const p=at(end*i/200),z=world([p.x,p.y]),e=Math.hypot(z[0]-q[0],z[1]-q[1])/1000;if(e<m){m=e;b=end*i/200}}return(Math.round(b/D-.06)+.06)*D};
-  return{...o,at,len,stop:o.stop?near(o.stop):0}}
+const S={mode:'campaign',floor:1,cleared:0,who:{carl:true,donut:true}};
+const won=n=>S.mode==='campaign'&&n<=S.cleared;
+const next=()=>Math.min(3,S.cleared+1);
 
- const away=r=>{const len=r.len+SKIN.STEP;return{...r,back:1,dir:-r.dir,len,at:d=>r.at(Math.min(r.len,Math.max(0,len-d))),stop:0,stairs:0}};
- const R=[
-  {dir:-1,pts:[[.64,.468],[.44,.468],[.33,.52],[.33,.66],[.32,.74],[.1,.86],[-.32,1.0]],stop:[.33,.7],set:['f','b','f','b','both']},
-  {dir:1,pts:[[.02,.468],[.16,.468],[.27,.52],[.3,.6],[.42,.634],[.56,.634],[.655,.634]],stop:[.37,.63],set:['f','f','b','b'],stairs:1},
-  {dir:-1,pts:[[.68,.468],[.4,.468],[.2,.468],[-.05,.468]],walkCurl:1},
-  {dir:1,pts:[[-.3,.76],[.05,.74],[.3,.69],[.42,.64],[.56,.634],[.655,.634]],stop:[.22,.72],set:['both','f','b'],stairs:1}].map(route);
- const UP=away(route({dir:1,pts:[[.33,.42],[.34,.46],[.37,.54],[.46,.615],[.56,.634],[.655,.634]],stairs:1}));UP.fade=1;R.splice(1,0,UP);
- R.splice(3,0,{...route({dir:1,pts:[[-.32,1],[.02,.86],[.2,.72],[.29,.58],[.32,.46],[.33,.42]],stop:[.12,.78],set:[]}),back:1,fade:1});
- const SWINE=[{dir:-1,pts:[[.32,.41],[.36,.46],[.33,.56],[.26,.7],[.02,.86],[-.45,1.02]]},{dir:1,pts:[[-.35,.74],[.08,.66],[.3,.56],[.33,.46],[.33,.41]]}].map(route);
+/* ---------- the drawing: closed floors, the beaten art and gold light over each won floor ---------- */
+const world=$('world'),defs=el('defs',{},world);
+el('image',{href:PICS['img/closed.webp'],width:864,height:1152},world);
+const grad=(id,stops,attrs)=>{const g=el('radialGradient',{id:'delve-'+id,...attrs},defs);for(const [o,c,a] of stops)el('stop',{offset:o,'stop-color':c,'stop-opacity':a},g)};
+grad('gold',[[0,'#ffe29a',1],[.45,'#ffbe45',.55],[1,'#ffbe45',0]],{});
+grad('puff',[[0,'#f2ead8',.95],[.6,'#cfc3ab',.7],[1,'#cfc3ab',0]],{});
+const beat={},gold={},motes={};
+for(const n of [1,2,3]){const f=FLOOR[n];
+  const clip=el('clipPath',{id:'delve-band'+n},defs);el('rect',{x:0,y:f.top,width:864,height:f.bot-f.top},clip);
+  beat[n]=el('g',{class:'fade','clip-path':`url(#delve-band${n})`,opacity:0},world);el('image',{href:PICS['img/beaten.webp'],width:864,height:1152},beat[n]);
+  gold[n]=el('g',{class:'fade','clip-path':`url(#delve-band${n})`,opacity:0},world);
+  el('rect',{x:0,y:f.top,width:864,height:f.bot-f.top,fill:'#ffb52e',opacity:.3,style:'mix-blend-mode:soft-light'},gold[n]);
+  el('ellipse',{cx:690,cy:f.feet-90,rx:330,ry:240,fill:'url(#delve-gold)',opacity:.75,style:'mix-blend-mode:screen'},gold[n]);
+  el('ellipse',{cx:360,cy:f.feet,rx:360,ry:80,fill:'url(#delve-gold)',opacity:.5,style:'mix-blend-mode:screen'},gold[n]);
+  motes[n]=Array.from({length:16},(_,i)=>({e:el('circle',{r:2+i%3,fill:'#ffe9a8'},gold[n]),x:70+(i*211)%720,p:(i*.37)%1,v:.08+.02*(i%4)}));
+}
 
- const mask=()=>{const c=document.createElement('canvas');c.width=768;c.height=715;const g=c.getContext('2d');g.globalCompositeOperation='lighter';g.filter='blur(.8px)';const f=(col,...L)=>{g.fillStyle=col;for(const p of L){g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.fill()}};
-  f('#0f0',[[449,60],[768,60],[768,372],[438,372],[438,322],[449,300]],[[40,120],[75,120],[75,300],[80,320],[80,372],[-20,372],[-20,120]],[[332,372],[352,350],[392,335],[430,322],[440,330],[470,352],[482,378],[470,404],[430,410],[398,392],[352,392]],[[82,328],[118,328],[150,340],[150,350],[84,366]]);
-  f('#00f',[[482,372],[520,362],[600,356],[655,362],[690,400],[688,452],[600,456],[500,446],[494,420]]);return c};
- return{R,SWINE,mask,HZ,D}})();
+/* ---------- Floor 1's two gates (painted over windows), which lift to let things through ---------- */
+const GATES={gate:{cx:86,d:'M65 205A21 21 0 0 1 107 205V319L65 333Z',lifted:1},gate2:{cx:531,d:'M510 208A21 21 0 0 1 552 208V317L510 305Z',lifted:0}};
+Object.entries(GATES).forEach(([name,g],i)=>{const c=el('clipPath',{id:'delve-in-'+name},defs);el('path',{d:g.d},c);
+  g.bars=el('image',{href:PICS['img/gate'+i+'.webp'],x:g.cx-26,y:170,width:52,height:170},el('g',{'clip-path':`url(#delve-in-${name})`},world))});
+/* left of each floor's edge is inside the wall or the rock, so whatever is there is hidden.
+   out1r also hides what is beyond the right gate's jamb, for a trip that uses it */
+const EDGE={1:65,2:45,3:52};
+const clipBox=(id,n,left,right)=>el('rect',{x:left,y:FLOOR[n].top,width:right-left,height:FLOOR[n].bot-FLOOR[n].top},el('clipPath',{id:'delve-'+id},defs));
+for(const n of [1,2,3])clipBox('out'+n,n,EDGE[n],864);
+clipBox('out1r',1,EDGE[1],552);
+/* what shows of something in Floor 2's doorway: the opening between the rock and the post, below the lintel */
+el('path',{d:'M62 778L52 665L43 600L50 560L66 536H123V398H864V778Z'},el('clipPath',{id:'delve-door2'},defs));
 
+/* ---------- the creatures ---------- */
+const mobLayer=el('g',{},world);
+const MOBS=[];
 
-const BOSS=(()=>{const P=(c,n,extra='')=>{const p=RIG[c][n];return`<image href="${PICS[`img/p-${c}-${n}.webp`]}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}"${extra}/>`};
- const dark='style="filter:brightness(.62)"';
- return{
+/* ---------- Floor 1's mobs, paper puppets: all face right, toward the crawlers, so none has to turn ---------- */
+const front=el('g',{},$('top'));
+/* where each joint is inside its own picture, as fractions of its width and height */
+const PIV={leg:[.5,.12],leg2:[.5,.12],front:[.5,.14],front2:[.5,.14],back:[.5,.16],back2:[.5,.16],head:[.35,.82],
+           uarm:[.72,.18],farm:[.55,.1],uarm2:[.3,.12],farm2:[.2,.12],
+           mid:[.3,.14],mid2:[.3,.14],arm:[.12,.12],arm2:[.15,.1],leg1:[.8,.08],leg3:[.2,.08],far1:[.2,.1],far2:[.2,.1]};
+const TAILS={goat:[.8,.75],dingo:[.9,.12],llama:[.85,.6],grub:[.75,.85],lion:[.9,.12],scatterer:[.8,.4]};
+function puppetMob(name,at){
+  const D=ART[name],g=el('g',{},at.front?front:mobLayer),shadow=el('ellipse',{fill:'#000',opacity:.4},g),body=el('g',{},g),J2={},part={};
+  for(const [full,x,y,w,h] of D.parts){const key=full.slice(name.length+3);part[key]={full,x,y,w,h}}
+  const joint2=(key,parent,keys=[key])=>{const p=part[key],pv=key==='tail'?TAILS[name]:PIV[key]||[.5,.5],px=p.x+p.w*pv[0],py=p.y+p.h*pv[1],j=el('g',{},parent);
+    J2[key]=(a,dx=0,dy=0)=>j.setAttribute('transform',`translate(${dx.toFixed(2)} ${dy.toFixed(2)}) rotate(${a.toFixed(2)} ${px} ${py})`);for(const k of keys)art(part[k].full,j,[part[k].x,part[k].y,part[k].w,part[k].h]);return j};
+  if(name==='goblin'){const u2=joint2('uarm2',body);const f2=el('g',{},u2);{const p=part.farm2,px=p.x+p.w*.2,py=p.y+p.h*.12;J2.farm2=a=>f2.setAttribute('transform',`rotate(${a} ${px} ${py})`);art(part.knife.full,f2,[part.knife.x,part.knife.y,part.knife.w,part.knife.h]);art(p.full,f2,[p.x,p.y,p.w,p.h])}
+    joint2('leg2',body);joint2('leg',body);const chest=el('g',{},body);art(part.torso.full,chest,[part.torso.x,part.torso.y,part.torso.w,part.torso.h]);joint2('head',chest);const u=joint2('uarm',chest);joint2('farm',u);J2.chest=dy=>chest.setAttribute('transform',`translate(0 ${dy.toFixed(2)})`)}
+  else if(name==='scatterer'){for(const key of ['far1','far2','tail'])joint2(key,body);const chest=el('g',{},body);art(part.body.full,chest,[part.body.x,part.body.y,part.body.w,part.body.h]);J2.body=dy=>chest.setAttribute('transform',`translate(0 ${dy.toFixed(2)})`);
+    for(const key of ['leg1','leg2','leg3','arm2'])joint2(key,body);
+    /* the bone knife rides in the claw of the front arm */
+    const ar=joint2('arm',body);art(part.knife.full,ar,[part.knife.x,part.knife.y,part.knife.w,part.knife.h]);ar.append(ar.firstChild);joint2('head',body)}
+  else{for(const [full] of D.parts){const key=full.slice(name.length+3);if(key==='body'){const b=el('g',{},body);art(full,b,[part.body.x,part.body.y,part.body.w,part.body.h]);J2.body=dy=>b.setAttribute('transform',`translate(0 ${dy.toFixed(2)})`)}
+      else if(key==='head')joint2('head',body,['head','collar','bandana'].filter(k=>part[k]));else if(key!=='collar'&&key!=='bandana')joint2(key,body)}}
+  return{name,floor:at.floor||1,g,shadow,body,J:J2,D,at,x:at.x,y:at.y,alpha:1,spit:name==='llama'?el('circle',{r:5,fill:'#cfe8b0',opacity:0},front):null};
+}
+const art=(name,parent,at)=>{const [x,y,w,h]=at||PARTS[name];return el('image',{href:PICS['img/'+name+'.webp'],x,y,width:w,height:h},parent)};
+/* each moves as before; where it stands, how big it is there and what it is doing come from its trip */
+function posePuppet(m,q,t){
+  const walk=q.walk,a=q.a,hit=a?sin(cl((a-.45)/.35)*Math.PI):0,wind=a?sin(cl(a/.5)*Math.PI/2)*(1-cl((a-.45)/.2)):0;
+  const ph=t*9,s=sin(ph)*walk,b=sin(t*2.4+m.at.off),J=m.J;
+  const x=q.x+(m.name==='goat'?hit*26:m.name==='dingo'?hit*18:0)*q.k*q.dir,y=q.y;
+  if(m.name==='scatterer'){const skit=sin(t*19)*walk;J.leg1(-13*skit);J.leg2(13*skit);J.leg3(-13*skit);J.far1(11*skit);J.far2(-11*skit);J.tail(7*sin(t*5));J.body(1.5*b+hit*8);
+    J.arm(-44*wind+20*hit+3*b);J.arm2(a?14*sin(t*22):4*sin(t*3.3));J.head(5*sin(t*2.7)+3*sin(t*11)*(sin(t*.9)>.4))}
+  else if(m.name==='goblin'){J.leg(-18*s);J.leg2(18*s);J.chest(1.8*b+hit*6);J.head(3*sin(t*1.7)+(a>.7?5*sin(t*30):0));
+    J.uarm(10*s+3*b);J.farm(-8*wind);J.uarm2(-10*s-62*wind+22*hit);J.farm2(-30*wind+18*hit)}
+  else if(m.name==='grub'){J.front(-16*s);J.back(16*s);J.front2(16*s);J.back2&&J.back2(-16*s);J.mid(-22*sin(ph+1.6)*walk);J.mid2(-22*sin(ph+3.2)*walk);J.body(2*b*(1-walk));
+    J.head(4*sin(t*2)-14*wind+17*hit+(a>.55?3*sin(t*36):0),hit*14,wind*-10);J.tail(9*sin(t*2.2)+(a?14*wind:0))}
+  else if(m.name==='lion'){J.front(-15*s-(a&&a>.45?24*hit:0));J.back(15*s);J.back2(-15*s);J.front2(15*s);J.body(1.8*b*(1-walk)+wind*8);
+    const roar=a>.45&&a<.85?sin(t*40)*2.5:0;J.head(2*sin(t*1.4)+10*wind-13*hit+roar,hit*12,wind*10);J.tail(10*sin(t*1.9)+(a?16*wind:0))}
+  else{const amp=m.name==='goat'?17:19,paw=m.name==='goat'&&a&&a<.45?-28*Math.max(0,sin(a*28)):0;
+    J.front(-amp*s+paw);J.back2(-amp*s);J.back(amp*s);J.front2(amp*s);J.body(1.6*b*(1-walk)+(m.name==='dingo'?wind*9:0));
+    if(m.name==='goat')J.head(30*(a?cl((a-.3)/.2)*(1-cl((a-.8)/.2)):0)+2.5*b,0,(a?8:0));
+    if(m.name==='dingo')J.head(2*b+6*wind-13*hit+(a>.5?3*sin(t*34):0),wind*-4+hit*8,wind*9);
+    if(m.name==='llama'){J.head(2.5*sin(t*1.3)-16*wind+13*hit,0,b)
+      const f=a?cl((a-.62)/.3):0;m.spit.setAttribute('opacity',f>0&&f<1?m.alpha:0);m.spit.setAttribute('cx',x+q.dir*(40+95*f));m.spit.setAttribute('cy',y-102-30*sin(f*Math.PI)+70*f*f)}
+    J.tail(m.name==='dingo'?5*sin(t*2)+(a?12:0):11*sin(t*3.1+m.at.off)*(.4+.6*(sin(t*.7)>.3)))}
+  const k=m.at.scale*q.k;m.x=x;m.y=y;
+  m.body.setAttribute('transform',`translate(${x.toFixed(1)} ${(y-Math.abs(s)*3).toFixed(1)}) scale(${k*q.dir} ${k}) translate(${-m.D.mid} ${-m.D.ground})`);
+  m.shadow.setAttribute('cx',x);m.shadow.setAttribute('cy',y);m.shadow.setAttribute('rx',k*m.D.mid*.78);m.shadow.setAttribute('ry',9*q.k);
+}
+/* the Ball of Swine rolls out, stops to squeal, then rolls on */
+const SW={k:.215,r:58};
+function swineMob(){
+  const D=ART.swine,g=el('g',{},front),shadow=el('ellipse',{fill:'#000',opacity:.4},g),body=el('g',{},g),P={};
+  for(const [full,x,y,w,h] of D.parts){const j=el('g',{},body);art(full,j,[x,y,w,h]);P[full.slice(8)]={j,x,y,w,h}}
+  const nod=(key,a,px,py)=>{const p=P[key];p.j.setAttribute('transform',`rotate(${a.toFixed(2)} ${p.x+p.w*px} ${p.y+p.h*py})`)};
+  let turned=0,was=null;
+  return{name:'swine',floor:1,g,alpha:1,out:0,x:0,y:0,pose(m,q,t){
+    const still=q.a?sin(q.a*Math.PI):0,r=SW.r*q.k,hop=Math.abs(sin(t*9))*9*still*q.k;
+    if(was!==null&&Math.abs(q.x-was)<30)turned+=(q.x-was)/r*57.3;was=q.x;m.x=q.x;m.y=q.y;
+    nod('head',-14*still*(1+sin(t*13))/2,.25,.7);nod('head2',11*still*(1+sin(t*13+2))/2,.25,.7);nod('leg',34*sin(t*15)*still,.5,.1);nod('leg2',34*sin(t*15+2.4)*still,.5,.1);
+    body.setAttribute('transform',`translate(${q.x.toFixed(1)} ${(q.y-r-hop).toFixed(1)}) rotate(${turned.toFixed(1)}) scale(${(SW.k*q.k).toFixed(4)}) translate(-285 -254)`);
+    shadow.setAttribute('cx',q.x);shadow.setAttribute('cy',q.y);shadow.setAttribute('rx',r*.9);shadow.setAttribute('ry',10*q.k)}};
+}
+/* Heather skates out of the tent at you, rears up and roars, then turns side-on and skates away into the dark */
+function heatherMob(){
+  const D=ART.heather,g=el('g',{},front),shadow=el('ellipse',{fill:'#000',opacity:.4},g),body=el('g',{},g),J2={},P={};
+  for(const [full,x,y,w,h] of D.parts){const key=full.slice(10),j=el('g',{},body);P[key]=art(full,j,[x,y,w,h]);
+    const pv={uarm2:[.7,.15],farm2:[.6,.12],leg2:[.5,.1],leg:[.45,.12],head:[.75,.75],head2:[.75,.75],uarm:[.75,.2],farm:[.65,.12],tutu:[.5,.5],ruff:[.5,.5],body:[.6,.7]}[key],px=x+w*pv[0],py=y+h*pv[1];
+    J2[key]=(a,dy=0)=>j.setAttribute('transform',`translate(0 ${dy.toFixed(2)}) rotate(${a.toFixed(2)} ${px} ${py})`)}
+  const F=ART.heatherf,fg=el('g',{},g),fp={};for(const [full,x,y,w,h] of F.parts)fp[full.slice(11)]=art(full,fg,[x,y,w,h]);
+  return{name:'heather',floor:3,g,alpha:1,out:0,x:0,y:0,pose(m,q,t){
+    /* head on when it comes out of the dark at the back, and to roar; side-on for the rest */
+    const facing=q.phase==='act'||(q.phase!=='out'&&!q.side),roar=q.a?sin(q.a*Math.PI):0,b=sin(t*2.2),x=q.x,y=q.y;
+    m.x=x;m.y=y;body.style.display=facing?'none':'';fg.style.display=facing?'':'none';
+    shadow.setAttribute('cx',x);shadow.setAttribute('cy',y);shadow.setAttribute('rx',66*q.k);shadow.setAttribute('ry',11*q.k);
+    if(facing){const w=sin(t*6)*q.walk,k=.262*q.k;fp.roar.style.display=roar>.25?'':'none';
+      fg.setAttribute('transform',`translate(${(x+9*w).toFixed(1)} ${(y-Math.abs(w)*3).toFixed(1)}) rotate(${(3.5*w+(roar?sin(t*34)*1.2*roar:0)).toFixed(2)}) scale(${(k*(1+.05*roar)).toFixed(4)} ${(k*(1+.07*roar+.008*b)).toFixed(4)}) translate(${-F.mid} ${-F.ground})`);return}
+    const stride=sin(t*6.5);P.head.style.display='';P.head2.style.display='none';
+    J2.leg(14*stride,-Math.max(0,stride)*16);J2.leg2(-14*stride,-Math.max(0,-stride)*16);J2.body(2*stride);J2.tutu(5*sin(t*8));J2.ruff(2*b);J2.head(2*stride);J2.head2(0);
+    J2.uarm(-9*stride);J2.farm(-9*stride);J2.uarm2(9*stride);J2.farm2(9*stride);
+    const k=.27*q.k;body.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(-k*q.dir).toFixed(4)} ${k.toFixed(4)}) translate(${-D.mid} ${-D.ground})`)}};
+}
+/* the Vespa hovers on buzzing wings, then swoops and jabs with its sting */
+function vespaMob(){
+  const D=ART.vespa,g=el('g',{},front),shadow=el('ellipse',{fill:'#000',opacity:.35},g),body=el('g',{},g),J2={};
+  const PV={farwing:[.08,.93],wing:[.05,.93],wing2:[.06,.85],abdomen:[.1,.3],head:[.85,.35],thorax:[.5,.5],leg1:[.85,.1],leg2:[.75,.1],leg3:[.15,.08],leg4:[.08,.1]};
+  for(const [full,x,y,w,h] of D.parts){const key=full.slice(8),j=el('g',{},body),px=x+w*PV[key][0],py=y+h*PV[key][1];art(full,j,[x,y,w,h]);if(key.includes('wing'))j.setAttribute('opacity',.88);
+    J2[key]=(a,sy=1)=>j.setAttribute('transform',`translate(${px} ${py}) rotate(${a.toFixed(2)}) scale(1 ${sy.toFixed(3)}) translate(${-px} ${-py})`)}
+  return{name:'vespa',floor:2,g,alpha:1,out:0,x:0,y:0,pose(m,q,t){
+    const jab=q.a>.3&&q.a<.9?sin((q.a-.3)/.6*Math.PI):0,beat=sin(t*44),k=.27*q.k;
+    const x=q.x+46*jab*q.k*q.dir,y=q.y-(142-16*sin(t*2.3)-5*sin(t*5.1)-62*jab)*q.k;
+    J2.wing(-16+24*beat,.82+.18*Math.abs(beat));J2.wing2(8*sin(t*44+1));J2.farwing(-14+22*sin(t*44+2),.85);
+    J2.abdomen(-4*sin(t*3)+34*jab);J2.head(4*sin(t*2.7)-10*jab);J2.thorax(0);J2.leg1(9*sin(t*4)-22*jab);J2.leg2(9*sin(t*4+1)-22*jab);J2.leg3(8*sin(t*3.4+2)+10*jab);J2.leg4(8*sin(t*3.4+3)+14*jab);
+    m.x=q.x;m.y=q.y;body.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(-k*q.dir).toFixed(4)} ${k.toFixed(4)}) rotate(${(-7*jab).toFixed(1)}) translate(-285 -300)`);
+    shadow.setAttribute('cx',q.x);shadow.setAttribute('cy',q.y);shadow.setAttribute('rx',(48+10*jab)*q.k);shadow.setAttribute('ry',8*q.k)}};
+}
+/* Ralph hops out, goes frenzied, then hops on his way */
+function ralphMob(){
+  const D=ART.ralph,g=el('g',{},front),shadow=el('ellipse',{fill:'#000',opacity:.4},g),body=el('g',{},g),J2={},P={};
+  const PV={arm2:[.62,.2],leg2:[.6,.2],body:[.45,.6],leg:[.62,.24],arm:[.6,.2],head:[.82,.72],head2:[.82,.72]};
+  for(const [full,x,y,w,h] of D.parts){const key=full.slice(8),j=el('g',{},body),px=x+w*PV[key][0],py=y+h*PV[key][1];P[key]=art(full,j,[x,y,w,h]);
+    J2[key]=(a,dx=0,dy=0)=>j.setAttribute('transform',`translate(${dx.toFixed(2)} ${dy.toFixed(2)}) rotate(${a.toFixed(2)} ${px} ${py})`)}
+  return{name:'ralph',floor:2,g,alpha:1,out:0,x:0,y:0,pose(m,q,t){
+    const hop=q.walk?Math.abs(sin(t*6.5)):0,mad=q.a?cl(q.a*5)*cl((1-q.a)*5):0,b=sin(t*2.6),k=.29*q.k,kick=hop;
+    P.head.style.display=mad>.4?'none':'';P.head2.style.display=mad>.4?'':'none';
+    J2.leg(-30*kick);J2.leg2(-26*kick);J2.arm(34*kick+mad*(16+24*sin(t*23)));J2.arm2(30*kick+mad*(16+24*sin(t*23+2.6)));J2.body(0,0,1.6*b*(1-hop));
+    const head=mad*4*sin(t*37)-7*kick,thrust=-16*mad;J2.head(head,thrust,1.4*b);J2.head2(head+6*mad,thrust,1.4*b);
+    m.x=q.x;m.y=q.y;body.setAttribute('transform',`translate(${(q.x+mad*2.5*sin(t*41)).toFixed(1)} ${(q.y-30*hop*q.k).toFixed(1)}) scale(${(-k*q.dir).toFixed(4)} ${k.toFixed(4)}) rotate(${(9*kick).toFixed(1)}) translate(${-D.mid} ${-D.ground})`);
+    shadow.setAttribute('cx',q.x);shadow.setAttribute('cy',q.y);shadow.setAttribute('rx',((72-18*hop)*q.k).toFixed(1));shadow.setAttribute('ry',11*q.k)}};
+}
+const puppet=(name,floor,scale,off=0)=>puppetMob(name,{scale,floor,off,front:true});
+const M={llama:puppet('llama',1,.185,1.5),goat:puppet('goat',1,.17,6),swine:swineMob(),scatterer:puppet('scatterer',1,.15,3),goblin:puppet('goblin',1,.2),dingo:puppet('dingo',1,.2,4),
+         ralph:ralphMob(),vespa:vespaMob(),grub:puppet('grub',2,.235,2),lion:puppet('lion',3,.25,5),heather:heatherMob()};
+/* the rulebook deals these on every floor: the Goblin and Chilly Goat from the crawlers' own decks, the Danger Dingo with the extras */
+for(const n of [2,3])Object.assign(M,{['goblin'+n]:puppet('goblin',n,.2,n),['goat'+n]:puppet('goat',n,.17,6+n),['dingo'+n]:puppet('dingo',n,.2,4+n)});
+MOBS.push(...Object.values(M));
+for(const m of MOBS){m.out=0;m.g.style.clipPath=`url(#delve-out${m.floor})`}
 
- juicer:{name:'Juicer',floor:1,skin:1,h:.8,html:()=>`<image href="${PICS['img/skin-juicer.webp']}" width="0" height="0"/>`,pose(){}},
- swine:{name:'Ball of Swine',roll:1,floor:1,h:.56,speed:.12,html:()=>J('all',0,-132,J('roll',0,0,P('swine','body'))),
-  pose(r,t){const b=Math.abs(sin(t*3.4));r('all',0,0,-14*b,1+.03*(1-b),1-.045*(1-b));r('roll',-t*78)}},
- ralph:{name:'Ralph',floor:2,h:.5,speed:.13,html:()=>J('all',0,-104,J('lb',34,-10,`<g ${dark}>${P('ralph','thigh')}${J('kb',0,48,P('ralph','shin'))}</g>`)+J('armb',-70,-72,P('ralph','armb'))+J('body',0,0,P('ralph','body'))+J('lf',-14,-10,P('ralph','thigh')+J('kf',0,48,P('ralph','shin')))+J('armf',68,-52,P('ralph','armf'))),
-  pose(r,t){const w=t*7,hop=Math.max(0,sin(w));r('all',-4+9*sin(w+.9),0,-34*hop,1-.04*hop,1+.05*hop);r('lf',30*sin(w+.5)-8);r('kf',-26+26*sin(w+1.8));r('lb',30*sin(w+.1)-8);r('kb',-26+26*sin(w+1.4));r('body',2.5*sin(t*19),0,0,1,1+.035*sin(t*13));r('armb',20*sin(t*11));r('armf',18*sin(t*12+1))}},
- vespa:{name:'Brindled Vespa',floor:2,h:.56,air:.2,speed:.1,html:()=>J('all',0,-90,J('wing2',34,-22,`<g style="opacity:.55">${P('vespa','wing')}</g>`)+J('leg2',-5,31,P('vespa','leg2'))+J('body',0,0,P('vespa','body'))+J('arm1',-47,-77,P('vespa','arm1'))+J('arm2',-47,2,P('vespa','arm2'))+J('leg1',-16,13,P('vespa','leg1'))+J('wing',38,-20,P('vespa','wing'))),
-  pose(r,t){r('all',5*sin(t*1.9),0,-16*sin(t*2.3)-6*sin(t*5.1));r('wing',-22+34*sin(t*46),0,0,1,.8+.25*sin(t*46));r('wing2',-40+34*sin(t*46+2));r('arm1',14*sin(t*4.4));r('arm2',16*sin(t*3.7+1));r('leg1',15*sin(t*4.1+2));r('leg2',14*sin(t*3.3+3));r('body',1.5*sin(t*2.6))}},
- heather:{name:'Heather',floor:3,h:.6,speed:.07,html:()=>J('all',0,-96,J('lb',52,4,`<g ${dark}>${P('heather','legr')}</g>`)+J('lf',-44,4,P('heather','legl'))+J('armb',56,-128,P('heather','armr'))+J('body',0,0,P('heather','body'))+J('armf',-56,-134,P('heather','arml'))),
-  pose(r,t){const w=t*3.1;r('all',4*sin(w),0,-7*Math.abs(sin(w)));r('lf',22*sin(w),0,-6*Math.max(0,cos(w)));r('lb',-22*sin(w),0,-6*Math.max(0,-cos(w)));r('armf',-6-18*sin(w));r('armb',-8+18*sin(w+.4));r('body',2*sin(w+.8),0,0,1,1+.012*sin(t*6))}}}})();
+/* ---------- the trips: out of one hole, a stop to do their thing, into another, picked at random.
+   The stop always lies between the two, so a mob faces one way the whole trip and never walks backwards ---------- */
+/* k: how big things are at that depth. A side hole hides things behind its edge, a far one fades them into the dark */
+const HOLE={
+  gate:{x:-45,y:332,k:.8,side:true,door:'gate'},arch:{x:266,y:262,k:.36},gate2:{x:612,y:316,k:.76,side:true,door:'gate2'},
+  door:{x:-60,y:662,k:.7,side:true,via:{x:196,y:668,k:.76},clip:'door2'},tunnel:{x:352,y:606,k:.42},ledge:{x:222,y:620,k:.46},scaffold:{x:522,y:624,k:.46},
+  rocks:{x:-55,y:1038,k:.85,side:true},tent:{x:320,y:1000,k:.55},wagon:{x:466,y:992,k:.5}};
+const TRIP={lead:.7,in:3.4,act:2.6,out:3.3};
+const LENGTH=TRIP.lead+TRIP.in+TRIP.act+TRIP.out;
+/* a floor's lanes take turns through its queue, so it never shows more mobs than it has lanes */
+const FLOORS={1:{queue:['llama','goat','swine','scatterer','goblin','dingo'],holes:['gate','arch','gate2'],stops:[{x:178,y:368},{x:310,y:364},{x:392,y:370}],next:0},
+              2:{queue:['ralph','goblin2','grub','goat2','vespa','dingo2'],holes:['door','tunnel','scaffold'],stops:[{x:250,y:734},{x:330,y:694},{x:415,y:736}],next:0},
+              3:{queue:['lion','goblin3','heather','goat3','dingo3'],holes:['rocks','tent','wagon'],stops:[{x:200,y:1052},{x:265,y:1048},{x:425,y:1054}],next:0}};
+/* every way there is to cross a floor without turning round */
+function routes(floor,name){
+  const F=FLOORS[floor],list=[],flies=name==='vespa';
+  const holes=flies?['ledge','tunnel','scaffold']:F.holes,stops=flies?F.stops.filter(s=>s.x>=300):F.stops;
+  for(const a of holes)for(const b of holes)for(const stop of stops){
+    const A=HOLE[a],B=HOLE[b],one=stop.x-A.x,two=B.x-stop.x;
+    if(a===b||Math.abs(one)<40||Math.abs(two)<40||one*two<0)continue;
+    list.push({a,b,stop,dir:one>0?1:-1});
+  }
+  return list;
+}
+const pickOne=list=>list[Math.floor(Math.random()*list.length)];
+/* feet in the same spot look like one walking through the other. Passing in front or behind, farther apart in depth than
+   this, reads fine, and the hornet is in the air */
+const HALF={llama:55,goat:55,swine:55,scatterer:50,goblin:45,dingo:60,ralph:80,grub:75,lion:75,heather:70,juicer:70},DEPTH=22,STEP_AHEAD=.25;
+const touch=(a,an,b,bn)=>Math.abs(a.x-b.x)<(HALF[an]+HALF[bn])*.85&&Math.abs(a.y-b.y)<DEPTH;
+const real=name=>name.replace(/\d$/,'');
+const solid=q=>q&&q.shown>.3;
+/* Juicer as he will be over the next trip's length, in steps */
+function juicerAhead(J){const sim={...J},out=[];for(let s=0;s<=LENGTH;s+=STEP_AHEAD){out.push(sim.state==='rest'||sim.alpha<=.3?null:{x:sim.x,y:sim.y,k:tall(sim.y)/196});stepJuicer(STEP_AHEAD,sim)}return out}
+/* how many steps of this way would have its feet in someone else's */
+function crowding(l,way){
+  if(real(l.who)==='vespa')return 0;
+  const others=LANES.filter(o=>o!==l&&o.floor===l.floor&&o.way&&real(o.who)!=='vespa'),ju=l.floor===1&&!won(1)?juicerAhead(JU):null;
+  let n=0,i=0;
+  for(let s=0;s<=LENGTH;s+=STEP_AHEAD,i++){const q=stage(way,l.who,s);if(!solid(q))continue;
+    if(ju&&ju[i]&&touch(q,real(l.who),ju[i],'juicer'))n++;
+    for(const o of others){if(o.u+s>=LENGTH)continue;const r=stage(o.way,o.who,o.u+s);if(solid(r)&&touch(q,real(l.who),r,real(o.who)))n++}}
+  return n;
+}
+/* a new way for this lane: not the last one, not into the other lane's stop, not through a hole Juicer is using */
+function route(l){
+  let list=routes(l.floor,l.who);
+  const other=LANES.find(o=>o!==l&&o.floor===l.floor&&o.way),busy=l.floor===1&&!won(1)?JU.state==='come'?[JU.from]:JU.state==='leave'?[JU.door]:[]:[];
+  const prefer=list.filter(r=>!busy.includes(r.a)&&!busy.includes(r.b)&&r.a!==l.prev&&!(other&&(Math.abs(r.stop.x-other.way.stop.x)<150||r.a===other.way.a)));
+  const open=prefer.length?prefer:list.filter(r=>!busy.includes(r.a)&&!busy.includes(r.b)),scored=open.map(r=>[r,crowding(l,r)]),least=Math.min(...scored.map(s=>s[1]));
+  /* after a long wait, the least crowded way will do */
+  return least>0&&l.held<20?null:pickOne(scored.filter(s=>s[1]===least).map(s=>s[0]))??null;
+}
+const LANES=[{floor:1,u:2,still:0,held:9},{floor:2,u:5.2,still:0,held:9},{floor:2,u:.2,still:-160,held:9},{floor:3,u:3.6,still:0,held:9}];
+/* where a trip has got to after u seconds */
+function stage(way,name,u){
+  const A=HOLE[way.a],B=HOLE[way.b],there={...way.stop,k:1},t1=TRIP.lead,t2=t1+TRIP.in,t3=t2+TRIP.act;
+  const between=(p,r,f)=>({x:mix(p.x,r.x,f),y:mix(p.y,r.y,f),k:mix(p.k,r.k,f)});
+  /* a hole with a corner to turn: by way of it, at one pace over both legs */
+  const along=(p,r,f,via)=>{if(!via)return between(p,r,f);const one=Math.hypot(via.x-p.x,via.y-p.y),two=Math.hypot(r.x-via.x,r.y-via.y),d=f*(one+two);return d<one?between(p,via,d/one):between(via,r,(d-one)/two)};
+  const base={dir:way.dir,side:!!A.side,walk:0,a:0,door:null};
+  if(u<t1)return{...base,...between(A,there,0),phase:'lead',shown:0,door:A.door};
+  if(u<t2){const f=(u-t1)/TRIP.in;return{...base,...along(A,there,f,A.via),walk:1,phase:'in',shown:A.side?1:cl(f/.3),door:f<.75?A.door:null}}
+  if(u<t3)return{...base,...there,a:Math.max(.001,(u-t2)/TRIP.act),phase:'act',shown:1};
+  const f=cl((u-t3)/TRIP.out);return{...base,...along(there,B,f,B.via),walk:1,phase:'out',shown:B.side?1:1-cl((f-.6)/.4),door:f>.25?B.door:null};
+}
+/* Juicer shares the arch and the gates with the others, so he waits while one of them is using his */
+const inUse=name=>{const l=LANES[0],w=l.way;if(won(1)||!w)return false;return(w.a===name&&l.u<TRIP.lead+TRIP.in*.6)||(w.b===name&&l.u>TRIP.lead+TRIP.in*.5&&l.u<LENGTH)};
+/* the next in the queue sets off once it has a clear way; the other lane's pick is passed over */
+function send1(l){const F=FLOORS[l.floor],taken=LANES.filter(o=>o!==l&&o.floor===l.floor&&o.way).map(o=>o.who);
+  let i=0;while(taken.includes(F.queue[(F.next+i)%F.queue.length])&&i<F.queue.length)i++;
+  l.who=F.queue[(F.next+i)%F.queue.length];const way=route(l);
+  if(!way)return;F.next+=i+1;l.way=way;l.prev=way.a;l.u=l.begun?0:l.u;l.begun=true;l.held=0}
+function move(dt){
+  const t=STILL?6:T,open=new Set();
+  for(const m of MOBS)if(!poofing[m.floor]&&!won(m.floor)){m.out=0;if(m.spit)m.spit.setAttribute('opacity',0)}
+  for(const l of LANES){
+    if(won(l.floor))continue;
+    if(l.way){l.u+=dt;if(l.u>=LENGTH){l.way=null;l.held=0;l.retry=0}}
+    if(!l.way){l.held=(l.held||0)+dt;l.retry=(l.retry||0)-dt;if(l.retry<=0||!l.begun){l.retry=.5;send1(l)}if(!l.way)continue}
+    const m=M[l.who],q=stage(l.way,l.who,STILL?TRIP.lead+TRIP.in+1:l.u);
+    if(STILL)q.x+=l.still;
+    if(q.door)open.add(q.door);
+    m.out=q.shown;m.pose?m.pose(m,q,t):posePuppet(m,q,t);
+    const hide=l.way.a==='gate2'||l.way.b==='gate2'?'out1r':HOLE[l.way.a].clip||HOLE[l.way.b].clip||'out'+l.floor;
+    if(m.hide!==hide){m.hide=hide;m.g.style.clipPath=`url(#delve-${hide})`}
+    /* on Floor 1 whatever is farther back than Juicer goes behind it */
+    const layer=m.floor===1&&m.y<JU.y-4?mobLayer:front;if(m.g.parentNode!==layer)layer.append(m.g);
+  }
+  if(!won(1)&&JU.state==='leave'&&Math.abs(EXIT[JU.door].jamb-JU.x)<130)open.add(JU.door);
+  if(!won(1)&&JU.state==='come'&&JU.from==='gate'&&JU.x<EXIT.gate.jamb+130)open.add('gate');
+  for(const [name,g] of Object.entries(GATES)){
+    g.lifted=STILL?0:g.lifted+cl((open.has(name)?1:0)-g.lifted,-dt*1.8,dt*1.8);
+    g.bars.setAttribute('transform',`translate(0 ${(-150*ease(g.lifted)).toFixed(1)})`);
+  }
+}
 
-function parade(host){const s=el('<svg class="parade" aria-hidden="true"></svg>');const cv=document.createElement('canvas');cv.className='parade';cv.setAttribute('aria-hidden','true');const bcv=cv.cloneNode();host.append(s,cv,bcv);const sk=SKIN.make(cv,SKINS.juicer,PICS['img/skin-juicer.webp'],WALK.mask()),bk=sk&&SKIN.make(bcv,SKINS.back,PICS['img/skin-juicer-back.webp'],WALK.mask(),SKIN.back);const wipe=()=>{s.innerHTML='';sk?.clear();bk?.clear()},list=()=>Object.keys(BOSS).filter(k=>BOSS[k].floor===floor&&(sk||!BOSS[k].skin));let W=1,H=1,cur=null,r=null,g,sh,x=0,dir=-1,t=0,wait=.5,floor=0,turn=0;
- let way=null,d=0,rate=1,go=1,act=null,lift=null,side=true,trip={},w0=0;
- const next=()=>{const L=list();if(!L.length)return;const k=L[turn++%L.length];cur=BOSS[k];sk?.clear();bk?.clear();s.innerHTML=`<ellipse fill="#000" opacity=".45"/><g>${cur.html()}</g>`;sh=s.firstChild;g=s.lastChild;r=rigOf(g);dir=turn%2?-1:1;x=dir<0?1.22:-.22;t=0;const W2=cur.skin?WALK.R:cur.roll?WALK.SWINE:null;way=W2&&W2[(trip[k]=(trip[k]??-1)+1)%W2.length];if(way){dir=way.dir;d=0;rate=go=1;act=lift=null;w0=0;side=true}};
- const pic=()=>{const h=Math.max(W*715/768,H+8),w=h*768/715;const x=(W-w)/2,y=-Math.min(h-H,Math.max(0,h*.44-H/2)),z=STILL?1:1/(1-.012-.012*sin(tick*.35));return[x+w*.34*(1-z),y+h*.33*(1-z),w*z,h*z]};let tick=0;
+/* ---------- Juicer: the shipped mesh, walking at you down the corridor, curling, then off to the side ---------- */
+const cv=$('juicer'),sk=SKIN.make(cv,SKINS.juicer,PICS['img/skin-juicer.webp'],null);
+const CURL=1.75,curl=q=>q<=0||q>=CURL?0:q<.55?ease(q/.55):q<.85?1:1-ease((q-.85)/.9);
+const JU={state:'come',from:'gate',face:1,t:0,d:0,x:-35,y:332,alpha:1},REST=5;
+const HORIZON=215,SPOTJ=328,SPOTX=300,tall=y=>196*(y-HORIZON)/(352-HORIZON);
+/* his pacing, as [from, to]: on to the right first, the way he came in, then back. Between walks he stands front on
+   for a moment and turns there. face: 1 right, -1 left */
+const PACE=[[[SPOTX,328],[430,331]],[[430,331],[236,336]]],STAND=.9;
+const heading=leg=>Math.sign(PACE[leg][1][0]-PACE[leg][0][0]);
+/* the two ways in, taken in turn: from the dark at the back, or crouching through the left gate */
+const START={gate:{x:-35,y:332,alpha:1},arch:{x:266,y:258,alpha:0}};
+/* x: where he is out of sight; jamb: the near edge of the gate, by which he is fully crouched; open: what shows of him,
+   the room and the gate's own arch, in the drawing's pixels */
+const arch=(cx,sp,turn)=>Array.from({length:9},(_,i)=>{const a=(turn?i:8-i)/8*Math.PI;return[cx+21*cos(a),sp-21*sin(a)]});
+const EXIT={gate:{x:-35,y:332,jamb:107,open:[[864,0],[107,0],...arch(86,205,true),[65,1152],[864,1152]]},
+  gate2:{x:648,y:312,jamb:510,open:[[0,0],[510,0],...arch(531,208,false),[552,1152],[0,1152]]}};
+const cut=pts=>`polygon(${pts.map(([x,y])=>`${(x/8.64).toFixed(2)}% ${(y/11.52).toFixed(2)}%`).join(',')})`;
+/* would what he is about to do put his feet in the Floor 1 mob's? */
+function inTheWay(next){
+  const l=LANES[0];if(won(1)||!l.way||real(l.who)==='vespa')return false;
+  const sim={...JU,...next};
+  for(let s=0;l.u+s<LENGTH;s+=STEP_AHEAD){stepJuicer(STEP_AHEAD,sim);if(sim.state==='rest')break;
+    const r=stage(l.way,l.who,l.u+s);if(solid(r)&&sim.alpha>.3&&touch({x:sim.x,y:sim.y,k:tall(sim.y)/196},'juicer',r,real(l.who)))return true}
+  return false;
+}
+/* J is Juicer, or a copy of him being run ahead, which neither waits for anyone nor looks further */
+function stepJuicer(dt,J=JU){
+  const live=J===JU,used=n=>live&&inUse(n),wait=next=>live&&(J.waited=(J.waited||0)+dt)<8&&inTheWay(next);
+  J.t+=dt;const h=tall(J.y),px=SKIN.SPEED*h/977;
+  if(J.state==='come'){J.face=1;J.d+=SKIN.SPEED*dt;
+    if(J.from==='gate'){const D=EXIT.gate;J.x+=px*dt;J.y=mix(D.y,SPOTJ,cl((J.x-D.jamb)/(SPOTX-D.jamb)));J.duck=ease(cl(1-(J.x-D.jamb-10)/80))}
+    else{J.y=Math.min(SPOTJ,J.y+px*.45*dt);J.x=mix(266,SPOTX,cl((J.y-258)/(SPOTJ-258)));J.alpha=Math.min(1,J.t/1.2)}
+    if(J.from==='gate'?J.x>=SPOTX:J.y>=SPOTJ){J.x=SPOTX;J.y=SPOTJ;J.duck=0;J.state='curl';J.t=0;J.leg=0}}
+  else if(J.state==='curl'){if(J.t>3*(CURL+.15)+1.2&&!wait({state:'pace',t:0,f:0})){J.state='pace';J.t=0;J.f=0;J.waited=0}}
+  else if(J.state==='pace'){const [from,to]=PACE[J.leg];J.face=heading(J.leg);J.d+=SKIN.SPEED*dt;J.f=Math.min(1,J.f+px*dt/Math.abs(to[0]-from[0]));J.x=mix(from[0],to[0],J.f);J.y=mix(from[1],to[1],J.f);
+    /* the door he will leave by is picked as he stops: the left one when the crawlers are standing by the right one */
+    if(J.f>=1){J.state='stand';J.t=0;J.door=S.floor===1?'gate':pickOne(['gate','gate2'])}}
+  else if(J.state==='stand'){const last=J.leg===PACE.length-1;if(J.t>STAND/2)J.face=last?Math.sign(EXIT[J.door].x-J.x):heading(J.leg+1);
+    if(J.t>STAND){if(!last){if(!wait({state:'pace',leg:J.leg+1,t:0,f:0})){J.leg++;J.state='pace';J.t=0;J.f=0;J.waited=0}}
+      else{if(S.floor===1)J.door='gate';if(!used(J.door)&&!wait({state:'leave',t:0,fromX:J.x,fromY:J.y})){J.state='leave';J.t=0;J.fromX=J.x;J.fromY=J.y;J.waited=0}}}}
+  else if(J.state==='leave'){const D=EXIT[J.door],way=Math.sign(D.x-J.fromX);J.face=way;J.d+=SKIN.SPEED*dt;J.x+=way*px*dt;
+    J.y=mix(J.fromY,D.y,cl((J.x-J.fromX)/(D.jamb-J.fromX)));J.duck=ease(cl(1-(way*(D.jamb-J.x)-10)/80));
+    if(way*(J.x-D.x)>=0){J.state='rest';J.t=0;J.alpha=0;J.duck=0}}
+  else if(J.t>REST){const other=J.from==='gate'?'arch':'gate',from=[other,J.from].find(n=>!used(n));
+    const go=from&&{state:'come',from,face:1,t:0,d:0,duck:from==='gate'?1:0,...START[from]};if(go&&!wait(go))Object.assign(J,go,{waited:0})}
+}
+function drawJuicer(t){
+  if(!sk)return;const W=cv.clientWidth,H=cv.clientHeight;if(!W)return;
+  if(won(1)&&!poofing[1]){sk.clear();return}
+  const s=W/864,k=tall(JU.y)/977*s,gated=JU.state==='come'&&JU.from==='gate',side=gated||JU.state==='leave'||JU.state==='pace';
+  let cf=0,cb=0;if(JU.state==='curl'){const a=JU.t-.3,n=CURL+.15;cf=Math.max(curl(a),curl(a-2*n));cb=Math.max(curl(a-n),curl(a-2*n))}
+  cv.style.opacity=won(1)?0:JU.alpha;cv.style.clipPath=JU.state==='leave'?cut(EXIT[JU.door].open):gated?cut(EXIT.gate.open):'';
+  sk.draw(W,H,JU.x*s,JU.y*s,k,JU.face,{w:JU.d/SKIN.DIST,t,rate:JU.state==='come'||side?1:0,cf,cb,side,duck:JU.duck||0,box:[0,0,W,H],tint:[.96,.92,.86,cl((SPOTJ-JU.y)/70)*.45],ahead:q=>side?[-q,0]:[0,q*.45]});
+}
 
- const CURL=1.75,curl=q=>q<=0||q>=CURL?0:q<.55?ease(q/.55):q<.85?1:1-ease((q-.85)/.9);
- const place=()=>{if(way){const b=pic(),p=way.at(d),k=p.k*b[3],cx=b[0]+p.x*b[2],gy=b[1]+p.y*b[3],far=cl((.68-p.y)/.24)*.5;
-   if(cur.skin){let cf=0,cb=0;if(act)for(const [n,at] of act.set){const c=curl(t-at);if(n!=='b')cf=Math.max(cf,c);if(n!=='f')cb=Math.max(cb,c)}if(lift){const c=curl(t-lift.at);if(lift.f)cf=c;else cb=c}
-    const v=way.at(d+60),flat=Math.abs(v.x-p.x)*b[2]>1.15*Math.abs(v.y-p.y)*b[3];if(flat!==side&&sk.swing)side=flat;
-    sh.setAttribute('rx',0);const q0=way.back?bk:sk;bcv.style.opacity=way.fade?cl((way.len-d)/420):1;q0.draw(W,H,cx,gy,k,dir,{w:d/SKIN.DIST,t,rate,cf,cb,side,box:b,on:[0,p.y<.56?1:0,p.y<.6?1:0],tint:[.96,.92,.86,far],ahead:q=>{const z=way.at(d+q);return[-dir*(z.x-p.x)*b[2]/k,(z.y-p.y)*b[3]/k]}});return}
-   const z=k*2.6,hop=Math.abs(sin(d/210));r('all',0,0,-16*hop,1+.03*(1-hop),1-.045*(1-hop));r('roll',-d/350*57.3);s.style.filter=`brightness(${(1-far*1.1).toFixed(2)})`;g.setAttribute('transform',`translate(${cx} ${gy}) scale(${-dir*z} ${z})`);sh.setAttribute('cx',cx);sh.setAttribute('cy',gy);sh.setAttribute('rx',z*100);sh.setAttribute('ry',z*16);return}
-  s.style.filter='';const k=H*cur.h/250,px=x*W,gy=H*.93,ay=(cur.air||0)*H;cur.pose(r,t);g.setAttribute('transform',`translate(${px} ${gy-ay}) scale(${-dir*k} ${k})`);sh.setAttribute('cx',px);sh.setAttribute('cy',gy);sh.setAttribute('rx',k*(cur.air?46:84));sh.setAttribute('ry',k*11)};
- const done=()=>{cur=way=null;wipe();wait=1.1};
- const walk=dt=>{if(!cur.skin){d+=dt*330;if(d>way.len)done();return}
-  if(act){rate=0;if(t>act.end){act=null;go=.12;way.left=1}return}
-  const togo=way.stop&&!way.left?way.stop-d:1e9;go=Math.min(1,go+dt*1.8);rate=Math.min(go,Math.max(.1,Math.sqrt(cl(togo/95))));const step=rate*SKIN.SPEED*(way.stairs&&d>way.len-1100?.85:1)*dt;
-  if(step>=togo){d=way.stop;rate=0;let at=t+1.9;const set=way.set.map(n=>{const o=[n,at];at+=CURL+.15;return o});act={set,end:at+1.5};lift=null;return}
-  d+=step;const near=togo<520||togo<1e8&&d<200;if(!lift&&!near&&t-w0>2.2)lift={at:t,f:(w0=t,way.f=!way.f)};if(lift&&t-lift.at>CURL){lift=null;w0=t}
-  if(d>way.len){way.left=0;done()}};
- return{size(){W=host.clientWidth;H=host.clientHeight;s.setAttribute('viewBox',`0 0 ${W} ${H}`)},
-  floor(n){if(n===floor)return;floor=n;turn=0;cur=way=null;for(const q of WALK.R)q.left=0;wipe();wait=.35;if(STILL&&W>1){next();if(way){d=way.stop;rate=0}x=.36;t=.4;place()}},
-  shift(y){s.style.transform=cv.style.transform=bcv.style.transform=`translateY(${y}px)`},
-  clock(c){tick=c},now:()=>cur?.name,peek(k,at,route=0,cf){const B=BOSS[k];floor=B.floor;trip[k]=route-1;turn=list().indexOf(k);next();if(way&&cur.skin){d=at;rate=1;if(cf){act={set:[[cf,-.6]],end:9};rate=0}t=.1;place();return way}t=at;d=at;place()},
-  tick(dt){if(!cur){wait-=dt;if(wait<0)next();if(!cur)return}t+=dt;if(way)walk(dt);else{x+=dir*cur.speed*dt*1.9;if(x<-.3||x>1.3){done();return}}if(cur)place()}}}
+/* ---------- Carl and Donut: paper puppets ---------- */
+const top=$('top'),RIG=PARTS;
+const dim={},ring=el('rect',{x:8,width:848,rx:26,fill:'none',stroke:'#fff','stroke-width':6,opacity:.9},top);
+for(const n of [1,2,3]){const f=FLOOR[n];dim[n]=el('rect',{class:'fade',x:0,y:f.top,width:864,height:f.bot-f.top,fill:'#000',opacity:0},top)}
+const puffs=el('g',{},top);
 
+/* a joint: a group that turns about one point of the whole figure */
+const joint=(parent,px,py)=>{const g=el('g',{},parent);g.turn=(a,dy=0)=>g.setAttribute('transform',`translate(0 ${dy.toFixed(2)}) rotate(${a.toFixed(2)} ${px} ${py})`);return g};
+/* every face of one head sits in the same place, and one shows at a time */
+const faces=(parent,list)=>{const made={};for(const [key,name,at] of list){made[key]=art(name,parent,at);made[key].style.display='none'}let now='';return key=>{if(key===now)return;if(now)made[now].style.display='none';made[key].style.display='';now=key}};
 
-const SH={AR:[715/768,597/768,762/768],REST:[.44,.47,.42],GAP:44};
-const FRAG=`precision highp float;varying vec2 v;uniform sampler2D T;uniform float t,f,dim,ar,px,mv;
-float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float n(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);return mix(mix(h(i),h(i+vec2(1,0)),u.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),u.x),u.y);}
-float fb(vec2 p){return n(p)*.55+n(p*2.1+7.)*.3+n(p*4.3+3.)*.15;}
-float bl(vec2 p,vec2 c,vec2 r){vec2 d=(p-c)/r;return exp(-dot(d,d));}
-float dots(vec2 p,float s,vec2 vel,float r,float den){vec2 q=p*s+vel*t;vec2 i=floor(q);float k=h(i);if(k>den)return 0.;vec2 c=.25+.5*vec2(h(i+3.1),h(i+7.7));c.x+=.18*sin(t*(1.+k*9.)+k*40.);float d=length(fract(q)-c);return smoothstep(r*(.5+k/den*.5),0.,d)*(.55+.45*sin(t*(3.+k*20.)+k*60.));}
-vec3 torch(vec3 c,vec2 p,vec2 o,float r,float s){float fl=.55+.45*n(vec2(t*6.+s*13.,s))+.25*sin(t*11.+s*5.);float g=bl(p,o,vec2(r,r*1.25));return c*(1.+g*(fl-.55)*1.5)+vec3(1.,.5,.12)*g*g*fl*.32;}
-void main(){vec2 p=v;
- if(f<.5){
-  vec2 q=vec2(v.x*9.,v.y*1.1);float b=fb(q*2.+px);vec2 br=vec2(v.x*5.+step(.5,fract(v.y))*.5,v.y*2.);float e=min(min(fract(br.x),1.-fract(br.x))*2.6,min(fract(br.y),1.-fract(br.y)));
-  vec3 c=mix(vec3(.05,.045,.05),vec3(.2,.17,.16),b)*smoothstep(0.,.14,e+b*.05);c*=.55+.45*smoothstep(0.,.35,v.y)*smoothstep(1.,.65,v.y);gl_FragColor=vec4(c,1.);return;}
- vec2 w=vec2(0.);
- if(f<1.5){float z=.012+.012*sin(t*.35);p=mix(p,vec2(.34,.33),z);
-  w.x+=.0035*sin(t*9.+p.y*70.)*(bl(p,vec2(.883,.2),vec2(.03,.07))+bl(p,vec2(.081,.25),vec2(.02,.05))+bl(p,vec2(.597,.25),vec2(.02,.05)));}
- else if(f<2.5){float q=fract(t/7.),sk=exp(-q*7.)*.0045;p+=sk*vec2(sin(t*53.),cos(t*47.));p=mix(p,vec2(.55,.5),.014);
-  float s=sin(t*1.15),s2=sin(t*1.15-.9);
-  w+=vec2(.030*s,.010*s2)*bl(p,vec2(.68,.17),vec2(.2,.19));
-  w+=vec2(.010*s2,.004*s)*bl(p,vec2(.57,.45),vec2(.16,.2));
-  w+=vec2(-.024*sin(t*1.7),.012*cos(t*1.7))*bl(p,vec2(.3,.22),vec2(.09,.15));
-  w+=vec2(.012*sin(t*1.4+1.),.020*sin(t*1.4))*bl(p,vec2(.13,.72),vec2(.17,.2));
-  w+=vec2(.010*sin(t*2.+2.),.010*sin(t*1.6+2.))*bl(p,vec2(.21,.5),vec2(.09,.13));
-  w+=vec2(-.022*sin(t*1.3+2.),0.)*bl(p,vec2(.1,.2),vec2(.07,.14));
-  w+=vec2(.010*sin(t*2.3),.012*cos(t*1.9))*bl(p,vec2(.88,.42),vec2(.1,.12));}
- else{p=mix(p,vec2(.4,.5),.012);float sky=smoothstep(.17,.02,p.y);w.x+=sky*.05*(p.x>.5?sin(t*.6):p.x>.2?sin(t*.5+2.)*.8:sin(t*.55+4.))*smoothstep(.0,.1,abs(p.x-.5))*(1.-bl(p,vec2(.12,.08),vec2(.05,.1)))*(1.-bl(p,vec2(.57,.08),vec2(.05,.1)));
-  float tent=smoothstep(.16,.24,p.y)*smoothstep(.62,.5,p.y);w.x+=tent*.0028*sin(p.x*26.+t*2.1);w.y+=tent*.0018*sin(p.x*19.-t*1.7);
-  float sm=smoothstep(.44,.56,p.y)*smoothstep(.74,.6,p.y)*(1.-bl(p,vec2(.34,.52),vec2(.09,.09)));w+=sm*.014*vec2(fb(p*7.+vec2(t*.25,0.))-.5,fb(p*7.+vec2(4.,t*.25))-.5);}
- vec3 c=texture2D(T,clamp(p-w,.004,.996)).rgb;vec2 a=vec2(p.x,p.y*ar);
- if(f<1.5){c*=.9;c=torch(c,p,vec2(.883,.22),.15,1.);c=torch(c,p,vec2(.081,.27),.11,2.);c=torch(c,p,vec2(.597,.27),.11,3.);c=torch(c,p,vec2(.183,.29),.06,4.);c=torch(c,p,vec2(.49,.286),.06,5.);c=torch(c,p,vec2(.239,.3),.04,6.);c=torch(c,p,vec2(.437,.306),.04,7.);
-  c+=vec3(1.,.55,.15)*(dots(a,9.,vec2(.15,.55),.07,.3)+dots(a+3.,15.,vec2(-.1,.8),.09,.22)*.7)*smoothstep(1.,.5,p.y);}
- else if(f<2.5){float d=fb(a*4.+vec2(-t*.35,t*.05));c=mix(c,vec3(.93,.72,.5),d*d*.32*smoothstep(.25,.9,p.y));
-  float r=dots(a,8.,vec2(.5,-1.1),.13,.16)*smoothstep(.62,.2,p.y);c=mix(c,vec3(.34,.2,.13),min(1.,r*1.6));c+=vec3(1.,.8,.55)*dots(a+5.,17.,vec2(-1.3,-.25),.08,.2)*.35;}
- else{float fl=.6+.4*n(vec2(t*5.,1.));c=torch(c,p,vec2(.34,.53),.13,9.);float s=fb(a*5.+vec2(t*.22,-t*.1));c=mix(c,vec3(.62,.72,.8),s*s*.75*smoothstep(.47,.6,p.y)*smoothstep(.86,.62,p.y)*(1.-.8*bl(p,vec2(.34,.54),vec2(.1,.08))));
-  c+=vec3(.7,.8,1.)*pow(max(0.,1.-abs(p.x-(.655+.05*sin(t*.6)*(1.-p.y*5.)+(.2-p.y)*.25))*22.),2.)*smoothstep(.2,.0,p.y)*.18;
-  c+=vec3(1.,.6,.25)*dots(a,11.,vec2(.3,.5),.07,.22)*.8;}
- float g=dot(c,vec3(.3,.59,.11));c=mix(c,vec3(g)*vec3(.55,.62,.8),dim*.62)*(1.-dim*.38);
- c*=smoothstep(0.,.035,v.y)*smoothstep(1.,.965,v.y);c*=1.-mv*.25*abs(v.y-.5);
- gl_FragColor=vec4(c,1.);}`;
-function shaft(host,label){host.innerHTML=`<canvas aria-hidden="true"></canvas><div class="still" aria-hidden="true">${[1,2,3].map(n=>`<img src="${PICS[`img/s${n}.webp`]}" alt="">`).join('')}</div><div class="lift" tabindex="0" role="group" aria-label="Floors. Swipe or use the arrow keys">${[1,2,3].map(()=>'<i></i>').join('')}</div><div class="cap2"><b></b><span></span></div><div class="rail" role="group" aria-label="Floor">${[1,2,3].map(n=>`<button type="button" class="t44" data-f="${n}"><span>${n}</span><i class="ok" hidden>${I(TICK,10,2.6)}</i></button>`).join('')}</div><div class="done" hidden>${I(TICK,34,2)}<b></b></div>`;
- const par=parade(Q('.still',host).parentNode);Q('.still',host).after(Q('.parade',host));const cv=Q('canvas',host),lift=Q('.lift',host),imgs=QA('.still img',host),gl=!STILL&&cv.getContext('webgl',{alpha:false,antialias:false});let W=0,H=0,dim=[0,0,0],dimTo=[0,0,0],raf=0,on=false,seen=true,last=0,vel=0,prev=0,clock=Math.random()*20,tex=[],U={},tw=0,at=1,user=()=>{};
- if(gl){const mk=(k,s)=>{const o=gl.createShader(k);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));return o},P=gl.createProgram();gl.attachShader(P,mk(gl.VERTEX_SHADER,'attribute vec2 a;varying vec2 v;uniform vec4 r;void main(){v=a;vec2 q=r.xy+a*r.zw;gl_Position=vec4(q.x*2.-1.,1.-q.y*2.,0.,1.);}'));gl.attachShader(P,mk(gl.FRAGMENT_SHADER,FRAG));gl.linkProgram(P);gl.useProgram(P);
-  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW);const a=gl.getAttribLocation(P,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);for(const u of ['r','t','f','dim','ar','px','mv'])U[u]=gl.getUniformLocation(P,u);
-  imgs.forEach((im,i)=>{const up=()=>{const x=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,x);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,im);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);tex[i]=x;if(tex.filter(Boolean).length===3){host.classList.add('gl');paint(0)}};im.decode().then(up)})}
+function carl(body){
+  const cape=joint(body,214,120);art('c-cape',cape);
+  const up2=joint(body,275,180);art('c-uarm2',up2);const low2=joint(up2,296,268);art('c-farm2',low2);
+  const hip2=joint(body,255,362);art('c-thigh2',hip2);const knee2=joint(hip2,262,482);art('c-shin2',knee2);
+  const hip=joint(body,158,368);art('c-thigh',hip);const knee=joint(hip,158,492);art('c-shin',knee);
+  const chest=el('g',{},body);art('c-torso',chest);
+  const neck=joint(chest,215,122);const F=[161,0,112,129];
+  const face=faces(neck,[['walk','c-head'],...['grin','blink','brow','shout','mask'].map(k=>[k,'cf-'+k,F])]);
+  art('c-bandana',chest);
+  const up=joint(body,116,165);art('c-uarm',up);const low=joint(up,112,262);art('c-farm',low);
+  return{pose(q){const{ph,walk,t,cheer}=q,s=sin(ph),breathe=sin(t*2.1);
+      body.setAttribute('transform',`translate(0 ${(walk*14*s*s).toFixed(2)})`);
+      hip.turn(-21*s*walk);knee.turn(34*Math.max(0,cos(ph))*walk);hip2.turn(21*s*walk);knee2.turn(34*Math.max(0,-cos(ph))*walk);
+      chest.setAttribute('transform',`translate(0 ${(breathe*2.2*(1-walk)).toFixed(2)})`);neck.turn(walk?1.5*sin(2*ph):2*sin(t*.8),breathe*(1-walk));
+      cape.turn(walk?7+3*sin(2*ph):1.5*sin(t*1.2));
+      if(cheer){up.turn(-112+8*sin(t*14));low.turn(-34);up2.turn(10);low2.turn(-12)}
+      else{up.turn(17*s*walk+1.5*breathe*(1-walk));low.turn(-6*walk-12*Math.max(0,-s)*walk);up2.turn(-17*s*walk-1.5*breathe*(1-walk));low2.turn(-6*walk-12*Math.max(0,s)*walk)}
+      face(q.face)}};
+}
+function donut(body){
+  const tail=joint(body,135,228);art('d-tail',tail);
+  const back2=joint(body,182,292);art('d-back2',back2);const front2=joint(body,350,322);art('d-front2',front2);
+  const trunk=el('g',{},body);art('d-body',trunk);
+  const back=joint(body,128,262);art('d-back',back);const front=joint(body,292,298);art('d-front',front);
+  const neck=joint(body,368,285);const F=[296,101,193.5,223];
+  const face=faces(neck,[['walk','d-head'],...['open','blink','glow','meow'].map(k=>[k,'df-'+k,F])]);
+  const crown=joint(neck,378,145);art('d-crown',crown);
+  return{pose(q){const{ph,walk,t,cheer}=q,s=sin(ph),bob=walk*6*s*s;
+      front.turn(-20*s*walk);back2.turn(-18*s*walk);back.turn(18*s*walk);front2.turn(20*s*walk);
+      trunk.setAttribute('transform',`translate(0 ${(bob+(1-walk)*1.6*sin(t*2.6)).toFixed(2)})`);
+      tail.turn(walk?6*sin(ph):9*sin(t*1.7)+(sin(t*.6)>.9?8*sin(t*13):0),bob);
+      neck.turn(walk?2*sin(2*ph):2.5*sin(t*.9),bob*.6-(cheer?8:0));crown.turn(cheer?9*sin(t*16):0);
+      face(q.face)}};
+}
+/* what each shows while standing and looking out at you: [face, seconds] round and round */
+const LOOK={carl:[['walk',3.2],['grin',1.6],['blink',.14],['grin',.9],['walk',2.4],['brow',1.3],['blink',.14],['brow',.6]],
+            donut:[['walk',2.6],['open',1.5],['blink',.16],['open',.8],['walk',1.8],['meow',.7],['open',.7],['blink',.16]]};
+const idleFace=(who,t)=>{const L=LOOK[who];let c=t%L.reduce((a,x)=>a+x[1],0);for(const [f,d] of L){if(c<d)return f;c-=d}return 'walk'};
 
- const lay=()=>{let y=0;return SH.AR.map((ar,i)=>{const h=Math.max(W*ar,H+8),w=h/ar,o={y,h,w,rest:y+Math.min(h-H,Math.max(0,h*SH.REST[i]-H/2))};y+=h+SH.GAP;return o})};
- const cam=L=>{const s=Math.max(0,Math.min(2,lift.scrollTop/H)),i=Math.min(1,Math.floor(s)),k=s-i;return L[i].rest+(L[i+1].rest-L[i].rest)*k};
- const size=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||w===W&&h===H)return;W=w;H=h;const d=Math.min(2,devicePixelRatio||1);par.size();cv.width=W*d;cv.height=H*d;gl&&gl.viewport(0,0,cv.width,cv.height)};
- const paint=dt=>{if(!H)return;const L=lay(),c=cam(L);par.shift(L[at-1].rest-c);clock+=dt;par.clock(clock);if(!STILL&&dt)par.tick(dt);vel+=((Math.abs(c-prev)/Math.max(dt,.008)/900)-vel)*.2;prev=c;dim=dim.map((x,i)=>x+(dimTo[i]-x)*Math.min(1,dt*3));
-  if(!host.classList.contains('gl')){imgs.forEach((im,i)=>{im.style.cssText=`width:${L[i].w}px;height:${L[i].h}px;left:${(W-L[i].w)/2}px;top:${L[i].y-c}px;filter:${dimTo[i]?'grayscale(.6) brightness(.6)':'none'}`});return}
-  gl.uniform1f(U.t,clock);gl.uniform1f(U.mv,Math.min(1,vel));const q=(x,y,w,h)=>gl.uniform4f(U.r,x/W,y/H,w/W,h/H);
-  L.forEach((l,i)=>{const y=l.y-c;if(y<H&&y+l.h>0){gl.bindTexture(gl.TEXTURE_2D,tex[i]);gl.uniform1f(U.f,i+1);gl.uniform1f(U.dim,dim[i]);gl.uniform1f(U.ar,SH.AR[i]);q((W-l.w)/2,y,l.w,l.h);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
-   const g=y+l.h;if(i<2&&g<H&&g+SH.GAP>0){gl.uniform1f(U.f,0);gl.uniform1f(U.px,i*9);q(0,g-1,W,SH.GAP+2);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}})};
- const loop=now=>{raf=0;if(!on||!seen)return;paint(Math.min(.05,(now-last)/1000));last=now;raf=requestAnimationFrame(loop)},wake=()=>{if(on&&seen&&!raf&&!STILL){last=performance.now();raf=requestAnimationFrame(loop)}};
- new IntersectionObserver(e=>{seen=e.at(-1).isIntersecting;wake()}).observe(host);
- const go=(n,ms=720)=>{cancelAnimationFrame(tw);tw=0;const a=lift.scrollTop,b=(n-1)*H;at=n;if(STILL||!ms||Math.abs(a-b)<1){lift.scrollTop=b;paint(0);return}lift.classList.add('drive');const t0=performance.now(),step=now=>{const k=Math.min(1,(now-t0)/ms),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;lift.scrollTop=a+(b-a)*e;if(!gl)paint(0);if(k<1)tw=requestAnimationFrame(step);else{tw=0;lift.classList.remove('drive')}};tw=requestAnimationFrame(step)};
- let to;lift.addEventListener('scroll',()=>{if(!gl)paint(0);if(tw||!on)return;clearTimeout(to);to=setTimeout(()=>{const n=1+Math.round(lift.scrollTop/H);if(!tw&&n!==at){at=n;user(n)}},90)},{passive:true});
- lift.addEventListener('keydown',e=>{const d={ArrowUp:-1,ArrowDown:1,ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();const n=at+d;if(n>0&&n<4)user(n)}});
- return{go,open(n){on=true;size();par.floor(n);go(n,0);dim=[...dimTo];paint(0);wake()},stop(){on=false},par,onpick(f){user=f},
-  draw(v,slow){Q('.cap2 b',host).textContent='Floor '+v.floor;Q('.cap2 span',host).textContent=status(v.floor)||(v.floor<3?'Bosses':'Quests');dimTo=[1,2,3].map(n=>v.camp&&n>v.nx?1:0);for(const b of QA('.rail button',host)){const n=+b.dataset.f,s=status(n);b.setAttribute('aria-pressed',n===v.floor);b.setAttribute('aria-label',`Floor ${n}${s?', '+s.toLowerCase():''}`);Q('.ok',b).hidden=s!=='Cleared'}if(on)par.floor(v.floor);if(on&&at!==v.floor)go(v.floor,slow?1900:720);else if(!gl)paint(0)},
-  stamp(txt){const d=Q('.done',host);Q('b',d).textContent=txt;d.hidden=false;d.style.animation='none';void d.offsetWidth;d.style.animation='';setTimeout(()=>{d.hidden=true},1250)}}}
+/* scale: figure pixels to drawing pixels; mid and ground: where the figure stands in its own pixels */
+const PUPPET={carl:{make:carl,scale:.245,mid:200,ground:686,stride:46,speed:215},
+              donut:{make:donut,scale:.18,mid:245,ground:450,stride:30,speed:235}};
+const piece=(who,lag)=>{const P=PUPPET[who],g=el('g',{},top),shadow=el('ellipse',{rx:who==='carl'?36:32,ry:8,fill:'#000',opacity:.45},g),root=el('g',{},g),body=el('g',{},root);
+  return{who,P,g,root,shadow,puppet:P.make(body),x:SPOT[who],y:FLOOR[1].feet+(who==='carl'?4:14),a:1,path:[],lag,d:0,t:who==='carl'?0:1.4,cheer:0,arrive:0,dir:-1,turn:0,want:-1}};
+const feet=(who,f)=>f.feet+(who==='carl'?4:14);
+const PIECES=[piece('carl',0),piece('donut',.3)];
+/* to the stairs, out of sight up them, in from the other floor's stairs, across to their spot */
+function send(from,to){
+  for(const p of PIECES){const f=FLOOR[from],g=FLOOR[to],home={x:SPOT[p.who],y:feet(p.who,g),a:1};
+    p.wait=p.lag;p.cheer=0;p.path=from===to?[home]:[{x:f.stair[0],y:f.stair[1],a:1},{x:f.up[0],y:f.up[1],a:0},{x:g.up[0],y:g.up[1],a:0,jump:1},{x:g.stair[0],y:g.stair[1],a:1},home];
+    if(STILL){Object.assign(p,home);p.path=[]}}
+}
+function stepPiece(p,dt){
+  p.t+=dt;let moving=false;
+  if(p.wait>0)p.wait-=dt;else if(p.path.length){const w=p.path[0];
+    if(w.jump){Object.assign(p,{x:w.x,y:w.y,a:w.a});p.path.shift()}
+    else{const dx=w.x-p.x,dy=w.y-p.y,L=Math.hypot(dx,dy),step=p.P.speed*dt;
+      if(L>4&&Math.abs(dx)>3)p.want=dx>0?1:-1;
+      if(p.dir===p.want){moving=true;p.d+=Math.min(step,L);
+        if(L<=step){p.x=w.x;p.y=w.y;p.a=w.a;p.path.shift();if(!p.path.length){p.want=-1;p.arrive=won(S.floor)?0:1.5}}
+        else{p.x+=dx/L*step;p.y+=dy/L*step;p.a+=(w.a-p.a)*Math.min(1,step/L)}}}}
+  if(p.turn>0){p.turn-=dt;if(p.turn<=.12)p.dir=p.want;}else if(p.dir!==p.want)p.turn=.24;
+  if(STILL){p.dir=p.want=-1;p.turn=0}
+  if(p.cheer>0)p.cheer-=dt;if(p.arrive>0&&!moving)p.arrive-=dt;
+  p.moving=moving;
+}
+function placePiece(p){
+  const walk=p.moving?1:0,cheer=p.cheer>0;
+  let face=walk?'walk':p.who==='carl'?'walk':'walk';
+  if(cheer)face=p.who==='carl'?'shout':'glow';
+  else if(p.turn>0)face=p.who==='carl'?'grin':'open';
+  else if(!walk)face=p.arrive>0?(p.who==='carl'?'mask':'meow'):STILL?'walk':idleFace(p.who,p.t);
+  p.puppet.pose({ph:p.d/p.P.stride*Math.PI/2,walk,t:p.t,cheer,face});
+  const squeeze=p.turn>0?1-.3*sin((1-p.turn/.24)*Math.PI):1,k=p.P.scale,hop=cheer&&!STILL?Math.abs(sin(p.cheer*8))*16:0;
+  p.g.style.display=S.who[p.who]?'':'none';p.g.setAttribute('opacity',p.a);
+  p.shadow.setAttribute('cx',p.x);p.shadow.setAttribute('cy',p.y);
+  p.root.setAttribute('transform',`translate(${p.x.toFixed(1)} ${(p.y-hop).toFixed(1)}) scale(${(p.dir*k*squeeze).toFixed(4)} ${k}) translate(${-p.P.mid} ${-p.P.ground})`);
+}
 
-return{carl:PICS['img/carl.webp'],donut:PICS['img/donut.webp'],make:host=>{const s=shaft(host),draw=s.draw;s.draw=v=>{V=v;draw(v)};return s}}};
+/* ---------- winning a floor ---------- */
+const poofing={1:false,2:false,3:false};let puffList=[],timers=[];
+const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
+function puff(x,y,size){for(let i=0;i<9;i++){const a=i/9*TAU;puffList.push({e:el('circle',{fill:'url(#delve-puff)'},puffs),x:x+cos(a)*size*.25,y:y+sin(a)*size*.2,vx:cos(a)*size*.9,vy:sin(a)*size*.6-size*.3,r:size*.32,t:0})}}
+/* a floor won: its mobs go up in puffs and the crawlers cheer */
+function clearFloor(n){
+  if(!STILL){for(const m of MOBS)if(m.floor===n&&(m.out??1)>.2)puff(m.x,m.y-50,110);if(n===1&&JU.alpha>.2)puff(JU.x,JU.y-tall(JU.y)/2,150);poofing[n]=true;later(()=>{poofing[n]=false},350);for(const p of PIECES){p.cheer=1.8;p.arrive=0}}
+  S.cleared=n;
+}
+function paint(){
+  const f=FLOOR[S.floor];ring.setAttribute('y',f.top+8);ring.setAttribute('height',f.bot-f.top-16);
+  for(const n of [1,2,3]){beat[n].setAttribute('opacity',won(n)?1:0);gold[n].setAttribute('opacity',won(n)?1:0);dim[n].setAttribute('opacity',n===S.floor?0:won(n)?.22:.44)}
+  if(STILL)frame(0);
+}
+/* ---------- one clock ---------- */
+let T=6,last=0,raf=0;
+function frame(dt){
+  T+=dt;
+  if(!STILL&&!won(1))stepJuicer(dt);
+  if(STILL)Object.assign(JU,{state:'rest',x:SPOTX,y:SPOTJ,alpha:1,duck:0,face:1});
+  move(dt);
+  for(const m of MOBS){const target=won(m.floor)?0:1;m.alpha=STILL?target:m.alpha+cl(target-m.alpha,-dt*3,dt*3);m.g.setAttribute('opacity',m.alpha*m.out);if(m.spit&&won(m.floor))m.spit.setAttribute('opacity',0)}
+  drawJuicer(T);
+  for(const p of PIECES){stepPiece(p,dt);placePiece(p)}
+  for(const n of [1,2,3])if(won(n))for(const m of motes[n]){m.p=(m.p+m.v*dt)%1;m.e.setAttribute('cx',m.x+14*sin(T*1.3+m.x));m.e.setAttribute('cy',FLOOR[n].feet+20-m.p*260);m.e.setAttribute('opacity',sin(m.p*Math.PI))}
+  puffList=puffList.filter(q=>{q.t+=dt;if(q.t>.9){q.e.remove();return false}const k=q.t/.9;q.e.setAttribute('cx',q.x+q.vx*ease(k));q.e.setAttribute('cy',q.y+q.vy*ease(k));q.e.setAttribute('r',q.r*(.6+k));q.e.setAttribute('opacity',1-k);return true});
+}
+let on=false,user=()=>{};
+function loop(now){raf=0;if(!on)return;frame(Math.min(.05,(now-last)/1000));last=now;raf=requestAnimationFrame(loop)}
+function wake(){if(STILL){frame(0);return}if(on&&!raf){last=performance.now();raf=requestAnimationFrame(loop)}}
+$('top').addEventListener('click',e=>{const box=$('top').getBoundingClientRect(),y=(e.clientY-box.top)/box.height*1152;user([1,2,3].find(n=>y<FLOOR[n].bot)||3)});
+/* puts the crawlers on the floor, without the walk there */
+const stand=n=>{for(const p of PIECES)Object.assign(p,{x:SPOT[p.who],y:feet(p.who,FLOOR[n]),a:1,path:[],wait:0})};
+return{
+  onpick(pick){user=pick},
+  open(){on=true;stand(S.floor);paint();wake()},
+  stop(){on=false;cancelAnimationFrame(raf);raf=0;timers.forEach(clearTimeout);timers=[]},
+  draw(view){
+    const from=S.floor,gained=on&&view.mode==='campaign'&&S.mode==='campaign'&&view.cleared===S.cleared+1;
+    S.mode=view.mode;S.who=view.who;
+    if(gained)clearFloor(view.cleared);else S.cleared=view.cleared;
+    if(view.floor!==from){S.floor=view.floor;if(on)send(from,view.floor)}
+    paint();for(const p of PIECES)placePiece(p);
+  },
+};
+}
+/* Carl's and Donut's faces, for the buttons under the picture */
+const face=(pre,names)=>Object.fromEntries(names.map(n=>[n,PICS['img/'+pre+n+'.webp']]));
+return{make,faces:{carl:face('cb-',['grin','blink','brow','mask','shout']),donut:face('df-',['open','blink','meow','glow'])}};
+};

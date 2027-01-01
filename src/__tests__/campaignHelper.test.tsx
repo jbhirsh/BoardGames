@@ -112,7 +112,8 @@ describe('the campaign in the Rule Helper', () => {
     await open(DCC);
     openGameEnd();
     fireEvent.click(screen.getByText('Floor 1').closest('button')!);
-    fireEvent.click(screen.getByText('Arcade'));
+    fireEvent.click(screen.getByRole('button', { name: 'Campaign' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Arcade/ }));
     expect(floorQuestion()).toBeNull();
   });
 

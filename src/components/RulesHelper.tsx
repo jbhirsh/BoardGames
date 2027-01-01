@@ -84,7 +84,7 @@ export default function RulesHelper({
 }) {
   const navigate = useNavigate();
   const { pathname }: Location<unknown> = useLocation();
-  // The campaign game just won for the first time, while the picker stamps it.
+  // The campaign game or floor just won for the first time, while its picker plays it.
   const [win, setWin] = useState<number | null>(null);
   const cardKey = `${game.slug}${part === undefined ? '' : `.${part}`}`;
   const howtoJson = book.part === undefined ? stored?.howto : undefined;
@@ -159,7 +159,9 @@ export default function RulesHelper({
         note={
           <>
             {/* The Campaign tab has its own castle. */}
-            {game.slug === DCC && <DccPicker picker={picker} onPlayers={choosePlayers} />}
+            {game.slug === DCC && (
+              <DccPicker picker={picker} win={win} onPlayers={choosePlayers} onWinShown={() => setWin(null)} />
+            )}
             {chapter !== null && helperTab !== 'campaign' && (
               <HogwartsPicker
                 picker={picker}
@@ -229,7 +231,7 @@ export default function RulesHelper({
               onOpen={openCited}
               result={
                 <>
-                  {game.slug === DCC && picker.mode === 'campaign' && <FloorResult picker={picker} />}
+                  {game.slug === DCC && picker.mode === 'campaign' && <FloorResult picker={picker} onWin={setWin} />}
                   {chapter !== null && (
                     <GameResult
                       game={game}

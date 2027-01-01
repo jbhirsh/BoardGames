@@ -13,6 +13,7 @@ export function Capsule({
   title,
   detail,
   heading = 'What you’re playing',
+  compact = false,
   aside,
   open,
   onOpen,
@@ -23,6 +24,8 @@ export function Capsule({
   detail: ReactNode;
   /** The sheet's title. */
   heading?: string;
+  /** The title row holds controls too, so the title stays on one line. */
+  compact?: boolean;
   /** Beside the sheet's close button. */
   aside?: ReactNode;
   open: boolean;
@@ -35,7 +38,7 @@ export function Capsule({
         <b className="font-semibold text-text">{title}</b> {detail}
       </button>
       {open && (
-        <SheetFrame title={heading} aside={aside} onClose={() => onOpen(false)}>
+        <SheetFrame title={heading} compact={compact} aside={aside} onClose={() => onOpen(false)}>
           <div className="flex flex-col gap-3 p-4">{children}</div>
         </SheetFrame>
       )}
@@ -71,6 +74,8 @@ export function Person({
   name,
   picture,
   art,
+  portrait,
+  row = false,
   on,
   lively,
   onClick,
@@ -79,6 +84,10 @@ export function Person({
   picture?: string | undefined;
   /** A Hero's face, as SVG. */
   art?: string | undefined;
+  /** Drawn in place of the picture or face. */
+  portrait?: ReactNode;
+  /** The picture beside the name, not over it. */
+  row?: boolean;
   on: boolean;
   /** Just picked, so the face makes its move at once. */
   lively?: boolean;
@@ -90,9 +99,9 @@ export function Person({
       aria-pressed={on}
       data-hero-hi={lively || undefined}
       onClick={onClick}
-      className={`flex min-h-11 flex-1 cursor-pointer flex-col items-center gap-1 rounded-control border py-2 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-blue ${on ? 'border-blue text-text' : 'border-border text-text2'}`}
+      className={`flex min-h-11 flex-1 cursor-pointer items-center rounded-control border text-[14px] font-semibold ${row ? 'justify-center gap-2 py-0.5' : 'flex-col gap-1 py-2'} focus-visible:outline-2 focus-visible:outline-blue ${on ? 'border-blue text-text' : 'border-border text-text2'}`}
     >
-      <Portrait name={name} picture={picture} art={art} on={on} />
+      {portrait || <Portrait name={name} picture={picture} art={art} on={on} />}
       {name}
     </button>
   );

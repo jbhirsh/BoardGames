@@ -5,8 +5,9 @@ test('Dungeon Crawler Carl picks a floor', async ({ page }) => {
   await page.goto('/rules/dungeon-crawler-carl-unstoppable');
   await page.getByRole('button', { name: 'Rule Helper' }).click();
   await page.getByRole('button', { name: /Floor 1 Next/ }).click();
-  const sheet = page.getByRole('dialog', { name: 'What you’re playing' });
-  await sheet.getByRole('button', { name: 'Floor 2', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Dungeon Crawler Carl' });
+  // The floors are tapped on the picture; by keyboard they are buttons of their own.
+  await sheet.getByRole('button', { name: 'Floor 2, later' }).press('Enter');
   await sheet.getByRole('button', { name: /^Close/ }).click();
   await expect(page.getByText('Looking ahead.')).toBeVisible();
   await page.getByRole('button', { name: 'Back to Floor 1' }).click();
