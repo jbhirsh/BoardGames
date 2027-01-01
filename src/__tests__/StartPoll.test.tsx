@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import PollPill from '../components/PollPill';
 import StartPollSheet from '../components/StartPollSheet';
@@ -38,6 +38,12 @@ function renderPill(
 
 afterEach(() => vi.restoreAllMocks());
 
+/** The pill, pressed. act shows the lazy sheet at once, without React's 300 ms hold on a fallback. */
+async function openSheet() {
+  await act(() => Promise.resolve(fireEvent.click(screen.getByRole('button', { name: 'Poll' }))));
+  return screen.getByRole('dialog', { name: 'Start a poll' });
+}
+
 describe('the Poll pill', () => {
   it('is the signed-in owner’s alone, once the collection has loaded and the filters show a game', () => {
     renderPill({ admin: false });
@@ -56,8 +62,7 @@ describe('the Poll pill', () => {
 
   it('opens a sheet of every game the filters show, all ticked, as N of M', async () => {
     renderPill();
-    fireEvent.click(screen.getByRole('button', { name: 'Poll' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Start a poll' });
+    const sheet = await openSheet();
     expect(
       within(sheet).getByText(`${SHELF.length} of ${SHELF.length} games ticked. Untick any to drop.`),
     ).toBeInTheDocument();
@@ -70,8 +75,7 @@ describe('Start a poll', () => {
   it('makes the poll of the ticked games under its name, and opens its page', async () => {
     const spy = stubGraphql({ CreatePoll: () => ({ createPoll: { id: '0123456789abcdef' } }) });
     renderPill();
-    fireEvent.click(screen.getByRole('button', { name: 'Poll' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Start a poll' });
+    const sheet = await openSheet();
     const first = within(sheet).getAllByRole('checkbox')[0];
     const dropped = SHELF.find((g) => first.closest('label')!.textContent.startsWith(g.name))!;
     fireEvent.click(first);
@@ -94,8 +98,7 @@ describe('Start a poll', () => {
   it('shows what went wrong and stays open', async () => {
     stubGraphql({ CreatePoll: () => gqlError('Some of those games are no longer on the shelf') });
     renderPill();
-    fireEvent.click(screen.getByRole('button', { name: 'Poll' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Start a poll' });
+    const sheet = await openSheet();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Create poll' }));
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('Some of those games are no longer on the shelf');
     expect(within(sheet).getByRole('button', { name: 'Create poll' })).toBeEnabled();
@@ -103,8 +106,7 @@ describe('Start a poll', () => {
 
   it('cannot start with no game ticked', async () => {
     renderPill({ collection: SHELF.slice(0, 3) });
-    fireEvent.click(screen.getByRole('button', { name: 'Poll' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Start a poll' });
+    const sheet = await openSheet();
     const boxes = within(sheet).getAllByRole('checkbox');
     expect(boxes).toHaveLength(3);
     const create = within(sheet).getByRole('button', { name: 'Create poll' });
@@ -116,8 +118,8 @@ describe('Start a poll', () => {
 
   it('closes on Cancel', async () => {
     renderPill();
-    fireEvent.click(screen.getByRole('button', { name: 'Poll' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    const sheet = await openSheet();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
@@ -149,10 +151,9 @@ describe('Start a poll, with more games than a poll holds', () => {
 });
 
 describe('Start a poll while it is being made', () => {
-  const open = async () => {
+  const open = () => {
     renderPill();
-    fireEvent.click(screen.getByRole('button', { name: 'Poll' }));
-    return screen.findByRole('dialog', { name: 'Start a poll' });
+    return openSheet();
   };
 
   it('ticks every game to begin with, and unticks one on its box', async () => {
