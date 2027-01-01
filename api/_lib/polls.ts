@@ -1,3 +1,4 @@
+import { must } from '../../shared/must.ts';
 import { KEYWORD_IDS } from './limits.js';
 import { timeLabel } from './timeLabel.js';
 
@@ -12,6 +13,15 @@ export const POLL_ID_RE = /^[0-9a-f]{16}$/;
 
 /** A game in a poll: an added game's `bgg:<id>`, or a shelf game's slug. */
 export const POLL_KEY_RE = /^(?:bgg:[1-9][0-9]{0,8}|[a-z0-9][a-z0-9-]{0,63})$/;
+
+/** Who stands in for the voters once anyone votes anonymously. */
+const CAST = ['Miss Scarlett', 'Colonel Mustard', 'Mrs. White', 'Mr. Green', 'Mrs. Peacock', 'Professor Plum'] as const;
+
+/** The character in a seat; past six they come round again with a number. */
+export function aliasFor(seat: number): string {
+  const name = must(CAST[seat % CAST.length]);
+  return seat < CAST.length ? name : `${name} ${Math.floor(seat / CAST.length) + 1}`;
+}
 
 /** The most games the owner starts a poll with (friends can add more). */
 export const POLL_GAMES_MAX = 40;

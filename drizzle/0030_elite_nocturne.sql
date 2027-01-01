@@ -1,0 +1,1 @@
+ALTER TABLE `poll_ballots` ADD `seat` integer;

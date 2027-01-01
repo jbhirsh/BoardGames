@@ -1,4 +1,5 @@
-// Game night polls (#291). Anyone with the link (random id) ticks games under a first name.
+// Game night polls (#291). Anyone with the link (random id) ticks games, under a first name or none.
+// Once one voter has none, every name is answered as a Clue character.
 // One ballot per browser id; anyone may add BGG games. Owner's choices: closed after 7 days,
 // no sweep, removal, caps or rate limits. Writes need an open poll. A reused slug shows old
 // picks: accepted.
@@ -7,11 +8,12 @@ import { randomBytes } from 'node:crypto';
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { LibSQLDatabase } from 'drizzle-orm/libsql';
 import { ANON_RE, optionalAnonId } from '../_lib/ids.js';
-import { NAME_RE } from '../_lib/limits.js';
+import { isVoterName } from '../_lib/limits.js';
 import {
   POLL_GAMES_MAX,
   POLL_ID_RE,
   POLL_KEY_RE,
+  aliasFor,
   bggKey,
   cleanFilters,
   cleanTitle,
@@ -56,6 +58,8 @@ interface PollGameView {
 interface BallotView {
   name: string;
   picks: string[];
+  /** The character this ballot shows as while names are masked, else null. */
+  alias: string | null;
 }
 
 export interface PollView {
@@ -65,6 +69,8 @@ export interface PollView {
   addedGames: PollGameView[];
   closesAt: number;
   filters: PollFilters | null;
+  /** Someone voted anonymously, so nobody's name is answered. */
+  masked: boolean;
   ballots: BallotView[];
   mine: BallotView | null;
 }
@@ -85,6 +91,23 @@ const pollReads = (db: LibSQLDatabase, id: string, now: number) =>
     db.select().from(pollGames).where(eq(pollGames.pollId, id)),
   ] as const;
 
+/** Each ballot's seat; one without takes the lowest free, in the order of its id, which is random. */
+function seatsOf(ballots: readonly (typeof pollBallots.$inferSelect)[]): Map<string, number> {
+  const taken = new Set(ballots.map((b) => b.seat));
+  const seats = new Map<string, number>();
+  let free = 0;
+  for (const b of [...ballots].sort((a, z) => a.anonId.localeCompare(z.anonId))) {
+    let seat = b.seat;
+    if (seat === null) {
+      while (taken.has(free)) free += 1;
+      seat = free;
+      taken.add(seat);
+    }
+    seats.set(b.anonId, seat);
+  }
+  return seats;
+}
+
 /**
  * The poll `pollReads` read as `voterId` sees it, never answering voter ids: `mine` is theirs,
  * `ballots` others'. NOT_FOUND alike for missing or closed.
@@ -96,7 +119,13 @@ function pollView(
   voterId: string | null,
 ): PollView {
   if (!poll) throw new ApiError(404, CLOSED);
-  const view = (b: (typeof ballots)[number]): BallotView => ({ name: b.name, picks: b.picks });
+  // Masked here, not on the page, so a name never leaves the server once anyone is anonymous.
+  const masked = ballots.some((b) => b.name === '');
+  const seats = seatsOf(ballots);
+  const view = (b: (typeof ballots)[number]): BallotView => {
+    const alias = masked ? aliasFor(seats.get(b.anonId) ?? 0) : null;
+    return { name: alias ?? b.name, picks: b.picks, alias };
+  };
   const mine = voterId === null ? undefined : ballots.find((b) => b.anonId === voterId);
   return {
     id: poll.id,
@@ -113,11 +142,13 @@ function pollView(
     })),
     closesAt: poll.closesAt,
     filters: poll.filters,
+    masked,
     ballots: ballots
       .filter((b) => b !== mine)
       .map(view)
       .sort((a, b) => a.name.localeCompare(b.name)),
-    mine: mine ? view(mine) : null,
+    // Their own name is theirs to see; `alias` says who they show as.
+    mine: mine ? { ...view(mine), name: mine.name } : null,
   };
 }
 
@@ -172,10 +203,10 @@ export async function createPoll(deps: PollsDeps, input: CreatePollInput): Promi
   return pollView(poll, ballots, added, null);
 }
 
-/** A voter's name and id, checked: the boundary every write passes. */
+/** A voter's name ("" for anonymous) and id, checked: the boundary every write passes. */
 function voter(rawId: unknown, rawName: unknown): { voterId: string; name: string } {
   if (typeof rawId !== 'string' || !ANON_RE.test(rawId)) throw new ApiError(400, 'invalid voterId');
-  if (typeof rawName !== 'string' || !NAME_RE.test(rawName.trim())) {
+  if (typeof rawName !== 'string' || !isVoterName(rawName.trim())) {
     throw new ApiError(400, "Use a first name: letters, numbers, spaces and . ' - (up to 30)");
   }
   return { voterId: rawId, name: rawName.trim() };
@@ -192,6 +223,20 @@ export interface SetBallotInput {
   name: unknown;
   picks: unknown;
 }
+
+/**
+ * The lowest round of six with a free character, one of its free ones at random. Read inside the insert, which SQLite
+ * runs one at a time, so two first ticks never share a character.
+ */
+const freeSeat = (id: string) => sql<number>`(
+  WITH RECURSIVE seats(n) AS (
+    SELECT 0 UNION ALL SELECT n + 1 FROM seats
+    WHERE n < (SELECT count(*) FROM ${pollBallots} WHERE ${pollBallots.pollId} = ${id}) + 5
+  )
+  SELECT n FROM seats
+  WHERE n NOT IN (SELECT seat FROM ${pollBallots} WHERE ${pollBallots.pollId} = ${id} AND seat IS NOT NULL)
+  ORDER BY n / 6, random() LIMIT 1
+)`;
 
 /** Sets this browser's whole ballot; empty picks withdraws it. A pick is a game of this poll, the owner's or an added one. */
 export async function setBallot(deps: PollsDeps, input: SetBallotInput): Promise<PollView> {
@@ -217,6 +262,7 @@ export async function setBallot(deps: PollsDeps, input: SetBallotInput): Promise
       anonId: sql<string>`${voterId}`.as('anon_id'),
       name: sql<string>`${name}`.as('name'),
       picks: sql<string[]>`${JSON.stringify(picks)}`.as('picks'),
+      seat: freeSeat(id).as('seat'),
     })
     .from(polls)
     .where(open);

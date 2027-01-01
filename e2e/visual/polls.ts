@@ -12,10 +12,11 @@ const pollOf = (over: Record<string, unknown> = {}) => ({
   addedGames: [],
   closesAt: Date.UTC(2030, 0, 8, 12),
   ballots: [
-    { name: 'Sam', picks: [GAMES[0].slug, GAMES[1].slug] },
-    { name: 'Priya', picks: [GAMES[0].slug] },
-    { name: 'Alex', picks: [GAMES[0].slug, GAMES[2].slug] },
+    { name: 'Sam', alias: null, picks: [GAMES[0].slug, GAMES[1].slug] },
+    { name: 'Priya', alias: null, picks: [GAMES[0].slug] },
+    { name: 'Alex', alias: null, picks: [GAMES[0].slug, GAMES[2].slug] },
   ],
+  masked: false,
   mine: null,
   ...over,
 });
@@ -84,16 +85,36 @@ export const POLL: Scenario[] = [
     }),
   },
   {
-    // Who voted, as a press and hold or a Tab shows it.
+    // Who voted: a phone writes them beside the button, and a wider screen shows them on a Tab or a press and hold.
     name: 'poll-voters',
     open: async (page) => {
       await pollPage({ poll: pollOf() })(page);
+      if ((page.viewportSize()?.width ?? 0) <= 768) {
+        const names = page.getByRole('button', { name: 'Voted by Sam, Priya, Alex' });
+        await names.click();
+        await expect(names).toHaveAttribute('aria-expanded', 'true');
+        return;
+      }
       const tick = page.getByRole('button', { name: /^Vote for .*\(3 votes\)/ });
       await tick.focus();
       await tick.press('Shift');
       await tick.dispatchEvent('keyup', { key: 'Tab' });
       await expect(page.getByRole('tooltip')).toBeVisible();
     },
+  },
+  {
+    // One anonymous voter swaps every name for a Clue character.
+    name: 'poll-anonymous',
+    open: pollPage({
+      poll: pollOf({
+        masked: true,
+        ballots: [
+          { name: 'Mrs. Peacock', alias: 'Mrs. Peacock', picks: [GAMES[0].slug, GAMES[1].slug] },
+          { name: 'Colonel Mustard', alias: 'Colonel Mustard', picks: [GAMES[0].slug] },
+        ],
+        mine: { name: '', alias: 'Professor Plum', picks: [GAMES[0].slug] },
+      }),
+    }),
   },
   {
     name: 'poll-mine',

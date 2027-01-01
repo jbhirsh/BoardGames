@@ -19,7 +19,7 @@ const BARE = { id: 7, name: 'Bare', year: null, players: '2', dur: '', desc: '',
 
 function renderSheet(
   handlers: Handlers = {},
-  known = '',
+  known: string | null = null,
   onAdd?: (id: number, name: string) => Promise<string | null>,
 ) {
   const spy = stubGraphql({ SearchPollGames: () => ({ searchPollGames: [WINGSPAN, BARE] }), ...handlers });
@@ -55,7 +55,7 @@ describe('AddGameSheet', () => {
 
   it('asks for the first name only until it is known, and starts from the known one', async () => {
     const asking = renderSheet();
-    const field = within(asking.sheet).getByLabelText('Your first name');
+    const field = within(asking.sheet).getByLabelText('Your first name (optional)');
     expect(field).toHaveValue('');
     expect(field).toHaveAttribute('maxlength', '30');
     expect(field).toHaveAttribute('autocomplete', 'given-name');
@@ -63,7 +63,7 @@ describe('AddGameSheet', () => {
     cleanup();
     // Known: no field, and the name is used as it is.
     const known = renderSheet({}, 'Dana');
-    expect(within(known.sheet).queryByLabelText('Your first name')).not.toBeInTheDocument();
+    expect(within(known.sheet).queryByLabelText('Your first name (optional)')).not.toBeInTheDocument();
     search(known.sheet, 'wing');
     fireEvent.click(await within(known.sheet).findByRole('button', { name: 'Add Wingspan' }));
     await waitFor(() => expect(known.onClose).toHaveBeenCalledTimes(1));
@@ -189,30 +189,57 @@ describe('AddGameSheet', () => {
     expect(await within(sheet).findByText('BoardGameGeek has no game by that name.')).toBeInTheDocument();
   });
 
-  it('asks for a first name before adding, naming what one may hold, and sends nothing', async () => {
+  it('refuses a name that is not a first name, saying what one may hold, and sends nothing', async () => {
     const { sheet, add } = renderSheet();
     search(sheet, 'wing');
     const button = await within(sheet).findByRole('button', { name: 'Add Wingspan' });
+    fireEvent.change(within(sheet).getByLabelText('Your first name (optional)'), { target: { value: '-Dana' } });
     fireEvent.click(button);
     expect(await within(sheet).findByRole('alert')).toHaveTextContent(
-      "Give your first name first: letters, numbers, spaces and . ' - (up to 30).",
+      "Use a first name: letters, numbers, spaces and . ' - (up to 30), or leave it blank.",
     );
     expect(add).not.toHaveBeenCalled();
     expect(button).toBeEnabled();
-    // Spaces alone, a first character that is not a letter or number and 31 characters are no name either.
-    const field = within(sheet).getByLabelText('Your first name');
-    for (const bad of ['   ', '-Dana', 'D'.repeat(31), 'Dana!']) {
+    // 31 characters and a mark it may not hold are no name either.
+    const field = within(sheet).getByLabelText('Your first name (optional)');
+    for (const bad of ['D'.repeat(31), 'Dana!']) {
       fireEvent.change(field, { target: { value: bad } });
       fireEvent.click(button);
       expect(add).not.toHaveBeenCalled();
     }
   });
 
+  it.each(['', '   '])('adds anonymously when the name is left blank (%j)', async (blank) => {
+    const { sheet, add, onClose } = renderSheet();
+    search(sheet, 'wing');
+    const button = await within(sheet).findByRole('button', { name: 'Add Wingspan' });
+    fireEvent.change(within(sheet).getByLabelText('Your first name (optional)'), { target: { value: blank } });
+    fireEvent.click(button);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(add).toHaveBeenCalledWith(266192, '');
+  });
+
+  it('asks nothing of a friend who voted anonymously, and adds under no name', async () => {
+    const { sheet, add, onClose } = renderSheet({}, '');
+    expect(within(sheet).queryByLabelText('Your first name (optional)')).toBeNull();
+    search(sheet, 'wing');
+    fireEvent.click(await within(sheet).findByRole('button', { name: 'Add Wingspan' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(add).toHaveBeenCalledWith(266192, '');
+  });
+
+  it('starts the field from the name this browser gave before', () => {
+    render(<AddGameSheet name={null} remembered="Dana" onAdd={() => Promise.resolve(null)} onClose={() => {}} />);
+    expect(screen.getByLabelText('Your first name (optional)')).toHaveValue('Dana');
+  });
+
   it('adds under the name trimmed, however long a name may be, and closes', async () => {
     const { sheet, add, onClose } = renderSheet();
     search(sheet, 'wing');
     const button = await within(sheet).findByRole('button', { name: 'Add Wingspan' });
-    fireEvent.change(within(sheet).getByLabelText('Your first name'), { target: { value: ` ${'D'.repeat(30)} ` } });
+    fireEvent.change(within(sheet).getByLabelText('Your first name (optional)'), {
+      target: { value: ` ${'D'.repeat(30)} ` },
+    });
     fireEvent.click(button);
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(add).toHaveBeenCalledTimes(1);

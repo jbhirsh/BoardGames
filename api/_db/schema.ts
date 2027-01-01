@@ -356,6 +356,11 @@ export const pollBallots = sqliteTable(
     anonId: text('anon_id').notNull(),
     name: text('name').notNull(),
     picks: text('picks', { mode: 'json' }).$type<string[]>().notNull(),
+    /**
+     * Which Clue character stands in for this voter when names are masked, dealt at random on the first tick. Null on
+     * a ballot older than the column.
+     */
+    seat: integer('seat'),
   },
   (t) => [primaryKey({ columns: [t.pollId, t.anonId] })],
 );
@@ -376,7 +381,7 @@ export const pollGames = sqliteTable(
     dur: text('dur').notNull(),
     img: text('img'),
     awards: text('awards', { mode: 'json' }).$type<StoredHonour[]>().notNull(),
-    /** The first name the friend gave, kept as written. */
+    /** The first name the friend gave, kept as written; "" when anonymous. */
     addedBy: text('added_by').notNull(),
   },
   (t) => [primaryKey({ columns: [t.pollId, t.key] })],

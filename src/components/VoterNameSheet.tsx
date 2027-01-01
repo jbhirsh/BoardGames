@@ -4,8 +4,8 @@ import SheetFrame from './SheetFrame';
 import { sheetFieldClass, sheetMainClass, sheetQuietClass } from './formClasses';
 
 /**
- * "Who's voting?": asks a first name at the first tick (prefilled if remembered). Not now drops the
- * tick.
+ * "Who's voting?": asks a first name at the first tick (prefilled if remembered). Left blank, the
+ * vote is anonymous. Not now drops the tick.
  */
 export default function VoterNameSheet({
   initial,
@@ -25,7 +25,7 @@ export default function VoterNameSheet({
   const submit = (e: SubmitEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
-    if (!NAME_RE.test(trimmed)) {
+    if (trimmed !== '' && !NAME_RE.test(trimmed)) {
       setError("Use a first name: letters, numbers, spaces and . ' - (up to 30).");
       return;
     }
@@ -37,21 +37,26 @@ export default function VoterNameSheet({
       <form className="flex flex-col gap-4" onSubmit={submit}>
         <div className="flex flex-col gap-2">
           <label className="sr-only" htmlFor={id}>
-            Your first name
+            Your first name (optional)
           </label>
           <input
             id={id}
             className={sheetFieldClass}
-            placeholder="First name"
+            placeholder="First name (optional)"
             value={name}
             maxLength={30}
             autoComplete="given-name"
             aria-invalid={error ? true : undefined}
+            aria-describedby={`${id}-hint`}
             onChange={(e) => {
               setName(e.target.value);
               setError(null);
             }}
           />
+          <p id={`${id}-hint`} className="text-[12px] text-text2">
+            Leave it blank to vote anonymously. If you're the only anonymous voter, we will swap everyone's names for
+            Clue characters.
+          </p>
           {error && (
             <p role="alert" className="text-[12px] text-error-fg">
               {error}

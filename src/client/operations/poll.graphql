@@ -28,13 +28,16 @@ fragment PollShown on Poll {
     keywords
     search
   }
+  masked
   ballots {
     name
     picks
+    alias
   }
   mine {
     name
     picks
+    alias
   }
 }
 
