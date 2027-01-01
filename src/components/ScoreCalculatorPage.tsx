@@ -13,6 +13,7 @@ import NotFoundPage from './NotFoundPage';
 import Notice from './Notice';
 import ScorePadFrame from './ScorePadFrame';
 import TeamPad from './TeamPad';
+import { padSaveName } from '../utils/teamPad';
 import CampaignSheetPad from './CampaignSheetPad';
 import CategoryPad from './CategoryPad';
 import CalculatorNote from './CalculatorNote';
@@ -27,14 +28,6 @@ import { must } from '../../shared/must.ts';
 
 /** The game a pad scores, as the pad itself knows it, for a header with no answer to name it. */
 const padName = (pad: ScorePad) => (pad.kind === 'campaign' ? CAMPAIGN_GAMES[pad.game].name : pad.spec.name);
-
-/** The team and category games whose pads were once written in code (#575). */
-const WAS_IN_CODE: ReadonlySet<string> = new Set([
-  'taboo',
-  'poetry-for-neanderthals',
-  'caroling-charades',
-  'analyze-me',
-]);
 
 interface PadPieces {
   slug: string;
@@ -205,7 +198,7 @@ export default function ScoreCalculatorPage({ at }: { at?: { slug: string; part:
   const note = pad === undefined && isNote(cards?.calculator) ? cards.calculator : undefined;
   const seats = useSeats(games, slug, part, cards?.setup);
   // A team or category pad replacing a coded one keeps its game under the card's own key.
-  const saveAs = WAS_IN_CODE.has(slug) ? `card:${slug}` : undefined;
+  const saveAs = padSaveName(slug);
   // The rules for the table's own count, which each pad knows (null: not known, so every rule shows).
   const ruleLines = useScoringLines(slug, part);
   const { admin } = useAuth();

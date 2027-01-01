@@ -1,12 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { playEnd, unlockSound } from '../client/tableSound';
-import { HelperTimerContext, type PadTurn } from '../context/helperTimerValue';
+import { HelperTimerContext } from '../context/helperTimerValue';
 import { useGames } from '../context/useGames';
 import { tableFactsOf, timerNameOf } from '../data/gameCards';
 import { useTableTimer } from '../hooks/useTableTimer';
+import { useStoredPadTurn } from '../hooks/useStoredPadTurn';
 import { useTimerTeams } from '../hooks/useTimerTeams';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { markTimer } from '../utils/markTimer';
+import type { PadTurn } from '../utils/teamPad';
 import { clock, secondsLeft } from '../utils/tableTimer';
 import { TimeAnnouncer, TimeUpScreen } from './TableTimer';
 import { InlineTimer, TimerWord } from './TimerWords';
@@ -36,7 +38,10 @@ export default function HelperTimer({
   const timer = useTableTimer(saved && `timer:${saved}`, seconds, playEnd);
   const own = useTimerTeams(saved, facts);
   // A pad's game moves its own turns, so no Teams setting or Next team while one is on.
-  const [padTurn, follow] = useState<PadTurn | null>(null);
+  const [followed, follow] = useState<PadTurn | null>(null);
+  // Before its pad is opened, the saved game says the turn.
+  const stored = useStoredPadTurn(slug, part);
+  const padTurn = followed ?? stored;
   const teams = padTurn
     ? { team: padTurn.team, count: 2, names: padTurn.names, onTeams: undefined, next: undefined }
     : own;

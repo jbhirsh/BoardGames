@@ -2,7 +2,16 @@
 import { describe, expect, it } from 'vitest';
 import { TEAM_GAMES } from './helpers/padRules';
 import { type TeamGameRules } from '../data/scoreCalculators';
-import { bandFor, emptyTurn, freshSave, readTeamSave, teamStanding, turnPoints } from '../utils/teamPad';
+import {
+  bandFor,
+  emptyTurn,
+  freshSave,
+  readTeamSave,
+  savedTurn,
+  sideNames,
+  teamStanding,
+  turnPoints,
+} from '../utils/teamPad';
 
 const taboo = TEAM_GAMES.taboo;
 const poetry = TEAM_GAMES['poetry-for-neanderthals'];
@@ -251,5 +260,25 @@ describe('when a game to a target can end', () => {
   it('is no tie-break however long the game runs without a tie', () => {
     const log = Array.from({ length: 8 }, () => turn(0));
     expect(teamStanding(wave, false, 3, log)).toMatchObject({ round: 5, tieBreak: false, over: false });
+  });
+});
+
+describe('the turn a saved game is on', () => {
+  const rules = TEAM_GAMES.taboo;
+  const save = freshSave(rules);
+
+  it('is the next side’s, under the typed names or the numbered ones', () => {
+    expect(savedTurn(rules, { ...save, log: [save.draft], names: ['', 'Hawks'] })).toEqual({
+      team: 2,
+      names: ['Team 1', 'Hawks'],
+    });
+    expect(sideNames({ two: true, names: [' ', ''] })).toEqual(['Player 1', 'Player 2']);
+  });
+
+  it('is nobody’s once the game is over', () => {
+    const log = Array.from({ length: 2 * rules.turns }, (_, i) =>
+      i === 0 ? save.draft.map((_, k) => (k === 0 ? 1 : 0)) : save.draft,
+    );
+    expect(savedTurn({ ...rules, target: undefined }, { ...save, log })).toBeNull();
   });
 });

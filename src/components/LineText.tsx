@@ -11,7 +11,7 @@ import { must } from '../../shared/must.ts';
 interface Look {
   /** The line's bold words and headings stand out from its own colour; a ticked setup step's don't. */
   strong: string;
-  /** What draws `{pick}`: the page's link to the first-player picker, else its words. */
+  /** What draws `{pick}`: the page's button that opens the first-player picker, else its words. */
   pick?: (words: string) => ReactNode;
   /** Words to mark in the plain text, for the owner to check. */
   flags?: readonly string[];

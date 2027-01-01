@@ -13,6 +13,7 @@ import {
   emptyTurn,
   freshSave,
   readTeamSave,
+  sideNames,
   teamStanding,
   turnPoints,
   type TeamSave,
@@ -126,8 +127,8 @@ export default function TeamPad({
   const standing = teamStanding(rules, two, view.turns, view.log);
   const celebrate = useJustWon(standing.over);
   const base = two ? 'Player' : 'Team';
-  const shown = [0, 1].map((i) => must(view.names[i]).trim() || `${base} ${i + 1}`);
-  useFollowedTurn(!preview && save !== null && !standing.over, standing.turn, must(shown[0]), must(shown[1]));
+  const shown = sideNames(view);
+  useFollowedTurn(!preview && save !== null && !standing.over, standing.turn, ...shown);
 
   if (!save) {
     return (

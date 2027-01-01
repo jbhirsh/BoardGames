@@ -1,11 +1,6 @@
 import { createContext, use, type ComponentType } from 'react';
 import type { useTableTimer } from '../hooks/useTableTimer';
-
-/** Whose turn a team score pad says it is (from 1), and the names typed into it. */
-export interface PadTurn {
-  team: number;
-  names: readonly string[];
-}
+import type { PadTurn } from '../utils/teamPad';
 
 /** The Rule Helper's one countdown (#912): the Timer tab, a rule's timer and a team calculator show it. */
 export interface HelperTimerValue {

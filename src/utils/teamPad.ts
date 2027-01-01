@@ -119,6 +119,35 @@ function isOver(
   return unlevel && total >= target && (level === null || (played - level) % 2 === 0);
 }
 
+/** Whose turn a team score pad says it is (from 1), and the names it shows. */
+export interface PadTurn {
+  team: number;
+  names: readonly [string, string];
+}
+
+/** The two sides' names: as typed, else Team 1 and Team 2 (two players: Player). */
+export function sideNames({ two, names }: Pick<TeamSave, 'two' | 'names'>): [string, string] {
+  const base = two ? 'Player' : 'Team';
+  return [names[0].trim() || `${base} 1`, names[1].trim() || `${base} 2`];
+}
+
+/** The team games whose pads were once written in code (#575), saved under the card's own key. */
+const WAS_IN_CODE: ReadonlySet<string> = new Set([
+  'taboo',
+  'poetry-for-neanderthals',
+  'caroling-charades',
+  'analyze-me',
+]);
+
+/** Where a game's team or category pad keeps its game, when not under its slug. */
+export const padSaveName = (slug: string): string | undefined => (WAS_IN_CODE.has(slug) ? `card:${slug}` : undefined);
+
+/** The turn a saved game is on; null once it is over. */
+export function savedTurn(rules: TeamGameRules, save: TeamSave): PadTurn | null {
+  const { over, turn } = teamStanding(rules, save.two, save.turns, save.log);
+  return over ? null : { team: turn + 1, names: sideNames(save) };
+}
+
 /** The rating for a total: the highest band it reaches. */
 export function bandFor(bands: readonly Band[], total: number): string {
   let name = must(bands[0]).name;
