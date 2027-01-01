@@ -57,6 +57,20 @@ afterEach(() => {
 });
 
 describe('a poll in order of its votes', () => {
+  it.each([
+    ['a phone’s rows', true, null],
+    ['a phone’s cards', true, 'Show as cards'],
+    ['wider cards', false, null],
+    ['the table', false, 'List view'],
+  ])('casts a vote on %s without opening the game', async (_, phone, view) => {
+    stubMatchMedia(phone);
+    await open();
+    if (view !== null) fireEvent.click(screen.getByRole('button', { name: view }));
+    fireEvent.click(tickOf(third.name));
+    expect(tickOf(third.name)).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('moves a game up as its votes come in, and down as they go', async () => {
     await open();
     expect(cards()).toEqual([second.name, first.name, third.name]);
