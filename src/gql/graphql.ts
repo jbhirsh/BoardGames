@@ -128,6 +128,14 @@ export type PlayPlayerInput = {
   won: boolean;
 };
 
+export type PollFiltersInput = {
+  exactMins: number;
+  keywords: Array<string>;
+  maxMins: number;
+  players: number;
+  search: string;
+};
+
 export type Role =
   | 'MODEL'
   | 'USER';
@@ -395,7 +403,7 @@ export type LastPlaysQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type LastPlaysQuery = { plays: Array<{ id: string, gameId: string, part: string, playedOn: string }> };
 
-export type PollShownFragment = { id: string, title: string, games: Array<string>, closesAt: number, addedGames: Array<{ key: string, name: string, players: string, dur: string, img: string | null, addedBy: string, awards: Array<{ name: string, year: number | null, result: string }> }>, ballots: Array<{ name: string, picks: Array<string> }>, mine: { name: string, picks: Array<string> } | null };
+export type PollShownFragment = { id: string, title: string, games: Array<string>, closesAt: number, addedGames: Array<{ key: string, name: string, players: string, dur: string, img: string | null, addedBy: string, awards: Array<{ name: string, year: number | null, result: string }> }>, filters: { players: number, maxMins: number, exactMins: number, keywords: Array<string>, search: string } | null, ballots: Array<{ name: string, picks: Array<string> }>, mine: { name: string, picks: Array<string> } | null };
 
 export type PollQueryVariables = Exact<{
   id: string;
@@ -403,7 +411,7 @@ export type PollQueryVariables = Exact<{
 }>;
 
 
-export type PollQuery = { poll: { id: string, title: string, games: Array<string>, closesAt: number, addedGames: Array<{ key: string, name: string, players: string, dur: string, img: string | null, addedBy: string, awards: Array<{ name: string, year: number | null, result: string }> }>, ballots: Array<{ name: string, picks: Array<string> }>, mine: { name: string, picks: Array<string> } | null } };
+export type PollQuery = { poll: { id: string, title: string, games: Array<string>, closesAt: number, addedGames: Array<{ key: string, name: string, players: string, dur: string, img: string | null, addedBy: string, awards: Array<{ name: string, year: number | null, result: string }> }>, filters: { players: number, maxMins: number, exactMins: number, keywords: Array<string>, search: string } | null, ballots: Array<{ name: string, picks: Array<string> }>, mine: { name: string, picks: Array<string> } | null } };
 
 export type SearchPollGamesQueryVariables = Exact<{
   query: string;
@@ -415,6 +423,8 @@ export type SearchPollGamesQuery = { searchPollGames: Array<{ id: number, name: 
 export type CreatePollMutationVariables = Exact<{
   title: string;
   games: Array<string> | string;
+  filters?: PollFiltersInput | null | undefined;
+  image?: string | null | undefined;
 }>;
 
 
@@ -428,7 +438,7 @@ export type SetBallotMutationVariables = Exact<{
 }>;
 
 
-export type SetBallotMutation = { setBallot: { id: string, title: string, games: Array<string>, closesAt: number, addedGames: Array<{ key: string, name: string, players: string, dur: string, img: string | null, addedBy: string, awards: Array<{ name: string, year: number | null, result: string }> }>, ballots: Array<{ name: string, picks: Array<string> }>, mine: { name: string, picks: Array<string> } | null } };
+export type SetBallotMutation = { setBallot: { id: string, title: string, games: Array<string>, closesAt: number, addedGames: Array<{ key: string, name: string, players: string, dur: string, img: string | null, addedBy: string, awards: Array<{ name: string, year: number | null, result: string }> }>, filters: { players: number, maxMins: number, exactMins: number, keywords: Array<string>, search: string } | null, ballots: Array<{ name: string, picks: Array<string> }>, mine: { name: string, picks: Array<string> } | null } };
 
 export type AddPollGameMutationVariables = Exact<{
   pollId: string;
@@ -438,7 +448,7 @@ export type AddPollGameMutationVariables = Exact<{
 }>;
 
 
-export type AddPollGameMutation = { addPollGame: { id: string, title: string, games: Array<string>, closesAt: number, addedGames: Array<{ key: string, name: string, players: string, dur: string, img: string | null, addedBy: string, awards: Array<{ name: string, year: number | null, result: string }> }>, ballots: Array<{ name: string, picks: Array<string> }>, mine: { name: string, picks: Array<string> } | null } };
+export type AddPollGameMutation = { addPollGame: { id: string, title: string, games: Array<string>, closesAt: number, addedGames: Array<{ key: string, name: string, players: string, dur: string, img: string | null, addedBy: string, awards: Array<{ name: string, year: number | null, result: string }> }>, filters: { players: number, maxMins: number, exactMins: number, keywords: Array<string>, search: string } | null, ballots: Array<{ name: string, picks: Array<string> }>, mine: { name: string, picks: Array<string> } | null } };
 
 export type RulePicturesQueryVariables = Exact<{
   names: Array<string> | string;
@@ -658,6 +668,13 @@ export const PollShownFragmentDoc = new TypedDocumentString(`
     addedBy
   }
   closesAt
+  filters {
+    players
+    maxMins
+    exactMins
+    keywords
+    search
+  }
   ballots {
     name
     picks
@@ -1154,6 +1171,13 @@ export const PollDocument = new TypedDocumentString(`
     addedBy
   }
   closesAt
+  filters {
+    players
+    maxMins
+    exactMins
+    keywords
+    search
+  }
   ballots {
     name
     picks
@@ -1177,8 +1201,8 @@ export const SearchPollGamesDocument = new TypedDocumentString(`
 }
     `) as unknown as TypedDocumentString<SearchPollGamesQuery, SearchPollGamesQueryVariables>;
 export const CreatePollDocument = new TypedDocumentString(`
-    mutation CreatePoll($title: String!, $games: [String!]!) {
-  createPoll(title: $title, games: $games) {
+    mutation CreatePoll($title: String!, $games: [String!]!, $filters: PollFiltersInput, $image: String) {
+  createPoll(title: $title, games: $games, filters: $filters, image: $image) {
     id
   }
 }
@@ -1207,6 +1231,13 @@ export const SetBallotDocument = new TypedDocumentString(`
     addedBy
   }
   closesAt
+  filters {
+    players
+    maxMins
+    exactMins
+    keywords
+    search
+  }
   ballots {
     name
     picks
@@ -1240,6 +1271,13 @@ export const AddPollGameDocument = new TypedDocumentString(`
     addedBy
   }
   closesAt
+  filters {
+    players
+    maxMins
+    exactMins
+    keywords
+    search
+  }
   ballots {
     name
     picks

@@ -22,6 +22,7 @@ import {
   type SuggestionStatus,
 } from '../gql/graphql';
 import type { OwnAward } from '../utils/awards';
+import type { PollFilters } from '../utils/poll';
 import type { LookupOutcome, PreviewDetails } from '../utils/lookupNotice';
 import { request, type Result } from './graphql';
 
@@ -309,5 +310,10 @@ export async function decideByLink({
 }
 
 /** Starts a game night poll of these shelf games under a title, answering its id (the page is at /poll/<id>). */
-export const createPoll = async (title: string, games: string[]): Promise<Outcome<string>> =>
-  map(await request(CreatePollDocument, { title, games }), (data) => data.createPoll.id);
+export const createPoll = async (
+  title: string,
+  games: string[],
+  filters: PollFilters,
+  image: string | null,
+): Promise<Outcome<string>> =>
+  map(await request(CreatePollDocument, { title, games, filters, image }), (data) => data.createPoll.id);

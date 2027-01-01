@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import AddGameSheet from '../components/AddGameSheet';
 import { gqlError, operations, stubGraphql, type Handlers } from './helpers/graphqlFetch';
 
-// "Add a game" on a poll: BGG search with details, asking first name
+// "Suggest a game" on a poll: BGG search with details, asking first name
 // until known.
 
 const WINGSPAN = {
@@ -26,7 +26,7 @@ function renderSheet(
   const add = vi.fn(onAdd ?? (() => Promise.resolve(null)));
   const onClose = vi.fn();
   render(<AddGameSheet name={known} onAdd={add} onClose={onClose} />);
-  const sheet = screen.getByRole('dialog', { name: 'Add a game' });
+  const sheet = screen.getByRole('dialog', { name: 'Suggest a game' });
   return { spy, add, onClose, sheet };
 }
 
@@ -45,7 +45,7 @@ describe('AddGameSheet', () => {
 
   it('says what it is for, and offers a Close', () => {
     const { sheet, onClose } = renderSheet();
-    expect(within(sheet).getByRole('heading', { name: 'Add a game' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('heading', { name: 'Suggest a game' })).toBeInTheDocument();
     expect(
       within(sheet).getByText('Search BoardGameGeek for a game of yours. Everyone with the link can tick it.'),
     ).toBeInTheDocument();

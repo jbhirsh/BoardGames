@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { createPoll } from '../client/adminApi';
+import { pollImage } from '../client/pollImage';
 import type { Game } from '../data/types';
+import { pollFilters } from '../utils/poll';
+import type { FilterState } from '../data/types';
 import SheetFrame from './SheetFrame';
 import Notice from './Notice';
 import TickBox from './TickBox';
@@ -14,7 +17,16 @@ const MAX = 40;
  * "Start a poll": the filtered games, all ticked ("N of M"), untickable; name it and Create opens
  * its page. At most 40.
  */
-export default function StartPollSheet({ games, onClose }: { games: readonly Game[]; onClose: () => void }) {
+export default function StartPollSheet({
+  games,
+  state,
+  onClose,
+}: {
+  games: readonly Game[];
+  /** The filter bar that picked these games: its filters are kept with the poll. */
+  state: FilterState;
+  onClose: () => void;
+}) {
   const navigate = useNavigate();
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const [title, setTitle] = useState('Game night');
@@ -26,10 +38,12 @@ export default function StartPollSheet({ games, onClose }: { games: readonly Gam
   const create = async () => {
     setBusy(true);
     setError(null);
-    const result = await createPoll(
+    const slugs = picked.map((g) => g.slug);
+    const image = await pollImage(
       title,
-      picked.map((g) => g.slug),
+      picked.map((g) => g.img),
     );
+    const result = await createPoll(title, slugs, pollFilters(state), image);
     if (result.ok) {
       onClose();
       void navigate(`/poll/${result.data}`);

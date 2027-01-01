@@ -102,7 +102,7 @@ test('the owner starts a poll from a sheet, and a friend ticks, adds a game and 
   expect(created).toMatchObject({ title: 'Game night' });
 
   // A friend: the first tick asks a first name, in two equal buttons, and the tick counts.
-  await expect(page.getByRole('heading', { level: 1, name: 'Game night' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Game night' })).toBeVisible();
   const first = page.getByRole('button', { name: new RegExp(`^Vote for ${GAMES[0].name} `) });
   // Mid-window, so the probe's tap area isn't cut off by the window's edge (the card is near it).
   await first.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -134,14 +134,19 @@ test('the owner starts a poll from a sheet, and a friend ticks, adds a game and 
   await expect(second).toHaveAttribute('aria-pressed', 'false');
 
   // Adding a game: a search, a result in full, and the game on the page with who added it.
-  await page.getByRole('button', { name: 'Add a game' }).click();
-  const add = page.getByRole('dialog', { name: 'Add a game' });
+  await page.getByRole('button', { name: 'Suggest a game' }).click();
+  const add = page.getByRole('dialog', { name: 'Suggest a game' });
   await add.getByLabel('Search').fill('wingspan');
   await add.getByRole('button', { name: 'Search' }).click();
   await expect(add.getByText('Attract birds.')).toBeVisible();
   await add.getByRole('button', { name: 'Add Wingspan' }).click();
   await expect(add).toBeHidden();
   await expect(page.getByText('Added by Dana')).toBeVisible();
+
+  // The home page's search, within the poll's games, and its way home.
+  await page.getByPlaceholder('Search games...').fill(GAMES[0].name);
+  await expect(page.getByRole('button', { name: /^Vote for / })).toHaveCount(1);
+  await expect(page.getByRole('link', { name: '← The Game Room Home Page' })).toHaveAttribute('href', '/');
 });
 
 test("a poll's link says so when it has closed, and its page tells search engines and other sites nothing", async ({

@@ -25,6 +25,7 @@ const poll = (over: Partial<PollData> = {}): PollData => ({
     { name: 'Dana', picks: [second.slug] },
   ],
   mine: null,
+  filters: null,
   ...over,
 });
 
@@ -42,7 +43,7 @@ function renderPage(over: Partial<React.ComponentProps<typeof CollectionFixture>
   );
 }
 
-const gameNames = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+const gameNames = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
 const tickOf = (name: string) => screen.getByRole('button', { name: (label) => label.startsWith(`Vote for ${name}`) });
 
 beforeEach(() => {
@@ -57,7 +58,8 @@ afterEach(() => {
 
 const answers = (over: Handlers = {}) => stubGraphql({ Poll: () => ({ poll: poll() }), ...over });
 
-const header = () => document.querySelector('header') as HTMLElement;
+// The home page's hero is a header too.
+const header = () => screen.getByText(/\d voted/).closest('header') as HTMLElement;
 const lead = () => header().querySelector('.text-award-fg');
 // The loading rows are a status too, a busy one.
 const findLeader = () => screen.findByRole('status', { busy: false });
@@ -97,7 +99,7 @@ describe('the poll page, exactly', () => {
       stubMatchMedia(phone);
       answers({ Poll: () => ({ poll: poll({ mine: { name: 'Zed', picks: [second.slug] } }) }) });
       renderPage();
-      await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+      await screen.findByRole('heading', { level: 2, name: 'Friday night' });
       expect(tickOf(second.name)).toHaveAttribute('aria-pressed', 'true');
       expect(tickOf(first.name)).toHaveAttribute('aria-pressed', 'false');
       fireEvent.contextMenu(tickOf(first.name));
@@ -116,7 +118,7 @@ describe('the poll page, exactly', () => {
       }),
     });
     renderPage();
-    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    await screen.findByRole('heading', { level: 2, name: 'Friday night' });
     fireEvent.click(tickOf(first.name));
     await waitFor(() => expect(operations(spy).some((o) => o.operationName === 'SetBallot')).toBe(true));
     const write = operations(spy).find((o) => o.operationName === 'SetBallot')!;
@@ -149,7 +151,7 @@ describe('the poll page, exactly', () => {
       }),
     });
     renderPage();
-    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    await screen.findByRole('heading', { level: 2, name: 'Friday night' });
     expect(gameNames()).toEqual(['Wingspan', first.name]);
     expect(tickOf('Wingspan')).toHaveAttribute('aria-pressed', 'true');
     fireEvent.contextMenu(tickOf('Wingspan'));
@@ -160,7 +162,7 @@ describe('the poll page, exactly', () => {
     expect(write.variables.picks).toEqual([]);
     cleanup();
     renderPage();
-    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    await screen.findByRole('heading', { level: 2, name: 'Friday night' });
     const wing = tickOf('Wingspan');
     fireEvent.contextMenu(wing);
     expect(screen.getAllByRole('tooltip')).toHaveLength(1);

@@ -23,6 +23,7 @@ import { markLoaded, phase, phaseSync, serverTimingHeader, timeRequest, type Tim
 import { CHAT_DAILY_LIMIT } from './_resolvers/chat.js';
 import type { ApiDeps } from './_resolvers/context.js';
 import { createApi, notJson } from './_resolvers/index.js';
+import { IMAGE_PATH, PREVIEW_PATH, pollPage, pollPicture, type PreviewAnswer } from './_resolvers/pollPreview.js';
 import { lazyOwnerSession } from './_session.js';
 
 initSentry();
@@ -284,6 +285,16 @@ async function refuse(res: ServerResponse, answer: Response): Promise<void> {
 /** Whether a request is for Better Auth: its path, as it arrived, starts /api/auth/. */
 const isAuthRequest = (req: IncomingMessage) => (req.url ?? '').startsWith('/api/auth/');
 
+/** A poll link's preview, or null for any other request. */
+async function preview(req: IncomingMessage): Promise<PreviewAnswer | null> {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return null;
+  const url = req.url ?? '';
+  const image = IMAGE_PATH.exec(url)?.[1];
+  if (image) return pollPicture(realDeps().polls, image);
+  const page = PREVIEW_PATH.exec(url)?.[1];
+  return page ? pollPage(realDeps().polls, page, baseUrl()) : null;
+}
+
 /** The answer to a body that isn't valid JSON. */
 const badJson = () => Response.json({ errors: [{ message: 'Requests must be valid JSON' }] }, { status: 400 });
 
@@ -349,6 +360,11 @@ function withServerTiming(res: ServerResponse, timing: () => Timing): void {
 
 async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (isAuthRequest(req)) return signIn(req, res);
+  const shown = await preview(req);
+  if (shown) {
+    res.writeHead(shown.status, shown.headers).end(shown.body);
+    return;
+  }
   // Every POST must be JSON, judged on headers as they arrived (see jsonOnly in _resolvers/index.ts).
   if (req.method === 'POST' && !isJsonRequest(req.headers)) return refuse(res, notJson());
   // `req.body` is a Vercel getter that throws on bad JSON, which Yoga would answer with a 500

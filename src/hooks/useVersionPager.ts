@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Game, SubGame } from '../data/types';
 import { useItemFilter } from '../context/useFilter';
-import { fittingSubgames } from '../utils/subgames';
+import { deckLine, fittingSubgames } from '../utils/subgames';
 
 /** What the dots and arrows over a picture need of a pager, a collection game's or a wishlist family's. */
 export interface PagerControls {
@@ -37,13 +37,14 @@ export function useVersionPager(game: Game, startAt?: string): VersionPager {
   const pages = fitting.length + 1;
   const at = Math.min(page, pages - 1);
   const cur = at > 0 ? fitting[at - 1] : undefined;
+  const line = game.subgames ? deckLine(game.subgames, filter) : null;
   return {
     name: game.name,
     fitting,
     pages,
     at,
     cur,
-    shown: cur ?? game,
+    shown: cur ?? (line ? { ...game, short: line } : game),
     go: (to) => setPage((to + pages) % pages),
   };
 }

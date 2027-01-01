@@ -18,6 +18,7 @@ import CardEditButton from './CardEditButton';
 import { fromGame } from '../utils/editTarget';
 import { ArrowRightIcon } from './TimerIcons';
 import { HistoryIcon } from './PlayLogIcons';
+import { usePollVote } from '../context/pollContext';
 
 interface Props {
   game: Game;
@@ -38,6 +39,8 @@ const historyClass =
  */
 export default function GamePopup({ game, shown, onClose }: Props) {
   const filter = useItemFilter();
+  // A poll leads to nothing past its own games: no History, no Play.
+  const onPoll = usePollVote() !== null;
   const pager = useVersionPager(game, shown?.name);
   const { cur, at } = pager;
   const page = pager.shown;
@@ -73,27 +76,29 @@ export default function GamePopup({ game, shown, onClose }: Props) {
         foot={
           <>
             <VersionDots pager={pager} plain />
-            <div className="flex gap-3">
-              <Link
-                className={historyClass}
-                to={`/plays?game=${encodeURIComponent(game.slug)}`}
-                state={FROM_LIST}
-                aria-label={`History of ${name}`}
-              >
-                <HistoryIcon />
-                History
-              </Link>
-              {hasPlayPage(game) && (
+            {!onPoll && (
+              <div className="flex gap-3">
                 <Link
-                  className={playClass}
-                  to={cur?.rules ? rulebookPath(game.slug, cur.slug) : rulesPathFor(game, filter)}
+                  className={historyClass}
+                  to={`/plays?game=${encodeURIComponent(game.slug)}`}
                   state={FROM_LIST}
-                  aria-label={`Play ${game.name}`}
+                  aria-label={`History of ${name}`}
                 >
-                  Play <ArrowRightIcon />
+                  <HistoryIcon />
+                  History
                 </Link>
-              )}
-            </div>
+                {hasPlayPage(game) && (
+                  <Link
+                    className={playClass}
+                    to={cur?.rules ? rulebookPath(game.slug, cur.slug) : rulesPathFor(game, filter)}
+                    state={FROM_LIST}
+                    aria-label={`Play ${game.name}`}
+                  >
+                    Play <ArrowRightIcon />
+                  </Link>
+                )}
+              </div>
+            )}
           </>
         }
         onClose={onClose}

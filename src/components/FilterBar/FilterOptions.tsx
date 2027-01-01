@@ -10,6 +10,7 @@ import RadioOptions from './RadioOptions';
 import type { DurationFilter, KeywordId } from '../../data/types';
 import type { ReactNode } from 'react';
 import { useEffect, useId, useState } from 'react';
+import { useLockedFilters, usePollVote } from '../../context/pollContext';
 import { present } from '../../../shared/must.ts';
 
 // The filter choices, once for wide dropdowns (close on pick) and phone
@@ -44,7 +45,9 @@ export function DurationOptions({ onPicked }: PickProps) {
 
 export function SortOptions({ onPicked }: PickProps) {
   const { state, dispatch } = useFilter();
-  const options = SORT_OPTIONS.filter((o) => sortAllowed(o.value, state.collection));
+  // A poll's games have votes, as the wishlist's do.
+  const onPoll = usePollVote() !== null;
+  const options = SORT_OPTIONS.filter((o) => sortAllowed(o.value, state.collection) || (onPoll && o.value === 'votes'));
   return (
     <RadioOptions
       label="Sort"
@@ -62,13 +65,14 @@ export function SortOptions({ onPicked }: PickProps) {
 /** A blue "Any" until a number is typed. */
 export function PlayersInput({ className, id }: { className: string; id?: string }) {
   const { state, dispatch } = useFilter();
-  // A player count typed in the search stands in for the pill's while it is there.
-  const named = parseSearch(state.search).players;
+  const locked = useLockedFilters().players;
+  // A player count typed in the search stands in for the pill's while it is there. A locked one stays.
+  const named = locked ? 0 : parseSearch(state.search).players;
   const n = named || state.players;
   return (
     <input
       id={id}
-      readOnly={named > 0}
+      readOnly={locked || named > 0}
       type="text"
       inputMode="numeric"
       pattern="[0-9]*"
@@ -78,7 +82,7 @@ export function PlayersInput({ className, id }: { className: string; id?: string
       value={n === 0 ? '' : String(n)}
       onFocus={(e) => e.currentTarget.select()}
       onChange={(e) => {
-        if (named > 0) return;
+        if (locked || named > 0) return;
         const digits = e.target.value.replace(/\D/g, '');
         dispatch({ type: 'SET_PLAYERS', payload: Math.min(MAX_PLAYERS, Number(digits)) });
       }}
@@ -106,6 +110,7 @@ export function PlayersBox() {
 function KeywordTile({ id }: { id: KeywordId }) {
   const { state, dispatch } = useFilter();
   const sel = state.keywords.has(id);
+  const locked = useLockedFilters().keywords.has(id);
   const tipId = useId();
   const [tile, setTile] = useState<HTMLButtonElement | null>(null);
   const [tip, setTip] = useState(false);
@@ -122,8 +127,9 @@ function KeywordTile({ id }: { id: KeywordId }) {
       <button
         ref={setTile}
         type="button"
-        className={`flex min-h-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-[12px] [transition:background_0.12s,color_0.12s,border-color_0.12s] ${sel ? 'border-blue-tint/35 bg-blue-bg font-medium text-blue' : 'border-border bg-bg2 text-text2 hover:text-text'}`}
+        className={`flex min-h-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-[12px] [transition:background_0.12s,color_0.12s,border-color_0.12s] disabled:cursor-default ${sel ? 'border-blue-tint/35 bg-blue-bg font-medium text-blue' : 'border-border bg-bg2 text-text2 hover:text-text'}`}
         aria-pressed={sel}
+        disabled={locked}
         aria-describedby={tip ? tipId : undefined}
         onPointerEnter={(e) => e.pointerType === 'mouse' && setTip(true)}
         onPointerLeave={(e) => e.pointerType === 'mouse' && setTip(false)}

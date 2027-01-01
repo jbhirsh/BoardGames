@@ -1,4 +1,6 @@
-import type { Award, Game } from '../data/types';
+import type { Award, FilterState, Game } from '../data/types';
+import { tableOf } from './filterGames';
+import { parseSearch } from './searchQuery';
 
 // A game night poll's (#291) games, tickers and order, from the answer and collection. Pure.
 
@@ -15,6 +17,28 @@ interface PollLike {
     addedBy: string;
   }[];
   ballots: readonly { name: string; picks: readonly string[] }[];
+}
+
+/** The filters a poll was made from, as the API has them: 0, [] and "" for any. */
+export interface PollFilters {
+  players: number;
+  maxMins: number;
+  exactMins: number;
+  keywords: string[];
+  search: string;
+}
+
+/** The filter bar as it stands, to store with a new poll. Players, time and keywords typed in the search count. */
+export function pollFilters(state: FilterState): PollFilters {
+  const { players, duration, exactMins } = tableOf(state);
+  const parsed = parseSearch(state.search);
+  return {
+    players,
+    maxMins: duration === 'all' ? 0 : duration,
+    exactMins: exactMins ?? 0,
+    keywords: [...new Set([...state.keywords, ...parsed.keywords])],
+    search: parsed.phrases.join(' '),
+  };
 }
 
 /** One game on the poll page, from the shelf or added by a friend. */
@@ -44,6 +68,32 @@ const fromShelf = (g: Game): PollEntry => ({
   awards: g.awards ?? [],
   addedBy: null,
 });
+
+/** An entry's id where a game's slug goes: an added game's key has a colon, which a CSS name can't. */
+export const pollSlug = (entry: Pick<PollEntry, 'key'>): string => entry.key.replace(':', '-');
+
+/** An entry as the collection's views draw a game. A friend's addition has only what BoardGameGeek gave. */
+export function pollGame(entry: PollEntry): Game {
+  if (entry.game) return entry.game;
+  const [min = 0, max = min] = (entry.players.match(/\d+/g) ?? []).map(Number);
+  return {
+    slug: pollSlug(entry),
+    name: entry.name,
+    players: entry.players,
+    dur: entry.dur,
+    min,
+    max,
+    mins: 0,
+    desc: '',
+    short: entry.addedBy ? `Added by ${entry.addedBy}` : '',
+    yt: '',
+    kw: [],
+    group: 'party',
+    detail: [],
+    img: entry.img,
+    awards: entry.awards,
+  };
+}
 
 /**
  * The owner's order, then added games. Slugs gone from the collection drop; shelf games show as

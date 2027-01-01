@@ -6,10 +6,13 @@ import { rulebookPath } from '../utils/rulebooks';
 import { rulesURL } from '../utils/urls';
 import ExternalLink from './ExternalLink';
 import { rulesButtonClass } from './fortuneClasses';
+import { usePollVote } from '../context/pollContext';
 
 /** A pick's View rules: its rules page, closing the picker first. */
 export default function PickRules({ pick: { game, sub: part }, onClose }: { pick: Pick; onClose: () => void }) {
   const navigate = useNavigate();
+  // A poll leads to nothing past its own games.
+  if (usePollVote()) return null;
   if (!game.rules && !part?.rules) {
     // A game without its own rulebook (one the owner moved) has no rules page: search the web instead.
     return (

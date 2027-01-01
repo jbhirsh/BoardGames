@@ -13,14 +13,17 @@ import {
   POLL_ID_RE,
   POLL_KEY_RE,
   bggKey,
+  cleanFilters,
   cleanTitle,
+  jpegBytes,
   playersText,
   timeText,
   POLL_DAYS,
+  type PollFilters,
 } from '../_lib/polls.js';
 import { SLUG_RE } from '../_lib/slug.js';
 import type { LookupResult, PollSearchResult } from '../_lib/bgg.js';
-import { games, pollBallots, pollGames, polls } from '../_db/schema.js';
+import { games, pollBallots, pollGames, pollImages, polls } from '../_db/schema.js';
 import { ApiError } from './errors.js';
 
 export interface PollsDeps {
@@ -61,6 +64,7 @@ export interface PollView {
   games: string[];
   addedGames: PollGameView[];
   closesAt: number;
+  filters: PollFilters | null;
   ballots: BallotView[];
   mine: BallotView | null;
 }
@@ -108,6 +112,7 @@ function pollView(
       addedBy: g.addedBy,
     })),
     closesAt: poll.closesAt,
+    filters: poll.filters,
     ballots: ballots
       .filter((b) => b !== mine)
       .map(view)
@@ -127,6 +132,9 @@ export async function readPoll(deps: PollsDeps, rawId: unknown, rawVoterId: unkn
 export interface CreatePollInput {
   title: unknown;
   games: unknown;
+  filters?: PollFilters | null;
+  /** The link preview's picture, a base64 JPEG; none shows the site's own. */
+  image?: string | null;
 }
 
 /** The owner's new poll: 1 to 40 distinct shelf games, in the order given, closing in 7 days. */
@@ -140,6 +148,10 @@ export async function createPoll(deps: PollsDeps, input: CreatePollInput): Promi
   if (slugs.length < 1 || slugs.length > POLL_GAMES_MAX) {
     throw new ApiError(400, `A poll has 1 to ${POLL_GAMES_MAX} games`);
   }
+  const filters = cleanFilters(input.filters);
+  if (filters === undefined) throw new ApiError(400, 'invalid filters');
+  const jpeg = input.image ? jpegBytes(input.image) : null;
+  if (input.image && !jpeg) throw new ApiError(400, 'invalid picture');
   const db = await deps.db();
   const owned = await db
     .select({ id: games.id })
@@ -150,10 +162,13 @@ export async function createPoll(deps: PollsDeps, input: CreatePollInput): Promi
   // A plain insert, never onConflictDoNothing: a collision would quietly send
   // the owner to someone else's poll, so it fails instead.
   const now = nowOf(deps);
-  const [, poll, ballots, added] = await db.batch([
-    db.insert(polls).values({ id, title: cleanTitle(title), games: slugs, closesAt: now + POLL_DAYS * DAY_MS }),
-    ...pollReads(db, id, now),
+  await db.batch([
+    db
+      .insert(polls)
+      .values({ id, title: cleanTitle(title), games: slugs, closesAt: now + POLL_DAYS * DAY_MS, filters }),
+    ...(jpeg ? [db.insert(pollImages).values({ pollId: id, jpeg })] : []),
   ]);
+  const [poll, ballots, added] = await db.batch(pollReads(db, id, now));
   return pollView(poll, ballots, added, null);
 }
 

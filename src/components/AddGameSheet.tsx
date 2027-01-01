@@ -6,7 +6,7 @@ import Notice from './Notice';
 import { fieldLabelClass, sheetFieldClass, sheetMainClass, sheetQuietClass } from './formClasses';
 
 /**
- * "Add a game": a friend picks from up to ten BGG games. It searches on Search,
+ * "Suggest a game": a friend picks from up to ten BGG games. It searches on Search,
  * not while typing (no timed wait). First name asked until known.
  */
 export default function AddGameSheet({
@@ -52,7 +52,7 @@ export default function AddGameSheet({
   };
 
   return (
-    <SheetFrame title="Add a game" onClose={onClose}>
+    <SheetFrame title="Suggest a game" onClose={onClose}>
       <p className="-mt-2 text-[14px] text-text2">
         Search BoardGameGeek for a game of yours. Everyone with the link can tick it.
       </p>

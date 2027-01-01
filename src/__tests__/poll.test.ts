@@ -14,6 +14,7 @@ const poll = (over: Partial<PollData> = {}): PollData => ({
   closesAt: 1,
   ballots: [],
   mine: null,
+  filters: null,
   ...over,
 });
 

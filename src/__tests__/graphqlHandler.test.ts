@@ -117,7 +117,15 @@ vi.mock('../../api/_resolvers/index.js', async (importActual) => ({
   ),
 }));
 
+// A poll's preview answers, as spies: pollPreview.test.ts reads the real ones.
+vi.mock('../../api/_resolvers/pollPreview.js', async (importActual) => ({
+  ...(await importActual<typeof import('../../api/_resolvers/pollPreview.js')>()),
+  pollPage: vi.fn(() => Promise.resolve({ status: 200, headers: { 'Content-Type': 'text/html' }, body: '<page>' })),
+  pollPicture: vi.fn(() => Promise.resolve({ status: 404, headers: {}, body: 'none' })),
+}));
+
 import handler from '../../api/_api';
+import { pollPage, pollPicture } from '../../api/_resolvers/pollPreview.js';
 import { getLimiter } from '../../api/_lib/rateLimit.js';
 import { bggSpelling, fetchBggItem, lookupById, lookupGame, lookupRpgFamily, searchGames } from '../../api/_lib/bgg.js';
 import { fetchCovers } from '../../api/_lib/editions.js';
@@ -475,6 +483,39 @@ function authReq(method: string, url: string, headers: Record<string, string>, b
   });
   return req as unknown as IncomingMessage;
 }
+
+describe("api/_api.ts for a poll link's preview", () => {
+  const ask = async (method: string, url: string) => {
+    const res = nodeRes();
+    await handler({ method, url, headers: {} } as IncomingMessage, res as unknown as ServerResponse);
+    return res;
+  };
+
+  beforeEach(() => {
+    yoga.calls = [];
+    vi.stubEnv('APP_URL', 'https://games.test');
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("answers a poll's link and its picture without Yoga, by the path as it arrived", async () => {
+    const page = await ask('GET', '/poll/0123456789abcdef');
+    expect(page).toMatchObject({ status: 200, body: '<page>' });
+    expect(pollPage).toHaveBeenLastCalledWith(expect.anything(), '0123456789abcdef', 'https://games.test');
+    const picture = await ask('HEAD', '/api/poll-image/fedcba9876543210.jpg');
+    expect(picture.status).toBe(404);
+    expect(pollPicture).toHaveBeenLastCalledWith(expect.anything(), 'fedcba9876543210');
+    expect(yoga.calls).toEqual([]);
+  });
+
+  it('leaves every other request to Yoga', async () => {
+    await ask('GET', '/api/graphql');
+    await handler(
+      { method: 'POST', url: '/poll/0123456789abcdef', headers: { 'content-type': 'application/json' } } as never,
+      nodeRes() as unknown as ServerResponse,
+    );
+    expect(yoga.calls).toHaveLength(2);
+  });
+});
 
 describe('api/_api.ts at /api/auth/*', () => {
   beforeEach(() => {

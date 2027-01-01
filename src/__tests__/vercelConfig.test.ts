@@ -76,6 +76,27 @@ describe('vercel.json rewrites', () => {
   });
 });
 
+describe('vercel.json poll previews', () => {
+  const rules = (config.rewrites ?? []) as { source: string; destination: string; has?: { value: string }[] }[];
+  const page = rules.findIndex((rule) => rule.destination === '/poll.html');
+
+  it("sends only preview fetchers of a poll's link to the function, ahead of poll.html", () => {
+    const at = rules.findIndex((rule) => rule.source === '/poll/:id' && rule.destination === '/api/graphql');
+    expect(at).toBeGreaterThan(-1);
+    expect(at).toBeLessThan(page);
+    const fetchers = new RegExp(`^${rules[at]?.has?.[0]?.value ?? '$^'}$`);
+    // iMessage says it is both of these.
+    expect('Mozilla/5.0 (Macintosh) AppleWebKit/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0').toMatch(
+      fetchers,
+    );
+    expect('Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Version/19.0 Mobile Safari').not.toMatch(fetchers);
+  });
+
+  it("sends a poll's picture to the function", () => {
+    expect(rules).toContainEqual({ source: '/api/poll-image/:file', destination: '/api/graphql' });
+  });
+});
+
 describe('vercel.json functions', () => {
   it('ships the one file the API reads at run time, from the working directory, beside its bundle', () => {
     // _resolvers reads the schema, unnamed by the bundle; rules text is in the

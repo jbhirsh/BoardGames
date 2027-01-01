@@ -1,26 +1,55 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { getDisplayName, setDisplayName } from '../client/displayName';
 import { useIsPhone } from '../hooks/useIsPhone';
 import { useGames } from '../context/useGames';
+import type { Game } from '../data/types';
+import { useStickyOffset } from '../hooks/useStickyOffset';
+import Hero from './Hero';
+import FilterBar from './FilterBar/FilterBar';
+import ActiveTags from './ActiveTags';
 import { usePoll } from '../hooks/usePoll';
-import { allBallots, leaders, orderKeys, pollEntries, votersByKey, type PollEntry } from '../utils/poll';
+import PollViewProvider from '../context/PollViewProvider';
+import type { PollVoteFor } from '../context/pollContext';
+import { allBallots, leaders, orderKeys, pollEntries, pollGame, pollSlug, votersByKey } from '../utils/poll';
 import AddGameSheet from './AddGameSheet';
 import { PlusIcon } from './Icons';
 import { LoadingRows } from './LoadingList';
 import Notice from './Notice';
-import PollAddedCard from './PollAddedCard';
-import PollGameCard from './PollGameCard';
-import PollGameRow from './PollGameRow';
+import GameCollection from './GameCollection';
+import PollVote from './PollVote';
+import RandomPicker from './RandomPicker';
 import VoterNameSheet from './VoterNameSheet';
 import {
-  cardGridClass,
-  openLinesClass,
   pageDescClass,
   pageHeaderClass,
   pageTitleClass,
+  sectionTitleClass,
+  phoneActionClass,
+  pickButtonClass,
   tapTargetClass,
 } from './sharedClasses';
+
+/** The home page's sticky filter bar and its tags; measured, so the table's head sits under it. */
+function PollFilterBar({ isPhone }: { isPhone: boolean }) {
+  const stickyRef = useRef<HTMLDivElement>(null);
+  useStickyOffset(stickyRef);
+  return (
+    <>
+      <div className="sticky-header sticky top-[env(safe-area-inset-top,0px)] z-200" ref={stickyRef} data-sticky-header>
+        <FilterBar />
+        {!isPhone && <ActiveTags />}
+      </div>
+      {isPhone && <ActiveTags />}
+    </>
+  );
+}
+
+/** No covers until the poll says which. */
+const NONE: readonly Game[] = [];
+/** The home page's column. */
+const columnClass = 'mx-auto w-full max-w-340 flex-1 px-gutter pt-3.5 pb-12 sm:pt-7';
+const suggestClass = `inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-control bg-blue-bg px-3 text-[12px] font-semibold text-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue ${tapTargetClass}`;
 
 /** Who has voted, when the poll closes, whose name this phone votes as, and the leader on a wide screen. */
 function PollMeta({
@@ -37,7 +66,7 @@ function PollMeta({
   onRename: () => void;
 }) {
   return (
-    <p className="mt-3.25 flex flex-wrap items-center justify-center gap-x-2 text-[12px] text-text2 sm:justify-start">
+    <p className="flex flex-wrap items-center justify-center gap-x-2 text-[12px] text-text2 sm:justify-start">
       <span>{voted} voted</span>
       <span aria-hidden="true">·</span>
       <span>Closes {new Date(poll.closesAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
@@ -73,55 +102,43 @@ function PollMeta({
   );
 }
 
-/** The games to tick: rows on a phone, else cards. */
-function PollGames({
-  shown,
-  voters,
-  picks,
-  isPhone,
-  onTick,
-}: {
-  shown: readonly PollEntry[];
-  voters: ReadonlyMap<string, string[]>;
-  picks: readonly string[] | undefined;
-  isPhone: boolean;
-  onTick: (key: string) => void;
-}) {
-  return isPhone ? (
-    <ul className={openLinesClass}>
-      {shown.map((entry) => (
-        <PollGameRow
-          key={entry.key}
-          entry={entry}
-          voters={voters.get(entry.key) ?? []}
-          ticked={picks?.includes(entry.key) ?? false}
-          onTick={() => onTick(entry.key)}
-        />
-      ))}
-    </ul>
-  ) : (
-    <div className={`games-grid ${cardGridClass}`}>
-      {shown.map((entry) =>
-        entry.game ? (
-          <PollGameCard
-            key={entry.key}
-            game={entry.game}
-            entry={entry}
-            voters={voters.get(entry.key) ?? []}
-            ticked={picks?.includes(entry.key) ?? false}
-            onTick={() => onTick(entry.key)}
-          />
-        ) : (
-          <PollAddedCard
-            key={entry.key}
-            entry={entry}
-            voters={voters.get(entry.key) ?? []}
-            ticked={picks?.includes(entry.key) ?? false}
-            onTick={() => onTick(entry.key)}
-          />
-        ),
-      )}
+/** The leader, on a phone; wider screens have it in the meta line. */
+function LeadBanner({ voted, lead }: { voted: number; lead: ReturnType<typeof leaders> }) {
+  if (voted === 0) {
+    return (
+      <div className="flex min-h-11 items-center justify-center rounded-panel border border-border bg-surface2 px-4 pt-1.5 pb-2.5 text-center text-[14px] leading-normal text-text2">
+        No votes yet. Tick a game to vote first.
+      </div>
+    );
+  }
+  return (
+    <div
+      className="flex min-h-11 flex-wrap items-center justify-center gap-x-2 rounded-panel border border-gold/40 bg-gold/12 px-4 py-2 text-[14px] text-award-fg sm:hidden"
+      role="status"
+    >
+      <span aria-hidden="true">🏆</span>
+      <span>
+        <b className="font-semibold text-dark">{lead.names.join(' · ')}</b>{' '}
+        {lead.names.length > 1 ? 'tied with' : 'leads with'} {lead.votes} {lead.votes === 1 ? 'vote' : 'votes'}
+      </span>
     </div>
+  );
+}
+
+/** A phone's thumb bar: Pick for us and Suggest a game, as the home page's holds its main action. */
+function PollBar({ onSuggest }: { onSuggest: () => void }) {
+  return (
+    <nav
+      className="sticky bottom-0 z-150 mt-auto flex justify-center gap-3 bg-bg pt-2 pb-[max(8px,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-[linear-gradient(to_bottom,transparent,var(--color-bg))] before:content-[''] supports-[-webkit-touch-callout:none]:pb-[max(0px,env(safe-area-inset-bottom)-8px)] [body:has(:is(input:not([type=checkbox],[type=radio]),textarea):focus)_&]:invisible"
+      aria-label="Poll actions"
+      data-phone-nav
+    >
+      <RandomPicker variant="bar" />
+      <button type="button" className={`phone-action ${pickButtonClass} ${phoneActionClass}`} onClick={onSuggest}>
+        <PlusIcon />
+        Suggest a game
+      </button>
+    </nav>
   );
 }
 
@@ -170,9 +187,9 @@ function PollNotices({
 }
 
 /**
- * A game night poll (#291), /poll/:id: cards to tick, voters and leader. First
- * tick asks a first name. The id is the capability: no indexing or referrer.
- * Waits for games; reports closed, wrong, offline or failing.
+ * A game night poll (#291), /poll/:id: the home page over its games, filters
+ * locked, each with a tick. First tick asks a first name. The id is the
+ * capability: no indexing or referrer. Waits for games; reports closed or failing.
  */
 export default function PollPage() {
   const { id = '' } = useParams();
@@ -191,8 +208,11 @@ export default function PollPage() {
   // Sorted once, when the page first has its games, so a tick never moves a card.
   const [order, setOrder] = useState<string[] | null>(null);
   if (order === null && poll && collectionStatus === 'loaded') setOrder(orderKeys(entries, voters));
-  const position = new Map(order?.map((key, i) => [key, i]));
-  const shown = [...entries].sort((a, b) => (position.get(a.key) ?? 9999) - (position.get(b.key) ?? 9999));
+  const cards = useMemo(() => {
+    const position = new Map(order?.map((key, i) => [key, i]));
+    return [...entries].sort((a, b) => (position.get(a.key) ?? 9999) - (position.get(b.key) ?? 9999)).map(pollGame);
+  }, [entries, order]);
+  const bySlug = new Map(entries.map((entry) => [entry.game?.slug ?? pollSlug(entry), entry]));
   const lead = leaders(entries, voters);
 
   const tick = (key: string) => {
@@ -202,7 +222,7 @@ export default function PollPage() {
 
   if (status === 'closed') {
     return (
-      <>
+      <div className="px-gutter pt-6">
         <title>Poll closed · The Game Room</title>
         <meta name="robots" content="noindex" />
         <meta name="referrer" content="no-referrer" />
@@ -210,75 +230,87 @@ export default function PollPage() {
           <h1 className={pageTitleClass}>This poll has closed, or the link is wrong</h1>
           <p className={pageDescClass}>A poll closes 7 days after it's made. Ask for a new link.</p>
         </header>
-      </>
+      </div>
     );
   }
 
+  const title = poll?.title ?? 'Game night';
+  const vote: PollVoteFor = (slug, wide) => {
+    const entry = bySlug.get(slug);
+    return (
+      entry && (
+        <PollVote
+          name={entry.name}
+          voters={voters.get(entry.key) ?? []}
+          ticked={mine?.picks.includes(entry.key) ?? false}
+          onTick={() => tick(entry.key)}
+          wide={wide}
+        />
+      )
+    );
+  };
+  const ready = poll && collectionStatus === 'loaded';
+  const meta = poll && (
+    <PollMeta poll={poll} voted={ballots.length} name={mine?.name} lead={lead} onRename={() => setAsking('change')} />
+  );
+  const notices = (
+    <PollNotices
+      unloaded={!poll && (status === 'offline' || status === 'error') ? status : undefined}
+      message={message}
+      tickLost={failed}
+      gamesLost={collectionStatus === 'failed'}
+      onReloadPoll={() => void reloadPoll()}
+      onRetry={retry}
+      onReloadGames={reload}
+    />
+  );
+
   return (
     <>
-      <title>{`${poll?.title ?? 'Game night'} · The Game Room`}</title>
+      <title>{`${title} · The Game Room`}</title>
       <meta name="robots" content="noindex" />
       <meta name="referrer" content="no-referrer" />
-      <div className="flex flex-col gap-5 pb-8">
-        <header className="-mt-2 flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-3">
-            <h1 className={`${pageTitleClass} mb-0!`}>{poll?.title ?? 'Game night'}</h1>
-            {poll && collectionStatus === 'loaded' && (
-              <button
-                type="button"
-                className={`inline-flex h-8 flex-none cursor-pointer items-center gap-1 rounded-full bg-blue-bg px-3 text-[14px] font-semibold text-blue ${tapTargetClass}`}
-                onClick={() => setAdding(true)}
-              >
-                <PlusIcon /> Add a game
-              </button>
+      {ready ? (
+        <PollViewProvider games={cards} filters={poll.filters} vote={vote}>
+          <Hero want={false} games={cards} />
+          <PollFilterBar isPhone={isPhone} />
+          <div className={columnClass}>
+            <GameCollection
+              poll={{
+                title,
+                action: !isPhone && (
+                  <button type="button" className={suggestClass} onClick={() => setAdding(true)}>
+                    <PlusIcon /> Suggest a game
+                  </button>
+                ),
+                children: (
+                  <div className="-mt-2 mb-5 flex flex-col gap-3">
+                    <header>{meta}</header>
+                    {notices}
+                    <LeadBanner voted={ballots.length} lead={lead} />
+                  </div>
+                ),
+              }}
+            />
+          </div>
+          {/* Last, so its sticky bottom holds it on screen down the page. */}
+          {isPhone && <PollBar onSuggest={() => setAdding(true)} />}
+        </PollViewProvider>
+      ) : (
+        <>
+          <Hero want={false} games={NONE} />
+          <div className={`${columnClass} flex flex-col gap-5`}>
+            <div className="flex flex-col gap-2">
+              <h2 className={sectionTitleClass}>{title}</h2>
+              {meta}
+            </div>
+            {notices}
+            {(status === 'loading' || (poll && collectionStatus === 'loading')) && (
+              <LoadingRows label="Loading the poll" />
             )}
           </div>
-          {poll && (
-            <PollMeta
-              poll={poll}
-              voted={ballots.length}
-              name={mine?.name}
-              lead={lead}
-              onRename={() => setAsking('change')}
-            />
-          )}
-        </header>
-
-        <PollNotices
-          unloaded={!poll && (status === 'offline' || status === 'error') ? status : undefined}
-          message={message}
-          tickLost={failed}
-          gamesLost={collectionStatus === 'failed'}
-          onReloadPoll={() => void reloadPoll()}
-          onRetry={retry}
-          onReloadGames={reload}
-        />
-
-        {(status === 'loading' || (poll && collectionStatus === 'loading')) && <LoadingRows label="Loading the poll" />}
-
-        {poll && collectionStatus === 'loaded' && (
-          <>
-            {ballots.length === 0 ? (
-              <div className="flex min-h-11 items-center justify-center rounded-panel border border-border bg-surface2 px-4 pt-1.5 pb-2.5 text-center text-[14px] leading-normal text-text2">
-                No votes yet. Tick a game to vote first.
-              </div>
-            ) : (
-              <div
-                className="flex min-h-11 flex-wrap items-center justify-center gap-x-2 rounded-panel border border-gold/40 bg-gold/12 px-4 py-2 text-[14px] text-award-fg sm:hidden"
-                role="status"
-              >
-                <span aria-hidden="true">🏆</span>
-                <span>
-                  <b className="font-semibold text-dark">{lead.names.join(' · ')}</b>{' '}
-                  {lead.names.length > 1 ? 'tied with' : 'leads with'} {lead.votes}{' '}
-                  {lead.votes === 1 ? 'vote' : 'votes'}
-                </span>
-              </div>
-            )}
-            <PollGames shown={shown} voters={voters} picks={mine?.picks} isPhone={isPhone} onTick={tick} />
-          </>
-        )}
-      </div>
+        </>
+      )}
 
       {asking && (
         <VoterNameSheet

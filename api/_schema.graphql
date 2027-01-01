@@ -125,7 +125,7 @@ type Mutation {
   Owner (JSON): makes a poll of 1 to 40 games from the shelf, closing in 7
   days, and answers it. BAD_REQUEST for a game that isn't on the shelf.
   """
-  createPoll(title: String!, games: [String!]!): Poll!
+  createPoll(title: String!, games: [String!]!, filters: PollFiltersInput, image: String): Poll!
 
   """
   Anyone with the link (JSON): sets this browser's whole ballot under a first
@@ -966,10 +966,29 @@ type Poll {
   addedGames: [PollGame!]!
   "Milliseconds since the epoch."
   closesAt: Float!
+  "The filters it was made from; null when nothing narrowed."
+  filters: PollFilters
   "Everyone's ballot but the caller's, with no voter ids."
   ballots: [Ballot!]!
   "The caller's own ballot; null before their first tick."
   mine: Ballot
+}
+
+"The filters a poll was made from: 0, [] and empty for any."
+type PollFilters {
+  players: Int!
+  maxMins: Int!
+  exactMins: Int!
+  keywords: [String!]!
+  search: String!
+}
+
+input PollFiltersInput {
+  players: Int!
+  maxMins: Int!
+  exactMins: Int!
+  keywords: [String!]!
+  search: String!
 }
 
 "A game a friend added to a poll."

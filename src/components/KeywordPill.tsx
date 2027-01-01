@@ -14,6 +14,8 @@ interface Props {
   stacked?: boolean;
   /** A row's 20px keyword pill: filters; its tap area reaches 32px, line above opens the pop-up. */
   tiny?: boolean;
+  /** A label, not a button: a keyword a poll was made with, which nothing turns off. */
+  still?: boolean;
 }
 
 const pillLabelClass = `kw-pill inline-flex w-max max-w-32 shrink-0 grow-0 items-center justify-center gap-1 ${pillShapeClass} text-center select-none`;
@@ -24,8 +26,9 @@ const tinyClass =
   "kw-pill relative inline-flex h-6 w-max max-w-32 shrink-0 items-center justify-center gap-1 rounded-md border px-1.75 text-center whitespace-nowrap select-none before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] max-sm:before:-inset-y-3";
 
 /** The pill's classes: its shape by size, then its lit or resting colors. */
-function pillClass({ tiny, small, stacked, active }: Props): string {
-  const shape = tiny ? `${tinyClass} cursor-pointer` : pillBaseClass;
+function pillClass({ tiny, small, stacked, active, still }: Props): string {
+  const button = tiny ? `${tinyClass} cursor-pointer` : pillBaseClass;
+  const shape = still ? (tiny ? tinyClass : pillLabelClass) : button;
   const layout = stacked ? 'my-0 flex-col gap-0 rounded-lg px-1 pt-[4.5px] pb-[3.5px] leading-tight' : '';
   const unsmall = tiny ? 'text-[12px] sm:text-[14px]' : 'text-[12px]';
   const size = small ? 'my-0.5 mr-0.5 text-[12px]' : unsmall;
@@ -55,9 +58,9 @@ function pressProps(onClick: () => void, active: boolean | undefined) {
 }
 
 export default function KeywordPill(props: Props) {
-  const { keyword, active, onClick, stacked = false } = props;
+  const { keyword, active, onClick, stacked = false, still } = props;
   return (
-    <span className={pillClass(props)} {...pressProps(onClick, active)}>
+    <span className={pillClass(props)} {...(still ? {} : pressProps(onClick, active))}>
       <KeywordIcon keyword={keyword} className={stacked ? 'size-3.5 shrink-0' : 'size-3 shrink-0'} />
       {KW[keyword]}
     </span>

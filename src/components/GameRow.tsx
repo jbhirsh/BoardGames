@@ -11,6 +11,8 @@ import { useVersionPager } from '../hooks/useVersionPager';
 import { gameAnchor } from '../utils/heroCovers';
 import PlayLink from './PlayLink';
 import { glidingRowClass } from './sharedClasses';
+import { usePollVote } from '../context/pollContext';
+import { isAddition } from '../utils/isAddition';
 
 interface Props {
   game: Game;
@@ -31,6 +33,7 @@ export default memo(GameRow);
 
 function GameRow({ game, isOpen, onToggle: toggleRow }: Props) {
   const onToggle = () => toggleRow(game.name, gameAnchor(game.slug));
+  const vote = usePollVote();
   const pager = useVersionPager(game);
   const { shown, cur } = pager;
   return (
@@ -45,7 +48,7 @@ function GameRow({ game, isOpen, onToggle: toggleRow }: Props) {
           img={pageArt(game, cur)}
           artOverlay={<ArtPager pager={pager} />}
           paged={pager.pages > 1}
-          edit={<CardEditButton name={game.name} target={() => fromGame(game, cur)} />}
+          edit={!isAddition(game) && <CardEditButton name={game.name} target={() => fromGame(game, cur)} />}
           players={shown.players}
           dur={shown.dur}
           mins={shown.mins}
@@ -56,11 +59,11 @@ function GameRow({ game, isOpen, onToggle: toggleRow }: Props) {
           arriving={game.arriving}
           isOpen={isOpen}
           onToggle={onToggle}
-          play={<PlayLink game={game} />}
+          play={vote ? vote(game.slug) : <PlayLink game={game} />}
         />
       </tr>
       {/* Beside the row, not in it: a click in the pop-up would bubble to the row's own. */}
-      {isOpen && <GamePopup game={game} shown={shown} onClose={onToggle} />}
+      {isOpen && !isAddition(game) && <GamePopup game={game} shown={shown} onClose={onToggle} />}
     </>
   );
 }

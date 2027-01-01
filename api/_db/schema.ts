@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  blob,
   check,
   index,
   integer,
@@ -326,6 +327,22 @@ export const polls = sqliteTable('polls', {
   games: text('games', { mode: 'json' }).$type<string[]>().notNull(),
   /** In ms, 7 days after it was made. */
   closesAt: integer('closes_at').notNull(),
+  /** The filters it was made from, shown locked on its page; null when nothing narrowed. */
+  filters: text('filters', { mode: 'json' }).$type<{
+    players: number;
+    maxMins: number;
+    exactMins: number;
+    keywords: string[];
+    search: string;
+  }>(),
+});
+
+/** A poll's link preview, drawn by the owner's browser as it was made; apart, so no read of a poll carries it. */
+export const pollImages = sqliteTable('poll_images', {
+  pollId: text('poll_id')
+    .primaryKey()
+    .references(() => polls.id),
+  jpeg: blob('jpeg', { mode: 'buffer' }).notNull(),
 });
 
 /** One browser's ballot: a first name and ticked games (slugs or added keys), replaced whole on each tick. */

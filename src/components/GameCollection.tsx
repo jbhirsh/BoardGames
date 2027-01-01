@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { useFilterResults } from '../context/useFilter';
 import { useGames } from '../context/useGames';
 import { useIsPhone } from '../hooks/useIsPhone';
@@ -29,12 +29,18 @@ function List({ isPhone }: { isPhone: boolean }) {
 }
 
 /**
- * The "Collection" view, arriving games below in their own section
- * (ComingSoon). Stays mounted, hidden under the wishlist, keeping the expanded
- * row; only visible carries `collection`. While loading, greys, no count; on
- * failure says so, never "0 games".
+ * The "Collection" view, arriving games below (ComingSoon). Stays mounted under
+ * the wishlist, keeping the open row. Only visible carries `collection`. Loading
+ * shows greys; failure says so, never "0 games". Polls use it (`poll`).
  */
-export default function GameCollection({ hidden = false }: { hidden?: boolean }) {
+export default function GameCollection({
+  hidden = false,
+  poll,
+}: {
+  hidden?: boolean;
+  /** The poll's name in place of "Our Collection", its own button on the heading's line, and what sits under it. */
+  poll?: { title: string; action: ReactNode; children: ReactNode };
+}) {
   const { state, filteredGames } = useFilterResults();
   const { collectionStatus, reload } = useGames();
   // Phones use their own list (table too narrow), with Pick and Own/Want in
@@ -58,7 +64,7 @@ export default function GameCollection({ hidden = false }: { hidden?: boolean })
         <div className={sectionHeadClass}>
           <div className={sectionNameClass}>
             <h2 className={sectionTitleClass} id={titleId} tabIndex={-1} data-focus-target="title">
-              Our Collection
+              {poll ? poll.title : 'Our Collection'}
             </h2>
             {collectionStatus === 'loaded' && (
               <span className={sectionCountClass}>
@@ -67,13 +73,15 @@ export default function GameCollection({ hidden = false }: { hidden?: boolean })
             )}
           </div>
           {/* On the heading's line, beside the count it picks from. */}
-          <PollPill />
+          {!poll && <PollPill />}
           {!isPhone && <RandomPicker />}
+          {poll?.action}
           <div className={sectionSwitchClass}>
-            {!isPhone && <CollectionToggle />}
+            {!isPhone && !poll && <CollectionToggle />}
             {isPhone ? <ViewFlip /> : <ViewToggle />}
           </div>
         </div>
+        {poll?.children}
         {/* Keeps the section's top in reach too, as the list it shows lags the filters. */}
         <GlidingResults section={sectionRef} active={!hidden}>
           {collectionStatus === 'loaded' && <List isPhone={isPhone} />}
@@ -90,7 +98,7 @@ export default function GameCollection({ hidden = false }: { hidden?: boolean })
           </Notice>
         )}
       </section>
-      <ComingSoon hidden={hidden} />
+      {!poll && <ComingSoon hidden={hidden} />}
     </>
   );
 }

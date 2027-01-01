@@ -15,6 +15,7 @@ import SortDropdown from './SortDropdown';
 import SheetFrame from '../SheetFrame';
 import { sheetMainClass, sheetQuietClass } from '../formClasses';
 import { present } from '../../../shared/must.ts';
+import { useLockedFilters } from '../../context/pollContext';
 
 // Search has its own box in the bar; the sheet holds, and clears, the rest.
 const SHEET_FILTERS: readonly FilterField[] = ['duration', 'players', 'keywords'];
@@ -75,7 +76,16 @@ export default function FilterSheet({
     return () => document.removeEventListener('pointerdown', away);
   }, [open]);
 
-  const on = activeFilters(state).filter((f) => f.id !== 'search').length;
+  const locked = useLockedFilters();
+  const set = activeFilters(state).filter((f) => f.id !== 'search');
+  const on = set.length;
+  // A locked filter can't be cleared.
+  const held = new Set<string>([
+    ...(locked.players ? ['players'] : []),
+    ...(locked.duration ? ['duration'] : []),
+    ...[...locked.keywords].map((k) => `kw:${k}`),
+  ]);
+  const clearable = set.some((f) => !held.has(f.id));
   const want = state.collection === 'want';
   const shown = want ? filteredWishlist.length : filteredGames.length;
   const counted = want || collectionStatus === 'loaded';
@@ -113,7 +123,7 @@ export default function FilterSheet({
           onClose={close}
           footer={
             <div className="flex gap-3">
-              {on > 0 && (
+              {clearable && (
                 <button type="button" className={sheetQuietClass} onClick={clearFilters}>
                   Clear all
                 </button>
