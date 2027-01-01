@@ -1,5 +1,5 @@
-// How the helper asks the tab bar to fit (#886): tighter past three tabs. On the dock, past four,
-// each is sized by its words.
+// How the helper asks the tab bar to fit (#886): tighter past three tabs. Past four, the dock's tabs
+// are each sized by their words, and the column's stay equal with shorter names.
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import RuleHelper from '../components/RuleHelper';
@@ -21,7 +21,13 @@ const barFor = (count: number, column: boolean) => {
   render(
     <RuleHelper column={column} open onOpen={() => {}} onClose={() => {}} tabs={tabs} tab="howto" onTab={() => {}} />,
   ).unmount();
-  return seen.mock.lastCall![0] as { tall: boolean; tight: boolean; natural: boolean; fill: boolean };
+  return seen.mock.lastCall![0] as {
+    tall: boolean;
+    tight: boolean;
+    natural: boolean;
+    fill: boolean;
+    items: { key: string; label: unknown; name?: string }[];
+  };
 };
 
 describe('the tab bar', () => {
@@ -33,6 +39,16 @@ describe('the tab bar', () => {
     expect(barFor(count, false)).toMatchObject({ tight, natural, fill: true });
     // The column has room for tabs of one width.
     expect(barFor(count, true)).toMatchObject({ tight, natural: false });
+  });
+
+  it('shortens How to play to Play in a column of five, keeping its spoken name', () => {
+    const howto = (count: number, column: boolean) => {
+      const { label, name } = barFor(count, column).items.find((item) => item.key === 'howto')!;
+      return [label, name];
+    };
+    expect(howto(5, true)).toEqual(['Play', 'How to play']);
+    expect(howto(5, false)).toEqual(['How to play', 'How to play']);
+    expect(howto(4, true)).toEqual(['How to play', 'How to play']);
   });
 
   it('is tall only on the dock', () => {

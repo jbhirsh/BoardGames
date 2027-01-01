@@ -16,7 +16,7 @@ async function openHelper(page: Page, tab: string): Promise<void> {
   await tabs(page).getByRole('button', { name: tab }).click();
 }
 
-const capsule = (page: Page, game: number) => page.getByRole('button', { name: new RegExp(`^Game ${game} with`) });
+const capsule = (page: Page, game: number) => page.getByRole('button', { name: `Game ${game} with` });
 const picker = (page: Page) => page.getByRole('dialog', { name: 'Hogwarts Campaign' });
 
 /** An attempt as the server keeps it. */

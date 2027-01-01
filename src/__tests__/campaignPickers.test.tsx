@@ -737,6 +737,12 @@ describe('the dungeon on the page', () => {
     expect([pressed('Carl'), pressed('Donut')]).toEqual(['false', 'true']);
   });
 
+  it('names each crawler, with no stand-in letter, until its face is here', () => {
+    render(<Page onPlayers={vi.fn()} />);
+    const names = ['Carl', 'Donut'].map((name) => screen.getByRole('button', { name }).textContent);
+    expect(names).toEqual(['Carl', 'Donut']);
+  });
+
   it('puts the faces of those playing in the capsule', () => {
     scenes.dcc = dungeonFake().scene;
     render(<Dungeon onPlayers={vi.fn()} />);
