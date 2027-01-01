@@ -1,6 +1,6 @@
-// A new poll's link preview, drawn by the owner's browser as the poll is made: the poll's name over its games' box art,
-// lettered as the home page's heading is. Drawn here as the browser has the fonts and already has the art; the server
-// only keeps the picture (api/_resolvers/pollPreview.ts).
+// A new poll's link preview: its name over its games' box art, lettered like the home heading.
+// The owner's browser draws it, as it has the fonts and the art already. The server only
+// keeps the picture (api/_resolvers/pollPreview.ts).
 
 const WIDTH = 1200;
 const HEIGHT = 630;
@@ -96,7 +96,7 @@ function drawCovers(ctx: CanvasRenderingContext2D, covers: HTMLImageElement[], t
   });
 }
 
-/** The preview as a base64 JPEG, or null where the browser can't draw it: the poll then shows the site's picture. */
+/** The preview as a base64 JPEG. Null where the browser can't draw it, so the site's picture shows. */
 export async function pollImage(title: string, arts: readonly (string | undefined)[]): Promise<string | null> {
   if (typeof CanvasRenderingContext2D === 'undefined') return null;
   const canvas = document.createElement('canvas');
