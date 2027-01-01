@@ -55,12 +55,12 @@ async function castlePicker(page: Page): Promise<void> {
   await page.mouse.move(0, 0);
 }
 
-/** Dungeon Crawler Carl before anyone is tapped: the dungeon's choices on the page, with no pictures to draw it. */
-async function dungeonFirst(page: Page): Promise<void> {
+/** Dungeon Crawler Carl's Setup tab, where the capsule alone opens the floors and crawlers. */
+async function dungeonSetup(page: Page): Promise<void> {
   await stubOperation(page, 'CampaignPictures', () => ({ campaignPictures: [] }));
   await page.goto('/rules/dungeon-crawler-carl-unstoppable');
   await openRuleHelper(page);
-  await expect(page.getByRole('group', { name: 'Who’s playing' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Floor 1 with/ })).toBeVisible();
   await page.mouse.move(0, 0);
 }
 
@@ -78,5 +78,5 @@ export const CAMPAIGN: Scenario[] = [
     },
   },
   { name: 'campaign-picker', open: castlePicker },
-  { name: 'campaign-dungeon', open: dungeonFirst },
+  { name: 'campaign-dungeon', open: dungeonSetup },
 ];

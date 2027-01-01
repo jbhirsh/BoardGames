@@ -11,8 +11,6 @@ import { SETUP_CARDS } from '../../test-fixtures/setupCards';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF } from './helpers/collection';
 import { stubGraphql } from './helpers/graphqlFetch';
-import { loadSheet, saveSheet } from '../client/campaignStore';
-import { recordFloor } from '../utils/campaignSheet';
 import { hiddenLines } from '../utils/campaignPicker';
 import { must, present } from '../../shared/must.ts';
 import { openGameEnd, openSetup } from './helpers/ruleHelper';
@@ -173,40 +171,16 @@ describe('who plays a campaign game', () => {
   const crawler = (name: 'Carl' | 'Donut') => screen.queryByRole('button', { name });
   const onPage = () => document.querySelector('[data-helper-panel] [role="group"][aria-label="Who’s playing"]');
 
-  it('is tapped on the dungeon drawn on the page, which stays for the visit', async () => {
+  it('is tapped in the sheet the capsule opens, and nowhere on the page', async () => {
     await open(DCC);
     openSetup();
-    expect(onPage()).not.toBeNull();
+    expect(onPage()).toBeNull();
     expect(countRows()).toBeNull();
     expect(screen.queryByRole('group', { name: 'Players' })).toBeNull();
-    fireEvent.click(crawler('Carl')!);
-    expect(capsule('Floor 1')).toHaveAccessibleName('Floor 1 with Donut');
-    expect(onPage()).not.toBeNull();
-  });
-
-  it('gives way to the sheet, and comes back', async () => {
-    await open(DCC);
-    openSetup();
     fireEvent.click(capsule('Floor 1')!);
-    expect(screen.getByRole('dialog', { name: 'Dungeon Crawler Carl' })).toBeInTheDocument();
-    expect(onPage()).toBeNull();
+    fireEvent.click(crawler('Carl')!);
     fireEvent.click(screen.getByRole('button', { name: /^Close Dungeon/ }));
-    expect(onPage()).not.toBeNull();
-  });
-
-  const triedFloor = () => {
-    const sheet = loadSheet(DCC);
-    saveSheet(DCC, recordFloor(sheet, 0, { ...must(sheet.floors[0]), cleared: false }));
-  };
-
-  it.each([
-    ['a crawler was tapped before', () => localStorage.setItem(`gameroom:crew:${DCC}`, '"donut"')],
-    ['a floor was tried', triedFloor],
-  ])('is not drawn on the page once %s', async (_, before) => {
-    before();
-    await open(DCC);
-    openSetup();
-    expect(capsule('Floor 1')).not.toBeNull();
+    expect(capsule('Floor 1')).toHaveAccessibleName('Floor 1 with Donut');
     expect(onPage()).toBeNull();
   });
 

@@ -14,18 +14,21 @@ test('Dungeon Crawler Carl picks a floor', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Floor 1 with/ })).toBeVisible();
 });
 
-test('Dungeon Crawler Carl asks who plays on the dungeon, until someone is tapped', async ({ page }) => {
+test('Dungeon Crawler Carl asks who plays behind the capsule alone', async ({ page }) => {
   await page.goto('/rules/dungeon-crawler-carl-unstoppable');
   await page.getByRole('button', { name: 'Rule Helper' }).click();
   const crawlers = page.getByRole('group', { name: 'Who’s playing' });
-  await expect(page.getByRole('button', { name: 'Floor 1 with Carl and Donut' })).toBeVisible();
+  const both = page.getByRole('button', { name: 'Floor 1 with Carl and Donut' });
+  await expect(both).toBeVisible();
+  await expect(crawlers).toHaveCount(0);
   await expect(page.getByText('How many are playing?')).toHaveCount(0);
+  await both.click();
   await crawlers.getByRole('button', { name: 'Carl' }).click();
+  await page.getByRole('button', { name: /^Close Dungeon/ }).click();
   await expect(page.getByRole('button', { name: 'Floor 1 with Donut' })).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: 'Rule Helper' }).click();
   await expect(page.getByRole('button', { name: 'Floor 1 with Donut' })).toBeVisible();
-  await expect(crawlers).toHaveCount(0);
 });
 
 test('Hogwarts Battle picks a game', async ({ page }) => {

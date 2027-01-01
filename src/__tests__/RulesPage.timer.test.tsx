@@ -165,6 +165,7 @@ async function startPad(first: string, second = '') {
 }
 
 describe('the countdown while a team calculator has a game on', () => {
+  // slow-test: it starts a pad game, then moves through the Timer and Game end tabs to its last second.
   it('shows the pad’s turn and names, and leaves moving the turn to the pad', async () => {
     renderAt('/rules/taboo');
     const card = await startPad('Owls', 'Hawks');

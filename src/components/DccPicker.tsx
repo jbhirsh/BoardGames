@@ -1,6 +1,5 @@
 // Dungeon Crawler Carl's picker: the floor, tapped on the living dungeon, and who is playing. The mode and the floors
 // won sit on the sheet's title row. A floor cleared at Game end opens it, clears that floor and walks on to the next.
-// Before anyone has picked, the dungeon is also drawn on the page (DccInline).
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { CrawlerFace } from './CrawlerFace';
 import ModeMenu from './ModeMenu';
@@ -25,9 +24,8 @@ const GIVES_UP = 8000;
 const CRAWLERS = ['carl', 'donut'] as const;
 const NAMES = { carl: 'Carl', donut: 'Donut' };
 
-/** The dungeon's size. As tall as the sheet allows, or short enough to leave the page's own lines in view. */
+/** The dungeon's size: as tall as the sheet allows. */
 const SHEET_WIDTH = 'w-[min(100%,max(220px,calc((88dvh-230px)*0.75)))]';
-const PAGE_WIDTH = 'w-[min(100%,max(220px,calc(40dvh*0.75)))]';
 
 const viewOf = (picker: CampaignPickerState, floor: number, cleared: number): DungeonView => ({
   mode: picker.mode,
@@ -65,13 +63,11 @@ function Choices({
   picker,
   view,
   scene,
-  width,
   onPlayers,
 }: {
   picker: CampaignPickerState;
   view: DungeonView;
   scene: DccScene | null;
-  width: string;
   onPlayers: (n: number) => void;
 }) {
   const [lively, setLively] = useState<'carl' | 'donut' | null>(null);
@@ -97,7 +93,7 @@ function Choices({
   return (
     <>
       {scene ? (
-        <div className={`relative mx-auto aspect-3/4 flex-none ${width}`}>
+        <div className={`relative mx-auto aspect-3/4 flex-none ${SHEET_WIDTH}`}>
           <Dungeon scene={scene} view={view} onPick={picker.pickFloor} />
           {/* The floors are tapped on the picture; these are the same three for a keyboard or screen reader. */}
           <div role="group" aria-label="Floor">
@@ -146,45 +142,26 @@ function Choices({
   );
 }
 
-/** The same choices on the page, for someone who hasn't picked yet. */
-export function DccInline({ picker, onPlayers }: { picker: CampaignPickerState; onPlayers: (n: number) => void }) {
-  const scene = useScene('dcc');
-  return (
-    <div className="flex flex-col gap-3 px-4 pt-3">
-      <Choices
-        picker={picker}
-        view={viewOf(picker, picker.floor, picker.cleared)}
-        scene={scene}
-        width={PAGE_WIDTH}
-        onPlayers={onPlayers}
-      />
-    </div>
-  );
-}
-
 export default function DccPicker({
   picker,
   win,
-  open,
-  onOpen,
   onPlayers,
   onWinShown,
 }: {
   picker: CampaignPickerState;
   /** The floor just won, to clear in the dungeon, or null. */
   win: number | null;
-  open: boolean;
-  onOpen: (open: boolean) => void;
   onPlayers: (n: number) => void;
   onWinShown: () => void;
 }) {
   const scene = useScene('dcc');
+  const [open, setOpen] = useState(false);
   /** How far through showing a win: before it, cleared, then on the next floor. */
   const [step, setStep] = useState(0);
   const campaign = picker.mode === 'campaign';
   const elsewhere = campaign && picker.floor !== picker.next;
   const show = (now: boolean) => {
-    onOpen(now);
+    setOpen(now);
     if (now) return;
     setStep(0);
     onWinShown();
@@ -249,7 +226,7 @@ export default function DccPicker({
         open={sheetOpen}
         onOpen={show}
       >
-        <Choices picker={picker} view={view} scene={scene} width={SHEET_WIDTH} onPlayers={onPlayers} />
+        <Choices picker={picker} view={view} scene={scene} onPlayers={onPlayers} />
         {elsewhere && win === null && <div className="-mx-4 -mt-3">{peek}</div>}
       </Capsule>
       {elsewhere && !sheetOpen && peek}

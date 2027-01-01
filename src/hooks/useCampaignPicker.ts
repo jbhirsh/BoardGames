@@ -27,8 +27,7 @@ export function useCampaignPicker(slug: string | undefined) {
   const [look, setLook] = useState<number | null>(null);
   const [arcade, setArcade] = useState(1);
   // The crawlers last tapped, on this phone. Until one is, both play.
-  const [tapped, setWho] = useSavedState<Who | null>(slug === DCC ? `gameroom:crew:${DCC}` : null, null, readWho);
-  const who = tapped ?? 'both';
+  const [who, setWho] = useSavedState<Who>(slug === DCC ? `gameroom:crew:${DCC}` : null, 'both', readWho);
   const [heroes, setHeroes] = useState<readonly Hero[]>(['harry', 'hermione']);
 
   const record = sheetView(sheet);
@@ -57,8 +56,6 @@ export function useCampaignPicker(slug: string | undefined) {
     who,
     /** How many the dungeon's crawlers make, which is Dungeon Crawler Carl's player count. */
     seats: slug === DCC ? (who === 'both' ? 2 : 1) : null,
-    /** No crawler tapped yet and no floor tried: the dungeon is also drawn on the page. */
-    untouched: tapped === null && record.cleared === 0 && record.tries === 0,
     heroes,
     ...record,
     setMode: (m: Mode) => {
