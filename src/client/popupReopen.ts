@@ -1,4 +1,4 @@
-/** The pop-up to open again when Back reaches the entry it was left from: its row or card, and its game's name. */
+/** The pop-up to reopen on Back: its row or card, and its game's name. */
 export interface Reopen {
   anchor: string;
   name: string;
