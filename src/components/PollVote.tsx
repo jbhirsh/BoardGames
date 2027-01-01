@@ -53,7 +53,8 @@ export default function PollVote({
       // A tick or a name is not a tap on the game around it.
       <span
         role="presentation"
-        className={`flex items-center gap-2 ${wide ? 'w-full' : ''}`}
+        // The narrowest phones have no room beside a row's tick, so the names go under it.
+        className={`flex items-center ${wide ? 'w-full gap-2' : 'gap-2 max-xs:flex-col-reverse max-xs:gap-1'}`}
         onClick={(e) => e.stopPropagation()}
       >
         {named && <VoterNames voters={voters} masked={masked} inline={wide} />}

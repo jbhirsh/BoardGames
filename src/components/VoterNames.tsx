@@ -31,7 +31,7 @@ export default function VoterNames({
       type="button"
       aria-expanded={all}
       data-lint-input
-      className={`${buttonClass} ${inline ? 'flex min-h-8.5 min-w-0 flex-1 items-center gap-1 text-left' : `flex flex-none flex-col items-end ${all ? 'max-w-24' : 'max-w-16'}`}`}
+      className={`${buttonClass} ${inline ? 'flex min-h-8.5 min-w-0 flex-1 items-center gap-1 text-left' : `flex min-w-8 flex-none flex-col items-end ${all ? 'max-w-24' : 'max-w-16'}`}`}
       onClick={() => setAll(!all)}
     >
       <span className="sr-only">Voted by {voters.join(', ')}</span>

@@ -53,7 +53,7 @@ export default function VoterNameSheet({
               setError(null);
             }}
           />
-          <p id={`${id}-hint`} className="text-[12px] text-text2">
+          <p id={`${id}-hint`} className="text-[14px] text-text2">
             Leave it blank to vote anonymously. If you're the only anonymous voter, we will swap everyone's names for
             Clue characters.
           </p>
