@@ -1,7 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import PollPill from '../components/PollPill';
+// Already in, so pressing the pill waits on no module.
+import '../components/StartPollSheet';
 import { AuthContext } from '../context/authContextValue';
 import { FilterProvider } from '../context/FilterContext';
 import { CollectionFixture } from './helpers/GamesFixture';
@@ -31,8 +33,9 @@ describe('PollPill', () => {
   it('opens Start a poll only when pressed, and closes it again', async () => {
     renderPill();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Poll' }));
-    expect(await screen.findByRole('dialog', { name: 'Start a poll' })).toBeInTheDocument();
+    // act shows the lazy sheet at once, without React's 300 ms hold on a fallback.
+    await act(() => Promise.resolve(fireEvent.click(screen.getByRole('button', { name: 'Poll' }))));
+    expect(screen.getByRole('dialog', { name: 'Start a poll' })).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
