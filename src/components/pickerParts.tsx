@@ -72,7 +72,7 @@ export function Person({
   picture,
   art,
   on,
-  lively = false,
+  lively,
   onClick,
 }: {
   name: string;
