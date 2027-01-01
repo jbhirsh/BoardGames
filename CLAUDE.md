@@ -39,11 +39,12 @@ the module.
 - The word checker and the few score pads no card can draw stay code, by slug (`src/data/`).
 - The score sheets' pictures are rows in `score_pictures`, sent with the games query. Code and cards
   name one, and a name with no row shows no picture. `test-fixtures/score-pictures.json` is what the
-  tests draw from and what `npm run score-pictures` fills a database from. Dominion's card pictures
-  are rows there too (`kingdom/…`, `kingdom-card/…`), sent only by the `kingdomPictures` query.
-  The rules' pieces are too (`rules/…`), sent only by `rulePictures`.
-  The campaign pickers' pictures are too (`campaign/<scene>/…`), sent only by `campaignPictures`.
-  The castle's visitors are `public/campaign/hogwarts.js`, with pictures under `campaign/cast/`.
+  tests draw from and what `npm run score-pictures` fills a database from. Other pictures are rows there
+  too, each sent only by its own query:
+  - Dominion's card pictures (`kingdom/…`, `kingdom-card/…`), by `kingdomPictures`;
+  - the rules' pieces (`rules/…`), by `rulePictures`;
+  - the campaign pickers' pictures (`campaign/<scene>/…`), by `campaignPictures`. The castle's
+    visitors are `public/campaign/hogwarts.js`, with pictures under `campaign/cast/`.
 
 ## Traps that cross files
 
