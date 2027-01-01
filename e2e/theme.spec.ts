@@ -199,7 +199,7 @@ for (const scheme of ['light', 'dark'] as const) {
       },
     }));
     await page.goto('/poll/0123456789abcdef');
-    await expect(page.getByRole('heading', { level: 1, name: 'Game night' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Game night' })).toBeVisible();
     await page.evaluate(axe.source);
     const contrast = () =>
       page.evaluate(async () => {

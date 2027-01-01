@@ -5,11 +5,13 @@ import { TimeOptionIcon } from '../KeywordIcon';
 import type { PillProps } from './pillProps';
 import { parseSearch } from '../../utils/searchQuery';
 import { timeLabel } from '../../utils/timeLabel';
+import { useLockedFilters } from '../../context/pollContext';
 
 export default function DurationDropdown({ isOpen, onToggle, fill, className, panelClass }: PillProps) {
   const { state } = useFilter();
-  // A time typed in the search stands in for the pill's while it is there.
-  const named = parseSearch(state.search).mins;
+  const locked = useLockedFilters();
+  // A time typed in the search stands in for the pill's while it is there. A locked one stays.
+  const named = locked.duration ? locked.exactMins : parseSearch(state.search).mins;
 
   return (
     <Dropdown
@@ -31,6 +33,7 @@ export default function DurationDropdown({ isOpen, onToggle, fill, className, pa
       }
       isActive={false}
       valued
+      locked={locked.duration}
       isOpen={isOpen}
       onToggle={onToggle}
       fill={fill}

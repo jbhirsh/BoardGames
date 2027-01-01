@@ -20,6 +20,8 @@ interface Props {
   fill?: boolean;
   /** The pill shows a chosen value, so its caret is blue too. */
   valued?: boolean;
+  /** Its value is set and stays: no panel and no caret. */
+  locked?: boolean;
 }
 
 export default function Dropdown({
@@ -34,6 +36,7 @@ export default function Dropdown({
   panelClass,
   fill = false,
   valued = false,
+  locked = false,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => {
@@ -72,29 +75,32 @@ export default function Dropdown({
       <button
         ref={pillRef}
         type="button"
-        aria-expanded={isOpen}
+        aria-expanded={locked ? undefined : isOpen}
         aria-controls={isOpen ? panelId : undefined}
-        className={`${pillClass(isActive, isOpen)} ${pillNudgeClass} ${tapTargetBorderedClass} ${fill ? 'relative w-full justify-center' : ''}`}
+        disabled={locked}
+        className={`${pillClass(isActive, isOpen)} ${pillNudgeClass} ${tapTargetBorderedClass} ${fill ? 'relative w-full justify-center' : ''} disabled:cursor-default`}
         onClick={onToggle}
       >
         {label}
-        <span
-          className={`${fill ? 'ml-1 max-xl:hidden' : ''} inline-flex size-3 shrink-0 items-center [transition:transform_0.2s,opacity_0.18s] ${isOpen ? 'transform-[rotate(180deg)] opacity-[0.7]' : 'opacity-[0.4]'}`}
-        >
-          <svg
-            className={`size-3 align-middle ${valued ? 'text-blue' : 'text-text3'} [transition:transform_0.22s_cubic-bezier(0.16,1,0.3,1),color_0.15s]`}
-            viewBox="0 0 12 12"
-            fill="none"
+        {!locked && (
+          <span
+            className={`${fill ? 'ml-1 max-xl:hidden' : ''} inline-flex size-3 shrink-0 items-center [transition:transform_0.2s,opacity_0.18s] ${isOpen ? 'transform-[rotate(180deg)] opacity-[0.7]' : 'opacity-[0.4]'}`}
           >
-            <path
-              d="M2 4l4 4 4-4"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </span>
+            <svg
+              className={`size-3 align-middle ${valued ? 'text-blue' : 'text-text3'} [transition:transform_0.22s_cubic-bezier(0.16,1,0.3,1),color_0.15s]`}
+              viewBox="0 0 12 12"
+              fill="none"
+            >
+              <path
+                d="M2 4l4 4 4-4"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+        )}
       </button>
       {isOpen && (
         <div

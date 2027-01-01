@@ -37,7 +37,8 @@ const pollPage = (poll: unknown, extra?: (page: Page) => Promise<void>) => async
   await page.goto('/poll/0123456789abcdef');
   // The loading header is a heading too (sr-only), so a heading alone says nothing about the poll having arrived.
   await expect(page.getByText('Loading…')).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Game night' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Vote for / }).first()).toBeVisible();
 };
 
 /** The poll's writes failing, and its link closed, as a poll's states need them. */
@@ -75,6 +76,13 @@ const wingspanSearch = (page: Page) =>
 export const POLL: Scenario[] = [
   { name: 'poll-empty', open: pollPage({ poll: pollOf({ ballots: [] }) }) },
   { name: 'poll-votes', open: pollPage({ poll: pollOf() }) },
+  {
+    // The filters it was made with, set and locked.
+    name: 'poll-locked',
+    open: pollPage({
+      poll: pollOf({ filters: { players: 4, maxMins: 60, exactMins: 0, keywords: ['strategy'], search: '' } }),
+    }),
+  },
   {
     // Who voted, as a press and hold or a Tab shows it.
     name: 'poll-voters',
@@ -124,8 +132,8 @@ export const POLL: Scenario[] = [
     name: 'poll-add',
     open: async (page) => {
       await pollPage({ poll: pollOf() }, wingspanSearch)(page);
-      await page.getByRole('button', { name: 'Add a game' }).click();
-      const sheet = page.getByRole('dialog', { name: 'Add a game' });
+      await page.getByRole('button', { name: 'Suggest a game' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Suggest a game' });
       await sheet.getByLabel('Your first name').fill('Dana');
       await sheet.getByLabel('Search').fill('wingspan');
       await sheet.getByRole('button', { name: 'Search' }).click();

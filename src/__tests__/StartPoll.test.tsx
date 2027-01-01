@@ -5,6 +5,7 @@ import PollPill from '../components/PollPill';
 import StartPollSheet from '../components/StartPollSheet';
 import { AuthContext } from '../context/authContextValue';
 import { FilterProvider } from '../context/FilterContext';
+import { initialFilterState } from '../data/initialFilterState';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { LOADING, SHELF } from './helpers/collection';
 import { gqlError, operations, stubGraphql } from './helpers/graphqlFetch';
@@ -53,10 +54,10 @@ describe('the Poll pill', () => {
     expect(screen.queryByRole('button', { name: 'Poll' })).toBeNull();
   });
 
-  it('opens a sheet of every game the filters show, all ticked, as N of M', () => {
+  it('opens a sheet of every game the filters show, all ticked, as N of M', async () => {
     renderPill();
     fireEvent.click(screen.getByRole('button', { name: 'Poll' }));
-    const sheet = screen.getByRole('dialog', { name: 'Start a poll' });
+    const sheet = await screen.findByRole('dialog', { name: 'Start a poll' });
     expect(
       within(sheet).getByText(`${SHELF.length} of ${SHELF.length} games ticked. Untick any to drop.`),
     ).toBeInTheDocument();
@@ -70,7 +71,7 @@ describe('Start a poll', () => {
     const spy = stubGraphql({ CreatePoll: () => ({ createPoll: { id: '0123456789abcdef' } }) });
     renderPill();
     fireEvent.click(screen.getByRole('button', { name: 'Poll' }));
-    const sheet = screen.getByRole('dialog', { name: 'Start a poll' });
+    const sheet = await screen.findByRole('dialog', { name: 'Start a poll' });
     const first = within(sheet).getAllByRole('checkbox')[0];
     const dropped = SHELF.find((g) => first.closest('label')!.textContent.startsWith(g.name))!;
     fireEvent.click(first);
@@ -94,16 +95,16 @@ describe('Start a poll', () => {
     stubGraphql({ CreatePoll: () => gqlError('Some of those games are no longer on the shelf') });
     renderPill();
     fireEvent.click(screen.getByRole('button', { name: 'Poll' }));
-    const sheet = screen.getByRole('dialog', { name: 'Start a poll' });
+    const sheet = await screen.findByRole('dialog', { name: 'Start a poll' });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Create poll' }));
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('Some of those games are no longer on the shelf');
     expect(within(sheet).getByRole('button', { name: 'Create poll' })).toBeEnabled();
   });
 
-  it('cannot start with no game ticked', () => {
+  it('cannot start with no game ticked', async () => {
     renderPill({ collection: SHELF.slice(0, 3) });
     fireEvent.click(screen.getByRole('button', { name: 'Poll' }));
-    const sheet = screen.getByRole('dialog', { name: 'Start a poll' });
+    const sheet = await screen.findByRole('dialog', { name: 'Start a poll' });
     const boxes = within(sheet).getAllByRole('checkbox');
     expect(boxes).toHaveLength(3);
     const create = within(sheet).getByRole('button', { name: 'Create poll' });
@@ -113,10 +114,10 @@ describe('Start a poll', () => {
     expect(create).toBeEnabled();
   });
 
-  it('closes on Cancel', () => {
+  it('closes on Cancel', async () => {
     renderPill();
     fireEvent.click(screen.getByRole('button', { name: 'Poll' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
@@ -128,7 +129,7 @@ describe('Start a poll, with more games than a poll holds', () => {
     const spy = stubGraphql({ CreatePoll: () => ({ createPoll: { id: '0123456789abcdef' } }) });
     render(
       <MemoryRouter>
-        <StartPollSheet games={many} onClose={vi.fn()} />
+        <StartPollSheet games={many} state={initialFilterState} onClose={vi.fn()} />
       </MemoryRouter>,
     );
     const sheet = screen.getByRole('dialog', { name: 'Start a poll' });
@@ -148,14 +149,14 @@ describe('Start a poll, with more games than a poll holds', () => {
 });
 
 describe('Start a poll while it is being made', () => {
-  const open = () => {
+  const open = async () => {
     renderPill();
     fireEvent.click(screen.getByRole('button', { name: 'Poll' }));
-    return screen.getByRole('dialog', { name: 'Start a poll' });
+    return screen.findByRole('dialog', { name: 'Start a poll' });
   };
 
-  it('ticks every game to begin with, and unticks one on its box', () => {
-    const sheet = open();
+  it('ticks every game to begin with, and unticks one on its box', async () => {
+    const sheet = await open();
     const boxes = within(sheet).getAllByRole('checkbox');
     expect(boxes.map((b) => (b as HTMLInputElement).checked)).toEqual(boxes.map(() => true));
     fireEvent.click(boxes[1]);
@@ -170,7 +171,7 @@ describe('Start a poll while it is being made', () => {
     const spy = stubGraphql({
       CreatePoll: () => new Promise((resolve) => (answer = resolve)),
     });
-    const sheet = open();
+    const sheet = await open();
     const create = within(sheet).getByRole('button', { name: 'Create poll' });
     fireEvent.click(create);
     fireEvent.click(create);
@@ -191,7 +192,7 @@ describe('Start a poll while it is being made', () => {
         return new Promise<void>((resolve) => (finish = resolve)).then(() => gqlError('Still not'));
       },
     });
-    const sheet = open();
+    const sheet = await open();
     const create = within(sheet).getByRole('button', { name: 'Create poll' });
     fireEvent.click(create);
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('Not now');
@@ -199,6 +200,8 @@ describe('Start a poll while it is being made', () => {
     fireEvent.click(create);
     expect(within(sheet).queryByRole('alert')).toBeNull();
     expect(create).toBeDisabled();
+    // The picture is drawn first, so the request goes a moment after the tap.
+    await waitFor(() => expect(calls).toBe(2));
     finish();
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('Still not');
     expect(create).toBeEnabled();

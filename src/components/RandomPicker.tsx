@@ -10,6 +10,7 @@ import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useLastPlays } from '../hooks/useLastPlays';
 import { useSavedState } from '../hooks/useSavedState';
 import { REDUCED_MOTION, useMediaQuery } from '../hooks/useMediaQuery';
+import { usePollVote } from '../context/pollContext';
 import { useScrollLock } from '../hooks/useScrollLock';
 import { dealtLine, spinLine, spinningLine, WAYS, whyLine, type Way } from '../utils/drawLines';
 import { filterGames } from '../utils/filterGames';
@@ -106,6 +107,7 @@ export default function RandomPicker({
   const { collection, collectionStatus } = useGames();
   const still = useMediaQuery(REDUCED_MOTION);
   const { admin } = useAuth();
+  const onPoll = usePollVote() !== null;
   const [asking, setAsking] = useState(false);
   // A way tapped while the play log is still on its way.
   const [chosen, setChosen] = useState<Way | null>(null);
@@ -136,7 +138,8 @@ export default function RandomPicker({
   };
 
   const deal = (way: Way, filters: FilterState) => {
-    const pool = filterGames(collection, filters);
+    // A poll draws from its own games, a friend's additions among them, and no others.
+    const pool = onPoll ? filteredGames : filterGames(collection, filters);
     const offered = offeredIn(pool, offeredRef.current, lastRef.current);
     offeredRef.current = offered;
     // Gone since the button was pressed: the filters or the collection changed.

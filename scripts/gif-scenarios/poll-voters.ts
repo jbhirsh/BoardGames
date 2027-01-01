@@ -35,7 +35,7 @@ export default {
     });
   },
   ready: async (page) => {
-    await page.getByRole('heading', { level: 1, name: 'Game night' }).waitFor();
+    await page.getByRole('heading', { level: 2, name: 'Game night' }).waitFor();
   },
   play: async (page, gif) => {
     await gif.hold(1200);

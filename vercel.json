@@ -67,6 +67,21 @@
       "destination": "/api/graphql"
     },
     {
+      "source": "/api/poll-image/:file",
+      "destination": "/api/graphql"
+    },
+    {
+      "source": "/poll/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|Twitterbot|WhatsApp|Slackbot|Discordbot|TelegramBot|LinkedInBot).*"
+        }
+      ],
+      "destination": "/api/graphql"
+    },
+    {
       "source": "/poll/:id",
       "destination": "/poll.html"
     },

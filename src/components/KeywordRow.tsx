@@ -3,6 +3,7 @@ import type { KeywordId } from '../data/types';
 import { KW } from '../data/keywords';
 import { useFilterDispatch, useItemFilter } from '../context/useFilter';
 import KeywordPill from './KeywordPill';
+import { useLockedFilters } from '../context/pollContext';
 import { gridLayout } from '../utils/keywordGrid';
 import { pillShapeClass } from './sharedClasses';
 import { must, present } from '../../shared/must.ts';
@@ -35,6 +36,7 @@ export default function KeywordRow({
 }) {
   const filter = useItemFilter();
   const dispatch = useFilterDispatch();
+  const locked = useLockedFilters().keywords;
   // The keywords the filter has lit first, then the shortest label first. Keyed by content, as a card passes a fresh array each render.
   const key = [...keywords]
     .sort((a, b) => Number(filter.lit.has(b)) - Number(filter.lit.has(a)) || KW[a].length - KW[b].length)
@@ -178,6 +180,7 @@ export default function KeywordRow({
             keyword={kw}
             active={filter.lit.has(kw)}
             tiny={tiny}
+            still={locked.has(kw)}
             onClick={() => dispatch({ type: 'TOGGLE_KEYWORD', payload: kw })}
           />
         </span>
@@ -215,6 +218,7 @@ export default function KeywordRow({
                 <KeywordPill
                   keyword={k}
                   tiny={tiny}
+                  still={locked.has(k)}
                   active={filter.lit.has(k)}
                   onClick={() => dispatch({ type: 'TOGGLE_KEYWORD', payload: k })}
                 />

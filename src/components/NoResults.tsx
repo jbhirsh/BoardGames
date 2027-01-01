@@ -6,6 +6,7 @@ import { filterGames, filterWishlist } from '../utils/filterGames';
 import { activeFilters, listFilters, relaxations } from '../utils/relaxFilters';
 import { focusSection } from '../client/focus';
 import { tapTargetBorderedClass, tapTargetClass } from './sharedClasses';
+import { usePollVote } from '../context/pollContext';
 
 interface Props {
   /** Which list came up empty; the other one is offered when it has matches. */
@@ -15,11 +16,37 @@ interface Props {
 const plural = (n: number) => `${n} ${n === 1 ? 'game' : 'games'}`;
 const fit = (n: number) => (n === 1 ? 'fits' : 'fit');
 
+const clearClass = `cursor-pointer rounded-[20px] bg-blue-fill px-5.5 py-2.25 text-[14px] text-on-fill [transition:background_0.2s] hover:bg-blue-fill-hover ${tapTargetClass}`;
+const boxClass = 'col-span-full rounded-panel border border-border bg-surface px-10 py-16 text-center';
+
 /**
  * Empty state naming the emptying filters, with one-tap drops for those
- * that restore results.
+ * that restore results. A poll has no other list to offer, only its own games.
  */
-export default function NoResults({ kind }: Props) {
+export default function NoResults(props: Props) {
+  return usePollVote() ? <NoPollResults /> : <NoListResults {...props} />;
+}
+
+function NoPollResults() {
+  const { dispatch } = useFilter();
+  return (
+    <div className={boxClass}>
+      <p className="mb-4 text-[14px] text-text2">No games in this poll match your filters.</p>
+      <button
+        type="button"
+        className={clearClass}
+        onClick={() => {
+          dispatch({ type: 'CLEAR_ALL' });
+          focusSection();
+        }}
+      >
+        Clear filters
+      </button>
+    </div>
+  );
+}
+
+function NoListResults({ kind }: Props) {
   const { state, dispatch: send, filteredGames } = useFilter();
   // Every action here empties or swaps the list, so this block unmounts and
   // the focused button with it. Hand focus to the heading of the section
@@ -44,7 +71,7 @@ export default function NoResults({ kind }: Props) {
   const arriving = kind === 'games' ? filterGames(comingSoon, state).length : 0;
 
   return (
-    <div className="col-span-full rounded-panel border border-border bg-surface px-10 py-16 text-center">
+    <div className={boxClass}>
       {filters.length > 0 && (
         <p className="mb-1 text-[14px] text-text2">Filtering for {listFilters(filters, state.keywordMode)}.</p>
       )}
@@ -71,11 +98,7 @@ export default function NoResults({ kind }: Props) {
             ))}
           </ul>
         )}
-        <button
-          type="button"
-          className={`cursor-pointer rounded-[20px] bg-blue-fill px-5.5 py-2.25 text-[14px] text-on-fill [transition:background_0.2s] hover:bg-blue-fill-hover ${tapTargetClass}`}
-          onClick={() => dispatch({ type: 'CLEAR_ALL' })}
-        >
+        <button type="button" className={clearClass} onClick={() => dispatch({ type: 'CLEAR_ALL' })}>
           Clear filters
         </button>
       </div>

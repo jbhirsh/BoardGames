@@ -41,6 +41,29 @@ export function fittingSubgames(subs: SubGame[], state: TableFilter): SubGame[] 
   return tableFiltered(state) ? listed.filter((s) => fitsTable(s, state)) : listed;
 }
 
+const COUNT_WORDS = 'one two three four five six seven eight nine ten eleven twelve'.split(' ');
+
+const listed = (names: string[]): string => {
+  if (names.length > 3) return `${names.slice(0, 3).join(', ')} and more`;
+  const last = must(names.at(-1));
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${last}` : last;
+};
+
+/**
+ * A deck's line while players or time drop some of its games: how many fit, and which. Null for other games, and when
+ * all or none fit, which leaves the written line.
+ */
+export function deckLine(subs: SubGame[], state: TableFilter): string | null {
+  if (!isDeck(subs)) return null;
+  const fit = fittingSubgames(subs, state);
+  if (fit.length === 0 || fit.length === listedSubgames(subs).length) return null;
+  const count = `${COUNT_WORDS[fit.length - 1] ?? fit.length} ${subgameNoun(subs, fit.length)}`;
+  const seats = state.players ? ` for ${state.players} ${state.players === 1 ? 'player' : 'players'}` : '';
+  const budget = state.duration === 'all' ? '' : ` in ${state.duration} minutes or less`;
+  const time = state.exactMins ? ` in ${state.exactMins} minutes` : budget;
+  return `One standard deck, ${count}${seats}${time}: ${listed(fit.map((s) => s.name))}.`;
+}
+
 /** Whether a version name starts with its game's at a word edge, so "Catan Junior" isn't "Cat". */
 export function namesGame(version: string, game: string): boolean {
   return version.startsWith(game) && !/[\p{L}\p{N}]/u.test(version.charAt(game.length));

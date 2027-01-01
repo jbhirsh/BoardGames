@@ -28,11 +28,11 @@ describe('PollPill', () => {
     expect(screen.queryByRole('button', { name: 'Poll' })).not.toBeInTheDocument();
   });
 
-  it('opens Start a poll only when pressed, and closes it again', () => {
+  it('opens Start a poll only when pressed, and closes it again', async () => {
     renderPill();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Poll' }));
-    expect(screen.getByRole('dialog', { name: 'Start a poll' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Start a poll' })).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

@@ -21,7 +21,7 @@ export default function GridView() {
     const grid = (
       <div className={`games-grid ${cardGridClass}`} key="all">
         {items.map((g) => (
-          <Glides key={g.name} id={g.slug}>
+          <Glides key={g.slug} id={g.slug}>
             <GameCard game={g} />
           </Glides>
         ))}

@@ -30,7 +30,7 @@ export default function ListView() {
             labels={GROUPS}
             columns={COLLECTION_COLUMNS}
             row={(g) => (
-              <Glides key={g.name} id={g.slug}>
+              <Glides key={g.slug} id={g.slug}>
                 <GameRow game={g} isOpen={openRow === g.name} onToggle={toggleRow} />
               </Glides>
             )}

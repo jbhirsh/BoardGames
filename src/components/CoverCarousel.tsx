@@ -9,6 +9,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
+import type { Game } from '../data/types';
 import { useFilter } from '../context/useFilter';
 import { useWishlistItems } from '../context/useWishlistItems';
 import { useGames } from '../context/useGames';
@@ -29,6 +30,8 @@ const WARM_MS = 1500;
 // How far a press must move sideways before it drags the row rather than
 // clicking the cover under it.
 const DRAG_PX = 5;
+// A poll can hold a few games. Its row repeats them until a lap outspans a desktop screen.
+const POLL_LAP = 24;
 
 /** A press, down to up: start, then drag once far enough. */
 interface Press {
@@ -79,7 +82,7 @@ function reelClass({
  * - One Tab stop. Holds on hover, press, focus, off screen, or paused (WCAG 2.2.2).
  * - Turns to an open game (useRowTurn).
  */
-export default function CoverCarousel({ want }: { want: boolean }) {
+export default function CoverCarousel({ want, games }: { want: boolean; games?: readonly Game[] }) {
   const { dispatch, filteredGames } = useFilter();
   const { items } = useWishlistItems();
   // Empty until the games query brings the collection: the row waits, empty.
@@ -127,10 +130,16 @@ export default function CoverCarousel({ want }: { want: boolean }) {
     return () => view.removeEventListener('wheel', wheel);
   }, [still]);
 
-  const covers = useMemo(() => (want ? wantCovers(items) : ownCovers(collection)), [want, items, collection]);
+  const covers = useMemo(
+    () => (want ? wantCovers(items) : ownCovers(games ?? collection)),
+    [want, items, games, collection],
+  );
   // Reduced motion: a still row of the first few, with nothing to pause.
   const shown = still ? covers.slice(0, STILL_COUNT) : covers;
   const stop = Math.min(active, shown.length - 1);
+  // A moving lap: the covers once, or a poll's few over again. Repeats are skipped like the hidden copy.
+  const times = games && !still && shown.length > 0 ? Math.ceil(POLL_LAP / shown.length) : 1;
+  const lapCovers = times === 1 ? shown : Array.from({ length: times }, () => shown).flat();
 
   // Off screen or in a hidden tab there is no one to see it move.
   useEffect(() => {
@@ -278,43 +287,49 @@ export default function CoverCarousel({ want }: { want: boolean }) {
       aria-hidden={copy || undefined}
       data-warm={(!copy && warm) || undefined}
     >
-      {shown.map((c, i) => (
-        <li
-          key={c.id}
-          data-anchor={c.anchor}
-          className={`group/cover relative w-(--cover) origin-bottom after:pointer-events-none after:absolute after:inset-0 after:rounded-(--cover-r) after:bg-black after:opacity-(--dark,0) after:content-[''] ${still ? 'min-w-0 flex-[0_1_var(--cover)] max-sm:nth-[n+7]:hidden' : 'flex-none'}`}
-        >
-          <button
-            type="button"
-            className={`hero-reel-cover block w-full rounded-(--cover-r) [transition:transform_0.15s] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-blue data-twin-focused:outline-2 data-twin-focused:outline-offset-3 data-twin-focused:outline-blue can-hover:group-hover/cover:transform-[translateY(-3px)] ${dragging ? 'cursor-grabbing' : 'cursor-pointer'}`}
-            aria-label={`Show ${c.name} in the list`}
-            title={c.name}
-            tabIndex={copy || i !== stop ? -1 : 0}
-            onClick={() => show(c)}
-            // A click on the hidden copy mustn't leave focus inside it.
-            onMouseDown={copy ? (e) => e.preventDefault() : undefined}
-            onFocus={copy ? undefined : reveal}
-            onBlur={copy ? undefined : () => setTwin(null)}
-            data-twin-focused={copy && c.id === twin ? '' : undefined}
-            onKeyDown={copy ? undefined : (e) => move(e, i)}
+      {lapCovers.map((c, i) => {
+        const hidden = copy || i >= shown.length;
+        return (
+          <li
+            key={`${c.id}-${Math.floor(i / shown.length)}`}
+            aria-hidden={(!copy && i >= shown.length) || undefined}
+            data-anchor={c.anchor}
+            className={`group/cover relative w-(--cover) origin-bottom after:pointer-events-none after:absolute after:inset-0 after:rounded-(--cover-r) after:bg-black after:opacity-(--dark,0) after:content-[''] ${still ? 'min-w-0 flex-[0_1_var(--cover)] max-sm:nth-[n+7]:hidden' : 'flex-none'}`}
           >
-            <img
-              className="block aspect-[1] h-auto w-full rounded-(--cover-r) bg-art-matte object-contain shadow-(--shadow-cover-sm) filter-(--art-dim) sm:shadow-(--shadow-cover)"
-              src={c.img}
-              alt=""
-              width={120}
-              height={120}
-              decoding="async"
-              draggable={false}
-              loading={warm || (!copy && i < EAGER) ? undefined : 'lazy'}
-            />
-          </button>
-        </li>
-      ))}
+            <button
+              type="button"
+              className={`hero-reel-cover block w-full rounded-(--cover-r) [transition:transform_0.15s] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-blue data-twin-focused:outline-2 data-twin-focused:outline-offset-3 data-twin-focused:outline-blue can-hover:group-hover/cover:transform-[translateY(-3px)] ${dragging ? 'cursor-grabbing' : 'cursor-pointer'}`}
+              aria-label={`Show ${c.name} in the list`}
+              title={c.name}
+              tabIndex={hidden || i !== stop ? -1 : 0}
+              onClick={() => show(c)}
+              // A click on the hidden copy mustn't leave focus inside it.
+              onMouseDown={hidden ? (e) => e.preventDefault() : undefined}
+              onFocus={hidden ? undefined : reveal}
+              onBlur={hidden ? undefined : () => setTwin(null)}
+              data-twin-focused={copy && c.id === twin ? '' : undefined}
+              onKeyDown={hidden ? undefined : (e) => move(e, i)}
+            >
+              <img
+                className="block aspect-[1] h-auto w-full rounded-(--cover-r) bg-art-matte object-contain shadow-(--shadow-cover-sm) filter-(--art-dim) sm:shadow-(--shadow-cover)"
+                src={c.img}
+                alt=""
+                width={120}
+                height={120}
+                decoding="async"
+                draggable={false}
+                loading={warm || (!copy && i < EAGER) ? undefined : 'lazy'}
+              />
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 
-  const lap = { '--reel-lap': `${covers.length * SECONDS_PER_COVER}s` } as CSSProperties;
+  const lap = {
+    '--reel-lap': `${(still ? covers.length : covers.length * times) * SECONDS_PER_COVER}s`,
+  } as CSSProperties;
   const classes = reelClass({ still, paused, idle, held, dragging });
 
   return (

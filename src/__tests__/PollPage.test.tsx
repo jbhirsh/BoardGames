@@ -34,6 +34,7 @@ const poll = (over: Partial<PollData> = {}): PollData => ({
     { name: 'Dana', picks: [second.slug] },
   ],
   mine: null,
+  filters: null,
   ...over,
 });
 
@@ -52,8 +53,8 @@ function renderPage(over: Partial<React.ComponentProps<typeof CollectionFixture>
 }
 
 const card = (name: string) => buttonIn(document, `More about ${name}`).closest('li')!;
-const gameNames = () => [...document.querySelectorAll('h2')].map((h) => h.textContent);
-const addGame = () => screen.findByRole('button', { name: 'Add a game' });
+const gameNames = () => [...document.querySelectorAll('h3')].map((h) => h.textContent);
+const addGame = () => screen.findByRole('button', { name: 'Suggest a game' });
 const tickOf = (name: string) => buttonIn(document, (label) => label.startsWith(`Vote for ${name}`));
 
 beforeEach(() => {
@@ -68,34 +69,176 @@ afterEach(() => {
 
 const answers = (over: Handlers = {}) => stubGraphql({ Poll: () => ({ poll: poll() }), ...over });
 
+describe('the poll page as the collection under locked filters', () => {
+  const SIX = { players: 6, maxMins: 0, exactMins: 0, keywords: ['party'], search: '' };
+  const deck = SHELF.find((g) => g.slug === 'card-deck')!;
+  const added = {
+    key: 'bgg:13',
+    name: 'Catan Junior',
+    players: '3–4',
+    dur: '1 hr',
+    img: null,
+    addedBy: 'Sam',
+    awards: [],
+  };
+  const open = async (over: Partial<PollData> = {}) => {
+    answers({ Poll: () => ({ poll: poll({ filters: SIX, games: [deck.slug, first.slug], ...over }) }) });
+    renderPage();
+    await screen.findByRole('heading', { level: 2, name: 'Friday night' });
+  };
+
+  it('shows the filters it was made with, with nothing to press', async () => {
+    await open();
+    const chips = screen.getByRole('list', { name: 'Filters this poll was made with' });
+    expect(chips).toHaveTextContent('6 playersParty');
+    expect(within(chips).queryByRole('button')).toBeNull();
+  });
+
+  it('has no wishlist, and a keyword it was made with is only a label', async () => {
+    await open();
+    expect(screen.queryByRole('button', { name: /Wishlist|Want/ })).toBeNull();
+    expect(screen.queryByText('Our Collection')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Party' })).toBeNull();
+    expect(screen.getAllByText('Party').length).toBeGreaterThan(0);
+  });
+
+  it('offers only the card games that seat the table, and says how many', async () => {
+    stubMatchMedia(false);
+    await open();
+    expect(screen.getByText(/One standard deck, seven games for 6 players/, { exact: false })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: `More about ${deck.name}` }));
+    const popup = await screen.findByRole('dialog');
+    // Its pages are the games that fit: the write-up's prose may still name the others.
+    expect(within(popup).getAllByRole('button', { name: /Crazy Eights/ }).length).toBeGreaterThan(0);
+    expect(within(popup).queryAllByRole('button', { name: /Euchre|Spades|Hearts/ })).toHaveLength(0);
+  });
+
+  it('leads nowhere from a pop-up: no History and no Play', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: `More about ${first.name}` }));
+    const popup = await screen.findByRole('dialog');
+    expect(within(popup).queryByRole('link', { name: /History|^Play / })).toBeNull();
+  });
+
+  it('turns between rows and cards on a phone, keeping the ticks', async () => {
+    await open();
+    expect(document.querySelector('.games-grid')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show as cards' }));
+    expect(document.querySelector('.games-grid')).not.toBeNull();
+    expect(tickOf(first.name)).toBeInTheDocument();
+  });
+
+  it('turns to a table from the tablet up, whose ticks vote and whose headings sort', async () => {
+    stubMatchMedia(false);
+    await open({ games: [second.slug, first.slug], filters: null });
+    fireEvent.click(screen.getByRole('button', { name: 'List view' }));
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(tickOf(first.name)).toBeInTheDocument();
+    const names = () => [...document.querySelectorAll('tbody .col-name-wrap button')].map((b) => b.textContent);
+    const before = names();
+    fireEvent.click(screen.getByRole('columnheader', { name: /^Name/ }));
+    expect(names()).toEqual([...before].sort((a, b) => a.localeCompare(b)));
+  });
+
+  it("draws a friend's game among the rows, opening nothing", async () => {
+    await open({ addedGames: [added] });
+    expect(screen.getByText('Catan Junior')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'More about Catan Junior' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show as cards' }));
+    const card = screen.getByRole('heading', { level: 3, name: 'Catan Junior' }).closest('.game-card');
+    expect(within(card as HTMLElement).getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('has the home page’s banner, with only the poll’s own covers', async () => {
+    await open({ games: [first.slug, second.slug], filters: null });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Our Game Room');
+    const covers = within(screen.getByRole('list', { name: 'Collection covers' }));
+    const names = new Set(covers.getAllByRole('button').map((b) => b.getAttribute('aria-label')));
+    expect(names).toEqual(new Set([first, second].map((g) => `Show ${g.name} in the list`)));
+  });
+
+  it('searches within the poll’s games, and says when none is left', async () => {
+    await open({ games: [first.slug, second.slug], filters: null });
+    const search = screen.getByPlaceholderText('Search games...');
+    fireEvent.change(search, { target: { value: second.name } });
+    expect(gameNames()).toEqual([second.name]);
+    fireEvent.change(search, { target: { value: fourth.name } });
+    expect(screen.getByText('No games in this poll match your filters.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(gameNames()).toHaveLength(2);
+  });
+
+  it('shows a filter it was made with as set, with nothing to change it', async () => {
+    stubMatchMedia(false);
+    await open({ filters: { players: 6, maxMins: 60, exactMins: 0, keywords: ['party'], search: '' } });
+    const players = screen.getByRole('textbox', { name: 'Number of players' });
+    expect(players).toHaveValue('6');
+    expect(players).toHaveAttribute('readonly');
+    fireEvent.change(players, { target: { value: '2' } });
+    expect(players).toHaveValue('6');
+    expect(screen.getByRole('button', { name: /^Time/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /^Keywords/ }));
+    const party = screen.getByRole('button', { name: 'Party' });
+    expect(party).toBeDisabled();
+    expect(party).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: 'Share link' })).toBeNull();
+  });
+
+  it('keeps the poll’s filters in the phone’s sheet, with nothing there to clear', async () => {
+    await open({ filters: SIX });
+    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Filters' });
+    expect(within(sheet).getByRole('textbox', { name: 'Number of players' })).toHaveValue('6');
+    expect(within(sheet).queryByRole('button', { name: 'Clear all' })).toBeNull();
+  });
+
+  it('sorts by the votes to begin with, and by name when asked', async () => {
+    stubMatchMedia(false);
+    await open({ games: [first.slug, second.slug, third.slug], filters: null });
+    fireEvent.click(screen.getByRole('button', { name: /^Sort/ }));
+    expect(screen.getByRole('button', { name: /^Sort/ })).toHaveTextContent('Votes');
+    fireEvent.click(screen.getByText('A→Z'));
+    expect(gameNames()).toEqual([first.name, second.name, third.name].sort((a, b) => a.localeCompare(b)));
+  });
+
+  it("has Pick for us in a phone's bar, drawing from the poll's games only", async () => {
+    await open({ games: [first.slug], addedGames: [added], filters: null });
+    const bar = screen.getByRole('navigation', { name: 'Poll actions' });
+    expect(within(bar).getByRole('button', { name: 'Suggest a game' })).toBeInTheDocument();
+    fireEvent.click(within(bar).getByRole('button', { name: 'Pick for us' }));
+    expect(await screen.findByRole('dialog', { name: 'Pick for us' })).toHaveTextContent('2 games');
+  });
+});
+
 describe('the poll page', () => {
   it('shows its title, the games most voted first, and the leader', async () => {
     answers();
     renderPage();
-    expect(await screen.findByText('Friday night', { selector: 'h1' })).toBeInTheDocument();
+    expect(await screen.findByText('Friday night', { selector: 'h2' })).toBeInTheDocument();
     expect(gameNames()).toEqual([second.name, third.name, first.name]);
     expect(document.querySelector('[role="status"]')).toHaveTextContent(`${second.name} leads with 2 votes`);
     expect(screen.getByText('2 voted')).toBeInTheDocument();
     expect(screen.getByText(/^Closes Jan 8/)).toBeInTheDocument();
   });
 
-  it("opens the collection's pop-up on a tap, with the game's tools and rules", async () => {
+  it("opens the collection's pop-up on a tap", async () => {
     answers();
     renderPage({ collection: WEIGHED_GAMES });
-    await screen.findByText('Friday night', { selector: 'h1' });
+    await screen.findByText('Friday night', { selector: 'h2' });
     const more = buttonIn(card(first.name), `More about ${first.name}`);
     expect(more).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(more);
     expect(more).toHaveAttribute('aria-expanded', 'true');
     const popup = await screen.findByRole('dialog');
-    expect(within(popup).getByRole('link', { name: `Play ${first.name}` })).toBeInTheDocument();
+    expect(popup).toHaveTextContent(first.name);
   });
 
   it("shows each game's difficulty in its meta line", async () => {
     answers();
     renderPage({ collection: WEIGHED_GAMES });
-    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    await screen.findByRole('heading', { level: 2, name: 'Friday night' });
     const label = difficultyOf(WEIGHED_GAMES.find((g) => g.slug === first.slug)!)!.split(' · ')[0];
     expect(within(card(first.name)).getByText(`Difficulty: ${label}`)).toBeInTheDocument();
   });
@@ -103,7 +246,7 @@ describe('the poll page', () => {
   it('names each vote button for its count, and draws the count only once there is one', async () => {
     answers();
     renderPage();
-    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    await screen.findByRole('heading', { level: 2, name: 'Friday night' });
     expect(tickOf(second.name)).toHaveAttribute('aria-label', `Vote for ${second.name} (2 votes)`);
     expect(tickOf(second.name)).toHaveAttribute('data-count', '2');
     expect(tickOf(third.name)).toHaveAttribute('aria-label', `Vote for ${third.name} (1 vote)`);
@@ -114,7 +257,7 @@ describe('the poll page', () => {
   it('names who voted in a bubble over the tick, on a press and hold, and only where there are voters', async () => {
     answers();
     renderPage();
-    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    await screen.findByRole('heading', { level: 2, name: 'Friday night' });
     expect(screen.queryByRole('tooltip')).toBeNull();
     fireEvent.contextMenu(tickOf(second.name));
     expect(screen.getByRole('tooltip')).toHaveTextContent('Sam, Dana');
@@ -126,7 +269,7 @@ describe('the poll page', () => {
     stubMatchMedia(false);
     answers();
     renderPage();
-    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    await screen.findByRole('heading', { level: 2, name: 'Friday night' });
     expect(gameNames()).toEqual([second.name, third.name, first.name]);
     expect(document.querySelector('.games-grid')).not.toBeNull();
     expect(tickOf(second.name)).toHaveAttribute('data-count', '2');
@@ -134,31 +277,32 @@ describe('the poll page', () => {
     expect(screen.getByRole('tooltip')).toHaveTextContent('Sam, Dana');
   });
 
-  it('holds Add a game back until the games are in', async () => {
+  it('holds Suggest a game back until the games are in', async () => {
     answers();
     const { unmount } = renderPage();
     // Before the poll has come, there is nothing to add to.
-    expect(screen.queryByRole('button', { name: 'Add a game' })).toBeNull();
-    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    expect(screen.queryByRole('button', { name: 'Suggest a game' })).toBeNull();
+    await screen.findByRole('heading', { level: 2, name: 'Friday night' });
     expect(await addGame()).toBeInTheDocument();
     unmount();
     const loading = renderPage(LOADING);
     await screen.findByLabelText('Loading the poll');
-    expect(screen.queryByRole('button', { name: 'Add a game' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Suggest a game' })).toBeNull();
     loading.unmount();
     renderPage({ ...LOADING, collectionStatus: 'failed' });
     await screen.findByText(/The games didn't load/);
-    expect(screen.queryByRole('button', { name: 'Add a game' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Suggest a game' })).toBeNull();
   });
 
-  it('puts Add Game on the title line, and the voted count, closing date and voter on a line of their own', async () => {
+  it('puts Suggest a game on the title line, and the voted count, closing date and voter on a line of their own', async () => {
+    stubMatchMedia(false);
     answers({ Poll: () => ({ poll: poll({ mine: { name: 'Jordan', picks: [first.slug] } }) }) });
     renderPage();
     const button = await addGame();
-    const title = screen.getByRole('heading', { level: 1 });
-    expect(title.parentElement).toContainElement(button);
+    const title = screen.getByRole('heading', { level: 2, name: 'Friday night' });
+    expect(title.closest('.sec-hd')).toContainElement(button);
     const status = screen.getByText(/\d voted/).parentElement!;
-    expect(title.parentElement).not.toContainElement(status);
+    expect(title.closest('.sec-hd')).not.toContainElement(status);
     expect(status).toHaveTextContent(/voted\s*·\s*Closes Jan 8\s*·\s*Voting as Jordan/);
   });
 
@@ -269,7 +413,7 @@ describe('the poll page', () => {
       }),
     });
     renderPage();
-    await screen.findByRole('heading', { level: 1 });
+    await screen.findByRole('heading', { level: 2, name: 'Friday night' });
     fireEvent.click(tickOf(first.name));
     fireEvent.change(await screen.findByLabelText(/first name/), { target: { value: 'Jordan' } });
     press(document, 'Vote');
@@ -344,7 +488,7 @@ describe('the poll page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Something went wrong/);
     up = true;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Friday night' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Friday night' })).toBeInTheDocument();
   });
 
   it('waits for the games, and says when they did not load', async () => {
@@ -359,7 +503,7 @@ describe('the poll page', () => {
   it('holds back its list, and its no-votes note, until the games are in', async () => {
     answers({ Poll: () => ({ poll: poll({ ballots: [] }) }) });
     renderPage(LOADING);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Friday night' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Friday night' })).toBeInTheDocument();
     expect(screen.getByLabelText('Loading the poll')).toBeInTheDocument();
     expect(screen.queryByText(/No votes yet/)).not.toBeInTheDocument();
   });
@@ -385,7 +529,7 @@ describe('the poll page', () => {
       }),
     });
     renderPage();
-    await screen.findByRole('heading', { level: 1 });
+    await screen.findByRole('heading', { level: 2, name: 'Friday night' });
     expect(gameNames()).toEqual(['Wingspan', first.name]);
     expect(screen.getByText('Added by Dana')).toBeInTheDocument();
   });
@@ -413,10 +557,10 @@ describe('the poll page', () => {
       }),
     });
     renderPage();
-    await screen.findByRole('heading', { level: 1 });
+    await screen.findByRole('heading', { level: 2, name: 'Friday night' });
     const card = screen.getByText('Added by Dana').closest('.game-card');
     expect(card).toHaveClass('row-span-4', 'mt-4');
-    expect(card).toContainElement(screen.getByRole('heading', { level: 2, name: 'Wingspan' }));
+    expect(card).toContainElement(screen.getByRole('heading', { level: 3, name: 'Wingspan' }));
     // Only the vote tick: no pills, pager, pencil or "More"; tapping opens nothing.
     const buttons = within(card as HTMLElement).getAllByRole('button');
     expect(buttons).toHaveLength(1);
@@ -436,7 +580,7 @@ describe('the poll page', () => {
   it('asks not to be indexed or to send a referrer', async () => {
     answers();
     renderPage();
-    await screen.findByRole('heading', { level: 1 });
+    await screen.findByRole('heading', { level: 2, name: 'Friday night' });
     expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
     expect(document.head.querySelector('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer');
     expect(document.title).toBe('Friday night · The Game Room');
@@ -475,7 +619,7 @@ describe('adding a game', () => {
     });
     renderPage();
     fireEvent.click(await addGame());
-    const sheet = await screen.findByRole('dialog', { name: 'Add a game' });
+    const sheet = await screen.findByRole('dialog', { name: 'Suggest a game' });
     fireEvent.change(within(sheet).getByLabelText('Your first name'), { target: { value: 'Dana' } });
     fireEvent.change(within(sheet).getByLabelText('Search'), { target: { value: 'wingspan' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Search' }));
@@ -501,7 +645,7 @@ describe('adding a game', () => {
     });
     renderPage();
     fireEvent.click(await addGame());
-    const sheet = await screen.findByRole('dialog', { name: 'Add a game' });
+    const sheet = await screen.findByRole('dialog', { name: 'Suggest a game' });
     fireEvent.change(within(sheet).getByLabelText('Search'), { target: { value: 'wing' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Search' }));
     const rows = await within(sheet).findAllByRole('listitem');
@@ -570,9 +714,9 @@ describe('the poll page: ordering, names and notices', () => {
     answers();
     const view = render(treeOf(LOADING));
     await screen.findByText('2 voted');
-    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
     view.rerender(treeOf());
-    await screen.findByRole('heading', { level: 2, name: second.name });
+    await screen.findByRole('heading', { level: 3, name: second.name });
     expect(gameNames()).toEqual([second.name, third.name, first.name]);
   });
 
@@ -590,7 +734,7 @@ describe('the poll page: ordering, names and notices', () => {
       }),
     });
     renderPage();
-    await screen.findByRole('heading', { level: 2, name: fourth.name });
+    await screen.findByRole('heading', { level: 3, name: fourth.name });
     expect(gameNames()).toEqual([fourth.name, third.name, second.name, first.name]);
   });
 
@@ -608,7 +752,7 @@ describe('the poll page: ordering, names and notices', () => {
       }),
     });
     renderPage();
-    await screen.findByRole('heading', { level: 2, name: third.name });
+    await screen.findByRole('heading', { level: 3, name: third.name });
     expect(gameNames()).toEqual([third.name, first.name, second.name]);
   });
 
@@ -683,7 +827,7 @@ describe('the poll page: ordering, names and notices', () => {
       expect(notice).toHaveClass('notice-warning');
       up = true;
       fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
-      expect(await screen.findByRole('heading', { level: 1, name: 'Friday night' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 2, name: 'Friday night' })).toBeInTheDocument();
     } finally {
       Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
     }
@@ -762,7 +906,7 @@ describe('the poll page: ordering, names and notices', () => {
     });
     renderPage();
     fireEvent.click(await addGame());
-    const sheet = await screen.findByRole('dialog', { name: 'Add a game' });
+    const sheet = await screen.findByRole('dialog', { name: 'Suggest a game' });
     fireEvent.change(within(sheet).getByLabelText('Search'), { target: { value: 'wingspan' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Search' }));
     fireEvent.click(await within(sheet).findByRole('button', { name: 'Add Wingspan' }));
@@ -792,7 +936,7 @@ describe('the poll page, for the owner and a mouse', () => {
   it("opens the edit sheet from a row's pencil", async () => {
     answers();
     asOwner();
-    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    await screen.findByRole('heading', { level: 2, name: 'Friday night' });
     fireEvent.click(screen.getByRole('button', { name: `Edit ${first.name}` }));
     await loaded(import('../components/EditGameSheet'));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -801,7 +945,7 @@ describe('the poll page, for the owner and a mouse', () => {
   it("closes a row's pop-up again", async () => {
     answers();
     asOwner();
-    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    await screen.findByRole('heading', { level: 2, name: 'Friday night' });
     fireEvent.click(screen.getByRole('button', { name: `More about ${first.name}` }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -812,7 +956,7 @@ describe('the poll page, for the owner and a mouse', () => {
     stubMatchMedia(false);
     answers();
     asOwner();
-    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    await screen.findByRole('heading', { level: 2, name: 'Friday night' });
     fireEvent.click(screen.getByRole('button', { name: `Edit ${first.name}` }));
     await loaded(import('../components/EditGameSheet'));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -822,7 +966,7 @@ describe('the poll page, for the owner and a mouse', () => {
     stubMatchMedia(false);
     answers();
     asOwner();
-    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    await screen.findByRole('heading', { level: 2, name: 'Friday night' });
     fireEvent.click(screen.getByRole('button', { name: `More about ${first.name}` }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
@@ -830,7 +974,7 @@ describe('the poll page, for the owner and a mouse', () => {
   it('shows who voted while a mouse is over the tick, and hides it when it leaves', async () => {
     answers();
     renderPage();
-    await screen.findByRole('heading', { level: 1, name: 'Friday night' });
+    await screen.findByRole('heading', { level: 2, name: 'Friday night' });
     const tick = tickOf(second.name);
     fireEvent.pointerEnter(tick, { pointerType: 'touch' });
     expect(screen.queryByRole('tooltip')).toBeNull();
@@ -859,7 +1003,7 @@ describe('the poll page, trying again', () => {
     expect(screen.getByRole('status', { name: 'Loading the poll' })).toBeInTheDocument();
     await vi.waitFor(() => expect(release).toBeDefined());
     release();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Friday night' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Friday night' })).toBeInTheDocument();
   });
 
   it('drops the unsaved notice and shows the tick as soon as it is tried again', async () => {

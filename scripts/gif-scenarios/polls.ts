@@ -44,7 +44,7 @@ export default {
     await start.waitFor();
     await gif.hold(1500);
     await gif.click(page, start.getByRole('button', { name: 'Create poll' }));
-    await page.getByRole('heading', { level: 1, name: 'Game night' }).waitFor();
+    await page.getByRole('heading', { level: 2, name: 'Game night' }).waitFor();
     await gif.hold(1800);
     // A friend's first tick asks a first name; the second needs no question.
     const first = page.getByRole('button', { name: /^Vote for / }).first();

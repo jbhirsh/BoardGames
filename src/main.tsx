@@ -21,6 +21,7 @@ import {
 import CampaignRedirect from './components/CampaignRedirect';
 import NotFoundPage, { RouteError } from './components/NotFoundPage';
 import PageFrame from './components/PageFrame';
+import PollFrame from './components/PollFrame';
 import RouteFallback, { RulesFallback } from './components/RouteFallback';
 import { AuthProvider } from './context/AuthContext';
 import { WishlistProvider } from './context/WishlistContext';
@@ -99,9 +100,9 @@ const router = createBrowserRouter(
       approve: decision('approve'),
       deny: decision('deny'),
       poll: (
-        <PageFrame fallback={<RouteFallback title="Game night" art={false} />}>
+        <PollFrame>
           <PollPage />
-        </PageFrame>
+        </PollFrame>
       ),
       wish: (
         <AuthProvider>
