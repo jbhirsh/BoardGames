@@ -13,7 +13,7 @@ vi.mock('../components/Segmented', () => ({
 }));
 
 const card = <p>Card</p>;
-const all = { howto: card, setup: card, end: card, campaign: card, ask: card };
+const all = { howto: card, setup: card, end: card, timer: card, ask: card };
 
 const barFor = (count: number, column: boolean) => {
   seen.mockClear();

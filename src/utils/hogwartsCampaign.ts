@@ -87,26 +87,6 @@ export const isWon = (attempts: readonly Attempt[], chapter: Chapter): boolean =
 /** The first of the seven games not won yet, or undefined once all are. */
 export const nextGame = (attempts: readonly Attempt[]): Chapter | undefined => GAMES.find((g) => !isWon(attempts, g));
 
-/** "1 try", "3 tries". */
-export const triesCount = (n: number): string => `${n} ${n === 1 ? 'try' : 'tries'}`;
-
-/** Where a game on the map stands, in a line. */
-export function gameStanding(attempts: readonly Attempt[], chapter: Chapter): string {
-  const tries = triesAt(attempts, chapter);
-  const at = tries.findIndex((a) => a.won) + 1;
-  if (at > 0) return at === 1 ? 'Won on the first try' : `Won on try ${at}`;
-  if (tries.length) return `${triesCount(tries.length)} so far`;
-  return nextGame(attempts)?.id === chapter.id ? 'Up next' : 'Not tried yet';
-}
-
-/** What the page says once an attempt is saved; `before` is the attempts without it. */
-export function savedNote(before: readonly Attempt[], chapter: Chapter, won: boolean): string {
-  if (!won) return `${chapter.name} lost. The path will wait for you.`;
-  const note = `${chapter.name} won.`;
-  const all = !isWon(before, chapter) && GAMES.every((g) => g.id === chapter.id || isWon(before, g));
-  return all ? `${note} Every candle is lit.` : note;
-}
-
 /** One of the table's changes to the rules, as the games data has it. */
 interface HouseRule {
   name: string;

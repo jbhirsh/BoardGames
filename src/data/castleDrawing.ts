@@ -1,4 +1,4 @@
-// The Campaign tab's castle, all original line art. By the owner's decision, none of it is a character, crest or emblem
+// The Hogwarts campaign's castle, all original line art. By the owner's decision, none of it is a character, crest or emblem
 // of the books. The drawing's box is 370 by 384, and it is night in both themes.
 
 /** An arched window's outline, `w` wide and `h` tall, its top at `top`. */

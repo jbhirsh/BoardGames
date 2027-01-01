@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { loadCampaignStart, startCampaign } from '../client/playsApi';
 import { CAMPAIGN_GAME } from '../data/hogwartsCampaign';
 
+/** Each use that is mounted, told when one of them starts the campaign over. */
+const listeners = new Set<(startedAt: number) => void>();
+
 /**
  * When the owner last started the Hogwarts Battle campaign over: undefined until answered, null if never. `startOver`
  * starts it again, and answers whether it did. Asks for nothing unless `admin`.
@@ -13,6 +16,13 @@ export function useCampaignStart(admin: boolean) {
   // A fresh object at each Try again, which the effect asks again for.
   const [asks, setAsks] = useState({});
   const retry = useCallback(() => setAsks({}), []);
+
+  useEffect(() => {
+    listeners.add(setStartedAt);
+    return () => {
+      listeners.delete(setStartedAt);
+    };
+  }, []);
 
   useEffect(() => {
     if (!admin) return;
@@ -30,7 +40,7 @@ export function useCampaignStart(admin: boolean) {
   const startOver = useCallback(async () => {
     setStartError(null);
     const result = await startCampaign(CAMPAIGN_GAME);
-    if (result.ok) setStartedAt(result.data);
+    if (result.ok) for (const told of listeners) told(result.data);
     else setStartError(result.error);
     return result.ok;
   }, []);

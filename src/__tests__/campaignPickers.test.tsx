@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadSheet } from '../client/campaignStore';
 import { FloorResult, GameResult } from '../components/CampaignResult';
-import DccPicker from '../components/DccPicker';
+import DccPicker, { DccInline } from '../components/DccPicker';
 import HogwartsPicker from '../components/HogwartsPicker';
 import { useCampaignPicker } from '../hooks/useCampaignPicker';
 import { useSetupCard } from '../hooks/useSetupCard';
@@ -35,6 +35,8 @@ vi.mock('../hooks/useScene', () => ({
 }));
 vi.mock('../hooks/useMediaQuery', () => ({ REDUCED_MOTION: 'still', useMediaQuery: () => scenes.still }));
 vi.mock('../hooks/useCampaignRecord', () => ({ useCampaignRecord: () => scenes.record }));
+// It reads the play log and the router; campaignLog.test.tsx has it.
+vi.mock('../components/PlayQueueNotice', () => ({ default: () => null }));
 vi.mock('../components/CampaignCastle', () => ({
   default: ({ onPick, stamped }: { onPick: (id: string) => void; stamped: string | null }) => (
     <svg data-stamped={stamped ?? ''} data-testid="castle">
@@ -106,7 +108,6 @@ function Winning({ onGame }: { onGame: (n: number) => void }) {
       win={win}
       onGame={onGame}
       onPlayers={vi.fn()}
-      onTries={vi.fn()}
       onWinShown={() => setWin(null)}
     />
   );
@@ -115,9 +116,17 @@ function Winning({ onGame }: { onGame: (n: number) => void }) {
 function Dungeon({ onPlayers }: { onPlayers: (n: number) => void }) {
   const picker = useCampaignPicker(DCC);
   const [win, setWin] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
   return (
     <>
-      <DccPicker picker={picker} win={win} onPlayers={onPlayers} onWinShown={() => setWin(null)} />
+      <DccPicker
+        picker={picker}
+        win={win}
+        open={open}
+        onOpen={setOpen}
+        onPlayers={onPlayers}
+        onWinShown={() => setWin(null)}
+      />
       <FloorResult picker={picker} onWin={setWin} />
     </>
   );
@@ -167,7 +176,7 @@ describe('the dungeon picker', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Floor 1 cleared.');
     expect(screen.queryByRole('dialog')).toBeNull();
 
-    click(/Floor 2 Next/);
+    click(/^Floor 2 with/);
     expect(screen.getByText('1/3 won')).toBeInTheDocument();
     click('Floor 1');
     expect(screen.getByText('You cleared this one.')).toBeInTheDocument();
@@ -193,7 +202,7 @@ describe('the dungeon picker', () => {
     const { shaft, hosts, scene } = dungeonFake();
     scenes.dcc = scene;
     render(<Dungeon onPlayers={vi.fn()} />);
-    click(/Floor 1 Next/);
+    click(/^Floor 1 with/);
     expect(shaft.open).toHaveBeenCalledOnce();
     expect(drawn(shaft)).toEqual({ floor: 1, mode: 'campaign', cleared: 0, who: { carl: true, donut: true } });
     expect(pressed('Floor 1, next')).toBe('true');
@@ -214,7 +223,7 @@ describe('the dungeon picker, piece by piece', () => {
   it('asks nothing about a floor looked ahead to, but keeps what was just recorded', () => {
     scenes.still = true;
     render(<Dungeon onPlayers={vi.fn()} />);
-    click(/Floor 1 Next/);
+    click(/^Floor 1 with/);
     click('Floor 2');
     click(/^Close/);
     expect(screen.queryByRole('heading')).toBeNull();
@@ -222,25 +231,25 @@ describe('the dungeon picker, piece by piece', () => {
     click('Back to Floor 1');
     expect(screen.queryByText('Looking ahead.')).toBeNull();
     click('Cleared it');
-    click(/Floor 2 Next/);
+    click(/^Floor 2 with/);
     click('Floor 3');
     expect(screen.getByRole('status')).toHaveTextContent('Floor 1 cleared.');
   });
 
   it('names Arcade on the capsule, with nothing to go back to', () => {
     render(<Dungeon onPlayers={vi.fn()} />);
-    click(/Floor 1 Next/);
+    click(/^Floor 1 with/);
     click('Campaign');
     click(/^Arcade/);
     click('Floor 3');
     click(/^Close/);
-    expect(screen.getByRole('button', { name: 'Floor 3 Arcade' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Floor 3 Arcade with Carl and Donut' })).toBeInTheDocument();
     expect(screen.queryByText('Looking ahead.')).toBeNull();
   });
 
   it('puts the mode menu away by Escape or a tap elsewhere, and keeps the sheet', () => {
     render(<Dungeon onPlayers={vi.fn()} />);
-    click(/Floor 1 Next/);
+    click(/^Floor 1 with/);
     click('Campaign');
     fireEvent.pointerDown(screen.getByRole('group', { name: 'Mode' }));
     fireEvent.keyDown(screen.getByRole('group', { name: 'Mode' }), { key: 'Enter' });
@@ -263,7 +272,7 @@ describe('the dungeon picker, piece by piece', () => {
     vi.useFakeTimers();
     scenes.dcc = dungeonFake().scene;
     render(<Dungeon onPlayers={vi.fn()} />);
-    click(/Floor 1 Next/);
+    click(/^Floor 1 with/);
     expect([pressed('Carl'), pressed('Donut')]).toEqual(['true', 'true']);
     expect([faceShown(/^Carl$/), faceShown(/^Donut$/)]).toEqual(['grin', 'open']);
     // Five seconds on, Carl blinks; his faces go round.
@@ -289,7 +298,7 @@ describe('the dungeon picker, piece by piece', () => {
     scenes.still = true;
     scenes.dcc = dungeonFake().scene;
     render(<Dungeon onPlayers={vi.fn()} />);
-    click(/Floor 1 Next/);
+    click(/^Floor 1 with/);
     click('Carl');
     click('Carl');
     expect([faceShown(/^Carl$/), faceShown(/^Donut$/)]).toEqual(['grin', 'open']);
@@ -312,7 +321,7 @@ describe('the dungeon picker, piece by piece', () => {
     act(() => void vi.advanceTimersByTime(2900));
     expect(screen.queryByRole('dialog')).toBeNull();
     // Opened again, it is simply on the next floor.
-    click(/Floor 2 Next/);
+    click(/^Floor 2 with/);
     expect(drawn(shaft)).toEqual(told(2, 1));
     vi.useRealTimers();
   });
@@ -330,32 +339,24 @@ describe('the dungeon picker, piece by piece', () => {
   it('builds the dungeon once the scene arrives', () => {
     const fake = dungeonFake();
     render(<Dungeon onPlayers={vi.fn()} />);
-    click(/Floor 1 Next/);
+    click(/^Floor 1 with/);
     scenes.dcc = fake.scene;
     click('Carl');
     expect(fake.make).toHaveBeenCalledOnce();
   });
 });
 
-function Castle({ game, onGame, onTries }: { game: number; onGame: (n: number) => void; onTries: () => void }) {
+function Castle({ game, onGame }: { game: number; onGame: (n: number) => void }) {
   const picker = useCampaignPicker('hogwarts-battle');
   return (
-    <HogwartsPicker
-      picker={picker}
-      game={game}
-      win={null}
-      onGame={onGame}
-      onPlayers={vi.fn()}
-      onTries={onTries}
-      onWinShown={vi.fn()}
-    />
+    <HogwartsPicker picker={picker} game={game} win={null} onGame={onGame} onPlayers={vi.fn()} onWinShown={vi.fn()} />
   );
 }
 
 describe('the castle picker', () => {
   it('picks games and heroes, two at least', () => {
     const onGame = vi.fn();
-    render(<Castle game={1} onGame={onGame} onTries={vi.fn()} />);
+    render(<Castle game={1} onGame={onGame} />);
     click(/^Game 1 with/);
     click('Game 4');
     expect(onGame).toHaveBeenLastCalledWith(4);
@@ -383,16 +384,14 @@ describe('the castle picker', () => {
       enchant: vi.fn(),
     };
     const onGame = vi.fn();
-    const onTries = vi.fn();
-    render(<Castle game={1} onGame={onGame} onTries={onTries} />);
+    render(<Castle game={1} onGame={onGame} />);
     click('Back to Game 2');
     expect(onGame).toHaveBeenLastCalledWith(2);
     click(/^Game 1 with/);
     frame(0.1);
     expect(duel.tick).toHaveBeenCalledWith(0.1);
     expect(duel.at).toHaveBeenLastCalledWith(1, [55, 276.5], true);
-    click('1 of 7 won');
-    expect(onTries).toHaveBeenCalled();
+    expect(screen.getByText('1 of 7 won')).toBeInTheDocument();
     click(/^Close/);
     expect(clock.stop).toHaveBeenCalled();
   });
@@ -403,7 +402,7 @@ describe('logging a game from Game end', () => {
 
   it('is the owner’s alone', () => {
     const { container } = render(
-      <GameResult game={game} chapter={2} onQueued={vi.fn()} onGame={vi.fn()} onWin={vi.fn()} />,
+      <GameResult game={game} chapter={2} queued={[]} onQueued={vi.fn()} onGame={vi.fn()} onWin={vi.fn()} />,
     );
     expect(container).toBeEmptyDOMElement();
   });
@@ -412,7 +411,7 @@ describe('logging a game from Game end', () => {
     scenes.record = { admin: true, ready: true, attempts: [], history: [] };
     const onGame = vi.fn();
     const onWin = vi.fn();
-    render(<GameResult game={game} chapter={2} onQueued={vi.fn()} onGame={onGame} onWin={onWin} />);
+    render(<GameResult game={game} chapter={2} queued={[]} onQueued={vi.fn()} onGame={onGame} onWin={onWin} />);
     click('Log the result');
     click('Save won');
     expect(onWin).toHaveBeenCalledWith(2);
@@ -427,7 +426,7 @@ describe('logging a game from Game end', () => {
     scenes.still = still;
     const onGame = vi.fn();
     const onWin = vi.fn();
-    render(<GameResult game={game} chapter={2} onQueued={vi.fn()} onGame={onGame} onWin={onWin} />);
+    render(<GameResult game={game} chapter={2} queued={[]} onQueued={vi.fn()} onGame={onGame} onWin={onWin} />);
     click('Log the result');
     click('Save won');
     expect(onGame).toHaveBeenCalledWith(3);
@@ -439,7 +438,7 @@ describe('logging a game from Game end', () => {
     scenes.record = { admin: true, ready: true, attempts: [], history: [] };
     const onGame = vi.fn();
     const onQueued = vi.fn();
-    render(<GameResult game={game} chapter={2} onQueued={onQueued} onGame={onGame} onWin={vi.fn()} />);
+    render(<GameResult game={game} chapter={2} queued={[]} onQueued={onQueued} onGame={onGame} onWin={vi.fn()} />);
     click('Log the result');
     click('Close log');
     click('Log the result');
@@ -515,7 +514,6 @@ function Picker(props: { game: number; onPlayers: (n: number) => void; onWinShow
       win={null}
       onGame={vi.fn()}
       onPlayers={onPlayers}
-      onTries={vi.fn()}
       onWinShown={onWinShown}
     />
   );
@@ -691,7 +689,7 @@ describe('what Game end asks', () => {
   const game = { min: 2, max: 4 } as Game;
   const log = (chapter: number, onGame: (n: number) => void, onWin: (n: number) => void = vi.fn()) => {
     owner([]);
-    render(<GameResult game={game} chapter={chapter} onQueued={vi.fn()} onGame={onGame} onWin={onWin} />);
+    render(<GameResult game={game} chapter={chapter} queued={[]} onQueued={vi.fn()} onGame={onGame} onWin={onWin} />);
     expect(screen.queryByText(/Logging/)).toBeNull();
     click('Log the result');
     expect(screen.getByText(`Logging ${chapter}`)).toBeInTheDocument();
@@ -719,5 +717,35 @@ describe('ticks on a card cut to one floor', () => {
     expect(stored()).toEqual(['hidden', 'a']);
     act(() => result.current?.tick('a'));
     expect(stored()).toEqual(['hidden']);
+  });
+});
+
+describe('the dungeon on the page', () => {
+  function Page({ onPlayers }: { onPlayers: (n: number) => void }) {
+    const picker = useCampaignPicker(DCC);
+    return <DccInline picker={picker} onPlayers={onPlayers} />;
+  }
+
+  it('starts with both crawlers, and remembers who was tapped', () => {
+    const onPlayers = vi.fn();
+    const { unmount } = render(<Page onPlayers={onPlayers} />);
+    expect([pressed('Carl'), pressed('Donut')]).toEqual(['true', 'true']);
+    click('Carl');
+    expect(onPlayers).toHaveBeenLastCalledWith(1);
+    unmount();
+    render(<Page onPlayers={onPlayers} />);
+    expect([pressed('Carl'), pressed('Donut')]).toEqual(['false', 'true']);
+  });
+
+  it('puts the faces of those playing in the capsule', () => {
+    scenes.dcc = dungeonFake().scene;
+    render(<Dungeon onPlayers={vi.fn()} />);
+    const capsule = screen.getByRole('button', { name: /^Floor 1 with/ });
+    const faces = () => [...capsule.querySelectorAll('img')].map((face) => face.getAttribute('src'));
+    expect(faces()).toEqual(['data:c', 'data:d']);
+    fireEvent.click(capsule);
+    click('Carl');
+    expect(faces()).toEqual(['data:d']);
+    expect(capsule).toHaveAccessibleName('Floor 1 with Donut');
   });
 });

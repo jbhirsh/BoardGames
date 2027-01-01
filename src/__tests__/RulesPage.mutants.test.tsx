@@ -273,11 +273,11 @@ describe('RulesPage, a game on box after box', () => {
     expect(router.state.location.pathname).not.toBe('/rules/hogwarts-battle');
   });
 
-  it('switches game from the setup card in place, with the way back kept', () => {
+  it('switches game from the picker in place, with the way back kept', () => {
     const { router } = renderRules({ pathname: '/rules/hogwarts-battle', state: FROM_LIST });
     openSetup();
-    const games = within(screen.getByRole('group', { name: 'Which game are you playing?' }));
-    fireEvent.click(games.getAllByRole('button')[3]);
+    fireEvent.click(screen.getByRole('button', { name: /^Game 1 with/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Game 4' }));
     expect(router.state.historyAction).toBe('REPLACE');
     expect(router.state.location.pathname).toBe('/rules/hogwarts-battle/game-4');
     expect(stateOf(router.state.location)).toEqual(FROM_LIST);

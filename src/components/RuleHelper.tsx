@@ -7,14 +7,13 @@ import { SheetClose } from './SheetFrame';
 import { useHelperTimer, type HelperTimerValue } from '../context/helperTimerValue';
 import { headerButtonLiveClass } from './sharedClasses';
 
-export type HelperTab = 'howto' | 'setup' | 'timer' | 'end' | 'campaign' | 'ask';
+export type HelperTab = 'howto' | 'setup' | 'timer' | 'end' | 'ask';
 
 const TITLES: Record<HelperTab, string> = {
   setup: 'Setup',
   howto: 'How to play',
   timer: 'Timer',
   end: 'Game end',
-  campaign: 'Campaign',
   ask: 'Ask AI',
 };
 
@@ -166,7 +165,7 @@ export default function RuleHelper({
                   else panels.current.delete(k);
                 }}
                 onScroll={(e) => places.current.set(k, e.currentTarget.scrollTop)}
-                className={`min-h-0 flex-1 overscroll-contain ${k === 'ask' ? 'flex flex-col [[hidden]]:hidden' : 'overflow-y-auto'} ${k === 'campaign' || k === 'timer' ? '@container-size' : ''}`}
+                className={`min-h-0 flex-1 overscroll-contain ${k === 'ask' ? 'flex flex-col [[hidden]]:hidden' : 'overflow-y-auto'} ${k === 'timer' ? '@container-size' : ''}`}
               >
                 {tabs[k]}
               </div>

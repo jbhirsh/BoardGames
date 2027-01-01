@@ -6067,12 +6067,12 @@ exports[`the castle > draws three games won, the third just now, with everything
         class="origin-center transform-fill "
       >
         <path
-          class="stroke-castle-frame fill-castle-next"
+          class="fill-castle-shut stroke-castle-frame"
           d="M192 287V269A11 11 0 0 1 214 269V287Z"
           stroke-width="1.5"
         />
         <text
-          class="text-[14px] font-bold tabular-nums fill-castle-white"
+          class="fill-castle-shut-ink text-[14px] font-bold tabular-nums"
           text-anchor="middle"
           x="203"
           y="279"
@@ -6090,12 +6090,12 @@ exports[`the castle > draws three games won, the third just now, with everything
         class="origin-center transform-fill "
       >
         <path
-          class="stroke-castle-frame fill-castle-shut"
+          class="fill-castle-shut stroke-castle-frame"
           d="M255 247V229A11 11 0 0 1 277 229V247Z"
           stroke-width="1.5"
         />
         <text
-          class="text-[14px] font-bold tabular-nums fill-castle-shut-ink"
+          class="fill-castle-shut-ink text-[14px] font-bold tabular-nums"
           text-anchor="middle"
           x="266"
           y="239"
@@ -6113,12 +6113,12 @@ exports[`the castle > draws three games won, the third just now, with everything
         class="origin-center transform-fill "
       >
         <path
-          class="stroke-castle-frame fill-castle-shut"
+          class="fill-castle-shut stroke-castle-frame"
           d="M300 277V259A11 11 0 0 1 322 259V277Z"
           stroke-width="1.5"
         />
         <text
-          class="text-[14px] font-bold tabular-nums fill-castle-shut-ink"
+          class="fill-castle-shut-ink text-[14px] font-bold tabular-nums"
           text-anchor="middle"
           x="311"
           y="269"
@@ -6136,12 +6136,12 @@ exports[`the castle > draws three games won, the third just now, with everything
         class="origin-center transform-fill "
       >
         <path
-          class="stroke-castle-frame fill-castle-shut"
+          class="fill-castle-shut stroke-castle-frame"
           d="M193 163V145A11 11 0 0 1 215 145V163Z"
           stroke-width="1.5"
         />
         <text
-          class="text-[14px] font-bold tabular-nums fill-castle-shut-ink"
+          class="fill-castle-shut-ink text-[14px] font-bold tabular-nums"
           text-anchor="middle"
           x="204"
           y="155"

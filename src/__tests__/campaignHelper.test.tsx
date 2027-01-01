@@ -11,6 +11,8 @@ import { SETUP_CARDS } from '../../test-fixtures/setupCards';
 import { CollectionFixture } from './helpers/GamesFixture';
 import { SHELF } from './helpers/collection';
 import { stubGraphql } from './helpers/graphqlFetch';
+import { loadSheet, saveSheet } from '../client/campaignStore';
+import { recordFloor } from '../utils/campaignSheet';
 import { hiddenLines } from '../utils/campaignPicker';
 import { must, present } from '../../shared/must.ts';
 import { openGameEnd, openSetup } from './helpers/ruleHelper';
@@ -81,21 +83,19 @@ async function open(slug: string, admin = false) {
 const floorQuestion = () => screen.queryByText(/How did Floor/);
 const gameQuestion = () => screen.queryByText(/How did Game/);
 // The picker's line, which opens into its sheet.
-const capsule = () =>
+const capsule = (title = 'Game 1') =>
   [...document.querySelectorAll<HTMLElement>('button[aria-haspopup="dialog"]')].find((b) =>
-    b.textContent.startsWith('Game 1'),
+    b.textContent.startsWith(title),
   ) ?? null;
 
 // The page's first draws are slow while its chunks and styles load, so no test is timed making them.
 beforeAll(async () => {
-  await import('../components/HogwartsCampaign');
   await open(DCC);
   openGameEnd();
   cleanup();
   await open('hogwarts-battle', true);
   openSetup();
   fireEvent.click(capsule()!);
-  await act(() => Promise.resolve(fireEvent.click(screen.getByText('0 of 7 won'))));
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -111,7 +111,7 @@ describe('the campaign in the Rule Helper', () => {
   it('asks nothing about a floor in Arcade', async () => {
     await open(DCC);
     openGameEnd();
-    fireEvent.click(screen.getByText('Floor 1').closest('button')!);
+    fireEvent.click(capsule('Floor 1')!);
     fireEvent.click(screen.getByRole('button', { name: 'Campaign' }));
     fireEvent.click(screen.getByRole('button', { name: /^Arcade/ }));
     expect(floorQuestion()).toBeNull();
@@ -134,7 +134,7 @@ describe('the campaign in the Rule Helper', () => {
     fireEvent.click(await screen.findByText('Log the result'));
     vi.useFakeTimers();
     await act(() => Promise.resolve(fireEvent.click(screen.getByText('Save won'))));
-    expect(screen.getByRole('status', { name: '' })).toHaveTextContent('Game 1 won');
+    expect(screen.getByText('Game 1 won')).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(900));
     expect(router.state.location.pathname).toBe('/rules/hogwarts-battle/game-2');
     expect(router.state.historyAction).toBe('REPLACE');
@@ -166,13 +166,54 @@ describe('the campaign in the Rule Helper', () => {
     fireEvent.click(present(document.querySelector<HTMLElement>('[role="checkbox"]')));
     expect(JSON.parse(localStorage.getItem(key) ?? '[]')).toContain(hidden);
   });
+});
 
-  it('keeps the picker off the Campaign tab, whose tries link leads there', async () => {
-    await open('hogwarts-battle', true);
+describe('who plays a campaign game', () => {
+  const countRows = () => screen.queryByText('How many are playing?');
+  const crawler = (name: 'Carl' | 'Donut') => screen.queryByRole('button', { name });
+  const onPage = () => document.querySelector('[data-helper-panel] [role="group"][aria-label="Who’s playing"]');
+
+  it('is tapped on the dungeon drawn on the page, which stays for the visit', async () => {
+    await open(DCC);
     openSetup();
+    expect(onPage()).not.toBeNull();
+    expect(countRows()).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Players' })).toBeNull();
+    fireEvent.click(crawler('Carl')!);
+    expect(capsule('Floor 1')).toHaveAccessibleName('Floor 1 with Donut');
+    expect(onPage()).not.toBeNull();
+  });
+
+  it('gives way to the sheet, and comes back', async () => {
+    await open(DCC);
+    openSetup();
+    fireEvent.click(capsule('Floor 1')!);
+    expect(screen.getByRole('dialog', { name: 'Dungeon Crawler Carl' })).toBeInTheDocument();
+    expect(onPage()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Close Dungeon/ }));
+    expect(onPage()).not.toBeNull();
+  });
+
+  const triedFloor = () => {
+    const sheet = loadSheet(DCC);
+    saveSheet(DCC, recordFloor(sheet, 0, { ...must(sheet.floors[0]), cleared: false }));
+  };
+
+  it.each([
+    ['a crawler was tapped before', () => localStorage.setItem(`gameroom:crew:${DCC}`, '"donut"')],
+    ['a floor was tried', triedFloor],
+  ])('is not drawn on the page once %s', async (_, before) => {
+    before();
+    await open(DCC);
+    openSetup();
+    expect(capsule('Floor 1')).not.toBeNull();
+    expect(onPage()).toBeNull();
+  });
+
+  it('asks no Hogwarts reader which game, which the capsule says', async () => {
+    await open('hogwarts-battle');
+    openSetup();
+    expect(screen.queryByText('Which game are you playing?')).toBeNull();
     expect(capsule()).not.toBeNull();
-    fireEvent.click(capsule()!);
-    await act(() => Promise.resolve(fireEvent.click(screen.getByText('0 of 7 won'))));
-    expect(capsule()).toBeNull();
   });
 });

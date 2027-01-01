@@ -170,14 +170,14 @@ describe('the routes', () => {
     },
   );
 
-  it('sends the owner from the campaign’s address to the game’s rules, asking for the Campaign tab', async () => {
+  it('sends the owner from the campaign’s address to the game’s rules, asking for the Rule Helper', async () => {
     localStorage.setItem('gameroom:owner', '1');
     await open('/campaign/hogwarts-battle');
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('RulesPage hogwarts-battle'),
     );
     expect(window.location.pathname).toBe('/rules/hogwarts-battle');
-    expect(window.history).toHaveProperty('state.usr', { helper: 'campaign' });
+    expect(window.history).toHaveProperty('state.usr', { helper: 'pick' });
     localStorage.removeItem('gameroom:owner');
   });
 

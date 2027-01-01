@@ -71,7 +71,7 @@ export default function SetupCard({
   game: Game;
   setup: SetupCardState;
   readerFailed: boolean;
-  /** The count is the rules page's own table, set there: no count row here. */
+  /** The count is set elsewhere, at the rules page's table or by its picker: no count row here. */
   fixedCount?: boolean;
   /** A Card Deck game's counts and choice: the usual count row, first, setting the table's count. */
   deckCount?: { counts: readonly number[]; players: number | null; onChoose: (n: number) => void };

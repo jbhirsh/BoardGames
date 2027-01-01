@@ -74,7 +74,7 @@ describe('RuleHelper', () => {
 });
 
 describe('RuleHelper with Ask AI', () => {
-  const ask = { ...tabs, campaign: <p>Chapters</p>, ask: <p>Chat</p> };
+  const ask = { ...tabs, timer: <p>Turns</p>, ask: <p>Chat</p> };
   const group = () => screen.getByRole('group', { name: 'Rule Helper' });
   const names = () =>
     within(group())
@@ -83,7 +83,7 @@ describe('RuleHelper with Ask AI', () => {
 
   it('cuts the last name short only with five tabs, and keeps its spoken name', () => {
     const { rerender } = render(<Helper tabs={ask} tab="setup" />);
-    expect(names()).toEqual(['Setup', 'How to play', 'Game end', 'Campaign', 'Ask AIAI']);
+    expect(names()).toEqual(['Setup', 'How to play', 'Timer', 'Game end', 'Ask AIAI']);
     expect(within(group()).getByRole('button', { name: 'Ask AI' })).toBeInTheDocument();
     rerender(<Helper tabs={{ ...tabs, ask: <p>Chat</p> }} tab="setup" />);
     expect(names()).toEqual(['Setup', 'How to play', 'Game end', 'Ask AI']);

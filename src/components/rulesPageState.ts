@@ -10,8 +10,7 @@ import { citationsIn } from '../utils/citations';
 import type { rulebooks } from '../utils/rulebooks';
 import { must } from '../../shared/must.ts';
 
-function askedTab(helper: unknown): 'campaign' | 'end' | 'setup' | null {
-  if (helper === 'campaign') return 'campaign';
+function askedTab(helper: unknown): 'end' | 'setup' | null {
   if (helper === 'pick') return 'setup';
   return helper === 'calculator' ? 'end' : null;
 }

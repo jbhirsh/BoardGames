@@ -111,8 +111,8 @@ the module.
     (`publicPlays`). Both pages ask search engines to skip them.
   - Every other operation calls `requireAdmin`. These show only for her:
     - `/shelf`, and logging, editing and deleting a play;
-    - the Campaign tab of Hogwarts Battle's Rule Helper, whose attempts are plays with a `chapter`.
-      `/campaign/hogwarts-battle` opens it;
+    - Hogwarts Battle's campaign record, whose attempts are plays with a `chapter`. Its Rule Helper
+      logs one and starts the campaign over at Game end;
     - a pop-up's line;
     - the switch and last played line of Pick for us.
   - None of it is in the games answer. That answer is the same for every caller, and the service

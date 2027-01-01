@@ -1,5 +1,6 @@
-// Loads a picker's scene: its script and styles from public/campaign, and its pictures from the database. All only
-// once a picker opens. The castle's Heroes are drawn by a script of their own, which its capsule needs at once.
+// Loads a picker's scene: its script and styles from public/campaign, and its pictures from the database. The castle
+// loads once its picker opens, and the dungeon with its capsule, which shows its faces. The castle's Heroes are drawn by
+// a script of their own, which its capsule needs at once.
 import { useEffect, useState } from 'react';
 import { query } from '../client/graphql';
 import { CampaignPicturesDocument } from '../gql/graphql';
@@ -88,18 +89,23 @@ function loadStyles() {
 /** Where each scene's pictures are in the database. */
 const PICTURES: Record<keyof Scenes, string> = { dcc: 'delve', hogwarts: 'cast' };
 
-/** Each scene's pictures once they arrive: the castle's are too many to fetch at every opening. */
-const fetched = new Map<keyof Scenes, Record<string, string>>();
+/** Each scene's pictures, asked once: they are too many to fetch at every opening, or twice at once. */
+const fetched = new Map<keyof Scenes, Promise<Record<string, string> | null>>();
 
-async function picturesOf(name: keyof Scenes) {
-  const known = fetched.get(name);
-  if (known) return known;
+async function askPictures(name: keyof Scenes) {
   const answer = await query(CampaignPicturesDocument, { scene: PICTURES[name] });
-  // With no pictures the scene would be empty boxes: the picker goes without it.
-  if (!answer.ok || answer.data.campaignPictures.length === 0) return null;
-  const pictures = Object.fromEntries(answer.data.campaignPictures.map((p) => [`img/${p.name}.webp`, p.image]));
-  fetched.set(name, pictures);
-  return pictures;
+  // With no pictures the scene would be empty boxes: the picker goes without it, and asks again next time.
+  if (!answer.ok || answer.data.campaignPictures.length === 0) {
+    fetched.delete(name);
+    return null;
+  }
+  return Object.fromEntries(answer.data.campaignPictures.map((p) => [`img/${p.name}.webp`, p.image]));
+}
+
+function picturesOf(name: keyof Scenes) {
+  const asked = fetched.get(name) ?? askPictures(name);
+  fetched.set(name, asked);
+  return asked;
 }
 
 async function load<K extends keyof Scenes>(name: K): Promise<Scenes[K] | null> {

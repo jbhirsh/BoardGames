@@ -189,17 +189,15 @@ export function PageChat({
   );
 }
 
-/** The Rule Helper, with the owner's campaign tab while she may have one. */
+/** The Rule Helper, with its timer and pieces about it. */
 export function HelperCard({
   view,
-  admin,
   queued,
   onQueued,
   part,
   ...props
 }: {
   view: RulesView;
-  admin: boolean;
   queued: readonly string[];
   onQueued: (id: string) => void;
   part: string | undefined;
@@ -218,7 +216,7 @@ export function HelperCard({
   | 'frame'
   | 'ask'
 >) {
-  const { noPoints, calculatorNote, scorePath, gameEnd, campaign, setupHere, tutorial, firstPath } = view;
+  const { noPoints, calculatorNote, scorePath, gameEnd, setupHere, tutorial, firstPath } = view;
   const [used, setUsed] = useState(props.frame.open);
   if (props.frame.open && !used) setUsed(true);
   const openTimer = () => {
@@ -234,7 +232,6 @@ export function HelperCard({
           part={part}
           setupHere={setupHere}
           end={{ noPoints, calculatorNote, scorePath, gameEnd }}
-          campaign={campaign ? (admin ? 'ready' : 'loading') : null}
           campaignPlays={{ queued, onQueued }}
           tutorial={tutorial}
           firstPath={firstPath}

@@ -87,6 +87,7 @@ export function SetupTab({
   group,
   setup,
   deck: { deckGame, gameCount, setDeckCount },
+  crewed,
   firstPath,
   pathname,
   failed,
@@ -102,6 +103,8 @@ export function SetupTab({
   group: NonNullable<ReturnType<typeof bookGroups>>[number] | undefined;
   setup: NonNullable<Setup>;
   deck: { deckGame: SubGame | undefined; gameCount: number | null; setDeckCount: (n: number) => void };
+  /** A campaign picker says who plays, so the card asks no count. */
+  crewed: boolean;
   firstPath: string;
   pathname: string;
   failed: boolean;
@@ -116,7 +119,7 @@ export function SetupTab({
       game={game}
       setup={setup}
       readerFailed={failed}
-      fixedCount={deckGame !== undefined}
+      fixedCount={crewed || deckGame !== undefined}
       deckCount={
         deckGame && countMatters(setup.card)
           ? {

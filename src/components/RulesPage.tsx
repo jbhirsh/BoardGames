@@ -7,7 +7,6 @@ import PlayersPopup from './PlayersPopup';
 import { bookGroups, hasVersionPager } from '../utils/versions';
 import { countMatters } from '../data/setupLines';
 import { AuthProvider } from '../context/AuthContext';
-import { useAuth } from '../context/useAuth';
 import { CAMPAIGN_GAME } from '../data/hogwartsCampaign';
 import { findGame } from '../utils/subPages';
 import { rulebooks, citedPageParam } from '../utils/rulebooks';
@@ -21,6 +20,7 @@ import { useCampaignPicker } from '../hooks/useCampaignPicker';
 import { useRulebookFile } from '../hooks/useRulebookFile';
 import WordChecker from './WordChecker';
 import { useKingdomTable } from '../hooks/useKingdomTable';
+import { useAuth } from '../context/useAuth';
 import Notice from './Notice';
 import { HeaderActions, KingdomStep, RulesHeader, HelperCard, PageChat, BookTabs } from './RulesPageParts';
 import { addOnPager, rulesView, showCitation } from './rulesView';
@@ -67,7 +67,8 @@ function RulesPageFor() {
   // The setup step the Kingdom pop-up was opened from, while it is open.
   const [kingdomStep, setKingdomStep] = useState<string | null>(null);
   const picker = useCampaignPicker(slug);
-  const cards = usePageSetup(game, slug, part, deckGame ? (gameCount ?? 0) : filterPlayers, picker.shape);
+  const seats = deckGame ? (gameCount ?? 0) : (picker.seats ?? filterPlayers);
+  const cards = usePageSetup(game, slug, part, seats, picker.shape);
   const { partCards, stored, firstSetupOpen } = cards;
   const kingdom = useKingdomTable(`${slug}${part === undefined ? '' : `.${part}`}`, cards.setup);
   const setup = picker.crew(kingdom.setup);
@@ -157,7 +158,6 @@ function RulesPageFor() {
         arrival={arrival}
         cards={{ ...cards, setup }}
         view={view}
-        admin={admin}
         deck={{ deckGame, gameCount, setDeckCount: deckChoice.setDeckCount }}
         picks={picks}
         picker={picker}

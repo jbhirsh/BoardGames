@@ -1,9 +1,8 @@
-// Hogwarts Battle's picker: the game, on the castle with its visitor, and the Heroes playing. A first win opens it,
-// stamps the castle, moves on to the next game and closes.
+// Hogwarts Battle's picker: the game, tapped on the castle with its visitor, and the Heroes playing. A first win opens
+// it, stamps the castle, moves on to the next game and closes.
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import CampaignCastle from './CampaignCastle';
-import { Capsule, Face, Peek, Person, quietLinkClass } from './pickerParts';
-import Segmented from './Segmented';
+import { Capsule, Face, Peek, Person, unseenKeyClass } from './pickerParts';
 import { GAME_WINDOWS } from '../data/castleDrawing';
 import { useCampaignRecord } from '../hooks/useCampaignRecord';
 import { useHeroFaces, useScene, type HeroFaces, type HogwartsScene } from '../hooks/useScene';
@@ -65,7 +64,6 @@ function Castle({
   return (
     <div ref={host} className="relative">
       <CampaignCastle
-        darkNext
         attempts={attempts}
         selected={`game-${game}`}
         stamped={win === null ? null : must(GAMES[win - 1]).id}
@@ -119,18 +117,23 @@ function Open({
   return (
     // The Heroes react to who is on the castle (scene.css).
     <div data-castle-picker className="contents">
-      <Castle scene={scene} game={game} attempts={attempts} win={win} onPick={onGame} />
-      <Segmented
-        fill
-        label="Game"
-        value={String(game)}
-        onChange={(n) => onGame(Number(n))}
-        items={Array.from({ length: GAME_COUNT }, (_, i) => ({
-          key: String(i + 1),
-          label: String(i + 1),
-          name: `Game ${i + 1}`,
-        }))}
-      />
+      <div className="relative">
+        <Castle scene={scene} game={game} attempts={attempts} win={win} onPick={onGame} />
+        {/* The windows are tapped on the picture; these are the same seven for a keyboard or screen reader. */}
+        <div role="group" aria-label="Game">
+          {GAMES.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              className={unseenKeyClass}
+              aria-pressed={game === g.n}
+              onClick={() => onGame(g.n)}
+            >
+              {g.name}
+            </button>
+          ))}
+        </div>
+      </div>
       <div role="group" aria-label="Who’s playing" className="flex gap-2">
         {HEROES.map((h) => (
           <Person
@@ -153,7 +156,6 @@ export default function HogwartsPicker({
   win,
   onGame,
   onPlayers,
-  onTries,
   onWinShown,
 }: {
   picker: CampaignPickerState;
@@ -163,8 +165,6 @@ export default function HogwartsPicker({
   win: number | null;
   onGame: (n: number) => void;
   onPlayers: (n: number) => void;
-  /** Opens the record of tries. */
-  onTries: () => void;
   onWinShown: () => void;
 }) {
   const { admin, ready, attempts } = useCampaignRecord();
@@ -207,10 +207,9 @@ export default function HogwartsPicker({
         heading="Hogwarts Campaign"
         aside={
           admin && (
-            // 20px from the ✕, so their 44px tap areas don’t meet.
-            <button type="button" className={`mr-2 ${quietLinkClass}`} onClick={onTries}>
+            <span className="text-[12px] font-semibold whitespace-nowrap text-blue">
               {wins} of {GAME_COUNT} won
-            </button>
+            </span>
           )
         }
         open={open || win !== null}

@@ -1,6 +1,7 @@
-// Carl's and Donut's faces in the dungeon picker's buttons: each pulls a few while playing, fading from one to the next.
+// Carl's and Donut's faces in the dungeon picker's buttons: each pulls a few while playing. One fades into the next.
 import { useEffect, useState } from 'react';
 import { REDUCED_MOTION, useMediaQuery } from '../hooks/useMediaQuery';
+import { CRAWLER_AT_REST } from '../utils/campaignPicker';
 import { must } from '../../shared/must.ts';
 
 type Crawler = 'carl' | 'donut';
@@ -28,7 +29,6 @@ const LOOKS: Record<Crawler, ReadonlyArray<readonly [string, number]>> = {
     ['open', 3000],
   ],
 };
-const REST: Record<Crawler, string> = { carl: 'grin', donut: 'open' };
 const TAPPED: Record<Crawler, string> = { carl: 'shout', donut: 'meow' };
 
 export function CrawlerFace({
@@ -55,7 +55,7 @@ export function CrawlerFace({
     return () => clearTimeout(next);
   }, [running, at, loop]);
   const playing = tapped ? TAPPED[crawler] : must(loop[at])[0];
-  const face = running ? playing : REST[crawler];
+  const face = running ? playing : CRAWLER_AT_REST[crawler];
   // A blink is quick, going and coming; any other face takes half a second.
   const before = must(loop[(at + loop.length - 1) % loop.length])[0];
   const fade = face === 'blink' || (!tapped && before === 'blink') ? 'duration-100' : 'duration-500';
