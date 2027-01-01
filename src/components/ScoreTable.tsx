@@ -16,6 +16,7 @@ import RowRulesSheet from './RowRulesSheet';
 import ScoreKeys from './ScoreKeys';
 import { must, present } from '../../shared/must.ts';
 import { SheetBody, SheetHead, SheetPlaces, type Seat, type Square, type Zooms } from './ScoreSheetParts';
+import { fitInTab } from './fitInTab';
 
 export type { Seat, Square };
 
@@ -152,11 +153,19 @@ export default function ScoreTable({
   // The sheet stays where it is when the keys open, unless they would cover the square. Then it moves up by just
   // enough, never past the top of the screen.
   useEffect(() => {
+    const table = present(sheet.current);
     const square = cell.current;
-    if (!square) return;
+    if (!square) {
+      table.style.maxHeight = '';
+      return;
+    }
     (hasPanel ? present(keys.current) : square).focus({ preventScroll: true });
-    const hidden = docked ? covered(present(keys.current), square) : 0;
-    if (hidden) window.scrollBy(0, Math.min(hidden + KEYS_GAP, present(sheet.current).getBoundingClientRect().top));
+    const tab = square.closest('[data-helper-panel]');
+    if (tab) fitInTab(tab, table, present(keys.current));
+    else {
+      const hidden = docked ? covered(present(keys.current), square) : 0;
+      if (hidden) window.scrollBy(0, Math.min(hidden + KEYS_GAP, table.getBoundingClientRect().top));
+    }
     (square as Partial<Element>).scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     if (!hasPanel) return;
     // A panel takes the focus with it when it closes, so its square has it back.

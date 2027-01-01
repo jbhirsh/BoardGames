@@ -1,7 +1,8 @@
 import CardPictures, { WithCard } from './CardPictures';
 import LineText from './LineText';
 import PadIcon from './PadIcon';
-import { useId, useState } from 'react';
+import { use, useId, useState } from 'react';
+import { InlinePadContext } from '../context/helperFrameValue';
 import { Link, useLocation } from 'react-router';
 import { cameFromPage } from '../utils/fromList';
 import { rulebookPath } from '../utils/rulebooks';
@@ -104,7 +105,9 @@ export default function ScoringRules({
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
-  if (lines.length === 0) return null;
+  // Inside the Rule Helper (#912), Game end shows them below the pad already.
+  const inline = use(InlinePadContext);
+  if (lines.length === 0 || inline) return null;
   return (
     <section
       aria-label={title.charAt(0) + title.slice(1).toLowerCase()}

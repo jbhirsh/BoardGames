@@ -29,7 +29,7 @@ export default {
     const picks = card.getByRole('button', { name: /^Game \d/ });
     await gif.click(page, picks.nth(1));
     await gif.hold(1800);
-    // A step that lets the table choose is a link to the first-player picker.
+    // A step that lets the table choose opens the first-player picker.
     const pick = card.getByRole('button', { name: /Pick a player/ }).first();
     if (await pick.count()) {
       await gif.click(page, pick);

@@ -96,7 +96,7 @@ describe('the cards-score scenario', () => {
     expect(log.filter(([what]) => what === 'click' || what === 'type' || what === 'press')).toEqual([
       ['click', 'button Rule Helper'],
       ['click', 'region Rule Helper > text Game end'],
-      ['click', 'link Score'],
+      ['click', 'link Open the full score page'],
       ['click', 'label Player 1 name'],
       ['press', 'ControlOrMeta+a'],
       ['type', 'Ana', 200],

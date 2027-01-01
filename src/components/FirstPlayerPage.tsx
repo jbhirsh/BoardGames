@@ -1,12 +1,11 @@
 import { useParams, useSearchParams } from 'react-router';
 import { useGames } from '../context/useGames';
-import { tableFactsOf, timerPathOf, type TableFacts } from '../data/gameCards';
 import { useFillHeight } from '../hooks/useFillHeight';
 import { useIsPhone } from '../hooks/useIsPhone';
 import { useWakeLock } from '../hooks/useWakeLock';
-import { cardBooks, rulebookPath } from '../utils/rulebooks';
 import { findGame } from '../utils/subPages';
-import FirstPlayerPicker, { type FirstPlayerRule } from './FirstPlayerPicker';
+import FirstPlayerPicker from './FirstPlayerPicker';
+import GamePicker from './GamePicker';
 import Notice from './Notice';
 import PageHeader from './PageHeader';
 import ScorePadFrame from './ScorePadFrame';
@@ -50,12 +49,6 @@ function AnyGame() {
   );
 }
 
-/** The named starting team (Poetry's Glad), which leaves one of its players to pick. */
-function startingRule({ startingTeam, teamNames }: TableFacts): FirstPlayerRule | undefined {
-  if (!startingTeam || !teamNames) return undefined;
-  return { rule: startingTeam.text, page: startingTeam.sources[0]?.page, within: teamNames[0] };
-}
-
 function GamesFirstPlayer({ slug }: { slug: string }) {
   // ?game= names a tab or a Card Deck game. This page reads its setup card, where it has one.
   const [search] = useSearchParams();
@@ -63,16 +56,6 @@ function GamesFirstPlayer({ slug }: { slug: string }) {
   const games = useGames();
   const { ref, height } = useFitHeight();
   const game = findGame(games, slug);
-  const facts = tableFactsOf(games.cards, slug, part);
-  const rule = startingRule(facts);
-  // The quote's book counts from the card it is on: the tab's own, or the game's.
-  const source = facts.startingTeam?.sources[0];
-  const fromTab = games.cards?.get(`${slug}.${part}`)?.setup?.startingTeam;
-  // A deck's game or a version reads only its own book, so it has no list from cardBooks.
-  const books = game && (cardBooks(game, fromTab && part) ?? [part]);
-  const book = source && books?.[source.book - 1];
-  // No page chip for a book past the list, as on a card's own lines.
-  const past = source && books && source.book > books.length;
   return (
     <ScorePadFrame
       name={game?.name ?? slug}
@@ -95,12 +78,7 @@ function GamesFirstPlayer({ slug }: { slug: string }) {
             Setup and score cards didn't load.
           </Notice>
         )}
-        <FirstPlayerPicker
-          rule={past ? rule && { ...rule, page: undefined } : rule}
-          rulebookHref={rulebookPath(slug, book, rule?.page)}
-          teamPlay={facts.teams === true}
-          timerHref={timerPathOf(games.cards, slug, part)}
-        />
+        <GamePicker slug={slug} part={part} />
       </div>
     </ScorePadFrame>
   );

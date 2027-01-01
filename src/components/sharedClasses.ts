@@ -271,3 +271,6 @@ export const glideLayerClass = 'data-glide-layer:will-change-transform';
 // Only while it moves: at rest these shade lines a pixel off the browser's borders.
 export const glidingRowClass = `${glideLayerClass} in-data-gliding:bg-surface in-data-gliding:*:border-b-transparent in-data-gliding:not-last-of-type:bg-[linear-gradient(var(--color-border)_0_0)] in-data-gliding:not-last-of-type:bg-size-[100%_1px] in-data-gliding:not-last-of-type:bg-bottom in-data-gliding:not-last-of-type:bg-no-repeat data-lifted:bg-surface data-lifted:*:border-b-transparent data-lifted:not-last-of-type:bg-[linear-gradient(var(--color-border)_0_0)] data-lifted:not-last-of-type:bg-size-[100%_1px] data-lifted:not-last-of-type:bg-bottom data-lifted:not-last-of-type:bg-no-repeat`;
 export const glidingLineClass = `${glideLayerClass} in-data-gliding:bg-surface in-data-gliding:first:rounded-t-panel in-data-gliding:last:rounded-b-panel data-lifted:bg-surface data-lifted:first:rounded-t-panel data-lifted:last:rounded-b-panel`;
+/** A quiet round icon button, 32px with a 44px tap area. */
+export const quietIconClass =
+  "relative grid size-8 flex-none cursor-pointer place-items-center rounded-full text-text2 after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-blue can-hover:hover:bg-bg3";

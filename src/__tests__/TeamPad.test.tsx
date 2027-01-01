@@ -168,6 +168,15 @@ describe('the setup fields', () => {
     expect(screen.getByRole('button', { name: 'More turns' })).toBeEnabled();
   });
 
+  it('keeps a two-player setup for the next time the pad is opened, and saves none until one is edited', () => {
+    const first = renderPad('poetry-for-neanderthals');
+    expect(localStorage.getItem('gameroom:score:setup:poetry-for-neanderthals')).toBeNull();
+    fireEvent.click(screen.getByRole('switch'));
+    first.unmount();
+    renderPad('poetry-for-neanderthals');
+    expect(screen.getByRole('switch')).toBeChecked();
+  });
+
   it('keeps the names and turns typed before Start when New game goes back to the setup', () => {
     renderPad();
     fireEvent.change(screen.getByLabelText('Team 1 name'), { target: { value: 'Owls' } });

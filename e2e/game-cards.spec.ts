@@ -481,7 +481,7 @@ test('a game with only approved cards shows its setup card and Scoring Rules, an
   await expect(card.getByRole('checkbox', { name: /Put the board in the middle/ })).toBeVisible();
   await expect(card.getByRole('link', { name: /p\.2/ }).first()).toBeVisible();
   await openGameEnd(page);
-  await page.getByRole('link', { name: 'Score', exact: true }).click();
+  await page.getByRole('link', { name: 'Open the full score page' }).click();
   await expect(page).toHaveURL(/\/score\/fixture-quest$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Score Calculator', exact: true })).toBeVisible();
 });
@@ -563,7 +563,7 @@ test('a teams card opens the team calculator, and a none card shows its Scoring 
   // None: no Score link, and the page holds the Scoring Rules, which no pad does.
   await stubOperation(page, 'Games', () => withCards(['scoring', SCORING], ['calculator', NONE]));
   await page.goto(`/rules/${QUEST}`);
-  await expect(page.getByRole('link', { name: 'Score', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Open the full score page' })).toHaveCount(0);
   await openGameEnd(page);
   await expect(page.getByText('The game ends when a player holds every territory')).toBeVisible();
   // The Scoring Rules start with why no points are kept, rather than a not-found page.
@@ -579,7 +579,7 @@ test('a teams card opens the team calculator, and a none card shows its Scoring 
 test('needs-custom approved: visitors get the Scoring Rules and no calculator', async ({ page }) => {
   await stubOperation(page, 'Games', () => withCards(['scoring', SCORING], ['calculator', CUSTOM]));
   await page.goto(`/rules/${QUEST}`);
-  await expect(page.getByRole('link', { name: 'Score', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Open the full score page' })).toHaveCount(0);
   await openGameEnd(page);
   await expect(page.getByText(CUSTOM.reason)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open issue' })).toBeVisible();

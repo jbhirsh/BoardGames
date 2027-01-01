@@ -11,7 +11,7 @@ test("a deck's Hearts is scored hand by hand from its rules page, to the end", a
   const count = page.getByRole('dialog', { name: 'How many are playing?' });
   await count.getByRole('button', { name: '4', exact: true }).click();
   await openGameEnd(page);
-  await page.getByRole('link', { name: 'Score', exact: true }).click();
+  await page.getByRole('link', { name: 'Open the full score page' }).click();
   await expect(page).toHaveURL(/\/score\/card-deck\/hearts$/);
   await expect(page.getByText('Hearts', { exact: true })).toBeVisible();
 
@@ -54,7 +54,7 @@ test("Uno's Score Calculator opens its pad, and the first to 500 wins", async ({
   await expect(page.getByRole('button', { name: /^More about / })).toHaveCount(1);
   await page.getByRole('link', { name: 'Play Uno' }).click();
   await openGameEnd(page);
-  await page.getByRole('link', { name: 'Score', exact: true }).click();
+  await page.getByRole('link', { name: 'Open the full score page' }).click();
   await expect(page).toHaveURL(/\/score\/uno$/);
   await page.getByRole('button', { name: 'Start' }).click();
   const out = page.getByRole('group', { name: 'Who went out?' });

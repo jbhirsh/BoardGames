@@ -113,7 +113,7 @@ export function RulesChatPanel({
   // paint, while the button still has focus.
   useLayoutEffect(() => {
     const at = document.activeElement;
-    if (!online && at instanceof HTMLButtonElement && at.disabled && panelRef.current?.contains(at)) {
+    if (!online && at instanceof HTMLButtonElement && at.disabled && present(panelRef.current).contains(at)) {
       inputRef.current?.focus({ preventScroll: true });
     }
   }, [online]);
@@ -169,7 +169,7 @@ export function RulesChatPanel({
     // Asking turns Send off and takes a starter or Retry away, which would drop focus out of the chat. The box takes it,
     // read-only first so no phone keyboard comes up.
     const at = document.activeElement;
-    if (at instanceof HTMLButtonElement && panelRef.current?.contains(at)) {
+    if (at instanceof HTMLButtonElement && present(panelRef.current).contains(at)) {
       present(inputRef.current).readOnly = true;
       present(inputRef.current).focus({ preventScroll: true });
     }

@@ -117,7 +117,7 @@ describe('the redesign scenarios', () => {
     expect(log).toContain('press Escape');
   });
 
-  it('pick another Hogwarts game, and follow a Pick a player link where a step has one', async () => {
+  it('pick another Hogwarts game, and open Pick a player where a step has it', async () => {
     expect((await play(hogwarts, true)).filter((line) => line.startsWith('click')).length).toBe(4);
     expect((await play(hogwarts, false)).filter((line) => line.startsWith('click')).length).toBe(3);
   });

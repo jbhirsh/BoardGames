@@ -274,7 +274,7 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
     expect(screen.queryByRole('group', { name: 'Players' })).toBeNull();
   });
 
-  it('shows its setup card, and a Score link where the calculator can be played', () => {
+  it('shows its setup card, and a calculator where the calculator can be played', () => {
     renderBare({
       type: 'scoreboard',
       targetByCount: null,
@@ -287,16 +287,16 @@ describe('a game with no card in code, from the cards the owner approved (#517)'
       sources: [{ book: 1, page: 1, quote: 'q' }],
     });
     openGameEnd();
-    expect(screen.getByRole('link', { name: /Score/ })).toHaveAttribute('href', `/score/${bare.slug}`);
-    // The Scoring Rules sit in the same tab, above the Score button.
+    expect(screen.getByRole('link', { name: /score page/ })).toHaveAttribute('href', `/score/${bare.slug}`);
+    // The Scoring Rules sit in the same tab, under the calculator.
     expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
     openSetup();
     expect(screen.getByRole('checkbox', { name: /Deal 7 cards each/ })).toBeInTheDocument();
   });
 
-  it('shows its Scoring Rules in the Game end tab, with no Score link, where there is no calculator to play', () => {
+  it('shows its Scoring Rules in the Game end tab, with no calculator, where there is no calculator to play', () => {
     renderBare({ type: 'none', why: 'A co-op.', sources: [] });
-    expect(screen.queryByRole('link', { name: /Score/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /score page/ })).not.toBeInTheDocument();
     openGameEnd();
     expect(screen.getByRole('region', { name: 'Scoring rules' })).toBeInTheDocument();
   });

@@ -3,6 +3,9 @@ import { useConfirm } from './ConfirmSheet';
 import { playEnd, unlockSound } from '../client/tableSound';
 import type { SafeStorage } from '../client/safeStorage';
 import type { TeamGameRules } from '../data/scoreCalculators';
+import { useHelperTimer } from '../context/helperTimerValue';
+import { useGames } from '../context/useGames';
+import { tableFactsOf, timerNameOf } from '../data/gameCards';
 import { useStorage } from '../hooks/useStorage';
 import { useTableTimer } from '../hooks/useTableTimer';
 import {
@@ -31,6 +34,53 @@ function load(storage: SafeStorage, game: string, rules: TeamGameRules): TeamSav
   }
 }
 
+/** The setup's own fields as last edited, or a fresh one. */
+function loadSetup(storage: SafeStorage, key: string, rules: TeamGameRules): TeamSave {
+  try {
+    return readTeamSave(rules, JSON.parse(storage.get(key) ?? 'null')) ?? freshSave(rules);
+  } catch {
+    return freshSave(rules);
+  }
+}
+
+/**
+ * The turn's countdown: the table's own, the Rule Helper's or the timer page's (#912), so both
+ * show one. A preview, or a game with no turn length on its setup card, keeps a timer of its own.
+ */
+function useTurnTimer({
+  game,
+  part,
+  saveAs,
+  seconds,
+  preview,
+}: {
+  game: string;
+  part: string | undefined;
+  saveAs: string;
+  seconds: number;
+  preview: boolean;
+}) {
+  const helper = useHelperTimer();
+  const { cards } = useGames();
+  const shared = preview ? undefined : timerNameOf(cards, game, part);
+  const turn = shared === undefined ? undefined : tableFactsOf(cards, game, part).turnSeconds;
+  // The helper keeps its own, with its sound, so this one stays idle and unsaved under it.
+  let key: string | null = shared === undefined ? `gameroom:timer:${saveAs}` : `timer:${shared}`;
+  if (helper) key = null;
+  const own = useTableTimer(key, turn ?? seconds, preview || helper ? noSound : playEnd);
+  return helper?.timer ?? own;
+}
+
+/** While a game is on, the Rule Helper's timer shows this pad's turn and names (#912). */
+function useFollowedTurn(on: boolean, side: number, first: string, second: string) {
+  const follow = useHelperTimer()?.follow;
+  useEffect(() => {
+    if (!follow || !on) return;
+    follow({ team: side + 1, names: [first, second] });
+    return () => follow(null);
+  }, [follow, on, side, first, second]);
+}
+
 /**
  * The stored `teams` calculator (Taboo, utils/teamPad.ts). Equal turns end it; ties add a turn
  * each. Late points are allowed. Saved in StorageContext's storage. `preview` is silent, without
@@ -56,9 +106,15 @@ export default function TeamPad({
   const newPlay = useNewPlay();
   const storage = useStorage();
   const [save, setSave] = useState<TeamSave | null>(() => load(storage, saveAs, rules));
-  // The setup's own fields, until Start.
-  const [draftSetup, setDraftSetup] = useState<TeamSave>(() => freshSave(rules));
-  const timer = useTableTimer(`gameroom:timer:${saveAs}`, rules.seconds, preview ? noSound : playEnd);
+  // The setup's own fields, until Start, kept so the full page shows the names typed in the helper (#912).
+  const setupKey = `gameroom:score:setup:${saveAs}`;
+  const [draftSetup, setDraftSetup] = useState(() => loadSetup(storage, setupKey, rules));
+  // Written only as it is edited, so opening a pad saves nothing.
+  const keepSetup = (next: TeamSave) => {
+    setDraftSetup(next);
+    storage.set(setupKey, JSON.stringify(next));
+  };
+  const timer = useTurnTimer({ game, part, saveAs, seconds: rules.seconds, preview });
 
   useEffect(() => {
     if (save) storage.set(`gameroom:score:${saveAs}`, JSON.stringify(save));
@@ -71,13 +127,18 @@ export default function TeamPad({
   const celebrate = useJustWon(standing.over);
   const base = two ? 'Player' : 'Team';
   const shown = [0, 1].map((i) => must(view.names[i]).trim() || `${base} ${i + 1}`);
+  useFollowedTurn(!preview && save !== null && !standing.over, standing.turn, must(shown[0]), must(shown[1]));
 
   if (!save) {
     return (
       <TeamSetup
         rules={rules}
         setup={draftSetup}
-        patch={(next) => setDraftSetup((prev) => ({ ...prev, ...next }))}
+        patch={(next) => {
+          const setup = { ...draftSetup, ...next };
+          // Two players count points differently from teams, so the turn's counts start again.
+          keepSetup(next.two === undefined ? setup : { ...setup, draft: emptyTurn(rules, setup.two) });
+        }}
         onStart={() => setSave({ ...draftSetup, draft: emptyTurn(rules, draftSetup.two) })}
         base={base}
         preview={preview}
@@ -110,7 +171,7 @@ export default function TeamPad({
     const start = () => {
       newPlay();
       timer.reset();
-      setDraftSetup({ ...save, log: [], draft: emptyTurn(rules, save.two) });
+      keepSetup({ ...save, log: [], draft: emptyTurn(rules, save.two) });
       setSave(null);
     };
     if (save.log.length === 0) start();
@@ -155,7 +216,7 @@ export default function TeamPad({
           shown={shown}
           game={game}
           points={{ own, other }}
-          timer={<TurnTimer rules={rules} timer={timer} running={running} preview={preview} />}
+          timer={<TurnTimer timer={timer} running={running} preview={preview} />}
           lastTurn={lastTurn}
           onBump={bump}
           onEnd={endTurn}

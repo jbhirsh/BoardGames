@@ -332,40 +332,19 @@ describe('RulesPage, the header’s buttons', () => {
     },
   );
 
-  it('sizes the buttons row to the controls a game draws, and switches to a grid past two', () => {
+  it('sizes the buttons row to the controls a game draws', () => {
     const azul = SHELF.find((g) => g.slug === 'azul')!;
-    // No game draws three, so lend the word checker's a turn length, for a timer.
-    const lent = readCards(
-      SETUP_CARDS.map((c) =>
-        c.gameId === 'bananagrams' ? { ...c, body: JSON.stringify({ ...JSON.parse(c.body), turnSeconds: 60 }) } : c,
-      ),
-    );
     const counts: Record<string, number> = {};
     for (const slug of ['azul-pick', 'bananagrams', 'catan', 'taboo']) {
       const g: Game = SHELF.find((x) => x.slug === slug) ?? { ...azul, slug };
-      const cards = slug === 'bananagrams' ? lent : howtoCard(slug);
-      renderRules(`/rules/${slug}`, [g], undefined, cards);
+      renderRules(`/rules/${slug}`, [g], undefined, howtoCard(slug));
       const row = document.querySelector<HTMLElement>('[class*="*:justify-center"]');
       counts[slug] = row?.children.length ?? 0;
       if (row) expect(row.className, slug).toBe(headerActionsClass(row.children.length));
       cleanup();
     }
-    // Picker, checker and helper make three too, with only a How to play card.
-    const howtoOnly = readCards([
-      {
-        gameId: 'bananagrams',
-        kind: 'howto',
-        body: JSON.stringify({
-          lines: [{ id: 'a', section: 'turn', text: 'Draw.', counts: null, level: null, sources: [] }],
-        }),
-      },
-    ]);
-    renderRules('/rules/bananagrams', [SHELF.find((g) => g.slug === 'bananagrams')!], undefined, howtoOnly);
-    const row = document.querySelector<HTMLElement>('[class*="*:justify-center"]');
-    expect(row?.children).toHaveLength(2);
-    expect(row?.className).toBe(headerActionsClass(2));
-    // Cases: picker; checker, timer; none; timer.
-    expect(counts).toEqual({ 'azul-pick': 1, bananagrams: 2, catan: 0, taboo: 1 });
+    // Picker; checker; none; none, as the timer has a tab (#912).
+    expect(counts).toEqual({ 'azul-pick': 1, bananagrams: 1, catan: 0, taboo: 0 });
   });
 
   it('offers Pick a player in the header only to a game with neither a setup card nor a fixed first player', () => {
@@ -452,18 +431,18 @@ describe('RulesPage, the rules chat names what it is reading', () => {
 });
 
 describe('RulesPage, who starts in a deck game’s setup', () => {
-  const pickLinks = (game: string) => {
+  const pickButtons = (game: string) => {
     saveCount(`card-deck.${game}`, 4);
     renderRules(`/rules/card-deck/${game}`);
     openSetup();
-    return screen.queryAllByRole('link', { name: 'Pick a player' });
+    return screen.queryAllByRole('button', { name: 'Pick a player' });
   };
 
   it('offers Pick a player where the rulebook names no leader, and not where it does', () => {
-    expect(pickLinks('go-fish')).toHaveLength(1);
+    expect(pickButtons('go-fish')).toHaveLength(1);
     cleanup();
     for (const game of ['euchre', 'hearts', 'spades']) {
-      expect(pickLinks(game), game).toHaveLength(0);
+      expect(pickButtons(game), game).toHaveLength(0);
       cleanup();
     }
   });

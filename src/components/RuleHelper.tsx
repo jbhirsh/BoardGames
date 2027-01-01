@@ -4,13 +4,15 @@ import TutorialButton from './TutorialButton';
 import Segmented from './Segmented';
 import HelperFrame, { type FrameProps } from './HelperFrame';
 import { SheetClose } from './SheetFrame';
+import { useHelperTimer, type HelperTimerValue } from '../context/helperTimerValue';
 import { headerButtonLiveClass } from './sharedClasses';
 
-export type HelperTab = 'howto' | 'setup' | 'end' | 'campaign' | 'ask';
+export type HelperTab = 'howto' | 'setup' | 'timer' | 'end' | 'campaign' | 'ask';
 
 const TITLES: Record<HelperTab, string> = {
   setup: 'Setup',
   howto: 'How to play',
+  timer: 'Timer',
   end: 'Game end',
   campaign: 'Campaign',
   ask: 'Ask AI',
@@ -34,7 +36,12 @@ export function RuleHelperToggle({ open, onClick }: { open: boolean; onClick: ()
   );
 }
 
-function label(k: HelperTab, many: boolean, setupDone: boolean | undefined) {
+/** The countdown, while a timer runs or is paused; the Timer tab's label then. */
+const countdown = (helper: HelperTimerValue | null) =>
+  helper && helper.timer.timer.status !== 'idle' ? helper.time : null;
+
+function label(k: HelperTab, many: boolean, setupDone: boolean | undefined, time: string | null) {
+  if (k === 'timer' && time !== null) return <span className="text-blue tabular-nums">{time}</span>;
   if (k === 'setup' && setupDone) {
     return (
       <span className="inline-flex items-center gap-1.5">
@@ -69,7 +76,7 @@ function useVisited(open: boolean, tab: HelperTab) {
 
 /**
  * The Rule Helper (#624, #886), in the column or the dock (HelperFrame).
- * Its tabs are those the game has: Setup, How to play, Game end, Campaign and Ask AI.
+ * Its tabs are those the game has: Setup, How to play, Timer, Game end, Campaign and Ask AI.
  */
 export default function RuleHelper({
   tabs,
@@ -94,6 +101,7 @@ export default function RuleHelper({
   const keys = (Object.keys(TITLES) as HelperTab[]).filter((k) => Boolean(tabs[k]));
   const alone = keys.length === 1 && keys[0] === 'ask';
   const { column, open, onOpen, onClose } = frame;
+  const time = countdown(useHelperTimer());
   const visited = useVisited(open, tab);
   // Each tab keeps its place: where it was scrolled to is put back as it is shown again.
   const panels = useRef(new Map<HelperTab, HTMLDivElement>());
@@ -122,15 +130,16 @@ export default function RuleHelper({
       fill
       tall={!column}
       tight={keys.length > 3}
-      natural={keys.length > 4}
+      // Beside the rulebook there is room for five tabs of one width.
+      natural={keys.length > 4 && !column}
       label="Rule Helper"
       value={open ? tab : []}
       onChange={press}
       items={keys.map((k) => ({
         key: k,
-        label: label(k, keys.length > 4, setupDone),
-        name: k === 'ask' ? TITLES.ask : undefined,
-        focusTarget: k === 'setup' ? 'setup' : undefined,
+        label: label(k, keys.length > 4, setupDone, time),
+        name: k === 'ask' ? TITLES.ask : k === 'timer' && time !== null ? `Timer, ${time}` : undefined,
+        focusTarget: k === 'setup' || k === 'timer' ? k : undefined,
       }))}
     />
   );
@@ -141,7 +150,7 @@ export default function RuleHelper({
         <>
           {tab !== 'ask' && note}
           {tab !== 'ask' && tutorial && (
-            <div className="px-4 pt-3 [&_a]:w-full [&_a]:justify-center">
+            <div className={`px-4 pt-3 [&_a]:w-full [&_a]:justify-center ${tab === 'timer' ? 'pb-1' : ''}`}>
               <TutorialButton href={tutorial} />
             </div>
           )}
@@ -150,13 +159,14 @@ export default function RuleHelper({
             .map((k) => (
               <div
                 key={k}
+                data-helper-panel
                 hidden={k !== tab}
                 ref={(el) => {
                   if (el) panels.current.set(k, el);
                   else panels.current.delete(k);
                 }}
                 onScroll={(e) => places.current.set(k, e.currentTarget.scrollTop)}
-                className={`min-h-0 flex-1 overscroll-contain ${k === 'ask' ? 'flex flex-col [[hidden]]:hidden' : 'overflow-y-auto'} ${k === 'campaign' ? '@container-size' : ''}`}
+                className={`min-h-0 flex-1 overscroll-contain ${k === 'ask' ? 'flex flex-col [[hidden]]:hidden' : 'overflow-y-auto'} ${k === 'campaign' || k === 'timer' ? '@container-size' : ''}`}
               >
                 {tabs[k]}
               </div>

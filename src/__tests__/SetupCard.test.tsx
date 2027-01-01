@@ -532,19 +532,27 @@ describe('the setup card on the rules page', () => {
     expect(tabs.compareDocumentPosition(setupButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('puts Pick a player inside the step where the group chooses someone, as its own link that does not tick the step', () => {
+  it('puts Pick a player inside the step where the group chooses someone, and opens it without ticking the step', async () => {
     renderRules('/rules/bananagrams?p=4');
     fireEvent.click(setupButton());
-    const link = within(screen.getByRole('region', { name: /^Setup for / })).getByRole('link', {
-      name: 'Pick a player',
-    });
-    expect(link).toHaveAttribute('href', '/first/bananagrams');
+    const setup = within(screen.getByRole('region', { name: /^Setup for / }));
+    const pick = setup.getByRole('button', { name: 'Pick a player' });
     const step = boxes().find((b) => /Pick a player to call/.test(b.getAttribute('aria-label') ?? ''))!;
     expect(step).toHaveAttribute('aria-checked', 'false');
-    // A step that has the link inside it needs no button of its own under the steps.
-    expect(screen.getAllByRole('link', { name: 'Pick a player' })).toHaveLength(1);
-    fireEvent.click(link);
+    // A step that has the button inside it needs none of its own under the steps.
+    expect(screen.getAllByRole('button', { name: 'Pick a player' })).toHaveLength(1);
+    expect(screen.queryByRole('region', { name: 'Pick a player' })).toBeNull();
+    fireEvent.click(pick);
+    expect(pick).toHaveAttribute('aria-expanded', 'true');
     expect(step).toHaveAttribute('aria-checked', 'false');
+    const picker = await screen.findByRole('region', { name: 'Pick a player' });
+    expect(within(picker).getByRole('link', { name: 'Open the full Pick a player page' })).toHaveAttribute(
+      'href',
+      '/first/bananagrams',
+    );
+    expect(await within(picker).findByRole('button', { name: 'Spin' })).toBeInTheDocument();
+    fireEvent.click(pick);
+    expect(screen.queryByRole('region', { name: 'Pick a player' })).toBeNull();
   });
 });
 

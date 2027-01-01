@@ -1,13 +1,12 @@
 import { useId, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
 import type { RuleLine } from '../data/scoreCalculators';
 import { citesIn, type Cite } from '../data/setupTypes';
-import { CalculatorIcon } from './Icons';
+import HelperCalculator from './HelperCalculator';
 import LineChips from './LineChips';
 import LineText from './LineText';
 import { CountChips } from './SetupCard';
+import { TimerRow } from './TimerWords';
 import { hasColumns } from '../utils/howtoLayout';
-import { headerButtonClass, headerButtonLiveClass } from './sharedClasses';
 
 const WIN = (
   <svg
@@ -65,18 +64,21 @@ function Line({
   const text = conditionOf(line);
   const wide = hasColumns(text);
   return (
-    <li className={`flex items-center border-t border-border pl-4 first:border-t-0 ${wide ? 'flex-wrap' : ''}`}>
+    <TimerRow
+      className="border-t border-border first:border-t-0"
+      inner={`flex items-center pl-4 ${wide ? 'flex-wrap' : ''}`}
+    >
       <div className={`min-w-0 py-3 text-[14px] leading-[1.4] text-text ${wide ? 'w-full pr-4' : 'flex-1 pr-2'}`}>
         <LineText text={text} />
       </div>
       <LineChips cites={citesIn(line)} pdf={pdf} label={label} readerFailed={readerFailed} onOpen={onOpen} row={wide} />
-    </li>
+    </TimerRow>
   );
 }
 
 /**
- * Rule Helper's Game end tab (#624): win, lose and end cards with pages, then folded Scoring Rules. A
- * co-operative game that keeps no points puts `intro` first.
+ * Rule Helper's Game end tab (#624): the calculator (#912), then win, lose and end cards with pages.
+ * Folded Scoring Rules come last. A co-operative game that keeps no points puts `intro` first.
  */
 export default function GameEnd({
   lines,
@@ -101,7 +103,7 @@ export default function GameEnd({
   intro?: string;
   /** What follows the Scoring Rules (the link to open an issue for a calculator a game needs). */
   extra?: ReactNode;
-  /** The game's score pad, when it has one: a button at the end of the card. */
+  /** The game's score pad, when it has one: a calculator card at the top. */
   score?: { to: string; state: unknown };
   pdf: string;
   /** The rulebook's name, for each chip's label. */
@@ -115,6 +117,7 @@ export default function GameEnd({
   const scoring = intro === undefined ? points : [{ text: intro }, ...points];
   return (
     <div aria-label="Game end" className="flex flex-col gap-3 p-4">
+      {score && <HelperCalculator key={score.to} score={score} />}
       {picker && (
         <div>
           {picker.players === null && <p className="mb-2 text-[14px] text-text2">How many are playing?</p>}
@@ -180,15 +183,6 @@ export default function GameEnd({
         </section>
       )}
       {extra}
-      {score && (
-        <Link
-          to={score.to}
-          state={score.state}
-          className={`${headerButtonClass} ${headerButtonLiveClass} w-full justify-center`}
-        >
-          <CalculatorIcon /> Score
-        </Link>
-      )}
     </div>
   );
 }

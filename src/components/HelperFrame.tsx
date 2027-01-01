@@ -1,6 +1,7 @@
 // Where the Rule Helper sits (#886): a column beside the rulebook on wide windows.
 // Else it is a dock of tabs at the bottom. Neither is a dialog, as the rules stay usable.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { HelperRaiseContext } from '../context/helperFrameValue';
 import { REDUCED_MOTION } from '../hooks/useMediaQuery';
 import { useColumnTop } from '../hooks/useColumnTop';
 import { useDockDrag } from '../hooks/useDockDrag';
@@ -114,6 +115,9 @@ export default function HelperFrame({
   const [tall, setTall] = useState(false);
   // A dock dragged up to full height comes back at half.
   if (tall && !open) setTall(false);
+  const raise = useCallback(() => {
+    if (!column) setTall(true);
+  }, [column]);
   const size = useDockHeight(!column, tall);
   const top = useColumnTop(column && open);
   const shown = useGrowFrom(panel, open, column);
@@ -121,6 +125,8 @@ export default function HelperFrame({
   useHandFocus(panel, open);
   useScrollAway(!column && open, panel, onClose);
   const drag = useDockDrag(panel, { open, tall, setTall, onOpen, onClose });
+
+  const body = <HelperRaiseContext value={raise}>{children}</HelperRaiseContext>;
 
   if (column) {
     return (
@@ -135,7 +141,7 @@ export default function HelperFrame({
           <div className="@container min-w-0 flex-1">{shown && header}</div>
           <SheetClose label="Close Rule Helper" onClick={onClose} />
         </div>
-        {children}
+        {body}
       </section>
     );
   }
@@ -176,7 +182,7 @@ export default function HelperFrame({
         inert={!open}
         className={`flex min-h-0 flex-1 flex-col overflow-hidden border-t border-border [transition:opacity_0.2s,visibility_0s_0.4s] motion-reduce:transition-none ${open ? 'visible opacity-100 delay-[0s]' : 'invisible opacity-0'}`}
       >
-        {children}
+        {body}
       </div>
     </section>
   );

@@ -29,6 +29,11 @@ export interface TableTimerProps {
   onNextTeam?: () => void;
   /** Called once when a turn runs out. */
   onEnd?: () => void;
+  /**
+   * The Rule Helper's countdown (#912), which this then draws in its tab. Its owner keeps the sound,
+   * the red screen and the spoken steps, as the tab may be hidden. `storageKey` is then ignored.
+   */
+  shared?: ReturnType<typeof useTableTimer>;
 }
 
 const lengthWords = (seconds: number) => clock(seconds);
@@ -59,6 +64,7 @@ function Dial({
   sub,
   light = false,
   idle = false,
+  fit = false,
 }: {
   fraction: number;
   time: string;
@@ -66,6 +72,8 @@ function Dial({
   /** White on the red time's-up screen. */
   light?: boolean;
   idle?: boolean;
+  /** Also no taller than its tab leaves room for (#912). */
+  fit?: boolean;
 }) {
   const r = 150;
   const c = 2 * Math.PI * r;
@@ -73,7 +81,9 @@ function Dial({
   if (light) digits = 'text-on-fill';
   else if (idle) digits = 'text-text2';
   return (
-    <div className="@container relative mx-auto aspect-square w-full max-w-85">
+    <div
+      className={`@container relative mx-auto aspect-square w-full ${fit ? 'max-w-[min(340px,100cqh-164px)]' : 'max-w-85'}`}
+    >
       <svg viewBox="0 0 340 340" className="absolute inset-0 size-full" aria-hidden>
         <circle
           cx="170"
@@ -142,7 +152,7 @@ function TimeUp({
   id: string;
   team: { number: number; name: string } | undefined;
   onReset: () => void;
-  onNextTeam: () => void;
+  onNextTeam: (() => void) | undefined;
 }) {
   return (
     <div
@@ -166,7 +176,7 @@ function TimeUp({
       <div className="flex flex-1 items-center justify-center rounded-panel border border-on-fill/30 p-4">
         <Dial fraction={0} time="0:00" sub="Time's up" light />
       </div>
-      <div className={`grid gap-3 ${team ? 'grid-cols-2' : 'grid-cols-1'}`}>
+      <div className={`grid gap-3 ${team && onNextTeam ? 'grid-cols-2' : 'grid-cols-1'}`}>
         <button
           type="button"
           data-focus-target
@@ -176,7 +186,7 @@ function TimeUp({
           <ResetIcon />
           Reset
         </button>
-        {team && (
+        {team && onNextTeam && (
           <button
             type="button"
             onClick={onNextTeam}
@@ -231,6 +241,62 @@ function TimerSettings({
   );
 }
 
+/** The screen reader hears the time at the announced steps only. */
+export function TimeAnnouncer({ timer }: { timer: ReturnType<typeof useTableTimer> }) {
+  const { status } = timer.timer;
+  const left = secondsLeft(timer.timer, timer.now);
+  let heard = '';
+  if (status === 'done') heard = "Time's up";
+  else if (status === 'running' && announces(left)) heard = `${left} seconds left`;
+  return (
+    <div className="sr-only" aria-live="polite">
+      {heard}
+    </div>
+  );
+}
+
+/**
+ * The red screen over the page when a turn ends. It is modal: the page behind is inert. It takes
+ * the focus, so a screen reader hears it. Closing hands focus back, or to `fallback`.
+ */
+export function TimeUpScreen({
+  team,
+  onReset,
+  onNextTeam,
+  fallback,
+}: {
+  team: { number: number; name: string } | undefined;
+  onReset: () => void;
+  /** Left out where something else moves the turn on, as a score pad does. */
+  onNextTeam?: () => void;
+  fallback?: { readonly current: HTMLElement | null };
+}) {
+  const timeUp = useRef<HTMLDivElement>(null);
+  const doneId = useId();
+  // This effect is ahead of useDialogFocus, to read what had the focus.
+  useLayoutEffect(() => {
+    const root = document.getElementById('root');
+    if (!root) return;
+    const opener = present(document.activeElement);
+    const other = fallback?.current;
+    root.inert = true;
+    return () => {
+      // Usable again first, as nothing inert takes focus. Only a sheet's control is sure to still be
+      // there: the timer's own Reset goes as the turn resets.
+      root.inert = false;
+      const back = opener.closest('[role="dialog"]') ? (opener as HTMLElement) : (other ?? (opener as HTMLElement));
+      back.focus({ preventScroll: true });
+    };
+  }, [fallback]);
+  useScrollLock(true);
+  // Escape closes it, as Reset does.
+  useDialogFocus(timeUp, true, onReset);
+  return createPortal(
+    <TimeUp ref={timeUp} id={doneId} team={team} onReset={onReset} onNextTeam={onNextTeam} />,
+    document.body,
+  );
+}
+
 /**
  * The table timer (#422), embeddable: the page gives length, storage and turn. State keeps the end
  * time, so hidden pages show "Time's up" on return. Red pulse, steady with reduced motion; beep
@@ -245,12 +311,14 @@ export default function TableTimer({
   onTeams,
   onNextTeam,
   onEnd,
+  shared,
 }: TableTimerProps) {
   const [sheet, setSheet] = useState<'settings' | 'order' | null>(null);
-  const timer = useTableTimer(storageKey, seconds, () => {
+  const own = useTableTimer(shared ? null : storageKey, seconds, () => {
     playEnd();
     onEnd?.();
   });
+  const timer = shared ?? own;
   const { start, pause, reset, setLength } = timer;
   const state = timer.timer;
   const left = secondsLeft(state, timer.now);
@@ -261,33 +329,6 @@ export default function TableTimer({
   const hasTeams = team !== undefined && teams !== undefined;
   const teamName = (n: number) => teamNames?.[n - 1] ?? `Team ${n}`;
   const main = useRef<HTMLButtonElement>(null);
-  const timeUp = useRef<HTMLDivElement>(null);
-  const doneId = useId();
-
-  // The red screen is modal: the page behind is inert. The screen takes the focus, so a screen reader
-  // hears it. This effect is ahead of useDialogFocus, to read what had the focus.
-  useLayoutEffect(() => {
-    const root = document.getElementById('root');
-    if (!done || !root) return;
-    const opener = present(document.activeElement);
-    const button = present(main.current);
-    root.inert = true;
-    return () => {
-      // Usable again first, as nothing inert takes focus. Only a sheet's control is sure to still be
-      // there: the timer's own Reset goes as the turn resets.
-      root.inert = false;
-      const back = opener.closest('[role="dialog"]') ? (opener as HTMLElement) : button;
-      back.focus({ preventScroll: true });
-    };
-  }, [done]);
-  useScrollLock(done);
-  // Escape closes it, as Reset does.
-  useDialogFocus(timeUp, done, reset);
-
-  // The screen reader hears the time at the announced steps only.
-  let heard = '';
-  if (done) heard = "Time's up";
-  else if (running && announces(left)) heard = `${left} seconds left`;
 
   function toggle() {
     if (running) {
@@ -304,7 +345,13 @@ export default function TableTimer({
 
   return (
     <>
-      <div className={`${panelClass} items-center justify-center pt-16! sm:min-h-0 sm:flex-none`}>
+      <div
+        className={
+          shared
+            ? 'relative flex min-h-full flex-col items-center justify-center p-4 pt-14'
+            : `${panelClass} items-center justify-center pt-16! sm:min-h-0 sm:flex-none`
+        }
+      >
         <div className="absolute inset-x-4 top-4 z-10 flex items-center justify-between gap-2">
           {hasTeams ? (
             <button
@@ -345,10 +392,8 @@ export default function TableTimer({
             )}
           </span>
         </div>
-        <Dial fraction={isIdle ? 1 : fractionLeft(state, timer.now)} time={time} idle={isIdle} />
-        <div className="sr-only" aria-live="polite">
-          {heard}
-        </div>
+        <Dial fraction={isIdle ? 1 : fractionLeft(state, timer.now)} time={time} idle={isIdle} fit={Boolean(shared)} />
+        {!shared && <TimeAnnouncer timer={timer} />}
         <div className="mt-4 flex w-full items-center gap-3">
           <button ref={main} type="button" className={`${timerMainClass} w-auto! flex-1 shrink!`} onClick={toggle}>
             {running ? <PauseIcon /> : <PlayIcon />}
@@ -362,17 +407,14 @@ export default function TableTimer({
           )}
         </div>
       </div>
-      {done &&
-        createPortal(
-          <TimeUp
-            ref={timeUp}
-            id={doneId}
-            team={hasTeams ? { number: team, name: teamName(team) } : undefined}
-            onReset={reset}
-            onNextTeam={nextTeam}
-          />,
-          document.body,
-        )}
+      {done && !shared && (
+        <TimeUpScreen
+          team={hasTeams ? { number: team, name: teamName(team) } : undefined}
+          onReset={reset}
+          onNextTeam={nextTeam}
+          fallback={main}
+        />
+      )}
       {sheet === 'settings' && (
         <TimerSettings
           length={state.length}
@@ -399,17 +441,20 @@ export default function TableTimer({
               </span>
             </div>
           ))}
-          <button
-            type="button"
-            className={timerQuietClass}
-            onClick={() => {
-              setSheet(null);
-              nextTeam();
-            }}
-          >
-            <NextIcon />
-            Next team
-          </button>
+          {/* The helper's countdown has no next team while a score pad moves the turns. */}
+          {(!shared || onNextTeam) && (
+            <button
+              type="button"
+              className={timerQuietClass}
+              onClick={() => {
+                setSheet(null);
+                nextTeam();
+              }}
+            >
+              <NextIcon />
+              Next team
+            </button>
+          )}
           <button type="button" className={timerQuietClass} onClick={() => setSheet(null)}>
             Done
           </button>

@@ -78,7 +78,7 @@ describe('SetupCard lines', () => {
     const setup = state({ lines: [line('p', ['Then ', { pick: 'Pick a player' }, ' to start.'])] });
     view({ setup });
     expect(screen.getByRole('checkbox')).toHaveTextContent('Then Pick a player to start.');
-    expect(screen.queryByRole('link', { name: /Pick a player/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Pick a player/ })).toBeNull();
     expect(screen.getByRole('checkbox').parentElement?.getAttribute('role')).not.toBe('presentation');
   });
 
@@ -86,7 +86,7 @@ describe('SetupCard lines', () => {
     const setup = state();
     view({ setup, whoStarts: { to: '/first', state: null } });
     for (const box of screen.getAllByRole('checkbox')) expect(box).not.toHaveAttribute('aria-label');
-    expect(screen.queryByRole('link', { name: /Pick a player/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Pick a player/ })).toBeNull();
   });
 });
 
@@ -108,7 +108,7 @@ describe('SetupCard a line with Pick a player', () => {
   const picky = () =>
     state({ lines: [line('p', ['Then ', { pick: 'Pick a player' }, ' to start ', { n: '2' }, '.'])] });
 
-  it('ticks from its box and from a tap on its words, but not from the link', () => {
+  it('ticks from its box and from a tap on its words, but not from the button', () => {
     const setup = picky();
     view({ setup, whoStarts: { to: '/first', state: null } });
     const box = screen.getByRole('checkbox', { name: 'Then Pick a player to start 2.' });
@@ -117,18 +117,18 @@ describe('SetupCard a line with Pick a player', () => {
     fireEvent.click(screen.getByText(/to start/));
     expect(setup.tick).toHaveBeenCalledTimes(2);
     expect(setup.tick).toHaveBeenLastCalledWith('p');
-    fireEvent.click(screen.getByRole('link', { name: 'Pick a player' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pick a player' }));
     expect(setup.tick).toHaveBeenCalledTimes(2);
   });
 
-  it('gives the link the words its line has for it', () => {
+  it('gives the button the words its line has for it', () => {
     const setup = state({ lines: [line('p', [{ pick: 'Decide which team' }, ' goes first.'])] });
     view({ setup, whoStarts: { to: '/first', state: null } });
     expect(screen.getByRole('checkbox', { name: 'Decide which team goes first.' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Decide which team' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Decide which team' })).toBeInTheDocument();
   });
 
-  it('keeps the link from reaching the card behind it', () => {
+  it('keeps the button from reaching the card behind it', () => {
     const setup = picky();
     const behind = vi.fn();
     render(
@@ -144,7 +144,7 @@ describe('SetupCard a line with Pick a player', () => {
         </div>
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole('link', { name: 'Pick a player' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pick a player' }));
     expect(behind).not.toHaveBeenCalled();
   });
 });

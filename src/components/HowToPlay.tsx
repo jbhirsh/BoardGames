@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { HOWTO_SECTIONS, type HowtoLine } from '../data/gameCards';
 import type { Game } from '../data/types';
+import { TimerRow } from './TimerWords';
 import FoldRow from './FoldRow';
 import HouseRules from './HouseRules';
 import { citesIn, type Cite } from '../data/setupTypes';
@@ -43,7 +44,11 @@ function Lines({
       {lines.map((l, i) => {
         const wide = hasColumns(l.text);
         return (
-          <li key={l.id} className={`flex items-center pl-4 ${wide ? 'flex-wrap' : ''}`}>
+          <TimerRow
+            key={l.id}
+            inner={`flex items-center pl-4 ${wide ? 'flex-wrap' : ''}`}
+            indent={numbered ? 'pl-13' : 'pl-4'}
+          >
             <span className={`flex min-w-0 items-start gap-3 py-2 ${wide ? 'w-full pr-4' : 'flex-1'}`}>
               {numbered && (
                 <span
@@ -58,7 +63,7 @@ function Lines({
               </div>
             </span>
             <LineChips cites={citesIn(l)} {...chips} row={wide} />
-          </li>
+          </TimerRow>
         );
       })}
     </ul>

@@ -1,4 +1,4 @@
-// Approved cards only (#517): the Rule Helper's Score link, two-name setup, then two rounds until Ana wins.
+// Approved cards only (#517): the Rule Helper's calculator, its full page, two-name setup, then two rounds until Ana wins.
 //
 //   npm run pr-gif -- scripts/gif-scenarios/cards-score.ts
 //
@@ -24,14 +24,14 @@ export default {
   },
   play: async (page, gif) => {
     await gif.hold(1500);
-    // Score ends the Rule Helper's Game end tab.
+    // The calculator heads the Rule Helper's Game end tab; its arrows open the full page.
     const toggle = page.getByRole('button', { name: 'Rule Helper', exact: true });
     // A phone's dock has no button: its tabs open it.
     if (await toggle.isVisible()) await gif.click(page, toggle);
     await gif.hold(1000);
     await gif.click(page, page.getByRole('region', { name: 'Rule Helper' }).getByText('Game end'));
     await gif.hold(1000);
-    await gif.click(page, page.getByRole('link', { name: 'Score', exact: true }));
+    await gif.click(page, page.getByRole('link', { name: 'Open the full score page' }));
     const players = page.getByRole('region', { name: 'Players' });
     await players.waitFor();
     await gif.hold(1200);

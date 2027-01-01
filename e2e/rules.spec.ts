@@ -196,7 +196,7 @@ test('a starter question asks itself, and a game with a calculator links to it',
 
   await openGameEnd(page);
 
-  await page.getByRole('link', { name: 'Score', exact: true }).click();
+  await page.getByRole('link', { name: 'Open the full score page' }).click();
   await expect(page).toHaveURL(/\/score\/7-wonders$/);
 });
 

@@ -190,10 +190,11 @@ function isLoading(games: Games, known: boolean, padded: boolean): boolean {
 /**
  * /score/:slug/:part?: a coded pad (data/scoreCalculators.ts), else the owner's approved calculator
  * (the game's, or a `part`'s); else not-found. Pads persist in localStorage. Coded pads need no
- * games answer.
+ * games answer. `at` draws it inside the Rule Helper (#912), for that game.
  */
-export default function ScoreCalculatorPage() {
-  const { slug = '', part } = useParams<{ slug: string; part?: string }>();
+export default function ScoreCalculatorPage({ at }: { at?: { slug: string; part: string | undefined } }) {
+  const route = useParams<{ slug: string; part?: string }>();
+  const { slug = '', part } = at ?? route;
   const games = useGames();
   const game = findGame(games, slug);
   const sub = game?.subgames?.find((s) => s.slug === part);
@@ -231,6 +232,7 @@ export default function ScoreCalculatorPage() {
       art={game}
       loading={isLoading(games, Boolean(game), Boolean(pad ?? stored))}
       padGame={padGame}
+      inline={at !== undefined}
     >
       {!pad && games.cardsStatus === 'failed' && (
         <Notice tone="error" action={{ label: 'Try again', onClick: games.reload }}>

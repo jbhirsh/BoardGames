@@ -63,7 +63,7 @@ const FLOWS = {
   score: {
     steps: [
       ...toGame('Taboo'),
-      { tap: [(p) => p.getByRole('link', { name: 'Score', exact: true })] },
+      { tap: [(p) => p.getByRole('link', { name: 'Open the full score page' })] },
       { tap: [(p) => p.getByRole('button', { name: 'Start', exact: true })] },
     ],
     end: [(p) => p.getByRole('button', { name: 'Start the timer' }), (p) => p.getByRole('heading', { name: /Team 1/ })],
@@ -73,9 +73,19 @@ const FLOWS = {
     steps: [
       ...toGame('Poetry for Neanderthals'),
       ...openSetup,
-      { tap: [(p) => p.getByRole('link', { name: /Pick a player/ })] },
+      {
+        tap: [
+          (p) => p.getByRole('button', { name: /Pick a player/ }),
+          (p) => p.getByRole('link', { name: /Pick a player/ }),
+        ],
+      },
       { tap: [(p) => p.getByRole('button', { name: 'Spin' })] },
-      { tap: [(p) => p.getByRole('link', { name: 'Start the timer' })] },
+      {
+        tap: [
+          (p) => p.getByRole('button', { name: 'Start the timer' }),
+          (p) => p.getByRole('link', { name: 'Start the timer' }),
+        ],
+      },
     ],
     end: [(p) => p.getByRole('button', { name: 'Start' })],
   },

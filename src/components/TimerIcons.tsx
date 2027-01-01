@@ -19,6 +19,8 @@ function icon(paths: ReactNode, size = 15, strokeWidth = 1.8) {
   );
 }
 
+/** Two arrows outward: opens something in full. */
+export const GrowIcon = () => icon(<path d="M9.5 2.5h4v4M13.5 2.5l-4.75 4.75M6.5 13.5h-4v-4M2.5 13.5l4.75-4.75" />);
 /** A right arrow, the card's Play. */
 export const ArrowRightIcon = () => icon(<path d="M3 8h10M9 4l4 4-4 4" />);
 export const ResetIcon = ({ size }: { size?: number } = {}) =>
