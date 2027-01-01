@@ -176,6 +176,30 @@ describe('the countdown while a team calculator has a game on', () => {
     expect(within(up).queryByRole('button', { name: /Next team/ })).toBeNull();
   });
 
+  it('still names the pad’s turn after the page is left, with the pad unopened', async () => {
+    renderAt('/rules/taboo');
+    const card = await startPad('Owls', 'Hawks');
+    fireEvent.click(within(card).getByRole('button', { name: /End turn/ }));
+    cleanup();
+    renderAt('/rules/taboo');
+    openSetup();
+    press(tabs(), 'Timer');
+    expect(screen.getByRole('button', { name: "Hawks's turn. Show the turn order" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    run(61);
+    const up = screen.getByRole('alertdialog', { name: "Time's up" });
+    expect(up).toHaveTextContent('Hawks is done');
+    expect(within(up).queryByRole('button', { name: /Next team/ })).toBeNull();
+  });
+
+  it('keeps its own teams when the saved game can’t be read', () => {
+    window.localStorage.setItem('gameroom:score:card:taboo', '{');
+    renderAt('/rules/taboo');
+    openSetup();
+    press(tabs(), 'Timer');
+    expect(screen.getByRole('button', { name: /Team 1's turn/ })).toBeInTheDocument();
+  });
+
   it('gets its own teams back once the pad’s game is cleared', async () => {
     renderAt('/rules/taboo');
     const card = await startPad('Owls');

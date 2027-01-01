@@ -5,7 +5,7 @@
  * - `**First round.**` is bold.
  * - `**5**` or `**6th**` changes with the player count, so it is blue. A setup line stores
  *   `{ n: '5' }`, and the editor shows `{5}`.
- * - `{pick}` links to the first-player picker. `{pick: Choose a Hero}` gives it words.
+ * - `{pick}` opens the first-player picker. `{pick: Choose a Hero}` gives it words.
  * - `{piece 2: robber}` has a picture (`markPieces`).
  * - `{timer: sand timer}` opens a timer (`markTimer`).
  *
@@ -18,7 +18,7 @@ import { must } from '../../shared/must.ts';
 const NUMBER = String.raw`[+−-]?\$?\d[\d,.–-]*(?:st|nd|rd|th|[%+])?`;
 const NUMBER_MARK = new RegExp(String.raw`\*\*(${NUMBER})\*\*`, 'g');
 
-/** What the link to the first-player picker says unless its line gives it words of its own. */
+/** What opens the first-player picker says unless its line gives it words of its own. */
 const PICK_WORDS = 'Pick a player';
 
 /** A run of a line's words, drawn one way. */
@@ -40,7 +40,7 @@ export const numbersPlain = (text: string): string => text.replace(NUMBER_MARK, 
 export const textToRule = (text: string): string =>
   text.replace(/\{([^{}]+)\}/g, (braced, words: string) => (words.trim() === '' ? braced : `**${words.trim()}**`));
 
-/** A setup line's pieces as one string, with `{5}` for a number that changes and `{pick}` for the link. */
+/** A setup line's pieces as one string, with `{5}` for a number that changes and `{pick}` for the picker. */
 export function setupToText(text: readonly (string | { n: string } | { pick: string })[]): string {
   return text
     .map((t) =>

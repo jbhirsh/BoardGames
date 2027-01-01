@@ -2,7 +2,7 @@
  * Stored game cards (#517, game_cards), readers and adapters. Drafted by api/_lib/cardDraft.ts, owner-approved per
  * part, in the `approvedCards` answer. Kinds: setup (SetupCardJson), scoring (ScoringJson), calculator
  * (CalculatorJson). Lines cite up to ten server-verified `sources` (`book` 1 is own; cardBooks). `{ n }` varies by
- * count; `{ pick }` links the picker. Readers return null on bad shapes.
+ * count; `{ pick }` opens the picker. Readers return null on bad shapes.
  */
 import { numbersPlain } from './lineMarks';
 import { withPickFirst } from './setupLines';
@@ -463,7 +463,7 @@ function citesOf(
   return { ...first, ...(rest.length > 0 ? { more: rest } : {}) };
 }
 
-/** A setup line's pieces with `{ n }` and `**5**` as plain words, and its pick link kept. */
+/** A setup line's pieces with `{ n }` and `**5**` as plain words, and its pick words kept. */
 function plainPieces(text: SetupCardJson['lines'][number]['text']): SetupText {
   const words = text.map((t) => (typeof t !== 'string' && 'n' in t ? t.n : t));
   if (!words.some((t) => typeof t === 'string' && t.includes('**'))) return words;
@@ -479,7 +479,7 @@ function plainPieces(text: SetupCardJson['lines'][number]['text']): SetupText {
 
 /**
  * The page's setup card from a stored one. A sourced starter line has a chip; else the last step
- * links the picker, unless a `{ pick }` line does. Blue only for count-varying numbers. `tab` is
+ * opens the picker, unless a `{ pick }` line does. Blue only for count-varying numbers. `tab` is
  * the card's book 1.
  */
 export function setupCardOf(
