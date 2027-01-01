@@ -85,7 +85,7 @@ export const POLL: Scenario[] = [
     }),
   },
   {
-    // Who voted: a phone writes them beside the button, and a wider screen shows them on a Tab or a press and hold.
+    // Who voted: a phone writes them beside the button. Wider screens show them on a Tab or a press and hold.
     name: 'poll-voters',
     open: async (page) => {
       await pollPage({ poll: pollOf() })(page);
