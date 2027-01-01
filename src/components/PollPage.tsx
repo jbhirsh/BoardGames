@@ -271,7 +271,7 @@ export default function PollPage() {
         onRename={() => setAsking('change')}
       />
       {poll.masked && (
-        <p className="text-center text-[12px] text-text2 sm:text-left">
+        <p className="text-center text-[14px] text-text2 sm:text-left">
           Names are swapped for Clue characters because someone voted anonymously.
         </p>
       )}
