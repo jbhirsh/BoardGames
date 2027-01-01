@@ -16,8 +16,8 @@ test('Dungeon Crawler Carl picks a floor', async ({ page }) => {
 test('Hogwarts Battle picks a game', async ({ page }) => {
   await page.goto('/rules/hogwarts-battle');
   await page.getByRole('button', { name: 'Rule Helper' }).click();
-  await page.getByRole('button', { name: 'Game 1 Campaign' }).click();
-  const sheet = page.getByRole('dialog', { name: 'What you’re playing' });
+  await page.getByRole('button', { name: /^Game 1 with/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Hogwarts Campaign' });
   await sheet.getByRole('button', { name: 'Game 3' }).click();
   await expect(page).toHaveURL(/hogwarts-battle\/game-3/);
 });

@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from 'react';
+import { Suspense, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, type Location } from 'react-router';
 import type { useHelperPicks } from '../hooks/useHelperPicks';
 import type { usePageSetup } from '../hooks/usePageSetup';
@@ -84,6 +84,8 @@ export default function RulesHelper({
 }) {
   const navigate = useNavigate();
   const { pathname }: Location<unknown> = useLocation();
+  // The campaign game just won for the first time, while the picker stamps it.
+  const [win, setWin] = useState<number | null>(null);
   const cardKey = `${game.slug}${part === undefined ? '' : `.${part}`}`;
   const howtoJson = book.part === undefined ? stored?.howto : undefined;
   // House rules head How to play, and are all of it where the rulebook has no card.
@@ -165,6 +167,8 @@ export default function RulesHelper({
                 onGame={goToGame}
                 onPlayers={choosePlayers}
                 onTries={() => picks.setTab('campaign')}
+                win={win}
+                onWinShown={() => setWin(null)}
               />
             )}
             {book.changes && <RulebookChanges key={book.pdf} changes={book.changes} />}
@@ -227,7 +231,13 @@ export default function RulesHelper({
                 <>
                   {game.slug === DCC && picker.mode === 'campaign' && <FloorResult picker={picker} />}
                   {chapter !== null && (
-                    <GameResult game={game} chapter={chapter} onQueued={campaignPlays.onQueued} onGame={goToGame} />
+                    <GameResult
+                      game={game}
+                      chapter={chapter}
+                      onQueued={campaignPlays.onQueued}
+                      onGame={goToGame}
+                      onWin={setWin}
+                    />
                   )}
                 </>
               }

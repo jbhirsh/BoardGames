@@ -379,7 +379,7 @@
   --animate-castle-glow: castle-glow 3.4s ease-in-out infinite;
   --animate-castle-bob: castle-bob 4.6s ease-in-out infinite;
   --animate-castle-run: castle-run 54s linear -11s infinite;
-  --animate-castle-inside: castle-inside 54s linear -11s infinite;
+  --animate-castle-puffs: castle-puffs 54s linear -11s infinite;
   --animate-castle-steam: castle-steam 11s linear infinite;
   --animate-castle-twinkle: castle-twinkle 5.3s ease-in-out infinite;
   /* The people in its windows: walkers cross, and those inside breathe, eat, toast, stir and reach. */
@@ -610,16 +610,18 @@
       transform: translateX(-120px) scaleX(1);
     }
   }
-  /* The smoke over the hill while the train is inside, in step with its run. */
-  @keyframes castle-inside {
+  /* The engine's smoke stops while the train is in the tunnel, in step with castle-run. */
+  @keyframes castle-puffs {
     0%,
-    6%,
-    92%,
-    100% {
+    4% {
+      opacity: 0;
+    }
+    7%,
+    70% {
       opacity: 1;
     }
-    12%,
-    86% {
+    73.5%,
+    100% {
       opacity: 0;
     }
   }

@@ -1,8 +1,9 @@
 // Loads a picker's scene: its script and styles from public/campaign, and its pictures from the database. All only
-// once a picker opens.
+// once a picker opens. The castle's Heroes are drawn by a script of their own, which its capsule needs at once.
 import { useEffect, useState } from 'react';
 import { query } from '../client/graphql';
 import { CampaignPicturesDocument } from '../gql/graphql';
+import type { Hero } from '../utils/campaignPicker';
 
 /** The dungeon shaft, as public/campaign/dcc.js makes it. */
 export interface Shaft {
@@ -22,13 +23,16 @@ export interface HogwartsScene {
   duel: (svg: SVGSVGElement) => {
     open: () => void;
     at: (game: number, spot: [number, number], won: boolean) => void;
+    calm: () => void;
     front: () => void;
     tick: (seconds: number) => void;
   };
   clock: (host: Element, frame: (seconds: number) => void) => { start: () => void; stop: () => void };
   enchant: (svg: SVGSVGElement) => void;
-  harry: string | undefined;
 }
+
+/** Each Hero's face, as the SVG public/campaign/heroes.js draws. */
+export type HeroFaces = Record<Hero, string>;
 
 interface Scenes {
   dcc: DccScene;
@@ -38,6 +42,7 @@ interface Scenes {
 declare global {
   interface Window {
     gameRoomScenes?: { [K in keyof Scenes]?: (pictures: Record<string, string>) => Scenes[K] };
+    gameRoomHeroes?: HeroFaces;
   }
 }
 
@@ -70,16 +75,44 @@ function loadStyles() {
   document.head.append(link);
 }
 
+/** Where each scene's pictures are in the database. */
+const PICTURES: Record<keyof Scenes, string> = { dcc: 'dcc', hogwarts: 'cast' };
+
+/** Each scene's pictures once they arrive: the castle's are too many to fetch at every opening. */
+const fetched = new Map<keyof Scenes, Record<string, string>>();
+
+async function picturesOf(name: keyof Scenes) {
+  const known = fetched.get(name);
+  if (known) return known;
+  const answer = await query(CampaignPicturesDocument, { scene: PICTURES[name] });
+  // With no pictures the scene would be empty boxes: the picker goes without it.
+  if (!answer.ok || answer.data.campaignPictures.length === 0) return null;
+  const pictures = Object.fromEntries(answer.data.campaignPictures.map((p) => [`img/${p.name}.webp`, p.image]));
+  fetched.set(name, pictures);
+  return pictures;
+}
+
 async function load<K extends keyof Scenes>(name: K): Promise<Scenes[K] | null> {
   loadStyles();
-  const [ready, answer] = await Promise.all([
-    loadScript(`/campaign/${name}.js`),
-    query(CampaignPicturesDocument, { scene: name }),
-  ]);
+  const [ready, pictures] = await Promise.all([loadScript(`/campaign/${name}.js`), picturesOf(name)]);
   const make = window.gameRoomScenes?.[name];
-  // With no pictures the scene would be empty boxes: the picker goes without it.
-  if (!ready || !make || !answer.ok || answer.data.campaignPictures.length === 0) return null;
-  return make(Object.fromEntries(answer.data.campaignPictures.map((p) => [`img/${p.name}.webp`, p.image])));
+  return ready && make && pictures ? make(pictures) : null;
+}
+
+/** The Heroes' faces, or null while they load or where they can't. */
+export function useHeroFaces(): HeroFaces | null {
+  const [faces, setFaces] = useState<HeroFaces | null>(() => window.gameRoomHeroes ?? null);
+  useEffect(() => {
+    let live = true;
+    loadStyles();
+    void loadScript('/campaign/heroes.js').then(() => {
+      if (live) setFaces(window.gameRoomHeroes ?? null);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return faces;
 }
 
 /** The scene, or null while it loads or where it can't. */

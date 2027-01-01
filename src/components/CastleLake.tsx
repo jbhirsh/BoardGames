@@ -72,22 +72,25 @@ function Train() {
       {[322, 335, 347].map((x) => (
         <circle key={x} className="fill-castle-wheel" cx={x} cy="313" r="3" />
       ))}
-      {PUFFS.map(({ still, delay }) => (
-        <circle
-          key={delay}
-          className="origin-center animate-castle-steam transform-fill"
-          style={{ transform: still, animationDelay: delay }}
-          cx="345.5"
-          cy="287"
-          r="5"
-          fill="url(#castle-steam)"
-        />
-      ))}
+      {/* none while the engine is in the tunnel */}
+      <g className="animate-castle-puffs">
+        {PUFFS.map(({ still, delay }) => (
+          <circle
+            key={delay}
+            className="origin-center animate-castle-steam transform-fill"
+            style={{ transform: still, animationDelay: delay }}
+            cx="345.5"
+            cy="287"
+            r="5"
+            fill="url(#castle-steam)"
+          />
+        ))}
+      </g>
     </g>
   );
 }
 
-/** The hill at the viaduct's end, with the tunnel's mouth and the smoke of a train inside. */
+/** The hill at the viaduct's end, with the tunnel's mouth. */
 function Tunnel() {
   return (
     <>
@@ -160,19 +163,6 @@ export default function CastleLake() {
         <Tunnel />
         <g clipPath="url(#castle-track)">
           <Train />
-        </g>
-        <g className="animate-castle-inside opacity-0">
-          {['0s', '-3.6s', '-7.2s'].map((delay) => (
-            <circle
-              key={delay}
-              className="origin-center animate-castle-steam transform-fill"
-              style={{ animationDelay: delay }}
-              cx="236"
-              cy="266"
-              r="4"
-              fill="url(#castle-steam)"
-            />
-          ))}
         </g>
       </g>
     </g>

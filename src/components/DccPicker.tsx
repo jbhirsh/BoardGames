@@ -1,5 +1,5 @@
 // Dungeon Crawler Carl's picker: Campaign or Arcade, the floor in the living dungeon, and who is playing.
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Capsule, Peek, Person } from './pickerParts';
 import Segmented from './Segmented';
 import { useScene, type DccScene, type Shaft } from '../hooks/useScene';
@@ -98,11 +98,17 @@ export default function DccPicker({
   picker: CampaignPickerState;
   onPlayers: (n: number) => void;
 }) {
+  const [open, setOpen] = useState(false);
   const campaign = picker.mode === 'campaign';
   const elsewhere = campaign && picker.floor !== picker.next;
   return (
     <>
-      <Capsule title={`Floor ${picker.floor}`} note={campaign ? floorStatus(picker, picker.floor) : 'Arcade'}>
+      <Capsule
+        title={`Floor ${picker.floor}`}
+        detail={<span>{campaign ? floorStatus(picker, picker.floor) : 'Arcade'}</span>}
+        open={open}
+        onOpen={setOpen}
+      >
         <Open picker={picker} onPlayers={onPlayers} />
       </Capsule>
       {elsewhere && (

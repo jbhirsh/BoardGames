@@ -2,6 +2,7 @@ import { must } from '../../shared/must.ts';
 import type { SetupCard } from '../data/setupTypes';
 import { CAMPAIGN_GAME } from '../data/hogwartsCampaign';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadSheet } from '../client/campaignStore';
 import { FloorResult, GameResult } from '../components/CampaignResult';
@@ -17,18 +18,26 @@ import type { Attempt } from '../utils/hogwartsCampaign';
 interface Fakes {
   dcc: unknown;
   hogwarts: unknown;
+  faces: Record<string, string> | null;
+  still: boolean;
   record: { admin: boolean; ready: boolean; attempts: unknown[]; history: unknown[] };
 }
 const scenes = vi.hoisted((): Fakes => ({
   dcc: null,
   hogwarts: null,
+  faces: null,
+  still: false,
   record: { admin: false, ready: false, attempts: [], history: [] },
 }));
-vi.mock('../hooks/useScene', () => ({ useScene: (name: 'dcc' | 'hogwarts') => scenes[name] }));
+vi.mock('../hooks/useScene', () => ({
+  useScene: (name: 'dcc' | 'hogwarts') => scenes[name],
+  useHeroFaces: () => scenes.faces,
+}));
+vi.mock('../hooks/useMediaQuery', () => ({ REDUCED_MOTION: 'still', useMediaQuery: () => scenes.still }));
 vi.mock('../hooks/useCampaignRecord', () => ({ useCampaignRecord: () => scenes.record }));
 vi.mock('../components/CampaignCastle', () => ({
-  default: ({ onPick }: { onPick: (id: string) => void }) => (
-    <svg>
+  default: ({ onPick, stamped }: { onPick: (id: string) => void; stamped: string | null }) => (
+    <svg data-stamped={stamped ?? ''} data-testid="castle">
       <rect data-testid="window" onClick={() => onPick('game-3')} />
     </svg>
   ),
@@ -40,18 +49,18 @@ vi.mock('../components/LogAttemptSheet', () => ({
     onClose,
   }: {
     picked: { n: number };
-    onSaved: (id: string, c: { n: number }, won: boolean) => void;
+    onSaved: (id: string, c: { id: string; n: number }, won: boolean) => void;
     onClose: () => void;
   }) => (
     <div>
       <span>Logging {picked.n}</span>
-      <button type="button" onClick={() => onSaved('p1', { n: 2 }, true)}>
+      <button type="button" onClick={() => onSaved('p1', { id: 'game-2', n: 2 }, true)}>
         Save won
       </button>
-      <button type="button" onClick={() => onSaved('p2', { n: 2 }, false)}>
+      <button type="button" onClick={() => onSaved('p2', { id: 'game-2', n: 2 }, false)}>
         Save lost
       </button>
-      <button type="button" onClick={() => onSaved('p3', { n: 7 }, true)}>
+      <button type="button" onClick={() => onSaved('p3', { id: 'game-7', n: 7 }, true)}>
         Save last
       </button>
       <button type="button" onClick={onClose}>
@@ -76,9 +85,32 @@ beforeEach(() => {
   localStorage.clear();
   scenes.dcc = null;
   scenes.hogwarts = null;
+  scenes.faces = null;
+  scenes.still = false;
   scenes.record = { admin: false, ready: false, attempts: [], history: [] };
 });
 afterEach(() => vi.restoreAllMocks());
+
+const facesFake = Object.fromEntries(
+  ['harry', 'ron', 'hermione', 'neville'].map((h) => [h, `<svg data-who="${h}"></svg>`]),
+);
+
+/** The castle picker with Game 1 just won. */
+function Winning({ onGame }: { onGame: (n: number) => void }) {
+  const picker = useCampaignPicker('hogwarts-battle');
+  const [win, setWin] = useState<number | null>(1);
+  return (
+    <HogwartsPicker
+      picker={picker}
+      game={1}
+      win={win}
+      onGame={onGame}
+      onPlayers={vi.fn()}
+      onTries={vi.fn()}
+      onWinShown={() => setWin(null)}
+    />
+  );
+}
 
 function Dungeon({ onPlayers }: { onPlayers: (n: number) => void }) {
   const picker = useCampaignPicker(DCC);
@@ -143,29 +175,39 @@ describe('the dungeon picker', () => {
 
 function Castle({ game, onGame, onTries }: { game: number; onGame: (n: number) => void; onTries: () => void }) {
   const picker = useCampaignPicker('hogwarts-battle');
-  return <HogwartsPicker picker={picker} game={game} onGame={onGame} onPlayers={vi.fn()} onTries={onTries} />;
+  return (
+    <HogwartsPicker
+      picker={picker}
+      game={game}
+      win={null}
+      onGame={onGame}
+      onPlayers={vi.fn()}
+      onTries={onTries}
+      onWinShown={vi.fn()}
+    />
+  );
 }
 
 describe('the castle picker', () => {
   it('picks games and heroes, two at least', () => {
     const onGame = vi.fn();
     render(<Castle game={1} onGame={onGame} onTries={vi.fn()} />);
-    click('Game 1 Campaign');
+    click(/^Game 1 with/);
     click('Game 4');
     expect(onGame).toHaveBeenLastCalledWith(4);
     fireEvent.click(screen.getByTestId('window'));
     expect(onGame).toHaveBeenLastCalledWith(3);
-    const harry = screen.getByRole('button', { name: /Harry/ });
+    const harry = screen.getByRole('button', { name: 'Harry' });
     fireEvent.click(harry);
     expect(harry).toHaveAttribute('aria-pressed', 'true');
-    click(/Ron/);
+    click('Ron');
     fireEvent.click(harry);
     expect(harry).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('shows the owner her next game and tries, and runs the visitor', () => {
     scenes.record = { admin: true, ready: true, attempts: [attempt(1, true)], history: [] };
-    const duel = { open: vi.fn(), at: vi.fn(), front: vi.fn(), tick: vi.fn() };
+    const duel = { open: vi.fn(), at: vi.fn(), front: vi.fn(), calm: vi.fn(), tick: vi.fn() };
     const clock = { start: vi.fn(), stop: vi.fn() };
     let frame: (s: number) => void = () => {};
     scenes.hogwarts = {
@@ -175,14 +217,13 @@ describe('the castle picker', () => {
         return clock;
       },
       enchant: vi.fn(),
-      harry: 'data:h',
     };
     const onGame = vi.fn();
     const onTries = vi.fn();
     render(<Castle game={1} onGame={onGame} onTries={onTries} />);
     click('Back to Game 2');
     expect(onGame).toHaveBeenLastCalledWith(2);
-    click('Game 1 Won');
+    click(/^Game 1 with/);
     frame(0.1);
     expect(duel.tick).toHaveBeenCalledWith(0.1);
     expect(duel.at).toHaveBeenLastCalledWith(1, [55, 276.5], true);
@@ -197,15 +238,44 @@ describe('logging a game from Game end', () => {
   const game = { min: 2, max: 4 } as Game;
 
   it('is the owner’s alone', () => {
-    const { container } = render(<GameResult game={game} chapter={2} onQueued={vi.fn()} onGame={vi.fn()} />);
+    const { container } = render(
+      <GameResult game={game} chapter={2} onQueued={vi.fn()} onGame={vi.fn()} onWin={vi.fn()} />,
+    );
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('hands a first win to the picker', () => {
+    scenes.record = { admin: true, ready: true, attempts: [], history: [] };
+    const onGame = vi.fn();
+    const onWin = vi.fn();
+    render(<GameResult game={game} chapter={2} onQueued={vi.fn()} onGame={onGame} onWin={onWin} />);
+    click('Log the result');
+    click('Save won');
+    expect(onWin).toHaveBeenCalledWith(2);
+    expect(onGame).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a game already won', [2], false],
+    ['reduced motion', [], true],
+  ])('moves straight on after %s', (_, won, still) => {
+    owner(won);
+    scenes.still = still;
+    const onGame = vi.fn();
+    const onWin = vi.fn();
+    render(<GameResult game={game} chapter={2} onQueued={vi.fn()} onGame={onGame} onWin={onWin} />);
+    click('Log the result');
+    click('Save won');
+    expect(onGame).toHaveBeenCalledWith(3);
+    expect(onWin).not.toHaveBeenCalled();
+  });
+
   it('moves on to the next game after a win', () => {
+    scenes.still = true;
     scenes.record = { admin: true, ready: true, attempts: [], history: [] };
     const onGame = vi.fn();
     const onQueued = vi.fn();
-    render(<GameResult game={game} chapter={2} onQueued={onQueued} onGame={onGame} />);
+    render(<GameResult game={game} chapter={2} onQueued={onQueued} onGame={onGame} onWin={vi.fn()} />);
     click('Log the result');
     click('Close log');
     click('Log the result');
@@ -337,7 +407,7 @@ describe('the dungeon picker, piece by piece', () => {
 });
 
 const duelFake = () => {
-  const duel = { open: vi.fn(), at: vi.fn(), front: vi.fn(), tick: vi.fn() };
+  const duel = { open: vi.fn(), at: vi.fn(), front: vi.fn(), calm: vi.fn(), tick: vi.fn() };
   const clock = { start: vi.fn(), stop: vi.fn() };
   const enchant = vi.fn();
   const svgs: SVGSVGElement[] = [];
@@ -361,20 +431,28 @@ const owner = (won: number[]) => {
 const view = (game: number, onPlayers: (n: number) => void = vi.fn()) => <Picker game={game} onPlayers={onPlayers} />;
 function Picker({ game, onPlayers }: { game: number; onPlayers: (n: number) => void }) {
   const picker = useCampaignPicker('hogwarts-battle');
-  return <HogwartsPicker picker={picker} game={game} onGame={vi.fn()} onPlayers={onPlayers} onTries={vi.fn()} />;
+  return (
+    <HogwartsPicker
+      picker={picker}
+      game={game}
+      win={null}
+      onGame={vi.fn()}
+      onPlayers={onPlayers}
+      onTries={vi.fn()}
+      onWinShown={vi.fn()}
+    />
+  );
 }
 
 describe('the castle picker, piece by piece', () => {
-  it('says how each game stands, with a way back to the next', () => {
+  it('says when the game on screen isn’t the next, with a way back', () => {
     owner([1]);
     const { rerender } = render(view(2));
-    expect(screen.getByRole('button', { name: 'Game 2 Next' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Game 2 with/ })).toBeInTheDocument();
     expect(screen.queryByText(/Looking ahead|You won/)).toBeNull();
     rerender(view(3));
-    expect(screen.getByRole('button', { name: 'Game 3 Later' })).toBeInTheDocument();
     expect(screen.getByText('Looking ahead.')).toBeInTheDocument();
     rerender(view(1));
-    expect(screen.getByRole('button', { name: 'Game 1 Won' })).toBeInTheDocument();
     expect(screen.getByText('You won this one.')).toBeInTheDocument();
   });
 
@@ -392,28 +470,82 @@ describe('the castle picker, piece by piece', () => {
     const { rerender } = render(view(1, onPlayers));
     rerender(view(2, onPlayers));
     expect(onPlayers).not.toHaveBeenCalled();
-    click('Game 2 Campaign');
-    click(/Ron/);
+    click(/^Game 2 with/);
+    click('Ron');
     expect(onPlayers).toHaveBeenLastCalledWith(3);
-    click(/Harry/);
+    click('Harry');
     expect(onPlayers).toHaveBeenLastCalledWith(2);
-    expect([/Harry/, /Ron/, /Hermione/, /Neville/].map(pressed)).toEqual(['false', 'true', 'true', 'false']);
+    expect([/^Harry$/, /^Ron$/, /^Hermione$/, /^Neville$/].map(pressed)).toEqual(['false', 'true', 'true', 'false']);
   });
 
-  it('offers the seven games, and Harry’s picture', () => {
-    scenes.hogwarts = duelFake().scene;
+  it('offers the seven games, and the Heroes’ faces once they load', () => {
+    scenes.faces = facesFake;
     render(view(1));
-    click('Game 1 Campaign');
+    const capsule = screen.getByRole('button', { name: 'Game 1 with Harry and Hermione' });
+    // The two picked, in the capsule.
+    expect([...capsule.querySelectorAll('svg')].map((f) => f.dataset.who)).toEqual(['harry', 'hermione']);
+    click(/^Game 1 with/);
+    expect(screen.getByRole('dialog', { name: 'Hogwarts Campaign' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Game 7' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Harry' }).querySelector('img')).toHaveAttribute('src', 'data:h');
-    expect(screen.getByRole('button', { name: /Ron/ }).querySelector('img')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ron' }).querySelector('svg')).toHaveAttribute('data-who', 'ron');
+  });
+
+  it('sets off a Hero’s move when picked, for a moment', () => {
+    vi.useFakeTimers();
+    render(view(1));
+    click(/^Game 1 with/);
+    const ron = screen.getByRole('button', { name: 'Ron' });
+    fireEvent.click(ron);
+    expect(ron).toHaveAttribute('data-hero-hi');
+    act(() => {
+      vi.advanceTimersByTime(900);
+    });
+    expect(ron).not.toHaveAttribute('data-hero-hi');
+    fireEvent.click(ron);
+    expect(ron).not.toHaveAttribute('data-hero-hi');
+    vi.useRealTimers();
+  });
+
+  it('stamps a first win, moves on, then closes', () => {
+    vi.useFakeTimers();
+    owner([1]);
+    const fake = duelFake();
+    scenes.hogwarts = fake.scene;
+    const onGame = vi.fn();
+    render(<Winning onGame={onGame} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Game 1 won');
+    expect(screen.getByTestId('castle').dataset.stamped).toBe('game-1');
+    expect(fake.duel.calm).toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(900);
+    });
+    expect(onGame).toHaveBeenCalledWith(2);
+    act(() => {
+      vi.advanceTimersByTime(3300);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('lets the stamp be closed early, and then moves nowhere', () => {
+    vi.useFakeTimers();
+    owner([1]);
+    const onGame = vi.fn();
+    render(<Winning onGame={onGame} />);
+    click(/^Close/);
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(onGame).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    vi.useRealTimers();
   });
 
   it('brings the visitor to the game’s window, and takes it away', () => {
     const fake = duelFake();
     scenes.hogwarts = fake.scene;
     const { rerender } = render(view(1));
-    click('Game 1 Campaign');
+    click(/^Game 1 with/);
     expect(fake.enchant).toHaveBeenCalledWith(fake.svgs[0]);
     expect(fake.duel.open).toHaveBeenCalledOnce();
     expect(fake.clock.start).toHaveBeenCalledOnce();
@@ -428,9 +560,9 @@ describe('the castle picker, piece by piece', () => {
   it('brings the visitor once the scene arrives', () => {
     const fake = duelFake();
     render(view(1));
-    click('Game 1 Campaign');
+    click(/^Game 1 with/);
     scenes.hogwarts = fake.scene;
-    click(/Ron/);
+    click('Ron');
     expect(fake.duel.open).toHaveBeenCalledOnce();
   });
 });
@@ -439,7 +571,7 @@ describe('what Game end asks', () => {
   const game = { min: 2, max: 4 } as Game;
   const log = (chapter: number, onGame: (n: number) => void) => {
     owner([]);
-    render(<GameResult game={game} chapter={chapter} onQueued={vi.fn()} onGame={onGame} />);
+    render(<GameResult game={game} chapter={chapter} onQueued={vi.fn()} onGame={onGame} onWin={vi.fn()} />);
     expect(screen.queryByText(/Logging/)).toBeNull();
     click('Log the result');
     expect(screen.getByText(`Logging ${chapter}`)).toBeInTheDocument();
