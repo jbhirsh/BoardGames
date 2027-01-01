@@ -46,7 +46,7 @@ describe('the Scoring Rules card', () => {
     expect(screen.queryByRole('region')).toBeNull();
   });
 
-  it('draws one chip for each source, each stacked chip as tall to tap as a lone one, sharing no tap', () => {
+  it('draws one chip for each page cited, each stacked chip as tall to tap as a lone one, sharing no tap', () => {
     const lines = [
       { text: 'Two sources', page: 3, quote: 'a', more: [{ page: 3, quote: 'b' }, { page: 5 }] },
       { text: 'One source', page: 4 },
@@ -59,12 +59,36 @@ describe('the Scoring Rules card', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
     const [many, one] = screen.getAllByRole('listitem');
     const chips = within(many).getAllByRole('link');
-    expect(chips.map((c) => c.textContent)).toEqual(['Rulebook, p.3', 'Rulebook, p.3', 'Rulebook, p.5']);
+    expect(chips.map((c) => c.textContent)).toEqual(['Rulebook, p.3', 'Rulebook, p.5']);
     chips.forEach((c) => {
       expect(c).toHaveClass('h-11');
       expect(c).not.toHaveClass('max-sm:after:absolute');
     });
     expect(within(one).getByRole('link')).toHaveClass('h-11');
+  });
+
+  /** The card opened over a page that keeps the history state a chip's tap leaves for the reader. */
+  const openedFor = (lines: RuleLine[], slug: string) => {
+    let state: unknown;
+    const Where = () => {
+      const at: { state: unknown } = useLocation();
+      state = at.state;
+      return null;
+    };
+    render(
+      <MemoryRouter>
+        <ScoringRules lines={lines} slug={slug} />
+        <Where />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
+    return () => state;
+  };
+
+  it('carries every passage of a page to the reader from its one chip', () => {
+    const state = openedFor([{ text: 'Two', page: 3, quote: 'a', more: [{ page: 3, quote: 'b' }] }], 'azul');
+    fireEvent.click(screen.getByRole('link'));
+    expect(state()).toMatchObject({ quote: 'a', more: [{ quote: 'b' }] });
   });
 
   it('draws no chip column for a rule with no page, or when the card has no slug', () => {
@@ -88,27 +112,15 @@ describe('the Scoring Rules card', () => {
   });
 
   it('names both pages of a quote a page break cuts, and carries the second to the reader', () => {
-    let state: unknown;
-    const Where = () => {
-      const at: { state: unknown } = useLocation();
-      state = at.state;
-      return null;
-    };
-    render(
-      <MemoryRouter>
-        <ScoringRules
-          lines={[{ text: 'Guard a village', page: 9, endPage: 10, quote: 'Every knight guards.' }]}
-          slug="catan"
-        />
-        <Where />
-      </MemoryRouter>,
+    const state = openedFor(
+      [{ text: 'Guard a village', page: 9, endPage: 10, quote: 'Every knight guards.' }],
+      'catan',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Scoring Rules' }));
     const chip = screen.getByRole('link', { name: 'Rulebook, pages 9 to 10' });
     expect(chip).toHaveAttribute('href', '/rules/catan?page=9');
     expect(within(chip).getByText('pp. 9–10')).toHaveAttribute('aria-hidden', 'true');
     fireEvent.click(chip);
-    expect(state).toMatchObject({ quote: 'Every knight guards.', endPage: 10 });
+    expect(state()).toMatchObject({ quote: 'Every knight guards.', endPage: 10 });
   });
 });
 

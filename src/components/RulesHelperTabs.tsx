@@ -17,6 +17,7 @@ import CardPictures from './CardPictures';
 import SetupCard from './SetupCard';
 import type { endView, howtoView } from './rulesHelperState';
 import { must } from '../../shared/must.ts';
+import type { PageCite } from '../utils/pageCites';
 
 /** The step of Dominion's setup card that names the rulebook's first-game cards, by the card's key. */
 const FIRST_GAME_STEPS: Readonly<Record<string, string | undefined>> = { dominion: 'first-game' };
@@ -27,7 +28,6 @@ const KINGDOM_STEPS: Readonly<Record<string, string | undefined>> = {
   'dominion.intrigue': 'randomizers',
 };
 
-type Cited = { part?: string; page: number; quote?: string; endPage?: number };
 type Howto = NonNullable<ReturnType<typeof cardsOf>>['howto'];
 type Setup = ReturnType<typeof useSetupCard>;
 
@@ -52,7 +52,7 @@ export function HowtoTab({
   failed: boolean;
   onPlayers: (n: number) => void;
   onExperienced: (experienced: boolean) => void;
-  onOpen: (c: Cited) => void;
+  onOpen: (c: PageCite) => void;
 }) {
   return (
     <CardPictures game={game.slug} long>
@@ -112,7 +112,7 @@ export function SetupTab({
   onHowto: () => void;
   onBook: (part: string | undefined) => void;
   onKingdom: (step: string, preset?: readonly string[]) => void;
-  onOpen: (c: Cited) => void;
+  onOpen: (c: PageCite) => void;
 }) {
   return (
     <SetupCard
@@ -170,7 +170,7 @@ export function EndTab({
   pathname: string;
   failed: boolean;
   onPlayers: (n: number) => void;
-  onOpen: (c: Cited) => void;
+  onOpen: (c: PageCite) => void;
   /** The campaign's question about how it ended. */
   result?: ReactNode;
 }) {

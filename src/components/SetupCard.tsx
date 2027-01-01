@@ -12,7 +12,8 @@ import { onBackgroundTap } from '../utils/backgroundTap';
 import type { Game } from '../data/types';
 import type { SetupCardState } from '../hooks/useSetupCard';
 import { countMatters } from '../data/setupLines';
-import { citesIn, type Cite } from '../data/setupTypes';
+import { citesIn } from '../data/setupTypes';
+import { onePerPage, type PageCite } from '../utils/pageCites';
 import { rulebooks } from '../utils/rulebooks';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -92,7 +93,7 @@ export default function SetupCard({
   firstGame?: { lineId: string | undefined; onUse: () => void };
   /** The Setup done button's destination (How to play), if any. */
   onNext?: () => void;
-  onOpen: (cite: Cite) => void;
+  onOpen: (cite: PageCite) => void;
 }) {
   const books = rulebooks(game);
   const [showSteps, setShowSteps] = useState(false);
@@ -213,7 +214,7 @@ export default function SetupCard({
                 // Before its picture is in too, or the box would lose a keyboard's focus as it loads.
                 namesPiece(text) ||
                 (helper !== null && namesTimer(text));
-              const cites = citesIn(l);
+              const cites = onePerPage(citesIn(l));
               return (
                 <TimerRow
                   key={l.id}

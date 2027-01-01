@@ -12,6 +12,7 @@ import type { PadField } from '../data/pads';
 import type { RuleLine } from '../data/scoreCalculators';
 import { hasColumns } from '../utils/howtoLayout';
 import { citesIn } from '../data/setupTypes';
+import { onePerPage, type PageCite } from '../utils/pageCites';
 
 /** The card a line is about: "Estate" in "Each Estate is worth 1 victory point." */
 const CARD = /^Each (\w+) is worth/;
@@ -47,15 +48,9 @@ export function RuleLines({
           </div>
           {slug && citesIn(line).length > 0 && (
             <div className={hasColumns(line.text) ? 'flex w-full flex-wrap justify-end' : 'flex shrink-0 flex-col'}>
-              {citesIn(line).map((c, i) => (
-                <RuleChip
-                  key={`${i} ${c.page}`}
-                  slug={slug}
-                  part={line.part ?? part}
-                  page={c.page}
-                  endPage={c.endPage}
-                  quote={c.quote}
-                />
+              {/* A source that names no rulebook means the tab's. */}
+              {onePerPage(citesIn(line).map((c) => ({ ...c, part: c.part ?? part }))).map((c, i) => (
+                <RuleChip key={`${i} ${c.page}`} slug={slug} cite={c} />
               ))}
             </div>
           )}
@@ -150,27 +145,16 @@ export default function ScoringRules({
 }
 
 /**
- * A rule's page chip. Back returns to the pad; the reader marks the quote. 44px tall, so stacked
+ * A rule's page chip. Back returns to the pad; the reader marks its passages. 44px tall, so stacked
  * chips (20px apart) never share a tap.
  */
-function RuleChip({
-  slug,
-  part,
-  page,
-  endPage,
-  quote,
-}: {
-  slug: string;
-  part?: string;
-  page: number;
-  endPage?: number;
-  quote?: string;
-}) {
+function RuleChip({ slug, cite }: { slug: string; cite: PageCite }) {
+  const { part, page, endPage, quote, more } = cite;
   const { pathname } = useLocation();
   return (
     <Link
       to={rulebookPath(slug, part, page)}
-      state={{ ...cameFromPage(pathname), quote, endPage }}
+      state={{ ...cameFromPage(pathname), quote, endPage, more }}
       className="flex h-11 w-26 shrink-0 items-center justify-end pr-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
     >
       <span className="sr-only">Rulebook,</span>{' '}

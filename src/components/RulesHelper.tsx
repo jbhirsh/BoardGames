@@ -24,6 +24,7 @@ import ReturnButton from './ReturnButton';
 import { useReturnToRef } from '../hooks/useReturnToRef';
 import { endView, helperTabOf, howtoView } from './rulesHelperState';
 import { EndTab, HowtoTab, SetupTab } from './RulesHelperTabs';
+import type { PageCite } from '../utils/pageCites';
 
 /**
  * The Rule Helper for the open rulebook (#624): How to play, Setup, Timer, Game end and Ask AI.
@@ -120,13 +121,13 @@ export default function RulesHelper({
     void navigate(rulebookPath(game.slug, to), { replace: true, state: arrival, preventScrollReset: true });
   });
   // Same jump as a chat citation: the line's page, words marked. ReturnButton goes back to where it was tapped.
-  const openCited = (c: { part?: string; page: number; quote?: string; endPage?: number }) => {
+  const openCited = (c: PageCite) => {
     back.remember(c.part);
     // The dock steps out of the way so the page shows.
     if (!frame.column) frame.onClose();
     void navigate(rulebookPath(game.slug, c.part, c.page), {
       replace: true,
-      state: { ...arrival, quote: c.quote, endPage: c.endPage },
+      state: { ...arrival, quote: c.quote, endPage: c.endPage, more: c.more },
       preventScrollReset: true,
     });
   };

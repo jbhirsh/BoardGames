@@ -157,7 +157,7 @@ export function PageChat({
   arrival: object | undefined;
   failed: boolean;
   saved: boolean | 'asking';
-  onCite: (href: string, quote: string) => boolean;
+  onCite: (href: string, ...quotes: readonly string[]) => boolean;
   onAnswer: (answer: string, askedOn: Book) => void;
   onAway: (() => void) | undefined;
 }) {

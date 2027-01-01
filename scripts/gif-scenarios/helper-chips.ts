@@ -1,4 +1,4 @@
-// A How to play line citing four sentences on one page, opened on a desktop.
+// A How to play line citing four pages, opened on a desktop.
 // Its chips stack, so the line keeps its width (before, they took the line).
 //
 //   npm run pr-gif -- scripts/gif-scenarios/helper-chips.ts
@@ -16,7 +16,7 @@ const HOWTO = {
     {
       ...line,
       text: "If the game goes on, the marker's holder refills each display with 4 tiles from the bag. Refill an empty bag from the lid. If both run out, start anyway.",
-      sources: line.sources.slice(0, 4).map((s) => ({ ...s, page: 5 })),
+      sources: line.sources.slice(0, 4).map((s, i) => ({ ...s, page: 5 + i })),
     },
   ],
 };

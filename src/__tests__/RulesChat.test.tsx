@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import * as Sentry from '../client/sentry';
 import { MemoryRouter } from 'react-router';
 import RulesChatProvider, { HISTORY_SENT, AskAiPill as RulesChatToggle, RulesChatPanel } from '../components/RulesChat';
@@ -8,6 +8,7 @@ import { renderRouted } from './routed';
 import { press } from './helpers/buttons';
 import { loaded } from './helpers/loaded';
 import { stubMatchMedia } from './helpers/stubMatchMedia';
+import { present } from '../../shared/must.ts';
 
 /** The variables the chat sent with its askRules subscription on a fetch call. */
 interface ChatBody {
@@ -911,5 +912,66 @@ describe('RulesChat', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.queryByText('Partial ans')).not.toBeInTheDocument();
     expect(screen.getByPlaceholderText('Ask a question')).toHaveValue('How many players?');
+  });
+
+  /** An answer asked for and shown, its "(p. 2, 3)" citations linked, with the spy its chips call. */
+  async function cited(answer: string) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(streamResponse([answer]))),
+    );
+    const link = (page: string) => `[p. ${page}](/rules/catan.pdf#page=${page})`;
+    const citeLinks = (text: string) =>
+      text.replace(/\(p\. ([\d, ]+)\)/g, (_, pages: string) => `(${pages.split(', ').map(link).join(', ')})`);
+    const onCite = vi.fn(() => true);
+    render(
+      <RulesChatProvider>
+        <RulesChatToggle />
+        <RulesChatPanel
+          slug="catan"
+          gameName="Catan"
+          citeLinks={citeLinks}
+          isCitation={(href) => href.includes('#page=')}
+          onCite={onCite}
+        />
+      </RulesChatProvider>,
+    );
+    openPanel();
+    send('How do turns go?');
+    await screen.findAllByRole('link', { name: 'p. 3' });
+    return onCite;
+  }
+  const page3 = '/rules/catan.pdf#page=3';
+
+  it('shows one chip for a page a point cites twice, which marks the words of both', async () => {
+    const onCite = await cited('- Roll two dice (p. 3). Move your piece (p. 3).\n- Pass the turn (p. 3).');
+    // One chip for each point: never one for both.
+    const [first, second] = screen.getAllByRole('link', { name: 'p. 3' });
+    expect(screen.getAllByRole('link', { name: 'p. 3' })).toHaveLength(2);
+    // The first sentence runs on as it was where its chip went, with no chip or space left behind.
+    const point = present(first.closest('li'));
+    expect(within(point).getAllByRole('link')).toHaveLength(1);
+    expect(point).toHaveTextContent('Roll two dicep. 3. Move your piece');
+    fireEvent.click(first);
+    expect(onCite).toHaveBeenLastCalledWith(page3, 'Roll two dice', 'Move your piece');
+    fireEvent.click(second);
+    expect(onCite).toHaveBeenLastCalledWith(page3, 'Pass the turn');
+  });
+
+  it('gathers the words of a citation set in bold, and none from a point nested under this one', async () => {
+    const onCite = await cited(
+      '- **Roll two dice (p. 3).** Move your piece (p. 3).\n- Take a card (p. 3).\n  - Keep it hidden (p. 3).',
+    );
+    const [bold, outer] = screen.getAllByRole('link', { name: 'p. 3' });
+    fireEvent.click(bold);
+    expect(onCite).toHaveBeenLastCalledWith(page3, 'Roll two dice', 'Move your piece');
+    fireEvent.click(outer);
+    expect(onCite).toHaveBeenLastCalledWith(page3, 'Take a card');
+  });
+
+  it('passes no empty words for a page named second in a citation', async () => {
+    const onCite = await cited('Roll two dice (p. 2, 3). Move your piece (p. 3).');
+    fireEvent.click(screen.getByRole('link', { name: 'p. 3' }));
+    expect(onCite).toHaveBeenLastCalledWith(page3, 'Move your piece');
   });
 });

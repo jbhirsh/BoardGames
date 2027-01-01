@@ -1,4 +1,4 @@
-// Plans page highlights: search matches (current stronger) and the citation passage. Apart from the
+// Plans page highlights: search matches (current stronger) and the citation passages. Apart from the
 // text layer, so overlaps test without pdf.js.
 
 import { piecesOf, type Match, type PageText, type TextRun } from './pdfSearch';
@@ -14,14 +14,14 @@ export interface Marked {
 
 /**
  * Marks per item index, in text order; items as matches reach them (first current is its start),
- * then passage-only. The passage fills gaps only, keeping matches.
+ * then passage-only. A passage fills gaps only, keeping matches and the passages before it.
  */
 export function planMarks(
   page: PageText,
   runs: readonly TextRun[],
   matches: readonly Match[],
   current: Match | null,
-  quoted: Match | null,
+  quoted: readonly Match[],
 ): Map<number, Marked[]> {
   const byItem = new Map<number, Marked[]>();
   for (const match of matches) {
@@ -30,7 +30,7 @@ export function planMarks(
       byItem.set(item, [...(byItem.get(item) ?? []), { from, to, className, isCurrent: match === current }]);
     }
   }
-  for (const piece of quoted ? piecesOf(page, runs, quoted) : []) {
+  for (const piece of quoted.flatMap((passage) => piecesOf(page, runs, passage))) {
     const hits = byItem.get(piece.item) ?? [];
     const cited: Marked[] = [];
     let from = piece.from;

@@ -54,7 +54,14 @@ vi.mock('../components/PdfReader', async () => {
     }: {
       src: string;
       title: string;
-      jump?: { page: number; key: string; place?: string; quote?: string; endPage?: number };
+      jump?: {
+        page: number;
+        key: string;
+        place?: string;
+        quote?: string;
+        endPage?: number;
+        more?: { quote: string }[];
+      };
       warm?: readonly { src: string; page: number }[];
       onFail?: (src: string) => void;
       actions?: import('react').ReactNode;
@@ -77,6 +84,7 @@ vi.mock('../components/PdfReader', async () => {
           data-jump={jump && `${jump.page}:${jump.key}`}
           data-place={jump?.place}
           data-quote={jump?.quote}
+          data-more={jump?.more?.map((m) => m.quote).join('|') || undefined}
           data-end={jump?.endPage}
           data-warm={warm?.map((w) => `${w.src}:${w.page}`).join(' ')}
         >
@@ -557,6 +565,27 @@ describe("RulesPage's reader", () => {
     fireEvent.change(screen.getByPlaceholderText('Ask a question'), { target: { value: 'Robber?' } });
     press(document, 'Send');
   };
+
+  it('passes the reader the words of every citation of a page in one point', async () => {
+    answering('A 7 moves the robber (Catan p. 5). Then you steal a card (Catan p. 5).');
+    const router = renderTabbed(
+      <FilterProvider>
+        <RulesPage />
+      </FilterProvider>,
+      ['/?p=3', { pathname: '/rules/catan', state: FROM_LIST }],
+      '/rules/:slug/:part?',
+    );
+    ask();
+    fireEvent.click(await screen.findByRole('link', { name: 'Base game p. 5' }));
+    expect(screen.getAllByRole('link', { name: 'Base game p. 5' })).toHaveLength(1);
+    expect(entryState(router)).toEqual({
+      fromList: true,
+      quote: 'A 7 moves the robber',
+      more: [{ quote: 'Then you steal a card' }],
+    });
+    const reader = await screen.findByRole('region', { name: 'Catan rules' });
+    expect(reader).toHaveAttribute('data-more', 'Then you steal a card');
+  });
 
   it('opens a citation of another tab at its page in the reader, in place, under the answer', async () => {
     answering('A 7 moves the robber (Catan p. 5), knights (Cities And Knights p. 4), as before (p. 3).');

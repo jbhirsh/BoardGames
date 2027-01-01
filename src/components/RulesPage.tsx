@@ -44,7 +44,7 @@ export default function RulesPage() {
  */
 function RulesPageFor() {
   const { slug, part } = useParams<{ slug: string; part?: string }>();
-  const { search, key, pathname, arrival, quote, endPage, asked } = useRulesLocation();
+  const { search, key, pathname, arrival, quote, endPage, more, asked } = useRulesLocation();
   const { admin, loaded } = useAuth();
   const navigate = useNavigate();
   // The cited page to show (showCited). The location key distinguishes taps, so tapping a citation
@@ -101,7 +101,8 @@ function RulesPageFor() {
   });
   const { hasHelper, helperOpen } = view;
 
-  const showCited = (href: string, quote: string) => showCitation({ game, arrival, navigate }, href, quote);
+  const showCited = (href: string, ...quotes: readonly string[]) =>
+    showCitation({ game, arrival, navigate }, href, ...quotes);
   const frame = {
     column,
     open: helperOpen,
@@ -205,6 +206,7 @@ function RulesPageFor() {
         jumpKey={key}
         quote={quote}
         endPage={endPage}
+        more={more}
         warm={warm}
         toggle={
           column && hasHelper ? (

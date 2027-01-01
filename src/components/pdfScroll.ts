@@ -57,27 +57,23 @@ export function showPage(page: HTMLElement) {
 }
 
 /**
- * Brings the cited passage into the box if it's out of sight there; page-cut
- * ones centered or topped. False if unmarked.
+ * Brings the cited passages into the box if any is out of sight there. A page-cut one is always brought.
+ * They are centered, or topped where they can't all fit. False if unmarked.
  */
 export function revealPassage(page: HTMLElement): boolean {
   const marksIn = (on: Element) => [...on.querySelectorAll<HTMLElement>('mark.pdf-hit--cited')];
   const box = scrollerOf(page).getBoundingClientRect();
   const across = page.dataset.quoted;
-  if (across === undefined) {
-    const [mark] = marksIn(page);
-    if (!mark) return false;
-    const { top, bottom } = mark.getBoundingClientRect();
-    if (top < box.top || bottom > box.bottom)
-      scrollBox(page, (top + bottom - box.top - box.bottom) / 2, scrollBehavior());
-    return true;
-  }
-  const parts = across.split(' ').map((part) => marksIn(part === 'here' ? page : present(page.nextElementSibling)));
+  const parts =
+    across === undefined
+      ? [marksIn(page)]
+      : across.split(' ').map((part) => marksIn(part === 'here' ? page : present(page.nextElementSibling)));
   if (parts.some((marks) => marks.length === 0)) return false;
   const rects = parts.flat().map((mark) => mark.getBoundingClientRect());
   const top = Math.min(...rects.map((r) => r.top));
-  const height = Math.max(...rects.map((r) => r.bottom)) - top;
-  scrollBox(page, top - box.top - Math.max(0, box.height - height) / 2, scrollBehavior());
+  const bottom = Math.max(...rects.map((r) => r.bottom));
+  if (across === undefined && top >= box.top && bottom <= box.bottom) return true;
+  scrollBox(page, top - box.top - Math.max(0, box.height - (bottom - top)) / 2, scrollBehavior());
   return true;
 }
 
