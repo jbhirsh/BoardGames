@@ -12,7 +12,7 @@ import { present } from '../../shared/must.ts';
 
 const FLOORS = Array.from({ length: FLOOR_COUNT }, (_, i) => i + 1);
 
-/** When a floor just won clears, when the crawlers set off for the next, and when the sheet closes, in ms. */
+/** In ms: when a floor just won clears, the crawlers set off for the next, and the sheet closes. */
 const CLEARS = 500;
 const MOVES_ON = 3100;
 const CLOSES = 6000;

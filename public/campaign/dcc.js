@@ -1,6 +1,6 @@
 // The Rule Helper's dungeon, copied from the design mock as it was (not linted, by the owner's choice).
-// Three floors in one picture: mobs cross them from hole to hole, Carl and Donut walk to the floor picked,
-// Juicer paces Floor 1, and a floor won clears of mobs and lights gold. It draws what `draw` is told and
+// Three floors in one picture. Mobs cross them from hole to hole. Carl and Donut walk to the floor picked,
+// and Juicer paces Floor 1. A floor won clears of mobs and lights gold. It draws what `draw` is told and
 // keeps no record of its own.
 window.gameRoomScenes=window.gameRoomScenes||{};
 window.gameRoomScenes.dcc=(got)=>{
@@ -166,7 +166,7 @@ function puppetMob(name,at){
   return{name,floor:at.floor||1,g,shadow,body,J:J2,D,at,x:at.x,y:at.y,alpha:1,spit:name==='llama'?el('circle',{r:5,fill:'#cfe8b0',opacity:0},front):null};
 }
 const art=(name,parent,at)=>{const [x,y,w,h]=at||PARTS[name];return el('image',{href:PICS['img/'+name+'.webp'],x,y,width:w,height:h},parent)};
-/* each moves as before; where it stands, how big it is there and what it is doing come from its trip */
+/* each moves as before. Its trip says where it stands, how big it is there and what it is doing */
 function posePuppet(m,q,t){
   const walk=q.walk,a=q.a,hit=a?sin(cl((a-.45)/.35)*Math.PI):0,wind=a?sin(cl(a/.5)*Math.PI/2)*(1-cl((a-.45)/.2)):0;
   const ph=t*9,s=sin(ph)*walk,b=sin(t*2.4+m.at.off),J=m.J;
@@ -204,7 +204,7 @@ function swineMob(){
     body.setAttribute('transform',`translate(${q.x.toFixed(1)} ${(q.y-r-hop).toFixed(1)}) rotate(${turned.toFixed(1)}) scale(${(SW.k*q.k).toFixed(4)}) translate(-285 -254)`);
     shadow.setAttribute('cx',q.x);shadow.setAttribute('cy',q.y);shadow.setAttribute('rx',r*.9);shadow.setAttribute('ry',10*q.k)}};
 }
-/* Heather skates out of the tent at you, rears up and roars, then turns side-on and skates away into the dark */
+/* Heather skates out of the tent at you, rears up and roars. Then she turns side-on and skates into the dark */
 function heatherMob(){
   const D=ART.heather,g=el('g',{},front),shadow=el('ellipse',{fill:'#000',opacity:.4},g),body=el('g',{},g),J2={},P={};
   for(const [full,x,y,w,h] of D.parts){const key=full.slice(10),j=el('g',{},body);P[key]=art(full,j,[x,y,w,h]);
@@ -254,7 +254,7 @@ function ralphMob(){
 const puppet=(name,floor,scale,off=0)=>puppetMob(name,{scale,floor,off,front:true});
 const M={llama:puppet('llama',1,.185,1.5),goat:puppet('goat',1,.17,6),swine:swineMob(),scatterer:puppet('scatterer',1,.15,3),goblin:puppet('goblin',1,.2),dingo:puppet('dingo',1,.2,4),
          ralph:ralphMob(),vespa:vespaMob(),grub:puppet('grub',2,.235,2),lion:puppet('lion',3,.25,5),heather:heatherMob()};
-/* the rulebook deals these on every floor: the Goblin and Chilly Goat from the crawlers' own decks, the Danger Dingo with the extras */
+/* the rulebook deals these on every floor. Goblin and Chilly Goat are from crawlers' decks, Danger Dingo from extras */
 for(const n of [2,3])Object.assign(M,{['goblin'+n]:puppet('goblin',n,.2,n),['goat'+n]:puppet('goat',n,.17,6+n),['dingo'+n]:puppet('dingo',n,.2,4+n)});
 MOBS.push(...Object.values(M));
 for(const m of MOBS){m.out=0;m.g.style.clipPath=`url(#delve-out${m.floor})`}
@@ -302,7 +302,7 @@ function crowding(l,way){
     for(const o of others){if(o.u+s>=LENGTH)continue;const r=stage(o.way,o.who,o.u+s);if(solid(r)&&touch(q,real(l.who),r,real(o.who)))n++}}
   return n;
 }
-/* a new way for this lane: not the last one, not into the other lane's stop, not through a hole Juicer is using */
+/* a new way for this lane. Not the last one or the other lane's stop. Not through a hole Juicer is using */
 function route(l){
   let list=routes(l.floor,l.who);
   const other=LANES.find(o=>o!==l&&o.floor===l.floor&&o.way),busy=l.floor===1&&!won(1)?JU.state==='come'?[JU.from]:JU.state==='leave'?[JU.door]:[]:[];
@@ -366,8 +366,8 @@ const PACE=[[[SPOTX,328],[430,331]],[[430,331],[236,336]]],STAND=.9;
 const heading=leg=>Math.sign(PACE[leg][1][0]-PACE[leg][0][0]);
 /* the two ways in, taken in turn: from the dark at the back, or crouching through the left gate */
 const START={gate:{x:-35,y:332,alpha:1},arch:{x:266,y:258,alpha:0}};
-/* x: where he is out of sight; jamb: the near edge of the gate, by which he is fully crouched; open: what shows of him,
-   the room and the gate's own arch, in the drawing's pixels */
+/* x: where he is out of sight. jamb: the gate's near edge, by which he is fully crouched.
+   open: what shows of him. That is the room and the gate's own arch, in the drawing's pixels */
 const arch=(cx,sp,turn)=>Array.from({length:9},(_,i)=>{const a=(turn?i:8-i)/8*Math.PI;return[cx+21*cos(a),sp-21*sin(a)]});
 const EXIT={gate:{x:-35,y:332,jamb:107,open:[[864,0],[107,0],...arch(86,205,true),[65,1152],[864,1152]]},
   gate2:{x:648,y:312,jamb:510,open:[[0,0],[510,0],...arch(531,208,false),[552,1152],[0,1152]]}};
@@ -390,7 +390,7 @@ function stepJuicer(dt,J=JU){
     if(J.from==='gate'?J.x>=SPOTX:J.y>=SPOTJ){J.x=SPOTX;J.y=SPOTJ;J.duck=0;J.state='curl';J.t=0;J.leg=0}}
   else if(J.state==='curl'){if(J.t>3*(CURL+.15)+1.2&&!wait({state:'pace',t:0,f:0})){J.state='pace';J.t=0;J.f=0;J.waited=0}}
   else if(J.state==='pace'){const [from,to]=PACE[J.leg];J.face=heading(J.leg);J.d+=SKIN.SPEED*dt;J.f=Math.min(1,J.f+px*dt/Math.abs(to[0]-from[0]));J.x=mix(from[0],to[0],J.f);J.y=mix(from[1],to[1],J.f);
-    /* the door he will leave by is picked as he stops: the left one when the crawlers are standing by the right one */
+    /* he picks his way out as he stops. It is the left door when the crawlers stand by the right one */
     if(J.f>=1){J.state='stand';J.t=0;J.door=S.floor===1?'gate':pickOne(['gate','gate2'])}}
   else if(J.state==='stand'){const last=J.leg===PACE.length-1;if(J.t>STAND/2)J.face=last?Math.sign(EXIT[J.door].x-J.x):heading(J.leg+1);
     if(J.t>STAND){if(!last){if(!wait({state:'pace',leg:J.leg+1,t:0,f:0})){J.leg++;J.state='pace';J.t=0;J.f=0;J.waited=0}}

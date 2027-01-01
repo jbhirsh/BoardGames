@@ -1,4 +1,4 @@
-// Carl's and Donut's faces in the dungeon picker's buttons: each pulls a few while playing, fading from one to the next.
+// Carl's and Donut's faces in the dungeon picker's buttons: each pulls a few while playing. One fades into the next.
 import { useEffect, useState } from 'react';
 import { REDUCED_MOTION, useMediaQuery } from '../hooks/useMediaQuery';
 import { must } from '../../shared/must.ts';
