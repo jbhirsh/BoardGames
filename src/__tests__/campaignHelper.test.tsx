@@ -180,7 +180,7 @@ describe('who plays a campaign game', () => {
     fireEvent.click(capsule('Floor 1')!);
     fireEvent.click(crawler('Carl')!);
     fireEvent.click(screen.getByRole('button', { name: /^Close Dungeon/ }));
-    expect(capsule('Floor 1')).toHaveAccessibleName('Floor 1 with Donut');
+    expect(capsule('Floor 1')).toHaveAccessibleName('Floor 1 Campaign with Donut');
     expect(onPage()).toBeNull();
   });
 

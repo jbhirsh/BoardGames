@@ -56,12 +56,15 @@ function PollMeta({
   poll,
   voted,
   name,
+  alias,
   lead,
   onRename,
 }: {
   poll: { closesAt: number | string };
   voted: number;
   name: string | undefined;
+  /** The character this phone's ballot shows as, while names are masked. */
+  alias: string | null | undefined;
   lead: ReturnType<typeof leaders>;
   onRename: () => void;
 }) {
@@ -78,12 +81,13 @@ function PollMeta({
             <button
               type="button"
               className={`cursor-pointer font-semibold text-blue ${tapTargetClass}`}
-              aria-label={`Voting as ${name}. Change name`}
+              aria-label={`Voting as ${name || 'Anonymous'}. Change name`}
               data-lint-input
               onClick={onRename}
             >
-              {name}
+              {name || 'Anonymous'}
             </button>
+            {alias && `, shown as ${alias}`}
           </span>
         </>
       )}
@@ -187,8 +191,7 @@ function PollNotices({
 }
 
 /**
- * A game night poll (#291), /poll/:id: the home page over its games, filters
- * locked, each with a tick. First tick asks a first name. The id is the
+ * A game night poll (#291), /poll/:id: the home page over its games, each with a tick, filters locked. The id is the
  * capability: no indexing or referrer. Waits for games; reports closed or failing.
  */
 export default function PollPage() {
@@ -250,13 +253,29 @@ export default function PollPage() {
           ticked={mine?.picks.includes(entry.key) ?? false}
           onTick={() => tick(entry.key)}
           wide={wide}
+          beside={isPhone}
+          masked={poll?.masked}
         />
       )
     );
   };
   const ready = poll && collectionStatus === 'loaded';
   const meta = poll && (
-    <PollMeta poll={poll} voted={ballots.length} name={mine?.name} lead={lead} onRename={() => setAsking('change')} />
+    <>
+      <PollMeta
+        poll={poll}
+        voted={ballots.length}
+        name={mine?.name}
+        alias={mine && mine.picks.length > 0 ? mine.alias : null}
+        lead={lead}
+        onRename={() => setAsking('change')}
+      />
+      {poll.masked && (
+        <p className="text-center text-[14px] text-text2 sm:text-left">
+          Names are swapped for Clue characters because someone voted anonymously.
+        </p>
+      )}
+    </>
   );
   const notices = (
     <PollNotices
@@ -322,7 +341,8 @@ export default function PollPage() {
           initial={mine?.name ?? getDisplayName() ?? ''}
           action={asking === 'change' ? 'Save' : 'Vote'}
           onName={(name) => {
-            setDisplayName(name);
+            // An anonymous vote keeps the name this browser gave before.
+            if (name) setDisplayName(name);
             if (asking === 'change') rename(name);
             else toggle(asking.key, name);
           }}
@@ -331,9 +351,10 @@ export default function PollPage() {
       )}
       {adding && (
         <AddGameSheet
-          name={mine?.name ?? getDisplayName() ?? ''}
+          name={mine?.name ?? null}
+          remembered={getDisplayName() ?? ''}
           onAdd={async (bggId, name) => {
-            setDisplayName(name);
+            if (name) setDisplayName(name);
             return addGame(bggId, name);
           }}
           onClose={() => setAdding(false)}

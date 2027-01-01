@@ -15,6 +15,7 @@ const poll = (over: Partial<PollData> = {}): PollData => ({
   ballots: [],
   mine: null,
   filters: null,
+  masked: false,
   ...over,
 });
 
@@ -86,8 +87,8 @@ describe('a shelf game as an entry', () => {
 
 describe('who voted', () => {
   const ballots = [
-    { name: 'Sam', picks: [first.slug, second.slug] },
-    { name: 'Dana', picks: [first.slug] },
+    { name: 'Sam', picks: [first.slug, second.slug], alias: null },
+    { name: 'Dana', picks: [first.slug], alias: null },
   ];
 
   it('puts the caller among the others', () => {
@@ -96,7 +97,16 @@ describe('who voted', () => {
   });
 
   it('leaves the caller out when they have ticked nothing', () => {
-    expect(allBallots(poll({ ballots }), { name: 'Max', picks: [] })).toEqual(ballots);
+    expect(allBallots(poll({ ballots }), { name: 'Max', picks: [], alias: null })).toEqual(ballots);
+  });
+
+  it('shows a character where there is one, and Anonymous for a blank name without one', () => {
+    const voters = votersByKey([
+      { name: '', picks: [first.slug], alias: 'Mr. Green' },
+      { name: 'Sam', picks: [first.slug], alias: 'Mrs. White' },
+      { name: '', picks: [first.slug] },
+    ]);
+    expect(voters.get(first.slug)).toEqual(['Mr. Green', 'Mrs. White', 'Anonymous']);
   });
 
   it('lists who ticked each game', () => {
@@ -111,7 +121,7 @@ describe('who voted', () => {
     const voters = votersByKey(ballots);
     expect(orderKeys(entries, voters)).toEqual([first.slug, second.slug, third.slug]);
     expect(leaders(entries, voters)).toEqual({ names: [first.name], votes: 2 });
-    const tied = votersByKey([{ name: 'Sam', picks: [first.slug, second.slug] }]);
+    const tied = votersByKey([{ name: 'Sam', picks: [first.slug, second.slug], alias: null }]);
     expect(leaders(entries, tied)).toEqual({ names: [second.name, first.name], votes: 1 });
     expect(leaders(entries, new Map())).toEqual({ names: [], votes: 0 });
   });

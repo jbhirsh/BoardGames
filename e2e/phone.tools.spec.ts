@@ -19,7 +19,8 @@ function pollAnswer(over: Record<string, unknown> = {}) {
     games: GAMES.slice(0, 3).map((g) => g.slug),
     addedGames: [],
     closesAt: 1_900_000_000_000,
-    ballots: [{ name: 'Sam', picks: [GAMES[1].slug] }],
+    masked: false,
+    ballots: [{ name: 'Sam', alias: null, picks: [GAMES[1].slug] }],
     mine: null,
     ...over,
   };
@@ -35,13 +36,13 @@ test('the owner starts a poll from a sheet, and a friend ticks, adds a game and 
     created = variables;
     return { createPoll: { id: '0123456789abcdef' } };
   });
-  let mine: { name: string; picks: string[] } | null = null;
+  let mine: { name: string; alias: null; picks: string[] } | null = null;
   let failNext = false;
   let added = false;
   const current = () =>
     pollAnswer({
       mine,
-      ballots: [{ name: 'Sam', picks: [GAMES[1].slug] }],
+      ballots: [{ name: 'Sam', alias: null, picks: [GAMES[1].slug] }],
       addedGames: added
         ? [
             {
@@ -62,7 +63,7 @@ test('the owner starts a poll from a sheet, and a friend ticks, adds a game and 
       failNext = false;
       return refusal(500, 'INTERNAL_SERVER_ERROR', 'Server error');
     }
-    mine = { name: String(name), picks: picks as string[] };
+    mine = { name: String(name), alias: null, picks: picks as string[] };
     return { setBallot: current() };
   });
   await stubOperation(page, 'SearchPollGames', () => ({
@@ -147,6 +148,27 @@ test('the owner starts a poll from a sheet, and a friend ticks, adds a game and 
   await page.getByPlaceholder('Search games...').fill(GAMES[0].name);
   await expect(page.getByRole('button', { name: /^Vote for / })).toHaveCount(1);
   await expect(page.getByRole('link', { name: '← The Game Room Home Page' })).toHaveAttribute('href', '/');
+});
+
+test('a poll takes a vote with no name, and shows Clue characters for the others', async ({ page }) => {
+  let sent: unknown = null;
+  let answer = pollAnswer();
+  await stubOperation(page, 'Poll', () => ({ poll: answer }));
+  await stubOperation(page, 'SetBallot', ({ name }) => {
+    sent = name;
+    answer = pollAnswer({
+      masked: true,
+      ballots: [{ name: 'Mrs. Peacock', alias: 'Mrs. Peacock', picks: [GAMES[1].slug] }],
+      mine: { name: '', alias: 'Professor Plum', picks: [GAMES[1].slug] },
+    });
+    return { setBallot: answer };
+  });
+  await page.goto('/poll/0123456789abcdef');
+  await page.getByRole('button', { name: new RegExp(`^Vote for ${GAMES[1].name} `) }).click();
+  await page.getByRole('dialog', { name: "Who's voting?" }).getByRole('button', { name: 'Vote' }).click();
+  await expect(page.getByRole('button', { name: 'Voting as Anonymous. Change name' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Voted by Mrs. Peacock, Professor Plum' })).toBeVisible();
+  expect(sent).toBe('');
 });
 
 test("a poll's link says so when it has closed, and its page tells search engines and other sites nothing", async ({

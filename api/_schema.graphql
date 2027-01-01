@@ -129,7 +129,8 @@ type Mutation {
 
   """
   Anyone with the link (JSON): sets this browser's whole ballot under a first
-  name; empty picks withdraws it. Each pick is one of the poll's games.
+  name, or "" to vote anonymously; empty picks withdraws it. Each pick is one of
+  the poll's games.
   """
   setBallot(pollId: String!, voterId: String!, name: String!, picks: [String!]!): Poll!
 
@@ -968,6 +969,8 @@ type Poll {
   closesAt: Float!
   "The filters it was made from; null when nothing narrowed."
   filters: PollFilters
+  "Someone voted anonymously, so every other ballot answers a Clue character for its name."
+  masked: Boolean!
   "Everyone's ballot but the caller's, with no voter ids."
   ballots: [Ballot!]!
   "The caller's own ballot; null before their first tick."
@@ -1000,14 +1003,17 @@ type PollGame {
   dur: String!
   img: String
   awards: [Honour!]!
-  "The first name of whoever added it."
+  "The first name of whoever added it, empty when anonymous."
   addedBy: String!
 }
 
-"One browser's ballot: a first name and every game it ticked, by slug or key."
+"One browser's ballot: a first name (empty when anonymous) and every game it ticked, by slug or key."
 type Ballot {
+  "A Clue character's for another's ballot while masked."
   name: String!
   picks: [String!]!
+  "The character this ballot shows as while masked; null otherwise."
+  alias: String
 }
 
 "One game in a poll search."

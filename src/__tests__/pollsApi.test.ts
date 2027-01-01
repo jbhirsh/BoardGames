@@ -8,6 +8,7 @@ import {
   searchPollGames,
   setBallot,
   type PollsDeps,
+  type PollView,
 } from '../../api/_resolvers/polls';
 import type { LookupResult, PollSearchResult } from '../../api/_lib/bgg';
 import { beforeBatch } from './helpers/meanwhile';
@@ -22,7 +23,7 @@ const ANON = 'anon-aaaaaaaa';
 const OTHER = 'anon-bbbbbbbb';
 
 const POLL_FIELDS =
-  'id title games closesAt addedGames { key name players dur img awards { name year result } addedBy } ballots { name picks } mine { name picks }';
+  'id title games closesAt addedGames { key name players dur img awards { name year result } addedBy } masked ballots { name picks alias } mine { name picks alias }';
 const READ = `query ($id: String!, $voterId: String) { poll(id: $id, voterId: $voterId) { ${POLL_FIELDS} } }`;
 const CREATE = `mutation ($title: String!, $games: [String!]!) { createPoll(title: $title, games: $games) { ${POLL_FIELDS} } }`;
 const BALLOT = `mutation ($pollId: String!, $voterId: String!, $name: String!, $picks: [String!]!) { setBallot(pollId: $pollId, voterId: $voterId, name: $name, picks: $picks) { ${POLL_FIELDS} } }`;
@@ -364,7 +365,7 @@ describe('addPollGame', () => {
     await openPoll(a);
     expect((await add(a, 1)).errors[0].extensions?.code).toBe('UNAVAILABLE');
     expect((await add(a, 0)).errors[0].message).toBe('invalid bggId');
-    expect((await add(a, 1, { name: '' })).errors[0].extensions?.code).toBe('BAD_REQUEST');
+    expect((await add(a, 1, { name: '-' })).errors[0].extensions?.code).toBe('BAD_REQUEST');
     await (await a.db()).update(polls).set({ closesAt: 5000 });
     expect((await add(a, 1)).errors[0].extensions?.code).toBe('NOT_FOUND');
     const none = await api((d) => ({
@@ -412,13 +413,13 @@ describe('the resolvers, handed what the schema would never let through', () => 
       { pollId: POLL, anonId: OTHER, name: 'Dana', picks: ['catan'] },
     ]);
     const second = await readPoll(deps, POLL, OTHER);
-    expect(second.mine).toEqual({ name: 'Dana', picks: ['catan'] });
-    expect(second.ballots).toEqual([{ name: 'Sam', picks: ['azul'] }]);
+    expect(second.mine).toEqual({ name: 'Dana', picks: ['catan'], alias: null });
+    expect(second.ballots).toEqual([{ name: 'Sam', picks: ['azul'], alias: null }]);
     const stranger = await readPoll(deps, POLL, 'anon-cccccccc');
     expect(stranger.mine).toBeNull();
     expect(stranger.ballots).toEqual([
-      { name: 'Dana', picks: ['catan'] },
-      { name: 'Sam', picks: ['azul'] },
+      { name: 'Dana', picks: ['catan'], alias: null },
+      { name: 'Sam', picks: ['azul'], alias: null },
     ]);
   });
 
@@ -463,7 +464,7 @@ describe('the resolvers, handed what the schema would never let through', () => 
       );
     await expect(setBallot(deps, { ...ballot, voterId: 12345678 })).rejects.toEqual(refused(400, 'invalid voterId'));
     const name = refused(400, "Use a first name: letters, numbers, spaces and . ' - (up to 30)");
-    for (const bogus of [5, null, undefined, '   '])
+    for (const bogus of [5, null, undefined, '-'])
       await expect(setBallot(deps, { ...ballot, name: bogus })).rejects.toEqual(name);
     await expect(setBallot(deps, { ...ballot, picks: 'azul' })).rejects.toEqual(refused(400, 'invalid picks'));
     expect(await (await a.db()).select().from(pollBallots)).toEqual([]);
@@ -552,5 +553,71 @@ describe('the resolvers, handed what the schema would never let through', () => 
     await openPoll(a);
     const view = await addPollGame(deps, { pollId: POLL, voterId: ANON, name: 'Sam', bggId: 5 });
     expect(view.addedGames[0].awards).toEqual([]);
+  });
+});
+
+describe('a poll with an anonymous voter', () => {
+  const CAST = ['Miss Scarlett', 'Colonel Mustard', 'Mrs. White', 'Mr. Green', 'Mrs. Peacock', 'Professor Plum'];
+  const id = (n: number) => `anon-voter-${String(n).padStart(2, '0')}`;
+  const cast = async (a: TestApi, voterId: string, name: string, picks = ['azul']) =>
+    (await a.run(BALLOT, { pollId: POLL, voterId, name, picks })).data as { setBallot: PollView };
+  const seats = async (a: TestApi) => (await (await a.db()).select().from(pollBallots)).map((b) => b.seat);
+
+  it('answers a Clue character for every other name, and the voter their own name beside theirs', async () => {
+    const a = await api();
+    await openPoll(a);
+    const named = await cast(a, id(1), 'Sam');
+    expect(named.setBallot).toMatchObject({ masked: false, mine: { name: 'Sam', alias: null } });
+    const blank = (await cast(a, id(2), '')).setBallot;
+    expect(blank.masked).toBe(true);
+    expect(blank.mine).toMatchObject({ name: '' });
+    expect(CAST).toContain(blank.mine?.alias);
+    const [other] = blank.ballots;
+    expect(CAST).toContain(other?.name);
+    expect(other?.alias).toBe(other?.name);
+    expect(other?.name).not.toBe(blank.mine?.alias);
+    expect(JSON.stringify(blank)).not.toContain('Sam');
+    const read = (await a.run(READ, { id: POLL, voterId: id(1) })).data as { poll: PollView };
+    expect(read.poll.mine).toEqual({ name: 'Sam', picks: ['azul'], alias: other?.name });
+  });
+
+  it('shows the names again once nobody is anonymous', async () => {
+    const a = await api();
+    await openPoll(a);
+    await cast(a, id(1), 'Sam');
+    await cast(a, id(2), '');
+    const after = (await cast(a, id(2), '', [])).setBallot;
+    expect(after).toMatchObject({ masked: false, ballots: [{ name: 'Sam', alias: null }] });
+  });
+
+  it('keeps a voter their character, and deals six before any comes round again with a number', async () => {
+    const a = await api();
+    await openPoll(a);
+    for (let n = 1; n <= 6; n += 1) await cast(a, id(n), n === 1 ? '' : 'Sam');
+    expect((await seats(a)).sort()).toEqual([0, 1, 2, 3, 4, 5]);
+    const before = (await cast(a, id(1), '')).setBallot.mine?.alias;
+    const again = (await cast(a, id(1), '', ['catan'])).setBallot.mine?.alias;
+    expect(again).toBe(before);
+    const seventh = (await cast(a, id(7), '')).setBallot;
+    expect(CAST.map((c) => `${c} 2`)).toContain(seventh.mine?.alias);
+    const shown = [...seventh.ballots.map((b) => b.name), seventh.mine?.alias];
+    expect(new Set(shown).size).toBe(7);
+    // The others come back in the order of their characters, not of their votes.
+    const names = seventh.ballots.map((b) => b.name);
+    expect(names).toEqual([...names].sort((x, y) => x.localeCompare(y)));
+  });
+
+  it('gives a ballot from before characters the lowest seat free, in the order of its id', async () => {
+    const a = await api();
+    await openPoll(a);
+    const db = await a.db();
+    await db.insert(pollBallots).values([
+      { pollId: POLL, anonId: id(9), name: 'Dana', picks: ['azul'] },
+      { pollId: POLL, anonId: id(3), name: '', picks: ['azul'] },
+      { pollId: POLL, anonId: id(5), name: 'Sam', picks: ['azul'], seat: 0 },
+    ]);
+    const read = (await a.run(READ, { id: POLL, voterId: id(3) })).data as { poll: PollView };
+    expect(read.poll.mine?.alias).toBe('Colonel Mustard');
+    expect(read.poll.ballots.map((b) => b.name)).toEqual(['Miss Scarlett', 'Mrs. White']);
   });
 });

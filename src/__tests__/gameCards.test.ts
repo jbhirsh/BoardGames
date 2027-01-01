@@ -227,6 +227,8 @@ describe('count-aware scoring rules', () => {
     expect(forCounts([2, 3])).toBe('For 2 or 3 players: ');
     expect(forCounts([2, 3, 4])).toBe('For 2, 3 or 4 players: ');
     expect(forCounts([1])).toBe('For 1 player: ');
+    expect(forCounts([4, 5, 6, 7])).toBe('For 4 to 7 players: ');
+    expect(forCounts([2, 3, 4, 6])).toBe('For 2, 3, 4 or 6 players: ');
   });
   it('shows every rule, unmarked and naming its counts, when the count is not known', () => {
     const json = read([rule({ counts: [2, 3] }), rule({ id: 's', text: 'Most **9** wins' })])!;

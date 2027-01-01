@@ -60,7 +60,7 @@ async function dungeonSetup(page: Page): Promise<void> {
   await stubOperation(page, 'CampaignPictures', () => ({ campaignPictures: [] }));
   await page.goto('/rules/dungeon-crawler-carl-unstoppable');
   await openRuleHelper(page);
-  await expect(page.getByRole('button', { name: /^Floor 1 with/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Floor 1 Campaign with/ })).toBeVisible();
   await page.mouse.move(0, 0);
 }
 

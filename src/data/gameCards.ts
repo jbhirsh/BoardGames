@@ -528,11 +528,17 @@ export function withExtension(base: SetupCard, extension: SetupCard): SetupCard 
 export const plainRule = (text: string, counts: readonly number[] | null = null): string =>
   counts === null ? numbersPlain(text) : text;
 
-/** "For 2 players: ", "For 2 or 3 players: ", "For 2, 3 or 4 players: ": which counts a rule is for. */
+/**
+ * "For 2 players: ", "For 2 or 3 players: ", "For 2, 3 or 4 players: ", "For 4 to 12 players: ": which counts a rule
+ * is for. Four or more in a row are said as a range.
+ */
 export function forCounts(counts: readonly number[]): string {
+  const first = must(counts[0]);
   const last = must(counts.at(-1));
   const rest = counts.slice(0, -1);
-  const who = rest.length === 0 ? String(last) : `${rest.join(', ')} or ${last}`;
+  const range = counts.length >= 4 && last - first === counts.length - 1;
+  const listed = rest.length === 0 ? String(last) : `${rest.join(', ')} or ${last}`;
+  const who = range ? `${first} to ${last}` : listed;
   return `For ${who} ${counts.length === 1 && last === 1 ? 'player' : 'players'}: `;
 }
 

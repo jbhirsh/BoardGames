@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import PollTick from './PollTick';
+import VoterNames from './VoterNames';
 
 /** How long a finger rests before the voters show. */
 const HOLD_MS = 400;
 
 /**
- * A vote tick with a voters' bubble on hover, on Tab or phone press-and-hold. A screen reader hears the voters
- * as the button's description. iPhone Safari sends no context menu, so the hold is timed here.
+ * A vote tick and who voted. A phone writes the names beside the button; wider, they are a bubble, also read as its
+ * description. iPhone Safari sends no context menu, so the hold is timed here.
  */
 export default function PollVote({
   name,
@@ -14,6 +15,8 @@ export default function PollVote({
   ticked,
   onTick,
   wide,
+  beside,
+  masked = false,
 }: {
   name: string;
   voters: string[];
@@ -21,6 +24,10 @@ export default function PollVote({
   onTick: () => void;
   /** Fills its row (a card's footer). */
   wide?: boolean;
+  /** The names show beside the button, as on a phone. */
+  beside?: boolean;
+  /** The voters are Clue characters, as someone voted anonymously. */
+  masked?: boolean;
 }) {
   const [show, setShow] = useState(false);
   /** A finger is down, and has not yet rested long enough. */
@@ -40,6 +47,23 @@ export default function PollVote({
     setHolding(false);
     setShow(false);
   };
+  if (beside) {
+    const named = voters.length > 0;
+    return (
+      // A tick or a name is not a tap on the game around it.
+      <span
+        role="presentation"
+        // The narrowest phones have no room beside a row's tick, so the names go under it.
+        className={`flex items-center ${wide ? 'w-full gap-2' : 'gap-2 max-xs:flex-col-reverse max-xs:gap-1'}`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {named && <VoterNames voters={voters} masked={masked} inline={wide} />}
+        <span className={wide && !named ? 'flex flex-1' : `flex flex-none ${wide ? 'w-28' : ''}`}>
+          <PollTick count={voters.length} ticked={ticked} name={name} onTick={onTick} wide={wide} />
+        </span>
+      </span>
+    );
+  }
   return (
     // The handlers only watch the button inside, which is the control.
     <span

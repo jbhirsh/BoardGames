@@ -8,20 +8,24 @@ import Clearable from './Clearable';
 
 /**
  * "Suggest a game": a friend picks from up to ten BGG games. It searches on Search,
- * not while typing (no timed wait). First name asked until known.
+ * not while typing (no timed wait). A first name, which may be left blank, is asked until the
+ * friend has voted.
  */
 export default function AddGameSheet({
   name: known,
+  remembered = '',
   onAdd,
   onClose,
 }: {
-  /** The friend's first name where it is known; empty asks for it. */
-  name: string;
+  /** The name this friend votes under, "" when anonymous; null before they vote, which asks. */
+  name: string | null;
+  /** The name this browser gave before, to start the field from. */
+  remembered?: string;
   onAdd: (bggId: number, name: string) => Promise<string | null>;
   onClose: () => void;
 }) {
   const uid = useId();
-  const [name, setName] = useState(known);
+  const [name, setName] = useState(known ?? remembered);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<GameMatch[] | null>(null);
   const [busy, setBusy] = useState<number | 'search' | null>(null);
@@ -40,8 +44,8 @@ export default function AddGameSheet({
 
   const add = async (id: number) => {
     if (busy !== null) return;
-    if (!NAME_RE.test(name.trim())) {
-      setError("Give your first name first: letters, numbers, spaces and . ' - (up to 30).");
+    if (name.trim() !== '' && !NAME_RE.test(name.trim())) {
+      setError("Use a first name: letters, numbers, spaces and . ' - (up to 30), or leave it blank.");
       return;
     }
     setBusy(id);
@@ -57,10 +61,10 @@ export default function AddGameSheet({
       <p className="-mt-2 text-[14px] text-text2">
         Search BoardGameGeek for a game of yours. Everyone with the link can tick it.
       </p>
-      {!known && (
+      {known === null && (
         <div className="flex flex-col gap-2">
           <label className={fieldLabelClass} htmlFor={`${uid}-name`}>
-            Your first name
+            Your first name (optional)
           </label>
           <Clearable>
             <input

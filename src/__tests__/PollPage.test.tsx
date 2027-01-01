@@ -30,11 +30,12 @@ const poll = (over: Partial<PollData> = {}): PollData => ({
   addedGames: [],
   closesAt: new Date(2030, 0, 8).getTime(),
   ballots: [
-    { name: 'Sam', picks: [second.slug, third.slug] },
-    { name: 'Dana', picks: [second.slug] },
+    { name: 'Sam', picks: [second.slug, third.slug], alias: null },
+    { name: 'Dana', picks: [second.slug], alias: null },
   ],
   mine: null,
   filters: null,
+  masked: false,
   ...over,
 });
 
@@ -259,7 +260,21 @@ describe('the poll page', () => {
     expect(tickOf(first.name)).not.toHaveAttribute('data-count');
   });
 
+  it('writes who voted beside the button on a phone, and only where there are voters', async () => {
+    answers();
+    renderPage();
+    await screen.findByRole('heading', { level: 2, name: 'Friday night' });
+    expect(within(card(second.name)).getByRole('button', { name: 'Voted by Sam, Dana' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(within(card(first.name)).queryByRole('button', { name: /^Voted by/ })).toBeNull();
+    fireEvent.contextMenu(tickOf(second.name));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
   it('names who voted in a bubble over the tick, on a press and hold, and only where there are voters', async () => {
+    stubMatchMedia(false);
     answers();
     renderPage();
     await screen.findByRole('heading', { level: 2, name: 'Friday night' });
@@ -301,7 +316,7 @@ describe('the poll page', () => {
 
   it('puts Suggest a game on the title line, and the voted count, closing date and voter on a line of their own', async () => {
     stubMatchMedia(false);
-    answers({ Poll: () => ({ poll: poll({ mine: { name: 'Jordan', picks: [first.slug] } }) }) });
+    answers({ Poll: () => ({ poll: poll({ mine: { name: 'Jordan', picks: [first.slug], alias: null } }) }) });
     renderPage();
     const button = await addGame();
     const title = screen.getByRole('heading', { level: 2, name: 'Friday night' });
@@ -324,7 +339,7 @@ describe('the poll page', () => {
         setBallot: poll({
           id: pollId as string,
           ballots: poll().ballots,
-          mine: { name: name as string, picks: picks as string[] },
+          mine: { name: name as string, picks: picks as string[], alias: null },
         }),
       }),
     });
@@ -361,11 +376,11 @@ describe('the poll page', () => {
   });
 
   it('toggles a later tick with no question, one write at a time, and moves the game with its votes', async () => {
-    let mine = { name: 'Jordan', picks: [first.slug] };
+    let mine = { name: 'Jordan', picks: [first.slug], alias: null };
     const spy = answers({
       Poll: () => ({ poll: poll({ mine }) }),
       SetBallot: ({ name, picks }) => {
-        mine = { name: name as string, picks: picks as string[] };
+        mine = { name: name as string, picks: picks as string[], alias: null };
         return { setBallot: poll({ mine }) };
       },
     });
@@ -386,11 +401,16 @@ describe('the poll page', () => {
   });
 
   it('keeps the voter’s name when the last tick is taken back, so the next tick asks nothing and the voter still shows', async () => {
-    let mine: { name: string; picks: string[] } | null = { name: 'Jordan', picks: [first.slug] };
+    let mine: { name: string; picks: string[]; alias: null } | null = {
+      name: 'Jordan',
+      picks: [first.slug],
+      alias: null,
+    };
     answers({
       Poll: () => ({ poll: poll({ mine }) }),
       SetBallot: ({ name, picks }) => {
-        mine = (picks as string[]).length === 0 ? null : { name: name as string, picks: picks as string[] };
+        mine =
+          (picks as string[]).length === 0 ? null : { name: name as string, picks: picks as string[], alias: null };
         return { setBallot: poll({ mine }) };
       },
     });
@@ -415,7 +435,7 @@ describe('the poll page', () => {
         return { poll: poll({ mine: null }) };
       },
       SetBallot: ({ name, picks }) => ({
-        setBallot: poll({ mine: { name: name as string, picks: picks as string[] } }),
+        setBallot: poll({ mine: { name: name as string, picks: picks as string[], alias: null } }),
       }),
     });
     renderPage();
@@ -440,11 +460,11 @@ describe('the poll page', () => {
   it('puts a tick back, and says so with Try again, when it does not go through', async () => {
     let fail = true;
     const spy = answers({
-      Poll: () => ({ poll: poll({ mine: { name: 'Jordan', picks: [] } }) }),
+      Poll: () => ({ poll: poll({ mine: { name: 'Jordan', picks: [], alias: null } }) }),
       SetBallot: ({ name, picks }) =>
         fail
           ? gqlError('Server error', 'INTERNAL_SERVER_ERROR', 500)
-          : { setBallot: poll({ mine: { name: name as string, picks: picks as string[] } }) },
+          : { setBallot: poll({ mine: { name: name as string, picks: picks as string[], alias: null } }) },
     });
     renderPage();
     fireEvent.click(await waitFor(() => tickOf(first.name)));
@@ -459,9 +479,9 @@ describe('the poll page', () => {
 
   it('changes the name on the ballot and keeps its ticks', async () => {
     const spy = answers({
-      Poll: () => ({ poll: poll({ mine: { name: 'Jordan', picks: [first.slug] } }) }),
+      Poll: () => ({ poll: poll({ mine: { name: 'Jordan', picks: [first.slug], alias: null } }) }),
       SetBallot: ({ name, picks }) => ({
-        setBallot: poll({ mine: { name: name as string, picks: picks as string[] } }),
+        setBallot: poll({ mine: { name: name as string, picks: picks as string[], alias: null } }),
       }),
     });
     renderPage();
@@ -530,7 +550,7 @@ describe('the poll page', () => {
               awards: [{ name: 'KdJ', year: 2019, result: 'Winner' }],
             },
           ],
-          ballots: [{ name: 'Dana', picks: ['bgg:266192'] }],
+          ballots: [{ name: 'Dana', picks: ['bgg:266192'], alias: null }],
         }),
       }),
     });
@@ -558,7 +578,7 @@ describe('the poll page', () => {
             },
             { key: 'bgg:13', name: 'Catan', players: '3–4', dur: '1 hr', img: null, addedBy: 'Sam', awards: [] },
           ],
-          ballots: [{ name: 'Dana', picks: ['bgg:266192'] }],
+          ballots: [{ name: 'Dana', picks: ['bgg:266192'], alias: null }],
         }),
       }),
     });
@@ -626,7 +646,7 @@ describe('adding a game', () => {
     renderPage();
     fireEvent.click(await addGame());
     const sheet = await screen.findByRole('dialog', { name: 'Suggest a game' });
-    fireEvent.change(within(sheet).getByLabelText('Your first name'), { target: { value: 'Dana' } });
+    fireEvent.change(within(sheet).getByLabelText('Your first name (optional)'), { target: { value: 'Dana' } });
     fireEvent.change(within(sheet).getByLabelText('Search'), { target: { value: 'wingspan' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Search' }));
     const result = await within(sheet).findByText(found.name, { exact: false });
@@ -681,13 +701,14 @@ describe('adding a game', () => {
     expect(await within(sheet).findByRole('alert')).toHaveTextContent(/didn’t answer/);
   });
 
-  it('asks for the first name before adding', async () => {
+  it('refuses a name that is not a first name before adding', async () => {
     const spy = answers({ SearchPollGames: () => ({ searchPollGames: [found] }) });
     renderPage();
     fireEvent.click(await addGame());
     const sheet = await screen.findByRole('dialog');
     fireEvent.change(within(sheet).getByLabelText('Search'), { target: { value: 'wing' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Search' }));
+    fireEvent.change(within(sheet).getByLabelText('Your first name (optional)'), { target: { value: '-' } });
     fireEvent.click(await within(sheet).findByRole('button', { name: `Add ${found.name}` }));
     expect(await within(sheet).findByRole('alert')).toHaveTextContent(/first name/);
     expect(operations(spy).some((o) => o.operationName === 'AddPollGame')).toBe(false);
@@ -732,9 +753,9 @@ describe('the poll page: ordering, names and notices', () => {
         poll: poll({
           games: [first.slug, second.slug, third.slug, fourth.slug],
           ballots: [
-            { name: 'Sam', picks: [fourth.slug, third.slug, second.slug] },
-            { name: 'Dana', picks: [fourth.slug, third.slug] },
-            { name: 'Lee', picks: [fourth.slug] },
+            { name: 'Sam', picks: [fourth.slug, third.slug, second.slug], alias: null },
+            { name: 'Dana', picks: [fourth.slug, third.slug], alias: null },
+            { name: 'Lee', picks: [fourth.slug], alias: null },
           ],
         }),
       }),
@@ -750,9 +771,9 @@ describe('the poll page: ordering, names and notices', () => {
         poll: poll({
           games: [first.slug, second.slug, third.slug],
           ballots: [
-            { name: 'Sam', picks: [third.slug, first.slug, second.slug] },
-            { name: 'Dana', picks: [third.slug, first.slug] },
-            { name: 'Lee', picks: [third.slug] },
+            { name: 'Sam', picks: [third.slug, first.slug, second.slug], alias: null },
+            { name: 'Dana', picks: [third.slug, first.slug], alias: null },
+            { name: 'Lee', picks: [third.slug], alias: null },
           ],
         }),
       }),
@@ -767,8 +788,8 @@ describe('the poll page: ordering, names and notices', () => {
       Poll: () => ({
         poll: poll({
           ballots: [
-            { name: 'Sam', picks: [second.slug] },
-            { name: 'Dana', picks: [third.slug] },
+            { name: 'Sam', picks: [second.slug], alias: null },
+            { name: 'Dana', picks: [third.slug], alias: null },
           ],
         }),
       }),
@@ -802,7 +823,7 @@ describe('the poll page: ordering, names and notices', () => {
     expect(await screen.findByLabelText(/first name/)).toHaveValue('Remembered');
     unmount();
 
-    answers({ Poll: () => ({ poll: poll({ mine: { name: 'Jordan', picks: [first.slug] } }) }) });
+    answers({ Poll: () => ({ poll: poll({ mine: { name: 'Jordan', picks: [first.slug], alias: null } }) }) });
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Voting as Jordan. Change name' }));
     const sheet = await screen.findByRole('dialog');
@@ -858,7 +879,7 @@ describe('the poll page: ordering, names and notices', () => {
         polls++;
         // The first read is the page's; the read after the failed write never answers.
         if (polls === 2) return new Promise(() => {});
-        return { poll: poll({ mine: { name: 'Jordan', picks: [] } }) };
+        return { poll: poll({ mine: { name: 'Jordan', picks: [], alias: null } }) };
       },
       SetBallot: () => gqlError('Server error', 'INTERNAL_SERVER_ERROR', 500),
     });
@@ -907,8 +928,8 @@ describe('the poll page: ordering, names and notices', () => {
           { bggId: 266192, name: 'Wingspan', year: 2019, players: '1–5', dur: '1 hr', desc: 'Birds.', img: null },
         ],
       }),
-      AddPollGame: () => ({ addPollGame: poll({ mine: { name: 'Jordan', picks: [first.slug] } }) }),
-      Poll: () => ({ poll: poll({ mine: { name: 'Jordan', picks: [first.slug] } }) }),
+      AddPollGame: () => ({ addPollGame: poll({ mine: { name: 'Jordan', picks: [first.slug], alias: null } }) }),
+      Poll: () => ({ poll: poll({ mine: { name: 'Jordan', picks: [first.slug], alias: null } }) }),
     });
     renderPage();
     fireEvent.click(await addGame());
@@ -978,6 +999,7 @@ describe('the poll page, for the owner and a mouse', () => {
   });
 
   it('shows who voted while a mouse is over the tick, and hides it when it leaves', async () => {
+    stubMatchMedia(false);
     answers();
     renderPage();
     await screen.findByRole('heading', { level: 2, name: 'Friday night' });

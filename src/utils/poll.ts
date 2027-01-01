@@ -140,15 +140,25 @@ export function pollEntries(poll: PollLike, collection: readonly Game[]): PollEn
   return out;
 }
 
+/** A ballot as it arrives: while names are masked, `alias` is the character it shows as. */
+interface Voted {
+  name: string;
+  picks: readonly string[];
+  alias?: string | null;
+}
+
 /** All ballots, with the caller's own only if it has ticks. */
-export function allBallots(poll: PollLike, mine: { name: string; picks: string[] } | null) {
+export function allBallots(poll: PollLike, mine: (Voted & { picks: string[] }) | null): readonly Voted[] {
   return mine && mine.picks.length > 0 ? [...poll.ballots, mine] : poll.ballots;
 }
 
+/** What a ballot is called: its character while masked, else the name given. */
+const shownAs = (b: Voted): string => b.alias || b.name || 'Anonymous';
+
 /** Who ticked each game, by its key, names in the order the ballots come. */
-export function votersByKey(ballots: readonly { name: string; picks: readonly string[] }[]): Map<string, string[]> {
+export function votersByKey(ballots: readonly Voted[]): Map<string, string[]> {
   const out = new Map<string, string[]>();
-  for (const b of ballots) for (const key of b.picks) out.set(key, [...(out.get(key) ?? []), b.name]);
+  for (const b of ballots) for (const key of b.picks) out.set(key, [...(out.get(key) ?? []), shownAs(b)]);
   return out;
 }
 

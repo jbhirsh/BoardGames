@@ -9,7 +9,7 @@ function renderSheet(initial = '') {
   return { onName, onClose };
 }
 
-const field = () => screen.getByLabelText('Your first name');
+const field = () => screen.getByLabelText('Your first name (optional)');
 const form = () => field().closest('form')!;
 
 describe('VoterNameSheet', () => {
@@ -50,6 +50,17 @@ describe('VoterNameSheet', () => {
     fireEvent.change(field(), { target: { value: 'ab' } });
     expect(screen.queryByRole('alert')).toBeNull();
     expect(field()).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('says what a blank name does, and hands one over as an anonymous vote', () => {
+    const { onName, onClose } = renderSheet('Alex');
+    expect(field()).toHaveAccessibleDescription(
+      "Leave it blank to vote anonymously. If you're the only anonymous voter, we will swap everyone's names for Clue characters.",
+    );
+    fireEvent.change(field(), { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Vote' }));
+    expect(onName).toHaveBeenCalledWith('');
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('closes with Not now, giving no name', () => {

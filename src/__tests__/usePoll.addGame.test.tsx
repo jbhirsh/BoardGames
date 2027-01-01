@@ -12,7 +12,7 @@ const poll = (games: string[], picks: string[] = []) => ({
   addedGames: [],
   closesAt: 4_000_000_000_000,
   ballots: [],
-  mine: picks.length ? { name: 'Sam', picks } : null,
+  mine: picks.length ? { name: 'Sam', picks, alias: null } : null,
 });
 
 afterEach(() => vi.restoreAllMocks());
