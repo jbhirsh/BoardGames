@@ -245,7 +245,7 @@ export default function PdfReader({
   const active = hits?.[current] ?? null;
   const step = (by: number) => setCurrent((c) => (c + by + present(hits).length) % present(hits).length);
 
-  const { cited, passage, known, said, noted, missing, going, jumpId, onJump, onLanded } = useCitation({
+  const { cited, marking, known, said, noted, missing, going, jumpId, onJump, onLanded } = useCitation({
     doc,
     src,
     jump,
@@ -307,15 +307,15 @@ export default function PdfReader({
               matches={byPage.get(i + 1) ?? NO_MATCHES}
               current={active?.page === i + 1 ? active.match : null}
               quoted={
-                cited?.page === i + 1
-                  ? (passage?.match ?? null)
+                (cited?.page === i + 1
+                  ? marking?.here
                   : cited && cited.page + 1 === i + 1
-                    ? (passage?.next ?? null)
-                    : null
+                    ? marking?.next
+                    : undefined) ?? NO_MATCHES
               }
               parts={
-                cited?.page === i + 1 && passage?.next
-                  ? [passage.match && 'here', 'next'].filter(Boolean).join(' ')
+                cited?.page === i + 1 && marking && marking.next.length > 0
+                  ? [marking.here.length > 0 && 'here', 'next'].filter(Boolean).join(' ')
                   : undefined
               }
               revealRef={revealRef}

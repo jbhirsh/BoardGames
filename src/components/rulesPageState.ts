@@ -27,10 +27,12 @@ export function useRulesLocation() {
   const arrival = cameFromList(state) ? FROM_LIST : backTo === undefined ? undefined : cameFromPage(backTo);
   const quote = (state as { quote?: unknown } | null)?.quote;
   const endPage = (state as { endPage?: unknown } | null)?.endPage;
+  // The other passages a chip or a citation marks on the same page.
+  const more = (state as { more?: unknown } | null)?.more;
   // Set by the campaign's old address (CampaignRedirect), or by Back from a full page the Rule
   // Helper opened (HelperFold). The Rule Helper opens on that tab.
   const [asked] = useState(() => askedTab((state as { helper?: unknown } | null)?.helper));
-  return { search, key, pathname, arrival, quote, endPage, asked };
+  return { search, key, pathname, arrival, quote, endPage, more, asked };
 }
 
 /** A game inside a deck keeps its own count here, chosen on the deck's overview or in a pop-up. */

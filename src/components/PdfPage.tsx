@@ -47,9 +47,9 @@ interface PageProps {
   textOf: (n: number) => Promise<PageTextData>;
   matches: readonly Match[];
   current: Match | null;
-  /** The passage a citation points to, or the part of it on this page. */
-  quoted: Match | null;
-  /** Set on the page jumped to when a page break cuts the passage: the pages holding it (`here`, `next`). */
+  /** The passages a citation points to, or the parts of them on this page. */
+  quoted: readonly Match[];
+  /** Set on the page jumped to when a page break cuts a passage: the pages holding marks (`here`, `next`). */
   parts: string | undefined;
   /** The jump's passage still to be brought on screen, tried again as each page is marked. */
   revealRef: RefObject<(() => boolean) | null>;
@@ -225,7 +225,7 @@ export function PdfPage({
 
   // Text layer laid once near (cheap, stays) and on width change, after
   // drawing. Cited-passage pages lay at once, for the jump.
-  const wanted = seen || current !== null || quoted !== null;
+  const wanted = seen || current !== null || quoted.length > 0;
   useEffect(() => {
     if (!wanted || width === 0) return;
     let cancelled = false;

@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, type ReactNode } from 'react';
 import type { useRulebookFile } from '../hooks/useRulebookFile';
+import { passagesAt } from '../utils/pageCites';
 import type { Rulebook } from '../utils/rulebooks';
 import { formatSize } from '../utils/fileSize';
 import { SAVE_ON_OPEN_BELOW, waitsForSave } from '../pdfjs/saved';
@@ -61,6 +62,7 @@ export default function RulebookReader({
   jumpKey,
   quote,
   endPage,
+  more,
   warm,
   toggle,
 }: {
@@ -72,6 +74,8 @@ export default function RulebookReader({
   jumpKey: string;
   quote: unknown;
   endPage: unknown;
+  /** The other passages to mark on the jump's page. */
+  more?: unknown;
   warm: readonly { src: string; page: number }[];
   /** The Rule Helper's button, in the rulebook's bar in every state. */
   toggle?: ReactNode;
@@ -152,6 +156,7 @@ export default function RulebookReader({
                     quote: typeof quote === 'string' && quote !== '' ? quote : undefined,
                     // Only the page after the jump's: a quote that a page break cuts.
                     endPage: endPage === citedAt + 1 ? citedAt + 1 : undefined,
+                    more: passagesAt(more, citedAt),
                   }
             }
             warm={warm}

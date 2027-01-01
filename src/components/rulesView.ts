@@ -103,18 +103,19 @@ export function addOnPager(
 
 /**
  * A citation opens the reader at ?page=N, not a raw PDF (Android downloads; iOS shows page one).
- * `quote` rides router state, so shared links mark nothing. preventScrollReset avoids bouncing.
+ * The quotes ride router state, so shared links mark nothing. preventScrollReset avoids bouncing.
  * New-tab clicks stay the browser's.
  */
 export function showCitation(
   { game, arrival, navigate }: { game: Game; arrival: object | undefined; navigate: NavigateFunction },
   href: string,
-  quote: string,
+  quote = '',
+  ...others: readonly string[]
 ) {
   const cited = present(citedPage(href, game));
   void navigate(rulebookPath(game.slug, cited.book.part, cited.page), {
     replace: true,
-    state: { ...arrival, quote },
+    state: { ...arrival, quote, ...(others.length > 0 ? { more: others.map((q) => ({ quote: q })) } : {}) },
     preventScrollReset: true,
   });
   return true;

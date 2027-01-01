@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import type { RuleLine } from '../data/scoreCalculators';
-import { citesIn, type Cite } from '../data/setupTypes';
+import { citesIn } from '../data/setupTypes';
+import type { PageCite } from '../utils/pageCites';
 import HelperCalculator from './HelperCalculator';
 import LineChips from './LineChips';
 import LineText from './LineText';
@@ -59,7 +60,7 @@ function Line({
   pdf: string;
   label: string;
   readerFailed: boolean;
-  onOpen: (cite: Cite) => void;
+  onOpen: (cite: PageCite) => void;
 }) {
   const text = conditionOf(line);
   const wide = hasColumns(text);
@@ -109,7 +110,7 @@ export default function GameEnd({
   /** The rulebook's name, for each chip's label. */
   label: string;
   readerFailed: boolean;
-  onOpen: (cite: Cite) => void;
+  onOpen: (cite: PageCite) => void;
 }) {
   const [open, setOpen] = useState(true);
   const id = useId();

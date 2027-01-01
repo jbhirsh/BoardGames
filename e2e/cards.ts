@@ -1,4 +1,4 @@
-import { rulebookFile, rulebookPath } from './fixtures/files';
+import { rulebookFile, rulebookPath, type Served } from './fixtures/files';
 import { GAMES_ANSWER } from './games';
 import { SCORE_PAD_CARDS } from '../test-fixtures/scorePadCards';
 import { SETUP_CARDS } from '../test-fixtures/setupCards';
@@ -545,28 +545,49 @@ const SETUP_ACROSS = {
 };
 
 const acrossBook = await rulebookFile('page-break');
-const across = withCards(['setup', SETUP_ACROSS]);
+const catanBook = await rulebookFile('catan');
 
-/** The Games answer with QUEST carrying SETUP_ACROSS, its rulebook the page-break stand-in. */
-export const GAMES_ACROSS = {
-  games: {
-    ...across.games,
-    collection: across.games.collection.map((g) =>
-      g.id === QUEST
-        ? {
-            ...g,
-            rulebooks: g.rulebooks.map((r) => ({
-              ...r,
-              key: 'page-break',
-              url: rulebookPath('page-break'),
-              size: acrossBook.bytes.length,
-              hash: acrossBook.hash,
-            })),
-          }
-        : g,
-    ),
+/** The Games answer with QUEST carrying `setup`, its rulebook the stand-in `key`. */
+function onBook(setup: object, key: string, book: Served) {
+  const answer = withCards(['setup', setup]);
+  return {
+    games: {
+      ...answer.games,
+      collection: answer.games.collection.map((g) =>
+        g.id === QUEST
+          ? {
+              ...g,
+              rulebooks: g.rulebooks.map((r) => ({
+                ...r,
+                key,
+                url: rulebookPath(key),
+                size: book.bytes.length,
+                hash: book.hash,
+              })),
+            }
+          : g,
+      ),
+    },
+  };
+}
+
+export const GAMES_ACROSS = onBook(SETUP_ACROSS, 'page-break', acrossBook);
+
+/** A setup step citing page 5 of Catan's stand-in twice, so its one chip marks two passages (#915). */
+export const GAMES_TWICE = onBook(
+  {
+    ...SETUP_ACROSS,
+    lines: SETUP_ACROSS.lines.map((l) => ({
+      ...l,
+      sources: [
+        source(5, 'Each of your settlements must connect to at least 1 of your own roads.'),
+        source(5, 'You may only establish a city by upgrading one of your settlements.'),
+      ],
+    })),
   },
-};
+  'catan',
+  catanBook,
+);
 
 /** Six places for one line, each on a page of its own. */
 const SIX = [1, 2, 3, 4, 5, 6].map((page) => ({ book: 1, page, quote: `Rule ${page} of six.` }));

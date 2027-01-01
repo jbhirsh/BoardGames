@@ -1,8 +1,9 @@
-// A citation's jump in the reader (PdfReader.tsx): the page and passage it asks for, and what is
+// A citation's jump in the reader (PdfReader.tsx): the page and passages it asks for, and what is
 // announced about it.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { Match } from '../utils/pdfSearch';
+import type { Passage } from '../utils/pageCites';
 import { findCited, findCitedAcross, lineBreaks, passageStart } from '../utils/citeMatch';
 import { safeSessionStorage } from '../client/safeStorage';
 import type { PageTextData } from '../pdfjs/documents';
@@ -62,12 +63,22 @@ export interface Jump {
   quote?: string;
   /** The page after `page`, for a quote that a page break cuts. */
   endPage?: number;
+  /** Further passages cited on the same page, each marked too. */
+  more?: readonly Passage[];
 }
 
-/** A passage: its offset (and next page's if cut) and first words. */
-interface Passage {
+/** A passage found: its offset (and next page's if cut) and first words. */
+interface Found {
   match: Match | null;
   next: Match | null;
+  start: string;
+}
+
+/** What a jump marks: the stretches on its page and the next, how many passages, and the first one's words. */
+export interface Marking {
+  here: readonly Match[];
+  next: readonly Match[];
+  count: number;
   start: string;
 }
 
@@ -86,7 +97,7 @@ async function findPassage({
   page: number;
   endPage: number | undefined;
   quote: string;
-}): Promise<Passage | null> {
+}): Promise<Found | null> {
   if (endPage !== undefined && endPage <= doc.numPages) {
     const [first, next] = await Promise.all([textOf(page), textOf(endPage)]);
     const at = findCitedAcross(first.text.text, next.text.text, quote);
@@ -97,10 +108,33 @@ async function findPassage({
   return match && { match, next: null, start: passageStart(text.text.slice(...match)) };
 }
 
+/** Every cited passage that can be found, together; null when none can. */
+async function findMarking(
+  at: { doc: PDFDocumentProxy; textOf: TextOf; page: number },
+  passages: readonly Passage[],
+): Promise<Marking | null> {
+  const each = await Promise.all(
+    passages.map(({ quote, endPage }) => findPassage({ ...at, quote, endPage }).catch(() => null)),
+  );
+  const found = new Map(each.flatMap((f) => (f ? [[JSON.stringify([f.match, f.next]), f] as const] : [])));
+  // In reading order, so the words announced are those highest on the page. One all on the next page comes last.
+  const place = (f: Found) => f.match?.[0] ?? Number.MAX_SAFE_INTEGER;
+  const [first, ...rest] = [...found.values()].sort((a, b) => place(a) - place(b));
+  if (!first) return null;
+  const all = [first, ...rest];
+  return {
+    here: all.flatMap((f) => (f.match ? [f.match] : [])),
+    next: all.flatMap((f) => (f.next ? [f.next] : [])),
+    count: all.length,
+    start: first.start,
+  };
+}
+
 /** How the announcement names what is marked. */
-function highlightedAs(passage: Passage | null, page: number | undefined, endPage: number | undefined): string {
-  if (!passage?.next) return 'Highlighted';
-  return passage.match ? `Highlighted across pages ${page} and ${endPage}` : `Highlighted on page ${endPage}`;
+function highlightedAs(marking: Marking | null, page: number | undefined, endPage: number | undefined): string {
+  if (marking && marking.count > 1) return `Highlighted ${marking.count} passages`;
+  if (!marking || marking.next.length === 0) return 'Highlighted';
+  return marking.here.length > 0 ? `Highlighted across pages ${page} and ${endPage}` : `Highlighted on page ${endPage}`;
 }
 
 export function useCitation({
@@ -130,10 +164,12 @@ export function useCitation({
   // the scroll. The passage search runs meanwhile, unawaited, as text takes
   // a second on phones.
   const [known, setKnown] = useState<{ id: string | null; ratios: (number | undefined)[] }>({ id: null, ratios: [] });
-  const [found, setFound] = useState<{ id: string | null; passage: Passage | null }>({ id: null, passage: null });
+  const [found, setFound] = useState<{ id: string | null; marking: Marking | null }>({ id: null, marking: null });
   const upTo = target?.page;
   const quote = target?.quote;
   const endPage = target?.endPage;
+  // Read when the jump is: its passages don't change without its key.
+  const others = useEffectEvent(() => target?.more ?? []);
   useEffect(() => {
     // A target has a document, as only one that opened has a page to go to.
     if (upTo === undefined) return;
@@ -161,11 +197,9 @@ export function useCitation({
       }));
     });
     if (quote) {
-      void findPassage({ doc: present(doc), textOf, page: upTo, endPage, quote })
-        .catch(() => null)
-        .then((passage) => {
-          if (!cancelled) setFound({ id: jumpId, passage });
-        });
+      void findMarking({ doc: present(doc), textOf, page: upTo }, [{ quote, endPage }, ...others()]).then((marking) => {
+        if (!cancelled) setFound({ id: jumpId, marking });
+      });
     }
     return () => {
       cancelled = true;
@@ -173,7 +207,7 @@ export function useCitation({
   }, [doc, upTo, jumpId, quote, endPage, textOf]);
   const cited = target && known.id === jumpId ? target : null;
   // Marked from the jump until the next jump or search.
-  const passage = cited && unmarked !== jumpId && found.id === jumpId ? found.passage : null;
+  const marking = cited && unmarked !== jumpId && found.id === jumpId ? found.marking : null;
   // During a jump only its page draws, so others delay neither it nor the
   // height reads. The ring awaits its image. Arrival is announced politely
   // with the passage's first words.
@@ -181,8 +215,8 @@ export function useCitation({
   // The jump whose place has been said, and whether its passage may still be.
   const told = useRef<{ id: string; more: boolean } | null>(null);
   const book = target?.place;
-  const marked = passage?.start;
-  const highlighted = highlightedAs(passage, upTo, endPage);
+  const marked = marking?.start;
+  const highlighted = highlightedAs(marking, upTo, endPage);
   const [landedId, setLandedId] = useState<string | null>(null);
   // Only the cited page calls these, so there is a jump.
   const onJump = useCallback(() => rememberJump(present(jumpId)), [jumpId]);
@@ -216,5 +250,5 @@ export function useCitation({
     note(`This rulebook has ${pageCount} pages, so it has no page ${missing}.`);
   }, [missingId, missing, pageCount, note]);
 
-  return { cited, passage, known, said, noted, missing, going, jumpId, onJump, onLanded };
+  return { cited, marking, known, said, noted, missing, going, jumpId, onJump, onLanded };
 }

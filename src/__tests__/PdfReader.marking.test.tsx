@@ -56,7 +56,14 @@ describe('PdfReader', () => {
 
     async function openAt(
       pages: string[][],
-      jump: { page: number; endPage?: number; key: string; place?: string; quote?: string },
+      jump: {
+        page: number;
+        endPage?: number;
+        key: string;
+        place?: string;
+        quote?: string;
+        more?: { quote: string }[];
+      },
     ) {
       pdf.pages = pages;
       const view = render(<PdfReader src="/rules/x.pdf" title="X rules" jump={jump} />);
@@ -86,6 +93,34 @@ describe('PdfReader', () => {
           const y = this.tagName === 'MARK' ? at : top((this as HTMLElement).dataset.page);
           return { top: y, bottom: y + 20, height: 20 } as DOMRect;
         });
+
+      it('marks every passage a chip cites, says how many, and brings them all into view', async () => {
+        const trade = 'Trade with the bank at four to one.';
+        const by = vi.fn();
+        Element.prototype.scrollBy = (options?: unknown) => {
+          if ((options as ScrollToOptions).top) by(options);
+        };
+        // The dice's sentence 900px down and the bank's 1100px: both below the box's 768px.
+        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+          if (this.firstElementChild?.matches('[data-page]')) return { top: 0, bottom: 768, height: 768 } as DOMRect;
+          if (this.tagName !== 'MARK') return { top: 0, bottom: 20, height: 20 } as DOMRect;
+          const y = this.textContent === trade ? 1100 : 900;
+          return { top: y, bottom: y + 20, height: 20 } as DOMRect;
+        });
+        await openAt([['Setup is quick.'], [...PASSAGE, trade]], {
+          page: 2,
+          key: key(),
+          quote: 'Trade with the bank at four to one',
+          more: [{ quote: QUOTE }, { quote: 'Nothing like this is on the page at all' }],
+        });
+        await flush();
+        expect(cites()).toEqual([...PASSAGE, trade]);
+        // From 900 to 1120 is 220px, in the box's 768px: 274px above it.
+        expect(by).toHaveBeenCalledExactlyOnceWith({ top: 626, behavior: 'smooth' });
+        await waitForHook(() =>
+          expect(said()).toHaveTextContent('Page 2. Highlighted 2 passages: If you roll a 7, nobody…'),
+        );
+      });
 
       it("marks the passage the answer's words point to, like a match, and says where it starts", async () => {
         await openAt(ROBBER, { page: 2, key: key(), quote: QUOTE });

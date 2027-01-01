@@ -83,7 +83,7 @@ export function RulesChatPanel({
   linksFor?: (answer: string, tab?: string) => RulebookLink[];
   citeLinks?: (answer: string, tab?: string) => string;
   isCitation?: (href: string) => boolean;
-  onCite?: (href: string, quote: string) => boolean;
+  onCite?: (href: string, ...quotes: readonly string[]) => boolean;
   onAnswer?: (answer: string, tab?: string) => void;
   starters?: string[];
   rulebookFailed?: boolean;
@@ -225,8 +225,8 @@ export function RulesChatPanel({
   const stillWorks = !rulebookFailed && (shown === 'resting' || rulebookSaved === true);
   // The dock covers the rulebook, so a link or citation steps aside to show it (the conversation is kept).
   const stepAside = () => onAway?.();
-  const citeAndStep = (href: string, quote: string) => {
-    const handled = must(onCite)(href, quote);
+  const citeAndStep = (href: string, ...quotes: readonly string[]) => {
+    const handled = must(onCite)(href, ...quotes);
     if (handled) stepAside();
     return handled;
   };

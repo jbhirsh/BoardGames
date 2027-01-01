@@ -28,6 +28,7 @@ import {
   SCORING_LONG,
   SCORING_QUOTES,
   GAMES_ACROSS,
+  GAMES_TWICE,
   SCORING_SIX,
   SETUP_SIX,
   HOWTO_SIX,
@@ -274,20 +275,13 @@ test('a rule citing four quotes shows the second beside it and folds the other t
   await expect(rule.getByText('p.8')).toBeVisible();
 });
 
-test('a rule citing several quotes has a page chip for each on its rules page', async ({ page }) => {
+test('a rule citing several quotes has one page chip for each page on its rules page', async ({ page }) => {
   await stubOperation(page, 'Games', () => withCards(['scoring', SCORING_QUOTES]));
   await page.goto(`/rules/${QUEST}`);
   await openGameEnd(page);
   const rule = page.getByRole('region', { name: 'Scoring rules' }).getByRole('listitem').first();
-  // Two chips, then +2 for the rest.
-  await expect(rule.getByRole('link')).toHaveText(['Base game, p.5', 'Base game, p.5']);
-  await rule.getByRole('button', { name: '+2' }).click();
-  await expect(rule.getByRole('link')).toHaveText([
-    'Base game, p.5',
-    'Base game, p.5',
-    'Base game, p.7',
-    'Base game, p.8',
-  ]);
+  // Four sources, two of them on page 5.
+  await expect(rule.getByRole('link')).toHaveText(['Base game, p.5', 'Base game, p.7', 'Base game, p.8']);
 });
 
 test('Discard drops one part, and Discard all the rest, which closes the sheet to Not drafted', async ({ page }) => {
@@ -789,6 +783,27 @@ test('a quote cut by a page break has one chip, which marks both halves and brin
   await expect(first).toBeInViewport({ ratio: 1 });
   await expect(second).toBeInViewport({ ratio: 1 });
   await expect(page.getByText(/Highlighted across pages 5 and 6: Every mounted knight/)).toBeAttached();
+});
+
+test('two sources on one page share a chip, which marks both', async ({ page }) => {
+  await page.setViewportSize({ width: 402, height: 874 });
+  await stubOperation(page, 'Games', () => GAMES_TWICE);
+  await page.goto(`/rules/${QUEST}`);
+  await openSetup(page);
+  const step = page.getByRole('region', { name: 'Setup for Fixture Quest' }).getByRole('listitem').first();
+  await expect(step.getByRole('link')).toHaveCount(1);
+  await step.getByRole('link', { name: /p\.5/ }).click();
+  await expect(page).toHaveURL(/\?page=5$/);
+  const five = page.getByRole('group', { name: /^Page 5 of/ });
+  for (const words of [
+    'Each of your settlements must connect to at least 1 of your',
+    'upgrading one of your settlements.',
+  ]) {
+    const mark = five.getByText(words, { exact: true });
+    await expect(mark).toHaveClass(/pdf-hit--cited/);
+    await expect(mark).toBeInViewport({ ratio: 1 });
+  }
+  await expect(page.getByText(/Highlighted 2 passages: Each of your settlements/)).toBeAttached();
 });
 
 test('a line citing six places shows two chips and folds the other four, on Setup, How to play and Game end', async ({

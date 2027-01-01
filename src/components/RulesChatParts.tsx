@@ -41,7 +41,7 @@ interface Links {
   linksFor: ((answer: string, tab?: string) => RulebookLink[]) | undefined;
   citeLinks: ((answer: string, tab?: string) => string) | undefined;
   isCitation: (href: string) => boolean;
-  onCite: ((href: string, quote: string) => boolean) | undefined;
+  onCite: ((href: string, ...quotes: readonly string[]) => boolean) | undefined;
   onLink: () => void;
 }
 

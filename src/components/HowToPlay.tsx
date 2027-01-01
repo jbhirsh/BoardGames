@@ -4,7 +4,8 @@ import type { Game } from '../data/types';
 import { TimerRow } from './TimerWords';
 import FoldRow from './FoldRow';
 import HouseRules from './HouseRules';
-import { citesIn, type Cite } from '../data/setupTypes';
+import { citesIn } from '../data/setupTypes';
+import type { PageCite } from '../utils/pageCites';
 import { CountChips } from './SetupCard';
 import TutorialButton from './TutorialButton';
 import LineChips from './LineChips';
@@ -37,7 +38,7 @@ function Lines({
   pdf: string;
   label: string;
   readerFailed: boolean;
-  onOpen: (cite: Cite) => void;
+  onOpen: (cite: PageCite) => void;
 }) {
   return (
     <ul>
@@ -79,7 +80,7 @@ function Topics({
   pdf: string;
   label: string;
   readerFailed: boolean;
-  onOpen: (cite: Cite) => void;
+  onOpen: (cite: PageCite) => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const topics = [...new Set(lines.map((l) => present(l.phase)))];
@@ -141,7 +142,7 @@ export default function HowToPlay({
   /** The rulebook's name, for each chip's label. */
   label: string;
   readerFailed: boolean;
-  onOpen: (cite: Cite) => void;
+  onOpen: (cite: PageCite) => void;
 }) {
   const [houseOpen, setHouseOpen] = useState(lines.length === 0);
   const chips = { pdf, label, readerFailed, onOpen };
