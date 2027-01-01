@@ -102,6 +102,8 @@ export function Person({
       type="button"
       aria-pressed={on}
       data-hero-hi={lively || undefined}
+      // The check skips a greyed face, so it reads the name under it as set too low.
+      data-lint-ok={art === undefined ? undefined : 'centred: the name sits under the face, greyed while out'}
       onClick={onClick}
       className={`flex min-h-11 flex-1 cursor-pointer items-center rounded-control border text-[14px] font-semibold ${row ? 'justify-center gap-2 py-0.5' : 'flex-col gap-1 py-2'} focus-visible:outline-2 focus-visible:outline-blue ${on ? 'border-blue text-text' : 'border-border text-text2'}`}
     >

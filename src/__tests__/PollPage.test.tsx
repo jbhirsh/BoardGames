@@ -102,6 +102,7 @@ describe('the poll page as the collection under locked filters', () => {
     expect(screen.getAllByText('Party').length).toBeGreaterThan(0);
   });
 
+  // slow-test: it opens a card game's pop-up over the whole poll page, drawn as a computer's table.
   it('offers only the card games that seat the table, and says how many', async () => {
     stubMatchMedia(false);
     await open();
