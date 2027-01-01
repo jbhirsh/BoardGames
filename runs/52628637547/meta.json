@@ -1,0 +1,12 @@
+{
+  "id": 52628637547,
+  "number": 3043,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/covers-still-reduced-motion",
+  "sha": "0932bfaab339fb565c609b8d1e5b08107d4cab9b",
+  "created": "2026-12-29T22:35:05Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52628637547",
+  "jobs": [
+    "performance-probe"
+  ]
+}

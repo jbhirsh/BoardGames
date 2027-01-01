@@ -1,0 +1,12 @@
+{
+  "id": 52375262335,
+  "number": 970,
+  "workflow": "Cold-start bench",
+  "branch": "claude/split-tests-integration",
+  "sha": "b94c7bdc93ce4ee090b61a38013c11d3e0297760",
+  "created": "2026-12-28T20:05:57Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52375262335",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

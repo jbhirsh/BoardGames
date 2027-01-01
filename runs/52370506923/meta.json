@@ -1,0 +1,12 @@
+{
+  "id": 52370506923,
+  "number": 2459,
+  "workflow": "CI",
+  "branch": "claude/split-tests-integration",
+  "sha": "afef8340fa4d96681f13ecda96ccaf7da8755703",
+  "created": "2026-12-28T19:38:27Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52370506923",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

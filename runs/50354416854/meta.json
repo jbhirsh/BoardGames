@@ -1,0 +1,12 @@
+{
+  "id": 50354416854,
+  "number": 1342,
+  "workflow": "E2E",
+  "branch": "claude/focus-rings-317",
+  "sha": "e56021d69eee9cb63be4b5785a1e6cb05ac3462f",
+  "created": "2026-12-18T17:53:52Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50354416854",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

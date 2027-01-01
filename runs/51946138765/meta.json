@@ -1,0 +1,12 @@
+{
+  "id": 51946138765,
+  "number": 2605,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/crawled-lint-fixes",
+  "sha": "ca4645862652f023779d98f1141f3d8637a4afa7",
+  "created": "2026-12-26T12:14:08Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51946138765",
+  "jobs": [
+    "performance-probe"
+  ]
+}

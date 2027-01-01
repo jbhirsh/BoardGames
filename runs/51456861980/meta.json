@@ -1,0 +1,12 @@
+{
+  "id": 51456861980,
+  "number": 1667,
+  "workflow": "E2E",
+  "branch": "claude/lint-on-kzmrya",
+  "sha": "e15cee12b452de5849d1c8b4068459b8f4907919",
+  "created": "2026-12-23T22:48:15Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51456861980",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

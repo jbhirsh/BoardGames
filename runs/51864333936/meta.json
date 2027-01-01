@@ -1,0 +1,12 @@
+{
+  "id": 51864333936,
+  "number": 2579,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/crawled-screen-lint",
+  "sha": "4525ae47f55d4b0a8082c02b4949647e745f763f",
+  "created": "2026-12-25T23:28:50Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51864333936",
+  "jobs": [
+    "performance-probe"
+  ]
+}

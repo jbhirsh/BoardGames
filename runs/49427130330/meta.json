@@ -1,0 +1,12 @@
+{
+  "id": 49427130330,
+  "number": 1812,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/card-name-fonts-ready",
+  "sha": "76bfd7ff7e4faa414a0e7c83dfb6a9ce167850d3",
+  "created": "2026-12-15T00:14:06Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49427130330",
+  "jobs": [
+    "performance-probe"
+  ]
+}

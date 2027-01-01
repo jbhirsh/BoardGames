@@ -1,0 +1,12 @@
+{
+  "id": 52216856801,
+  "number": 1189,
+  "workflow": "Visual shots · PR #798",
+  "branch": "claude/project-thread-o78wse-campaign",
+  "sha": "76ef3cae047c572ba4c77596dd2f3ed65719e57d",
+  "created": "2026-12-28T03:26:23Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52216856801",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

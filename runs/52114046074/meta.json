@@ -1,0 +1,12 @@
+{
+  "id": 52114046074,
+  "number": 2760,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/project-thread-o78wse-fortune",
+  "sha": "bcc567152c55bf2db89f826e2377175af1954468",
+  "created": "2026-12-27T13:15:08Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52114046074",
+  "jobs": [
+    "performance-probe"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 52100031563,
+  "number": 1109,
+  "workflow": "Visual shots · PR #807",
+  "branch": "claude/project-thread-4vv17f-lane-d",
+  "sha": "bbfa975309f8127756dd72e8103e29b129c2e012",
+  "created": "2026-12-27T11:13:56Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52100031563",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 52052341575,
+  "number": 2670,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/gif-shared-click",
+  "sha": "1ead3a2910ef221b744d87ea9877fdbd6c83b319",
+  "created": "2026-12-27T03:44:25Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52052341575",
+  "jobs": [
+    "performance-probe"
+  ]
+}

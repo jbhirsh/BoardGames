@@ -1,0 +1,12 @@
+{
+  "id": 51496562559,
+  "number": 816,
+  "workflow": "Visual shots · PR #703",
+  "branch": "claude/project-thread-xqpzt5-coop-line",
+  "sha": "f11a7e4830d5f99262fdc6b3689f5df8b37bad65",
+  "created": "2026-12-24T03:01:05Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51496562559",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

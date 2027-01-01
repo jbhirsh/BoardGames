@@ -1,0 +1,12 @@
+{
+  "id": 51748012131,
+  "number": 2516,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/desktop-lint-slips",
+  "sha": "be719b8403e48768d2b940c13799b63c41c9bfa3",
+  "created": "2026-12-25T07:32:08Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51748012131",
+  "jobs": [
+    "performance-probe"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 52293440100,
+  "number": 2195,
+  "workflow": "E2E",
+  "branch": "claude/project-thread-69qfzo-rules",
+  "sha": "28b6d7908fd44d8af588b528290f134eff2ac33f",
+  "created": "2026-12-28T12:18:52Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52293440100",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

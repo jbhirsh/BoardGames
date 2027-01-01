@@ -1,0 +1,12 @@
+{
+  "id": 52408613251,
+  "number": 2932,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/timing-spans-clock",
+  "sha": "85c0707d2d77accc66f0851af6c8171f6247be7a",
+  "created": "2026-12-28T23:29:11Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52408613251",
+  "jobs": [
+    "performance-probe"
+  ]
+}

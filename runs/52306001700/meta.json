@@ -1,0 +1,12 @@
+{
+  "id": 52306001700,
+  "number": 1243,
+  "workflow": "Visual shots · PR #834",
+  "branch": "claude/project-thread-69qfzo-rules",
+  "sha": "70b60a4e16ddfe53da07476e50f4577bba65f344",
+  "created": "2026-12-28T13:34:43Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52306001700",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

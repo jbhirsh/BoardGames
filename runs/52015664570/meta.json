@@ -1,0 +1,12 @@
+{
+  "id": 52015664570,
+  "number": 837,
+  "workflow": "Cold-start bench",
+  "branch": "dependabot/npm_and_yarn/all-updates-f5e15887e8",
+  "sha": "3a367c312252e7f589830896889546e500a95113",
+  "created": "2026-12-26T22:06:43Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52015664570",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 51704034058,
+  "number": 2039,
+  "workflow": "CI",
+  "branch": "claude/poll-status-test",
+  "sha": "fde3ed1e04825bcc77683c978edd1b5a0baaeb0a",
+  "created": "2026-12-25T01:45:17Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51704034058",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

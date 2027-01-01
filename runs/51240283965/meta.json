@@ -1,0 +1,12 @@
+{
+  "id": 51240283965,
+  "number": 698,
+  "workflow": "Visual shots · PR #674",
+  "branch": "claude/fix-art-column",
+  "sha": "0ac38e812f8df39d920cd58c38bb2468375e5a07",
+  "created": "2026-12-23T03:43:28Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51240283965",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

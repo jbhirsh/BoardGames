@@ -1,0 +1,12 @@
+{
+  "id": 52293443006,
+  "number": 2196,
+  "workflow": "E2E",
+  "branch": "claude/project-thread-69qfzo-kingdom",
+  "sha": "e2a5fe1d2f282ed3a3c26a60e317f4eb4f9cff0d",
+  "created": "2026-12-28T12:18:53Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52293443006",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

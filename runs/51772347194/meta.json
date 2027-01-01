@@ -1,0 +1,12 @@
+{
+  "id": 51772347194,
+  "number": 2533,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/generate-writing",
+  "sha": "651bcc6b064758564ac833c3cc307031716d1d6b",
+  "created": "2026-12-25T10:43:05Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51772347194",
+  "jobs": [
+    "performance-probe"
+  ]
+}

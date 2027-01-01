@@ -1,0 +1,12 @@
+{
+  "id": 49614395956,
+  "number": 1178,
+  "workflow": "E2E",
+  "branch": "autofix/audit-knip-49613402818",
+  "sha": "cc896106196bbf7c0f414d93b99884c7e02ac940",
+  "created": "2026-12-15T18:24:10Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49614395956",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

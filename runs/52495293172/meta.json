@@ -1,0 +1,12 @@
+{
+  "id": 52495293172,
+  "number": 1359,
+  "workflow": "Visual shots · PR #854",
+  "branch": "claude/project-thread-4vv17f-chip-fit",
+  "sha": "6840a4f0d56a3cc0a092dc4dd4cfeb96836bdbae",
+  "created": "2026-12-29T09:53:01Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52495293172",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 49684621229,
+  "number": 1883,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/local-run-517",
+  "sha": "436248164509d368fc7d7755843ba272ec5ce08f",
+  "created": "2026-12-16T00:34:12Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49684621229",
+  "jobs": [
+    "performance-probe"
+  ]
+}

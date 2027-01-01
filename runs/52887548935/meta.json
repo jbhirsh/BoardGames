@@ -1,0 +1,12 @@
+{
+  "id": 52887548935,
+  "number": 1487,
+  "workflow": "Visual shots · PR #896",
+  "branch": "claude/project-thread-tewlzk",
+  "sha": "c7861388b6eb344ca2b74f6184f7d359e9a54425",
+  "created": "2026-12-31T02:36:26Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52887548935",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

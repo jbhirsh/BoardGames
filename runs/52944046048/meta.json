@@ -1,0 +1,12 @@
+{
+  "id": 52944046048,
+  "number": 1540,
+  "workflow": "Visual shots · PR #908",
+  "branch": "claude/stats-tower-names",
+  "sha": "56463766eb94784c338fdb41c50e460218ac68a7",
+  "created": "2026-12-31T09:59:33Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52944046048",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

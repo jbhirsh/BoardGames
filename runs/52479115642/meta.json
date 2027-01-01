@@ -1,0 +1,12 @@
+{
+  "id": 52479115642,
+  "number": 2552,
+  "workflow": "CI",
+  "branch": "claude/headroom-under-100",
+  "sha": "2f9a572dfab8968717247bef1a17cead832771cd",
+  "created": "2026-12-29T08:10:37Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52479115642",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

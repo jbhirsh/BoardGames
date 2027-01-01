@@ -1,0 +1,12 @@
+{
+  "id": 52605648581,
+  "number": 2576,
+  "workflow": "CI",
+  "branch": "claude/slow-runner-headroom",
+  "sha": "63aafde39499051b0343bf3a8f05383785404c66",
+  "created": "2026-12-29T20:19:39Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52605648581",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

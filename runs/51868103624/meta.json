@@ -1,0 +1,12 @@
+{
+  "id": 51868103624,
+  "number": 971,
+  "workflow": "Visual shots · PR #755",
+  "branch": "claude/coverage-one-page",
+  "sha": "556a110967f4a5660931132577b19001ac8557f8",
+  "created": "2026-12-26T00:03:01Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51868103624",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 51704194382,
+  "number": 897,
+  "workflow": "Visual shots · PR #720",
+  "branch": "claude/rule-card-generate",
+  "sha": "d86e358a6f7d5faa94e8ca505a7f7dfab43181d8",
+  "created": "2026-12-25T01:46:31Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51704194382",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 49952098872,
+  "number": 497,
+  "workflow": "Cold-start bench",
+  "branch": "claude/hands-four-players",
+  "sha": "89280f39daa3e7f1b0485250a93b9e0913ab3931",
+  "created": "2026-12-17T01:36:41Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49952098872",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

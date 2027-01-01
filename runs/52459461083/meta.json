@@ -1,0 +1,12 @@
+{
+  "id": 52459461083,
+  "number": 2980,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/project-thread-69qfzo-kingdom",
+  "sha": "c61f5fe503d8169ce66e5c1da24caebdc6d77ad1",
+  "created": "2026-12-29T05:49:49Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52459461083",
+  "jobs": [
+    "performance-probe"
+  ]
+}

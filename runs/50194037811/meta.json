@@ -1,0 +1,12 @@
+{
+  "id": 50194037811,
+  "number": 2036,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/howto-shot-wait",
+  "sha": "ec01226057150691f3262436205615b865280df4",
+  "created": "2026-12-18T00:37:41Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50194037811",
+  "jobs": [
+    "performance-probe"
+  ]
+}

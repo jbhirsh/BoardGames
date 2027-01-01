@@ -1,0 +1,12 @@
+{
+  "id": 52442051043,
+  "number": 1011,
+  "workflow": "Cold-start bench",
+  "branch": "claude/project-thread-a7r0dq-cancel-on-push",
+  "sha": "b2557df46ee9a5ee896d2325524a483e0a074e54",
+  "created": "2026-12-29T03:34:46Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52442051043",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 52135674951,
+  "number": 2317,
+  "workflow": "CI",
+  "branch": "claude/project-thread-69qfzo-stage3",
+  "sha": "d696f274e786c4cde6259f09c9078aaaa7f9ab2f",
+  "created": "2026-12-27T16:12:08Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52135674951",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

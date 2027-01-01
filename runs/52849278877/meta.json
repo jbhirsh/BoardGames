@@ -1,0 +1,12 @@
+{
+  "id": 52849278877,
+  "number": 3110,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/project-thread-1s5igg-back-fix",
+  "sha": "3e9b77d8dc1b8158583bd1cf20681fd4dc819c95",
+  "created": "2026-12-30T22:04:16Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52849278877",
+  "jobs": [
+    "performance-probe"
+  ]
+}

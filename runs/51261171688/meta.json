@@ -1,0 +1,12 @@
+{
+  "id": 51261171688,
+  "number": 2331,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/project-thread-hcvrit",
+  "sha": "ccf134fc00714cc4a5a565e697000a4372df1c82",
+  "created": "2026-12-23T05:58:33Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51261171688",
+  "jobs": [
+    "performance-probe"
+  ]
+}

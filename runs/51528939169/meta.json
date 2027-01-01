@@ -1,0 +1,12 @@
+{
+  "id": 51528939169,
+  "number": 842,
+  "workflow": "Visual shots · PR #715",
+  "branch": "claude/prose-check",
+  "sha": "384eb588e7740e1c5ecf7f147f756d9574a230d9",
+  "created": "2026-12-24T06:42:08Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51528939169",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

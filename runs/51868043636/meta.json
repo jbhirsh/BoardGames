@@ -1,0 +1,12 @@
+{
+  "id": 51868043636,
+  "number": 1881,
+  "workflow": "E2E",
+  "branch": "claude/coverage-one-page",
+  "sha": "556a110967f4a5660931132577b19001ac8557f8",
+  "created": "2026-12-26T00:02:29Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51868043636",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

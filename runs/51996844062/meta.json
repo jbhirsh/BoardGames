@@ -1,0 +1,12 @@
+{
+  "id": 51996844062,
+  "number": 1003,
+  "workflow": "Visual shots · PR #764",
+  "branch": "claude/visual-speedups-p95psj",
+  "sha": "6201b0c494b0f8893827b0df3e1186eec6daeecc",
+  "created": "2026-12-26T19:25:54Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51996844062",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

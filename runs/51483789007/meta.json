@@ -1,0 +1,12 @@
+{
+  "id": 51483789007,
+  "number": 796,
+  "workflow": "Visual shots · PR #694",
+  "branch": "claude/lint-on-kzmrya",
+  "sha": "d048b4dd3786f14d0f41c7802602bf73f8d0d11d",
+  "created": "2026-12-24T01:35:41Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51483789007",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

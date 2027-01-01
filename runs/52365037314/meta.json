@@ -1,0 +1,12 @@
+{
+  "id": 52365037314,
+  "number": 2223,
+  "workflow": "E2E",
+  "branch": "claude/project-thread-o78wse-campaign",
+  "sha": "5f1b8b09951fcc4c8aef1290e9fa557d99105795",
+  "created": "2026-12-28T19:07:08Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52365037314",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

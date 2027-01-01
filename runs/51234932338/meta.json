@@ -1,0 +1,12 @@
+{
+  "id": 51234932338,
+  "number": 2299,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/fix-lost-shots",
+  "sha": "549b87c822f84c4c93b3d2488e13a7378aeebe4c",
+  "created": "2026-12-23T03:09:40Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51234932338",
+  "jobs": [
+    "performance-probe"
+  ]
+}

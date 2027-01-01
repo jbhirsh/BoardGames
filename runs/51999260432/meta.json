@@ -1,0 +1,12 @@
+{
+  "id": 51999260432,
+  "number": 2616,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/visual-speedups-p95psj",
+  "sha": "9b7f81a90e73a26cbea45c4f5c393bef72681890",
+  "created": "2026-12-26T19:46:15Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51999260432",
+  "jobs": [
+    "performance-probe"
+  ]
+}

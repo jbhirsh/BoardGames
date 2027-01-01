@@ -1,0 +1,12 @@
+{
+  "id": 51946155627,
+  "number": 993,
+  "workflow": "Visual shots · PR #757",
+  "branch": "claude/crawled-lint-fixes",
+  "sha": "ca4645862652f023779d98f1141f3d8637a4afa7",
+  "created": "2026-12-26T12:14:18Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51946155627",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

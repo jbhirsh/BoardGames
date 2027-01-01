@@ -1,0 +1,12 @@
+{
+  "id": 51640784951,
+  "number": 1770,
+  "workflow": "E2E",
+  "branch": "claude/project-thread-p95psj-balance",
+  "sha": "b65829f38e2f53bc59cf07aded6e37555947a56f",
+  "created": "2026-12-24T18:08:22Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51640784951",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

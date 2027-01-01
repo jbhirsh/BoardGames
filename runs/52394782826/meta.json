@@ -1,0 +1,12 @@
+{
+  "id": 52394782826,
+  "number": 1277,
+  "workflow": "Visual shots · PR #841",
+  "branch": "claude/project-thread-l6lg9m-fixed-list",
+  "sha": "cb1ef662b4e27450b8ff59f0be1a4fef912f27f2",
+  "created": "2026-12-28T22:01:23Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52394782826",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

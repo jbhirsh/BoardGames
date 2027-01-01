@@ -1,0 +1,12 @@
+{
+  "id": 52907075601,
+  "number": 2712,
+  "workflow": "CI",
+  "branch": "claude/play-stats-always-open",
+  "sha": "2b58435905181274bddc3fde85614ad4d58297b9",
+  "created": "2026-12-31T05:14:42Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52907075601",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

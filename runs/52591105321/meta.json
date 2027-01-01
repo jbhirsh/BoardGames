@@ -1,0 +1,12 @@
+{
+  "id": 52591105321,
+  "number": 1370,
+  "workflow": "Visual shots · PR #857",
+  "branch": "claude/keyword-row-fit",
+  "sha": "0182af9604740dee23bc7aba9cd50f25bbdffb3d",
+  "created": "2026-12-29T18:57:28Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52591105321",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

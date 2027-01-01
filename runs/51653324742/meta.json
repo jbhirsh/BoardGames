@@ -1,0 +1,12 @@
+{
+  "id": 51653324742,
+  "number": 1780,
+  "workflow": "E2E",
+  "branch": "claude/project-thread-p95psj-announce",
+  "sha": "8b67accfe931a563a783a23538a85691089f78a8",
+  "created": "2026-12-24T19:31:01Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51653324742",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

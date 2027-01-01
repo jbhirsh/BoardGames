@@ -1,0 +1,12 @@
+{
+  "id": 51920600142,
+  "number": 1898,
+  "workflow": "E2E",
+  "branch": "claude/cold-load-helper",
+  "sha": "228a024d4062bd2b95b7f938d912a7f01d3d7468",
+  "created": "2026-12-26T08:16:42Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51920600142",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

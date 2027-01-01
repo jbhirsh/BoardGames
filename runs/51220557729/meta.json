@@ -1,0 +1,12 @@
+{
+  "id": 51220557729,
+  "number": 685,
+  "workflow": "Visual shots · PR #671",
+  "branch": "claude/fix-flaky-shots",
+  "sha": "39afb8f9a821c0f42355c7e3482bd0ff49df028b",
+  "created": "2026-12-23T01:40:06Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51220557729",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

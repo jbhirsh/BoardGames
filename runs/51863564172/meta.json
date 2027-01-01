@@ -1,0 +1,12 @@
+{
+  "id": 51863564172,
+  "number": 968,
+  "workflow": "Visual shots · PR #751",
+  "branch": "claude/refit-folded-chips",
+  "sha": "232cd4ed58c8750553d22a25e5ba5d2b17f1203c",
+  "created": "2026-12-25T23:21:54Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51863564172",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

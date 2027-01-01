@@ -1,0 +1,12 @@
+{
+  "id": 51920670865,
+  "number": 988,
+  "workflow": "Visual shots · PR #759",
+  "branch": "claude/cold-load-helper",
+  "sha": "228a024d4062bd2b95b7f938d912a7f01d3d7468",
+  "created": "2026-12-26T08:17:21Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51920670865",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

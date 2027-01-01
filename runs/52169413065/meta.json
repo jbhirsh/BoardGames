@@ -1,0 +1,12 @@
+{
+  "id": 52169413065,
+  "number": 912,
+  "workflow": "Cold-start bench",
+  "branch": "claude/lane-b-33",
+  "sha": "c2dfafc6ea6a58f909fc16f107506c784a3204f8",
+  "created": "2026-12-27T20:48:58Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52169413065",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

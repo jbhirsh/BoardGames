@@ -1,0 +1,12 @@
+{
+  "id": 51532102887,
+  "number": 1985,
+  "workflow": "CI",
+  "branch": "claude/rule-card-lines",
+  "sha": "a982ddc1150e651d72959537923fc321620ced3e",
+  "created": "2026-12-24T07:02:49Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51532102887",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

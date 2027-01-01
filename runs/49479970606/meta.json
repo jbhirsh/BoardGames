@@ -1,0 +1,12 @@
+{
+  "id": 49479970606,
+  "number": 1163,
+  "workflow": "E2E",
+  "branch": "claude/project-thread-dimqoe",
+  "sha": "e8d28762fe6a36813a38e3627a869246b32c9dc5",
+  "created": "2026-12-15T06:31:26Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49479970606",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

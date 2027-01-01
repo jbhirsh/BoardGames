@@ -1,0 +1,12 @@
+{
+  "id": 51888767046,
+  "number": 2584,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/refit-folded-chips",
+  "sha": "5e34bd00be78146db306caee4ec45dc7dd1e27ac",
+  "created": "2026-12-26T03:12:47Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51888767046",
+  "jobs": [
+    "performance-probe"
+  ]
+}

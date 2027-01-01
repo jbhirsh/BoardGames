@@ -1,0 +1,12 @@
+{
+  "id": 52007620521,
+  "number": 2624,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/gif-shot-checks",
+  "sha": "daa3ccd1d26f9959ba13c315d264a4e70dbf8c42",
+  "created": "2026-12-26T20:57:32Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52007620521",
+  "jobs": [
+    "performance-probe"
+  ]
+}

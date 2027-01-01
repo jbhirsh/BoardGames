@@ -1,0 +1,12 @@
+{
+  "id": 52617891073,
+  "number": 2591,
+  "workflow": "CI",
+  "branch": "claude/slow-runner-round3",
+  "sha": "934a1a872980300dee9065dba60fa2c104cf306b",
+  "created": "2026-12-29T21:30:05Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52617891073",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

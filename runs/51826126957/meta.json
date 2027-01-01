@@ -1,0 +1,12 @@
+{
+  "id": 51826126957,
+  "number": 1842,
+  "workflow": "E2E",
+  "branch": "claude/award-sticker-mark",
+  "sha": "f1a1bcd28f212087131015f281407eaa95c2793f",
+  "created": "2026-12-25T18:02:51Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51826126957",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 50239323029,
+  "number": 2051,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/cite-sentences-602",
+  "sha": "39efd8536fa58529d0145b26bf3920e49d9fbfe9",
+  "created": "2026-12-18T06:21:31Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50239323029",
+  "jobs": [
+    "performance-probe"
+  ]
+}

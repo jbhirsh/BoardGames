@@ -1,0 +1,12 @@
+{
+  "id": 52876364043,
+  "number": 1104,
+  "workflow": "Cold-start bench",
+  "branch": "claude/play-stats-always-open",
+  "sha": "945f6ed037f3376b2723d9c9c28e956eb453a045",
+  "created": "2026-12-31T01:09:57Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52876364043",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

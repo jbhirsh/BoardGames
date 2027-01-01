@@ -1,0 +1,12 @@
+{
+  "id": 52021175289,
+  "number": 1932,
+  "workflow": "E2E",
+  "branch": "dependabot/npm_and_yarn/all-updates-f5e15887e8",
+  "sha": "b819a57cb0bd363c8b2c630341ba7d483b0bbf4f",
+  "created": "2026-12-26T22:55:01Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52021175289",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

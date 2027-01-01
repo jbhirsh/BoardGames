@@ -1,0 +1,12 @@
+{
+  "id": 48166234648,
+  "number": 944,
+  "workflow": "E2E",
+  "branch": "chore/remove-disabled-workflows",
+  "sha": "609f8ee08718d01c91320bbfb991c8971cc959c1",
+  "created": "2026-12-08T21:31:54Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/48166234648",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

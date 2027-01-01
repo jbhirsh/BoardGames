@@ -1,0 +1,12 @@
+{
+  "id": 51720070081,
+  "number": 2513,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/prose-rules-unused",
+  "sha": "9b7f65dc6404c6bedd2504b229e069cba2333d84",
+  "created": "2026-12-25T03:51:58Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51720070081",
+  "jobs": [
+    "performance-probe"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 47585062560,
+  "number": 796,
+  "workflow": "E2E",
+  "branch": "claude/fix-focus-flake",
+  "sha": "ba5d73ed326d69aaa119392d9ff797802a3c497f",
+  "created": "2026-12-05T23:56:24Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/47585062560",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

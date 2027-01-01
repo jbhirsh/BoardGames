@@ -1,0 +1,12 @@
+{
+  "id": 50231834656,
+  "number": 418,
+  "workflow": "Visual shots",
+  "branch": "claude/trim-axe-tests",
+  "sha": "a621d67d6f5cbb9ac6223c5cdb281015b45a814c",
+  "created": "2026-12-18T05:23:13Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50231834656",
+  "jobs": [
+    "visual-shots-playwright"
+  ]
+}

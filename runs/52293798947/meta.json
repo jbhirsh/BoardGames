@@ -1,0 +1,12 @@
+{
+  "id": 52293798947,
+  "number": 1237,
+  "workflow": "Visual shots · PR #835",
+  "branch": "claude/project-thread-69qfzo-kingdom",
+  "sha": "e2a5fe1d2f282ed3a3c26a60e317f4eb4f9cff0d",
+  "created": "2026-12-28T12:21:02Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52293798947",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

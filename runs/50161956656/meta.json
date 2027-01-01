@@ -1,0 +1,12 @@
+{
+  "id": 50161956656,
+  "number": 2018,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/project-thread-whaalt",
+  "sha": "cd729711166ac9bdc19532a5f4444aa5254d9ee6",
+  "created": "2026-12-17T21:28:48Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50161956656",
+  "jobs": [
+    "performance-probe"
+  ]
+}

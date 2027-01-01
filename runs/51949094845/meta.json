@@ -1,0 +1,12 @@
+{
+  "id": 51949094845,
+  "number": 2139,
+  "workflow": "CI",
+  "branch": "claude/crawled-lint-fixes",
+  "sha": "d66acd2a34a096ba427a4a4645bd0f8967eea46a",
+  "created": "2026-12-26T12:40:33Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51949094845",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

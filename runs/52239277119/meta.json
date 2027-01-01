@@ -1,0 +1,12 @@
+{
+  "id": 52239277119,
+  "number": 1207,
+  "workflow": "Visual shots · PR #827",
+  "branch": "claude/tests-under-100ms-bg",
+  "sha": "b1dd72010d6ef67edf4ad40fc5c0581822bde750",
+  "created": "2026-12-28T06:25:43Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52239277119",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

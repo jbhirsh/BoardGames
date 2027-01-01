@@ -1,0 +1,12 @@
+{
+  "id": 52643554571,
+  "number": 2381,
+  "workflow": "E2E",
+  "branch": "claude/eval-no-queue",
+  "sha": "0487472f47bc585a1ad6a588cae3f70a28b096a8",
+  "created": "2026-12-30T00:12:02Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52643554571",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

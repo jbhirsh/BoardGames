@@ -1,0 +1,12 @@
+{
+  "id": 49480089377,
+  "number": 1837,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/project-thread-dimqoe",
+  "sha": "e8d28762fe6a36813a38e3627a869246b32c9dc5",
+  "created": "2026-12-15T06:32:15Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49480089377",
+  "jobs": [
+    "performance-probe"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 52408555256,
+  "number": 2481,
+  "workflow": "CI",
+  "branch": "claude/timing-spans-clock",
+  "sha": "85c0707d2d77accc66f0851af6c8171f6247be7a",
+  "created": "2026-12-28T23:28:47Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52408555256",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

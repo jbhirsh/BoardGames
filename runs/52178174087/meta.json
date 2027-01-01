@@ -1,0 +1,12 @@
+{
+  "id": 52178174087,
+  "number": 2818,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/lane-b-33",
+  "sha": "8559f2ef6aa548bca10f9cb1b277641d68fae351",
+  "created": "2026-12-27T22:02:48Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52178174087",
+  "jobs": [
+    "performance-probe"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 51197377216,
+  "number": 2277,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/lint-tap-targets-kzmrya",
+  "sha": "7ed36e076e0489c3607f05ca72ef200c4b228277",
+  "created": "2026-12-22T23:25:53Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51197377216",
+  "jobs": [
+    "performance-probe"
+  ]
+}

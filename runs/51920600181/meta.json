@@ -1,0 +1,12 @@
+{
+  "id": 51920600181,
+  "number": 2133,
+  "workflow": "CI",
+  "branch": "claude/cold-load-helper",
+  "sha": "228a024d4062bd2b95b7f938d912a7f01d3d7468",
+  "created": "2026-12-26T08:16:42Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51920600181",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

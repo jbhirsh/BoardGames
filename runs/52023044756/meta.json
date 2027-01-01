@@ -1,0 +1,12 @@
+{
+  "id": 52023044756,
+  "number": 2168,
+  "workflow": "CI",
+  "branch": "dependabot/npm_and_yarn/all-updates-f5e15887e8",
+  "sha": "5f8a95c596a77fea2f6693fe8f62ee4824a7233c",
+  "created": "2026-12-26T23:11:23Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52023044756",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

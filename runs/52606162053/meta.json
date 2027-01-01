@@ -1,0 +1,12 @@
+{
+  "id": 52606162053,
+  "number": 3022,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/visual-shots-keep",
+  "sha": "4c0434da7f8f076788a0c43c764ebabfa471ceb2",
+  "created": "2026-12-29T20:22:30Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52606162053",
+  "jobs": [
+    "performance-probe"
+  ]
+}

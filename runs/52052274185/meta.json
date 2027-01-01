@@ -1,0 +1,12 @@
+{
+  "id": 52052274185,
+  "number": 2201,
+  "workflow": "CI",
+  "branch": "claude/gif-shared-click",
+  "sha": "1ead3a2910ef221b744d87ea9877fdbd6c83b319",
+  "created": "2026-12-27T03:43:44Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52052274185",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

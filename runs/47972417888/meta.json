@@ -1,0 +1,12 @@
+{
+  "id": 47972417888,
+  "number": 875,
+  "workflow": "E2E",
+  "branch": "claude/project-thread-ndf76a-clip",
+  "sha": "8de0714a87479c1ce6d20883acd732504ccc7e91",
+  "created": "2026-12-08T02:38:08Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/47972417888",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

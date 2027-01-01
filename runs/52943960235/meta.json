@@ -1,0 +1,12 @@
+{
+  "id": 52943960235,
+  "number": 2513,
+  "workflow": "E2E",
+  "branch": "claude/stats-tower-names",
+  "sha": "56463766eb94784c338fdb41c50e460218ac68a7",
+  "created": "2026-12-31T09:58:53Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52943960235",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 51853918981,
+  "number": 2104,
+  "workflow": "CI",
+  "branch": "claude/refit-folded-chips",
+  "sha": "4c70995c71a02fe8c18045d905396a88f1f5cc44",
+  "created": "2026-12-25T21:57:21Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51853918981",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

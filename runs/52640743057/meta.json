@@ -1,0 +1,12 @@
+{
+  "id": 52640743057,
+  "number": 2613,
+  "workflow": "CI",
+  "branch": "claude/eval-no-queue",
+  "sha": "15adc863650a23734fd86bc1b699e9d75b49791a",
+  "created": "2026-12-29T23:53:36Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52640743057",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

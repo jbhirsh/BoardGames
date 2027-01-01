@@ -1,0 +1,12 @@
+{
+  "id": 46959133230,
+  "number": 942,
+  "workflow": "CI",
+  "branch": "claude/eval-cache-usage",
+  "sha": "63dbcd067e4ea34bdfd0a6f3c6c3353cc2de60b1",
+  "created": "2026-12-02T20:04:09Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46959133230",
+  "jobs": [
+    "ci"
+  ]
+}

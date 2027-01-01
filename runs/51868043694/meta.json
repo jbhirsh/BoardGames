@@ -1,0 +1,12 @@
+{
+  "id": 51868043694,
+  "number": 2116,
+  "workflow": "CI",
+  "branch": "claude/coverage-one-page",
+  "sha": "556a110967f4a5660931132577b19001ac8557f8",
+  "created": "2026-12-26T00:02:29Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51868043694",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

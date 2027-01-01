@@ -1,0 +1,12 @@
+{
+  "id": 52169413191,
+  "number": 2116,
+  "workflow": "E2E",
+  "branch": "claude/lane-b-33",
+  "sha": "c2dfafc6ea6a58f909fc16f107506c784a3204f8",
+  "created": "2026-12-27T20:48:58Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52169413191",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

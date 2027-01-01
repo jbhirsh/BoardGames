@@ -1,0 +1,12 @@
+{
+  "id": 52411981723,
+  "number": 1290,
+  "workflow": "Visual shots · PR #844",
+  "branch": "claude/project-thread-l6lg9m-layout",
+  "sha": "c68197b664a4780d84864edab52a0e8092fff4cc",
+  "created": "2026-12-28T23:52:21Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52411981723",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

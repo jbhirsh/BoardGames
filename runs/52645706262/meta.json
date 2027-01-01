@@ -1,0 +1,12 @@
+{
+  "id": 52645706262,
+  "number": 2618,
+  "workflow": "CI",
+  "branch": "claude/campaign-axe-headroom",
+  "sha": "f40ed6fd97a296fca76a88e8dd1294fa885f7f21",
+  "created": "2026-12-30T00:26:18Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52645706262",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

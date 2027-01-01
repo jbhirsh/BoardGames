@@ -1,0 +1,12 @@
+{
+  "id": 52267816928,
+  "number": 1227,
+  "workflow": "Visual shots · PR #788",
+  "branch": "claude/lane-b-33",
+  "sha": "e35f856864ac47116f20f23b2add276ad4f3c875",
+  "created": "2026-12-28T09:37:55Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52267816928",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 46959845541,
+  "number": 712,
+  "workflow": "E2E",
+  "branch": "claude/eval-cache-usage",
+  "sha": "9952534fac06e1c0e1cb32b6bd904b6e1ac20298",
+  "created": "2026-12-02T20:07:54Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46959845541",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

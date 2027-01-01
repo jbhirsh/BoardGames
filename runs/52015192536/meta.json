@@ -1,0 +1,12 @@
+{
+  "id": 52015192536,
+  "number": 2628,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/gif-scenario-timeouts",
+  "sha": "014423a8db0b46b761c309d531d00fdb069f528e",
+  "created": "2026-12-26T22:02:42Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52015192536",
+  "jobs": [
+    "performance-probe"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 52164009985,
+  "number": 2340,
+  "workflow": "CI",
+  "branch": "claude/search-once-app-p95psj",
+  "sha": "d2ea39a331d534d72ba52f9dfbdb8cf9d6e9df48",
+  "created": "2026-12-27T20:03:58Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52164009985",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

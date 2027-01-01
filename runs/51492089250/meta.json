@@ -1,0 +1,12 @@
+{
+  "id": 51492089250,
+  "number": 810,
+  "workflow": "Visual shots · PR #706",
+  "branch": "claude/project-thread-l6lg9m-kept-duplicates",
+  "sha": "d9b6efd455c09c15ba31fd10b944e3f97c2676dc",
+  "created": "2026-12-24T02:30:48Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51492089250",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

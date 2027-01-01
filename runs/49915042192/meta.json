@@ -1,0 +1,12 @@
+{
+  "id": 49915042192,
+  "number": 1981,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/project-thread-xq2u3q",
+  "sha": "a3b0252a33244cc369d282ba27f058c779f4626b",
+  "created": "2026-12-16T21:57:44Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49915042192",
+  "jobs": [
+    "performance-probe"
+  ]
+}

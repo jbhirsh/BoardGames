@@ -1,0 +1,12 @@
+{
+  "id": 52237050884,
+  "number": 2400,
+  "workflow": "CI",
+  "branch": "claude/tests-under-100ms-bg",
+  "sha": "b1dd72010d6ef67edf4ad40fc5c0581822bde750",
+  "created": "2026-12-28T06:09:03Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52237050884",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

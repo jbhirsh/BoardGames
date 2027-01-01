@@ -1,0 +1,12 @@
+{
+  "id": 51926240274,
+  "number": 2601,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/offline-flake-repro",
+  "sha": "2d0e0732d55d5e81dc54e6481c16c1c5c3f018dc",
+  "created": "2026-12-26T09:09:49Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51926240274",
+  "jobs": [
+    "performance-probe"
+  ]
+}

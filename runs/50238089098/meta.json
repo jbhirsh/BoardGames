@@ -1,0 +1,12 @@
+{
+  "id": 50238089098,
+  "number": 423,
+  "workflow": "Visual shots",
+  "branch": "claude/visual-timeout",
+  "sha": "4f500ef277ead8531da6739619acb8b1bb0f5854",
+  "created": "2026-12-18T06:12:16Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50238089098",
+  "jobs": [
+    "visual-shots-playwright"
+  ]
+}

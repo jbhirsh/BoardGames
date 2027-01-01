@@ -1,0 +1,12 @@
+{
+  "id": 49006084637,
+  "number": 1030,
+  "workflow": "E2E",
+  "branch": "claude/test-speed-179704737925949",
+  "sha": "da308658a9546775a86b2d708ae550a4ef0d536c",
+  "created": "2026-12-12T17:49:08Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49006084637",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

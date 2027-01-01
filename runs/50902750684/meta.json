@@ -1,0 +1,12 @@
+{
+  "id": 50902750684,
+  "number": 1510,
+  "workflow": "E2E",
+  "branch": "autofix/audit-jscpd-50900993775",
+  "sha": "b393a07e37d3a0e203f9bc5dfa93c32e79de44ea",
+  "created": "2026-12-21T21:25:15Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50902750684",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 51639652762,
+  "number": 858,
+  "workflow": "Visual shots · PR #718",
+  "branch": "claude/project-thread-p95psj-balance",
+  "sha": "d0ff89f0dfff109ca788714a149d729a3511d593",
+  "created": "2026-12-24T18:01:10Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51639652762",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

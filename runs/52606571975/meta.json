@@ -1,0 +1,12 @@
+{
+  "id": 52606571975,
+  "number": 2344,
+  "workflow": "E2E",
+  "branch": "claude/visual-shots-keep",
+  "sha": "92b436702230389071b5519c8b49179b5b80c93b",
+  "created": "2026-12-29T20:24:48Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52606571975",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

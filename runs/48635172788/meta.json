@@ -1,0 +1,12 @@
+{
+  "id": 48635172788,
+  "number": 988,
+  "workflow": "E2E",
+  "branch": "claude/fix-hero-lap-flake-1",
+  "sha": "a7c353056f9cbb7560a6f99991c1841076a3eb4b",
+  "created": "2026-12-10T20:02:12Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/48635172788",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

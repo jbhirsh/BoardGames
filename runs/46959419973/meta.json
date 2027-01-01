@@ -1,0 +1,12 @@
+{
+  "id": 46959419973,
+  "number": 943,
+  "workflow": "CI",
+  "branch": "claude/eval-keep-red",
+  "sha": "3c3fcd65833e1a8f31cfb5d64cbed749efc85266",
+  "created": "2026-12-02T20:05:39Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46959419973",
+  "jobs": [
+    "ci"
+  ]
+}

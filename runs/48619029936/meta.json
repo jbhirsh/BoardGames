@@ -1,0 +1,12 @@
+{
+  "id": 48619029936,
+  "number": 322,
+  "workflow": "Cold-start bench",
+  "branch": "claude/project-thread-sc9gm8",
+  "sha": "12670e11cbae36407d638a1a3333f520c87c0898",
+  "created": "2026-12-10T18:40:44Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/48619029936",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 48635172803,
+  "number": 81,
+  "workflow": "Visual shots",
+  "branch": "claude/fix-hero-lap-flake-1",
+  "sha": "a7c353056f9cbb7560a6f99991c1841076a3eb4b",
+  "created": "2026-12-10T20:02:12Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/48635172803",
+  "jobs": [
+    "visual-shots-playwright"
+  ]
+}

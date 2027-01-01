@@ -1,0 +1,12 @@
+{
+  "id": 52638620719,
+  "number": 3051,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/eval-no-queue",
+  "sha": "67a9dbb952be93eb754b70b6f6b09a36105ca523",
+  "created": "2026-12-29T23:39:27Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52638620719",
+  "jobs": [
+    "performance-probe"
+  ]
+}

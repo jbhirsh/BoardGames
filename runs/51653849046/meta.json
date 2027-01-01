@@ -1,0 +1,12 @@
+{
+  "id": 51653849046,
+  "number": 779,
+  "workflow": "Cold-start bench",
+  "branch": "claude/rule-card-generate",
+  "sha": "64b0bdf6774a1300486cf962e7bf4f0b4d19cffd",
+  "created": "2026-12-24T19:34:33Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51653849046",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

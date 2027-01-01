@@ -1,0 +1,12 @@
+{
+  "id": 52907767880,
+  "number": 2716,
+  "workflow": "CI",
+  "branch": "claude/covers-turn",
+  "sha": "85991103415db72a350a5f735c70de29e5e092f0",
+  "created": "2026-12-31T05:20:19Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52907767880",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

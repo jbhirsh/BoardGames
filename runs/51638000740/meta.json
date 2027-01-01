@@ -1,0 +1,12 @@
+{
+  "id": 51638000740,
+  "number": 1766,
+  "workflow": "E2E",
+  "branch": "claude/rule-card-lines",
+  "sha": "7d7d467d112cc8a024773844ca687ec1b61a7ebd",
+  "created": "2026-12-24T17:50:23Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51638000740",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

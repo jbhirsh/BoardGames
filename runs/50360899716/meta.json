@@ -1,0 +1,12 @@
+{
+  "id": 50360899716,
+  "number": 2066,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/card-prompt-gaps",
+  "sha": "4db91c3f09e6690f5ce297f35dacad95a5e40ef4",
+  "created": "2026-12-18T18:29:01Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50360899716",
+  "jobs": [
+    "performance-probe"
+  ]
+}

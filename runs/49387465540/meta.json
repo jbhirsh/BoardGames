@@ -1,0 +1,12 @@
+{
+  "id": 49387465540,
+  "number": 218,
+  "workflow": "Visual shots",
+  "branch": "claude/offline-toolbar-poll",
+  "sha": "7a798e972d1e668e3b33dc1de23898279ae4689f",
+  "created": "2026-12-14T20:39:47Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49387465540",
+  "jobs": [
+    "visual-shots-playwright"
+  ]
+}

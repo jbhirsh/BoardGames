@@ -1,0 +1,12 @@
+{
+  "id": 51175857240,
+  "number": 1560,
+  "workflow": "E2E",
+  "branch": "claude/play-name-16px-kzmrya",
+  "sha": "0027250b496a1df5af8aeb572739d37b2193c78a",
+  "created": "2026-12-22T21:35:05Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51175857240",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

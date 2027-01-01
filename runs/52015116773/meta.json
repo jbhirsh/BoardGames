@@ -1,0 +1,12 @@
+{
+  "id": 52015116773,
+  "number": 2159,
+  "workflow": "CI",
+  "branch": "claude/gif-scenario-timeouts",
+  "sha": "014423a8db0b46b761c309d531d00fdb069f528e",
+  "created": "2026-12-26T22:02:03Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52015116773",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 52636155231,
+  "number": 1062,
+  "workflow": "Cold-start bench",
+  "branch": "claude/eval-no-queue",
+  "sha": "607f44b38785d8e253209d0861612f392516769f",
+  "created": "2026-12-29T23:23:16Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52636155231",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

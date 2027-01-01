@@ -1,0 +1,12 @@
+{
+  "id": 52189283875,
+  "number": 2831,
+  "workflow": "Deployment Smoke Test",
+  "branch": "dependabot/npm_and_yarn/vercel/blob-3.0.0",
+  "sha": "79fc0edcfa5435e33116736a15fab8cf08ae83bb",
+  "created": "2026-12-27T23:38:11Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52189283875",
+  "jobs": [
+    "performance-probe"
+  ]
+}

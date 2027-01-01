@@ -1,0 +1,12 @@
+{
+  "id": 51748023189,
+  "number": 911,
+  "workflow": "Visual shots · PR #735",
+  "branch": "claude/desktop-lint-slips",
+  "sha": "be719b8403e48768d2b940c13799b63c41c9bfa3",
+  "created": "2026-12-25T07:32:13Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51748023189",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

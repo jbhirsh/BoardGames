@@ -1,0 +1,12 @@
+{
+  "id": 51861830136,
+  "number": 1876,
+  "workflow": "E2E",
+  "branch": "claude/crawled-screen-lint",
+  "sha": "5a1253a7c4482d784c3e19e37f5b4740fa9c8d76",
+  "created": "2026-12-25T23:06:40Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51861830136",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

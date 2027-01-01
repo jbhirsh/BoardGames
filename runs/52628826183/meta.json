@@ -1,0 +1,12 @@
+{
+  "id": 52628826183,
+  "number": 1398,
+  "workflow": "Visual shots · PR #868",
+  "branch": "claude/covers-still-reduced-motion",
+  "sha": "0932bfaab339fb565c609b8d1e5b08107d4cab9b",
+  "created": "2026-12-29T22:36:16Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52628826183",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

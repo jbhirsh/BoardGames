@@ -1,0 +1,12 @@
+{
+  "id": 52922735509,
+  "number": 3182,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/rulebook-white-page",
+  "sha": "e040f2d425ec32bf899b400f542adb51413876a4",
+  "created": "2026-12-31T07:21:16Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52922735509",
+  "jobs": [
+    "performance-probe"
+  ]
+}

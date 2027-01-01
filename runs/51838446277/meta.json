@@ -1,0 +1,12 @@
+{
+  "id": 51838446277,
+  "number": 2089,
+  "workflow": "CI",
+  "branch": "claude/three-pages",
+  "sha": "4520817b2335995d8b2801642f6f5627048bf785",
+  "created": "2026-12-25T19:44:48Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51838446277",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

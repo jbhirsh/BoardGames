@@ -1,0 +1,12 @@
+{
+  "id": 52474660398,
+  "number": 2551,
+  "workflow": "CI",
+  "branch": "claude/project-thread-69qfzo-kingdom",
+  "sha": "2d5414390c11e9eb658e6e6f90dde8b8fd40b89a",
+  "created": "2026-12-29T07:39:43Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52474660398",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

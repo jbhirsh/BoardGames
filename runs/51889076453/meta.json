@@ -1,0 +1,12 @@
+{
+  "id": 51889076453,
+  "number": 2120,
+  "workflow": "CI",
+  "branch": "claude/rules-load-focus",
+  "sha": "4329d040ed45b598763f9d9d214d4275a5b073d9",
+  "created": "2026-12-26T03:15:35Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51889076453",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

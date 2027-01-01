@@ -1,0 +1,12 @@
+{
+  "id": 52461676388,
+  "number": 1021,
+  "workflow": "Cold-start bench",
+  "branch": "claude/project-thread-o78wse-campaign",
+  "sha": "85398262534c633cbb29824fd059614f3b72882f",
+  "created": "2026-12-29T06:06:57Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52461676388",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Job report</title>
+    <!-- jbhirsh/ci job-summary's report page. report.ts writes the run's model
+     (model.ts) into its script, as a value. A published page loads its style and
+     script from assets/ (report.ts split). -->
+    <link rel="stylesheet" href="../../../assets/c0bbc9780d4c3592.css">
+  </head>
+  <body>
+    <div class="page">
+      <header class="top">
+        <div class="crumbs" id="crumbs"></div>
+        <h1 id="title"></h1>
+        <div class="facts" id="facts"></div>
+      </header>
+
+      <section class="card" id="problem-card" hidden>
+        <h2>Not everything could be read</h2>
+        <p id="problem"></p>
+      </section>
+
+      <section class="card" id="attention-card">
+        <h2>Needs attention</h2>
+        <ul class="attention" id="attention"></ul>
+      </section>
+
+      <section class="card" id="measures-card" hidden>
+        <div class="mhead">
+          <div>
+            <h2>Where the time went</h2>
+            <p class="msub" id="measures-sub"></p>
+          </div>
+          <div class="mswitch" role="tablist" aria-label="Which request">
+            <button type="button" role="tab" data-mode="warm" aria-selected="true">Warm</button
+            ><button type="button" role="tab" data-mode="cold" aria-selected="false">Cold start</button>
+          </div>
+        </div>
+        <div class="kinds" aria-hidden="true">
+          <span><i class="k-net"></i>Network &amp; Vercel</span><span><i class="k-cold"></i>Starting up</span
+          ><span><i class="k-server"></i>Server</span><span><i class="k-field"></i>GraphQL fields</span
+          ><span><i class="k-slow"></i>Slower than usual</span>
+        </div>
+        <div class="lanes" id="measures"></div>
+        <ul class="measnotes" id="measures-notes"></ul>
+      </section>
+
+      <section class="card" id="steps-card">
+        <h2>Steps</h2>
+        <div class="legend">
+          <span><i style="background: var(--bar)"></i>as usual</span
+          ><span><i style="background: var(--warn-bar)"></i>slower than usual</span
+          ><span><i style="background: var(--bad)"></i>failed</span
+          ><span><i style="border: 1px dashed var(--fg)"></i>usual time</span>
+        </div>
+        <div class="tablewrap"><table id="steps" class="steps"></table></div>
+      </section>
+
+      <section class="card" id="tests-card">
+        <h2 id="tests-title">Tests</h2>
+        <div class="toolbar">
+          <input id="q" type="search" placeholder="Filter by name, file or describe block" aria-label="Filter tests" />
+          <span id="chips" class="toolbar"></span>
+          <button type="button" class="link-btn" id="expand">Expand all</button>
+          <button type="button" class="link-btn" id="collapse">Collapse all</button>
+        </div>
+        <div class="tree" id="tree" role="tree"></div>
+      </section>
+
+      <section class="card" id="history-card">
+        <h2 id="history-title">Job time</h2>
+        <div class="chart" id="history"></div>
+      </section>
+
+      <section class="card" id="notes-card">
+        <h2>Environment</h2>
+        <dl class="notes" id="notes"></dl>
+        <div id="load-wrap" hidden>
+          <h2>CPU over the job</h2>
+          <div class="legend">
+            <span><i style="background: var(--bad)"></i>CPU busy</span
+            ><span id="settle-key"><i style="border: 1px dashed var(--fg)"></i>the settle wait's limit</span
+            ><span><i style="background: var(--soft); border: 1px solid var(--line)"></i>a step</span>
+          </div>
+          <div class="chart" id="load"></div>
+          <div class="stepkey" id="stepkey"></div>
+        </div>
+      </section>
+
+      <p class="foot" id="foot"></p>
+    </div>
+    <div class="tip" id="tip" hidden></div>
+
+    <script type="text/plain" id="data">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</script>
+<script type="module" src="../../../assets/e70f31c2b4b4c2e4.js"></script>
+  </body>
+</html>

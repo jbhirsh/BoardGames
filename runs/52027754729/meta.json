@@ -1,0 +1,12 @@
+{
+  "id": 52027754729,
+  "number": 1027,
+  "workflow": "Visual shots · PR #766",
+  "branch": "claude/project-thread-aer3ip",
+  "sha": "65ddf6c8fafb153dd31797edcab6bfb39a8c3db4",
+  "created": "2026-12-26T23:53:30Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52027754729",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

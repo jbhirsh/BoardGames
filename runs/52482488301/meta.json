@@ -1,0 +1,12 @@
+{
+  "id": 52482488301,
+  "number": 3000,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/project-thread-4vv17f-chip-probe",
+  "sha": "ecb5df844fd9a38b3de341a6afc1d4f89417dbce",
+  "created": "2026-12-29T08:32:42Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52482488301",
+  "jobs": [
+    "performance-probe"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 52453960969,
+  "number": 2526,
+  "workflow": "CI",
+  "branch": "claude/project-thread-4vv17f-chip-fit",
+  "sha": "7928ca752e685f231ab307a0be28b7392cfbced4",
+  "created": "2026-12-29T05:07:34Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52453960969",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

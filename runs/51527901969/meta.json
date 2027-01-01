@@ -1,0 +1,12 @@
+{
+  "id": 51527901969,
+  "number": 1750,
+  "workflow": "E2E",
+  "branch": "claude/prose-check",
+  "sha": "384eb588e7740e1c5ecf7f147f756d9574a230d9",
+  "created": "2026-12-24T06:35:18Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51527901969",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

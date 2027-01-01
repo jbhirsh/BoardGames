@@ -1,0 +1,12 @@
+{
+  "id": 52899816383,
+  "number": 1499,
+  "workflow": "Visual shots · PR #892",
+  "branch": "claude/play-stats-always-open",
+  "sha": "6f067f870334732d212fd5a7c54a7d7b1eefa4ea",
+  "created": "2026-12-31T04:15:03Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52899816383",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

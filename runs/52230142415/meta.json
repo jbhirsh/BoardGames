@@ -1,0 +1,12 @@
+{
+  "id": 52230142415,
+  "number": 2157,
+  "workflow": "E2E",
+  "branch": "claude/one-row-app-p95psj",
+  "sha": "5c573d48e88af19c1cb02b18362247849ab089ab",
+  "created": "2026-12-28T05:15:41Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52230142415",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

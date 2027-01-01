@@ -1,0 +1,12 @@
+{
+  "id": 52664069230,
+  "number": 2639,
+  "workflow": "CI",
+  "branch": "claude/campaign-first-draw-headroom",
+  "sha": "7a25120d33481cd0c3f1a9c1dd5c4d49eb9e9cb3",
+  "created": "2026-12-30T02:35:37Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52664069230",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 52898763241,
+  "number": 2469,
+  "workflow": "E2E",
+  "branch": "claude/covers-turn",
+  "sha": "d7703112f1c2759f74edd799caa239937d612c20",
+  "created": "2026-12-31T04:06:41Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52898763241",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

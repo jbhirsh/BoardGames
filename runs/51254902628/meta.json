@@ -1,0 +1,12 @@
+{
+  "id": 51254902628,
+  "number": 714,
+  "workflow": "Visual shots · PR #675",
+  "branch": "claude/fix-hero-press-flake",
+  "sha": "9cea03b6b396087eee419de37a1910fc417685c9",
+  "created": "2026-12-23T05:18:13Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51254902628",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

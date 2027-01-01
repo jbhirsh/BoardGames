@@ -1,0 +1,12 @@
+{
+  "id": 52394081082,
+  "number": 1276,
+  "workflow": "Visual shots · PR #840",
+  "branch": "claude/project-thread-4y80c4",
+  "sha": "a8eac8481fce98aecd467cd6a682c66899e9d46f",
+  "created": "2026-12-28T21:57:05Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52394081082",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

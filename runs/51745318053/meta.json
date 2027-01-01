@@ -1,0 +1,12 @@
+{
+  "id": 51745318053,
+  "number": 1819,
+  "workflow": "E2E",
+  "branch": "claude/desktop-lint-slips",
+  "sha": "fabe5c33dd8d3005756303680bbe1ea1e7b42c9d",
+  "created": "2026-12-25T07:11:38Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51745318053",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

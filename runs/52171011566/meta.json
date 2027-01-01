@@ -1,0 +1,12 @@
+{
+  "id": 52171011566,
+  "number": 1169,
+  "workflow": "Visual shots · PR #797",
+  "branch": "claude/project-thread-o78wse-fortune",
+  "sha": "a7bb045dfb4219f594a34d1671d547b3ee1a9de0",
+  "created": "2026-12-27T21:02:28Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52171011566",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

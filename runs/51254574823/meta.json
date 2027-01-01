@@ -1,0 +1,12 @@
+{
+  "id": 51254574823,
+  "number": 1616,
+  "workflow": "E2E",
+  "branch": "claude/fix-hero-press-flake",
+  "sha": "9cea03b6b396087eee419de37a1910fc417685c9",
+  "created": "2026-12-23T05:16:08Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51254574823",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

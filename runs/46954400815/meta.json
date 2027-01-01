@@ -1,0 +1,12 @@
+{
+  "id": 46954400815,
+  "number": 706,
+  "workflow": "E2E",
+  "branch": "claude/project-thread-lf2xld",
+  "sha": "cd7804a870e945b309c2f941248bc8d3f16229d5",
+  "created": "2026-12-02T19:39:20Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46954400815",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

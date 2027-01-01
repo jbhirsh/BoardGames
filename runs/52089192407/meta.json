@@ -1,0 +1,12 @@
+{
+  "id": 52089192407,
+  "number": 2253,
+  "workflow": "CI",
+  "branch": "claude/project-thread-o78wse-fortune",
+  "sha": "d75dcecefa0cb3bbe16ba9773d1504fd94bf5d45",
+  "created": "2026-12-27T09:37:31Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52089192407",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

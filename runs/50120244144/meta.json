@@ -1,0 +1,12 @@
+{
+  "id": 50120244144,
+  "number": 508,
+  "workflow": "Cold-start bench",
+  "branch": "claude/blank-playing-time-fix",
+  "sha": "9a23723eed6750db887f077a46942c00cd6caf5a",
+  "created": "2026-12-17T17:58:33Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50120244144",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

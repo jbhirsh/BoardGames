@@ -1,0 +1,12 @@
+{
+  "id": 47690694060,
+  "number": 820,
+  "workflow": "E2E",
+  "branch": "claude/fix-back-link-flake",
+  "sha": "dac67329b3a450148d0a8b7e8ed8866f45de10c4",
+  "created": "2026-12-06T19:19:09Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/47690694060",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

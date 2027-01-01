@@ -1,0 +1,12 @@
+{
+  "id": 52455343728,
+  "number": 2529,
+  "workflow": "CI",
+  "branch": "claude/slow-page-tests",
+  "sha": "19a4e66b41b7dabdd248dbdde67fcadf2244fa99",
+  "created": "2026-12-29T05:18:06Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52455343728",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

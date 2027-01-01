@@ -1,0 +1,12 @@
+{
+  "id": 50385627428,
+  "number": 1364,
+  "workflow": "E2E",
+  "branch": "claude/project-thread-5eni4v-contrast",
+  "sha": "535ca923c358eb1fed9c59c7ed620fba2f6a067d",
+  "created": "2026-12-18T20:50:05Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50385627428",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

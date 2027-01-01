@@ -1,0 +1,12 @@
+{
+  "id": 52909749161,
+  "number": 3166,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/covers-turn",
+  "sha": "43cee1ee89e9401cdc28d069d1a8002b6724aabf",
+  "created": "2026-12-31T05:36:47Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52909749161",
+  "jobs": [
+    "performance-probe"
+  ]
+}

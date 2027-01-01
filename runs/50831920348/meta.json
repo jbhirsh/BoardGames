@@ -1,0 +1,12 @@
+{
+  "id": 50831920348,
+  "number": 590,
+  "workflow": "Visual shots",
+  "branch": "autofix/audit-knip-50823768148",
+  "sha": "0960b7da49cc03114a97195c8afca45f839f87ed",
+  "created": "2026-12-21T15:16:50Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50831920348",
+  "jobs": [
+    "visual-shots-playwright"
+  ]
+}

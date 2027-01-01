@@ -1,0 +1,12 @@
+{
+  "id": 49479970683,
+  "number": 256,
+  "workflow": "Visual shots",
+  "branch": "claude/project-thread-dimqoe",
+  "sha": "e8d28762fe6a36813a38e3627a869246b32c9dc5",
+  "created": "2026-12-15T06:31:26Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49479970683",
+  "jobs": [
+    "visual-shots-playwright"
+  ]
+}

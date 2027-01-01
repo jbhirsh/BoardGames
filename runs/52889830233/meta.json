@@ -1,0 +1,12 @@
+{
+  "id": 52889830233,
+  "number": 2462,
+  "workflow": "E2E",
+  "branch": "claude/play-stats-always-open",
+  "sha": "d03338b99301300f5a7f9aa4ef8a6a32b49fb4b7",
+  "created": "2026-12-31T02:54:46Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52889830233",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

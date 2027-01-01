@@ -1,0 +1,12 @@
+{
+  "id": 46953595358,
+  "number": 936,
+  "workflow": "CI",
+  "branch": "claude/project-thread-l2skp7",
+  "sha": "e1eda84a6fead8f313325d82705711252dd15c15",
+  "created": "2026-12-02T19:35:09Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/46953595358",
+  "jobs": [
+    "ci"
+  ]
+}

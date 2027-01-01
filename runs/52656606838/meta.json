@@ -1,0 +1,12 @@
+{
+  "id": 52656606838,
+  "number": 2632,
+  "workflow": "CI",
+  "branch": "claude/gliding-results-headroom",
+  "sha": "792e6045ccaf9a529581f1b18458787c0d9eed32",
+  "created": "2026-12-30T01:41:29Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52656606838",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

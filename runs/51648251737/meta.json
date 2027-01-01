@@ -1,0 +1,12 @@
+{
+  "id": 51648251737,
+  "number": 2470,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/rule-card-generate",
+  "sha": "8eac847105181d3acc0b83202b198ea8a2e38aa5",
+  "created": "2026-12-24T18:57:01Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51648251737",
+  "jobs": [
+    "performance-probe"
+  ]
+}

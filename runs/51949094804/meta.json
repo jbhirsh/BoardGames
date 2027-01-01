@@ -1,0 +1,12 @@
+{
+  "id": 51949094804,
+  "number": 1904,
+  "workflow": "E2E",
+  "branch": "claude/crawled-lint-fixes",
+  "sha": "d66acd2a34a096ba427a4a4645bd0f8967eea46a",
+  "created": "2026-12-26T12:40:33Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51949094804",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

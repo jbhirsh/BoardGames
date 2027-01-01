@@ -1,0 +1,12 @@
+{
+  "id": 52364565813,
+  "number": 2222,
+  "workflow": "E2E",
+  "branch": "claude/project-thread-o78wse-fortune",
+  "sha": "5add07e6b6af7b1f148ca6818d2889744c513d22",
+  "created": "2026-12-28T19:04:31Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52364565813",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

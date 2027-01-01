@@ -1,0 +1,12 @@
+{
+  "id": 51720017692,
+  "number": 2049,
+  "workflow": "CI",
+  "branch": "claude/prose-rules-unused",
+  "sha": "9b7f65dc6404c6bedd2504b229e069cba2333d84",
+  "created": "2026-12-25T03:51:31Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51720017692",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

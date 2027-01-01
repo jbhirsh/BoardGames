@@ -1,0 +1,12 @@
+{
+  "id": 52882950746,
+  "number": 2454,
+  "workflow": "E2E",
+  "branch": "claude/proof-crash-stop",
+  "sha": "5f4678c318f5b6627d5f06d5a04c7433034dc89c",
+  "created": "2026-12-31T02:00:41Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52882950746",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

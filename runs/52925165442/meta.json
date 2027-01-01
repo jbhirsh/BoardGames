@@ -1,0 +1,12 @@
+{
+  "id": 52925165442,
+  "number": 2743,
+  "workflow": "CI",
+  "branch": "claude/rulebook-white-page",
+  "sha": "8e678269b1cf0538e6de6a054a57115b8409387d",
+  "created": "2026-12-31T07:40:17Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52925165442",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

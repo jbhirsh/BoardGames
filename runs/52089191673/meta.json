@@ -1,0 +1,12 @@
+{
+  "id": 52089191673,
+  "number": 875,
+  "workflow": "Cold-start bench",
+  "branch": "claude/project-thread-o78wse-fortune",
+  "sha": "d75dcecefa0cb3bbe16ba9773d1504fd94bf5d45",
+  "created": "2026-12-27T09:37:30Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52089191673",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 51724589173,
+  "number": 798,
+  "workflow": "Cold-start bench",
+  "branch": "claude/prose-rules-unused",
+  "sha": "2627020597e6bceb42a9f312420d10e7bc3b7fb7",
+  "created": "2026-12-25T04:28:25Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51724589173",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

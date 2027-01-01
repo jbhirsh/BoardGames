@@ -1,0 +1,12 @@
+{
+  "id": 52037898515,
+  "number": 2185,
+  "workflow": "CI",
+  "branch": "claude/lane-a-01-no-picture",
+  "sha": "4fce61698fe0abcc772778386f240d776e5031dc",
+  "created": "2026-12-27T01:26:18Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52037898515",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 52925730976,
+  "number": 1535,
+  "workflow": "Visual shots · PR #903",
+  "branch": "claude/rulebook-white-page",
+  "sha": "8e678269b1cf0538e6de6a054a57115b8409387d",
+  "created": "2026-12-31T07:44:43Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52925730976",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

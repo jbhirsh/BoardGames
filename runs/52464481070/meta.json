@@ -1,0 +1,12 @@
+{
+  "id": 52464481070,
+  "number": 2987,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/copy-migrated-test-db",
+  "sha": "151727b70391e776013770ee43d699e621a65a94",
+  "created": "2026-12-29T06:27:25Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52464481070",
+  "jobs": [
+    "performance-probe"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 52658913971,
+  "number": 2634,
+  "workflow": "CI",
+  "branch": "claude/rule-helper-generate",
+  "sha": "4230cb6e7a35ee928ea997c006625782b378c766",
+  "created": "2026-12-30T01:58:36Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52658913971",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 51825168106,
+  "number": 808,
+  "workflow": "Cold-start bench",
+  "branch": "claude/generate-writing",
+  "sha": "1db6bac1010e65aef8544f25c414a6f673e203f0",
+  "created": "2026-12-25T17:54:53Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51825168106",
+  "jobs": [
+    "cold-start-bench"
+  ]
+}

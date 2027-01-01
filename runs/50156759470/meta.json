@@ -1,0 +1,12 @@
+{
+  "id": 50156759470,
+  "number": 385,
+  "workflow": "Visual shots",
+  "branch": "claude/project-thread-whaalt",
+  "sha": "26226a6235ba0fbc6e4ab529bd15fbe943feb822",
+  "created": "2026-12-17T21:01:50Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/50156759470",
+  "jobs": [
+    "visual-shots-playwright"
+  ]
+}

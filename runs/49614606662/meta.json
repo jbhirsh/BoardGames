@@ -1,0 +1,12 @@
+{
+  "id": 49614606662,
+  "number": 1852,
+  "workflow": "Deployment Smoke Test",
+  "branch": "autofix/audit-knip-49613402818",
+  "sha": "cc896106196bbf7c0f414d93b99884c7e02ac940",
+  "created": "2026-12-15T18:25:11Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49614606662",
+  "jobs": [
+    "performance-probe"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 52430183673,
+  "number": 2502,
+  "workflow": "CI",
+  "branch": "claude/copy-migrated-test-db",
+  "sha": "6db5793836747d04d487f841a4d10a1c96fc4526",
+  "created": "2026-12-29T02:04:36Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52430183673",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

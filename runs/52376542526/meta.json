@@ -1,0 +1,12 @@
+{
+  "id": 52376542526,
+  "number": 2462,
+  "workflow": "CI",
+  "branch": "claude/kingdom-snapshot-order",
+  "sha": "6f5d0f82819fd85334af208151ffc54e68b6f472",
+  "created": "2026-12-28T20:13:11Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52376542526",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

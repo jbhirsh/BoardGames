@@ -1,0 +1,12 @@
+{
+  "id": 49426985537,
+  "number": 1137,
+  "workflow": "E2E",
+  "branch": "claude/card-name-fonts-ready",
+  "sha": "76bfd7ff7e4faa414a0e7c83dfb6a9ce167850d3",
+  "created": "2026-12-15T00:13:12Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/49426985537",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

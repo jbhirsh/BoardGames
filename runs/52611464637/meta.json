@@ -1,0 +1,12 @@
+{
+  "id": 52611464637,
+  "number": 2584,
+  "workflow": "CI",
+  "branch": "claude/visual-shots-keep",
+  "sha": "8780e08237075d935a3b6455ae8669b42086e3f7",
+  "created": "2026-12-29T20:52:47Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52611464637",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

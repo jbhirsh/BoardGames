@@ -1,0 +1,12 @@
+{
+  "id": 51478985698,
+  "number": 1694,
+  "workflow": "E2E",
+  "branch": "claude/project-thread-xqpzt5-count-picker",
+  "sha": "603dd7f9ca949af73988d2bd2985d473c6e63976",
+  "created": "2026-12-24T01:04:48Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51478985698",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

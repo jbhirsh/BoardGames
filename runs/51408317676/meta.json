@@ -1,0 +1,12 @@
+{
+  "id": 51408317676,
+  "number": 747,
+  "workflow": "Visual shots",
+  "branch": "main",
+  "sha": "836673d84c634fae8db82b309f804505adab335d",
+  "created": "2026-12-23T18:35:06Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51408317676",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

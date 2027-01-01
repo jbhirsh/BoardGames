@@ -1,0 +1,12 @@
+{
+  "id": 52057909442,
+  "number": 2208,
+  "workflow": "CI",
+  "branch": "claude/review-docs-p95psj",
+  "sha": "13c699e8bcf4075c86f072bf2c0e276fc52044a2",
+  "created": "2026-12-27T04:39:04Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52057909442",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

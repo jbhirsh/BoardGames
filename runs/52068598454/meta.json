@@ -1,0 +1,12 @@
+{
+  "id": 52068598454,
+  "number": 2222,
+  "workflow": "CI",
+  "branch": "claude/fix-swipe-gif-test",
+  "sha": "5e1b4ffbe3178dc85d5cac24f295201857af2143",
+  "created": "2026-12-27T06:25:07Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52068598454",
+  "jobs": [
+    "lint-test-build-and-audit"
+  ]
+}

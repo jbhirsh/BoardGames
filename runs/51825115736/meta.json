@@ -1,0 +1,12 @@
+{
+  "id": 51825115736,
+  "number": 2538,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/award-sticker-mark",
+  "sha": "99c08eea68a25e7f08ce76920ce7390ac156f218",
+  "created": "2026-12-25T17:54:26Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51825115736",
+  "jobs": [
+    "performance-probe"
+  ]
+}

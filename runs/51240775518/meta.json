@@ -1,0 +1,12 @@
+{
+  "id": 51240775518,
+  "number": 1600,
+  "workflow": "E2E",
+  "branch": "claude/fix-art-column",
+  "sha": "2161ed8001e67682b754483ffed768b65afa6fa6",
+  "created": "2026-12-23T03:46:39Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/51240775518",
+  "jobs": [
+    "e2e-tests-playwright"
+  ]
+}

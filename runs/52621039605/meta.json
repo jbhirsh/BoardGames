@@ -1,0 +1,12 @@
+{
+  "id": 52621039605,
+  "number": 1390,
+  "workflow": "Visual shots · PR #864",
+  "branch": "claude/project-thread-zrgenn",
+  "sha": "dd7f64a20ea112cd6e541444067b1f09abca3daf",
+  "created": "2026-12-29T21:48:45Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52621039605",
+  "jobs": [
+    "join-the-screenshots"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": 52370170873,
+  "number": 2910,
+  "workflow": "Deployment Smoke Test",
+  "branch": "claude/split-tests-integration",
+  "sha": "afef8340fa4d96681f13ecda96ccaf7da8755703",
+  "created": "2026-12-28T19:36:26Z",
+  "url": "https://github.com/jbhirsh/BoardGames/actions/runs/52370170873",
+  "jobs": [
+    "performance-probe"
+  ]
+}
